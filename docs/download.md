@@ -4,8 +4,6 @@
 
 <div style="text-align: center" markdown>
 
-[Download Fichero :material-apple:](https://github.com/dtubb/fichero/releases/latest/download/Fichero-dev.dmg){ .md-button .md-button--primary }
-
 --8<-- "docs/_latest.md"
 
 macOS 26+, Apple Silicon.

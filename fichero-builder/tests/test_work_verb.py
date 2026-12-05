@@ -925,7 +925,16 @@ def test_run_cmd_puts_homebrew_on_the_path_the_jail_user_gets(scratch):
     """#6466: `sudo -H -u` resets PATH, and harness_start needs tmux (/opt/homebrew/bin): the first dispatched worker was 'gone' in a
     minute because tmux was not found and nobody saw the error."""
     cmd = work.run_cmd(scratch.a, "sonnet")
-    assert "PATH=/opt/homebrew/bin:" in cmd, cmd
+    assert "/opt/homebrew/bin:" in cmd.split("PATH=", 1)[1].split(" ", 1)[0], cmd
+
+
+def test_run_cmd_puts_the_workroot_bin_first(scratch):
+    """2026-12-04 move: the iMac has no Homebrew of the builder account; tmux and claude live in <workroot>/bin, so that comes first."""
+    from fichero_builder import work as w
+    root = w._jail(scratch.a).workroot
+    cmd = work.run_cmd(scratch.a, "sonnet")
+    path = cmd.split("PATH=", 1)[1].split(" ", 1)[0].strip("'")
+    assert not root or path.startswith(f"{root}/bin:"), cmd
 
 
 def test_ensure_worktree_bases_a_managed_tree_on_a_bundle_of_the_steps_head(scratch, tmp_path):
@@ -1216,3 +1225,43 @@ def test_a_stage_review_of_a_range_that_has_its_verdict_runs_no_model(chain, mon
     monkeypatch.setattr(work, "do_review", lambda *x: (_ for _ in ()).throw(AssertionError("model ran")))
     r = work.stage_review(a, "repo", "integration", ["a" * 40], "opus")
     assert r["ok"] and "no second model pass" in r["text"]
+
+
+def test_the_same_tree_twice_runs_the_ladder_once_and_a_message_only_amend_reuses_every_tree_rung(scratch, monkeypatch):
+    """local.perf.verdict-remembered and local.perf.rungs-keyed-by-tree (#6875, #6876): a second check of the same head, base and
+    pinned copy, with no approval, gets the old verdict without a ladder; an amend that changes only the message keeps every rung
+    result but those that read commit messages (ready, guards; red-on-base when its Already built lines differ), reds too."""
+    seen = []
+    names = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit")
+    rungs = [{"name": n, "ok": n != "unit", "stdout_tail": n} for n in names]
+    monkeypatch.setattr(work.check_tool, "ladder_over",
+                        lambda *a, **k: seen.append(dict(work.check_tool.REUSE[0] or {})) or {"ok": False, "failed": "unit", "rungs": rungs})
+    _g(scratch.engine, "checkout", "-qb", "side")
+    (scratch.engine / "g").write_text("1")
+    _g(scratch.engine, "add", "g"), _g(scratch.engine, "commit", "-qm", "two")
+    head = _g(scratch.engine, "rev-parse", "HEAD")
+    a = types.SimpleNamespace(**vars(scratch.a), ids=[])
+    ladder = str(scratch.tmp / "ladder.json")
+    work.do_check(a, str(scratch.engine), "integration", head, ladder)
+    again = work.do_check(a, str(scratch.engine), "integration", head, ladder)
+    assert len(seen) == 1, "the same tree twice runs once"
+    assert again["ok"] is False and again["failed"] == "unit" and again["remembered"] is True, "the old finding comes back at once"
+    assert [r.get("remembered") for r in journal.read() if r["event"] == "check"] == [None, True]
+    _g(scratch.engine, "commit", "--amend", "-qm", "two, said better")
+    amended = _g(scratch.engine, "rev-parse", "HEAD")
+    work.do_check(a, str(scratch.engine), "integration", amended, ladder)
+    assert len(seen) == 2 and set(seen[1]) == {"diff-bound", "red-on-base", "security", "unit"}, "ready and guards read the messages"
+    assert seen[1]["unit"]["ok"] is False and seen[1]["unit"]["reused"] == head
+    a.approve_red = True
+    work.do_check(a, str(scratch.engine), "integration", amended, ladder)
+    assert len(seen) == 3, "an approval is part of the key: it runs"
+
+
+def test_a_remembered_verdict_takes_no_ladder_slot(chain, monkeypatch):
+    monkeypatch.setattr(work, "remembered", lambda a, repo, since, head, ladder: ({"ok": False, "failed": "unit", "rungs": []}, None))
+    monkeypatch.setattr(work, "check_since", lambda a, repo, branch, head="": "b" * 40)
+    monkeypatch.setattr(work, "ladder_slot", lambda *a, **k: pytest.fail("a remembered verdict waited for a ladder slot"))
+    (chain.tmp / "s").mkdir(exist_ok=True)
+    (chain.tmp / "s" / "ladder-n1.json").write_text("{}")  # the verdict is read from the lane's ladder file
+    chain()
+    assert ("check", "integration", HEAD) in chain.calls

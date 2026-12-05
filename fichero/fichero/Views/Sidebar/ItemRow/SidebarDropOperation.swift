@@ -225,6 +225,8 @@ enum LibraryItemDropOutcome: Equatable {
 /// saying what a drag of a library item DOES, so the two implementations were
 /// free to disagree and did.
 ///
+/// A move of several documents goes through `moveLibraryItemsIntoFolder` instead (one undo step).
+///
 /// Deliberately does NOT refresh the store: callers apply several of these per
 /// drop and refresh once at the end. Refreshing per item would re-render the
 /// whole list once per dragged document.
@@ -238,12 +240,9 @@ func applyLibraryItemDropOperation(
 ) async -> LibraryItemDropOutcome {
     switch operation {
     case .move:
-        do {
-            _ = try await library.documentStore.moveDocument(documentId, toParent: intoFolderId)
-            return .applied
-        } catch {
-            return .failed(error.localizedDescription)
-        }
+        return await moveLibraryItemsIntoFolder(
+            [documentId], folderId: intoFolderId, library: library, steps: steps
+        )
 
     case .copy:
         // Deep-copies through the audited `document.duplicate` action (the same

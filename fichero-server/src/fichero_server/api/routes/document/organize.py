@@ -26,7 +26,9 @@ from fichero_server.api.main import (
     get_library_database_for_write,
     optional_library_path,
     readable_documents,
+    write_check,
 )
+from fichero_server.api.library_header import require_library_path
 from fichero_server.api.routes.document.reading_orders import _live_order, entries_in_sequence
 from fichero_server.api.routes.document.segments import provenance_kind_from_ctx
 from fichero_server.core.naturalsort import in_folder_order
@@ -636,9 +638,11 @@ class OrderDeleted(BaseModel):
 
 @router.post("/sets", response_model=SetCreated)
 async def create_set(
-    body: SetCreateParams, db: Database = Depends(get_library_database_for_write),
-    ctx: ActionContext = Depends(action_context),
+    body: SetCreateParams, http: Request, db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context), library_path: str = Depends(require_library_path),
 ) -> SetCreated:
+    # The folder the body names is where the set lands: the caller must write there (a denied page on a write, #4192).
+    await write_check(http, library_path, db, [body.folder_id], deep=False)
     return SetCreated(**_invoke(db, "set.create", body.model_dump(), ctx))
 
 
@@ -660,17 +664,21 @@ async def delete_set(
 
 @router.post("/orders", response_model=OrderCreated)
 async def create_item_order(
-    body: ItemOrderCreateParams, db: Database = Depends(get_library_database_for_write),
-    ctx: ActionContext = Depends(action_context),
+    body: ItemOrderCreateParams, http: Request, db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context), library_path: str = Depends(require_library_path),
 ) -> OrderCreated:
+    # The order lives on its owner's document (a set's folder): the caller must write there.
+    await write_check(http, library_path, db, [_owner_document_id(db, body.owner_kind, body.owner_id)], deep=False)
     return OrderCreated(**_invoke(db, "item_order.create", body.model_dump(), ctx))
 
 
 @router.post("/orders/{order_id}/place", response_model=EntryPlaced)
 async def place_in_item_order(
-    order_id: str, body: ItemOrderPlaceBody, db: Database = Depends(get_library_database_for_write),
-    ctx: ActionContext = Depends(action_context),
+    order_id: str, body: ItemOrderPlaceBody, http: Request, db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context), library_path: str = Depends(require_library_path),
 ) -> EntryPlaced:
+    # The order is checked by its path id; the item the body puts in it is a page the caller must write too.
+    await write_check(http, library_path, db, [body.item_id], deep=False)
     return EntryPlaced(**_invoke(db, "item_order.place", {"order_id": order_id, **body.model_dump()}, ctx))
 
 

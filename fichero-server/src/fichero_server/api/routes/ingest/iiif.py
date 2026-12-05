@@ -848,9 +848,18 @@ async def import_from_iiif(body: IIIFImportRequest, db: Database = Depends(get_l
     none is made twice. Only https sources."""
     import asyncio
 
-    if not body.url.lower().startswith("https://"):
+    from fichero_server.importers.iiif_import import unwrap_iiif_url
+    from fichero_server.importers.iiif_source import IIIFSourceError, prepare_folder
+
+    url = unwrap_iiif_url(body.url)
+    if not url.lower().startswith("https://"):
         raise HTTPException(status_code=422, detail=f"A IIIF source is an https address: {body.url}")
-    invoked = await asyncio.to_thread(registry.invoke, db, "iiif.import", body.model_dump(), ctx)
+    try:  # the folder exists, named from the source's label, before the job runs; a source that cannot be read says why
+        folder_id = await asyncio.to_thread(prepare_folder, db, url, folder_id=body.folder_id)
+    except IIIFSourceError as exc:
+        raise HTTPException(status_code=422, detail=f"Could not import {url}: {exc}") from exc
+    invoked = await asyncio.to_thread(registry.invoke, db, "iiif.import",
+                                      {**body.model_dump(), "url": url, "folder_id": folder_id}, ctx)
     return IIIFImportStarted(**invoked.result)
 
 

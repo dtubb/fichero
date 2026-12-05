@@ -46,8 +46,10 @@ Both issues are already on this milestone (#291); no new issues were needed.
   (`SidebarCreationHandlers.swift`'s `handleCreateNewFolder` sets `newFolderParentId` from
   the selection, `createFolder` honors it — an earlier fix landed for "previously existed but
   was never read"), and the new folder IS selected (`selectedItemId = "doc:\(newFolder.id)"`). But it
-  does NOT enter rename mode — it shows a name-entry DIALOG (`showingNewFolderDialog`)
-  before creation, and `createFolder` never expands the new parent afterward, so the
+  shows a name-entry DIALOG (`showingNewFolderDialog`) before creation; once created, the one
+  new row is inserted in place under its parent (no reload of the tree, #4824), selected, and
+  opened in rename (`renameState.startRename`, built, not yet seen in the app; not covered by a test).
+  Still open: `createFolder` `createFolder` never expands the new parent afterward, so the
   freshly-selected row can be invisible (unexpanded) — the "phantom selection" #4697
   describes. No test covers any of this (#4697: zero sidebar UI tests exist).
 
@@ -90,7 +92,11 @@ Both issues are already on this milestone (#291); no new issues were needed.
   asserts `parent_id` actually changes and both parents' `child_count` events fire — but the
   client's drag-drop wiring (`SidebarItemRow+DropHandlers.swift`'s `processFolderDropItem` →
   the move dispatch) that triggers it from an actual sidebar drag has no test (zero sidebar
-  UI tests, #4697).
+  UI tests, #4697). Built (#6543): every dragged document goes through ONE audited `document.move` batch
+  (`moveLibraryItemsIntoFolder`, one undo step "Move N Items"), shared by the sidebar row drop, the Library
+  cell drop and the Move to Folder menu; rows re-parent in place (`DocumentStore.applyMoveLocally`). Pinned:
+  `LibraryMovePlanTests` (the owner's folder-and-PDF drop is one batch). Not pinned: the live drop, and the
+  Library pane drop to the root, which still moves one at a time without an undo step.
 - `move.onto-nonfolder-rejected` — **[OK]** `handleDropIntoFolder`
   (`SidebarItemRow+DropHandlers.swift:192-195`) guards `targetFolder.folderKind` and refuses
   (returns `false`, no-op) when the target isn't a folder; `folderKind` returns `nil` for a
@@ -111,19 +117,17 @@ Both issues are already on this milestone (#291); no new issues were needed.
   (`fichero-server/tests/unit/api/test_document_actions.py`).
 
 - `move.drop-on-a-project-moves` — **[GAP]** (#6547; owner 2026-11-11, needs a decision) a plain drop of a folder onto its own project's header moves it to the project's root; only ⌥ copies. One such drop ran `document.duplicate`, then the sidebar re-rendered for a long time (279 rows in one turn); whether ⌥ was held is the open question.
-- `move.self-drop-is-a-noop` — **[PARTIAL]** (#4980 stays open for the highlight half; refusal built in 13a34a779) dropping an item on itself is a drag that
-  slipped, not a request (Finder does the same): no move is attempted, no alert is raised, and one
-  log line (`DragDropLog.refused`) records it. `processFolderDropItem` refuses at validation with the
-  ONE shared check `sidebarDropIsSelfTarget`, which the Library cell drop uses too, and
-  `sidebarDropOutcomeMessage` never counts a self-drop as reportable, alone or among several dragged
-  items. Pinned: `SidebarDropFeedbackTests.selfTargetCheck`, `.selfDropAloneIsSilent`,
-  `.selfDropAmongMixedSelectionIsSilent`, `.selfDropNeverAppearsAlongsideARealRefusal`. Not pinned:
-  the log line itself, and `processFolderDropItem`'s guard (a row method with no seam).
+- `move.self-drop-is-a-noop` — **[PARTIAL]** (#4980 stays open for the highlight half; #6543) dropping an item on itself moves nothing
+  and says why: "N can't be moved into itself" in the drop summary (`sidebarDropOutcomeMessage`), alone or among several
+  dragged items; one log line (`DragDropLog.refused`) records it. `processFolderDropItem` and the Library cell drop (through
+  `libraryMovePlan`) refuse with the ONE shared check `sidebarDropIsSelfTarget`. Pinned: `SidebarDropFeedbackTests.selfTargetCheck`,
+  `.selfDropAloneIsReported`, `.selfDropAmongMixedSelectionIsReported`, `.selfDropAndCircularAreBothNamed`,
+  `LibraryMovePlanTests.selfDrop`. Not pinned: `processFolderDropItem`'s guard (a row method with no seam).
 - `move.into-own-descendant-explains` — **[PARTIAL]** (#4980) dropping a folder into its own
   descendant is refused with a one-line explanation ("N would nest a folder inside itself"),
   unlike a self-drop: it is a real refusal the user should hear about. The message is pinned by
-  `SidebarDropFeedbackTests.partialDropSummarises` and `.selfDropNeverAppearsAlongsideARealRefusal`;
-  the tree walk that decides "descendant" (`SidebarItemRow.isDescendant`) has no direct test.
+  `SidebarDropFeedbackTests.partialDropSummarises` and `.selfDropAndCircularAreBothNamed`; the Library cell
+  drop decides it in `libraryMovePlan` (`LibraryMovePlanTests.ownChild`); the sidebar's tree walk that decides "descendant" (`SidebarItemRow.isDescendant`) has no direct test.
 - `move.no-highlight-over-self` — **[GAP]** (#4980, kept open for this) a row must not light up as a
   drop target while the dragged item is over itself, so the drop is visibly not on offer. NOT built:
   SwiftUI drop validation cannot read the dragged item's identity synchronously and the app keeps
@@ -351,7 +355,7 @@ Shared libraries appear in PROJECTS, not in a section of their own; the three be
 - `sidebar.guest-has-no-library-of-its-own` — **[PARTIAL]** (#6556; manager, 2026-11-12) a device whose engine is always another Mac's (an iPad or iPhone paired to a host) has no library of its own, so its sidebar shows only the host's: the always-there section is drawn only while it holds the host's paired library (`LibraryManager.adoptPairedRemoteLibrary`), never the device's own global package, which no engine serves. A Mac always draws its own. *Built:* `SidebarProjectSections.showsAlwaysThere`. *Test:* `AlwaysThereOnAGuestTests`. *Not seen:* the unpaired or not-yet-adopted iPad on screen; and the host's own always-there library still appears in the shared Mac's list, which `sharing.guest.machines-group`'s open-libraries rule (#6556) covers.
 
 ## Triaged from the backlog (2026-10-04)
-- `sidebar.drag-identity-edges` — **[GAP]** (#4530) a foreign plain-text drag is not blamed as internal, a user folder named fichero-drag-* is not swallowed, and canonicalLibraryKey matching is case-insensitive.
+- `sidebar.drag-identity-edges` — **[OK]** (#4530) a foreign plain-text drag is not blamed as internal, a user folder named fichero-drag-* is not swallowed, and canonicalLibraryKey matching is case-insensitive. Built: `isFicheroInternalDragExport` needs `fichero-drag-<UUID>` directly under the temp dir, `dropInfoLooksLikeInAppDrag` tests `.ficheroDragItem`, `canonicalLibraryKey` lower-cases. Pinned: `Views/Sidebar/ForeignTextDragIdentityTests.swift`, `Views/Sidebar/SidebarDropExportAndOutcomeTests.swift`, `Views/Shell/DropTempPrefixSeparationTests.swift`, `Models/LibraryCanonicalIdentityTests.swift`.
 - `sidebar.drop-on-content-pane-silent` — **[GAP]** (#4551) releasing an in-app library drag on the content pane is a silent no-op, never a modal Import Error (message still in ContentView+ActionsImport.swift).
 - `onboarding.minimal-local-first` — **[GAP]** (#2719) First run uses a default library, asks only needed permissions, and every step is optional.
 - `launch.opens-global-inbox` — **[GAP]** (#4017) Mac launch opens what the app had open straight into the main window with no library prompt or spinner; onboarding is a sheet.

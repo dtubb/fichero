@@ -51,7 +51,6 @@ class _TopicStatement(BaseModel):
     verb: str = Field(default="", description="Predicate verb or verb phrase.")
     object: str = Field(default="", description="Object or complement.")
     source_text: str = Field(description="Exact supporting quote from the page.")
-    confidence: float = Field(default=0.65, ge=0.0, le=1.0)
 
 
 class _TopicStatements(BaseModel):
@@ -400,7 +399,6 @@ async def book_index_extract(
                 claim_text = str(statement.get("text") or "").strip()
                 if not claim_text:
                     claim_text = f"{entry.term} {verb} {obj}."
-                confidence = float(statement.get("confidence") or 0.65)
                 claim_id = save_claim(
                     db,
                     claim_text,
@@ -411,7 +409,6 @@ async def book_index_extract(
                     source_char_start=char_start if char_start >= 0 else None,
                     source_char_end=char_end,
                     claim_type=ClaimType.fact,
-                    confidence=confidence,
                     metadata={
                         "topic": entry.term,
                         "index_page_refs": entry.page_refs,
@@ -427,7 +424,6 @@ async def book_index_extract(
                     svo_object=obj,
                     provider=getattr(llm_config, "provider", None),
                     model=getattr(llm_config, "model", None),
-                    confidence_origin="llm",
                 )
                 if claim_id is not None:
                     statements_written += 1

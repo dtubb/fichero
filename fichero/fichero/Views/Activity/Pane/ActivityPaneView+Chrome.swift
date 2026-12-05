@@ -206,20 +206,32 @@ extension ActivityPaneView {
         }
     }
 
+    /// The filter filters rows, so it is drawn only where the centre shows rows.
+    var filterShown: Bool {
+        ToolbarFollowsContent.activityFilterShown(
+            showsHead: showsHead,
+            offersCentreViews: ActivityCentreView.offered(for: prefs.tab).count > 1,
+            graphsFull: graphsFull,
+            centreShowsRows: ToolbarFollowsContent.centreShowsRows(prefs.centreView(for: prefs.tab), onRecipes: prefs.tab == .recipes)
+        )
+    }
+
     /// The pane's one bottom bar, the app's (`activity.pane.bottom-bar-like-every-pane`, #6588): the Filter field with what the
     /// list shows in its menu, and the status figures. The columns are chosen from a column header's menu, their widths kept
     /// (`activity.pane.columns-from-the-header`, decision 35).
     var bottomBar: some View {
         PaneFilterBar(placement: .bottom) {
-            PaneFilterField(text: Binding(get: { prefs.filter }, set: { value in update { $0.filter = value } }),
-                            prompt: "Filter: model: Kraken state: failed", accessibilityID: "activity.filter") {
-                Toggle("Show Archived", isOn: $showArchived)
-                Divider()
-                Button("Failed") { update { $0.filter = "state: failed" } }
-                Button("Today") { update { $0.filter = "date: today" } }
-                Button("Started Automatically") { update { $0.filter = "started by: automatic" } }
+            if filterShown {
+                PaneFilterField(text: Binding(get: { prefs.filter }, set: { value in update { $0.filter = value } }),
+                                prompt: "Filter: model: Kraken state: failed", accessibilityID: "activity.filter") {
+                    Toggle("Show Archived", isOn: $showArchived)
+                    Divider()
+                    Button("Failed") { update { $0.filter = "state: failed" } }
+                    Button("Today") { update { $0.filter = "date: today" } }
+                    Button("Started Automatically") { update { $0.filter = "started by: automatic" } }
+                }
+                .frame(maxWidth: 360)
             }
-            .frame(maxWidth: 360)
             Spacer(minLength: 8)
             // The window's figures are its bottom panel's; the bar keeps the notice there, the whole line in a main window's pane.
             Text((showsHead ? [statusBarText, notice] : [notice]).compactMap { $0 }.joined(separator: " · "))

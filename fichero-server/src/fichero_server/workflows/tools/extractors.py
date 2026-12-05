@@ -379,8 +379,7 @@ _SECTIONS: list[dict[str, Any]] = [
             '{"marker": "...", "cited_work": "...", '
             '"stance": "cites|supports|extends_reading|contests_reading|'
             'critiques|defends", "claim_text": "...", '
-            '"excerpt": "...", "char_start": 0, "char_end": 12, '
-            '"confidence": 0.8}'
+            '"excerpt": "...", "char_start": 0, "char_end": 12}'
         ),
         "instruction": (
             "Detect every in-text citation marker in the document body "
@@ -2006,7 +2005,6 @@ def _write_citation_usage_rows(
             source_char_start=char_start,
             source_char_end=char_end,
             claim_type=ClaimType.interpretation,
-            confidence=confidence,
             metadata={
                 "citation_id": citation.id,
                 "reference_id": reference_id,
@@ -2026,7 +2024,6 @@ def _write_citation_usage_rows(
             provider=provider,
             model=model,
             speaker_name=speaker_name,
-            confidence_origin="llm",
             claim_recorded_at=(source_doc.metadata or {}).get("date") if source_doc else None,
         )
         if claim_id is not None:
@@ -2442,9 +2439,11 @@ def write_mentions(
     *,
     name: str,
     page_label: str | None = None,
+    score: float | None = None,
 ) -> int:
     """Write the entity's mentions on this page: one supporting source per span of `text`, on its line when
-    `lines` has one. A span already recorded is rewritten (a page tied since names its line now). No spans:
+    `lines` has one. `score` is the tagger's own score for the name, kept as `mention_score` on each mention
+    written (none when the maker returned none). A span already recorded is rewritten (a page tied since names its line now). No spans:
     the name is kept unanchored with `mention_unanchored_reason`, unless the entity already has a mention on
     this page. Returns the number of mentions on a line."""
     from fichero_server.models.knowledge import KnowledgeEntity, SourceSupport
@@ -2467,7 +2466,8 @@ def write_mentions(
             on_lines += anchor is not None
             new.append(SourceSupport(source_document_id=document_id, source_page_label=page_label,
                                      source_excerpt=text[start:end], source_char_start=start,
-                                     source_char_end=end, source_anchor=anchor))
+                                     source_char_end=end, source_anchor=anchor,
+                                     **({} if score is None else {"mention_score": score})))
         keys = {(start, end) for start, end in spans}
         kept = [s for s in supports if s.source_document_id != document_id or (
             (s.source_char_start, s.source_char_end) not in keys
@@ -2783,7 +2783,8 @@ def _write_kg_rows(
         except Exception:
             detected_language = None
 
-    source_is_english = (detected_language or "").lower() in {"", "en"}
+    # A page the detector cannot name is not taken for English: only an English verdict writes English verbs.
+    source_is_english = (detected_language or "").lower() == "en"
 
     # Provider/model attribution (#1113): combine the LLM provider/model
     # with the static "+heuristic-svo" suffix when our local SVO synthesis
@@ -3158,15 +3159,8 @@ def _write_kg_rows(
         epistemic = _coerce_enum(item.get("epistemic_status"), EpistemicStatus)
         ctype = _coerce_enum(item.get("claim_type"), ClaimType)
 
-        # Per-claim confidence (#1113): explicit LLM-extracted SVO is
-        # more reliable than synthesised; rejected claims get a floor
-        # so they sort low without disappearing.
-        if epistemic and getattr(epistemic, "value", "") == "rejected":
-            claim_confidence = 0.3
-        elif raw_verb_present and raw_obj_present:
-            claim_confidence = 0.7
-        else:
-            claim_confidence = 0.5
+        # No confidence and no confidence source are written here: nobody measured the claim
+        # (`kg.confidence.no-made-up-figure`), and a model's own stated certainty is not read.
 
         # Temporal scope (#904) — empty strings become None so the
         # KnowledgeClaim field stays NULL when the LLM doesn't date it.
@@ -3249,7 +3243,6 @@ def _write_kg_rows(
                 provider=base_provider_label,
                 model=claim_model_label,
                 language=detected_language,
-                confidence=claim_confidence,
                 # #1123 Phase D — separate per-claim source_language
                 # from the doc-level `language` arg (both point at
                 # detected_language today; the distinction matters
@@ -3257,9 +3250,6 @@ def _write_kg_rows(
                 # pass overrides per-claim) and record whether the
                 # SVO came from the LLM or our heuristic fallback.
                 source_language=detected_language,
-                confidence_origin=(
-                    "heuristic" if svo_synthesised else "llm"
-                ),
                 claim_recorded_at=doc_date,
             )
             continue
@@ -3320,9 +3310,7 @@ def _write_kg_rows(
                     provider=base_provider_label,
                     model=claim_model_label,
                     language=detected_language,
-                    confidence=claim_confidence,
                     source_language=detected_language,
-                    confidence_origin=("heuristic" if svo_synthesised else "llm"),
                     claim_recorded_at=doc_date,
                     **quote_kw,
                 )
@@ -3471,13 +3459,9 @@ def _write_kg_rows(
             provider=base_provider_label,
             model=claim_model_label,
             language=detected_language,
-            confidence=claim_confidence,
             # #1123 Phase D — see the parallel date-style block above
-            # for rationale on source_language + confidence_origin.
+            # for rationale on source_language.
             source_language=detected_language,
-            confidence_origin=(
-                "heuristic" if svo_synthesised else "llm"
-            ),
             claim_recorded_at=doc_date,
             **quote_kw,
         )

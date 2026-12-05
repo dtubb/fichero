@@ -127,7 +127,7 @@ def install(root, machine: str, dmg: str = "", wait: int = 20) -> tuple[int, str
     return row(0 if r.returncode == 0 and running else 1, out.strip(), app_running=running, engine_running=engine)
 
 
-TEST_PLUGINS = ("pytest", "anyio", "hypothesis", "langsmith", "pytest-timeout", "pytest-asyncio")
+TEST_PLUGINS = ("pytest", "anyio", "hypothesis", "langsmith", "pytest-timeout", "pytest-asyncio", "pytest-xdist")  # pytest-xdist: runner-cores (owner 2026-12-03)
 CLOSURE = r'''
 import json, re, sys
 from importlib import metadata

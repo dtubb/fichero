@@ -215,11 +215,13 @@ extension SidebarView {
                 name: name, parentId: parentId
             )
             logger.info("Created folder: \(name)")
-            rebuildCaches()
+            // The store inserted the one row in place and `SidebarObservers` patches the caches from that
+            // change, so there is no explicit rebuild here (#4824).
             // Select the just-created folder so the user can immediately see its
             // contents (empty) in the grid — matches the behavior for newly
-            // created searches/chats/workflows (#573).
+            // created searches/chats/workflows (#573) — and open it in rename.
             selectedItemId = "doc:\(newFolder.id)"
+            renameState.startRename(itemId: "doc:\(newFolder.id)", currentName: newFolder.name)
         } catch {
             logger.error("Failed to create folder: \(error)")
             sidebarState.newFolderErrorMessage = error.localizedDescription

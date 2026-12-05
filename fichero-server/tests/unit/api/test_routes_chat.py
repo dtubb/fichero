@@ -208,6 +208,11 @@ class TestChatWithSources:
                 "document_name": "Lovelace notes",
                 "excerpt": "Ada Lovelace wrote notes on the Analytical Engine.",
                 "relevance_score": 1.0,
+                "label": 1,
+                "kind": "page",
+                "char_start": 0,
+                "char_end": 50,
+                "claim_id": None,
             }
         ]
         assert data["model_used"] == "openai/gpt-4o-mini"
@@ -263,6 +268,11 @@ class TestChatWithSources:
                 "document_name": "Contained Doc",
                 "excerpt": "Contained archive evidence.",
                 "relevance_score": 1.0,
+                "label": 1,
+                "kind": "page",
+                "char_start": 0,
+                "char_end": 27,
+                "claim_id": None,
             }
         ]
 
@@ -534,6 +544,11 @@ class TestChatWithSources:
                 "document_name": "Archive note",
                 "excerpt": "Ada kept detailed archival notes.",
                 "relevance_score": 0.91,
+                "label": None,
+                "kind": "page",
+                "char_start": None,
+                "char_end": None,
+                "claim_id": None,
             }
         ]
 

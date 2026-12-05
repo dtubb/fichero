@@ -26,6 +26,14 @@ extension ActivityJob {
         var primaryAction: String? { actions.first }
     }
 
+    /// A failed row's line: the failure's `words` first and its `fix` under them; the row's `reason` for a row with no `failure`
+    /// (an engine from before it); nil when it has neither (`run.fail.activity-says-the-kind`).
+    var failureLine: String? {
+        if let failure { return FailureAlertPrompt.message(why: failure.words, fix: failure.fix) }
+        guard let reason, !reason.isEmpty else { return nil }
+        return reason
+    }
+
     /// One of a recipe run's stages, as the engine counts it: Set Up's order, its state and its pages.
     struct Stage: Equatable {
         let title: String

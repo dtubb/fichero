@@ -19,6 +19,8 @@ struct ReadingOrderPicker: View {
     @State private var ownModel = ReadingOrderPickerModel()
     /// Why the last step or create did nothing, or what a continuation did; cleared by the next.
     @State var note: String?
+    /// The alert for a failed delete of an order (`affordances.failure.delete-order-alerts`).
+    @State private var deleteFailure: FailureAlertPrompt?
 
     var menu: ReadingOrderPickerModel { model ?? ownModel }
     private var shown: ReadingOrderSummary? { store.orders.first { $0.id == store.orderId } }
@@ -68,6 +70,7 @@ struct ReadingOrderPicker: View {
         } message: {
             Text("The page's boxes and lines in this pass go with it. Edit ▸ Undo brings them back.")
         }
+        .failureAlert($deleteFailure)
         .alert(menu.naming?.title ?? "", isPresented: Binding(get: { menu.naming != nil }, set: { if !$0 { menu.naming = nil } })) {
             TextField("Name", text: Binding(get: { menu.name }, set: { menu.name = $0 }))
             Button("Create") {
@@ -84,15 +87,17 @@ struct ReadingOrderPicker: View {
 
     /// Delete This Order… (a Layout Order): the pass it comes from, through Info › Making's own `segment.pass_delete` (⌘Z).
     private func deletePass(_ passId: String) async {
-        guard let segmentService, let actionsService = actionStore?.actionsService else { return }
-        do {
-            try await PassDeletion.run(documentId: documentId, passId: passId, actionsService: actionsService,
-                                       store: SegmentStore.shared(for: segmentService), steps: windowSteps)
-            try? await store.reloadOrders()
-            note = nil
-        } catch {
-            note = "The order could not be deleted: \(error.localizedDescription)"
+        let orderName = shown.map(ReadingOrderChoice.title) ?? "This order"
+        var delete: (() async throws -> Void)?
+        if let segmentService, let actionsService = actionStore?.actionsService {
+            delete = {
+                try await PassDeletion.run(documentId: documentId, passId: passId, actionsService: actionsService,
+                                           store: SegmentStore.shared(for: segmentService), steps: windowSteps)
+            }
         }
+        let store = store
+        deleteFailure = await OrderDeletion.run(orderName: orderName, delete: delete, reload: { try await store.reloadOrders() })
+        if deleteFailure == nil { note = nil }
     }
 
     /// New Order / New Flow: the audited create, then show what it made.

@@ -146,3 +146,35 @@ def test_the_loop_job_is_off_without_github_watch_and_runs_every_n_seconds_when_
 def test_an_es256_der_signature_becomes_the_64_byte_jwt_form():
     der = bytes([0x30, 0x45, 0x02, 0x21, 0x00]) + b"\x81" * 32 + bytes([0x02, 0x20]) + b"\x02" * 32
     assert gh_watch._der_to_raw(der) == b"\x81" * 32 + b"\x02" * 32
+
+
+def test_daily_mode_raises_one_alert_a_day_for_a_red_tests_workflow_and_each_mode_one_per_job(root, monkeypatch):
+    monkeypatch.setattr(gh_watch.time, "strftime", lambda fmt: "2026-12-04")
+    red = {**TESTS_RUN, "conclusion": "failure"}
+    jobs = [{"databaseId": i, "name": f"engine ({i}/8)", "conclusion": "failure"} for i in (1, 2, 3)]
+    (root / "harness.toml").write_text(TOML + '[ci]\nhosted_red_alerts = "daily"\n')
+    for head in ("a" * 40, "b" * 40, "c" * 40):  # three pushes, three reds, one day
+        gh_watch.main_run(root, world=world(root, tests_run={**red, "headSha": head}, tests_jobs=jobs), out=lambda s: None)
+    assert len([a for a in alerts() if a.startswith("Tests is red")]) == 1
+    assert not [a for a in alerts() if a.startswith("Tests job")]
+    (root / "harness.toml").write_text(TOML)  # the committed default: unchanged, one per failed job
+    journal.STATE.joinpath("gh-watch.json").unlink()
+    gh_watch.main_run(root, world=world(root, tests_run=red, tests_jobs=jobs), out=lambda s: None)
+    assert len([a for a in alerts() if a.startswith("Tests job")]) == 3
+
+
+def test_hosted_red_alerts_refuses_an_unknown_mode(root):
+    (root / "harness.toml").write_text(TOML + '[ci]\nhosted_red_alerts = "hourly"\n')
+    with pytest.raises(ValueError):
+        gh_watch.load(root)
+
+
+def test_daily_alert_is_cleared_by_a_run_with_no_failed_job(root):
+    red = {**TESTS_RUN, "conclusion": "failure"}
+    (root / "harness.toml").write_text(TOML + '[ci]\nhosted_red_alerts = "daily"\n')
+    jobs = [{"databaseId": 1, "name": "engine (1/8)", "conclusion": "failure"}]
+    gh_watch.main_run(root, world=world(root, tests_run=red, tests_jobs=jobs), out=lambda s: None)
+    assert [a for a in alerts() if a.startswith("Tests is red")]
+    green = [{**j, "conclusion": "success"} for j in jobs]
+    gh_watch.main_run(root, world=world(root, tests_jobs=green), out=lambda s: None)
+    assert not [a for a in alerts() if a.startswith("Tests is red")]

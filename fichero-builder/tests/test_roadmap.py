@@ -133,3 +133,10 @@ def test_the_rotating_lane_is_ticked_and_the_feed_takes_only_the_phases_mileston
     monkeypatch.setattr(milestone, "list_issues", lambda title, **k: asked.append(title) or [])
     queue.next_in_order(tmp_path, set())
     assert asked == ["a"], "b has a spec and issues may wait, but it is not in the phase"
+
+
+def test_the_check_refuses_a_phase_that_lists_its_milestones_out_of_build_order():
+    """build-order.md is the only milestone order: a phase names milestones, and never in another order."""
+    bad, _ = roadmap.check(phases(["b", "z", "a"], ["c"]), in_order=["a", "b", "c"], parked=["z"], on_github=None)
+    assert bad == ["phase p0 lists 'a' after 'b': build-order.md puts it before"], "a Parked milestone has no place in the order"
+    assert roadmap.check(phases(["a", "c"], ["b"]), ["a", "b", "c"], [], None)[0] == [], "a phase is a release box: only each list's own order is judged"

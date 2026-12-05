@@ -17,6 +17,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
+from fichero_server.knowledge._common import stated_confidence
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.main import document_reader, entity_visible, get_library_database, whole_library_reader_only
 from fichero_server.db import Database
@@ -452,6 +453,7 @@ def neighborhood_impl(
     ``entity.neighborhood`` action the chat agent calls run the SAME bounded BFS,
     ranking, and truncation. Raises ``HTTPException(404)`` on an unknown entity.
     """
+    from fichero_server.knowledge.svo_quality import is_date_only
     from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
 
     focus = db.get(KnowledgeEntity, entity_id)
@@ -539,7 +541,8 @@ def neighborhood_impl(
                     # If the claim had ONLY this entity and a literal
                     # object, emit an edge to the literal so the viz
                     # can still show "X — verb — <object phrase>".
-                    if obj_text and not any(
+                    # An object that is only a date is the statement's own date, never a node.
+                    if obj_text and not is_date_only(obj_text) and not any(
                         o for o in cl_entities if o != source_id and o in by_id
                     ):
                         candidate_edges.append(_make_edge(
@@ -1052,7 +1055,7 @@ def _make_edge(
             and hasattr(claim.epistemic_status, "value")
             else str(claim.epistemic_status) if claim.epistemic_status else None
         ),
-        confidence=claim.confidence,
+        confidence=stated_confidence(claim.confidence, claim.confidence_source),
         time_start=claim.time_start,
         time_end=claim.time_end,
         time_precision=claim.time_precision,

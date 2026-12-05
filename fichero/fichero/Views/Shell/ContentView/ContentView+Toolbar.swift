@@ -409,7 +409,9 @@ extension ContentView {
             ToolbarItem(id: ContentToolbarID.workflowSuggest, placement: Self.islandNeighbourPlacement) {
                 HStack(spacing: 2) {
                     workflowSuggestButton
-                    annotationBarToggle
+                    if markupPageShown {
+                        annotationBarToggle
+                    }
                 }
                 .padding(.horizontal, 5)
             }

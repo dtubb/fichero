@@ -114,8 +114,10 @@ it token-efficiently with fabel/opus?
 - `orch.swiftlint-item-adds-no-warnings` — **[OK]** (#5995) `check_swiftlint_warning_ratchet.py --since <base>` fails an item whose changed Swift files gain warnings of any rule or inline `swiftlint:disable` comments, judged under the merge-base's configs, while the total is over its best; `gate part` and `verify_all.sh --fast` run it against `origin/integration`. Counted per rule across the changed files, so a move passes and removals can net off an addition. It reads a timeout or a tool failure as BLIND, never as fired. *Test:* `test_check_swiftlint_warning_ratchet.py`.
 
 - `runner-failover.runners-in-order` — **[OK]** the Swift tests and the build rung try `[check].build_remotes` in order (`host:dir`, or `local`
-  for this Mac, which runs only with `[check].local_fallback`, under the build lock and a disk floor); the first runner that answers
-  builds and runs the tests. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
+  for this Mac, which runs only with `[check].local_fallback`, under the build lock and a disk floor, and only when the list names no
+  other runner: owner 2026-12-03, the Swift build and its tests never run on this Mac while a runner is named; a `localhost:` entry is
+  this Mac too and is dropped likewise); the first runner that answers builds and runs the tests.
+  *Test:* `fichero-builder/tests/test_runner_failover_swift.py`, `fichero-builder/tests/test_selftest.py`.
 - `runner-failover.down-host-is-skipped` — **[OK]** a host that fails to connect is marked down on disk and skipped for ten minutes.
   *Test:* `fichero-builder/tests/test_runner_failover.py`.
 - `runner-failover.all-down-holds-the-train` — **[OK]** with every runner unreachable the Swift rung is a not-run row, one alert (not one per

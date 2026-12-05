@@ -214,6 +214,12 @@ container that moves its pages in and reads as one document. The choice between 
 researcher's: Group says *these pages are one document*; a set says *these things belong
 together*.
 
+A set is the canvas's half of the organizing area; the sidebar's half is the categories and prototypes in
+[`attributes-and-prototypes.md`](../source/attributes-and-prototypes.md), section 8:
+a category is a tree of kinds, and a thing's place in it is a membership `{category, state, by, basis, cites}`
+that a run may propose and only a person accepts. Both name what belongs together without moving anything in the
+library. Whether a set's `member_of` link and a category membership are one record is the open question below.
+
 ### Relations
 
 Every relation is a `TypedLink`. Eight keys are new; the rest are already in the vocabulary. A ninth,
@@ -501,6 +507,10 @@ The three reads (`relations`, `filed-order`, `entries`) leave out what sits on a
 count it in `withheld`, as every listing does (#5135/#5180); the API reference gives which counts are taken
 before that filter. Test:
 `fichero-server/tests/unit/security/test_a_page_deny_reaches_every_read.py::test_the_organize_listings_leave_out_a_denied_page`.
+The writes (`POST /api/organize/sets`, `POST /api/organize/orders`, `POST /api/organize/orders/{order_id}/place`)
+check the page each body id names with `write_check`, and a set or an order owner resolves to its folder, so a caller
+denied the page is refused (403). Test:
+`fichero-server/tests/unit/security/test_body_id_routes_check_their_documents_6320.py::test_the_organize_writes_refuse_a_denied_page`.
 
 ### B. The board
 
@@ -1023,4 +1033,9 @@ one line here).
 
 ## Open questions for the owner
 
-None open.
+1. **Is a set's membership a category membership?** A set here is a `CanvasItem` with a `member_of` link from
+   each member; a category in `../source/attributes-and-prototypes.md` section 8 keeps memberships as
+   `{category, state, by, basis, cites}` records. One record for both would let a set be promoted to a category
+   (and a category shown as a set on a board) with its proposals, acceptances and citations intact; two records
+   keep a set as a quick, local grouping with no review state. The canvas build (Stage 1) can proceed either way,
+   but Step 2.3 (sets and their boards) is shaped by the answer.

@@ -115,3 +115,9 @@ def test_the_page_has_a_machines_panel_on_the_main_view_and_the_console_serves_i
     page, src = console.PAGE.read_text(), (console.PAGE.parent / "console.py").read_text()
     assert 'useApi("/api/machines"' in page and "<${Machines} st=${st} />" in page
     assert 'path == "/api/machines"' in src and "fleet.machines_now(ROOT)" in src
+
+
+def test_the_runner_probe_script_has_balanced_double_quotes():
+    """2026-12-03: a `"` right before the closing triple quote was eaten by Python; every runner read unreachable."""
+    from fichero_builder import check_tool
+    assert check_tool.PROBE.count('"') % 2 == 0

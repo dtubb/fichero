@@ -51,3 +51,11 @@ struct RevokeOwnPairingTests {
         #expect(!revoked)
     }
 }
+
+@Suite("Pairing notices")
+struct PairingNoticeTests {
+    @Test("the connected-but-silent notice is one shared text")
+    func connectedButSilentNoticeIsShared() {
+        #expect(RemoteClientPairing.connectedButSilentNotice == "Connected — Fichero on your Mac is not responding yet.")
+    }
+}

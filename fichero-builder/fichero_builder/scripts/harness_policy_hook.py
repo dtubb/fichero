@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the folder holding fichero_builder
+from fichero_builder import jail as J  # noqa: E402
 from fichero_builder import policy_hook as ph  # noqa: E402
 from fichero_builder.client import CHECKOUT as ROOT  # noqa: E402
 
@@ -29,7 +30,8 @@ if a.commit_msg:
 else:
     event = json.load(sys.stdin)
     bound = ph.bound_for(a.root, a.diff_bound, a.diff_base) if a.diff_bound else None
-    r = ph.check(event, cfg, worktree=Path(a.worktree), scratch=Path(a.scratch), bound=bound)
+    jail = J.load(a.root)
+    r = ph.check(event, cfg, worktree=Path(a.worktree), scratch=Path(a.scratch), bound=bound, test_workers=jail.test_workers if jail else None)
     reasons = [r] if r else []
 if reasons:
     if os.environ.get("FICHERO_HARNESS_LOG"):

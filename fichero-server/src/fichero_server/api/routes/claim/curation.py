@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from copy import deepcopy
 from datetime import datetime
+from fichero_server.knowledge._common import stated_confidence
 from fichero_server.core.timeutil import utc_now
 from typing import Any, Literal
 
@@ -183,7 +184,7 @@ class QueueClaimItem(BaseModel):
     curation_state: str
     claim_type: str | None
     epistemic_status: str | None
-    confidence: float
+    confidence: float | None
     source_document_id: str | None
     entity_ids: list[str]
     entity_names: list[str]  # Resolved entity names
@@ -243,7 +244,7 @@ def _build_queue_item(claim: KnowledgeClaim, db: Database) -> QueueClaimItem:
         epistemic_status=claim.epistemic_status.value
         if claim.epistemic_status
         else None,
-        confidence=claim.confidence,
+        confidence=stated_confidence(claim.confidence, claim.confidence_source),
         source_document_id=claim.source_document_id,
         entity_ids=claim.entity_ids,
         entity_names=_get_entity_names(claim.entity_ids, db),
@@ -427,9 +428,12 @@ def _merge_claim_provenance(
         survivor.attribution_chain,
         [value for claim in absorbed_claims for value in claim.attribution_chain],
     )
-    survivor.confidence = max(
-        [survivor.confidence, *(claim.confidence for claim in absorbed_claims)]
-    )
+    confidence_values = [
+        value
+        for value in [survivor.confidence, *(claim.confidence for claim in absorbed_claims)]
+        if value is not None
+    ]
+    survivor.confidence = max(confidence_values) if confidence_values else None
     evidential_values = [
         value
         for value in [
@@ -878,15 +882,10 @@ def prune_trivial_claims_impl(
     now = utc_now()
     suppressed_ids: list[str] = []
     for claim in identified:
-        next_confidence = min(claim.confidence, 0.2)
-        if (
-            claim.curation_state == ClaimCurationState.rejected
-            and claim.confidence == next_confidence
-        ):
+        if claim.curation_state == ClaimCurationState.rejected:
             continue
         before_state = claim.model_dump(mode="json")
         claim.curation_state = ClaimCurationState.rejected
-        claim.confidence = next_confidence
         claim.updated_at = now
         db.save(claim)
         _log_claim_curation_mutation(

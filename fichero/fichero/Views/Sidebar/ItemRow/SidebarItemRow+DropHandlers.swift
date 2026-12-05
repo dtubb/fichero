@@ -199,6 +199,7 @@ extension SidebarItemRow {
 
         var movedCount = 0
         var asyncOps: [(SidebarDropOperation, String)] = []
+        var moveIds: [String] = []
         var skips = SidebarDropSkipSummary()
         // Sampled ONCE at the drop moment: ⌥-drop copies document payloads,
         // ⌘⌥-drop makes aliases at the target (Finder modifier grammar).
@@ -226,6 +227,8 @@ extension SidebarItemRow {
                 movedCount += 1
             case .asyncOp(let operation, let bareId):
                 asyncOps.append((operation, bareId))
+            case .moveDocument(let bareId):
+                moveIds.append(bareId)
             case .skipped:
                 break
             }
@@ -233,6 +236,7 @@ extension SidebarItemRow {
         finishFolderDrop(
             targetFolder: targetFolder,
             movedCount: movedCount,
+            moveIds: moveIds,
             asyncOps: asyncOps,
             skips: skips
         )
@@ -247,6 +251,7 @@ extension SidebarItemRow {
     private func finishFolderDrop(
         targetFolder: SidebarItem,
         movedCount: Int,
+        moveIds: [String],
         asyncOps: [(SidebarDropOperation, String)],
         skips: SidebarDropSkipSummary
     ) {
@@ -254,6 +259,26 @@ extension SidebarItemRow {
         Task {
             var applied = movedCount
             var failed = 0
+            // Every dragged document in ONE audited move batch: one undo step for the whole selection (#6543).
+            if !moveIds.isEmpty {
+                if let library {
+                    switch await moveLibraryItemsIntoFolder(
+                        moveIds, folderId: folderId, library: library, steps: windowState.steps
+                    ) {
+                    case .applied:
+                        applied += moveIds.count
+                    case .failed(let reason):
+                        sidebarRowLogger.error("Move failed: \(reason)")
+                        sidebarState.dropErrorMessage = reason
+                        failed += moveIds.count
+                    }
+                } else {
+                    DragDropLog.refused(
+                        "sidebar-row-move", reason: "no library bound to this window (folder \(folderId))"
+                    )
+                    failed += moveIds.count
+                }
+            }
             for (operation, bareId) in asyncOps {
                 let succeeded: Bool
                 switch operation {
@@ -284,6 +309,7 @@ extension SidebarItemRow {
     enum FolderDropItemOutcome {
         case moved
         case asyncOp(SidebarDropOperation, bareId: String)
+        case moveDocument(bareId: String)
         case skipped
     }
 
@@ -309,11 +335,10 @@ extension SidebarItemRow {
         }
         // #4980: refused at validation, before any move is attempted — the
         // shared self-check every drop site uses (see SidebarDropFeedback).
-        // No alert follows (sidebarDropOutcomeMessage excludes selfDrop);
-        // only a log line, so the refusal still leaves a trace.
+        // The summary names it ("can’t be moved into itself", #6543).
         guard !sidebarDropIsSelfTarget(draggedId: itemID, targetId: targetFolder.id) else {
             skips.selfDrop += 1
-            DragDropLog.refused("sidebar-row", reason: "'\(itemID)' dropped onto itself — ignored, no alert")
+            DragDropLog.refused("sidebar-row", reason: "'\(itemID)' dropped onto itself — refused")
             return .skipped
         }
         if isDescendant(targetFolder.id, of: itemID) {
@@ -332,6 +357,7 @@ extension SidebarItemRow {
             return .asyncOp(operation, bareId: extractActualId(from: itemID))
         case .move:
             sidebarRowLogger.debug(" Validation passed, routeMove \(itemID) → \(targetFolder.id)")
+            if sourceKind == .document { return .moveDocument(bareId: extractActualId(from: itemID)) }
             Task {
                 await routeMove(itemId: itemID, targetFolder: targetFolder)
             }

@@ -12,6 +12,7 @@ struct WorkflowDiagramPreview: View {
     @State private var pythonCode: String?
     @State private var isLoading: Bool = true
     @State private var error: String?
+    @State private var diagramFailure: FailureAlertPrompt?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -126,6 +127,7 @@ struct WorkflowDiagramPreview: View {
             }
         }
         .frame(minWidth: 900, minHeight: 600)
+        .failureAlert($diagramFailure)
         .task {
             guard !Task.isCancelled else { return }
             await loadContent()
@@ -150,7 +152,8 @@ struct WorkflowDiagramPreview: View {
         do {
             mermaidCode = try await workflowStore.fetchWorkflowDiagramMermaid(workflowId)
         } catch {
-            // Diagram loading failure is not fatal
+            // The code beside it still loads; the alert says the diagram did not.
+            diagramFailure = .failed("The diagram could not be loaded", object: workflowName, error: error)
         }
     }
 

@@ -14,15 +14,17 @@ final class SidebarDropExportAndOutcomeTests: XCTestCase {
     // MARK: - Our own export, recognised by URL alone
 
     /// The widest-scope drop target cannot see providers, so it recognises our
-    /// export by the temp-directory prefix. Any path COMPONENT counts, at any
-    /// depth — the exported file sits inside a per-drag directory.
+    /// export by its directory: `fichero-drag-<UUID>` directly under the
+    /// temporary directory. Files at any depth inside it count.
     func testOurOwnExportIsRecognisedAtAnyDepth() {
-        XCTAssertTrue(isFicheroInternalDragExport(
-            URL(fileURLWithPath: "/var/folders/zz/fichero-drag-ABC/Scan.pdf")
-        ))
-        XCTAssertTrue(isFicheroInternalDragExport(
-            URL(fileURLWithPath: "/tmp/fichero-drag-1/nested/deeper/Scan.pdf")
-        ))
+        XCTAssertTrue(isFicheroInternalDragExport(ourExport("Scan.pdf")))
+        XCTAssertTrue(isFicheroInternalDragExport(ourExport("nested/deeper/Scan.pdf")))
+    }
+
+    private func ourExport(_ relative: String) -> URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(ficheroInternalDragExportPrefix)\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent(relative)
     }
 
     /// The INBOUND staging prefix is deliberately a different string. Treating
@@ -40,9 +42,9 @@ final class SidebarDropExportAndOutcomeTests: XCTestCase {
     func testThePartitionKeepsEveryExternalURLInOrder() {
         let urls = [
             URL(fileURLWithPath: "/Users/d/A.pdf"),
-            URL(fileURLWithPath: "/tmp/fichero-drag-1/Mine.pdf"),
+            ourExport("Mine.pdf"),
             URL(fileURLWithPath: "/Users/d/B.pdf"),
-            URL(fileURLWithPath: "/tmp/fichero-drag-2/Also.pdf"),
+            ourExport("Also.pdf"),
             URL(fileURLWithPath: "/Users/d/C.pdf")
         ]
         let split = partitionFicheroInternalDragExports(urls)
@@ -56,19 +58,18 @@ final class SidebarDropExportAndOutcomeTests: XCTestCase {
         XCTAssertTrue(split.internalExports.isEmpty)
     }
 
-    /// CHARACTERISATION, not endorsement: the predicate matches any path
-    /// component STARTING with the prefix, so a user folder literally named
-    /// `fichero-drag-scans` makes every file inside it look like our own
-    /// export — and those files are silently dropped from the import rather
-    /// than refused with a message. Narrow but real; pinned so a future
-    /// tightening (match the temp directory too, not just the name) has a test
-    /// that changes.
-    func testAUserFolderNamedLikeOurExportIsCurrentlySwallowed() {
-        let userFile = URL(fileURLWithPath: "/Users/d/fichero-drag-scans/Diary.pdf")
-        XCTAssertTrue(
-            isFicheroInternalDragExport(userFile),
-            "name-only matching: this is a real user file being treated as our export"
-        )
+    /// #4530: a user folder named like our export is the user's. Its files
+    /// import; only the app's own `fichero-drag-<UUID>` directory under the
+    /// temporary directory is refused.
+    func testAUserFolderNamedLikeOurExportIsNotSwallowed() {
+        XCTAssertFalse(isFicheroInternalDragExport(
+            URL(fileURLWithPath: "/Volumes/d/fichero-drag-scans/Diary.pdf")
+        ))
+        let sameNameInTemp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fichero-drag-scans/Diary.pdf")
+        XCTAssertFalse(isFicheroInternalDragExport(sameNameInTemp), "not a UUID directory")
+        let uuidElsewhere = URL(fileURLWithPath: "/Volumes/d/\(ficheroInternalDragExportPrefix)\(UUID().uuidString)/Diary.pdf")
+        XCTAssertFalse(isFicheroInternalDragExport(uuidElsewhere), "not under the temporary directory")
     }
 
     // MARK: - What the user is told when a cell drop fails

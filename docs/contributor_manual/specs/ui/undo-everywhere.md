@@ -589,7 +589,10 @@ route move first).
    **Recommendation: yes**, but through an engine batch action (one row) once more than a
    handful of items are involved, so that the forward change is one call and not 500.
 
-## Build order
+## The first build in detail
+
+Stage 1 of the safety set's one Build order (`../safety/undo-trash-rollback.md`, "Build order") is this first
+build; the list below is its file-by-file detail, and "Then" is the domain order of its Step 3.2.
 
 ### Slice 1 (next): the helper, the window's stack, the Edit menu, refusals in words
 

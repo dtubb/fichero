@@ -61,6 +61,14 @@ def verify(root, cfg=None, *, jail_required: bool = True, full: bool = False, as
     own = check_tool._scratch_tree(root, sha, root, cfg, overlay=False)   # the suite: HEAD as it is
     judged = check_tool._scratch_tree(root, sha, root, cfg)               # guards and build: the checkout's own check files over it
     parts: dict = {}
+    rebuilt: list = []  # #6589 check-tree-rebuilt: once per verification, on the guards (the suite and the build share the trees while they run)
+
+    def remake() -> None:
+        nonlocal own, judged
+        for t in (own, judged):
+            check_tool.drop_tree(root, t)
+        own = check_tool._scratch_tree(root, sha, root, cfg, overlay=False)
+        judged = check_tool._scratch_tree(root, sha, root, cfg)
 
     def part(name: str, fn) -> None:
         journal.append("activity", kind="verify", key=key, state="rung-start", rung=name, load=check_tool._load())
@@ -94,7 +102,7 @@ def verify(root, cfg=None, *, jail_required: bool = True, full: bool = False, as
 
     journal.append("activity", kind="verify", key=key, state="start")
     try:
-        part("guards", lambda: check_tool.guards(judged, cfg))
+        part("guards", lambda: check_tool.rebuild_once(rebuilt, "guards", lambda: check_tool.guards(judged, cfg), remake, sha))
         dirs, whole = _suite_dirs(root, cfg)
         with ThreadPoolExecutor(max_workers=2) as pool:
             fs = [pool.submit(part, "suite", lambda: check_tool.green_runs(own, dirs, whole, cfg, 7200)),
@@ -104,7 +112,7 @@ def verify(root, cfg=None, *, jail_required: bool = True, full: bool = False, as
     finally:
         check_tool._jail_exit()
         for t in (own, judged):
-            check_tool._git(root, "worktree", "remove", "--force", t)
+            check_tool.drop_tree(root, t)
         if check_tool._SHIPPED or check_tool._DOWN:
             check_tool._drop_remote(cfg)
     ok = all(p["ok"] for p in parts.values())

@@ -52,6 +52,7 @@ THUMBNAIL_KIND = "thumbnail"
 EMBED_KIND = "embed"
 EMBED_KNOWLEDGE_KIND = "embed-knowledge"  # subject "claims" or "entities"
 NLP_KIND = "nlp-draft"
+EDITED_KIND = "edited-picture"
 
 # Types whose derivative is worth generating eagerly. Everything else keeps the
 # existing lazy path (the storage endpoints still call ensure_thumbnail on a
@@ -1285,6 +1286,29 @@ def _library_of(db: "Database") -> str:
     return str(Path(db.path).parent)
 
 
+def enqueue_edited_picture(db: "Database", doc_id: str) -> str:
+    """Queue the job that makes a page's edited picture (a waiting job for the page is reused)."""
+    from fichero_server.execution import jobs
+
+    return jobs.enqueue(db, EDITED_KIND, doc_id)
+
+
+def _edited_picture_job(db: "Database", doc_id: str) -> None:
+    """Make the page's edited picture, then remake its thumbnail and, if one exists, its display picture from it."""
+    from fichero_server.api.change_stream import emit_change
+    from fichero_server.db.storage import _display_path, ensure_display, ensure_thumbnail, resolve_edited_source
+
+    doc = db.get(Document, doc_id)
+    if doc is None or getattr(doc, "deleted_at", None) is not None:
+        return
+    library = _library_of(db)
+    resolve_edited_source(doc, db)
+    ensure_thumbnail(doc, force=True, package_path=Path(library), db=db)
+    if _display_path(doc_id, Path(library)).exists():
+        ensure_display(doc, force=True, package_path=Path(library), db=db)
+    emit_change(library, type="document.updated", document_ids=[doc_id], actor="derivatives")
+
+
 def _thumbnail_job(db: "Database", doc_id: str) -> Path | None:
     """The thumbnail kind: the stage, and a missing original fails the job in words (#5818)."""
     thumb = _thumbnail_stage(doc_id, _library_of(db))
@@ -1350,6 +1374,7 @@ def register_job_kinds() -> None:
                        # Cheap, and what the person sees: made before the heavy local work queued
                        # after them (`activity.lane.thumbnails-first`, #5585).
                        first=True)
+    jobs.register_kind(EDITED_KIND, _edited_picture_job, model=None, lane="images", name="Make edited pictures", first=True)
     jobs.register_kind(EMBED_KIND, lambda db, doc_id: _embed_job(db, doc_id),
                        model="embedder", name="Embed for search",
                        # Its own lane (#5847: the embedder is a child process): an embed beside a Kraken page must not

@@ -14,6 +14,11 @@ import json
 from fichero_builder import check_tool, client, journal, models, spec_tool, steps, work
 from fichero_builder import run as run_mod
 
+# `builder selftest`: its own file plus the existing tests of the rules it guards, by id (never copied into test_selftest.py)
+SELFTEST = ("tests/test_selftest.py",
+            "tests/test_swift_not_run.py::test_the_probe_counts_a_background_session_of_the_ssh_user_as_usable",
+            "tests/test_swift_not_run.py::test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_sends_nobody_back")
+
 
 def state_dir(rules_root, explicit) -> Path:
     """For `run`: --state, else $FICHERO_BUILDER_STATE, else `<[jail].workroot>/state` from the rules file (the shared area
@@ -71,6 +76,7 @@ def main(argv=None) -> int:
     r.add_argument("--agent-dir", help="pi: an OWNER-owned Pi agent dir holding models.json (prices and base URLs the cap trusts); required for --kind pi")
     r.add_argument("--scratch", help="pi: the scratch path the policy allows writes under (default $TMPDIR)")
     r.add_argument("--session", default="harness")
+    r.add_argument("--host", default="", help="the runner this lane's session runs on (queue start sets it, local.run.workers-on-a-runner); the watcher stays here")
     r.add_argument("--tick", type=float, default=30.0)
     r.add_argument("--handoff", help="the handoff file a successor reads (default <worktree>/HANDOFF.md)")
     r.add_argument("--feed", help="the queue's lane: a folder only the owner writes; DONE ends the step, not the session; msg-<seq+1>.txt is typed into the same pane; `stop` ends it")
@@ -157,8 +163,8 @@ def main(argv=None) -> int:
     gw = sub.add_parser("github-watch", help="one pass over GitHub (the tests and security workflows on the land branch, Xcode Cloud, the release branch's reds as info): alerts for what failed")
     gw.add_argument("--root", default=str(Path.cwd()), help="the checkout holding harness.toml; gh runs from it")
     gw.add_argument("--state", help="where the journal lives (default: the owner's journal dir)")
-    q = sub.add_parser("queue", help="one long-running worker per lane, fed step by step: no action prints the steps; add; run (the owner-side loop; push only with --push); pause (no new step is fed); stop (the worker commits what is green and its session ends; the tree is kept); resume")
-    q.add_argument("action", nargs="?", choices=["add", "run", "pause", "resume", "tell", "stop", "move", "park", "unpark", "drop", "landed", "moved", "said-done"])
+    q = sub.add_parser("queue", help="one long-running worker per lane, fed step by step: no action prints the steps; add; run (the owner-side loop; push only with --push); pause (no new step is fed); stop (the worker commits what is green and its session ends; the tree is kept); resume; hold-trains (the train running finishes, none starts: a hand landing or a restart waits for it; release-trains ends it)")
+    q.add_argument("action", nargs="?", choices=["add", "run", "pause", "resume", "tell", "stop", "move", "park", "unpark", "drop", "landed", "moved", "said-done", "hold-trains", "release-trains"])
     q.add_argument("--to", type=int, help="move: the step's new index in the lane's steps (below the cursor = next; past the end = last); with no --step, the lane's new index among the lanes")
     q.add_argument("--grace", type=float, default=300.0, help="stop: seconds the worker has to commit what is green before its session is closed")
     q.add_argument("--text", help="tell: the finding to put into the lane's live session"), q.add_argument("--file", help="tell: read the finding from this file")
@@ -200,6 +206,8 @@ def main(argv=None) -> int:
     hb.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     hb.add_argument("--tick", type=float, default=30.0), hb.add_argument("--ticks", type=int, default=3)
     hb.add_argument("--restart", metavar="ROOT", help="on a new stale alert also kill the loop (loop.pid, with its children) and start `builder loop --root ROOT`, once per silence")
+    stt = sub.add_parser("selftest", help="the builder's self-tests (SELFTEST: tests/test_selftest.py and the existing tests it names) and a dry pass of the velocity check over the live journal and queue (no row, no alert); exit 1 on a red test or a broken rule")
+    stt.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     la = sub.add_parser("launchd", help="write the owner's three LaunchAgents (the loop and the console with KeepAlive, started at login; the heartbeat watchdog every 3 ticks); --load also loads them")
     la.add_argument("--root", default=str(Path.cwd())), la.add_argument("--state"), la.add_argument("--tick", type=float, default=30.0)
     la.add_argument("--port", type=int, default=8766, help="the console's port"), la.add_argument("--load", action="store_true", help="launchctl bootout + bootstrap each agent")
@@ -460,6 +468,21 @@ def main(argv=None) -> int:
             if a.restart:
                 print(f"loop restarted, pid {queue.restart_loop(a.restart, a.tick)}")
         return 1 if aid else 0
+    if a.cmd == "selftest":
+        import subprocess
+
+        from fichero_builder import queue, watchdog
+
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        home = Path(__file__).resolve().parent.parent
+        rc = subprocess.run([sys.executable, "-m", "pytest", *SELFTEST, "-q", "-p", "no:cacheprovider"],
+                            cwd=home, env={**os.environ, "PYTHONPATH": str(home)}).returncode
+        queue._train_memory()
+        hits = watchdog.velocity(journal.read(), queue.load(), queue.TRAIN_SIZE[0], time.time())
+        for h in hits:
+            print(f"velocity: {h['metric']} {h['number']} (rule: {h['rule']})")
+        print(f"selftest: tests {'green' if rc == 0 else f'red (pytest exit {rc})'}, {len(hits)} velocity rule(s) broken")
+        return 1 if rc or hits else 0
     if a.cmd == "nightly-preflight":
         import tomllib
 
@@ -825,6 +848,11 @@ def main(argv=None) -> int:
                                 agent_dir=agent_dir)
     else:
         procs = run_mod.real_procs(Path.home(), a.worktree, a.root, a.pinned)
+        if a.host:
+            from fichero_builder import check_tool as ct, remote_lane
+            import tomllib
+            procs = run_mod.remote_procs(ct._ssh, remote_lane.load(tomllib.loads((Path(a.root) / "harness.toml").read_text())), a.host, a.worktree, a.name, a.pinned)
+            procs.predict = lambda head: ""
     end = run_mod.run(a.root, a.worktree, a.brief, name=a.name, model=a.model, kind=a.kind, tmux_session=a.session,
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
                       provider=a.provider if a.kind == "pi" else "claude-code", attach=a.attach, outstanding=not a.idle, base_sha=a.base)

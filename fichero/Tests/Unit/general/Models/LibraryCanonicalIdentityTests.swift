@@ -82,16 +82,12 @@ final class LibraryCanonicalIdentityTests: XCTestCase {
         XCTAssertNotEqual(key("/tmp/one/A.fichero"), key("/tmp/two/A.fichero"))
     }
 
-    /// CHARACTERISATION: the key is case-SENSITIVE. macOS volumes are
-    /// case-INSENSITIVE by default, so `/tmp/Marshall.fichero` and
-    /// `/tmp/marshall.fichero` are the same package on disk but two different
-    /// keys here — a "Open Recent" entry recorded with different case would
-    /// open the same library twice. Pinned as behaviour rather than asserted as
-    /// correct, because case-folding a path is only right on the volumes that
-    /// do it, and Foundation offers no per-volume answer for a path that does
-    /// not exist yet.
-    func testTheKeyIsCurrentlyCaseSensitive() {
-        XCTAssertNotEqual(key("/tmp/Marshall.fichero"), key("/tmp/marshall.fichero"))
+    /// #4530: macOS volumes are case-insensitive by default, so
+    /// `/tmp/Marshall.fichero` and `/tmp/marshall.fichero` are one package and
+    /// one key; an "Open Recent" entry recorded in another case opens nothing twice.
+    func testTheKeyIgnoresCase() {
+        XCTAssertEqual(key("/tmp/Marshall.fichero"), key("/tmp/marshall.fichero"))
+        XCTAssertNotEqual(key("/tmp/Marshall.fichero"), key("/tmp/Marshal.fichero"))
     }
 
     // MARK: - Reconciliation against the backend registry

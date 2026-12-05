@@ -79,6 +79,12 @@ def brief_prompt(brief) -> str:
     return f"Your brief is the file {path}. Read all of it with the Read tool first (in parts if it is long), then follow it."
 
 
+def capped(jail: Jail, argv: list[str]) -> list[str]:
+    """The worker session at nice 10 and background QoS (taskpolicy -b), with pytest-xdist's `-n auto` held to [jail].test_workers
+    (#6887). Session-wide: every process the worker starts, its tests included, inherits all three."""
+    return ["nice", "-n", "10", "/usr/sbin/taskpolicy", "-b", "env", f"PYTEST_XDIST_AUTO_NUM_WORKERS={jail.test_workers}", *argv]
+
+
 AUTHOR = {f"GIT_{r}_{f}": v for r in ("AUTHOR", "COMMITTER") for f, v in (("NAME", "Claude"), ("EMAIL", "noreply@anthropic.com"))}
 
 

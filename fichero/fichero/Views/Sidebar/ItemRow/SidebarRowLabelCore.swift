@@ -25,6 +25,9 @@ struct SidebarRowLabelCore: View, Equatable {
     let containerProgress: Double?
     let containerSummary: String?
     let isDefaultWorkflowFolder: Bool
+    /// A IIIF folder's tooltip (its provider, else the source's host) and, while its import runs, the sentence under the name.
+    let iiifHelp: String?
+    let iiifImporting: String?
 
     /// Excluded from == (only stored `let`s above are compared by the
     /// synthesized conformance? NO — synthesis compares ALL stored
@@ -54,13 +57,28 @@ struct SidebarRowLabelCore: View, Equatable {
             && lhs.containerProgress == rhs.containerProgress
             && lhs.containerSummary == rhs.containerSummary
             && lhs.isDefaultWorkflowFolder == rhs.isDefaultWorkflowFolder
+            && lhs.iiifHelp == rhs.iiifHelp
+            && lhs.iiifImporting == rhs.iiifImporting
     }
 
     var body: some View {
         iconView
             .allowsHitTesting(false)
         if !iconOnly {
-            Text(name)
+            if let iiifImporting {
+                VStack(alignment: .leading, spacing: 0) {
+                    nameText
+                    Text(iiifImporting).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .help(iiifHelp ?? "")
+            } else {
+                nameText.help(iiifHelp ?? "")
+            }
+        }
+    }
+
+    private var nameText: some View {
+        Text(name)
                 .lineLimit(1)
                 // Finder's rule (Daniel, 2026-09-28): a name that does not fit loses its MIDDLE, so the
                 // distinguishing tail -- "…09-27b", a page number -- stays visible.
@@ -98,7 +116,6 @@ struct SidebarRowLabelCore: View, Equatable {
             // renames or nothing; later clicks finally select. #612.
             // Rename is still reachable via right-click → Rename (see
             // SidebarItemContextMenu).
-        }
     }
 
     @ViewBuilder

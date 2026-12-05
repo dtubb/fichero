@@ -58,7 +58,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(landed, "as_worker", local)
     gh_log = tmp_path / "gh.log"
     gh = tmp_path / "gh"
-    gh.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {shlex.quote(str(gh_log))}\n")  # the checkout path may hold a space
+    gh.write_text(f"#!/bin/sh\n[ \"$1 $2\" = \"issue view\" ] && exit 0\nprintf '%s\\n' \"$*\" >> {shlex.quote(str(gh_log))}\n")  # the checkout path may hold a space
     gh.chmod(0o755)
 
     def ready():
@@ -670,3 +670,61 @@ def test_cleared_steps_land_the_trains_own_merges_so_a_re_baked_identity_conflic
         rc = cli.main(["landed", h, "--root", str(world.tmp), "--gh", "true", "--state", str(world.tmp / "s"), "--push", "--train", "train-9", "--train-step", f"l/{n}"])
         assert rc == 0, capsys.readouterr().err
     assert _g(world.origin, "rev-parse", "integration") == cand and _g(world.origin, "show", "integration:f") == "12"
+
+
+def test_the_done_row_counts_the_code_commits_it_landed_and_not_a_docs_only_one(world):
+    """local.speed.history-shows-phases-and-runners: the landed row's `code_commits` counts the commits of its range that change a
+    file outside docs/; a docs- or spec-only commit and a merge are not code."""
+    (world.seed / "docs").mkdir()
+    (world.seed / "docs" / "spec.md").write_text("- `x` [OK]\n")
+    _g(world.seed, "add", "docs"), _g(world.seed, "commit", "-qm", "docs(spec): x is built")
+    (world.seed / "h").write_text("2")
+    _g(world.seed, "add", "h"), _g(world.seed, "commit", "-qm", "feat: h")
+    head = _g(world.seed, "rev-parse", "HEAD")
+    _g(world.engine, "fetch", "-q", str(world.seed), "+refs/heads/lane:refs/heads/work-n1")
+    land_tool.write_verdict(world.store, world.engine, "integration", head)
+    journal.append("check", head=head, since=_g(world.engine, "rev-parse", "integration"), ok=True)
+    assert cli.main(["landed", head, "--root", str(world.tmp), "--verdicts", str(world.store), "--gh", str(world.tmp / "gh"),
+                     "--state", str(world.tmp / "s"), "--push"]) == 0
+    assert rows()[-1]["code_commits"] == 2, "g and h are code; the docs/spec commit is not"
+
+
+def _land_new_commit_over_a_lagging_local_branch(world, message):
+    """origin's branch holds an old commit citing #50 that the engine repo's local branch has not taken; a new commit over it cites #51."""
+    seed = world.seed
+    _g(seed, "checkout", "-q", "integration")
+    (seed / "old").write_text("old")
+    _g(seed, "add", "old"), _g(seed, "commit", "-qm", "feat: old\n\nPart of #50")
+    old = _g(seed, "rev-parse", "HEAD")
+    _g(seed, "push", "-q", str(world.origin), "integration")
+    (seed / "new").write_text("new")
+    _g(seed, "add", "new"), _g(seed, "commit", "-qm", message)
+    sha = _g(seed, "rev-parse", "HEAD")
+    _g(world.engine, "fetch", "-q", str(seed), "+HEAD:refs/heads/work-n2")
+    _g(world.engine, "fetch", "-q", "origin")
+    tip = _g(world.engine, "rev-parse", "refs/remotes/origin/integration")
+    assert tip == old and _g(world.engine, "rev-parse", "integration") != tip, "the local branch lags origin"
+    land_tool.write_verdict(world.store, world.engine, tip, sha)
+    journal.append("check", repo=str(world.engine), since=tip, head=sha, ok=True, failed="")
+    return sha, old
+
+
+def test_a_local_branch_behind_origin_does_not_recite_a_commit_that_landed_long_ago(world):
+    """#7186: the range was the local branch's merge-base, so every landing re-commented the commits origin had and the local branch lacked."""
+    sha, old = _land_new_commit_over_a_lagging_local_branch(world, "feat: new\n\nPart of #51")
+    assert cli.main(["landed", sha, "--root", str(world.tmp), "--verdicts", str(world.store), "--gh", str(world.tmp / "gh"),
+                     "--state", str(world.tmp / "s"), "--push"]) == 0
+    calls = world.gh_log.read_text().splitlines()
+    assert [c.split()[2] for c in calls if c.startswith("issue comment")] == ["51"], calls
+    assert old[:7] not in world.gh_log.read_text()
+
+
+def test_an_issue_whose_comments_already_name_the_commit_is_not_commented_again(world):
+    """#7186: the same commit was cited 8 times; a landing posts nothing for a commit an earlier comment on the issue names."""
+    sha, _old = _land_new_commit_over_a_lagging_local_branch(world, "feat: new\n\nPart of #51")
+    gh = world.tmp / "gh-seen"
+    gh.write_text(f"#!/bin/sh\nif [ \"$1 $2\" = \"issue view\" ]; then echo 'landed on integration at abc1234: {sha[:7]} feat: new'; exit 0; fi\n"
+                  f"printf '%s\\n' \"$*\" >> {shlex.quote(str(world.gh_log))}\n")
+    gh.chmod(0o755)
+    assert cli.main(["landed", sha, "--root", str(world.tmp), "--verdicts", str(world.store), "--gh", str(gh), "--state", str(world.tmp / "s"), "--push"]) == 0
+    assert not world.gh_log.exists(), "nothing posted"

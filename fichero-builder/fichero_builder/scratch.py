@@ -97,7 +97,7 @@ def delete_step(root, listed, retain_h: float = RETAIN_H) -> tuple[int, int, lis
             continue
         kb = _kb(p)
         if p.name.startswith("check-tree-") and repo:
-            subprocess.run(["git", "-C", repo, "worktree", "remove", "--force", str(p)], capture_output=True, text=True)
+            subprocess.run(["git", "-C", repo, "worktree", "remove", "--force", "--force", str(p)], capture_output=True, text=True)
         if p.exists() and j is not None:
             subprocess.run(j.argv(["rm", "-rf", str(p)]), capture_output=True, text=True, timeout=600)
         if p.exists():

@@ -154,24 +154,29 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
 
 ### A. The check set
 
-- `record.check.is-read-from-decisions` — **[GAP]** (#5545 → #6979) the check set is the decisions of the six kinds in
+- `record.check.is-read-from-decisions` — **[PARTIAL]** (#5545 → #6979) the check set is the decisions of the six kinds in
   the design's table, each with who decided, when, the stretch or the pair it is about and the archive of each side,
   read from the states and audit rows a person's actions already leave and from no second store. A model's write is
   never a decision. One function returns the set for a project and a kind, and every scorer and every fit calls it.
   *Test (to write):* test_check_set_from_decisions.py (three merges, one split, one rejected proposal and one
   cross-archive accept give six pair rows with their truth; a machine actor's accept is not in the set).
+  Built: test in `fichero-server/tests/unit/kg/test_check_set_from_decisions.py`; `knowledge/check_set.py` `check_set(db, kind)` for the two pair kinds (`pair_within`, `pair_across`) from
+  accepted and rejected `EntityMatchCandidate` rows and live merge and split `EntityMergeAudit` rows, a machine actor's
+  rows left out; the other four kinds raise until their decisions are read. Not built: the other four kinds, and the
+  scorers and fits calling it.
 - `record.check.seeded-with-hard-cases` — **[GAP]** (#5545 → #6979) a script draws the pairs a person is asked to
   decide for version 0: 200 cross-archive pairs, a third near the matcher's line, a third sharing a spelling key and
   differing in context, a third at random, with the draw's seed kept. The person answers same, different or cannot
   tell in the review surface (`kg/review-names-and-statements.md`), and "cannot tell" is a kept answer that is counted
   and scored as neither. *Test (to write):* test_check_set_seed_draw.py (the three thirds; the seed repeats the draw).
-- `record.check.one-in-ten-held-out` — **[GAP]** (#5545 → #6980) one in ten of a person's decisions of each kind is
+- `record.check.one-in-ten-held-out` — **[PARTIAL]** (#5545 → #6980) one in ten of a person's decisions of each kind is
   held out by a hash of the decision id and a per-project salt, silently: no response, row or view says which. A
   held-out decision is never in a training set, a threshold fit's report half, or a prompt; held-out decisions are
   cut into a fit half and a report half as `hands.heldout.fit-half-and-report-half` cuts pages. Under 50 held-out
   decisions of a kind no figure of that kind is shown, and the app says "N of 50 checked". *Test (to write):*
   test_check_set_held_out.py (1,000 decisions give 100 within the binomial band; a trainer's set has none of them;
   49 decisions show no figure). **Not built:** the owner's answer (2026-11-22) replaces the threshold above: a figure is shown only after 100 held-out decisions, or 5 held-out pages in each half; below that the line says "not enough checked yet" and shows no number.
+  Built: `training/held_out.py` `decision_draw` (the page hash and halves, the project's salt kept by `ensure_salt`), `knowledge/check_set.py` `split_check_set` (train, fit, report) and `held_out_figure` (100 held-out decisions, else the line), covered by `fichero-server/tests/unit/kg/test_check_set_held_out.py`. Not built: the scorers and fits calling the split, and the app's line.
 - `record.check.open-part-is-a-fixture` — **[GAP]** (#5341 → #6979) the open part of the check set (pairs and
   parallel passages from open-licensed sets, with their licences) is a committed fixture the tests run on, and is the
   fixture `explore/connections-across-corpora.md`'s test matrix asks for. No decision from a person's library is ever
@@ -188,6 +193,10 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
   separately, per method and version. The inside-archive pair set and its scorer are `kg.teach.linking-set-and-scorer`;
   this line adds the cross-archive cut and the cluster measure. *Test (to write):* test_pairs_and_clusters_scorer.py
   (one giant cluster scores high pairwise recall and low B-cubed precision).
+  Built: `knowledge/pairs_and_clusters.py` `score_pairs_and_clusters` (pairwise and B-cubed figures per cut, for a
+  method and version, from the report half's `CheckPair` rows and the matcher's clusters), covered by
+  `fichero-server/tests/unit/kg/test_pairs_and_clusters_scorer.py`. Not built: a caller that reads the report half and
+  a matcher's clusters, and the report row.
 - `record.measure.statements-stand-on-their-stretch` — **[GAP]** (#5545 → #6981) the report gives, per extractor and
   version, the share of statements whose quoted stretch is on the page it names (after whitespace and diacritic
   normalisation), the share a person judged right, and the share that are a bare mention. *Test (to write):*
@@ -195,10 +204,15 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
 - `record.measure.events-grouped` — **[GAP]** (#5545 → #6982) for each checked event the report gives the share of
   its statements a method grouped together and the share of the method's group that belongs to it. *Test (to
   write):* test_events_scorer.py.
+  Built: `knowledge/events_scorer.py` `score_events` (per checked event, against the method's
+  group sharing most of its statements), covered by that test. Not built: the event rows of the check set and a caller
+  that reads them and a method's groups.
 - `record.measure.date-and-place-against-the-written` — **[GAP]** (#5545 → #6983) a method that proposes a document's
   date or place is scored on documents whose written date and place a person confirmed, with those hidden from the
   method: the median error in years and the share within five and within twenty-five; the share of places right at
-  the gazetteer's level. *Test (to write):* test_date_and_place_scorer.py.
+  the gazetteer's level. *Test (to write):* test_date_and_place_scorer.py. Built: `knowledge/date_and_place.py`
+  `score_date_and_place`, covered by that test. Not built: a caller that hides the written values from a method and
+  reads its proposals.
 - `record.measure.one-report-and-a-gate` — **[GAP]** (#5545, #6278 → #6981) each run of a method writes one report
   row with the method, its version (the prompt version of `kg.names.prompt-is-versioned` where a model was asked), the
   counts and the figures. A method's proposals are offered by default in a project only once its report-half figure
@@ -213,7 +227,10 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
   shared context: overlapping dates, places in common, roles and co-occurring people, each named in the proposal's
   evidence with the stretch it came from. The work is one bounded query per block, never every pair
   (`kg/kg-store-and-query.md` section C). *Test (to write):* test_cross_archive_candidates.py (two archives of
-  made-up names: the shared-context pair outranks the same-name stranger).
+  made-up names: the shared-context pair outranks the same-name stranger). Built: `knowledge/cross_archive.py`
+  `candidates`, covered by that test (blocks by key, pairs across archives only, scores years within five, places,
+  roles and co-occurring people). Not built: the keys themselves (spelling, authority, transliteration) are supplied
+  by the caller, and no route or store query feeds it.
 - `record.link.same-as-joins-and-never-merges` — **[GAP]** (#5341 → #6984) an accepted cross-archive identity is a
   typed same-as link between two names that stay two records in their own archives. The neighbourhood, the tables
   and a path follow it and say they did; undoing it separates what it joined; a rejected pair is remembered. No
@@ -229,6 +246,9 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
   an inference naming the claims it rests on and the rule that found it, never as a statement. A person can dismiss
   one, or make it a lead in a research folder (`research.ops.learn.kg-proposes-terms`, `ui/research-operations.md`).
   *Test (to write):* test_implied_gaps.py (a series 1 to 10 without 7 lists 7 once, with the nine claims it rests on).
+  Built: `knowledge/implied_gaps.py` `implied_series_gaps` (numbers absent from a numbered series, each one inference
+  with the rule and the claims it rests on), covered by that test. Not built: the other rules (an act cited and not
+  held, a role with no second trace), the list a person reads, dismissing one and making it a lead.
 - `record.date.proposed-from-parallels` — **[GAP]** (#5341 → #6983) an undated document gets a proposed date range and
   place from its nearest dated parallels (shared formulae, names and hand), shown with the parallels as evidence and
   stored as a qualifier with the basis `inferred` (`kg/kg-confidence-and-provenance.md` section H), never as a written
@@ -239,11 +259,15 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
 - `record.confidence.capped-by-the-reading` — **[GAP]** (#6763 → #6986) a name's or a statement's confidence is never
   above the calibrated confidence of the words it rests on (`hands.calib.fitted-per-hand-and-shown`); where the hand
   has no fit yet, the figure carries "reading not yet measured" and is exempt from no threshold. *Test (to write):*
-  test_confidence_capped_by_reading.py.
+  test_confidence_capped_by_reading.py. Built: `knowledge/cross_archive.py` `cap_by_reading`, covered by that test
+  (the lowest word probability caps; a word not read caps at 0; no fit returns the figure with the label). Not built:
+  no name or statement writer calls it yet, and the words' probabilities are supplied by the caller.
 - `record.confidence.unsure-readings-seed-nothing` — **[GAP]** (#6763 → #6986) a name read from words in the unsure
   or not-read band is not a candidate for a cross-archive link, an event or an implied gap, and never seeds a search
   term; the proposal list says how many names were left out for this. *Test (to write):*
-  test_unsure_names_are_not_candidates.py.
+  test_unsure_names_are_not_candidates.py. Built: `knowledge/cross_archive.py` `proposals`, `candidates` and
+  `search_terms`, covered by that test. Not built: an event or an implied gap does not read the band yet (neither
+  exists), and no caller seeds a search from `search_terms`.
 
 ### E. Correct, measure, distil (the step contract)
 
@@ -385,12 +409,12 @@ Needs `compute/correct-measure-distil.md` Step 3.1, and the review surface's key
 
 ## Open questions for the owner
 
-1. **Who answers the 200 seeded pairs?** Recommended: whoever is working those archives, a few a day in the review
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. A frontier model is used only where the library already allows the cloud; no paid run starts by default. **Who answers the 200 seeded pairs?** Recommended: whoever is working those archives, a few a day in the review
    surface; a frontier model first where the library allows the cloud, labelled, so the hard third is found sooner.
-2. **Where does the cross-archive graph live** when two archives are two libraries? Recommended: the same-as links
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a comparison node in the library the person is working in. **Where does the cross-archive graph live** when two archives are two libraries? Recommended: the same-as links
    live in a comparison node of the library the person is working in (as `explore/connections-across-corpora.md`'s
    open question 1 recommends), and each archive's records never leave their library.
-3. **The bar.** What figure on the report half lets a method's proposals be offered by default? Recommended: pairwise
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: pairwise precision 0.9 across archives, and nothing offered by default below 50 held-out pairs. **The bar.** What figure on the report half lets a method's proposals be offered by default? Recommended: pairwise
    precision 0.9 across archives; until a project has 50 held-out pairs, nothing is offered by default.
-4. **Events as a type of name or a record of their own?** Recommended: a name of type event (the type exists) plus a
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a name of type event plus a grouping link. **Events as a type of name or a record of their own?** Recommended: a name of type event (the type exists) plus a
    grouping link to its statements, so no third record is added.

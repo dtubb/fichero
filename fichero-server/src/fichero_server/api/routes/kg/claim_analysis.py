@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from fichero_server.knowledge._common import stated_confidence
 from fichero_server.api.main import whole_library_reader_only, get_library_database
 from fichero_server.db import Database
 from fichero_server.models.knowledge import (
@@ -122,7 +123,7 @@ def evidence_chain(
         claim_id=claim.id,
         text=claim.text[:200],
         metadata={
-            "confidence": claim.confidence,
+            "confidence": stated_confidence(claim.confidence, claim.confidence_source),
             "epistemic_status": claim.epistemic_status.value if claim.epistemic_status else None,
         },
     )]

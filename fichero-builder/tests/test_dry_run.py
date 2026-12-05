@@ -776,6 +776,8 @@ def test_the_prediction_judges_with_the_runs_pinned_copy_and_never_makes_one(roo
     monkeypatch.setattr(queue, "precheck", lambda r, w, h, pinned="": seen.update(pinned=pinned) or (0, "ok"))
     monkeypatch.setattr(check_tool, "load", lambda p: object())
     monkeypatch.setattr(queue, "changed_files", lambda w, h, cfg: ("a", "b", []))
+    monkeypatch.setattr(check_tool, "pinned_checks", lambda *a, **k: ([], "", ()))
+    monkeypatch.setattr(check_tool, "diff_bound", lambda *a, **k: {"ok": True})
     assert run.predict_red(root, root / "wt", "abc", root / "pin") == "" and seen["pinned"] == str(root / "pin")
 
 
@@ -798,7 +800,31 @@ def _predict_with(monkeypatch, root, names, pytest_result):
     monkeypatch.setattr(check_tool, "load", lambda p: check_tool.Config())
     monkeypatch.setattr(queue, "changed_files", lambda w, h, cfg: ("a", "b", names))
     monkeypatch.setattr(check_tool, "pytest_rung", lambda r, files, cfg=None, timeout_s=0: ran.append(list(files)) or pytest_result)
+    monkeypatch.setattr(check_tool, "pinned_checks", lambda *a, **k: ([], "", ()))
+    monkeypatch.setattr(check_tool, "diff_bound", lambda *a, **k: {"ok": True, "stderr_tail": ""})
     return ran
+
+
+def test_a_red_diff_bound_at_done_is_told_before_the_precheck_and_the_tests_run(root, monkeypatch):
+    """local.perf.cheap-rungs-at-done (#6874): diff-bound joins the prediction, told in the worker's own turn."""
+    from fichero_builder import check_tool, queue
+    _predict_with(monkeypatch, root, ["pkg/tests/test_mod.py"], {"ok": True})
+    monkeypatch.setattr(check_tool, "diff_bound", lambda *a, **k: {"ok": False, "stderr_tail": "diff bound: 40 files, over 25"})
+    monkeypatch.setattr(queue, "precheck", lambda *a, **k: pytest.fail("the precheck ran after a red diff bound"))
+    monkeypatch.setattr(check_tool, "pytest_rung", lambda *a, **k: pytest.fail("the tests ran after a red diff bound"))
+    assert "diff bound: 40 files, over 25" in run.predict_red(root, root / "wt", "abc", root / "pin")
+
+
+def test_a_pinned_checks_refusal_at_done_is_told_before_the_precheck_and_the_tests_run(root, monkeypatch):
+    """local.perf.cheap-rungs-at-done (#6874): pinned-checks joins the prediction, with the base the ladder judges from."""
+    from fichero_builder import check_tool, queue
+    _predict_with(monkeypatch, root, ["pkg/tests/test_mod.py"], {"ok": True})
+    seen = []
+    monkeypatch.setattr(check_tool, "pinned_checks", lambda r, since, head, cfg, pinned, *a, **k: seen.append((since, head, pinned, k.get("rows"))) or (["scripts/g.py: a pinned check file was changed"], "", ()))
+    monkeypatch.setattr(queue, "precheck", lambda *a, **k: pytest.fail("the precheck ran after a pinned-checks refusal"))
+    monkeypatch.setattr(check_tool, "pytest_rung", lambda *a, **k: pytest.fail("the tests ran after a pinned-checks refusal"))
+    said = run.predict_red(root, root / "wt", "abc", root / "pin")
+    assert "pinned-checks" in said and "scripts/g.py: a pinned check file was changed" in said and seen == [("b", "a", root / "pin", False)]
 
 
 def test_the_prediction_runs_the_changed_test_files_and_a_red_one_is_told(root, monkeypatch):

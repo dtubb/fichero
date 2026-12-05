@@ -633,14 +633,14 @@ Waits for `kg/reconstruct-the-record.md` Step 0.2 (the one-in-ten hold-out).
 
 ## Open questions for the owner
 
-1. **A sandboxed build cannot start a child process.** There the inside direction is Fichero's own loop only, and
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: accepted. **A sandboxed build cannot start a child process.** There the inside direction is Fichero's own loop only, and
    Claude Code and Pi are "outside only". Recommended: accept that; the direct-download build offers all three.
-2. **Cost an outside driver does not report.** The spec holds such a run to a step count per run and per day.
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: 15 steps a run, 60 a day. **Cost an outside driver does not report.** The spec holds such a run to a step count per run and per day.
    Recommended figures: 15 steps a run, 60 a day, set in the brief beside the money caps.
-3. **Local-only libraries and an outside agent.** The spec refuses page content to an agent token unless the person
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: kept as written. **Local-only libraries and an outside agent.** The spec refuses page content to an agent token unless the person
    states, when making it, that the agent runs a local model. Recommended: keep that; it is a statement, not a proof,
    and the token says so.
-4. **One word.** `ui/research.md` says "pass"; this spec says "step", as recipes and the builder do. Recommended:
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: "step" everywhere. **One word.** `ui/research.md` says "pass"; this spec says "step", as recipes and the builder do. Recommended:
    step everywhere, changed in that file when it lands.
-5. **Which of Fichero's own loop and Claude Code is the default inside?** Recommended: Fichero's own loop, since it
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: Fichero's own loop. **Which of Fichero's own loop and Claude Code is the default inside?** Recommended: Fichero's own loop, since it
    needs nothing installed; the harness is a choice in Models and Compute.

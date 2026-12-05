@@ -164,7 +164,7 @@ class NetworkXReasoner:
             # Entity-claim connections
             for entity_id in claim.entity_ids:
                 if G.has_node(entity_id):
-                    G.add_edge(entity_id, claim.id, relation="mentions", weight=claim.confidence)
+                    G.add_edge(entity_id, claim.id, relation="mentions")
 
         # Claim-claim connections via links
         for link in links:

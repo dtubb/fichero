@@ -1,5 +1,8 @@
 # The roadmap as data (master plan 2026-11-28, docs/contributor_manual/roadmap/master-plan-2026-11-28.md, section 10).
 # Read by `builder roadmap check`, `builder eta` (its phases) and, with [loop].from_roadmap, the loop (the current phase's lanes).
+# One source per fact (owner 2026-12-03): this file holds each phase's date, release, lane count, exit and lane ids, and names the
+# milestones of that phase. The order milestones are worked in is build-order.md's alone: each `milestones:` list here is in that
+# order, and `builder roadmap check` refuses one that is not. The reasons are the master plan's.
 # Every milestone of build-order.md's "In order" list is in exactly one phase. `planned:` names milestones the plan puts in a
 # phase that are not yet in build-order.md or on GitHub; the check lists them and refuses nothing for them.
 # The current phase is the first non-`beside` phase whose milestones still have open issues.
@@ -10,10 +13,9 @@
 # the phases' lengths are the plan's section 9 as re-estimated, and there is no `public:` view (question 30: no public roadmap).
 # A phase's `lane_ids` also name a lane that starts in that phase for a milestone a later phase finishes.
 # `targets:` (below the phases) is stage 1 of the merge to 13 milestones (the plan's 11.2, question 16): a map only, no GitHub change.
-# Updated 2026-12-01 to the owner's order of 2026-11-30 (the plan's section 1): 1. the source model, 2. the runner, 3. segments,
-# 4. structured data and entity cards, 5. the rest; builder speed and one-path beside. Phase 1 holds milestones 1 to 3 in that
-# order (its exit is theirs); `things` is milestone 4; phases 2 to 5 and after-1.0 are the rest, as they were, and phase 2 takes
-# the three milestones phase 1 held that are not in 1 to 3. Milestones 3 and 4 are `planned:` until they exist on GitHub.
+# The phases were cut on 2026-11-28 and build-order.md was ordered on 2026-12-01, so some phases hold milestones from tiers that
+# build-order.md puts earlier or later (roadmap/questions.yaml, question 53). `things` holds the planned milestones of
+# build-order.md's tier 6 that are not on GitHub yet.
 rotate: [kg-store-and-query, kg-readable-representation, canvas-organize, read-any-hand]
 phases:
   - id: phase-1
@@ -37,7 +39,7 @@ phases:
     lanes: 6
     lane_ids: [sharing-pairing-dead-simple-ux]
     exit: "Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection and see it in Activity under the same names; no screen says workflow or chain."
-    milestones: [workflows, workflow-node-config, ai-settings, image-enhancement, engine-startup-lifecycle, preview-surface, reader-view]
+    milestones: [engine-startup-lifecycle, image-enhancement, workflow-node-config, workflows, preview-surface, reader-view, ai-settings]
     planned: [recipes-window, platform-floor-and-ci]
     document: ["manual: recipes-steps-and-tools", "manual: activity", "article: what-fichero-is", "video: core-loop"]
   - id: phase-3
@@ -47,7 +49,7 @@ phases:
     lanes: 6
     lane_ids: [sharing-pairing-dead-simple-ux]
     exit: "On a new project Set Up proposes a recipe with a reason for each model; Compare on your pages runs two readers on five pages and shows CER where lines are corrected and says agreement, not accuracy, where not; Use This changes the step; the finder searches online for every model-running step's models and lists only those this Mac can run, measured or unmeasured; a library shared from one Mac opens on a second on the Alpha channel."
-    milestones: [recipe-designer, readers-measured, cloud-permission-and-spend, read-any-hand]
+    milestones: [readers-measured, read-any-hand, recipe-designer, cloud-permission-and-spend]
     document: ["manual: setting-up-a-project", "manual: choosing-a-model", "video: compare"]
   - id: phase-4
     title: Teach
@@ -56,7 +58,7 @@ phases:
     lanes: 6
     lane_ids: [research]
     exit: "Correct 100 lines, click Teach on Read, a Kraken reader trains on this Mac and comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; the same training runs on Hugging Face Jobs, and on a cluster on the Alpha channel, and lands as the same card; two Macs share a library on the Beta channel; search finds what it says; an export re-imports unchanged."
-    milestones: ["Sharing & Pairing — Dead-Simple UX", remote-compute, search, search-correct-and-fast, export-pipeline, export-roundtrip, library-view-modes, sidebar-crud, menus-and-commands, importer, undo-trash-rollback, panes-workspaces, modes-to-panes, historical-text-normalization]
+    milestones: [importer, undo-trash-rollback, "Sharing & Pairing — Dead-Simple UX", export-roundtrip, search-correct-and-fast, panes-workspaces, modes-to-panes, library-view-modes, sidebar-crud, menus-and-commands, search, remote-compute, export-pipeline, historical-text-normalization]
     planned: [training-window]
     document: ["manual: teaching-a-reader", "manual: finding", "manual: exporting", "video: teach"]
   - id: phase-5
@@ -66,13 +68,13 @@ phases:
     lanes: 6
     exit: "On a clean Mac running macOS 15, download from the site on the Release channel and do Phases 1 to 4's exits with nothing badged, nothing empty and no Dev surface visible; on the Alpha channel the Research window opens, searches a library online and the owner has done its end-to-end test once."
     planned: [research-agent]
-    milestones: [research, release-and-versioning, test-environment-contract, ui-test-harness, ui-testing-strategy, audited-action-layer, observable-data-layer, transport-http-uds]
+    milestones: [observable-data-layer, transport-http-uds, audited-action-layer, research, ui-testing-strategy, ui-test-harness, release-and-versioning, test-environment-contract]
     document: ["book: 1.0", "manual: mkdocs", "page: features-and-channels", "article: launch", "video: five-minutes"]
   - id: after-1.0
     title: After 1.0
     lanes: 6
     exit: "Each area gets its own Beta."
-    milestones: [reconstruct-the-record, people-and-lives, concepts-and-terms, research-operations, kg-store-and-query, kg-confidence-and-provenance, kg-rendering, kg-tables, kg-readable-representation, kg-entity-inspector, kg-enrichment, explore]
+    milestones: [kg-readable-representation, kg-store-and-query, reconstruct-the-record, kg-rendering, kg-confidence-and-provenance, people-and-lives, kg-tables, kg-entity-inspector, kg-enrichment, research-operations, concepts-and-terms, explore]
   - id: builder
     title: The builder, beside every phase
     beside: true
@@ -84,6 +86,12 @@ phases:
     beside: true
     exit: "architecture/one-path.md's Stages 1 to 5 landed: no second path left for a job one path does."
     planned: [one-path]
+  - id: security-deps
+    title: Security and dependencies, beside every phase
+    beside: true
+    lanes: 1
+    exit: "No open issue in the milestone older than 30 days; no known vulnerability open more than 1 day."
+    milestones: ["Security and dependencies"]
 # Stage 1 of the merge to 13 milestones (the plan's 11.2; question 16, yes, in two stages). Each target lists the GitHub milestones it
 # takes and its specs by path (under docs/contributor_manual/specs/), each spec with the milestone its `> Milestone:` line names, so
 # an issue reaches a spec through milestone -> spec. A spec with `null` has no milestone the plan lists: it is in `gaps:` with a

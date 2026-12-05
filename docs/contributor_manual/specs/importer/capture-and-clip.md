@@ -22,8 +22,8 @@
 > `importer.capture-queue-camera-intake`, `importer.capture-batches-are-normal-evidence`, `importer.clip-intake`,
 > `importer.clip-is-first-class-material`, `importer.capture-rules-by-person`,
 > `importer.capture-upload-is-idempotent` and `importer.url-and-share-in-entry-point`. This spec restates each as
-> `capture.*` with its acceptance. The importer's lines are not edited in this batch (another lane holds that
-> file); they become pointers to this spec when the two are reconciled.
+> `capture.*` with its acceptance. In `importer/importer.md` the first six are now one pointer line to this spec
+> (2026-12-01: that spec passed 800 lines); `importer.url-and-share-in-entry-point` (#2106) is still listed there.
 
 ## Intent (the design)
 
@@ -475,31 +475,34 @@ never a strip across the window.
 Product choices only. Each has the options and the pick this draft is written to; a different answer changes
 the lines named.
 
-1. **Where does a person's clip land when no folder is named?**
+1. **Ruled** (manager 2026-11-30; the owner may change it): (a). **Where does a person's clip land when no folder is named?**
    (a) the project's Sources folder, as an import does today; (b) a "Clippings" folder made in each project;
    (c) ask every time. **Pick: (a)**, with the Share sheet remembering the last folder used
    (`capture.person.lands-where-told`, `capture.mac.share-and-services`).
-2. **What is the kept original of a web page?**
+2. **Ruled** (manager 2026-11-30; the owner may change it): (a) now, as the 2026-09-18 ruling has it. **What is the kept original of a web page?**
    (a) the web view's `.webarchive` when a person clips, the response's bytes when the engine fetches, as the
    2026-09-18 ruling has it; (b) one archival format for both, WARC or WACZ, replayable outside Fichero;
    (c) both. **Pick: (a) now**, with the WARC fields kept in the record so (b) can be an export later
    (`capture.page.snapshot-and-clean-text`, `capture.archive.warc-export`).
-3. **An agent that is not working in a research folder asks to capture. What happens?**
+3. **Ruled** (manager 2026-11-30; the owner may change it): (a). **An agent that is not working in a research folder asks to capture. What happens?**
    (a) it is refused: agents capture only where there is a Staged to wait in; (b) each project gets a
    "To review" folder for such captures; (c) it lands like a person's, marked as the agent's.
    **Pick: (a)** (`capture.agent.lands-in-staged`). (c) would let an agent change the library unreviewed.
-4. **A part of the screen: the system's tool, or one of Fichero's own?**
+4. **Ruled** (manager 2026-11-30; the owner may change it): (a). **A part of the screen: the system's tool, or one of Fichero's own?**
    (a) the system screenshot tool, handed over by Share, Services or a drop: nothing to permit;
    (b) Fichero's own region tool, which needs the screen-recording permission and can read the window under
    the region. **Pick: (a)** (`capture.mac.screen-region`).
-5. **A browser extension?**
+5. **Ruled** (manager 2026-11-30; the owner may change it): (a). **A browser extension?**
    (a) Share and Services only for 1.0; (b) also a Safari Web Extension with a toolbar button; (c) also
    extensions for other browsers. **Pick: (a)**; (b) is `capture.safari-extension`, not scheduled.
-6. **An account with no capture rule sends a capture. What happens?**
+6. **Ruled** (manager 2026-11-30; the owner may change it): (a). **An account with no capture rule sends a capture. What happens?**
    (a) refused, the item waits in the device's queue with the reason; (b) it goes to the owner's default
    library. **Pick: (a)** (`capture.rules.no-rule-refuses`).
-7. **Does an agent keep a snapshot of every page it captures?**
+7. **Ruled** (manager 2026-11-30; the owner may change it): (b) for an agent, (a) for a person. **Does an agent keep a snapshot of every page it captures?**
    (a) yes, always, as a person's clip does; (b) only where the source's licence and robots rules allow, and
    otherwise the address, the citation and the clean text it was allowed to read; (c) never a snapshot, only
    the citation. **Pick: (b)** for an agent and (a) for a person (`capture.by-address.engine-fetches-safely`;
    the source rules are `ui/research-agent.md`'s).
+8. **Ruled** (manager 2026-11-30; the owner may change it): (a). **The `capture` milestone does not exist on GitHub.**
+   (a) create it and move #2353, #2357, #2364, #2367, #2380 and #3280 to it from `importer`; (b) keep the six
+   under `importer` and change this spec's milestone line. **Pick: (a)**.

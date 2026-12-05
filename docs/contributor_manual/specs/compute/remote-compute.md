@@ -636,11 +636,11 @@ kept below, marked, so the record stays whole.*
 11. **Answered** (this spec's Rulings 2026-10-03): Hugging Face Jobs is the first training target; ACENET second. **Hugging Face.** *Proposal: the Hub as a registry first (private by default, gated where
     access must be approved, takedown described honestly as slow), built on the exporter.
     Hugging Face Jobs as a compute target later. Spaces and Inference Endpoints not used.*
-12. **Zenodo for Kraken models and ground truth.** The field's convention is Zenodo and the
+12. **Ruled** (manager 2026-11-30; the owner may change it): the proposal: both offered, routed to the exporter and model-card specs. **Zenodo for Kraken models and ground truth.** The field's convention is Zenodo and the
     HTR-United catalogue, which give a citable DOI; Kraken has a publish command for it
     (CITED, S14). *Proposal: offer both, Zenodo for Kraken models and ground truth, Hugging Face
     for adapters and merged models; routed to the exporter and model-card specs.*
-13. **Layout models and their licence.** Ultralytics YOLO and DocLayout-YOLO are AGPL-3.0, and
+13. **Ruled** (manager 2026-11-30; the owner may change it): the proposal: nothing baked into the image, every model fetched by its card, and the recommended default layout model is permissively licensed. **Layout models and their licence.** Ultralytics YOLO and DocLayout-YOLO are AGPL-3.0, and
     Ultralytics says that reaches the trained weights (CITED, S8). Fichero is AGPL-3.0, so this
     is compatible today, but it would bind any future change of licence. RT-DETR, YOLOX and
     D-FINE are Apache-2.0. *Proposal: nothing is baked into the image; every model is fetched
@@ -829,7 +829,7 @@ table. The key is in the Keychain; a recipe names only `runs_on: cluster`. New:
    company in the United States, and release needs the right to publish. *Recommend:* confirm
    with the notebook corpus owner that training on Hugging Face is acceptable before step 3; release only after
    written agreement.
-2. **Noise band for "proven".** *Recommend:* two runs within 0.5 points of CER on the held-out
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: two runs within 0.5 points of CER on the held-out notebooks. **Noise band for "proven".** *Recommend:* two runs within 0.5 points of CER on the held-out
    notebooks; tighten once we know the spread.
 
 ### Rulings after the review (2026-10-03)

@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import client, fleet, journal, queue, review_page
+from fichero_builder import check_tool, client, fleet, journal, load_profile, queue, review_page
 
 ROOT = Path.cwd()  # set by main: the checkout whose harness.toml the verbs read
 TOKEN = secrets.token_urlsafe(24)
@@ -146,12 +146,25 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
         "spend_today_usd": round(sum(float(r.get("usd") or 0) for r in on if r.get("event") == "cost"), 2),
         "open_alerts": open_alerts(rows),
         "resolved_alerts": _resolved(rows, today),
+        "per_landing_today": per_landing(on),
         # local.train.console: a train is one row with its steps; the steps waiting for the next one beside it
         "trains": trains(rows),
         "waiting_for_train": [f"{x['id']}/{st['step']}" for x in lanes for st in queue.live_steps(x) if st["state"] == "train"],
+        "swift_down": check_tool.swift_down(),  # local.train.swift-down-holds-app-steps: the runner, the reason; None when Swift is up
         "open_questions": [{"lane": x["id"], "step": st["step"], "question": st["waiting"]}  # #6855: a worker asked and its step waits
                            for x in lanes for st in x["steps"] if st.get("waiting") and st["state"] == "blocked"],
     }
+
+
+def per_landing(on: list[dict]) -> dict:
+    """#6893: the day's alerts a person had to answer (one a rule answered does not count) and the rules' `auto` rows, each per step
+    landed (a `queue` row `landed`); None when nothing landed."""
+    by_rule = {r.get("id") for r in on if r.get("event") == "alert-answer" and r.get("rule")}
+    n = sum(1 for r in on if r.get("event") == "queue" and r.get("state") == "landed")
+    alerts = sum(1 for r in on if r.get("event") == "alert" and r.get("id") not in by_rule)
+    auto = sum(1 for r in on if r.get("event") == "auto")
+    return {"landings": n, "alerts": alerts, "auto": auto,
+            "alerts_per_landing": round(alerts / n, 2) if n else None, "auto_per_landing": round(auto / n, 2) if n else None}
 
 
 def now_view(rows: list[dict], lanes: list[dict], now: float | None = None) -> dict:
@@ -549,6 +562,8 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
     ticks = [r for r in rows if r.get("event") == "loop" and r.get("state") == "tick"]
     st["last_review"] = {k: reviews[-1].get(k) for k in ("ts", "sha", "ok", "detail")} if reviews else None
     st["heartbeat"] = ticks[-1]["ts"] if ticks else None
+    vel = next((r for r in reversed(rows) if r.get("event") == "velocity"), None)
+    st["velocity"] = {"ts": vel["ts"], "hits": vel.get("hits", [])} if vel else None  # the velocity check's last run (builder.selftest)
     st["loop_on"] = bool(ticks) and now - time.mktime(time.strptime(ticks[-1]["ts"], "%Y-%m-%dT%H:%M:%S")) <= LOOP_STALE_S
     st["console"] = [r for r in rows if r.get("event") == "console" and not (r.get("who") == "auto" and r.get("verb") == "refresh")][-20:]  # #6504: the person's actions, not the timer's
     st["loop_lanes"] = LOOP_LANES
@@ -561,7 +576,11 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
     st.update(_git_tiles())  # last landing and today's closes from origin itself: true even for a landing run by hand
     workers = [x for x in lanes if x.get("kind") != "external" and x["cursor"] < len(x["steps"])]
     st["lanes_note"] = f"{len(workers)} worker lane(s) (limit {LOOP_LANES}) · {sum(1 for x in lanes if x.get('kind') == 'external' and not x.get('hold'))} external"
+    st["live_sessions"] = ticks[-1].get("sessions") if ticks else None  # the worker sessions the loop held at its last tick (#6887)
+    if st["live_sessions"] is not None:
+        st["lanes_note"] += f" · {st['live_sessions']} live session(s)"
     st["machines"] = MACHINES
+    st["load_peak"] = load_profile.peak(journal.STATE / "load-profile.jsonl", now)  # #6887: what drove this Mac's last peak today
     acquired = {(r.get("pid"), r.get("name")) for r in rows if r.get("event") == "lock" and r.get("state") == "acquired"}
     # a waiter that died (tmux crash 2026-11-08) never wrote `acquired`: its row is not a wait. flock is released by the kernel when
     # its holder dies, so a dead holder never blocks anyone; only a live waiter's row shows
@@ -1350,6 +1369,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return _json(self, 200, json.loads((journal.STATE / "console-release.json").read_text()))
             except (OSError, ValueError):
                 return _json(self, 200, {"ts": None, "ahead": None, "commits": [], "tag": "", "prs": []})
+        if path == "/api/deps":  # deps.console.panel
+            from fichero_builder import deps_weekly
+            return _json(self, 200, deps_weekly.panel())
         if path == "/api/worktrees":
             return _json(self, 200, worktrees_cached(ROOT))
         if path == "/api/review":

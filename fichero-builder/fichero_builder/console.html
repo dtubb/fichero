@@ -290,6 +290,20 @@ function Worktrees({ st }) {
     </tr>`)}</tbody></table></div>`;
 }
 
+// deps.console.panel: last run, outdated counts by ecosystem, open dependency issues, the oldest one's age ("not read" is never 0)
+function Deps({ st }) {
+  const d = useApi("/api/deps", refetchKey(st));
+  if (!d) return html`<p class="muted">Loading…</p>`;
+  const n = v => v == null ? html`<span class="muted">not read</span>` : v;
+  const days = v => v == null ? html`<span class="muted">none</span>` : `${Math.round(v)} days`;
+  return html`<div class="wrap"><p>Last run: ${d.last_run || html`<span class="muted">never</span>`}</p><table>
+    <thead><tr><th>Ecosystem</th><th>Outdated</th></tr></thead>
+    <tbody>${[["Python", d.outdated.python], ["Swift", d.outdated.swift], ["GitHub Actions", d.outdated.github_actions], ["Support package", d.outdated.support_package]].map(([k, v]) => html`<tr class="row"><td>${k}</td><td>${n(v)}</td></tr>`)}</tbody></table>
+    <p>Open dependency issues: ${d.issues.length ? d.issues.map(i => html`<span class="mono">#${i} </span>`) : html`<span class="muted">none</span>`}; oldest ${days(d.oldest_issue_days)}. Oldest pull request: ${days(d.oldest_pr_days)}.</p>
+    <table><thead><tr><th>Part</th><th>Status</th><th>Why</th></tr></thead>
+    <tbody>${Object.entries(d.parts).map(([k, v]) => html`<tr class="row"><td>${k}</td><td>${v.status}</td><td>${v.why}</td></tr>`)}</tbody></table></div>`;
+}
+
 function useApi(path, dep) {
   const [d, setD] = useState(null);
   useEffect(() => { fetch(path).then(r => r.json()).then(setD).catch(() => setD({})); }, [dep]);
@@ -580,9 +594,14 @@ function History() {
   if (d.error) return html`<h2>History ${pick}</h2><p class="muted">${d.error}</p>`;
   const many = obj => Object.entries(obj).map(([name, values], i) => ({ name, values, color: name === "green" ? "var(--green)" : name === "red" ? "var(--red)" : COLORS[i % COLORS.length] }));
   const per = d.unit === "week" ? "per week" : "per day";
+  const sum = a => a.reduce((x, y) => x + y, 0);
+  const each = n => d.buckets.length ? (n / d.buckets.length).toFixed(1) : "0";
+  // local.speed.history-shows-phases-and-runners: the headline is landed steps and the code commits they carried (not docs or spec)
   return html`<h2>History ${pick} <span class="muted" style="font-weight:400">${d.buckets.length} ${d.unit}s</span></h2>
+    <p><b>${each(sum(d.landings))}</b> landed steps and <b>${each(sum(d.code_commits))}</b> landed code commits ${per}
+      <span class="muted">(${sum(d.landings)} and ${sum(d.code_commits)} in all${d.commits_uncounted ? `; ${d.commits_uncounted} landings from before commits were counted` : ""})</span></p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:10px">
-      <${Chart} title=${`Landings ${per}`} labels=${d.buckets} kind="bar" series=${[{ name: "landings", values: d.landings, color: "var(--green)" }]} />
+      <${Chart} title=${`Landings ${per}`} labels=${d.buckets} kind="bar" series=${[{ name: "steps", values: d.landings, color: "var(--green)" }, { name: "code commits", values: d.code_commits, color: "var(--accent)" }]} />
       <${Chart} title=${`Cost ${per}, USD, by model`} labels=${d.buckets} kind="bar" series=${many(d.cost)} />
       <${Chart} title=${`Checks ${per}`} labels=${d.buckets} kind="bar" series=${many(d.checks)} />
       <${Chart} title=${`Alerts ${per}, by kind`} note="the six most frequent kinds" labels=${d.buckets} kind="bar" series=${many(d.alerts)} />
@@ -613,7 +632,7 @@ function App() {
   return html`
     <div class="toolbar">
       <h1>Builder</h1>
-      <div class="seg">${[["lanes", "Lanes"], ["now", "Now"], ["alerts", "Alerts"], ["activity", "Activity"], ["landing", "Landing"], ["hotspots", "Hotspots"], ["milestones", "Milestones"], ["issues", "Issues"], ["release", "Release"], ["worktrees", "Worktrees"], ["review", "Review"], ["progress", "Progress"], ["history", "History"], ["roadmap", "Roadmap"], ["manager", "Manager"], ["log", "Log"]].map(([t, n]) =>
+      <div class="seg">${[["lanes", "Lanes"], ["now", "Now"], ["alerts", "Alerts"], ["activity", "Activity"], ["landing", "Landing"], ["hotspots", "Hotspots"], ["milestones", "Milestones"], ["issues", "Issues"], ["release", "Release"], ["worktrees", "Worktrees"], ["deps", "Deps"], ["review", "Review"], ["progress", "Progress"], ["history", "History"], ["roadmap", "Roadmap"], ["manager", "Manager"], ["log", "Log"]].map(([t, n]) =>
         html`<button aria-pressed=${tab === t} onClick=${() => go(t)}>${n}${t === "alerts" && st.alerts.count ? html` <span class=${"pill " + (st.alerts.owner_count ? "orange" : "")} title=${`${st.alerts.count} open alert(s) under a day old, ${st.alerts.owner_count} yours`}>${st.alerts.count}</span>${st.alerts.owner_count ? html` <span class="pill orange">${st.alerts.owner_count} yours</span>` : ""}` : ""}</button>`)}</div>
       <span class="spacer"></span>
       ${st.loop_on && html`<button class="btn" onClick=${() => act("loop-stop")}>${I.stop} Stop loop</button>`}
@@ -631,6 +650,10 @@ function App() {
         <${Card} k="Last review" v=${lr ? (ready ? "READY" : "NOT READY") : "-"} dot=${lr ? (ready ? "green" : "red") : ""} sub=${html`<${Ago} ts=${lr?.ts} />`} />
         <${Card} k="Last landing" v=${st.last_land_git ? html`<span class="mono" title=${st.last_land_git.subject}>${st.last_land_git.sha.slice(0, 9)}</span>` : "-"} dot=${st.last_land_git ? "green" : ""} sub=${html`<${Ago} ts=${st.last_land_git?.ts} />`} />
         <${Card} k="Closed today" v=${(st.closed_today_git || []).length} dot=${(st.closed_today_git || []).length ? "green" : ""} sub="issues, from integration's Fixes lines" />
+        <${Card} k="Velocity check" v=${st.velocity ? (st.velocity.hits.length ? `${st.velocity.hits.length} rule(s) broken` : "OK") : "-"} dot=${st.velocity ? (st.velocity.hits.length ? "red" : "green") : ""}
+          sub=${html`<span title=${(st.velocity?.hits || []).map(h => `${h.metric} ${h.number}: ${h.rule}`).join("\n")}>last run <${Ago} ts=${st.velocity?.ts} /></span>`} />
+        ${st.load_peak && html`<${Card} k="Load peak today" v=${st.load_peak.load1.toFixed(0)} dot=${st.load_peak.load1 > 16 ? "red" : "orange"}
+          sub=${html`<span title=${st.load_peak.by_rss.slice(0, 5).map(r => `${r.prog}${r.lane ? " (" + r.lane + ")" : ""} ${r.rss_mb} MB`).join("\n")}>${st.load_peak.by_cpu.slice(0, 3).map(r => `${r.prog}${r.lane ? " (" + r.lane + ")" : ""} ${r.cpu.toFixed(0)}%`).join(" · ")} · <${Ago} ts=${new Date(st.load_peak.ts * 1000).toISOString()} /></span>`} />`}
         <${Card} k="Spend today (API-equivalent)" v=${"$" + st.spend_today_usd.toFixed(2)} dot="blue" sub=${st.loop_on ? html`loop on · <${Ago} ts=${st.heartbeat} />` : "loop off"} />
         ${(st.lane_usage || []).length > 0 && html`<div class="card"><div class="k">Lane usage today</div>
           ${st.lane_usage.map(u => html`<div title=${`in ${u.in} · cache write ${u.cache_write} · cache read ${u.cache_read} · out ${u.out}`}>
@@ -642,8 +665,8 @@ function App() {
         return (q || ns.length) ? html`<div class="banner"><span class="dot red"></span><b>Needs you:</b> ${q ? `${q} lane(s) with a question` : ""}
           ${ns.map(l => html`<div><b>${l.lane}</b>: nobody is on it since <${Ago} ts=${l.no_session} /> ${alertOf(l) ? html`<button class="btn" title="the loop runs this lane from now on, one managed session per batch" onClick=${() => act("alert", { id: alertOf(l).id, action: "dispatch" })}>${I.play} Dispatch</button> <button class="btn" onClick=${() => act("alert", { id: alertOf(l).id, action: "park" })}>Park</button>` : ""}</div>`)}</div>` : ""; })()}
       ${(st.open_questions || []).length > 0 && html`<h2>Questions</h2><div class="alerts">${st.open_questions.map(q => html`<div class="alert"><div><b class="mono">${q.lane} ${q.step}</b></div><div class="what">${q.question}</div></div>`)}</div>`}
-      ${{ progress: Progress, history: History, roadmap: Roadmap, manager: Manager, now: Now, log: Log, alerts: AlertsPage, milestones: Milestones, worktrees: Worktrees, activity: Activity, landing: Landing, hotspots: Hotspots, issues: Issues, release: Release, review: Review }[tab]
-        ? html`<${{ progress: Progress, history: History, roadmap: Roadmap, manager: Manager, now: Now, log: Log, alerts: AlertsPage, milestones: Milestones, worktrees: Worktrees, activity: Activity, landing: Landing, hotspots: Hotspots, issues: Issues, release: Release, review: Review }[tab]} st=${st} />`
+      ${{ progress: Progress, history: History, roadmap: Roadmap, manager: Manager, now: Now, log: Log, alerts: AlertsPage, milestones: Milestones, worktrees: Worktrees, deps: Deps, activity: Activity, landing: Landing, hotspots: Hotspots, issues: Issues, release: Release, review: Review }[tab]
+        ? html`<${{ progress: Progress, history: History, roadmap: Roadmap, manager: Manager, now: Now, log: Log, alerts: AlertsPage, milestones: Milestones, worktrees: Worktrees, deps: Deps, activity: Activity, landing: Landing, hotspots: Hotspots, issues: Issues, release: Release, review: Review }[tab]} st=${st} />`
         : html`<h2>Lanes</h2><${Lanes} lanes=${st.lanes} /><${Machines} st=${st} />`}
     </main>`;
 }

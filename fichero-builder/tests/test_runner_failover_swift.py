@@ -1,5 +1,5 @@
 """dev-workflows.runner-failover (owner 2026-12-01): the build runners are a list tried in order; the Swift tests never turn red because
-a runner is unreachable: the next runner takes them, then this Mac when allowed, else the train is held (cancelled, every step waits
+a runner is unreachable: the next runner takes them (never this Mac: test_selftest.py), else the train is held (cancelled, every step waits
 again) with one alert."""
 from __future__ import annotations
 
@@ -51,14 +51,16 @@ def test_every_build_runner_down_is_a_held_not_run_with_one_alert_across_ticks(s
     assert len([x for x in journal.read() if x.get("event") == "alert"]) == 1
 
 
-def test_local_is_the_last_fallback_when_allowed(state, monkeypatch):
+def test_local_runs_the_swift_tests_only_when_the_list_names_no_runner_and_local_fallback_is_on(state, monkeypatch):
+    """Owner 2026-12-03: the app build and the Swift tests never run on this Mac while [check].build_remotes names a runner."""
     tried, here = [], []
     real_here = check_tool._swift_here
     _remote(monkeypatch, {}, tried)
     monkeypatch.setattr(check_tool, "_swift_here", lambda root, cfg, cmd, t: here.append(cmd[-1]) or GREEN)
-    cfg = replace(CFG, build_remotes=("m4:~/g", "local"), local_fallback=True)
-    assert check_tool.swift_tests(state, cfg)["ok"]
-    assert tried == ["m4:~/g"] and here == ["build-for-testing", "test-without-building"]
+    r = check_tool.swift_tests(state, replace(CFG, build_remotes=("m4:~/g", "local"), local_fallback=True))
+    assert r["not_run"] and r["runner_down"] and not r["ok"] and tried == ["m4:~/g"] and here == [], "a runner is named: never here"
+    cfg = replace(CFG, build_remote="", build_remotes=("local",), local_fallback=True)
+    assert check_tool.swift_tests(state, cfg)["ok"] and here == ["build-for-testing", "test-without-building"]
     assert real_here(state, replace(cfg, local_fallback=False), ("x",), None) is None, "never unless [check].local_fallback is on"
 
 

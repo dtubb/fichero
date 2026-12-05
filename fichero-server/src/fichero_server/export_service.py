@@ -28,6 +28,7 @@ from fichero_server.models import (
     KnowledgeEntity,
 )
 from fichero_server.db.storage import resolve_edited_source
+from fichero_server.knowledge._common import stated_confidence
 from fichero_server.core.naturalsort import natural_key
 
 logger = logging.getLogger(__name__)
@@ -200,6 +201,7 @@ def record_mentions(db: Database, document_ids: Iterable[str]) -> list[dict[str,
                 "support_basis": getattr(support.support_basis, "value", support.support_basis),
                 "made_by": made_by,
                 "confidence": support.support_confidence,
+                "score": extra.get("mention_score"),
                 "curation_state": curation_state,
             })
     out.sort(key=lambda m: (m["document_id"], m["char_start"] is None, m["char_start"] or 0, m["entity_id"]))
@@ -224,7 +226,7 @@ def claim_record_columns(claim: KnowledgeClaim) -> dict[str, Any]:
         "provider": claim.provider,
         "model": claim.model,
         "made_by": _made_by(claim.attribution_chain),
-        "confidence": claim.confidence,
+        "confidence": stated_confidence(claim.confidence, claim.confidence_source),
         "curation_state": getattr(claim.curation_state, "value", claim.curation_state),
     }
 
@@ -1596,7 +1598,7 @@ def export_excel_xlsx(
             "predicate_verb": claim.predicate_verb,
             "object_phrase": claim.object_phrase,
             "entity_ids": claim.entity_ids,
-            "confidence": claim.confidence,
+            "confidence": stated_confidence(claim.confidence, claim.confidence_source),
             "metadata": claim.metadata,
             "created_at": claim.created_at,
             "updated_at": claim.updated_at,
@@ -1888,6 +1890,7 @@ def _write_parquet_records(
             "support_basis": None,
             "made_by": None,
             "confidence": None,
+            "score": None,
             "curation_state": None,
         },
     }

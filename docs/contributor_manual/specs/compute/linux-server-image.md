@@ -351,5 +351,5 @@ All [GAP]: designed, not built. "Data" names what the behaviour reads or writes.
 2. **Answered** (design lead 2026-10-04, applying the spec's lean): NVIDIA's CUDA runtime image matching PyTorch's current wheels, with the versions pinned and recorded at build. **The base.** *Proposal: NVIDIA's CUDA runtime image of the version PyTorch's current wheels
    are built against, because Alliance H100 nodes are reported to need a recent PyTorch
    (UNVERIFIED, S17). The exact versions are pinned at build time and recorded, not chosen here.*
-3. **Should the Mac engine also stop installing Kraken on demand**, now that PyTorch is in the
+3. **Ruled** (manager 2026-11-30; the owner may change it): the proposal: not in this set. **Should the Mac engine also stop installing Kraken on demand**, now that PyTorch is in the
    bundle? *Proposal: not in this set; it is question 15 of the foundation.*

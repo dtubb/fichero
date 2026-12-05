@@ -41,6 +41,7 @@ from typing import Any, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from fichero_server.knowledge._common import stated_confidence
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.api.auth import action_context
 from fichero_server.api.main import get_library_database, get_library_database_for_write
@@ -1115,6 +1116,39 @@ async def choose_segment_reading(
     except Exception as exc:
         raise _as_http_error(exc) from exc
     return result.result
+
+
+class ReadingGroundTruthBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ground_truth: bool = Field(description="True marks the reading ground truth; false unmarks it.")
+
+
+class ReadingGroundTruthResponse(BaseModel):
+    segment_id: str
+    reading_ids: list[str]
+    audit_id: str | None = None
+
+
+@router.put("/{segment_id}/readings/{reading_id}/ground-truth", response_model=ReadingGroundTruthResponse)
+async def set_reading_ground_truth(
+    segment_id: str,
+    reading_id: str,
+    payload: ReadingGroundTruthBody,
+    db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context),
+) -> ReadingGroundTruthResponse:
+    """`PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth` — mark a reading as the segment's ground
+    truth for its kind and level, or unmark it (#4947). Only a person may (`ChoiceNeedsAPerson`, 403). Audited and
+    undoable; answers the segment and the reading ids marked after the call."""
+    try:
+        result = registry.invoke(
+            db, "reading.ground_truth",
+            {"segment_id": segment_id, "reading_id": reading_id, "ground_truth": payload.ground_truth}, ctx,
+        )
+    except Exception as exc:
+        raise _as_http_error(exc) from exc
+    return ReadingGroundTruthResponse(**result.result, audit_id=result.audit_id)
 
 
 class LineCorrectionBody(BaseModel):
@@ -2249,7 +2283,7 @@ class ClaimOnSegment(BaseModel):
     claim_id: str
     text: str
     curation_state: str
-    confidence: float
+    confidence: float | None
     #: "anchor" when the claim's own anchor names the segment; "support" when one of its supporting
     #: sources does.
     via: str
@@ -2313,7 +2347,7 @@ def segment_statements(
         if via:
             claims.append(ClaimOnSegment(
                 claim_id=claim.id, text=claim.text, curation_state=claim.curation_state.value,
-                confidence=claim.confidence, via=via, excerpt=excerpt,
+                confidence=stated_confidence(claim.confidence, claim.confidence_source), via=via, excerpt=excerpt,
                 char_start=anchor.char_start, char_end=anchor.char_end,
             ))
 

@@ -25,10 +25,11 @@ from fichero_builder import journal, queue
 # Groups run one after the other; a group's chains run side by side (Mac DMG on one machine, iOS on another).
 PLAN: list[list[list[str]]] = [
     [["pause"]], [["sweep"]], [["freeze"]], [["guard"]], [["verify"]],
-    [["mac-dmg", "notarize"], ["ios"]],
+    [["mac-dmg", "notarize", "mac-testflight"], ["ios"]],
     [["publish"]], [["merge"]], [["restore"]], [["text"]],
 ]
 STAGES = [s for g in PLAN for c in g for s in c]
+SOFT = {"mac-testflight"}  # a red row and a text, but the run goes on to publish (the DMG is already built and signed)
 
 
 def plan_for(merge: bool) -> list:
@@ -77,6 +78,7 @@ def run(run_id: str, stages: dict[str, Stage], manager: Callable[[str, str, list
     """Run (or resume) the run `run_id`. Returns whether every stage is green. The manager is called at most once per run."""
     asked = [any(r["state"] == "manager" for r in rows(run_id))]  # a resumed run whose manager already ran does not start another
     done: set = set()
+    soft: list = []
 
     def chain(names: list[str], failed: list) -> None:
         for name in names:
@@ -86,6 +88,10 @@ def run(run_id: str, stages: dict[str, Stage], manager: Callable[[str, str, list
             _stage_row(run_id, name, "green" if rc == 0 else "red", out)
             if rc == 0:
                 done.add(name)
+            if rc and name in SOFT:
+                soft.append(name)
+                _alert(run_id, name, alert, f"the release {run_id} is red at {name} (publish goes on): {(out.strip().splitlines() or [''])[-1]}")
+                return
             if rc:
                 failed.append((name, out))
                 return
@@ -107,7 +113,7 @@ def run(run_id: str, stages: dict[str, Stage], manager: Callable[[str, str, list
             _stage_row(run_id, name, "manager", "the manager session was started")
             if not _try(lambda: (0 if manager(name, out, [s for g in plan for c in g for s in c]) else 1, ""))[0] == 0:
                 return _alert(run_id, name, alert, f"the release {run_id} is red at {name} and the manager could not fix it: {(out.strip().splitlines() or [''])[-1]}")
-    return True
+    return not soft
 
 
 # --- before building: a runner that is awake, reachable and over the disk floor ---------------------------------------------
@@ -375,7 +381,8 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
         return (1, why) if why else (0, version)
 
     def text_stage():
-        text(f"Fichero release {run_id} is green on every stage.")
+        red = sorted(SOFT - green(run_id))
+        text(f"Fichero release {run_id} is published; red: {', '.join(red)}." if red else f"Fichero release {run_id} is green on every stage.")
         return 0, "texted"
     out = {
         "pause": pause, "sweep": do_sweep, "freeze": freeze, "guard": guard, "restore": restore,
@@ -383,6 +390,7 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
                              + (f" --state {shlex.quote(str(state))}" if at("check") == "local" else ""), 14400)(),  # a remote machine has its own state dir
         "mac-dmg": release("mac", "--dev --mac-only --skip-testflight --skip-notarize", 7200),
         "notarize": release("mac", "--dev --mac-only --skip-testflight", 7200),
+        "mac-testflight": release("mac", "--dev --mac-only --skip-dmg", 7200),
         "ios": release("ios", "--dev --ios-only --skip-dmg", 7200),
         "publish": release("mac", "--dev --skip-dmg --skip-testflight --github --prerelease", 7200),
         "text": text_stage,

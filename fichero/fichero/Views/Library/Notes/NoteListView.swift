@@ -11,6 +11,7 @@ struct NoteListView: View {
     @State private var selectedNoteIds: Set<String> = []
     @State private var notesToDelete: [NoteSelectionItem] = []
     @State private var showingDeleteConfirmation = false
+    @State private var deleteFailure: FailureAlertPrompt?
 
     private var sortedNotes: [NoteSelectionItem] {
         notes.sorted { lhs, rhs in
@@ -86,6 +87,7 @@ struct NoteListView: View {
         #if os(macOS)
         .onDeleteCommand(perform: promptDeleteSelectedNotes)
         #endif
+        .failureAlert($deleteFailure)
         .alert("Delete Notes?", isPresented: $showingDeleteConfirmation) {
             Button("Cancel", role: .cancel) {
                 notesToDelete = []
@@ -148,7 +150,9 @@ struct NoteListView: View {
             notesToDelete = []
             showingDeleteConfirmation = false
         } catch {
-            // Keep the selection in place so the user can retry from the same rows.
+            // The selection stays in place so the user can retry from the same rows; the alert says why.
+            deleteFailure = .failed(ids.count == 1 ? "The note could not be deleted" : "The notes could not be deleted",
+                                    object: ids.count == 1 ? "1 note" : "\(ids.count) notes", error: error)
         }
     }
 

@@ -8,6 +8,7 @@ for it in `sys.modules`; the engine's own import, load and detect path runs agai
 """
 from __future__ import annotations
 
+import hashlib
 import sys
 import types
 
@@ -47,7 +48,7 @@ def test_a_page_runs_against_a_fake_ultralytics_on_the_device_it_measured(tmp_pa
     (store / FILE).write_bytes(b"weights")
     _FakeYolo.loaded, _FakeYolo.devices = [], []
     monkeypatch.setattr(yolo_runtime, "_models_path", lambda: store)
-    monkeypatch.setattr(yolo_runtime, "YOLO_SHA256", {})
+    monkeypatch.setitem(yolo_runtime.YOLO_SHA256, MODEL, hashlib.sha256(b"weights").hexdigest())
     monkeypatch.setattr(yolo_runtime, "_LOADED", {})
     monkeypatch.setattr(yolo_runtime, "_DEVICES", {})
     monkeypatch.setattr(yolo_runtime, "_mps_available", lambda: False)

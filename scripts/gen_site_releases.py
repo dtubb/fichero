@@ -4,7 +4,7 @@
 Writes two files under docs/ (both excluded from the mkdocs page build;
 they are pulled into index.md via pymdownx.snippets):
 
-  docs/_latest.md    — one line naming the newest release
+  docs/_latest.md    — the Download button and one line naming the newest release
   docs/_releases.md  — first third of the newest release as a teaser; the
                        rest of it and all older releases inside a native
                        <details> "Show more releases" block
@@ -59,7 +59,11 @@ if hidden.strip():
 # The landing page shows this under its Download button: the newest release's version (which
 # IS its date), linked to that release on GitHub. It comes from RELEASE_NOTES.md, so it names
 # what the release lane publishes and never needs typing by hand (#4986).
+# The button links that release's DMG by tag: every release is a GitHub pre-release, and
+# /releases/latest/download/ skips pre-releases, so a "latest" link went nowhere.
+_tag = f"https://github.com/dtubb/fichero/releases/download/v{latest_version}/Fichero-dev.dmg"
 (OUT_DIR / "_latest.md").write_text(
+    f"[Download Fichero :material-apple:]({_tag}){{ .md-button .md-button--primary }}\n\n"
     f"[{latest_version}](https://github.com/dtubb/fichero/releases/tag/v{latest_version})\n",
     encoding="utf-8",
 )

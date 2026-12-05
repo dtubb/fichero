@@ -43,6 +43,72 @@ def bound_folder(db: Any, url: str) -> Any | None:
                  if d.deleted_at is None and (d.metadata or {}).get("iiif_source") == url), None)
 
 
+class IIIFSourceError(ValueError):
+    """A source that cannot be imported, with the reason in words for the alert the app shows."""
+
+
+PROGRESS_KEYS = ("iiif_importing_done", "iiif_importing_total")
+
+
+def prepare_folder(db: Any, url: str, *, folder_id: str | None = None, fetcher: Any = None) -> str:
+    """Read the address once and make its folder before the job starts: named from the source's label, bound to it,
+    saying how many pages are coming. A source that cannot be read raises `IIIFSourceError` (its reason in words)."""
+    import json
+
+    from fichero_server.importers.iiif_import import _json_type, _label_text, _provider
+    from fichero_server.media.iiif_fetch import FetchFailed
+    from fichero_server.models import DocType, Document
+
+    if fetcher is None:
+        from fichero_server.media.iiif_engine import engine_fetcher
+
+        fetcher = engine_fetcher()
+    try:
+        root = json.loads(fetcher.fetch(url).decode("utf-8"))
+    except FetchFailed as exc:
+        raise IIIFSourceError(f"the server did not give it: {str(exc).partition(': ')[2] or exc}") from exc
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise IIIFSourceError("the address did not return a IIIF manifest or collection (it is not JSON)") from exc
+    kind = _json_type(root) if isinstance(root, dict) else None
+    if kind not in ("Manifest", "Collection"):
+        raise IIIFSourceError("the address is not a IIIF manifest or collection")
+    total = None
+    if kind == "Manifest":
+        total = len(root.get("items") or [c for s in root.get("sequences") or [] for c in s.get("canvases") or []])
+        if not total:
+            raise IIIFSourceError("the manifest lists no canvases")
+    folder = db.get(Document, folder_id) if folder_id else bound_folder(db, url)
+    facts = {"iiif_source": url, "iiif_importing_done": 0}
+    if total is not None:
+        facts["iiif_importing_total"] = total
+    if provider := _provider(root):
+        facts["iiif_provider"] = provider
+    if folder is None:
+        folder = Document(name=_label_text(root) or url, doc_type=DocType.folder, metadata=facts)
+    else:
+        folder = folder.model_copy(update={"metadata": {**(folder.metadata or {}), **facts}})
+    db.save(folder)
+    return folder.id
+
+
+def _progress(db: Any, folder_id: str, done: int, total: int) -> None:
+    from fichero_server.models import Document
+
+    folder = db.get(Document, folder_id)
+    db.save(folder.model_copy(update={"metadata": {**(folder.metadata or {}), "iiif_importing_done": done,
+                                                    "iiif_importing_total": total}}))
+
+
+def clear_progress(db: Any, folder_id: str | None) -> None:
+    """The import ended (done, failed or stopped): the folder stops saying it is importing."""
+    from fichero_server.models import Document
+
+    folder = db.get(Document, folder_id) if folder_id else None
+    if folder is not None and any(k in (folder.metadata or {}) for k in PROGRESS_KEYS):
+        db.save(folder.model_copy(update={"metadata": {k: v for k, v in folder.metadata.items()
+                                                       if k not in PROGRESS_KEYS}}))
+
+
 def import_source(db: Any, url: str, *, folder_id: str | None = None, name: str | None = None, fetcher: Any = None,
                   say=lambda words: None, max_manifests: int | None = None) -> dict[str, Any]:
     """Import (or refresh) a IIIF manifest or collection into its bound folder, by reference. Returns what it did."""
@@ -86,7 +152,7 @@ def import_source(db: Any, url: str, *, folder_id: str | None = None, name: str 
         sub = subs.get((parent_id, meta["iiif_id"]))
         if sub is None:
             facts = {k: meta[k] for k in ("iiif_type", "iiif_id", "iiif_rights", "iiif_manifest_metadata",
-                                          "by_reference") if k in meta}
+                                          "iiif_provider", "by_reference") if k in meta}
             if meta["iiif_type"] == "Manifest":
                 facts["iiif_source"] = meta["iiif_id"]
             sub = Document(name=node.get("name") or "IIIF", doc_type=DocType.folder, parent_id=parent_id,
@@ -99,18 +165,20 @@ def import_source(db: Any, url: str, *, folder_id: str | None = None, name: str 
     listed = {c["metadata"]["iiif_id"] for c in canvases}
     fresh = [c for c in canvases if c["metadata"]["iiif_id"] not in have]
     total, made = len(fresh), 0
+    _progress(db, folder.id, 0, total)
     for start in range(0, total, BATCH):
         made += db.save_many([Document.model_validate({**document_payload(node, folder_of[node["parent_external_id"]]),
                                                       "sequence": node.get("sequence"),
                                                       "page_label": node.get("page_label")})
                               for node in fresh[start:start + BATCH]], new=True)
+        _progress(db, folder.id, made, total)
         say(f"Importing from IIIF: {made:,} of {total:,} new canvases")
     withdrawn = len({h for h in have if h} - listed)
     folder = db.get(Document, folder.id)
-    metadata = {**(folder.metadata or {}), "iiif_source": url, "iiif_refreshed_at": utc_now().isoformat(),
+    metadata = {**{k: v for k, v in (folder.metadata or {}).items() if k not in PROGRESS_KEYS}, "iiif_source": url, "iiif_refreshed_at": utc_now().isoformat(),
                 "iiif_canvases": len(listed), "iiif_withdrawn": withdrawn,
                 **{k: v for k, v in collection.get("metadata", {}).items()
-                   if k in ("iiif_rights", "iiif_manifest_metadata", "iiif_type", "iiif_id")}}
+                   if k in ("iiif_rights", "iiif_manifest_metadata", "iiif_type", "iiif_id", "iiif_provider")}}
     db.save(folder.model_copy(update={"metadata": metadata}))
     return {"folder_id": folder.id, "canvases": len(listed), "added": made, "already_here": len(listed) - made,
             "withdrawn": withdrawn, "manifests": parsed.manifests_seen, "warnings": parsed.warnings}
@@ -157,8 +225,12 @@ def _run(db: Any, subject: str) -> dict[str, Any]:
 
     job_id = jobs.current_job_id() or jobs.job_id_for(db, IMPORT_KIND, subject)
     asked = json.loads((jobs.read_job(db, job_id) or {}).get("detail") or "{}")
-    done = import_source(db, asked["url"], folder_id=asked.get("folder_id"), max_manifests=asked.get("max_manifests"),
-                         say=lambda words: jobs.say(db, job_id, words))
+    try:
+        done = import_source(db, asked["url"], folder_id=asked.get("folder_id"),
+                             max_manifests=asked.get("max_manifests"), say=lambda words: jobs.say(db, job_id, words))
+    except BaseException:
+        clear_progress(db, asked.get("folder_id"))
+        raise
     jobs.save_detail(db, job_id, json.dumps({**asked, "result": done}),
                      reason=(f"Imported {done['added']:,} new canvases from IIIF; {done['already_here']:,} were here"
                              + (f"; {done['withdrawn']:,} no longer listed" if done["withdrawn"] else "")))

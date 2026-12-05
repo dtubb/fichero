@@ -81,6 +81,8 @@ extension SidebarItemRow {
         }
         if importingFolder?.error != nil { badge = ("exclamationmark.triangle.fill", Color.orange) }
         let activity = containerActivity
+        var iiif: IIIFFolderSource?
+        if case .document(let doc) = item.itemType { iiif = IIIFFolderSource.of(doc) }
         return SidebarRowLabelCore(
             iconOnly: iconOnly,
             name: item.name,
@@ -98,7 +100,9 @@ extension SidebarItemRow {
             containerSummary: activity.summary,
             // The purple workflow-folder look: Default Workflows and what is in it, and the Workflows folder that
             // holds them (2026-10-11), which has no lock (`rowIsLocked`).
-            isDefaultWorkflowFolder: item.isDefaultWorkflowFolder || rowIsWorkflowsFolder
+            isDefaultWorkflowFolder: item.isDefaultWorkflowFolder || rowIsWorkflowsFolder,
+            iiifHelp: iiif?.providerOrHost,
+            iiifImporting: iiif?.importingSentence
         )
     }
 

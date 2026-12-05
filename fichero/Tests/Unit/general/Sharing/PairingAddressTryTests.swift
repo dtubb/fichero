@@ -9,15 +9,11 @@ struct PairingAddressTryTests {
     private let tail = "https://m.tail1234.ts.net:8765"
     private let lan = "https://192.0.2.10:8765"
 
-    /// One closure argument, so the attempt can trail; the clock is real (5 s) unless a test asks for a short one (50 ms): short next
-    /// to a hung attempt, yet never a tie with an address that answers at once (a clock that returned at once raced that answer and,
-    /// under Xcode 27.2, won every time).
-    private func tryAddresses(_ addresses: [String], instantClock: Bool = false,
+    /// One closure argument, so the attempt can trail; the clock is real (5 s) unless a test passes its own.
+    private func tryAddresses(_ addresses: [String],
+                              sleep: @escaping @Sendable (Double) async -> Void = PairingAddressTry.realSleep,
                               _ attempt: @escaping @Sendable (String) async -> PairingFailure?) async -> PairingAddressTry.Outcome {
-        await PairingAddressTry.run(
-            addresses: addresses,
-            sleep: { _ in try? await Task.sleep(nanoseconds: instantClock ? 50_000_000 : 5_000_000_000) },
-            attempt: attempt)
+        await PairingAddressTry.run(addresses: addresses, sleep: sleep, attempt: attempt)
     }
 
     @Test func addressOneFailsAndTwoAnswersThenTheThirdIsNeverAsked() async {
@@ -33,9 +29,12 @@ struct PairingAddressTryTests {
     }
 
     @Test func aHangingAddressIsCutAtTheBudgetNotWaitedOn() async {
-        // The injected clock runs out after 50 ms, so the hung attempt loses the race at once: nothing waits 5 seconds.
-        let outcome = await tryAddresses([local, lan], instantClock: true) { url in
-            if url == local { try? await Task.sleep(nanoseconds: 60_000_000_000) }
+        // The test's clock (#7172): the first address's budget runs out at once, the second's never does, and the hung attempt
+        // answers only after an hour. Nothing races a real clock, so a loaded runner cannot change the outcome.
+        let clock = OnlyTheFirstBudgetRunsOut()
+        let sleep: @Sendable (Double) async -> Void = { _ in await clock.wait() }
+        let outcome = await tryAddresses([local, lan], sleep: sleep) { url in
+            if url == local { try? await Task.sleep(for: .seconds(3600)) }
             return nil
         }
         #expect(outcome.attempts.first?.failure == .noAnswer)
@@ -67,6 +66,15 @@ struct PairingAddressTryTests {
             url == local ? .nameNotFound : nil
         }
         #expect(outcome.chosen == tail)
+    }
+}
+
+/// The first wait returns at once; every later one lasts until it is cancelled.
+private actor OnlyTheFirstBudgetRunsOut {
+    private var waits = 0
+    func wait() async {
+        waits += 1
+        if waits > 1 { try? await Task.sleep(for: .seconds(3600)) }
     }
 }
 

@@ -157,8 +157,11 @@ paid model was used).
   is not English (`source.extract.no-english-verb-on-another-language`). Built: for a page whose
   language the detector names. Not built: `_write_kg_rows` decides English from a detector run
   on the first 2,000 characters of the excerpt it is handed (500 characters from the import
-  draft) and counts "could not tell" as English, without asking the document's recorded
-  language or the project's; on ten Spanish pages 10 of 123 names got "is a person", "is a
+  draft), without asking the document's recorded
+  language or the project's. Built since: a page the detector cannot name is not English, so no
+  English "is" and no English rendering are written for it
+  (`TestNoEnglishFillerOnAnUndeterminedPage`). Not built: the recorded or project language
+  deciding in the detector's place. Measured before that change: on ten Spanish pages 10 of 123 names got "is a person", "is a
   location" or "is a organization" (measured 2026-11-20). The page's resolved language
   (`llm.language_policy.resolve_language`, which the draft already computes) decides, and
   undetermined is never English. *Test:*
@@ -168,16 +171,18 @@ paid model was used).
 
 - `kg.confidence.statement` — **[PARTIAL]** (#4751) a statement carries a confidence for
   question 1 and its source. Built: `KnowledgeClaim.confidence` and `confidence_source`. Not
-  built: a figure that was measured: today it is a constant chosen in code (0.7 when a model
-  returned both verb and object, 0.5 otherwise, 0.3 when the model called it rejected:
-  `extractors._write_kg_rows`).
-- `kg.confidence.source-is-true` — **[BROKEN]** (#4869, → #6761) `confidence_source` says what
+  built: a figure that was measured. The extractors (`extractors._write_kg_rows`, the citation
+  usage and book index writers) store no figure and no source; a row has a confidence only when
+  a caller passes one.
+- `kg.confidence.source-is-true` — **[OK]** (#4869, → #6761) `confidence_source` says what
   actually produced the figure. Today the writer stamps `llm` on rows no language model made:
   `_write_kg_rows` passes `confidence_origin="heuristic" if svo_synthesised else "llm"` whatever
   the provider, so 123 of the tagger's 133 measured rows read as a language model's. The closed
   vocabulary is `measured`, `rule`, `prior` and absent; a person's decision is a state, not a
   source.
-- `kg.confidence.no-made-up-figure` — **[BROKEN]** (#4751, → #6761) nothing is stored as a confidence
+  Built: the extractor writers pass no `confidence_origin`, so they stamp no `llm` on rows no language model made
+  (`fichero-server/tests/unit/kg/test_confidence_source_is_true.py`).
+- `kg.confidence.no-made-up-figure` — **[PARTIAL]** (#4751, → #6761) nothing is stored as a confidence
   that nobody measured. Today 0.5 is the default on `KnowledgeClaim.confidence`,
   `EvidentialDateRange.confidence`, `EvidentialPlace.confidence`,
   `AttributionStep.confidence` and `SourceSupport.support_confidence`, and 0.55 and 0.5 are
@@ -186,12 +191,25 @@ paid model was used).
   unmeasured row has NO confidence and shows no band (the app's `ConfidenceBand.recorded`
   already draws nothing for none). Stored rows are not rewritten: a row whose source is not one
   of the closed vocabulary reads as unmeasured.
-- `kg.confidence.name-and-mention` — **[GAP]** (→ #6762, #6385) a name's mention carries the
+  Built: `KnowledgeClaim.confidence`, `EvidentialDateRange.confidence`, `EvidentialPlace.confidence`,
+  `AttributionStep.confidence` and `SourceSupport.support_confidence` default to absent, `derive_evidential_dimensions` writes
+  none of its own, and `knowledge._common.stated_confidence` reads a stored figure only when its source is `measured`,
+  `rule` or `prior` (`fichero-server/tests/unit/kg/test_confidence_source_is_true.py`). Not built: a Swift test that the
+  band draws nothing for an absent figure.
+- `kg.confidence.name-and-mention` — **[PARTIAL]** (→ #6762, #6385) a name's mention carries the
   tagger's or model's score and the confidence fitted from it; the name carries none of its own
   (a name is as sure as its best mention and its decision). Today `KnowledgeEntity` has no
   confidence field, `upsert_entity` takes none, and the score the taggers return
   (`workflows/ner/providers.py`: a constant 0.99 for spaCy, the model's score for a
   token-classification model) is dropped at the door.
+  Built: `write_mentions(score=)` keeps the
+  tagger's own score as `mention_score` on each mention it writes, `extract_entities_only` passes the span's
+  score for a local tagger's names, and the mention record carries it as `score`
+  (`tests/unit/workflows/test_names_as_mentions.py::test_a_taggers_score_is_kept_on_each_of_the_names_mentions`).
+  Not built: the score is the tagger's constant 0.99 for spaCy
+  (`workflows/ner/providers.py`) and the model's own for a token-classification model, not a fitted
+  confidence; a language model's name carries no score; `KnowledgeEntity` has no confidence of its own and
+  `upsert_entity` takes none.
 - `kg.confidence.merge-proposal` — **[PARTIAL]** (#1675, #6280) a proposed merge carries its
   method, its evidence in words, its score, and the confidence that the two are one. Built:
   `EntityMatchCandidate.method`, `reason`, `score`. Not built: one meaning for `score` (it holds
@@ -231,10 +249,15 @@ paid model was used).
   with its expected calibration error and a ten-bin reliability table. A row's confidence is the
   fit's value for its score, else the prior, else absent. The table is kept with the run and
   shown on the step card and in Settings; it is refitted when the labelled set grows by a tenth.
-- `kg.confidence.model-says-so-is-not-a-figure` — **[PARTIAL]** (#6386, → #6761) a language model's own stated
+  Built: `fit_calibration` in `fichero_server/knowledge/decision_labels.py` (isotonic fit from
+  score to probability at 50 labelled rows or more, expected calibration error, ten-bin
+  reliability table) and `calibrated`. Not built: Platt, a row's confidence taking the fit's
+  value, the table on the step card and in Settings, a refit when the set grows by a tenth.
+- `kg.confidence.model-says-so-is-not-a-figure` — **[OK]** (#6386, → #6761) a language model's own stated
   certainty is never stored as a confidence: the prompts ask for none and the writer takes none
   from a model (`_write_kg_rows` reads `epistemic_status`, which is about the SOURCE's stance,
   and no confidence field). Built; not pinned by a test (Step 1.1 writes it).
+  Built: pinned by `fichero-server/tests/unit/kg/test_no_model_stated_confidence.py`.
 - `kg.confidence.token-probabilities` — **[GAP]** (#6386) where a local model exposes token
   log-probabilities, the mean over a statement's or name's tokens is a score like any other and
   goes through the fit; it is never used raw.
@@ -250,6 +273,10 @@ paid model was used).
   source; evidential weight is `corroboration_count`, `weighted_corroboration_count` and the
   triangulation band (`knowledge/triangulation.py`: two sources corroborated, three
   triangulated), shown as "three sources agree, one differs" (`kg.read.confidence-visible`).
+  Built: `_merge_corroborating_claim` folds the supports and counts and leaves `confidence`,
+  `confidence_source` and the evidential figure as the first source left them (pinned by
+  `fichero-server/tests/unit/kg/test_corroboration_is_not_extraction_confidence.py`). Not built:
+  the "three sources agree, one differs" display.
 - `kg.confidence.makers-agree` — **[GAP]** (#6386, → #6764) when two INDEPENDENT makers (the tagger
   and a model; two different models) produce the same mention (same stretch, same type) or the
   same statement (same subject, verb, object and line), the row keeps one attribution step per
@@ -276,9 +303,10 @@ paid model was used).
   rejected, merged, linked and "not the same as" are states with who and when; the card shows
   "confirmed by a person" or "rejected", never 100% or 0%; a decided row is exempt from every
   threshold (a confirmed row is always shown, a rejected one never drawn). Built: the states,
-  the audited routes, rules that survive re-import (`kg.resolve.decision-remembered`). Broken
-  today: demoting a statement rewrites its number (`min(confidence, 0.2)` in
-  `claim/curation.py` and `save_claim`), so a decision is stored as a fake measurement; and
+  the audited routes, rules that survive re-import (`kg.resolve.decision-remembered`). Built: a
+  demote rule (`save_claim`, `merge_dedup_only`) and the trivial-claim pruner (`claim/curation.py`,
+  `merge_dedup_only`) set the rejected state and keep the stored figure (pinned by
+  `fichero-server/tests/unit/kg/test_demote_keeps_the_figure.py`). Broken today:
   `claim.transition` accepts a machine actor (#5416).
 - `kg.confidence.corrections-override` — **[OK]** a person's correction of a statement's
   subject, verb, object, date or place replaces the machine's value, is audited, and a later run
@@ -290,8 +318,13 @@ paid model was used).
   span label of its type; an accepted or rejected pair is a matcher label; a curated or rejected
   statement and each corrected field is a statement label; a chosen or refused authority
   candidate is a linker label. A row the SYSTEM withdrew is never a label. Built: the pair
-  labels route (`GET /api/kg/review/labels`), `withdrawn` kept apart from `rejected`. Not built:
-  the name, statement and link labels as one export; their use by a fit.
+  labels route (`GET /api/kg/review/labels`), `withdrawn` kept apart from `rejected`, the
+  name, statement and link labels in the same export (`GET /api/kg/review/labels?kind=pair|name|
+  statement|link|all`; `pair` is the default and unchanged), per-maker priors from the check set
+  (`GET /api/kg/review/labels?priors=true`; `kind` narrows it, `pair` and `all` both mean every kind). *Tests:*
+  `fichero-server/tests/unit/kg/test_decisions_export_as_labels.py`,
+  `fichero-server/tests/unit/kg/test_maker_priors_from_check_set.py`. Not built: their use by a
+  fit or by `tune-names`.
 - `kg.confidence.reviewer-model-has-its-own-figure` — **[GAP]** (#5416, #5072) a model allowed
   to review (`kg.resolve.person-wins`) writes a verdict with ITS measured precision as the
   confidence of the verdict; the verdict is a maker's opinion in section D, never a decision.
@@ -367,9 +400,11 @@ paid model was used).
   `label`, `numbering` on `EvidentialDateRange`. Not built: EDTF, the calendar, any uncertainty
   but a "circa" found by a pattern, a date written out in words (the usual form in notarial
   text). `_range_from_date_text` reads only four digits with optional month and day.
-- `kg.qualifier.month-ends-are-real-dates` — **[BROKEN]** (#4364, → #6767)
+- `kg.qualifier.month-ends-are-real-dates` — **[OK]** (#4364, → #6767)
   `_entity_writer._range_from_date_text` ends every month on day 31 (a February or a 30-day
   month gets a date that does not exist), which a strict date parser downstream refuses.
+  Built: a month-precision range ends on the month's last day by the calendar, and a month
+  outside 01-12 gives no range. *Test:* tests/unit/kg/test_month_range_ends_on_a_real_day.py::test_a_month_ends_on_its_real_last_day.
 - `kg.qualifier.where-a-place-comes-from` — **[PARTIAL]** (#4600, #5597) a statement's place is
   looked for in the same order (its own sentence; the page's dateline place; the document's or
   folder's place of creation; inferred) with the same basis, and is a POINTER to the project's
@@ -405,6 +440,14 @@ paid model was used).
      dates where people should be.
   Existing rows are found by a scan-first, audited repair (names that parse as dates; statements
   whose subject is a date), listed for the person, never rewritten in a batch.
+  Built: for way 1, an object for which `svo_quality.is_date_only` holds draws no edge and no node
+     (`test_graph_draws_no_date_as_a_node.py`); other literals stay leaves, told apart by
+     `target_is_entity: false`. Not built: the date returned as the edge's qualifier (the claim
+     already carries `time_start`), a one-switch hide for the other leaves.
+  For way 2: `is_date_only` also holds for a century ("siglo XVII"), a relative day ("ayer"),
+  a weekday beside another word ("el martes") and a number word before "de <month>" ("tres de
+  mayo"); a lone weekday is refused as a name for a non-person, like a lone month
+  (`test_name_quality.py`). The gate does not call `date_extract.py`. Not built: way 3 and the repair.
 - `kg.graph.timeline-is-where-dates-live` — **[PARTIAL]** (#5037) the timeline lays statements
   on their date values, exact ones solid, bounded and inferred ones dashed with their basis, and
   page dates with no actor as a row of their own; the graph's "as of" control filters edges by
@@ -674,7 +717,7 @@ the behaviour's words before the change.
 
 #### Step 1.1 — The source of a figure is true; unmeasured is absent (#6761)
 - Behaviours: `kg.confidence.source-is-true`, `kg.confidence.no-made-up-figure`, `kg.confidence.model-says-so-is-not-a-figure`
-- Tests: to write: `test_confidence_source_is_true.py` in fichero-server/tests/unit/kg/, `test_no_model_stated_confidence.py` in fichero-server/tests/unit/kg/
+- Tests: fichero-server/tests/unit/kg/test_confidence_source_is_true.py, fichero-server/tests/unit/kg/test_no_model_stated_confidence.py
 - Size: M
 
 #### Step 1.2 — Three questions, three fields: corroboration never raises extraction confidence; a decision is not a number (#6764, #6765)
@@ -863,15 +906,15 @@ Order: the MLX trainer as a job in the local lane with its memory read before it
 
 1. The precision target for the trust line: 95 in 100 is proposed as the default. Is a project
    allowed to lower it, and to what floor?
-2. Above the trust line a proposal is used by views and search without review but never enters
+2. **Ruled** (manager 2026-11-30; the owner may change it): as the spec is written. A trusted proposal is used by views and search and never enters the catalogue or changes a state; a trusted name is not an accepted access point until a person accepts it. Above the trust line a proposal is used by views and search without review but never enters
    the catalogue or changes a state. Is that the wanted meaning of "a threshold drives
    automation", or should a trusted NAME (not a merge) also count as accepted for the folder's
    access points until a person says otherwise?
-3. Stored rows carrying the old constants (0.5, 0.7, `llm` on a tagger's row): read as
+3. **Ruled** (manager 2026-11-30; the owner may change it): read as unmeasured without rewriting, as proposed; no repair pass is built. Stored rows carrying the old constants (0.5, 0.7, `llm` on a tagger's row): read as
    unmeasured without rewriting (proposed), or an audited, scan-first repair that clears them?
-4. People's names and outside authorities: off by default per project, places on when the
+4. **Ruled** (manager 2026-11-30; the owner may change it): as proposed: people off by default per project, places on when the library's opt-in is on. People's names and outside authorities: off by default per project, places on when the
    library's opt-in is on (proposed)?
-5. No specification named "NGP" (graph processing in the way NLP is language processing) was
+5. **Ruled** (manager 2026-11-30; the owner may change it): no spec of its own (build on what exists): the graph work stays in Stages 6 and 7 of `kg-entities-and-statements.md` and in `../explore/networks.md`. No specification named "NGP" (graph processing in the way NLP is language processing) was
    found in the repository, its branches or the notes; the nearest are Stages 6 and 7 of
    `kg-entities-and-statements.md` and `../explore/networks.md`. If it is meant to be its own
    spec, this one is written to sit under it.

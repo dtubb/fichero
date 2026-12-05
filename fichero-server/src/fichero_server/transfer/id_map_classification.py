@@ -365,6 +365,7 @@ CLASSIFICATION: dict[str, tuple[str, str]] = {
     "table:clients.user_id": (NOT_DOCUMENT_SCOPED, _PERSON),
     "table:models.model_id": (NOT_DOCUMENT_SCOPED, _ENGINE),
     "table:models.provider_id": (NOT_DOCUMENT_SCOPED, _ENGINE),
+    "table:agent_write_audit.rule_id": (NOT_DOCUMENT_SCOPED, "the agent-write policy rule that decided a write, in the app database; the policy audit is the engine's, never part of a project"),
     # --- the correction-episode ledger (finding 10) -------------------------------------------
     "episodes:episode_id": (MAPPED, "an episode of a moved page travels with a new id; its citations follow the map"),
     "episodes:corrects_episode_id": (MAPPED, "a correction names the episode it corrects"),

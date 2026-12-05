@@ -117,6 +117,7 @@ extension Document {
         if docType == .folder, treatAsLockedFolder || isReadOnly || isWorkflowsFolder {
             return "folder.badge.gearshape"
         }
+        if isIIIFFolder { return "photo.on.rectangle.angled" }
         if isWorkspace { return "square.grid.2x2" }
         if isWorkflowNode { return ItemCategory.workflow.icon }
         return fileType?.icon ?? docType.icon
@@ -210,5 +211,12 @@ extension Document {
             currentParentId = ancestor.parentId
         }
         return false
+    }
+}
+
+extension Document {
+    /// A folder that came from a IIIF source: bound to one (`iiif_source`) or a collection's child (`iiif_type`).
+    var isIIIFFolder: Bool {
+        docType == .folder && (metadata["iiif_source"] != nil || metadata["iiif_type"] != nil)
     }
 }

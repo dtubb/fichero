@@ -4060,7 +4060,7 @@ def register_generated_openapi_commands(
         claim_geo: Optional[str] = typer.Option(None, '--claim-geo', help="Lat/lon for the spatial scope a claim refers to. Distinct from entity locations (a claim about Pedro travelling from Popayán to Quito has a different geo scope than Pedro's birthplace). Optional precision_m lets the renderer draw a confidence radius instead of a point pin when locations are imprecise. JSON."),
         claim_recorded_at: Optional[str] = typer.Option(None, '--claim-recorded-at', help='Claim Recorded At.'),
         claim_type: Optional[str] = typer.Option(None, '--claim-type', help='ClaimType. One of: fact, analysis, interpretation, argument, historiography, theory.'),
-        confidence: Optional[float] = typer.Option(None, '--confidence', help='Confidence. Default: 0.5.'),
+        confidence: Optional[float] = typer.Option(None, '--confidence', help='Confidence.'),
         confidence_source: Optional[str] = typer.Option(None, '--confidence-source', help='Confidence Source.'),
         created_by: Optional[str] = typer.Option(None, '--created-by', help='Created By. Default: "human".'),
         curation_state: Optional[str] = typer.Option(None, '--curation-state', help='ClaimCurationState. One of: unreviewed, shortlisted, curated, rejected.'),
@@ -4151,7 +4151,7 @@ def register_generated_openapi_commands(
                 "claim_geo": {'properties': {'lat': {'type': 'number', 'maximum': 90.0, 'minimum': -90.0, 'title': 'Lat'}, 'lon': {'type': 'number', 'maximum': 180.0, 'minimum': -180.0, 'title': 'Lon'}, 'precision_m': {'type': 'number', 'nullable': True, 'title': 'Precision M', 'description': 'Radius of locational uncertainty in metres (None = exact).'}, 'place_name': {'type': 'string', 'nullable': True, 'title': 'Place Name'}, 'crs': {'type': 'string', 'const': 'EPSG:4326', 'title': 'Crs', 'default': 'EPSG:4326'}}, 'additionalProperties': True, 'type': 'object', 'required': ['lat', 'lon'], 'title': 'GeoPoint', 'description': "Lat/lon for the spatial scope a claim refers to.\n\nDistinct from entity locations (a claim about Pedro travelling from\nPopayán to Quito has a different geo scope than Pedro's birthplace).\nOptional precision_m lets the renderer draw a confidence radius\ninstead of a point pin when locations are imprecise.", 'x-cli-required': False},
                 "claim_recorded_at": {'type': 'string', 'nullable': True, 'title': 'Claim Recorded At', 'x-cli-required': False},
                 "claim_type": {'type': 'string', 'enum': ['fact', 'analysis', 'interpretation', 'argument', 'historiography', 'theory'], 'title': 'ClaimType', 'x-cli-required': False},
-                "confidence": {'type': 'number', 'maximum': 1.0, 'minimum': 0.0, 'title': 'Confidence', 'default': 0.5, 'x-cli-required': False},
+                "confidence": {'type': 'number', 'maximum': 1.0, 'minimum': 0.0, 'nullable': True, 'title': 'Confidence', 'x-cli-required': False},
                 "confidence_source": {'type': 'string', 'nullable': True, 'title': 'Confidence Source', 'x-cli-required': False},
                 "created_by": {'type': 'string', 'title': 'Created By', 'default': 'human', 'x-cli-required': False},
                 "curation_state": {'type': 'string', 'enum': ['unreviewed', 'shortlisted', 'curated', 'rejected'], 'title': 'ClaimCurationState', 'x-cli-required': False},
@@ -10931,11 +10931,20 @@ def register_generated_openapi_commands(
     @target_app.command("list-labels")
     def kg_list_labels_get(
         ctx: typer.Context,
+        kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
+        priors: Optional[bool] = typer.Option(None, '--priors/--no-priors', help='Return the share of positive labels per kind, maker and category.'),
     ) -> None:
         """Accumulated human-labelled pairs for splink / PyKEEN training (GET /api/kg/review/labels)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = "/api/kg/review/labels"
-            params = None
+            params = {
+                "kind": kind,
+                "limit": limit,
+                "offset": offset,
+                "priors": priors,
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
@@ -17614,6 +17623,26 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("set-ground-truth")
+    def segments_set_ground_truth_post(
+        ctx: typer.Context,
+        ground_truth: bool = typer.Option(..., '--ground-truth/--no-ground-truth', help='Ground Truth.'),
+        segment_ids: list[str] = typer.Option(..., '--segment-ids', help='Segment Ids. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+    ) -> None:
+        """Set Segments Ground Truth (POST /api/segments/ground-truth)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/segments/ground-truth"
+            params = None
+            payload = _build_json_payload({
+                "ground_truth": ground_truth,
+                "segment_ids": segment_ids,
+            }, {
+                "ground_truth": {'type': 'boolean', 'title': 'Ground Truth', 'x-cli-required': True},
+                "segment_ids": {'items': {'type': 'string'}, 'type': 'array', 'maxItems': 1000, 'minItems': 1, 'title': 'Segment Ids', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
     @target_app.command("inspect")
     def segments_inspect_get(
         ctx: typer.Context,
@@ -18054,6 +18083,25 @@ def register_generated_openapi_commands(
                 "representation_id": {'type': 'string', 'title': 'Representation Id', 'description': 'The reading to make the one that counts.', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("set-reading-ground-truth")
+    def segments_set_reading_ground_truth_put(
+        ctx: typer.Context,
+        segment_id: str = typer.Argument(..., help='Segment Id'),
+        reading_id: str = typer.Argument(..., help='Reading Id'),
+        ground_truth: bool = typer.Option(..., '--ground-truth/--no-ground-truth', help='True marks the reading ground truth; false unmarks it.'),
+    ) -> None:
+        """Set Reading Ground Truth (PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/segments/{segment_id}/readings/{reading_id}/ground-truth"
+            params = None
+            payload = _build_json_payload({
+                "ground_truth": ground_truth,
+            }, {
+                "ground_truth": {'type': 'boolean', 'title': 'Ground Truth', 'description': 'True marks the reading ground truth; false unmarks it.', 'x-cli-required': True},
+            }, required=True)
+            return client.request("PUT", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
     @target_app.command("reference")

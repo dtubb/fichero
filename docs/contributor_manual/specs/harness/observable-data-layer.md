@@ -91,6 +91,8 @@ that "flashes," and clicks that "land on the wrong row" all trace back to.
   matching change event. Not independently re-verified against a live beachball this pass — the
   allowlist's own count (34 remaining violations) is the honest measure of how much of this
   symptom's cause is still live, not a guess.
+  *Built:* `DocumentStore.createFolder` splices the created folder in place (`insertCreatedFolder`), with no
+  `loadCollections()` (#4824); `SidebarInPlaceChangeTests` counts `fullReloadCount` at 0.
 - `observable.wholesale-replacement-only-on-identity-change` — **[OK]** this piece of the
   broader wholesale-reload work is fully built and tested even while the parent tracking issue
   stays open for the remaining violations: a store
@@ -170,6 +172,79 @@ that "flashes," and clicks that "land on the wrong row" all trace back to.
   to stay correct without recomputing" problem) rather than restating it.
 
 - `observable.segments-appear-as-written` — **[PARTIAL]** (#7115) a producer of a page's segments during a run (the engine's conversion of each new result) publishes its change event as it writes that page, with the library path set, never once at the end of the run and never silently dropped for want of a library. The same behaviour as `source.segment.live-during-a-run`, seen from the stream. *Test:* `fichero-server/tests/unit/api/test_segments_event_per_page_7115.py`. The activity stream's per-page "working" state is not built.
+
+### Acceptance (end to end, on a scratch library)
+
+Audit 2026-12-03: this section and the Build order below put the behaviours above into the builder's format; no
+behaviour's text changed.
+
+1. Two windows on one library: delete an artifact in one, and the other drops that row in place, keeps its selection,
+   and makes no re-fetch of the document's other rows.
+2. A recipe run on a ten-page document: the Source pane shows each page's segments as that page is written.
+3. `scripts/check_view_endpoint_access.py`, `scripts/check_swift_hand_rolled_urls.py` and
+   `scripts/check_endpoint_coverage_matrix.py` each report nothing beyond their baselines, and
+   `scripts/check_store_wholesale_reload.py` reports no `violation` entry left in its allowlist.
+
+## Build order
+
+### Stage 1 — A change names its rows, and a store splices them
+
+#### Step 1.1 — change events carry item ids; a store's apply splices from them (#4824)
+- Behaviours: `observable.change-events-carry-item-ids`, `observable.change-stream-applies-granularly`
+- Tests: fichero-server/tests/unit/api/test_routes_artifacts.py, fichero/Tests/Unit/general/Models/ArtifactStoreTests.swift
+- Size: M
+
+#### Step 1.2 — a run's segments are published page by page as they are written (#7115)
+- Behaviours: `observable.segments-appear-as-written`
+- Tests: fichero-server/tests/unit/api/test_segments_event_per_page_7115.py
+- Size: S
+
+#### Step 1.3 — every store mutator splices in place; the allowlist's violations go to zero (#4824)
+- Behaviours: `observable.store-mutator-updates-in-place`
+- Tests: fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py
+- Depends on: 1.1
+- Size: M
+
+#### Step 1.4 — a batch refreshes once, never once per item (#4205)
+- Behaviours: `observable.no-per-item-refresh-loop`
+- Tests: fichero/Tests/Unit/general/Models/DocumentStoreCatchUpTests.swift
+- Size: S
+
+### Stage 2 — Every view reads through its store
+
+#### Step 2.1 — the Inspector's KG section reads claims from ClaimStore, not from forwarded services (#3186)
+- Behaviours: `observable.views-never-call-endpoints-directly`
+- Tests: scripts/check_view_endpoint_access.py
+- Size: M
+
+#### Step 2.2 — fonts come through the generated client (#5263)
+- Behaviours: `observable.fonts-fetched-through-the-generated-client`
+- Tests: fichero-server/tests/unit/api/test_bundled_fonts.py
+- Size: S
+
+#### Step 2.3 — the app-facing endpoints the app calls have a store accessor (#3677)
+- Behaviours: `data.store-wraps-app-endpoints`
+- Tests: scripts/check_endpoint_coverage_matrix.py
+- Size: M
+
+#### Step 2.4 — each window holds its own claim scope (#4913)
+- Behaviours: `observable.claim-store-scope-is-per-window`
+- Tests: to write: ClaimStoreScopeTests, two scopes loaded at once each read their own claims
+- Size: S
+
+#### Step 2.5 — the KG web pane re-injects on a claim or entity change, with no page reload (#1857)
+- Behaviours: `observable.kg-web-pane-refreshes-on-mutation`
+- Tests: to write: DocumentKGWebPaneMutationTests, one evaluateJavaScript refresh and no page reload
+- Depends on: 2.4
+- Size: S
+
+### Stage 3 — The server is the one authority
+
+#### Step 3.1 — no client computes an outcome the server already decided (#4427)
+- Behaviours: `observable.server-is-authoritative-not-client-computed`
+- Tests: fichero-server/tests/unit/api/test_routes_artifacts.py
+- Depends on: 1.1, 1.3
+- Size: M
 
 ## Redirect, not folded here
 

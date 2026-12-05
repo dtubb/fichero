@@ -540,8 +540,24 @@ class LabelRow(BaseModel):
     summary="Accumulated human-labelled pairs for splink / PyKEEN training",
 )
 async def list_labels(
+    kind: Literal["pair", "name", "statement", "link", "all"] = "pair",
+    limit: int = Query(5000, ge=1, le=50000),
+    offset: int = Query(0, ge=0),
+    priors: bool = Query(False, description="Return the share of positive labels per kind, maker and category."),
     db: Database = Depends(get_library_database),
 ) -> KGGraphListResponse:
+    if priors:
+        from fichero_server.knowledge.decision_labels import decision_labels, maker_priors
+
+        rows = maker_priors(decision_labels(db, None if kind in ("pair", "all") else kind))
+        return KGGraphListResponse(items=rows, count=len(rows))
+    if kind != "pair":
+        from dataclasses import asdict
+
+        from fichero_server.knowledge.decision_labels import decision_labels
+
+        found = decision_labels(db, None if kind == "all" else kind)
+        return KGGraphListResponse(items=[asdict(x) for x in found[offset : offset + limit]], count=len(found))
     rows = db.query(EntityMatchCandidate)
     out: list[LabelRow] = []
     for r in rows:

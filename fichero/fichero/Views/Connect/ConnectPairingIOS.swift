@@ -379,7 +379,7 @@ private extension RemoteConnectionSetupView {
         appState.reconfigureGeneratedClientsForCurrentHost()
         await onConnected()
         if !appState.isBackendRunning {
-            errorMessage = "Connected — Fichero on your Mac is not responding yet."
+            errorMessage = RemoteClientPairing.connectedButSilentNotice
         }
     }
 }

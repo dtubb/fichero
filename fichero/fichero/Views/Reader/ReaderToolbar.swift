@@ -240,7 +240,8 @@ struct ReaderToolbar: View {
             lines: linesEnabled, inlineText: inlineTextEnabled, orderNumbers: orderNumbersEnabled,
             boundingBoxes: boundingBoxesEnabled, shadeByOrder: shadeByOrderEnabled, regionLegend: regionLegend
         )
-        return PaneMetadataButton(help: "What this page shows: the image, annotations, word boxes, regions, lines, inline text") {
+        return PaneMetadataButton(help: LocalizedStringKey(ToolbarFollowsContent.whatToShowReason(hasSwitches: switches.hasSwitches)
+                                  ?? "What this page shows: the image, annotations, word boxes, regions, lines, inline text")) {
             SourceShowMenuContent(switches: switches)
         }
             .accessibilityIdentifier("previewWhatToShow")

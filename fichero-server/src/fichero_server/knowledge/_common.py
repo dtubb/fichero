@@ -98,6 +98,18 @@ def compose_claim_sentence(
     return f"{subject_text} {pred}{suffix}".strip()
 
 
+#: What may produce a stored confidence. A person's decision is a state, not a source.
+CONFIDENCE_SOURCES = ("measured", "rule", "prior")
+
+
+def stated_confidence(confidence: float | None, source: str | None) -> float | None:
+    """The figure a reader may show: stored rows whose source is not in the closed vocabulary
+    (absent, `llm`, `heuristic`, `default`, ...) read as unmeasured; they are not rewritten."""
+    if confidence is None or source not in CONFIDENCE_SOURCES:
+        return None
+    return confidence
+
+
 def resolve_claim_provenance_kind(claim: "KnowledgeClaim") -> "ProvenanceKind":
     """The claim's effective provenance for display -- #4869
     (``kg.claim.provenance-kind-is-server-stated``).

@@ -384,6 +384,13 @@ Tests for `distill.reasoning.*` and `distill.set.keeps-reasons`:
   from fonts, and the card states its share.
 - `distill.adapters.per-scope` — **[GAP]** (#5240) per-hand or per-collection adapters on one base are
   chosen by the resolution cascade.
+- `distill.train.foundation-models-adapter` — **[GAP]** (#5556; added 2026-11-30 from the milestone mapping) Apple's adapter
+  training toolkit trains a LoRA adapter for the on-device model (Foundation Models), offered as a student for claims,
+  fields or finding documents (the last cell of that row in the table of "One loop, every step"), and scored against
+  its base before it is used. Not built, and "Apple's training paths, checked 2026-10-10" above records that there is
+  no path today (the toolkit's last release fits the macOS 26 model only): `git grep -i -E 'LanguageModelSession.*adapter'`
+  over the engine and the app finds nothing. The Create ML and Core ML halves of #5556 are `training.propose.names-tagger`
+  and `training.model.neural-engine` in `training-and-evaluation.md`.
 - `distill.drift.measured` — **[GAP]** (#5338) a student is measured on a checked sample
   of a new collection before it is trusted there.
 - `distill.licence.teacher-terms` — **[GAP]** (#5337) a teacher whose terms forbid training
@@ -455,7 +462,9 @@ for the teacher and the trainer.
   passes the same gate. Built: the adapter path for a vision model on Hugging Face Jobs
   (`training/hf_vision_lora_train.py`). *Test (to write):* test_lora_or_full.py (a tiny model trained both ways on CPU
   loads and scores; a full fine-tune asked of a place too small is refused naming one that fits).
-- `distill.gate.one-rule` — **[GAP]** (#4951, #5337) one rule, one code path, decides whether a trained or downloaded
+- `distill.gate.one-rule` — **[GAP]** (#4951, #5337) the gate is one use of the per-step ground-truth table
+  (`truth.measure.every-model-scored-per-step`, `source/ground-truth.md`): a candidate is a row in that table, scored by the
+  same scorer on the same pages, and the rule below reads that table. One rule, one code path, decides whether a trained or downloaded
   model may replace a step's current model, for every kind of step: on the same held-out corrected pages, by the kind's
   scorer, it is better than the current model by more than the project's noise band
   (`training.ab.beats-current-by-noise-band`, `training.regression.noise-band-one-number`); or, where the current model
@@ -660,6 +669,12 @@ sent.
 - Depends on: 2.2
 - Size: M
 
+#### Step 2.6 — a Foundation Models adapter as a student, when Apple publishes a toolkit for the running macOS (#5556)
+- Behaviours: `distill.train.foundation-models-adapter`
+- Tests: fichero-server/tests/unit/training/ (to write: test_foundation_models_adapter_5556)
+- Depends on: 2.2
+- Size: M
+
 The corrections counted for every step (`distill.scale.everyday-corrections-are-data`, `distill.scale.check-trust-levels`)
 and the bar (`distill.adopt.within-bar`) are built in Stage 1's steps, which hold them. The steps of the other specs in this stage, in order after the gate (Step 2.2): the layout row trained off the Mac and
 the line finder trained (`compute/jobs-and-fine-tuning.md` Step 1.2, `compute.tune.yolo-layout`,
@@ -699,19 +714,19 @@ measurement and the cascade's routing are pinned with known confidences and outc
 
    For the second customer, corrections made before the page model (edits of the stored page
    text) count only after their pages convert (#5222), so conversion comes first.
-2. **The default bar** for adopting a student: relative to the teacher (no worse than its CER
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: relative to the teacher, shown with the absolute number. **The default bar** for adopting a student: relative to the teacher (no worse than its CER
    plus one point) or absolute (CER under 5%)? Recommendation: relative, shown with the absolute
    number.
-3. **Cascade default:** on for adopted students, or opt in? Recommendation: on, because the
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: on for adopted students. **Cascade default:** on for adopted students, or opt in? Recommendation: on, because the
    alternative silently accepts unsure output, and the run report shows what escalated.
-4. **The bar, asked where?** The gate's second arm (a student may be worse than a hosted teacher by the bar) needs a
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: one question in setup beside the spending cap. **The bar, asked where?** The gate's second arm (a student may be worse than a hosted teacher by the bar) needs a
    number per project. Recommendation: one question in setup beside the spending cap, one point of the kind's unit until
    answered, shown on every verdict.
-5. **A served model on Hugging Face** (`distill.deploy.served-on-hugging-face`) costs by the hour while it is up.
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: Jobs first; an endpoint only when a person asks, stopped when idle, always under the caps. **A served model on Hugging Face** (`distill.deploy.served-on-hugging-face`) costs by the hour while it is up.
    Recommendation: Jobs first for every batch; the endpoint only when a person asks for a model to be reachable from
    another device, stopped when idle, always under the caps.
-6. **Full fine-tune of a vision model**: offered on every place that holds it, or only on a cluster? Recommendation:
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: wherever the memory holds it; the adapter stays the default. **Full fine-tune of a vision model**: offered on every place that holds it, or only on a cluster? Recommendation:
    wherever the memory holds it, with its cost beside the adapter's; the adapter stays the default.
-7. **A hosted teacher for line finding.** The table says a hosted model's line boxes are too coarse to teach a line
+7. **Ruled** (manager 2026-11-30; the owner may change it): not a question for the owner: it is measured on the first project before it is relied on, and until then the lesson is the person's corrections. **A hosted teacher for line finding.** The table says a hosted model's line boxes are too coarse to teach a line
    finder, so the lesson is the person's corrections of the base line finder. To be measured on the first project before
    it is relied on.

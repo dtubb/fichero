@@ -12,7 +12,7 @@ This page takes you from the download to a first folder of transcribed pages. It
 
 ## 1. Install
 
-[Download Fichero](https://github.com/dtubb/fichero/releases/latest/download/Fichero-dev.dmg), open the disk image and drag Fichero to Applications. After that, Fichero updates itself: choose **Fichero › Check for Updates…**.
+[Download Fichero](download.md), open the disk image and drag Fichero to Applications. After that, Fichero updates itself: choose **Fichero › Check for Updates…**.
 
 ## 2. Make a project and add your material
 

@@ -55,7 +55,6 @@
   "GET /api/entities/{entity_id}/place": "slice 15 maps D7 (9205a2f25): place as of a date -- engine, CLI and MCP; a place view is its Swift caller",
   "GET /api/folders/{entity_type}/folders": "no Swift call for the /api/folders/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
   "GET /api/folders/{folder_id}/views": "no Swift call for the /api/folders/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/fonts/{name}": "font bytes: fetched by BundledFonts via client.requestData and by the Reader's web view through the fichero-server:// scheme, never the generated client (#5210)",
   "GET /api/georeference/documents/{doc_id}/geojson": "slice 15 maps C5 (96a231f11): engine, CLI and MCP; the map screens are its Swift caller",
   "GET /api/georeference/passes/{pass_id}/transform": "slice 15 maps (#5122, bugs2 maps B): engine only tonight; the map screens follow the maps wireframes",
   "GET /api/georeference/segments/{segment_id}/world-shape": "slice 15 maps (#5122, bugs2 maps B): engine only tonight; the map screens follow the maps wireframes",
@@ -309,7 +308,6 @@
   "POST /api/segments/join-rows": "Join Lines in the Same Row (#7071, segment-editor.join-lines-in-the-same-row): the app runs it as the audited action segment.join_rows through POST /api/actions/invoke (SegmentRowJoiner, SegmentEditRunner), so ⌘Z holds it; this matrix counts a route by its operation name",
   "GET /api/pair/addresses": "the app reads the Mac's addresses from GET /api/pair/sharing since #6554 (one line per address); the CLI still lists them",
   "POST /api/workflow-execution/runs/archive": "the app reaches workflow_run.archive through the generic /api/actions/invoke (one undoable step on the window's stack, #6441), not this route; the route is for the CLI and MCP",
-  "POST /api/activity/models/unload-idle": "the window's model management (#6588): engine first, reached through the generated CLI and MCP; the Models window that calls it is not built yet",
   "GET /api/activity/models/run-settings/{runtime}": "the window's model management (#6588): engine first, reached through the generated CLI and MCP; the Models window that calls it is not built yet",
   "PUT /api/activity/models/run-settings/{runtime}": "the window's model management (#6588): engine first, reached through the generated CLI and MCP; the Models window that calls it is not built yet",
   "POST /api/segments/document/{doc_id}/text-layer": "a PDF page's segments from its text layer (#6664): engine first, reached through the generated CLI; the app's call is not built (segment-editor.pdf.segments-from-the-text-layer is PARTIAL)",
@@ -325,7 +323,5 @@
   "POST /api/organize/sets": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
   "POST /api/reading-at-scale/dry-run": "the read's dry run (#5398): engine first, reached through the generated CLI and MCP; the app's offer that calls it is not built yet",
   "POST /api/segments/ground-truth": "Mark regions as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a region is not built yet",
-  "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "Mark a reading as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a line is not built yet",
-  "POST /api/recipes/candidates/bookmark": "keeping a found card (#5460, #6588): engine first, reached through the generated CLI and MCP; the Models window's bookmark glyph that calls it is not built yet",
-  "DELETE /api/recipes/candidates/bookmark": "keeping a found card (#5460, #6588): engine first, reached through the generated CLI and MCP; the Models window's bookmark glyph that calls it is not built yet"
+  "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "Mark a reading as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a line is not built yet"
 }

@@ -573,7 +573,7 @@ local is refused by the publish step; the open benchmark and board go out with t
 2. **Answered** (owner 2026-11-21): (b) adapters only, and lines only from openly licensed material. **What may be pooled across projects?** (a) Nothing; (b) adapters only, per consenting project; (c) lines too,
    where their licence is open. Recommended: (b) now and (c) for open-licensed material; a corpus ruled local stays
    local. Section I waits on this.
-3. **The two private hands.** Their held-out pages need about 400 corrected lines each. Recommended: whoever is
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the benchmark takes what exists and says "too few to say" until then. **The two private hands.** Their held-out pages need about 400 corrected lines each. Recommended: whoever is
    already correcting those pages; the benchmark takes what exists and says "too few to say" until then.
-4. **Which frontier model for the ceiling?** One, named in the price table before the run. Recommended: the one the
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the one the cloud bake-off ranks first on print, named in the price table before the run. The run is paid and starts only when a person starts it. **Which frontier model for the ceiling?** One, named in the price table before the run. Recommended: the one the
    cloud bake-off (`recipes/bakeoff.py`) already ranks first on print.

@@ -90,10 +90,10 @@ records with known variant spellings, and their Wikidata and WHG matches.
 
 ## Open questions
 
-1. **Which authorities by default?** Recommendation: Wikidata and WHG for places; Wikidata and the
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Which authorities by default?** Recommendation: Wikidata and WHG for places; Wikidata and the
    project's own list for people; others added per project.
-2. **Rate of automatic proposals:** propose links as mentions are found (in the background, as a
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: as a recipe step, throttled. **Rate of automatic proposals:** propose links as mentions are found (in the background, as a
    recipe step), or only when a person opens the list? Recommendation: as a recipe step, throttled,
    because the worklist is what makes it improve.
-3. **Living people** in a public site (the archive's later records reach the 1980s): withheld by default
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the living and the recently dead are withheld by default. **Living people** in a public site (the archive's later records reach the 1980s): withheld by default
    under the rights record. Recommendation: yes, withhold the living and recently dead by default.

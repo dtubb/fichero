@@ -25,40 +25,40 @@
 
 Each has a recommendation; nothing below is built on an answer that has not been given.
 
-1. **Does the Plan stay a pane of the main window as well?** The 2026-11-21 ruling made the Plan a pane with one
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the Research window is the one Plan window, and the Plan pane kind stays available in the main window (one view, two hosts). **Does the Plan stay a pane of the main window as well?** The 2026-11-21 ruling made the Plan a pane with one
    optional Plan window; the 2026-11-28 ruling puts the Plan in the Research window. *Recommended:* the Research
    window IS the one Plan window of 2026-11-21 (same chord, ⌃⌘8), and the Plan pane kind stays available in the main
    window, because it is one view with two hosts and costs no second table. If the answer is no, Step 2.1 drops the
    pane kind from the main window's pane menus and nothing else changes.
-2. **Where does the chat sit in the Research window?** *Recommended:* as a pane of the window's pane area, on the
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a pane of the window's pane area, movable (the 2026-09-18 ruling on chat). **Where does the chat sit in the Research window?** *Recommended:* as a pane of the window's pane area, on the
    right of the work pane by default, movable like any pane (the 2026-09-18 ruling on chat). The other choice is
    below the window's sidebar, as in the main window: the same place in both windows, but narrow for the surface
    the person steers the agent from.
-3. **General web search.** A web search sends the query to a search company. *Recommended:* off until the person
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: off until the person adds a provider and its key. **General web search.** A web search sends the query to a search company. *Recommended:* off until the person
    adds a web search provider to the source registry with its key; the registry's library and archive sources are
    searched without it, and a search step that would need the web says so and asks.
-4. **Sign-ins in the embedded browser** (open since #4810). *Recommended:* each research folder has its own browser
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Sign-ins in the embedded browser** (open since #4810). *Recommended:* each research folder has its own browser
    data, kept between visits only for sites the person marks "Keep me signed in"; the agent never reads or drives a
    tab that is signed in, and a signed-in tab says so in its head.
-5. **How strong is the sandbox in the shipped app?** *Recommended:* three levels, named in the Console:
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: three named levels, and a step says which it ran at. **How strong is the sandbox in the shipped app?** *Recommended:* three levels, named in the Console:
    **tools only** (Fichero's own loop inside the engine, no process of its own; the only level in a sandboxed
    build), **confined process** (an external harness as a child of the job under the system sandbox profile, in the
    direct-download build), **separate user** (the Builder's jail, on a Mac or a cluster that runs Fichero Harness).
    A step says which level it ran at.
-6. **Caps for a folder that is not the pilot.** *Recommended:* a new brief starts with the pilot's figures (5 USD a
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the pilot's figures as the starting caps. **Caps for a folder that is not the pilot.** *Recommended:* a new brief starts with the pilot's figures (5 USD a
    run, 20 USD a day) and, for runs with no cost to count, 15 steps a run and 60 a day; and every source starts at
    one request at a time and 200 requests a run.
-7. **Sources that need an institution's key** (WorldCat-style search APIs). *Recommended:* ship the open
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: open interfaces first; Fichero ships no key. **Sources that need an institution's key** (WorldCat-style search APIs). *Recommended:* ship the open
    interfaces first (IIIF, OAI-PMH, SRU, SPARQL, finding aids); a keyed API is a registry entry the person adds
    their own key to, and Fichero ships no key.
 8. **Does the person's own Add to Folder wait in Staged too?** The ruling says every add is staged.
    *Recommended:* an add the person makes with their own click is its own yes and goes into the research folder,
    with the same register row and citation; an add any agent makes is staged. If every add is to wait, Step 4.1
    sends the person's adds to Staged and nothing else changes.
-9. **A source whose licence is not stated.** *Recommended:* its cards say "not stated" and offer Cite only, until
+9. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **A source whose licence is not stated.** *Recommended:* its cards say "not stated" and offer Cite only, until
    the person ticks, on that source's registry record, "I may copy from this source for my research"; then Import
    is offered and the tick is stored with its date.
-10. **One milestone or three.** *Recommended:* a new milestone `research-agent` for this spec's steps; `research`
+10. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a new milestone `research-agent` for this spec's steps. **One milestone or three.** *Recommended:* a new milestone `research-agent` for this spec's steps; `research`
    keeps the chat and research-folder steps and `research-operations` the engine steps, as their build orders say,
    and this spec's build order names the step of theirs each of its steps waits for.
 

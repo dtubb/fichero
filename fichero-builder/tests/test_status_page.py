@@ -872,6 +872,29 @@ def test_the_history_views_carry_phases_runners_and_hand_landings(tmp_path, monk
     assert v["hand_landings"] == 1, "the landed row at sha 2 has no check row"
 
 
+def test_the_history_headline_is_landed_steps_and_landed_code_commits_a_day(tmp_path, monkeypatch):
+    """local.speed.history-shows-phases-and-runners: per bucket the landed steps and the code commits they carried; a landed row
+    written before rows counted commits is counted apart, never as zero commits."""
+    from fichero_builder import history
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(history, "_CONN", {})
+    rows = [{"ts": "2026-11-20T10:00:00", "event": "landed", "sha": "1" * 40, "step": "done", "ok": True, "code_commits": 3},
+            {"ts": "2026-11-20T11:00:00", "event": "landed", "sha": "2" * 40, "step": "done", "ok": True, "code_commits": 0},
+            {"ts": "2026-11-21T10:00:00", "event": "landed", "sha": "3" * 40, "step": "done", "ok": True, "code_commits": 2},
+            {"ts": "2026-11-21T11:00:00", "event": "landed", "sha": "4" * 40, "step": "done", "ok": True},
+            {"ts": "2026-11-21T11:00:01", "event": "landed", "sha": "4" * 40, "step": "push", "ok": True}]
+    journal.path().write_text("".join(json.dumps(r) + "\n" for r in rows))
+    try:
+        history.update()
+        v = history.views("30", today="2026-11-21")
+    finally:
+        for c in history._CONN.values():
+            c.close()
+    assert v["buckets"] == ["2026-11-20", "2026-11-21"]
+    assert v["landings"] == [2, 2] and v["code_commits"] == [3, 2]
+    assert v["commits_uncounted"] == 1, "the landed row at sha 4 carries no count"
+
+
 def test_a_slow_status_recompute_never_blocks_a_request_once_an_answer_exists(monkeypatch):
     """local.speed.console-status-never-waits: past the TTL a request gets the last answer with its age at once; one thread recomputes."""
     monkeypatch.setattr(console, "_STATUS", {"at": 0.0, "data": None})
@@ -901,3 +924,24 @@ def test_a_slow_status_recompute_never_blocks_a_request_once_an_answer_exists(mo
 def test_the_page_shows_the_lanes_from_api_now_while_status_is_still_loading():
     page = (Path(console.__file__).parent / "console.html").read_text()
     assert 'fetch("/api/now")' in page and "NowEarly" in page
+
+
+def test_status_reports_the_days_alerts_per_landing_without_those_a_rule_answered_and_its_auto_rows_per_landing():
+    """local.scale.builder-answers-what-a-rule-can (#6893): the day's alerts a person had to answer (an alert a rule answered does not
+    count), and the rules' own `auto` rows, each per step landed that day; None on a day nothing landed."""
+    rows = [
+        {"ts": "2026-11-01T09:00:00", "event": "alert", "id": "old", "what": "red"},
+        {"ts": "2026-11-01T09:01:00", "event": "queue", "lane": "a", "step": "s0", "state": "landed"},
+        {"ts": f"{DAY}T09:00:00", "event": "alert", "id": "x-1", "what": "red at pytest"},
+        {"ts": f"{DAY}T09:01:00", "event": "alert", "id": "x-2", "what": "the check runner imac is unreachable"},
+        {"ts": f"{DAY}T09:01:01", "event": "alert-answer", "id": "x-2", "action": "dismiss", "ok": True, "rule": "runner-down"},
+        {"ts": f"{DAY}T09:02:00", "event": "alert", "id": "x-3", "what": "a question"},
+        {"ts": f"{DAY}T09:03:00", "event": "auto", "rule": "environment-red-retries", "lane": "a", "step": "s1"},
+        {"ts": f"{DAY}T10:00:00", "event": "queue", "lane": "a", "step": "s1", "state": "landed"},
+        {"ts": f"{DAY}T11:00:00", "event": "queue", "lane": "a", "step": "s2", "state": "landed"},
+        {"ts": f"{DAY}T11:00:01", "event": "queue", "lane": "a", "step": "s3", "state": "landed-refused"},
+    ]
+    st = console.status(rows, [], today=DAY)
+    assert st["per_landing_today"] == {"landings": 2, "alerts": 2, "auto": 1, "alerts_per_landing": 1.0, "auto_per_landing": 0.5}
+    assert console.status(rows, [], today="2026-11-03")["per_landing_today"] == {"landings": 0, "alerts": 0, "auto": 0,
+                                                                                  "alerts_per_landing": None, "auto_per_landing": None}

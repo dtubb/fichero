@@ -586,7 +586,7 @@ class TestSaveClaim:
         assert loaded.curation_state == ClaimCurationState.rejected
         assert loaded.confidence == 0.7
 
-    def test_demote_rule_rejects_and_caps_confidence(self, db):
+    def test_demote_rule_rejects_and_keeps_confidence(self, db):
         from fichero_server.workflows.tools._entity_writer import save_claim
 
         db.save(
@@ -612,7 +612,7 @@ class TestSaveClaim:
         loaded = db.get(KnowledgeClaim, claim_id)
         assert loaded is not None
         assert loaded.curation_state == ClaimCurationState.rejected
-        assert loaded.confidence == 0.2
+        assert loaded.confidence == 0.8
 
     def test_copula_rule_demotes_instead_of_pruning(self, db):
         from fichero_server.workflows.tools._entity_writer import save_claim
@@ -639,7 +639,7 @@ class TestSaveClaim:
         loaded = db.get(KnowledgeClaim, claim_id)
         assert loaded is not None
         assert loaded.curation_state == ClaimCurationState.rejected
-        assert loaded.confidence == 0.2
+        assert loaded.confidence == 0.6
 
     def test_save_claim_source_anchors_missing_date_and_place(self, db):
         from fichero_server.workflows.tools._entity_writer import save_claim

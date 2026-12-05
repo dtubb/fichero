@@ -404,8 +404,9 @@ network volume, 5,000 pages in one run (the 5,000 figures are the 2,000 figures 
   solid-state disk is all rows within 5 minutes, shows its first thumbnail within a minute of the drop, has every
   thumbnail within 20 minutes, keeps the engine under 1.5 GB and adds under 1 GB to the project. *Measured:* the
   table above meets the import, memory and disk figures at 500 and 2,000 pages. *Not met:* the first thumbnail waits
-  for the last file (`importer.resume.jobs-are-queued-with-each-batch`). *Not built:* a load leg that holds these
-  numbers; the 100,000-file target of #4203 is not measured.
+  for the last file (`importer.resume.jobs-are-queued-with-each-batch`). *Built:* `fichero-server/tools/import_soak.py` drives
+  a folder import and the two kills against these figures scaled to the pages run (unit-tested with a fake engine in
+  `test_import_soak.py`; no real-engine run is recorded here). *Not built:* the nightly run; the 100,000-file target of #4203 is not measured.
 - `importer.scale.a-linked-file-is-read-once` — **[PARTIAL]** (→ #6832; nearest #4203) a link import reads each file's
   bytes once and asks the disk about it a handful of times. Today each file is read three times and asked about 32
   times (measured on 100 files, 390 MB: 2.99 times the bytes read, 25.8 `stat`, 6.3 `lstat`, 3 opens per file):
@@ -447,12 +448,22 @@ network volume, 5,000 pages in one run (the 5,000 figures are the 2,000 figures 
   *Built:* for a page with no text, its thumbnail stage ticks the count, so the count moves as those thumbnails land
   (`_thumbnail_stage`). *Not built:* a page with text still counts when its embed job ends. Test:
   `fichero-server/tests/unit/api/test_post_ingest_derivatives.py`.
-- `importer.scale.edited-image-cache-is-bounded` — **[GAP]** (→ #6834; nearest #1590) an edited page's picture is
+- `importer.scale.edited-image-cache-is-bounded` — **[OK]** (→ #6834; nearest #1590) an edited page's picture is
   made once per saved edit, off the request, and the copy of an earlier edit is removed when a later one is saved.
   Today `resolve_edited_source` (`db/storage.py`) writes a full-size PNG of the edited page into the project, inside
   the thumbnail or display request that first asks for it, one file per version of the edit chain, and nothing
   removes an older version. Read in the code; the size was measured outside the engine: an 18-megapixel photograph
   of 4.3 MB becomes a 24.6 MB PNG in 0.83 s, so one crop over 5,000 such pages is about 120 GB.
+  *Built:* an edited page keeps one cached picture: the newest
+  edit's, a full-size JPEG at quality 90 (transparency flattened onto white), in `storage/edited/` of the project. Saving or
+  clearing a page's edit chain removes its earlier pictures at once (`Database.save`/`delete` of an `ImageEditChain` →
+  `edited_picture_replaced`, `db/storage.py`), and deleting or purging the page removes its picture (`delete_document_impl`,
+  `purge_document_impl`). A thumbnail or display request never makes the picture: it returns the original and queues the
+  `edited-picture` job (`importers/derivatives.py`), which makes the picture and remakes the page's thumbnail (and its display
+  picture, if one exists) from it; a display picture cut from the original meanwhile carries no key. An export or a workflow
+  step that needs the edited page itself still makes it when missing (`resolve_edited_source`, `wait=True`). The folder is capped at
+  2 GB (`EDITED_CACHE_CAP_BYTES`); after a picture is made, the least recently used ones go first, and a read marks a picture used.
+  Tests: `fichero-server/tests/unit/api/test_edited_image_cache_is_bounded.py`.
 - `importer.scale.thumbnail-alias-costs-no-space` — **[OK]** each page's thumbnail is one file with two names (a hard
   link), not two copies: 1,000 files for 500 pages, every one with a link count of 2, 92 MB in all
   (`_sync_alias_to_cache`, `db/storage.py`;
@@ -565,8 +576,9 @@ network volume, 5,000 pages in one run (the 5,000 figures are the 2,000 figures 
   an array for each cell (`OriginalsStore.isMissing`). Test to add: 500 linked pages in 5 folders are checked with
   at most one filesystem call a page and one listing a folder, counted; a volume that is not there is one call.
   *Built:* `missing_originals` reads id and path only, lists each folder once and confines it once
-  (`path_security.prepare_roots`), and a volume under /Volumes that is not mounted is one `stat`. *Not built:* the
-  10-second give-up on a volume that does not answer, the app's one ask per open and after a relink, and
+  (`path_security.prepare_roots`), and a volume under /Volumes that is not mounted is one `stat`. *Built:* a listing that does not answer within 10 seconds (`relink.LISTING_DEADLINE_SECONDS`) makes its
+  volume's pages missing and the sentence names the volume
+  (`test_a_volume_that_does_not_answer_is_given_up_on_and_named`). *Not built:* the app's one ask per open and after a relink, and
   `OriginalsStore.isMissing`'s array search; a page the listing does not show still costs the full
   `original_is_there`. Test: `fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`.
 
@@ -580,6 +592,19 @@ network volume, 5,000 pages in one run (the 5,000 figures are the 2,000 figures 
 - **Loading.** Until the missing count has been read, nothing is offered; the alert never shows a guess.
 - **Error.** If the count cannot be read, no alert is shown and the sheet still opens from the menu, where its error names what failed.
 - **Acceptance.** Open a project with a missing original: the alert shows once with Locate… and Not Now; Not Now leaves the window clear and the alert does not return until the next open. Test: `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift` (`offersOncePerOpen`, `locateFromTheAlert`).
+
+### Acceptance (end to end, on a scratch library)
+
+Audit 2026-12-03: this section and Stages 2 to 4 of the Build order put the behaviours above into the builder's
+format; no behaviour's text changed.
+
+1. A folder of 5,000 pages (PDF, JPEG and TIFF, some with an ALTO beside them) dropped on the content pane, the Dock
+   icon or Data ▸ Import… shows its folder in the sidebar at once and fills it in; every page lands once, with its
+   thumbnail and, where it has text, its embedding, within the budget of `importer.scale.five-thousand-pages-budget`.
+2. A quit in the middle of that import offers it again at the next launch, and Continue finishes it with no page twice.
+3. A linked original moved to another folder is found again by its bookmark, or by Locate Originals once for the whole
+   folder; a page whose original is gone says so in words and is never shown blank.
+4. No PDF is read through PyMuPDF.
 
 ## Build order
 
@@ -653,19 +678,83 @@ second; the list answers one item.
 
 #### Step 1.8 — The edited-image cache is bounded (#6834, #1590)
 - Behaviours: `importer.scale.edited-image-cache-is-bounded`
-- Tests: test_edited_image_cache_is_bounded.py (not yet written)
+- Tests: fichero-server/tests/unit/api/test_edited_image_cache_is_bounded.py
 - Size: M
 
 `db/storage.py`, the edit actions. Test: three edits leave one file.
 
 #### Step 1.9 — The import load leg (#6864, #4203)
 - Behaviours: `importer.scale.five-thousand-pages-budget`
-- Tests: test_import_soak.py (not yet written), fichero-server/tests/unit/scripts/test_soak_run_6732.py
+- Tests: fichero-server/tests/unit/scripts/test_import_soak.py, fichero-server/tests/unit/scripts/test_soak_run_6732.py
 - Depends on: 1.1, 1.3
 - Size: M
 
 A script like `scripts/soak_run.py` for import only: 500 pages, a kill mid-import and one mid-thumbnails, checked
 against the budget in `importer.scale.five-thousand-pages-budget`. Its nightly run on the M4 is the manager's.
+
+### Stage 2 — Every way in works
+
+#### Step 2.1 — PDFs read without PyMuPDF; Kreuzberg uses its own pdfium (#4609, #5650)
+- Behaviours: `importer.no-agpl-pdf-dependency`, `importer.kreuzberg-pdf-uses-bundled-pdfium`
+- Tests: to write: no module under fichero-server/src imports fitz or pymupdf; to write: Kreuzberg's PDF work in the sandboxed app loads the bundled pdfium
+- Size: M
+
+The owner ruled on 2026-12-01 (`roadmap/questions.yaml`, question 33): PyMuPDF is replaced by pypdfium2 and pypdf now,
+as an early importer step.
+
+#### Step 2.2 — drops: a PDF by link or drop, a folder on the Dock icon, the content pane only, the folder at once (#2386, #4182, #4458, #1328, #7066)
+- Behaviours: `importer.pdf-import-from-link-and-drop`, `import.dock-drop-folder-reliable`, `import.content-pane-drop-scoped`, `importer.drag-in-is-smooth-at-scale`, `import.folder-shows-at-once`
+- Tests: fichero/Tests/Unit/general/Views/Shell/ContentPaneDropTargetTests.swift, fichero-server/tests/unit/importers/test_folder_shows_at_once.py, fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift, to write: a PDF by link and by drop each import
+- Depends on: 2.1
+- Size: M
+
+#### Step 2.3 — other ways in: a URL and share-in, spreadsheets from the app, a remote folder, copy only on iOS (#2106, #4210, #4579, #3282)
+- Behaviours: `importer.url-and-share-in-entry-point`, `importer.spreadsheet-import-reachable-from-app`, `importer.remote-folder-upload`, `importer.ios-import-is-copy-only`
+- Tests: fichero-server/tests/unit/scripts/test_ios_never_links_ingest_3282.py, to write: a folder upload from a remote client imports every file; to write: a spreadsheet import started from the app
+- Size: M
+
+#### Step 2.4 — formats: the coverage gaps, images to 200 MP, timecoded transcripts, ALTO paired whatever its case (#4206, #5183, #975, #5220)
+- Behaviours: `importer.format-coverage-gaps`, `importer.image-ingest-limit-200-megapixels`, `importer.timecoded-transcript-ingest`, `importer.copy-mode-drop-pairs-layout-with-image`
+- Tests: fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py, fichero-server/tests/unit/loaders/test_transcript_loader.py, to write: an ALTO naming page.jpg pairs with page.JPG in a copy-mode drop
+- Size: M
+
+#### Step 2.5 — one IngestMode, the dead import surface removed (#3288)
+- Behaviours: `importer.dead-fe-surface-cleanup`
+- Tests: to write: a guard that finds one IngestMode type in fichero/fichero
+- Size: S
+
+### Stage 3 — What runs after a page lands
+
+#### Step 3.1 — segmentation and the NLP draft run at import, visible in Activity; language said as not reliable (#4822, #4830, #3308, #5572)
+- Behaviours: `importer.segmentation-automatic-no-toggle`, `importer.nlp-auto-at-import`, `importer.bulk-import-activity-visible`, `importer.language-detection-says-not-reliable`
+- Tests: fichero-server/tests/unit/api/test_nlp_draft_import.py, fichero-server/tests/unit/api/test_post_ingest_derivatives.py, fichero-server/tests/unit/llm/test_language_detection_not_reliable_5572.py, to write: an eligible page gets a Kraken segmentation job at import with no setting
+- Size: M
+
+#### Step 3.2 — a repair re-drop does not re-embed; a resumed document's source is found; no bilingual twin rows (#4617, #5408, #1798)
+- Behaviours: `importer.repair-redrop-no-reembed`, `importer.derivative-source-found-for-resumed-documents`, `importer.bilingual-content-does-not-duplicate-kg-rows`
+- Tests: fichero-server/tests/unit/db/test_embed_skips_unchanged_4617.py, to write: a document resumed after a restart finds its source in the derivative stage
+- Depends on: 1.3
+- Size: M
+
+`importer.bilingual-content-does-not-duplicate-kg-rows` waits on a library that shows the duplication (checked
+2026-10-17: none in the one corpus it was reported against).
+
+### Stage 4 — Originals, corpora and archives
+
+#### Step 4.1 — originals: the bookmark followed, a folder relinked at once, retry relinks, one is-it-there test, missing said in words (#6733, #5818)
+- Behaviours: `importer.originals.bookmark-followed`, `importer.originals.locate-folder-relinks-all`, `importer.originals.retry-finds-and-relinks`, `importer.originals.one-is-it-there-test`, `importer.missing-original-fails-in-words`
+- Tests: fichero-server/tests/unit/importers/test_original_is_there_6733.py, to write: a renamed original is found by its bookmark; to write: Locate Originals on one file relinks its folder's other pages
+- Depends on: 1.2
+- Size: M
+
+#### Step 4.2 — corpora and archives: a JSONL manifest, a merged library, archive scale and remote storage (#1632, #1651, #1646, #5544)
+- Behaviours: `importer.folder-jsonl-corpus-manifest`, `importer.merge-portable-library-output`, `importer.archive-scale-and-remote-storage`
+- Tests: to write: a folder with a fichero.jsonl manifest imports its records; to write: a cluster's output merges into a library
+- Depends on: 1.9
+- Size: M
+
+For the owner item 5 decides whether #1632, #1651 and #1646 stay three ways in or become one; #1646 (IIIF and W3C
+annotations) has no line of its own and is placed here with them.
 
 ## Out of scope (pointed at with arrows)
 
@@ -690,7 +779,7 @@ against the budget in `importer.scale.five-thousand-pages-budget`. Its nightly r
 | Backend (pytest) | y (NLP) / n (Kraken) | NLP-at-import IS covered now (62 tests, `importer.nlp-*` above); Kraken-at-import is still not wired | `test_nlp_draft_import.py`, `test_nlp_draft_purge_action.py` (NLP) — none yet (Kraken) |
 | Availability (Swift) | y | Data ▸ Import… reaches the focused pane; the bottom-bar/drag affordances exist | `fichero/Tests/Unit/general/App/LibraryImportFocusedValueTests.swift`, `.../Views/Library/LibraryImportAffordancesTests.swift` (not individually re-read this pass — named for completeness, not cited as proof of a behavior above) |
 | Click-around (XCUITest) | n | no dedicated drop-a-file-and-see-it-readable flow test found | — |
-| Load | y, by hand | 500 and 2,000 real pages on a scratch engine, killed mid-import and mid-thumbnails (2026-11-20, the table under "Import and derivatives at scale"); no test holds the numbers yet (`importer.scale.five-thousand-pages-budget`) | — |
+| Load | y, by hand | 500 and 2,000 real pages on a scratch engine, killed mid-import and mid-thumbnails (2026-11-20, the table under "Import and derivatives at scale"); `fichero-server/tools/import_soak.py` holds the numbers when run (`importer.scale.five-thousand-pages-budget`); its verdict logic is unit-tested, no gate runs it | — |
 
 Hard-gate: none yet — DRAFT spec; a hard-gate set is chosen once `importer.segmentation-
 automatic-no-toggle` and `importer.nlp-auto-at-import` (the two genuinely unbuilt rulings)
@@ -780,14 +869,11 @@ from this pass shipped and closed at 177fc6cd3). Everything else stays on #188.
 - `importer.timecoded-transcript-ingest` — **[PARTIAL]** (#975) .srt/.vtt/.sbv ingest as timecoded segments { start_ms, end_ms, speaker?, text } in an artifact of type transcript on the document, with clean dialog (no timestamps, cue numbers or markup) as page_content; whisper/pyannote-style segment JSON parses by the same parse_transcript; plain .txt transcripts stay flat text; pinned by fichero-server/tests/unit/loaders/test_transcript_loader.py. Still owed: routing of .json files to it, the Inspector timecoded panel with click-to-seek, and attaching to a same-basename audio/video parent.
 - `importer.folder-jsonl-corpus-manifest` — **[GAP]** (#1632) a folder holding one `fichero.jsonl` (one line per image/doc with transcript, entities, claims, metadata, images referenced not copied) imports idempotently and resumably through the same importer as the v1 manifest (manifest_import.py handles the JSON manifest only).
 - `importer.merge-portable-library-output` — **[GAP]** (#1651) the output of a portable workflow run elsewhere (a library.duckdb or an IIIF+W3C directory) merges into a target library idempotently through the engine's save paths, upserting by canonical ids (no DuckDB merge path found in the code).
-- `importer.capture-queue-camera-intake` — **[GAP]** (#2353) iPhone/iPad capture queues photos locally to a cached library/folder destination, survives relaunch, and uploads when the paired Mac is reachable and signed in, with no per-photo cataloguing UI.
-- `importer.capture-batches-are-normal-evidence` — **[GAP]** (#2357) a capture batch flows through catalogue, entity, claim and citation generation with provenance back to the original image, enhanced derivative and workflow run, as normal Fichero evidence, not a capture-only record type.
-- `importer.clip-intake` — **[GAP]** (#2364) a URL, web page, document, PDF or page selection can be clipped into a library with source URL, accessed_at and citation metadata, keeping the original snapshot and the clean markdown as separate artifacts (no clip code exists).
-- `importer.clip-is-first-class-material` — **[GAP]** (#2367) a clip is searchable, workflow-processable, citeable and provenance-preserving like any imported document, pinned by a clip-to-workflow integration test.
-- `importer.capture-rules-by-person` — **[GAP]** (#2380) the Mac Settings Capture tab maps each person to a library and a workflow; the device never chooses destination or workflow, the signed-in user determines the rule.
+- Capture and clip behaviours (#2353, #2357, #2364, #2367, #2380, #3280) moved to `importer/capture-and-clip.md` (2026-12-01): the importer spec passed 800 lines, and capture is an entry point with its own settings, queue and contract.
 - `importer.ios-import-is-copy-only` — **[PARTIAL]** (#3282) *Built:* nothing iOS-only names an ingest mode or calls an ingest route; the phone adds through the capture queue's upload, never LINK, which is a macOS bookmark on the engine's filesystem (`fichero-server/tests/unit/scripts/test_ios_never_links_ingest_3282.py`). *Not built:* the engine refusing a LINK from a client-picked path with a typed error (`X-Fichero-Client` is attribution only, never authz, #4469, so it needs a capability answer, not a header check), and the audit that every iOS visual comes from storage endpoints.
-- `importer.capture-upload-is-idempotent` — **[GAP]** (#3280) a mobile capture upload is one idempotent request keyed by a client-generated id, so a retry after a half-finished upload or a post-upload edit never creates a duplicate document (MobileCaptureQueue.swift:197 still does import then update).
 - `import.folder-shows-at-once` — **[PARTIAL]** (#7066; 2026-11-23) app + engine, macOS and iOS. The moment an import (a dropped folder or files, Data ▸ Import…) or a IIIF add is accepted, its folder is in the sidebar, revealed, with a spinner on its row; items fill in as they arrive; the spinner goes when the import finishes; a failed import leaves the row with an error mark and its reason (Inspector, Activity), never a vanished row. The engine creates the destination folder and answers its id before any item is copied or fetched; the app inserts that one row in place (no sidebar reload, #4522). Related: #7040, #4235. *Built:* the folder route makes the destination folder and announces it before answering, and answers `folder_id`; the IIIF add answers `folder_id` with the job id, the folder named for the URL host until the manifest label replaces it; the app marks the row importing (`FolderImportTracker`), opens its ancestors, clears it on the status or job finish, and keeps it marked with the reason on a failure. Not run here: the Swift tests (no build in the worker); the sidebar drawing (spinner, error mark, reveal) is untested beyond the tracker; a corpus or 1.0 archive answers no folder id. *Tests:* `fichero-server/tests/unit/importers/test_folder_shows_at_once.py`; `fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift`.
+- `importer.archive-scale-and-remote-storage` — **[GAP]** (#5544; needs the owner) an import of 80,000 to 400,000 images streams, keeps memory bounded, resumes, and shows progress per folder; originals on another drive, a NAS or S3-compatible storage are referenced, not copied, and reconnect after a move. Test to add: a counted-memory import of a generated 100,000-file tree, and a storage-backend contract test.
+- `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650; needs the owner, marked needs-spec) in the sandboxed app Kreuzberg extracts PDFs through the app's own signed pdfium (symlinked where Kreuzberg looks), so table extraction works with no "libpdfium.dylib Not Opened" dialog. Test to add: the sandboxed-path extraction of a PDF with a table returns the table.
 - `import.dock-drop-folder-reliable` — **[GAP]** (#4182) dropping a folder on the Dock icon imports it cleanly and the sidebar updates live.
 - `import.content-pane-drop-scoped` — **[GAP]** (#4458) the external-file drop target attaches to the content column only, not the whole NavigationSplitView including the sidebar.
 - `importer.alto-multi-page-reads-every-page` — **[OK]** (#5310) a multi-page ALTO file imported on its own brings in every `<Page>` through an `alto.read_pages` used by import_file_as_pages, each page's lines under its own page, as TEI already does; pinned by fichero-server/tests/unit/importers/test_alto_multi_page_reads_every_page.py.
@@ -830,3 +916,16 @@ from this pass shipped and closed at 177fc6cd3). Everything else stays on #188.
 - (#2209) Archivos Nuestros corpus import + library QA is corpus-specific Source Archives work, not a pipeline behaviour.
 - (#4183) Browser extensions (Safari, Chrome, Firefox) and a system share-sheet target to add content to Fichero.
 - (#4184) Full review of drag-in ingestion asymmetries (folders, Finder promises, link/copy/move, progress and errors); likely folds into import specs once reviewed.
+
+## For the owner
+
+Audit of 2026-12-01 over the 36 open issues on the milestone: every one has a behaviour line (here, in `capture-and-clip.md` or in `source/iiif.md`). These need a choice, one line each.
+
+1. **#5544 home.** The issue homes archive scale in `source/iiif.md` and a storage-backend section in `source/synced-folder.md`; its line is here (`importer.archive-scale-and-remote-storage`). Options: keep it here, or split (streaming and memory here, S3/NAS storage in synced-folder). Pick: split.
+2. **#5408 and #5818 look like one defect** ("source not found" in the derivative stage, one on a notebook corpus, one after an intake that copied nothing); each has its own line. Options: close #5408 as a duplicate of #5818, or keep both until that library is re-run. Pick: re-run once, then close #5408 if the cause matches.
+3. **#1798 bilingual transcription.** The fix asked for strips the Spanish half from stored text, which destroys data in a real corpus. Options: strip at import, or keep both halves tagged by language and let extraction read English only. Pick: keep both, tagged.
+4. **#4830 default ON.** The NLP draft layer ships OFF; the ratified default is ON, gated on a Settings row, a purge command in the UI and your look at real output. Options: flip after you review about 20 real pages, or keep OFF until the purge UI ships. Pick: the second (the purge is the way back).
+5. **#1632, #1651, #1646 overlap.** A `fichero.jsonl` corpus manifest, a DuckDB merge and a IIIF+W3C reader are three ways to bring in the same structured output. Options: keep all three, or make IIIF+W3C the one interchange and keep the other two only if a corpus needs them. Pick: IIIF+W3C first (`iiif.import.annotations-become-boxes-and-entities`), the other two wait.
+6. **#3308 and #3280 are labelled blocked** and the issue text does not name the blocker. Options: say what blocks them, or unblock (#3308's behaviour is `importer.bulk-import-activity-visible`, already PARTIAL). Pick: unblock #3308; #3280 waits for the capture milestone.
+7. **#4609 PyMuPDF.** Marked not urgent. Options: schedule before any closed build, or now. Pick: before the first closed build; no step is scheduled in this spec's order.
+8. **Milestone `capture`** (see `capture-and-clip.md`): the new spec declares a milestone that does not exist. Options: create it, or keep these under `importer`. Pick: create it.

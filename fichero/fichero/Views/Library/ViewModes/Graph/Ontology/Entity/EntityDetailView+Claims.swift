@@ -155,6 +155,7 @@ extension EntityDetailView {
                 #endif
                 .padding(16)
         }
+        .failureAlert($claimDeleteFailure)
         .alert("Delete Claims?", isPresented: $showingDeleteClaimsConfirmation) {
             Button("Cancel", role: .cancel) {
                 claimsToDelete = []
@@ -216,7 +217,9 @@ extension EntityDetailView {
             claimsToDelete = []
             showingDeleteClaimsConfirmation = false
         } catch {
-            // Leave the selection in place so the user can retry or inspect.
+            // The selection stays in place so the user can retry or inspect; the alert says why.
+            claimDeleteFailure = .failed(claimIds.count == 1 ? "The statement could not be deleted" : "The statements could not be deleted",
+                                         object: claimIds.count == 1 ? "1 statement" : "\(claimIds.count) statements", error: error)
         }
     }
 }

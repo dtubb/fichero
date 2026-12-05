@@ -39,6 +39,9 @@ private struct PairingUniversalLink {
 }
 
 enum RemoteClientPairing {
+    /// Shown when pairing succeeded but the Mac's engine does not answer yet (one text for the QR, link and own-Mac paths).
+    static let connectedButSilentNotice = "Connected — Fichero on your Mac is not responding yet."
+
     static func isAcceptableHealthStatus(_ status: String) -> Bool {
         let normalized = status.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return normalized == "healthy" || normalized == "ok"
@@ -272,6 +275,15 @@ enum RemoteClientPairing {
         PairedHostEndpointStore.clear()
         EngineConfig.clearStoredHost()
         EngineConfig.defaults.removeObject(forKey: RemoteAccessConfig.pairedLibraryPathKey)
+    }
+
+    /// Forget This Mac, whichever button asks: the Mac is told first with this device's own token (unreachable, the
+    /// device still forgets), then the pairing is forgotten and the app returns to Connect.
+    @MainActor
+    static func revokeAndForget(engine: EngineSession) async {
+        _ = await revokeOwnPairing()
+        forgetPairing()
+        engine.markSetupNeeded()
     }
 
     /// Asks the Mac to revoke THIS device's pairing, with the device's own token, so the Mac stops listing it and the

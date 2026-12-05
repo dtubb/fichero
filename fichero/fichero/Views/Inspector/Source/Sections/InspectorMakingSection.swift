@@ -13,6 +13,8 @@ struct InspectorMakingSection: View {
     /// What the engine writes, for each pass's Export menu (#5162).
     @State private var formats: [PageExportChoice.Format] = []
     @State private var failure: String?
+    /// The alert for a failed Delete Pass (`affordances.failure.delete-order-alerts`).
+    @State private var deleteFailure: FailureAlertPrompt?
     /// The working pass asked about before it is deleted (#5227); any other pass goes at once, ⌘Z brings it back.
     @State private var confirmingDelete: InspectorMaking.Entry?
 
@@ -79,6 +81,7 @@ struct InspectorMakingSection: View {
                 PassOriginalSheet(original: original)
             }
             .task { await loadFormats() }
+            .failureAlert($deleteFailure)
         }
     }
 
@@ -137,16 +140,18 @@ struct InspectorMakingSection: View {
 
     /// Delete Pass (#5227): the audited `segment.pass_delete`, with ⌘Z.
     private func delete(_ passId: String) async {
-        guard let segmentService, let actionsService = actionStore?.actionsService else { return }
-        do {
-            try await PassDeletion.run(
-                documentId: documentId, passId: passId, actionsService: actionsService,
-                store: SegmentStore.shared(for: segmentService), steps: windowSteps
-            )
-            failure = nil
-        } catch {
-            failure = "The pass could not be deleted: \(error.localizedDescription)"
+        let passName = entries.first { $0.passId == passId }?.title ?? "This pass"
+        var run: (() async throws -> Void)?
+        if let segmentService, let actionsService = actionStore?.actionsService {
+            run = {
+                try await PassDeletion.run(
+                    documentId: documentId, passId: passId, actionsService: actionsService,
+                    store: SegmentStore.shared(for: segmentService), steps: windowSteps
+                )
+            }
         }
+        deleteFailure = await OrderDeletion.run(orderName: passName, delete: run, reload: {})
+        if deleteFailure == nil { failure = nil }
     }
 
     private func show(_ passId: String) async {

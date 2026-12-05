@@ -122,7 +122,8 @@ def _alerts():
 def test_every_stop_is_an_alert_with_evidence_and_actions_and_retry_lands_it(state, tmp_path):
     """run.loop-alerts: the manager reads one row (what, evidence, actions) and answers with one verb."""
     lane(state)
-    fake = Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "the ladder could not start", "evidence": "/s/ladder-m1.json"}]})
+    could_not = {"ok": False, "kind": "error", "why": "the ladder could not start", "evidence": "/s/ladder-m1.json"}
+    fake = Fake(chains={"1.1": [could_not, dict(could_not)]})  # #6893: the first error is retried at once by its rule; the second is the alert
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
     (a,) = _alerts()
     assert a["lane"] == "m1" and a["step"] == "1.1" and "could not start" in a["what"] and a["evidence"] == "/s/ladder-m1.json"
@@ -1228,6 +1229,7 @@ def test_a_step_blocked_longer_than_the_limit_is_retried_once_in_a_fresh_session
     clock = [1_000_000.0]
     monkeypatch.setattr(queue, "_now", lambda: clock[0])
     monkeypatch.setattr(queue, "BLOCKED_H", [4.0])
+    monkeypatch.setattr(queue, "MAX_ROUNDS", [9])  # the watchdog's own path: spent fix rounds park by themselves (#6893)
     fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": "pytest red", "findings": "t1 failed"}] * 6})
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
     assert steps()["1.1"]["state"] == "blocked" and steps()["1.1"].get("blocked_at") == clock[0] and len(_open_alerts()) == 1
@@ -2165,6 +2167,8 @@ def test_a_conflict_with_no_live_session_starts_one_for_the_round(state):
     fix = open(started[1]).read()
     assert "brief 1.1" in fix and "Conflicting files" in fix and "ea876c50e" in fix
     assert steps()["1.1"]["state"] == "landed" and _alerts() == [], "the round resolved it: no alert"
+    (row,) = [r for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "rebase-conflict-to-worker"]
+    assert row["step"] == "1.1" and row["detail"].endswith(".github/workflows/tests.yml"), "#6893: one auto row names the rule and the conflict files"
 
 
 def test_a_conflict_the_round_resolved_resets_so_a_later_one_gets_its_own_round(state):
@@ -2621,7 +2625,7 @@ def test_a_ready_chain_takes_no_worker_while_another_chain_waits_for_a_ladder_sl
     fake.procs.chain = lambda lane_, step, stage: {"ok": True, "head": step["head"], "why": "", "findings": ""}
     pool = queue.ThreadPoolExecutor(max_workers=9)
     chains = {"pool": pool}
-    monkeypatch.setattr(work, "SLOT_WAITING", ["seg-tools"])
+    monkeypatch.setattr(work, "SLOT_WAITING", {"seg-tools": {"since": 0.0, "busy": True}})
     try:
         queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)
         assert "ext" not in chains, "eight workers free, but a chain already waits for a slot: held"
@@ -2641,10 +2645,10 @@ def test_ladder_slot_lists_a_chain_while_it_waits_and_drops_it_once_it_holds_a_s
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     (tmp_path / "s").mkdir()
     monkeypatch.setattr(work, "SLOTS", [0])
-    monkeypatch.setattr(work, "SLOT_WAITING", [])
+    monkeypatch.setattr(work, "SLOT_WAITING", {})
     seen = []
     with work.ladder_slot("a", ["x.py"], 1, by_file=False):
-        assert work.SLOT_WAITING == [], "holding a slot is not waiting"
+        assert work.SLOT_WAITING == {}, "holding a slot is not waiting"
 
         def second():
             with work.ladder_slot("b", ["y.py"], 1, sleep=lambda s: seen.append(list(work.SLOT_WAITING)) or __import__("time").sleep(0.05), by_file=False):
@@ -2655,7 +2659,7 @@ def test_ladder_slot_lists_a_chain_while_it_waits_and_drops_it_once_it_holds_a_s
             __import__("time").sleep(0.01)
         assert seen[0] == ["b"], "b waits for the one slot: listed"
     t.join(5)
-    assert work.SLOT_WAITING == []
+    assert work.SLOT_WAITING == {}
 
 
 def test_a_session_parked_at_a_day_cap_that_no_longer_holds_never_blocks_its_step(state):
@@ -2764,12 +2768,15 @@ def test_a_step_red_over_two_sessions_is_sent_max_rounds_times_then_parked_with_
     fixes = [t for t in fake.sent if "finding-" in t]
     assert len(fixes) + len([s for s in fake.starts if s[1] == "1.1"]) >= 3
     s = steps()["1.1"]
-    assert s["state"] == "blocked" and s["fix_rounds"] == 3, "the third round counted on the step, then no fourth"
+    assert s["state"] == "parked" and s["fix_rounds"] == 3, "the third round counted on the step, then no fourth: parked"
     (b,) = _open_alerts()
+    assert [r["step"] for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "fix-rounds-spent-parks"] == ["1.1"], "#6893: one auto row names the rule"
     assert b["evidence"].endswith("question-m1-1.1.txt"), "the question file, not the last ladder log, is the alert's evidence"
     text = open(b["evidence"]).read()
     assert "/x/ladder.log" in text
     assert "fix rounds spent (3" in b["what"] and [f"finding-{n}" in text for n in (1, 2, 4, 5)] == [True] * 4, "one alert that carries the findings of the three rounds and the last red"
+    assert cli.main(["alert", b["id"], "retry", "--state", str(state / "s")]) == 0
+    assert "fix_rounds" not in steps()["1.1"] and steps()["1.1"]["state"] != "parked", "the manager's answer is what sends the parked step again"
     assert len([r for r in journal.read() if r.get("state") == "sent" and "fix brief" in r.get("detail", "")]) + len(
         [r for r in journal.read() if r.get("state") == "queued" and "fix brief" in r.get("detail", "")]) == 3, "three fix briefs in all"
 
@@ -3012,3 +3019,39 @@ def test_a_fix_rounds_head_is_carried_only_to_held_steps_of_its_own_stage(state)
     s[1]["head"], s[2]["state"], s[3]["state"] = "fixed", "held", "held"  # 1.2 was fixed; 1.3 (its stage) and 2.1 (the next) are held
     queue.carry_head(lane_["steps"], 1)
     assert s[2]["head"] == "fixed" and s[3]["head"] == "h2.1"
+
+
+def test_an_environment_red_is_retried_once_at_once_with_a_row_and_no_alert(state):
+    """local.scale.builder-answers-what-a-rule-can (#6893): a check that could not run (the runner's environment or the network) is run
+    once more at once, by the rule `environment-red-retries`; the same error again at that head is an alert, as before."""
+    lane(state)
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "the check could not run: ssh: connect to host imac timed out"}]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    assert steps()["1.1"]["state"] == "landed" and _alerts() == [], "the second run was green: nobody was asked"
+    assert [r["step"] for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "environment-red-retries"] == ["1.1"]
+
+
+def test_an_environment_red_twice_at_one_head_is_one_alert(state):
+    lane(state)
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "error", "why": "the check could not run: a"}, {"ok": False, "kind": "error", "why": "the check could not run: b"}]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    (a,) = _alerts()
+    assert "could not run: b" in a["what"] and steps()["1.1"]["state"] == "blocked"
+    assert len([r for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "environment-red-retries"]) == 1, "one retry, not two"
+
+
+def test_a_red_again_at_the_head_a_retry_judged_goes_to_the_worker_with_a_row_and_no_alert(state):
+    """local.scale.builder-answers-what-a-rule-can (#6893): a retried head that is red again is the worker's: its findings go back
+    in a fix round, by the rule `repeat-red-to-worker`, and no new alert is raised."""
+    lane(state)  # reds 1 and 2 go back in fix rounds, red 3 is the per-session ROUNDS alert, red 4 is the retried head's
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": f"red {n}", "findings": f"finding-{n} failed"} for n in range(1, 5)]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    (a,) = _open_alerts()
+    head = steps()["1.1"]["red_head"]
+    assert head, "the red recorded its head"
+    assert cli.main(["alert", a["id"], "retry", "--state", str(state / "s")]) == 0
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    assert any("finding-4" in t for t in fake.sent + [open(x).read() for x in [steps()["1.1"].get("resume_brief")] if x]), "the repeat's finding went to the worker"
+    assert len(_alerts()) == 1 and steps()["1.1"]["state"] == "landed"
+    (row,) = [r for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "repeat-red-to-worker"]
+    assert row["step"] == "1.1" and head[:9] in row["detail"]

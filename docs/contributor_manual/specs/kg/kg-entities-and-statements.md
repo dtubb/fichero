@@ -1042,28 +1042,28 @@ Rulings and applied to the behaviours they name. The five below come from the la
 direction of 2026-11-28 (#7162). Section K is written to each recommendation; an answer the
 other way changes the lines named.
 
-1. **One translation language, or several?** *Recommendation:* one per project or collection is
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which section K is written to. **One translation language, or several?** *Recommendation:* one per project or collection is
    shown, and the record allows more: `translations` is a list keyed by target, so a second
    target is a second run of the Step, not a new design. Surfaces draw the original and ONE
    translation, the scope's; a person switches the shown target where more exist. Several shown
    at once is not designed (`kg.lang.shown-together`, `source.project.translation-language`).
-2. **Are entity names translated, or only transliterated?** *Recommendation:* neither by a
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which section K is written to. **Are entity names translated, or only transliterated?** *Recommendation:* neither by a
    model. The preferred form stays as the pages write it; a target-language form comes from a
    confirmed authority link's label or from a person, as one more name form; a transliteration
    is made only when the target's script differs from the original's, by a named scheme, as
    its own form (`kg.lang.name-is-not-machine-translated`).
-3. **Is modernised Spanish a translation, or a normalisation level?** *Recommendation:* a
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a normalisation level of the same language. **Is modernised Spanish a translation, or a normalisation level?** *Recommendation:* a
    normalisation level of the same language (the fourth of the five reading levels; the fifth is
    `translation:<tag>`), and the translation-language setting accepts either kind of value. The
    statement record is the same for both: `target` is `modernised` or `translation:<tag>`, the
    language tag of a `modernised` entry is the original's, and the paragraph uses that
    language's own table (`kg.para.two-paragraphs`).
-4. **Translated in the statements call, or by a Step of its own?** *Recommendation:* both
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: both, through one writer. **Translated in the statements call, or by a Step of its own?** *Recommendation:* both
    through one writer: the `find-statements` call returns the translation when a target is set
    (no second model call, as `verb_en` and `object_en` do today), and the `translate-statements`
    Step fills what that call did not: statements a person wrote, the parser tier's, stale ones,
    and a target added later (`kg.lang.translated-by-a-recipe-step`).
-5. **A corrected translation whose original is then edited.** *Recommendation:* kept, marked
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: kept, marked stale, never overwritten. **A corrected translation whose original is then edited.** *Recommendation:* kept, marked
    stale, never overwritten; the new machine translation is offered beside it
    (`kg.lang.edited-original-makes-it-stale`).
 

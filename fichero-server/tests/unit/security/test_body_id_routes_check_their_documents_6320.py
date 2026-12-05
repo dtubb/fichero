@@ -131,3 +131,22 @@ def test_an_export_walks_the_tree_the_check_walks_a_page_under_a_trashed_folder_
     live = Document(name="live", doc_type=DocType.page, parent_id=trashed.id)
     db.save(live)
     assert live.id not in {d.id for d in _collect_documents(db, target_id=project.ids["A"], recursive=True)[1]}
+
+
+def test_the_organize_writes_refuse_a_denied_page(project, callers):
+    """canvas-organize (#4192): a set, an item order and a place in one each name a page in the body; a write on a denied page is refused."""
+    from fichero_server.models.canvas import CanvasItem, CanvasItemKind
+
+    db = db_manager.get_database(project.harness.library)
+    b_set = CanvasItem(folder_id=project.ids["B"], kind=CanvasItemKind.set, text="s", payload={"set_kind": "x", "color": None})
+    db.save(b_set)
+    assert _every_caller_refused(callers, "/api/organize/sets", {"folder_id": project.ids["B"], "label": "s", "set_kind": "x"})
+    assert _every_caller_refused(callers, "/api/organize/orders", {"owner_kind": "folder", "owner_id": project.ids["B"], "name": "o"})
+    assert _every_caller_refused(callers, "/api/organize/orders", {"owner_kind": "set", "owner_id": b_set.id, "name": "o"})
+    from fichero_server.models.reading_orders import ReadingOrder
+    from fichero_server.models import ProvenanceKind
+
+    order = ReadingOrder(document_id=project.ids["A"], owner_kind="folder", owner_id=project.ids["A"], name="o",
+                         provenance_kind=ProvenanceKind.human)
+    db.save(order)
+    assert _every_caller_refused(callers, f"/api/organize/orders/{order.id}/place", {"item_id": project.ids["b1"], "at_end": True})

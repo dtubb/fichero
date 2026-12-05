@@ -335,3 +335,41 @@ def test_a_selector_the_test_plan_lacks_is_one_builder_error_alert_and_never_a_r
     assert r.get("builder_error") and not r.get("not_run") and "could not run the tests" not in r["stdout_tail"]
     alerts = [x for x in journal.read() if x.get("event") == "alert" and x.get("rung") == "swift-tests"]
     assert len(alerts) == 1 and "builder error" in alerts[0]["what"]
+
+
+def cut_214318(issued=60, names=475, suites=81, tests=603, issues=167):
+    """The shape of train-20261203-214318's swift-tests log: `issued` cases ran and failed, Swift Testing's run line says `tests` tests in
+    `suites` suites ended at 94 s with `issues` issues, and xcodebuild's `Failing tests:` list names `names` cases."""
+    ran = "".join(f"✘ Test \"case {i} works\" failed after 0.1 seconds with 2 issues.\n" for i in range(issued))
+    listed = "".join(f"\tcase {i} works\n" for i in range(names))
+    return (f"{ran}✘ Test run with {tests} tests in {suites} suites failed after 94.0 seconds with {issues} issues.\n\n"
+            f"Failing tests:\n{listed}\n** TEST EXECUTE FAILED **\n")
+
+
+SEL_214318 = [f"FicheroTests/S{i}Tests" for i in range(126)]
+
+
+def test_a_swift_run_cut_early_counts_only_the_cases_that_ran_and_says_selected_ran_and_cut_at(tmp_path, monkeypatch):
+    """train-20261203-214318: 126 suites selected, the run line says 81 suites ran and ended at 94 s with 167 issues, and the 475 names of
+    the `Failing tests:` list were all counted as failures. Only the 60 cases that ran and failed count; the other 415 never ran."""
+    cfg = _cfg(swift_tests=SWIFT, swift_test_target="FicheroTests")
+    Fake(monkeypatch, tmp_path, [(0, ""), (65, cut_214318())])
+    r = check_tool.swift_tests(tmp_path, cfg, only=SEL_214318)
+    assert not r["ok"] and not r.get("not_run") and r["early"]
+    assert (r["failures"], r["selected"], r["ran"], r["cut_at_s"], r["never_ran"]) == (60, 126, 81, 94.0, 415)
+    assert len(r["failing"]) == 475 and "603 tests, 60 failed, 415 never ran" in r["stdout_tail"]
+    assert r["ran_failing"] == sorted(f"case {i} works" for i in range(60)), "the base judge compares only the cases that ran and failed"
+    assert [x for x in journal.read() if x.get("state") == "swift-tests"][-1]["failures"] == 60
+    Fake(monkeypatch, tmp_path, [(0, ""), (65, cut_214318(issued=5, tests=200, issues=10))])
+    r = check_tool.swift_tests(tmp_path, cfg, only=SEL_214318)
+    assert r.get("not_run") and "470 of the named cases never ran" in r["stdout_tail"], "more never ran than ran: NOT RUN"
+    Fake(monkeypatch, tmp_path, [(0, ""), (65, EXECUTE_FAILED)])
+    r = check_tool.swift_tests(tmp_path, _cfg(swift_tests=SWIFT))
+    assert "early" not in r and "never_ran" not in r, "a run not cut early is unchanged"
+
+
+def test_the_swift_tests_check_row_names_its_runner(tmp_path, monkeypatch):
+    """Test-minutes per Mac are counted from the swift-tests rows; they had no `runner` (the route row had it)."""
+    Fake(monkeypatch, tmp_path, [(0, ""), (0, "Executed 4 tests, with 0 failures (0 unexpected) in 1.0")])
+    assert check_tool.swift_tests(tmp_path, _cfg(swift_tests=SWIFT))["ok"]
+    assert [x for x in journal.read() if x.get("state") == "swift-tests"][-1]["runner"] == "m4:/g"

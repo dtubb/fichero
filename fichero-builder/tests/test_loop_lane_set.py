@@ -234,3 +234,60 @@ def test_writers_go_down_on_swap_and_load_never_under_lanes_min_and_each_row_nam
         assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0) == 2, "swap unread: never up"
     unread = [r for r in journal.read() if r.get("event") == "capacity" and r.get("state") == "swap-unread"]
     assert len(unread) == 1, "one row a spell when the swap cannot be read"
+
+
+def _trains(n, seconds=1800, result="green"):
+    for _ in range(n):
+        journal.append("train", id="t", result=result, seconds=seconds, steps=[])
+
+
+def test_the_pile_against_what_the_trains_land_moves_the_writers_one_a_spell(state, monkeypatch):
+    """local.flow.writers-follow-the-checks: steps waiting to land (state train included) against trains per hour x size x green share:
+    over 2 h of it the writers go down one, under 1 h up one (not while the swap grows), one change a 20 min spell, one row each;
+    with fewer than 10 trains, or lanes_max unset, the pile rule does not act."""
+    monkeypatch.setattr(queue, "LANES_MAX", [4])
+    monkeypatch.setattr(queue, "LANES_MIN", [1])
+    monkeypatch.setattr(queue, "WRITERS", [3])
+    monkeypatch.setattr(queue, "PACE_LAST", [0.0])
+    monkeypatch.setattr(queue, "TRAIN_SIZE", [2])
+    monkeypatch.setattr(queue.budget, "swap_mb", lambda: 0.0)
+    (state / "harness.toml").write_text("[spend]\nday_usd = 100\n")
+    kw = dict(slots=40, per_core=0.1, spent=0)
+    _trains(9)
+    _waiting_lanes(state, ["train"] * 5, queued=False)
+    assert queue.follow_capacity(state, 3, now=1000.0, **kw) == 4, "nine trains: the pile rule does not act, the old rule goes up"
+    queue.WRITERS[0] = 3
+    _trains(1)  # 10 trains of 30 min, size 2: 4 steps an hour; 5 steps = 1.25 h
+    assert queue.follow_capacity(state, 3, now=2000.0, **kw) == 3, "between 1 h and 2 h: held, not raised"
+    _waiting_lanes(state, ["train"] * 5, pre="x", queued=False)  # 10 steps: 2.5 h
+    assert queue.follow_capacity(state, 3, now=3000.0, **kw) == 2, "over 2 h: down one"
+    assert queue.follow_capacity(state, 3, now=3600.0, **kw) == 2, "inside 20 min: nothing changes"
+    rows = [r for r in journal.read() if r["event"] == "capacity" and r.get("reason") == "pile"]
+    assert len(rows) == 1 and rows[0]["pile"] == 10 and rows[0]["landing_per_h"] == 4.0
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0]["state"] = "landed"
+    queue.save(lanes)
+    monkeypatch.setattr(queue.budget, "swap_mb", lambda: queue.budget.SWAP_MB_MAX * 0.75)
+    assert queue.follow_capacity(state, 3, now=9000.0, **kw) == 2, "swap growing: not up"
+    monkeypatch.setattr(queue.budget, "swap_mb", lambda: 0.0)
+    assert queue.follow_capacity(state, 3, now=9000.0, **kw) == 3, "an empty pile, room: up one"
+    queue.LANES_MAX[0] = 0
+    assert queue.follow_capacity(state, 3, now=20000.0, **kw) == 0, "lanes_max unset: no pacing"
+
+
+def test_the_20_minute_hold_never_delays_the_swap_load_or_checks_downs(state, monkeypatch):
+    """With 10 trains in the journal and a pile change just made, swap over SWAP_MB_MAX still lowers the writers at once."""
+    monkeypatch.setattr(queue, "LANES_MAX", [4])
+    monkeypatch.setattr(queue, "LANES_MIN", [1])
+    monkeypatch.setattr(queue, "WRITERS", [3])
+    monkeypatch.setattr(queue, "PACE_LAST", [0.0])
+    monkeypatch.setattr(queue, "TRAIN_SIZE", [2])
+    monkeypatch.setattr(queue.budget, "swap_mb", lambda: 0.0)
+    (state / "harness.toml").write_text("[spend]\nday_usd = 100\n")
+    _trains(10)
+    _waiting_lanes(state, ["train"] * 10, queued=False)
+    kw = dict(slots=40, per_core=0.1, spent=0)
+    assert queue.follow_capacity(state, 3, now=5000.0, **kw) == 2, "pile: down one"
+    assert queue.follow_capacity(state, 3, now=5100.0, swap_mb=queue.budget.SWAP_MB_MAX + 1, **kw) == 1, "swap: down at once"
+    assert queue.PACE_LAST[0] == 5000.0, "only a pile or room change restarts the hold"

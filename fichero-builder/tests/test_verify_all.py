@@ -18,6 +18,7 @@ def world(tmp_path, monkeypatch):
     ok = {"guards": True, "suite": True, "build": True}
     monkeypatch.setattr(check_tool, "_git", lambda r, *a: {"stdout_tail": "a" * 40 + "\n", "ok": True})
     monkeypatch.setattr(check_tool, "_scratch_tree", lambda r, sha, p, cfg, overlay=True: str(root))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda r, t: seen.append(("dropped", t)))
     monkeypatch.setattr(check_tool, "guards", lambda tree, cfg: (seen.append("guards"), {"ok": ok["guards"], "reason": "a guard red"})[1])
     monkeypatch.setattr(check_tool, "green_runs", lambda tree, files, whole, cfg, t: (seen.append(("suite", files, whole)), {"ok": ok["suite"]})[1])
     monkeypatch.setattr(check_tool, "build", lambda tree, names, cfg: (seen.append(("build", names)), {"ok": ok["build"], "skipped": False})[1])
@@ -123,3 +124,25 @@ def test_a_red_part_prints_every_failed_guards_whole_output_and_the_full_tier_gi
     assert seen[-1] == check_tool.Config().guard_timeout_s
     (row, _row2) = [r for r in journal.read() if r["event"] == "verify"]
     assert "output" not in row["parts"]["guards"]
+
+
+def test_a_guards_red_on_a_check_tree_that_is_not_a_git_repository_rebuilds_the_trees_and_reruns_once(world, monkeypatch):
+    """#6589 check-tree-rebuilt on the nightly's `verify-all --full` (2026-12-02 01:00: 11 guards red on a tree whose git was gone, green in
+    a real clone): the guards run again on fresh trees, one `recover` row; a second such red stands."""
+    root, seen, _ok = world
+    made, runs = [], []
+    monkeypatch.setattr(check_tool, "load", lambda r: check_tool.Config(build_paths=("fichero/",)))
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda r, sha, p, cfg, overlay=True: made.append(1) or f"t{len(made)}")
+    broken = {"t2"}  # the overlay (guards) tree of the first pair
+
+    def guards(tree, cfg):
+        runs.append(tree)
+        return {"ok": tree not in broken, "stderr_tail": "fatal: not a git repository (or any of the parent directories): .git"}
+    monkeypatch.setattr(check_tool, "guards", guards)
+    r = verify.verify(root, jail_required=False, full=True)
+    assert r["ok"] and runs == ["t2", "t4"], "the guards run again on the rebuilt overlay tree"
+    assert [t for k, t in (x for x in seen if isinstance(x, tuple) and x[0] == "dropped")][:2] == ["t1", "t2"], "the broken pair is removed"
+    rec = [x for x in journal.read() if x["event"] == "recover"]
+    assert len(rec) == 1 and rec[0]["rule"] == "check-tree-rebuilt" and rec[0]["rung"] == "guards" and rec[0]["ok"]
+    runs.clear(), made.clear(), broken.update({"t4", "t2"})
+    assert not verify.verify(root, jail_required=False, full=True)["parts"]["guards"]["ok"] and runs == ["t2", "t4"], "once: the second red stands"

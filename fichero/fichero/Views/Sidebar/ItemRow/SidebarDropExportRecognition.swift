@@ -26,8 +26,19 @@ let ficheroInternalDragExportPrefix = "fichero-drag-"
 ///
 /// A URL under this prefix is by construction a copy of something already
 /// stored. Re-ingesting it can never be right.
+///
+/// The directory is named by the exact shape `exportSourceFile` writes: the
+/// prefix, a UUID, directly under the temporary directory (#4530). A user
+/// folder that merely starts `fichero-drag-` is not ours, so its files import.
 func isFicheroInternalDragExport(_ url: URL) -> Bool {
-    url.pathComponents.contains { $0.hasPrefix(ficheroInternalDragExportPrefix) }
+    let tempRoot = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().pathComponents
+    let parts = url.resolvingSymlinksInPath().pathComponents
+    guard parts.count > tempRoot.count + 1, Array(parts.prefix(tempRoot.count)) == tempRoot else {
+        return false
+    }
+    let directory = parts[tempRoot.count]
+    guard directory.hasPrefix(ficheroInternalDragExportPrefix) else { return false }
+    return UUID(uuidString: String(directory.dropFirst(ficheroInternalDragExportPrefix.count))) != nil
 }
 
 /// Split dropped URLs into the ones that are genuinely external and the ones

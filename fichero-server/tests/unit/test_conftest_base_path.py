@@ -181,3 +181,26 @@ def test_apple_marker_skips_when_capability_absent(monkeypatch) -> None:
         "the marker skipped even though the capability is PRESENT — "
         "over-skipping hides a runnable test"
     )
+
+
+def test_an_xdist_worker_takes_its_own_base_path_not_the_one_it_inherited(monkeypatch, tmp_path) -> None:
+    """runner-cores (owner 2026-12-03): the workers of one run inherit one FICHERO_BASE_PATH; sharing it shares app.duckdb's lock."""
+    shared = tmp_path / "shared-base"
+    shared.mkdir()
+    for k in ("FICHERO_BASE_PATH", "FICHERO_TOKEN_DIR", "FICHERO_LIBRARY_ALLOWED_ROOTS"):
+        monkeypatch.setenv(k, os.environ.get(k, ""))
+    monkeypatch.setenv("FICHERO_BASE_PATH", str(shared))
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw3")
+    conftest = _load_conftest_module()
+    try:
+        assert os.environ["FICHERO_BASE_PATH"] == str(conftest._test_base) != str(shared)
+        assert os.environ["FICHERO_TOKEN_DIR"].startswith(str(conftest._test_base))
+    finally:
+        shutil.rmtree(conftest._test_base, ignore_errors=True)
+    monkeypatch.delenv("PYTEST_XDIST_WORKER")
+    monkeypatch.setenv("FICHERO_BASE_PATH", str(shared))
+    conftest = _load_conftest_module()
+    try:
+        assert os.environ["FICHERO_BASE_PATH"] == str(shared), "one process: the harness's base path is kept"
+    finally:
+        shutil.rmtree(conftest._test_base, ignore_errors=True)

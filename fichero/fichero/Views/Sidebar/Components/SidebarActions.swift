@@ -81,7 +81,8 @@ extension SidebarView {
         // second time half a second after the import already looked finished
         // (#4522). `SidebarObservers` rebuilds the caches from the store
         // change, so the explicit call was a third rebuild of the same data.
-        await library.documentStore.refresh()
+        // Only when live delivery is down (#4522): a connected stream already added each imported row in place.
+        await library.documentStore.refreshUnlessLiveDelivery(streamConnected: library.changeStream.isConnected)
     }
 
     /// Folder a menu/file-picker import should land in: the selected folder if

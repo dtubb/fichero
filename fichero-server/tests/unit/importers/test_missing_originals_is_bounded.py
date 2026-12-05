@@ -83,3 +83,35 @@ def test_the_route_answers_the_same(client, db, tmp_path):
     assert client.get("/api/documents/missing-originals").json() is None
     f.unlink()
     assert client.get("/api/documents/missing-originals").json()["ids"] == [page.id]
+
+
+def test_a_volume_that_does_not_answer_is_given_up_on_and_named(db, tmp_path, monkeypatch):
+    import threading
+    import time
+
+    folder = tmp_path / "slow"
+    folder.mkdir()
+    pages = []
+    for n in range(3):
+        f = folder / f"p{n}.jpg"
+        f.write_bytes(b"x")
+        pages.append(_page(db, f))
+    release = threading.Event()
+    real = os.scandir
+
+    def hang(path, *a, **k):
+        if str(path) == str(folder):
+            release.wait(5)
+        return real(path, *a, **k)
+
+    monkeypatch.setattr(os, "scandir", hang)
+    monkeypatch.setattr(relink, "LISTING_DEADLINE_SECONDS", 0.2)
+    started = time.monotonic()
+    try:
+        said = relink.missing_originals(db)
+    finally:
+        release.set()
+
+    assert time.monotonic() - started < 3
+    assert said is not None and sorted(said["ids"]) == sorted(p.id for p in pages)
+    assert "did not answer" in said["sentence"]

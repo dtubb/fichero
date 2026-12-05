@@ -93,7 +93,9 @@ def run_cmd(a, model: str, *extra) -> str:
     """The `builder run` command line the jail user runs (the one-brief path, and the queue's long-running session with --feed)."""
     py = check_tool.load(a.pinned).python or sys.executable
     pkg = pinned_package(a.pinned)
-    return codemap.index_prefix(a.pinned, a.worktree) + " ".join(["PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin", "PYTHONPATH=" + shlex.quote(str(pkg)), shlex.quote(py), "-m fichero_builder run",
+    # the workroot bin first: a runner Mac with no Homebrew of the builder account (the iMac) keeps tmux and claude there (2026-12-04 move)
+    path = ":".join([*([str(Path(_jail(a).workroot) / "bin")] if _jail(a).workroot else []), "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"])
+    return codemap.index_prefix(a.pinned, a.worktree) + " ".join(["PATH=" + shlex.quote(path), "PYTHONPATH=" + shlex.quote(str(pkg)), shlex.quote(py), "-m fichero_builder run",
                      *(f"{k} {shlex.quote(str(v))}" for k, v in (
                          ("--worktree", a.worktree), ("--brief", a.brief), ("--root", a.root), ("--pinned", a.pinned), ("--name", a.name), ("--model", model),
                          ("--kind", a.kind), ("--session", a.session), ("--tick", a.tick), ("--state", shared_state(a)))),
@@ -554,6 +556,55 @@ def kept_rows(ladder: str, old_base: str, old_head: str, pinned) -> dict:
     return {row["name"]: row for row in prev.get("rungs") or [] if row.get("ok")}
 
 
+MESSAGE_RUNGS = ("ready", "guards")  # rungs that read commit messages (lane_ready_check's trailers; guards such as check_spec_acceptance)
+
+
+def _check_key(a) -> dict:
+    """What a ladder verdict holds for besides its base, head and pinned copy: the approvals and the flags that change which rungs run."""
+    return {k: (list(v) if isinstance(v, tuple) else v) for k, v in (
+        ("maintainer", bool(getattr(a, "maintainer", False))), ("approve_weakened", getattr(a, "approve_weakened", False)),
+        ("approve_red", getattr(a, "approve_red", False)), ("approve_pinned_new", bool(getattr(a, "approve_pinned_new", False))),
+        ("guard_data", list(getattr(a, "guard_data", ()) or ())), ("retry", bool(getattr(a, "retry", False))),
+        ("train", bool(getattr(a, "train", False))), ("owe_scans", bool(getattr(a, "owe_scans", False))),
+        ("owe_whole", bool(getattr(a, "owe_whole", False))), ("ids", list(getattr(a, "ids", []) or [])))}
+
+
+def remembered(a, repo: str, since: str, head: str, ladder: str) -> tuple[dict | None, dict | None]:
+    """local.perf.verdict-remembered and local.perf.rungs-keyed-by-tree (#6875, #6876): the lane's last ladder file, when it judged
+    the same base, pinned copy and key (`_check_key`; no approval in either) and its head has the same tree as `head`. The same head:
+    (that verdict, None), nothing runs. Another head with that tree (an amend of messages only): (None, its rows to reuse), every row,
+    red ones too, but those of MESSAGE_RUNGS, and red-on-base's when the `Already built` files it reads from messages differ.
+    Anything else: (None, None), the ladder runs."""
+    try:
+        prev = json.loads(Path(ladder).read_text())
+    except (OSError, ValueError):
+        return None, None
+    old, key = prev.get("head") or "", _check_key(a)
+    approved = any(v for k, v in key.items() if k not in ("train", "owe_scans", "owe_whole", "ids"))
+    if approved or not old or (prev.get("since"), prev.get("pinned"), prev.get("key")) != (since, str(a.pinned), key):
+        return None, None
+    tree = _git(repo, "rev-parse", "--verify", "-q", f"{head}^{{tree}}").stdout.strip()
+    if not tree or tree != _git(repo, "rev-parse", "--verify", "-q", f"{old}^{{tree}}").stdout.strip():
+        return None, None
+    if old == head:
+        return prev, None
+    cfg = check_tool.load(a.pinned)
+    rerun = {*MESSAGE_RUNGS, *(("red-on-base",) if check_tool.already_built_files(repo, since, old, cfg)
+                                != check_tool.already_built_files(repo, since, head, cfg) else ())}
+    return None, {row["name"]: {**row, "reused": old} for row in prev.get("rungs") or [] if row.get("name") not in rerun}
+
+
+def _remembered_head(a, repo: str, branch: str, head: str, ladder: str) -> bool:
+    """True when do_check will return a remembered verdict for this head (no ladder file: nothing is; a range git cannot read: the
+    check runs and do_check says why)."""
+    if not Path(ladder).is_file():
+        return False
+    try:
+        return remembered(a, repo, check_since(a, repo, branch, head), head, ladder)[0] is not None
+    except RuntimeError:
+        return False
+
+
 def do_check(a, repo: str, branch: str, head: str, ladder: str, partial: tuple | None = None) -> dict:
     """The ladder over <branch>..head; the range is the same refusal `builder check` has, `since` is a sha, not a name.
     `partial` = (rows that stand, rungs to run again, the kept row's words): a kept rebase; the rest of the ladder is reused, red-on-base
@@ -572,7 +623,11 @@ def do_check(a, repo: str, branch: str, head: str, ladder: str, partial: tuple |
     pin_new = bool(getattr(a, "approve_pinned_new", False))  # the manager approved a new file under a pinned path
     guard_data = tuple(getattr(a, "guard_data", ()) or ())
     approved = maintainer or approve or bool(red_ok) or pin_new or bool(guard_data) or bool(getattr(a, "retry", False))  # a retry resumes at the failed rung too (2026-11-11)
-    check_tool.REUSE[0] = (partial[0] if partial else green_before_approve(ladder, since, head, a.pinned) if approved
+    same, by_tree = remembered(a, repo, since, head, ladder) if not partial else (None, None)
+    if same is not None:  # the same head, base, pinned copy and approvals: the old verdict, no second ladder
+        journal.append("check", repo=str(repo), since=since, head=head, ok=bool(same.get("ok")), failed=same.get("failed", ""), remembered=True)
+        return {**same, "remembered": True}
+    check_tool.REUSE[0] = (partial[0] if partial else by_tree if by_tree is not None else green_before_approve(ladder, since, head, a.pinned) if approved
                            else (fix_reuse(repo, ladder, since, head, a.pinned) or None) if check_tool.load(a.pinned).reuse_fix_verdicts else None)
     check_tool.HEAD_GREEN_ONLY[0] = bool(partial)
     check_tool.SKIP_RUNGS[0] = ("build", "ui") if getattr(a, "train", False) else ()  # a merge train runs them once for many steps
@@ -587,7 +642,7 @@ def do_check(a, repo: str, branch: str, head: str, ladder: str, partial: tuple |
         check_tool.SKIP_RUNGS[0] = ()
         check_tool.OWE_WHOLE[0] = False
         check_tool.SCANS_OWED[0] = False
-    Path(ladder).write_text(json.dumps({**r, "head": head, "since": since, "pinned": str(a.pinned)}, indent=1))
+    Path(ladder).write_text(json.dumps({**r, "head": head, "since": since, "pinned": str(a.pinned), "key": _check_key(a)}, indent=1))
     journal.append("check", repo=str(repo), since=since, head=head, ok=bool(r.get("ok")), failed=r.get("failed", ""), maintainer=maintainer, approve_weakened=approve, approve_red=red_ok,
                    **({"kept": partial[2], "reran": list(partial[1])} if partial else {}))
     return r
@@ -794,7 +849,7 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
     `by_file=False` (local.check.no-same-file-wait: the train is on, and its candidate merge and rungs judge two steps that share a
     file together): any free slot is taken, whatever files the running ladders hold."""
     t0, said, clashed, state = time.time(), False, False, Path(journal.STATE)
-    SLOT_WAITING.append(name)  # the queue starts no other chain while one waits here (a waiting chain pins a chain worker)
+    SLOT_WAITING[name] = {"since": t0, "busy": True}  # the queue starts no other chain while one waits here for a busy slot (it pins a chain worker)
     try:
         while True:
             with journal.Lock("ladder-pick"):  # pick and claim as one step: two chains never both see the other's slot empty
@@ -817,6 +872,9 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
                         free = (slot, lk)
                     else:
                         lk.__exit__()
+                # 2026-12-03: a chain held by a file clash while a slot was free held every other ready chain for 2 h; only a
+                # wait for a busy slot is one another chain would share
+                SLOT_WAITING[name]["busy"] = free is None
                 if free and clash:
                     free[1].__exit__()
                     free = None
@@ -834,7 +892,7 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
                 said = True
             sleep(1)
     finally:
-        SLOT_WAITING.remove(name)
+        SLOT_WAITING.pop(name, None)
     if said:
         journal.append("lock", state="acquired", name="ladder", what=f"the check of {name}", pid=os.getpid(), seconds=int(time.time() - t0))
     prev, check_tool.SLOT[0] = check_tool.SLOT[0], journal.ladder_slots(max(n, SLOTS[0] or n)).index(free[0])  # the slot's own runner first
@@ -848,7 +906,7 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
         free[1].__exit__()
 
 
-SLOT_WAITING: list = []  # the chains waiting for a ladder slot now (2026-11-27: 9 chain workers on 4 slots, up to 5 pinned waiting)
+SLOT_WAITING: dict = {}  # name -> {since, busy}: the chains waiting for a ladder slot now, busy = no slot was free at their last look (2026-11-27: 9 chain workers on 4 slots, up to 5 pinned waiting)
 
 
 _EARLY = __import__("concurrent.futures").futures.ThreadPoolExecutor(max_workers=2)  # early reviews (speed 2)
@@ -946,7 +1004,8 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
         held = kept_rows(ladder, carry[0], carry[2], a.pinned) if kept else {}  # the old ladder's rows: without them the whole ladder runs
         carry = None
         # nothing to run again: no file-overlap hold to wait behind (2026-11-25, seg-inspector waited on seg-hang's shared test file)
-        slot = contextlib.nullcontext() if kept and held and not rerun else ladder_slot(a.name, files, check_tool.load(a.pinned).parallel,
+        # a verdict remembered for this head runs nothing either (local.perf.verdict-remembered)
+        slot = contextlib.nullcontext() if (kept and held and not rerun) or (not (kept and held) and _remembered_head(a, repo, branch, head, ladder)) else ladder_slot(a.name, files, check_tool.load(a.pinned).parallel,
                                                                                          by_file=not train_enabled(a.pinned))
         with slot:  # speed 3: [check].parallel ladders, disjoint batches only
             if getattr(a, "repin", None):  # another lane's landing may have removed the copy this one started from; the lock keeps it from here on

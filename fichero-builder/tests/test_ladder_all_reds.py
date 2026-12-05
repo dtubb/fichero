@@ -366,7 +366,7 @@ def test_a_step_whose_new_tests_are_swift_only_defers_its_red_on_base_to_the_tra
     monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: {"ok": True, "stdout_tail": "", "name": "pytest"})
     monkeypatch.setattr(check_tool, "_git", lambda *a, **k: {"ok": True, "stdout_tail": "abc\n", "stderr_tail": ""})
     added = ["fichero/Tests/Unit/AFeatureTests.swift", "fichero/Sources/A.swift"]
-    monkeypatch.setattr(check_tool, "_lines", lambda root, *a: added if "--diff-filter=A" in a else [])
+    monkeypatch.setattr(check_tool, "_lines", lambda root, *a: added if "--diff-filter=AM" in a else [])
     monkeypatch.setattr(check_tool, "already_built_files", lambda *a, **k: set())
     monkeypatch.setattr(check_tool, "data_only", lambda *a, **k: False)
     monkeypatch.setattr(check_tool, "_mkdtemp", lambda *a, **k: str(tmp_path / "base"))
@@ -413,3 +413,40 @@ def test_a_rung_red_on_a_check_tree_that_is_not_a_git_repository_rebuilds_the_tr
     out = check_tool._run_ladder("/r", "s", "h", "/p", ())
     assert not out["ok"] and seen == ["t0", "t2"], "rebuilt once per ladder: the second red stands"
     assert len([k for a, k in rows if a == ("recover",)]) == 1
+
+
+def test_a_step_that_changes_only_swift_tests_defers_its_red_on_base_to_the_train(tmp_path, monkeypatch):
+    """red-on-base-swift-tests-to-train (#7186, 2026-12-01, designer-ready-7186): a step whose test files are existing Swift tests it
+    changes, beside Swift source, is not refused "no test file changed": the train's Swift tests judge. A changed Python test beside
+    them still owes its red."""
+    import subprocess
+    from fichero_builder.check_tool import Config
+    for k, v in {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@e",
+                 "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@e"}.items():
+        monkeypatch.setenv(k, v)
+
+    def g(*a):
+        return subprocess.run(["git", "-C", str(tmp_path), *a], capture_output=True, text=True, check=True).stdout.strip()
+    t, src, py = tmp_path / "fichero/Tests/Unit/ReadySectionsTests.swift", tmp_path / "fichero/fichero/Ready.swift", tmp_path / "x/test_a.py"
+    for f in (t, src, py):
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("0\n")
+    g("init", "-q"), g("add", "-A"), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    t.write_text("1\n"), src.write_text("1\n")
+    g("commit", "-qam", "feat: ready")
+    head = g("rev-parse", "HEAD")
+    on = Config(swift_test_dir="fichero/Tests/Unit", auto=("red-on-base-swift-tests-to-train",))
+    assert check_tool.swift_only_new_tests(tmp_path, base, head, on) == ["fichero/Tests/Unit/ReadySectionsTests.swift"]
+    py.write_text("1\n")
+    g("commit", "-qam", "test: a")
+    assert check_tool.swift_only_new_tests(tmp_path, base, g("rev-parse", "HEAD"), on) == [], "a changed Python test owes its red"
+
+
+def test_a_reused_red_row_counts_red_and_stops_the_ladder_without_running(monkeypatch):
+    """local.perf.rungs-keyed-by-tree: a message-only amend reuses the red rows of the same tree too."""
+    ran = []
+    check_tool.REUSE[0] = {"diff-bound": {"name": "diff-bound", "ok": False, "stderr_tail": "over the bound", "reused": "h1"}}
+    out = check_tool.ladder(_rungs(ran, set()))
+    assert not out["ok"] and out["failed"] == "diff-bound" and ran == ["ready"]
+    assert out["rungs"][1]["cached"] is True

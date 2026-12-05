@@ -17,12 +17,15 @@ extension DocumentStore {
         // posts docType .folder, matching the old hand-rolled DocumentCreateRequest.
         let folder = try await documentService.createCollection(name: name, parentId: parentId)
 
-        // Reload collections to show the newly created folder
-        // This handles both root-level folders and nested folders
-        await loadCollections()
-        publish(.collectionsUpdated(collections))
-
+        insertCreatedFolder(folder)
         return folder
+    }
+
+    /// The one row a new folder adds, spliced under its parent in place (#4824): the root list, or the parent's
+    /// loaded children. No reload of any level.
+    func insertCreatedFolder(_ folder: Document) {
+        spliceDocument(folder)
+        publish(.collectionsUpdated(collections))
     }
 
     /// Load all workspace documents (is_workspace == true) for the Workspaces
@@ -102,6 +105,18 @@ extension DocumentStore {
         publish(.documentsUpdated(collections))
 
         return updated
+    }
+
+    /// Show a move the engine already made (the audited `document.move` action) without a reload:
+    /// the cached row takes its new parent in every cache. False = the row is in no cache, so the
+    /// caller refreshes once.
+    @discardableResult
+    func applyMoveLocally(_ documentId: String, toParent parentId: String?) -> Bool {
+        guard var moved = resolveDocument(documentId) else { return false }
+        moved.parentId = parentId
+        updateLocal(moved)
+        publish(.documentsUpdated(collections))
+        return true
     }
 
     /// Persist a new sort order for a set of sibling documents.

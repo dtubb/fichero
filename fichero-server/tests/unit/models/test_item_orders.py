@@ -91,7 +91,7 @@ def test_rename_and_place_through_their_routes(db):
     assert (renamed.set_id, renamed.label) == (made, "Letters")
     order = _order(db, folder)["order_id"]
     placed = asyncio.run(place_in_item_order(
-        order, ItemOrderPlaceBody(item_id=page.id, at_end=True), db=db, ctx=_person()))
+        order, ItemOrderPlaceBody(item_id=page.id, at_end=True), http=None, db=db, ctx=_person(), library_path=""))
     assert db.get(ReadingOrderEntry, placed.entry_id).item_id == page.id
 
 

@@ -130,18 +130,23 @@ def merge_refusal(worktree, pinned, head: str = "HEAD") -> str:
 
 
 def predict_red(root, worktree, head: str, pinned) -> str:
-    """The cheap rungs of the ladder over `head` from the run's pinned copy (queue.precheck: guards, contract-current, since-guards) and ruff
-    on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
+    """The cheap rungs of the ladder over `head` from the run's pinned copy (pinned-checks and diff-bound first, then queue.precheck: guards,
+    contract-current, since-guards) and ruff on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
     the ladder still runs every rung. The precheck also runs `ready` and the since-guards (SwiftLint --since); with those green, the
     changed test files run as the unit rung runs them."""
     from fichero_builder import check_tool, queue
     if merge := merge_refusal(worktree, pinned, head):
         return merge
+    cfg = check_tool.load(pinned)
+    want, base, names = queue.changed_files(worktree, head, cfg)
+    if want and base:  # local.perf.cheap-rungs-at-done (#6874): pinned-checks and diff-bound, told in the worker's own turn
+        if bad := check_tool.pinned_checks(worktree, base, want, cfg, pinned, rows=False)[0]:
+            return ("pinned-checks:\n" + "\n".join(bad))[-3000:]
+        if not (d := check_tool.diff_bound(worktree, base, want, cfg)).get("ok"):
+            return (d.get("stderr_tail") or "diff-bound: red").strip()[-3000:]
     rc, said = queue.precheck(root, worktree, head, str(pinned))
     if rc == 2:
         return ""  # a setup problem (no merge base), not the worker's code: the ladder judges
-    cfg = check_tool.load(pinned)
-    _, _, names = queue.changed_files(worktree, head, cfg)
     tests = [n for n in names if n.endswith(".py") and any(fnmatch.fnmatch(Path(n).name, g) for g in cfg.test_globs)]
     names = [n for n in names if n.endswith(".py")]
     lint = subprocess.run(["ruff", "check", "--", *names], cwd=worktree, capture_output=True, text=True) if names else None
@@ -159,6 +164,34 @@ def real_procs(home, worktree, root=None, pinned=None) -> Procs:
         return session.parse_session(f) if f else None
     return Procs(start=_start, alive=_alive, stop=_stop, read=read, head=lambda: _head(worktree), tell=_tell, redeliver=_redeliver, index_ready=codemap.answers,
                  **({"predict": lambda head: predict_red(root, worktree, head, pinned)} if root and pinned else {}))
+
+
+def remote_procs(ssh, cfg, host: str, worktree, name: str, pinned=None) -> Procs:
+    """local.run.workers-on-a-runner (#7196): the same Procs over ssh for a lane whose session runs on `host`; the head is fetched back
+    into the lane's tree on the Pro so the check, review and train paths see the worker's commits."""
+    from fichero_builder import remote_lane as rl
+
+    seen, gate = {}, []  # the session file's last parse, and the runner's gate dir (asked once)
+
+    def start(root, wt, brief, nm, model, tmux_session, effort=None) -> str:
+        git = lambda *a: subprocess.run(["git", "-C", str(wt), *a], capture_output=True, text=True).stdout.strip()  # noqa: E731
+        return rl.start(ssh, cfg, host, wt, pinned or root, Path(brief).read_text(), nm, model, tmux_session,
+                        git("rev-parse", "--abbrev-ref", "HEAD"), git("remote", "get-url", "origin"))
+
+    def rdir() -> str:
+        if not gate:
+            gate.append(rl._gate(ssh, cfg, host))
+        return rl.runner_tree(name, gate[0])
+
+    def head() -> str:
+        rl.fetch_back(str(worktree), f"{rl.target(cfg, host)}:{rdir()}")
+        return _head(worktree)
+
+    def tell(pane, words):
+        rl.tell(ssh, cfg, host, pane, words)
+
+    return Procs(start=start, alive=lambda pane: rl.alive(ssh, cfg, host, pane), stop=lambda pane: rl.stop(ssh, cfg, host, pane),
+                 read=lambda: rl.read(ssh, cfg, host, rdir(), seen), head=head, tell=tell, redeliver=tell)
 
 
 WAITING = re.compile(r"^WAITING:[ \t]*(\S.*)$", re.M)  # #6855: a worker's end line when it needs an answer, not more work

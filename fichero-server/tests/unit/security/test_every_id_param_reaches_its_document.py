@@ -172,7 +172,7 @@ NOT_DOC, VIA, OPEN, PUBLIC = "NOT_DOC", "VIA", "OPEN", "PUBLIC"
 #: fails too (take it off). Every route that checks needs a denial test through the real stack: see `DENIAL_TEST_FILES`.
 BODY_IDS_CLEARED: dict[str, tuple] = {
     "/api/actions/audit/undo": (VIA, "undo re-runs the recorded inverse through the action layer, which checks every id; an AuthorizationError is refused in words", "registry.invoke"),
-    "/api/agents/write": (NOT_DOC, "no library and no database: adds an in-memory PolicyEngine record nothing else reads (reviewed 2026-11-01)"),
+    "/api/agents/write": (NOT_DOC, "no library: adds a PolicyEngine record to the app database's agent_write_audit, which nothing else reads (reviewed 2026-12-02)"),
     "/api/auth/challenge": (NOT_DOC, "`client_id` is a device, not a document"),
     "/api/auth/local-clients/register": (NOT_DOC, "`request_id` is a pairing request, not a document"),
     "/api/auth/sign-in": (NOT_DOC, "`client_id` is a device, not a document"),
@@ -186,6 +186,7 @@ BODY_IDS_CLEARED: dict[str, tuple] = {
     "/api/ingest/files": (VIA, "`_require_ingest_owner`: the ingest owner only", "_require_ingest_owner"),
     "/api/local-inference/profiles/validate": (NOT_DOC, "a model profile, not a document"),
     "/api/notes/{note_id}/links": (NOT_DOC, "links two note records and returns the ids; no document text comes back"),
+    "/api/training/offers/take": (NOT_DOC, "`step_id` is a recipe step and `model` a trained model: the take rewrites the recipe's card, no document is named"),
     "/api/pair/code": (VIA, "`_owner_for_pairing`: the owner only", "_owner_for_pairing"),
     "/api/search/saved/reorder": (NOT_DOC, "saved-search order: configuration"),
     "/api/chat/conversations/reorder": (NOT_DOC, "conversation order: configuration"),

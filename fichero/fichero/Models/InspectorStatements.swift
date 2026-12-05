@@ -11,7 +11,8 @@ enum InspectorStatements {
         let id: String
         let text: String
         let curationState: String
-        let confidence: Double
+        /// nil when the engine recorded no figure; the row then names none.
+        let confidence: Double?
         /// "anchor" (the claim's own anchor names the segment) or "support" (a supporting source does).
         let via: String
         var excerpt: String?
@@ -64,9 +65,9 @@ enum InspectorStatements {
 
     static func rows(_ answer: Answer) -> [Row] {
         let claims = answer.claims.map { claim in
-            var parts = [claim.curationState.replacingOccurrences(of: "_", with: " "),
-                         "confidence \(Int((claim.confidence * 100).rounded()))%",
-                         claim.via == "anchor" ? "anchored here" : "a supporting source is here"]
+            var parts = [claim.curationState.replacingOccurrences(of: "_", with: " ")]
+            if let confidence = claim.confidence { parts.append("confidence \(Int((confidence * 100).rounded()))%") }
+            parts.append(claim.via == "anchor" ? "anchored here" : "a supporting source is here")
             if let excerpt = claim.excerpt, !excerpt.isEmpty { parts.append("“\(excerpt)”") }
             return Row(targetId: claim.id, isClaim: true, title: claim.text, detail: parts.joined(separator: " · "))
         }

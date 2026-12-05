@@ -437,7 +437,7 @@ def _resolve_thumbnail_cache_candidate(
     size = size or settings.thumb_size
     alias_path = _thumb_path(doc.id, package_path)
     source = (
-        resolve_edited_source(doc, db)
+        resolve_edited_source(doc, db, wait=False)
         if db is not None
         else resolve_source(doc, library_root=package_path)
     )
@@ -673,10 +673,63 @@ def edit_chain_operations(
     return operations, int(chain.updated_at.timestamp() * 1_000_000_000)
 
 
+#: The most the edited-picture cache of one library may hold; past it the least recently used pictures are removed.
+EDITED_CACHE_CAP_BYTES = 2 * 1024**3
+_EDITED_JPEG_QUALITY = 90
+
+
+def _edited_folder(library_root: Path, doc_id: str) -> Path:
+    return library_root / "storage" / "edited" / doc_id[:2]
+
+
+def drop_edited_pictures(library_root: Path, doc_id: str, *, page: int | None = None) -> None:
+    """Remove a page's cached edited pictures (every version, whatever the file type), or only one page's of them."""
+    mark = f"__p{page}__" if page is not None else "__p"
+    for older in _edited_folder(library_root, doc_id).glob(f"{doc_id}{mark}*"):
+        older.unlink(missing_ok=True)
+
+
+def edited_picture_replaced(db: "Database", doc_id: str) -> None:
+    """A page's edit chain was saved: the pictures of the earlier versions go now, and the new one is made by a
+    background job once the save has committed (`importers.derivatives.EDITED_KIND`)."""
+    drop_edited_pictures(db.path.parent, doc_id)
+    from fichero_server.importers.derivatives import enqueue_edited_picture
+
+    db.add_after_commit_hook(lambda: enqueue_edited_picture(db, doc_id))
+
+
+def _enforce_edited_cache_cap(library_root: Path, keep: Path) -> None:
+    """Remove the least recently used cached pictures until the folder is within `EDITED_CACHE_CAP_BYTES`; `keep` stays."""
+    files = [f for f in (library_root / "storage" / "edited").glob("*/*") if f.is_file() and not f.name.startswith(".")]
+    sizes = {f: f.stat().st_size for f in files}
+    total = sum(sizes.values())
+    for oldest in sorted(files, key=lambda f: f.stat().st_mtime_ns):
+        if total <= EDITED_CACHE_CAP_BYTES:
+            return
+        if oldest != keep:
+            oldest.unlink(missing_ok=True)
+            total -= sizes[oldest]
+
+
+def _jpeg_ready(image: Any) -> Any:
+    """`image` in a mode JPEG can hold: transparency is flattened onto white."""
+    if image.mode in ("RGBA", "LA", "PA") or (image.mode == "P" and "transparency" in image.info):
+        rgba = image.convert("RGBA")
+        flat = Image.new("RGB", rgba.size, "white")
+        flat.paste(rgba, mask=rgba.getchannel("A"))
+        return flat
+    return image if image.mode in ("RGB", "L") else image.convert("RGB")
+
+
 def resolve_edited_source(
-    doc: "Document", db: "Database", *, page: int = 1
+    doc: "Document", db: "Database", *, page: int = 1, wait: bool = True
 ) -> Path | None:
-    """Return the cached replay of a document's saved edit chain, if any."""
+    """Return the cached replay of a document's saved edit chain, if any.
+
+    The picture is one full-size JPEG (quality 90) per page, the newest edit's. With `wait` it is made here when missing
+    (an export or a workflow step needs the edited page itself). Without `wait` (a thumbnail or display request) a missing
+    picture is queued for the background job and the original is returned until it exists.
+    """
     from fichero_server.media.image_ops import apply_operation
     from fichero_server.models import ImageEditChain
 
@@ -692,9 +745,16 @@ def resolve_edited_source(
     if not operations:
         return source
     version = int(chain.updated_at.timestamp() * 1_000_000)
-    cache = db.path.parent / "storage" / "edited" / doc.id[:2] / f"{doc.id}__p{page}__{version}.png"
+    cache = _edited_folder(db.path.parent, doc.id) / f"{doc.id}__p{page}__{version}.jpg"
     if cache.exists():
+        os.utime(cache)  # used: the cap removes the least recently used first
         return cache
+    if not wait:
+        if source.suffix.lower() != ".pdf":
+            from fichero_server.importers.derivatives import enqueue_edited_picture
+
+            enqueue_edited_picture(db, doc.id)
+        return source
     _load_pil()
     if Image is None:
         raise RuntimeError("Pillow is required to render saved image edits")
@@ -702,8 +762,11 @@ def resolve_edited_source(
         image = ImageOps.exif_transpose(opened).copy()
     for op in operations:
         image = apply_operation(image, op)
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    save_image_atomically(image, cache, "PNG")
+    save_image_atomically(_jpeg_ready(image), cache, "JPEG", quality=_EDITED_JPEG_QUALITY)
+    for older in cache.parent.glob(f"{doc.id}__p{page}__*"):  # one file per page: the earlier edits' copies go (#6834)
+        if older != cache and not older.name.startswith("."):
+            older.unlink(missing_ok=True)
+    _enforce_edited_cache_cap(db.path.parent, keep=cache)
     return cache
 
 
@@ -910,7 +973,7 @@ def ensure_display(
             pass
 
     source = (
-        resolve_edited_source(doc, db)
+        resolve_edited_source(doc, db, wait=False)
         if db is not None
         else resolve_source(doc, library_root=package_path)
     )
@@ -936,7 +999,10 @@ def ensure_display(
         )
     else:
         made = _generate_image(source, path, settings.display_size)
-    if made is not None and key is not None:
+    # A picture cut from the original while the edit's own is still being made is not the edit's: it carries no key until
+    # the background job remakes it (`made_display` readers trust a key).
+    awaiting_edit = bool(operations) and not pdf_render and source == resolve_source(doc, library_root=package_path)
+    if made is not None and key is not None and not awaiting_edit:
         keyfile.write_text(key)
     elif keyfile.exists():
         keyfile.unlink(missing_ok=True)
@@ -1608,7 +1674,7 @@ def get_display(
     """
     path = _display_path(doc.id, package_path)
     source = (
-        resolve_edited_source(doc, db)
+        resolve_edited_source(doc, db, wait=False)
         if db is not None
         else resolve_source(doc, library_root=package_path)
     )

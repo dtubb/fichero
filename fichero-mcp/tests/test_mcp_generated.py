@@ -61,12 +61,13 @@ def _names(server: FastMCP) -> set[str]:
 def test_every_operation_outside_the_exclusions_has_exactly_one_tool():
     """WHY (openapi.mcp.one-tool-per-operation): adding a route must add its tool, and no route
     may get two. The only routes without a tool are the shared exclusion list (the CLI's) and the
-    event streams a tool call cannot hold open."""
+    event streams a tool call cannot hold open, and the device-token routes (#5973)."""
     tooled = [(tool.method, tool.path) for tool in generated.TOOLS]
     assert len(tooled) == len(set(tooled)), "a route has two generated tools"
     excluded = {
         (m, p) for m, p in _contract_operations()
         if p in operations_module.INTENTIONALLY_UNWIRED_PATHS or (m == "GET" and re.search(r"/stream(/|$)", p))
+        or (m, p) in generator.DEVICE_TOKEN_ROUTES
     }
     assert set(tooled) == _contract_operations() - excluded
     assert ("GET", "/api/health") in excluded and ("GET", "/api/changes/stream") in excluded
@@ -343,3 +344,17 @@ def test_only_one_server_module():
     package = Path(fichero_mcp.__file__).parent
     modules = {p.stem for p in package.glob("*.py")}
     assert modules == {"__init__", "server", "openapi_runtime", "openapi_tools_generated", "ui_control"}, modules
+
+
+# -- #5973: no MCP tool returns a device token ---------------------------------
+def _returns_device_token(path: str, method: str) -> bool:
+    ok = CONTRACT["paths"][path][method.lower()]["responses"].get("200", {})
+    ref = ok.get("content", {}).get("application/json", {}).get("schema", {}).get("$ref", "")
+    schema = CONTRACT["components"]["schemas"].get(ref.rsplit("/", 1)[-1], {})
+    return "device_token" in schema.get("properties", {})
+
+
+def test_no_generated_mcp_tool_returns_a_device_token():
+    assert any(_returns_device_token(p, m) for m, p in _contract_operations())  # the contract still has them
+    leaking = [t.name for t in generated.TOOLS if _returns_device_token(t.path, t.method)]
+    assert leaking == []
