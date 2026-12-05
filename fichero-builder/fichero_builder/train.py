@@ -940,14 +940,16 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         row = (r.get("results") or [{}])[0]
         out = (r.get("stdout_tail") or row.get("errors") or row.get("stdout_tail") or "")[-3000:]
         if name == "swift-tests" and not r.get("ok") and not r.get("not_run"):
-            ok, said, said_facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: swift_on(base, suites), selection=sel, time_left=left())
+            ok, said, said_facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: run_on_base(base, "swift-tests", lambda t: check_tool.swift_tests(t, cfg, suites, left())), selection=sel, time_left=left())
             facts.last = {**getattr(facts, "last", {}), **{k: r[k] for k in ("selected", "ran", "cut_at_s", "never_ran") if k in r}, **said_facts}
             return ok, said
         if name == "ui-smoke" and not r.get("ok") and not r.get("not_run") and (failing := r.get("failing")):
-            # #7205: a UI case red on the land branch too is the land branch's: the smoke set runs once on the base, and a red whose every
-            # failing case fails there holds the train (no step is sent back)
-            b = ui_on(base, tuple(only))
-            if not b.get("ok") and not b.get("not_run") and set(failing) <= set(b.get("failing") or ()):
+            # #7205: a UI case red on the land branch too is the land branch's: the smoke set runs on the base once per base sha and
+            # selection (against_base keeps it, like swift-tests), and a red whose every failing case fails there holds the train
+            def ui_base() -> dict:
+                return run_on_base(base, "ui-smoke", lambda t: check_tool.ui_smoke(t, cfg, left(), tuple(only)))
+            held_red, said = against_base(list(failing), out, base, ui_base, tuple(only), label="ui-smoke")
+            if held_red:
                 facts.last = {**getattr(facts, "last", {}), "base_red": True}
                 return None, (f"ui-smoke: red on the base {base[:9]} too, every failing case fails there: the land branch is red, "
                               f"no step is sent back\n{out[-2600:]}")
@@ -1037,31 +1039,17 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         return any(f.startswith(tuple(dirs)) or f.startswith(tuple(prefixes)) or f in tests for f in files)
     rung.touches = touches
 
-    def ui_on(sha: str, only=()) -> dict:
+    def run_on_base(sha: str, label: str, run: Callable) -> dict:
+        """`run(tree)` over a scratch tree of `sha` (the train's base), under the jail and the rung's key; the tree is dropped after."""
         j = jail.load(pinned)
         if j is not None:
             j.require()
         check_tool._jail_enter(j)
-        check_tool._KEY[0] = f"train {tid} ui-smoke base"
+        check_tool._KEY[0] = f"train {tid} {label} base"
         tree = None
         try:
             tree = check_tool._scratch_tree(repo, sha, pinned, cfg, overlay=True)
-            return check_tool.ui_smoke(tree, cfg, left(), only)
-        finally:
-            check_tool._jail_exit()
-            if tree:
-                check_tool.drop_tree(repo, tree)
-
-    def swift_on(sha: str, sel=()) -> dict:
-        j = jail.load(pinned)
-        if j is not None:
-            j.require()
-        check_tool._jail_enter(j)
-        check_tool._KEY[0] = f"train {tid} swift-tests base"
-        tree = None
-        try:
-            tree = check_tool._scratch_tree(repo, sha, pinned, cfg, overlay=True)
-            return check_tool.swift_tests(tree, cfg, sel, left())
+            return run(tree)
         finally:
             check_tool._jail_exit()
             if tree:

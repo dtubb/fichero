@@ -153,3 +153,11 @@ def test_a_search_run_of_ui_smoke_covers_only_the_suites_of_the_failing_cases(st
     _fake(monkeypatch, [(True, GREEN)], runs)
     check_tool.ui_smoke(state, CFG, 900, ["FicheroUITests.SidebarRenameUITests/testX"])
     assert [a for a in runs[0][1] if a.startswith("-only-testing:")] == ["-only-testing:FicheroUITests/SidebarRenameUITests"]
+
+
+def test_the_ui_smoke_base_run_is_kept_per_base_sha_so_a_second_red_probe_does_not_run_it_again(tmp_path, monkeypatch):
+    calls = []
+    rung, base = _train_rung(tmp_path, monkeypatch, calls, ["UI.A/testB"])
+    assert rung("ui-smoke", base)[0] is None and len(calls) == 2  # the candidate, then the base
+    assert rung("ui-smoke", base)[0] is None and len(calls) == 3, "the second probe runs the candidate only: the base's cases are kept"
+    assert list((tmp_path / "s").glob("ui-smoke-base-*.json")), "kept beside the swift-tests record"
