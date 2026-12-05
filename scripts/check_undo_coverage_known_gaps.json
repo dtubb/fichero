@@ -136,6 +136,7 @@
   "POST /api/artifacts/bulk": "bulk import path - undoable=False by design like entity.bulk_upsert; delete handles regret",
   "POST /api/artifacts/document/{doc_id}/text-regions": "read-only span->rect resolver (#4604 heat map) - nothing to undo",
   "POST /api/artifacts/{artifact_id}/align-transcript": "pre-existing drift found 2026-09-20 when the contract was regenerated; not introduced by that change; no undo registration in current tree",
+  "POST /api/auth/rekey": "a key swap proved by both keys; reversed by another re-key, never by undo (#7214)",
   "POST /api/auth/invites": "no undo registration in current tree",
   "POST /api/auth/invites/redeem": "no undo registration in current tree",
   "POST /api/auth/invites/{invite_id}/revoke": "no undo registration in current tree",
@@ -543,7 +544,6 @@
   "POST /api/organize/orders": "ENGINE INVERSE EXISTS where the action is undoable (set.delete excepted); the app's UndoManager wiring is canvas-organize Stage 2 (#4192, `canvas-organize.undo-and-touch`).",
   "POST /api/organize/orders/{order_id}/place": "ENGINE INVERSE EXISTS where the action is undoable (set.delete excepted); the app's UndoManager wiring is canvas-organize Stage 2 (#4192, `canvas-organize.undo-and-touch`).",
   "POST /api/organize/sets": "ENGINE INVERSE EXISTS where the action is undoable (set.delete excepted); the app's UndoManager wiring is canvas-organize Stage 2 (#4192, `canvas-organize.undo-and-touch`).",
-  "POST /api/reading-at-scale/dry-run": "not undoable by design: a dry run builds the package in a scratch folder and discards it; it queues, sends and writes nothing in the library (#5398)",
   "POST /api/segments/ground-truth": "#4947 - engine undo exists via /api/actions/audit/{id}/undo (segment.ground_truth inverts to the previous marks); the app's Mark as Ground Truth on a region, and its undo wiring, are not built yet",
   "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "#4947 - engine undo exists via /api/actions/audit/{id}/undo (reading.ground_truth inverts to the previous mark); the app's Mark as Ground Truth on a line, and its undo wiring, are not built yet"
 }

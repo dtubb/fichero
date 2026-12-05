@@ -986,7 +986,7 @@ def _sign_in_message(engine_id: str, client_id: str, nonce: str, expires_at: int
 
 
 def _key_algorithm(pem: str) -> str | None:
-    """The algorithm of an accepted public key, or None for any other key (RSA, Ed25519, not a key at all)."""
+    """The algorithm of an accepted public key, or None for any other key (another type, not a key at all)."""
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec, mldsa
 
