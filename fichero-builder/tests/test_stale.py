@@ -119,3 +119,12 @@ def test_an_outside_change_made_during_the_tick_survives_a_stale_action(state, m
     monkeypatch.setattr(stale, "act", act_after_an_outside_change)
     queue.tick(tq.Fake().procs, {}, workers_n=1, push=False, out=lambda s: None)
     assert steps()["1.1"]["state"] == "closed-out" and steps()["1.2"].get("outside") == "kept"
+
+
+def test_the_stale_said_done_row_says_the_drain_is_why_no_check_starts(state, monkeypatch):
+    lane(state)
+    _step(state="done", entered_at=T0)
+    monkeypatch.setattr(queue, "DRAIN", [True])
+    assert stale.act(queue.load()[0], q=queue, chains={}, hours=stale.HOURS, now=T0 + 2 * 3600) == "run-check"
+    (r,) = _rows()
+    assert "drains" in r["result"] and "next tick checks" not in r["result"]

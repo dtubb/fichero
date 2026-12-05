@@ -654,10 +654,14 @@ GUILAUNCH
 # the test runner is (its failure reads "Launchd job spawn failed"), asks AppKit for the screens; one line `gui-launch <rc> <answer>`.
 # Its plist and proof sit in a fresh `mktemp -d` dir (mode 700), never at a guessable shared /tmp path another account could forge.
 GUI_LAUNCH = r"""l=fichero.guiprobe.$$; t=$(mktemp -d /tmp/fichero.guiprobe.XXXXXX) || exit 0; p=$t/p; d=gui/$(id -u)
-printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>%s</string><key>ProgramArguments</key><array><string>/usr/bin/osascript</string><string>-l</string><string>JavaScript</string><string>-e</string><string>ObjC.import("AppKit"); $.NSApplication.sharedApplication; $.NSScreen.screens.count</string></array><key>RunAtLoad</key><true/><key>StandardOutPath</key><string>%s.out</string><key>StandardErrorPath</key><string>%s.err</string></dict></plist>' $l $p $p > $p.plist
+src=$(cd TREEDIR/build-tree && f=$(find . -name '*.swift' -print -quit) && [ -n "$f" ] && echo "$PWD/${f#./}")
+# the file name is data: an extra ProgramArguments entry read as argv[0], never spliced into the plist or the script (a name may hold " & <)
+js='ObjC.import("AppKit"); function run(argv) { $.NSApplication.sharedApplication; var f = argv[0] || ""; var s = f ? $.NSString.stringWithContentsOfFileEncodingError(f, 4, null) : null; return $.NSScreen.screens.count + (f ? (s.isNil() ? " tree denied" : " tree ok") : " tree none"); }'
+plutil -create xml1 $p.plist && plutil -insert Label -string $l $p.plist && plutil -insert RunAtLoad -bool true $p.plist && plutil -insert StandardOutPath -string $p.out $p.plist && plutil -insert StandardErrorPath -string $p.err $p.plist && plutil -insert ProgramArguments -array $p.plist
+for a in /usr/bin/osascript -l JavaScript -e "$js" "$src"; do plutil -insert ProgramArguments -string "$a" -append $p.plist; done
 launchctl bootstrap $d $p.plist 2>$p.err; rc=$?; i=0
 while [ $rc = 0 ] && [ ! -s $p.out ] && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done
-launchctl bootout $d/$l >/dev/null 2>&1; echo gui-launch $rc $(cat $p.out $p.err 2>/dev/null | tr '\n' ' '); rm -rf "$t"
+launchctl bootout $d/$l >/dev/null 2>&1; echo gui-launch $rc $(cat $p.out $p.err 2>/dev/null | tr '\n' ' ') "$src"; rm -rf "$t"
 """
 GUI_PROOF_S = 600  # a GUI launch proof stands this long per runner; an older one is launched again before a GUI rung is placed
 GUI_UNKNOWN_ALERT_S = 1800  # a runner whose GUI probe could not run this long: one alert
@@ -676,6 +680,8 @@ def _gui_proof(lines: list, user: str, console: str) -> tuple:
         return False, f"the GUI host did not launch {where}: rc {rc}: {said[:200] or 'no message'}"
     if not said.split()[:1] or not said.split()[0].isdigit() or int(said.split()[0]) < 1:
         return False, f"the GUI host launched {where} but gave no answer of a screen: {said[:200] or 'no answer in 10 s'}"
+    if said.split()[1:3] == ["tree", "denied"]:  # the host answered but the OS would not let it read a tracked source under the gate tree (best effort: read as osascript, not as the test host)
+        return False, f"the GUI host {where} cannot read its build tree: {said.partition('tree denied')[2].strip()[:200]}: Operation not permitted"
     return True, f"launched a GUI host {where}: {said.split()[0]} screen(s)"
 
 
@@ -689,7 +695,7 @@ def probe_runner(remote: str, last: dict | None = None) -> dict:
     host, _, base = remote.partition(":")
     now = time.time()
     cached = bool(last) and last.get("gui") is not None and now - (last.get("gui_at") or 0) < GUI_PROOF_S
-    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH), 30, probe=True)
+    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH.replace("TREEDIR", base or ".")), 30, probe=True)
     text = r.stdout.decode(errors="replace")
     vals = text.split()
     try:
@@ -3115,6 +3121,22 @@ def runner_fault(row: dict) -> str:
     return ""
 
 
+ISSUE_LINE = re.compile(r"recorded an issue|: error: ")
+NO_READ = re.compile(r"Operation not permitted|Code=257")
+NO_READ_MIN = 5  # fewer permission-denied issues than this stay red, whatever their share
+
+
+def unreadable_tree(log: str, runner: str) -> str:
+    """local.check.swift-tree-unreadable-is-not-run: "runner: path" of one sample when at least half of the issues a Swift run recorded
+    (and at least NO_READ_MIN) are "Operation not permitted" / Code=257 on a path under the runner's gate dir (the OS would not let the
+    test host read its own tree: test-20261204-032224-imac.log, 11 of 11); "" otherwise. Read from the whole log, not its tail."""
+    gate = runner.partition(":")[2].removeprefix("~/").strip("/")
+    issues = [ln for ln in log.splitlines() if ISSUE_LINE.search(ln)]
+    paths = [m.group(0) for ln in issues if NO_READ.search(ln) and (m := re.search(r"/[^\s\"'},]+", ln.partition("NSFilePath=")[2] or ln))]
+    hits = [p for p in paths if not gate or f"/{gate}/" in p or p.endswith(f"/{gate}")]
+    return f"{runner}: {hits[0]}" if len(hits) >= NO_READ_MIN and len(hits) * 2 >= len(issues) else ""
+
+
 NOT_IN_PLAN = re.compile(r"isn.t a member of the specified test plan or scheme")  # xcodebuild refusing a selector: the builder's error, not a runner's
 
 
@@ -3270,15 +3292,53 @@ def swift_canary(root, cfg: Config, host: str) -> dict:
 
 
 _CANARY_TICK: list = [None]
+_PROBE_TICK: list = [None]
+SWIFT_PROBE = "swift-probe.json"
+SWIFT_PROBE_S = 1200  # local.train.swift-down-holds-app-steps: while Swift is down, the Swift tests run on base this often, no train needed
+SWIFT_DOWN_ALERT_S = 7200  # a down fact this old with no probe since it began: one alert
+
+
+def swift_probe(root, cfg: Config) -> dict:
+    """While Swift is down, the Swift tests on base through `swift_tests` (a free build runner, the build lock): a run that executed any
+    case has already called `swift_down_ran` (the fact turns to recovering); a NOT RUN keeps the fact. One `swift-probe` row, the result
+    kept in `swift-probe.json` for the rate and the alert."""
+    t0 = time.time()
+    r = swift_tests(root, cfg)
+    ran = not r.get("not_run") and not r.get("skipped") and not r.get("held")
+    rec = {"at": t0, "ran": ran, "ok": bool(r.get("ok")), "why": "" if ran else (r.get("stdout_tail") or "")[:300]}
+    _state_json_write(SWIFT_PROBE, rec)
+    journal.append("swift-probe", ran=ran, ok=rec["ok"], why=rec["why"], seconds=round(time.time() - t0, 1))
+    return rec
+
+
+def swift_probe_tick(root, cfg: Config, now: float | None = None) -> None:
+    """Each loop tick while Swift is down: a probe in the background when the last one is SWIFT_PROBE_S old (none running), and one alert
+    when the down fact is older than SWIFT_DOWN_ALERT_S and no probe has run since it began."""
+    now = time.time() if now is None else now
+    d = swift_down() or {}
+    if not d.get("down") or not cfg.swift_tests:
+        return
+    last = _state_json_read(SWIFT_PROBE, {}).get("at", 0.0)
+    try:
+        since = time.mktime(time.strptime(d.get("since", ""), "%Y-%m-%dT%H:%M:%S"))
+    except ValueError:
+        since = now
+    if now - since >= SWIFT_DOWN_ALERT_S and last < since:
+        _rung_alert("swift-down", f"Swift has been down since {d.get('since')} ({d.get('runner')}: {d.get('reason', '')[:150]}) and no probe has run: steps wait for it")
+    t = _PROBE_TICK[0]
+    if now - last >= SWIFT_PROBE_S and not (t and t.is_alive()) and build_lock_free(cfg):
+        _PROBE_TICK[0] = threading.Thread(target=swift_probe, args=(root, cfg), name="swift-probe-tick", daemon=True)
+        _PROBE_TICK[0].start()
 
 
 def swift_canary_tick(root, cfg: Config) -> None:
     """Each loop tick: while Swift is down, the canary of each runner that is due (every SWIFT_CANARY_DOWN_S) runs in the background;
-    a fit one ends the down fact. One at a time."""
+    a fit one ends the down fact. One at a time. The probe (swift_probe_tick) runs beside it."""
     t = _CANARY_TICK[0]
     if (swift_down() or {}).get("down") and cfg.swift_tests and cfg.swift_canary and not (t and t.is_alive()):
         _CANARY_TICK[0] = threading.Thread(target=swift_canaries, args=(root, cfg), name="swift-canary-tick", daemon=True)
         _CANARY_TICK[0].start()
+    swift_probe_tick(root, cfg)
 
 
 def swift_canaries(root, cfg: Config, force: bool = False) -> dict:
@@ -3368,6 +3428,9 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         full = Path(row["log"]).read_text(errors="replace") if row.get("log") and Path(row["log"]).is_file() else out
     except OSError:
         full = out
+    if not t["ok"] and (sample := unreadable_tree(full, host)):  # the runner's fault: the train's retry, hold and one alert a day
+        _rung_alert(f"swift-tree-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"{host} cannot read its build tree: the Swift tests do not go there today")
+        return not_run("the runner cannot read its build tree", sample, fault=True)
     names = failing_cases(full)
     count, failed = swift_count(full + "\n" + out, names)
     secs = round(time.time() - t0, 1)
