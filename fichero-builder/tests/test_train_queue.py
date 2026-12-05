@@ -267,14 +267,14 @@ def test_size_halves_after_a_red_train_and_doubles_after_a_green_one_up_to_max_s
         train.load({"train": {"max_steps": 0}})
 
 
-def test_a_red_train_halves_the_next_ones_size(world):
+def test_a_red_train_that_named_its_culprit_and_landed_the_rest_keeps_the_size(world):
     t = Trained(*world, ["1", "2", "3", "4"], bad={"h3"}, cfg=train.Cfg(max_steps=4))
     t.go(4)
     rows = [r for r in journal.read() if r["event"] == "train"]
-    assert rows[0]["size"] == 4 and rows[0]["result"] == "red" and rows[1]["size"] == 2
+    assert rows[0]["size"] == 4 and rows[0]["result"] == "red" and rows[1]["size"] == 4
 
 
-def _two_trains(world, monkeypatch, first_back=False, greens=4):
+def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None):
     """Two lanes waiting for a train; the first train blocks until released; then two more lanes wait (the second train)."""
     import threading
     tmp, _clock = world
@@ -282,7 +282,7 @@ def _two_trains(world, monkeypatch, first_back=False, greens=4):
         monkeypatch.setattr(queue, k, [""] if k == "FIRST_TID" else [None])
     monkeypatch.setattr(queue, "SECOND", {})
     monkeypatch.setattr(queue, "TRAIN_DONE", {})
-    monkeypatch.setattr(queue, "RECENT", ["green"] * greens)
+    monkeypatch.setattr(queue, "RECENT", list(recent) if recent else ["green"] * greens)
     monkeypatch.setattr(train, "CAND", {})
     queue.TRAIN[0] = train.Cfg(overlap=2, min_steps=2)
 
@@ -343,7 +343,7 @@ def test_a_second_train_cancelled_by_its_base_counts_no_result_and_its_steps_boa
     nothing to the last five results; its steps start the next train at once, below min_steps and before
     max_wait_min (B starts alone)."""
     calls = _two_trains(world, monkeypatch, first_back=True)
-    assert queue.RECENT[-5:] == ["green"] * 4 + ["red"], "the first train's red is counted once; the cancel is not a result"
+    assert queue.RECENT[-5:] == ["green"] * 4 + ["red-landed"], "the first train's red (it landed a step) is counted once; the cancel is not a result"
     queue.TRAIN[0] = train.Cfg(min_steps=6, max_wait_min=45)
     later = []
     fake = Fake()
@@ -360,6 +360,12 @@ def test_no_second_train_starts_unless_four_of_the_last_five_were_green(world, m
     queue.TRAIN[0] = train.Cfg()
     with pytest.raises(ValueError):
         train.load({"train": {"overlap": 3}})
+
+
+@pytest.mark.parametrize("recent,second", [(["green", "red-landed", "green", "green", "green"], True), (["red", "red-landed", "green", "green", "green"], True),
+                                           (["red", "red", "red-landed", "green", "green"], False)])
+def test_the_gate_counts_a_red_that_landed_steps_as_green(world, monkeypatch, recent, second):
+    assert len(_two_trains(world, monkeypatch, recent=recent)) == (2 if second else 1)
 
 
 def test_a_stacked_step_never_enters_a_train_ahead_of_the_step_under_it(world):
@@ -950,7 +956,7 @@ def test_a_red_app_train_leaves_the_other_and_docs_size_and_recent_list_unchange
     by_area(t, {f"h{n}": "app" for n in "1234"})
     queue.AREA_MEM.update(docs=([3], ["green"]), other=([2], ["red", "green"]))
     t.go()
-    assert queue.RECENT and "red" in queue.RECENT and queue.TRAIN_SIZE[0] != 0
+    assert queue.RECENT and "red-landed" in queue.RECENT and queue.TRAIN_SIZE[0] != 0
     assert queue.AREA_MEM == {"docs": ([3], ["green"]), "other": ([2], ["red", "green"])}
 
 

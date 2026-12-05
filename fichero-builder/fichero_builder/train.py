@@ -71,7 +71,7 @@ def load(rules: dict) -> Cfg:
 
 def size_after(size: int, res: Result, cfg: Cfg) -> int:
     """The next train's size: unchanged after a base red (no step was to blame) or an infra or interrupted result, else next_size."""
-    return size if res.base_red or res.result in ("infra", "interrupted") else next_size(size, res.result, cfg)
+    return size if res.base_red or res.result in ("infra", "interrupted") else next_size(size, verdict(res), cfg)
 
 
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
@@ -88,9 +88,17 @@ def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> 
     return "app" if any(f.startswith(tuple(build_paths)) for f in files) and build_paths else "other"
 
 
+def verdict(res: Result) -> str:
+    """The result the size and the 4-of-5 gate read: a red whose search sent its culprits back and landed the rest is `red-landed`."""
+    return "red-landed" if res.result == "red" and res.landed else res.result
+
+
 def next_size(size: int, result: str, cfg: Cfg) -> int:
     """local.train.size-follows-the-last-result (2026-11-26: trains of 4, 6 and 8 all failed; only trains of 1 were green): a train
-    that is green (a dropped conflict included) doubles the size up to max_steps; red, unresolved, timed out or an error halves it."""
+    that is green (a dropped conflict included) doubles the size up to max_steps; a `red-landed` (every culprit named and sent back, the
+    rest landed) keeps it; unresolved, timed out or an error halves it."""
+    if result == "red-landed":
+        return size
     return min(cfg.max_steps, size * 2) if result in ("green", "conflict") else max(1, size // 2)
 
 
@@ -384,9 +392,10 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             if not ok:
                 culprit = s
                 break
-        if culprit is None and name == "swift-tests" and new and cur[0]:
+        if culprit is None and name in ("swift-tests", "whole-tests", "guards") and new and cur[0]:
             # local.train.flaky-cases: every step alone is green on the new cases (train-20261127-082731: 25 minutes, nothing landed, the
-            # same flake next train). Once more on the full candidate: green there means they are flaky
+            # same flake next train; train-20261203-231432: a timing case of whole-tests). Once more on the full candidate: green there
+            # means they are flaky
             _stop(res, t_start, deadline, clock)
             if cur[1] != len(remaining):  # a step went back without a re-run (security): the candidate still holds it
                 cur[0], bad = merge([s["head"] for s in remaining])
@@ -402,7 +411,12 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
                 raise (BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
             res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
             if ok:
-                flaky_add(sorted(new), tid)
+                if name == "swift-tests":
+                    flaky_add(sorted(new), tid)  # the list is the Swift base-red memory
+                else:
+                    from fichero_builder import journal
+                    journal.append("flaky", train=tid, rung=name, cases=sorted(new), detail=f"{len(new)} case(s) of {name} red on {tid}'s candidate, "
+                                   f"green alone and on a rerun: {', '.join(sorted(new))}"[:600])
                 return "flaky", {}, None, True
         if culprit is None and (name in ("swift-tests", "ui-smoke") or not touching):
             res.bisect.append(f"no {'Swift ' if name in ('swift-tests', 'ui-smoke') else ''}step alone fails the new {'cases' if name != 'guards' else 'guard reds'}: "
@@ -524,6 +538,8 @@ def _row(rung, name: str, ok, out: str, seconds: float, phase: str, on: str) -> 
         holder.last = {}
     if not ok:
         row["tail"] = (out or "")[-800:]
+        if named := sorted(cases(out or "")):  # every failed case, not only those the 800 characters keep
+            row["tail"] = f"failing: {', '.join(named[:20])}{f' (+{len(named) - 20} more)' if len(named) > 20 else ''}\n" + row["tail"]
     return row
 
 
