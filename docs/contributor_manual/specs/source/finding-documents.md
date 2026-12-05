@@ -237,6 +237,9 @@ involve the company it names. Lessons the tool must carry:
   document 2, reject document 0, undo the accept, and document 0 was back to proposed (every answer was saved
   as a snapshot of the whole proposal and put back whole). Tested in
   `fichero-server/tests/unit/finddocs/test_undo_keeps_later_answers_5698.py`.
+- `finddocs.proposals-read-by-folder` — **[OK]** reading or storing the proposals of one folder reads only that
+  folder's stored proposals: one proposal of another folder that cannot be read never blocks a run on this one.
+  Tested in `fichero-server/tests/unit/finddocs/test_a_broken_proposal_elsewhere_does_not_block_this_folder.py`.
 - `finddocs.review.items` — **[PARTIAL]** (#5550) after a run, a folder's Items list shows each document still
   proposed as a proposal, never as a document: one row per proposed document, marked Proposed with a dashed
   outline, its name, its pages ("Pages 3–5"), its kind and how sure the run was, holding its pages beneath it
