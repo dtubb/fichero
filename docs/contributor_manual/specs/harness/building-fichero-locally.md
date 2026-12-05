@@ -5528,7 +5528,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `::test_a_step_that_changes_only_swift_tests_defers_its_red_on_base_to_the_train`.
 - `local.check.red-on-base-names-failing-cases` [OK] (#6589; built 2026-12-05) — a red head run in the red-on-base rung is judged by
   the failing test ids pytest's own `FAILED|ERROR path::case` lines name, never by the output tail. The ids are run on the base tree:
-  every one failing there too is a `base-red` row, the ids go to `base-reds.json`, and the head runs again without them (so a
+  every one failing there too is a `base-red` row, the ids go to `pytest-base-reds.json` (a record for the people fixing the base; the train's `base-reds.json` is Swift cases only and is never written), and the head runs again without them (so a
   head-only failure behind them still shows) until it is green. Any head-only id is a red sent back, its text "N failing on head, M
   of them failing on base" and the first 10 ids, with no approve action. A non-zero exit whose summary counts passes only and names no
   failing id (the known-broken footer, an rm_rf OSError warning) reruns once; still none is a `not-run` row and a NOT RUN rung with

@@ -2565,7 +2565,7 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
         drop_tree(root, base)
 
 
-BASE_REDS_FILE = "base-reds.json"  # the train's file (train.BASE_REDS): {case: {"first_seen", "line", "base"}}
+BASE_REDS_FILE = "pytest-base-reds.json"  # {pytest id: {"first_seen", "line", "base"}}; the train's base-reds.json is Swift only and is never written here
 
 
 def _failing_ids(row: dict) -> list[str]:

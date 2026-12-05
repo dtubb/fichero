@@ -99,7 +99,8 @@ def test_a_head_failure_that_also_fails_on_base_is_a_base_red_row_in_base_reds_j
     r = run(tmp_path)
     assert r["ok"] and heads == [(), (OLD,)], "head runs again without the base red, so a head-only failure behind it still shows"
     assert any(x["event"] == "base-red" and x["cases"] == [OLD] for x in rows)
-    assert OLD in json.loads((tmp_path / "base-reds.json").read_text())
+    assert OLD in json.loads((tmp_path / "pytest-base-reds.json").read_text())
+    assert not (tmp_path / "base-reds.json").exists(), "the train's Swift file is not this rung's"
     assert OLD in r["stdout_tail"]
 
 
