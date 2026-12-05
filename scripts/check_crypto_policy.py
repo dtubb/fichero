@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fail when a tracked .py, .swift or .sh file uses a weak or quantum-vulnerable primitive that
-scripts/crypto_policy_allowlist.json does not list.
+docs/contributor_manual/specs/transport/crypto-policy-allowlist.json does not list.
 
 Each allowlist entry is {file, pattern, count, reason}. A file with more hits than its count fails,
 naming the surplus lines. A file with fewer hits than its count also fails, so the count only falls:
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ALLOWLIST = Path(__file__).resolve().parent / "crypto_policy_allowlist.json"
+ALLOWLIST = ROOT / "docs/contributor_manual/specs/transport/crypto-policy-allowlist.json"
 SUFFIXES = (".py", ".swift", ".sh")
 SELF = ("scripts/check_crypto_policy.py",)
 
@@ -78,11 +78,11 @@ def problems(root: Path, allowlist: Path) -> list[str]:
         limit = allowed.get((rel, name), 0)
         if len(lines) > limit:
             for n in lines[limit:]:
-                out.append(f"{rel}:{n}: {name} is not in scripts/crypto_policy_allowlist.json (allowed {limit}, found {len(lines)})")
+                out.append(f"{rel}:{n}: {name} is not in docs/contributor_manual/specs/transport/crypto-policy-allowlist.json (allowed {limit}, found {len(lines)})")
     for (rel, name), limit in sorted(allowed.items()):
         seen = len(found.get((rel, name), []))
         if seen < limit:
-            out.append(f"{rel}: {name} allowlisted {limit} time(s) but found {seen}: lower the count in scripts/crypto_policy_allowlist.json")
+            out.append(f"{rel}: {name} allowlisted {limit} time(s) but found {seen}: lower the count in docs/contributor_manual/specs/transport/crypto-policy-allowlist.json")
     return out
 
 

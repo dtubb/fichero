@@ -104,7 +104,7 @@ Every open line names its test, and none of the test files exists yet unless the
 - `crypto.policy.new-weak-use-fails` [OK] (#7192) — a new use of P-256, Ed25519, a key exchange limited to X25519,
   SHA-1 or MD5 outside the allowlist fails a builder check that names the file and the line. The allowlist is the
   inventory's rows, each with its reason; it only shrinks, and adding a row is a spec change. Check:
-  `scripts/check_crypto_policy.py` with `scripts/crypto_policy_allowlist.json`. Test:
+  `scripts/check_crypto_policy.py` with `docs/contributor_manual/specs/transport/crypto-policy-allowlist.json`. Test:
   `fichero-server/tests/unit/scripts/test_check_crypto_policy.py`.
 
 ### Transport

@@ -13,8 +13,8 @@ policy = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(policy)
 
 FIXTURE = "from cryptography.hazmat.primitives.asymmetric import ec\n\nkey = ec.generate_private_key(ec.SECP256R1())\n"
-NOT_LISTED = "is not in scripts/crypto_policy_allowlist.json (allowed 0, found 1)"
-NOT_LOWERED = "allowlisted 1 time(s) but found 0: lower the count in scripts/crypto_policy_allowlist.json"
+NOT_LISTED = "is not in docs/contributor_manual/specs/transport/crypto-policy-allowlist.json (allowed 0, found 1)"
+NOT_LOWERED = "allowlisted 1 time(s) but found 0: lower the count in docs/contributor_manual/specs/transport/crypto-policy-allowlist.json"
 
 
 def _repo(tmp_path: Path, source: str, entries: list[dict]) -> tuple[Path, Path]:
