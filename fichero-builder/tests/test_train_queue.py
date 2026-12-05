@@ -267,6 +267,14 @@ def test_size_halves_after_a_red_train_and_doubles_after_a_green_one_up_to_max_s
         train.load({"train": {"max_steps": 0}})
 
 
+def test_a_red_train_halves_the_next_ones_size(world):
+    """A red that landed nothing (its one step was the culprit) halves the size."""
+    t = Trained(*world, ["1"], bad={"h1"}, cfg=train.Cfg(max_steps=4))
+    t.go(4)
+    rows = [r for r in journal.read() if r["event"] == "train"]
+    assert rows[0]["size"] == 4 and rows[0]["result"] == "red" and rows[1]["size"] == 2
+
+
 def test_a_red_train_that_named_its_culprit_and_landed_the_rest_keeps_the_size(world):
     t = Trained(*world, ["1", "2", "3", "4"], bad={"h3"}, cfg=train.Cfg(max_steps=4))
     t.go(4)
