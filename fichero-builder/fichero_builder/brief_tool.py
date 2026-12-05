@@ -107,7 +107,9 @@ def build(issue: dict, *, repo: str) -> str:
 
 
 class Refused(Exception):
-    pass
+    def __init__(self, message: str, over_cap: bool = False):
+        super().__init__(message)
+        self.over_cap = over_cap  # the brief passed small_worker.CAP lines: a smaller cluster may fit
 
 
 def cluster(issues: list[dict], *, repo: str, branch: str, base: str, rules: str = "", where: list[str] = (), template: str = "",
@@ -133,7 +135,7 @@ def cluster(issues: list[dict], *, repo: str, branch: str, base: str, rules: str
         head += ["## Where to start (found by the tool; your code tools find the rest)", *[f"- {w}" for w in where], ""]
     text = "\n".join(head + [build(i, repo=repo) for i in issues])
     if problems := small_worker.brief_problems(text, issues, need_tests=need_tests):
-        raise Refused("; ".join(problems))
+        raise Refused("; ".join(problems), over_cap=len(text.splitlines()) > small_worker.CAP)
     return text
 
 

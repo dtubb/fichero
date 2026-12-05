@@ -5197,7 +5197,7 @@ def next_in_order(root, taken: set, gh: str = "gh") -> tuple | None:
                                              rules=rules.get("brief", {}).get("rules", ""), fetch=lambda n: brief_tool.fetch_issue(n, gh=gh),
                                              cluster=brief_tool.cluster_for(root, need_tests="check" in rules),
                                              spec_path=str(spec_path), binary=codemap.owner_binary(root))
-        except brief_tool.Refused as e:  # agent-profiles.worker.small: not a worker's brief; a person splits the step
+        except brief_tool.Refused as e:  # agent-profiles.worker.small: a brief over the line cap was already split (write_briefs); what is left (one issue too big, no test named) is a person's
             _SKIPPED.add(lane)
             alert(lane, "plan", f"{lane}: the brief is refused: {e}"[:300], str(spec_path), ["park"])
             continue
