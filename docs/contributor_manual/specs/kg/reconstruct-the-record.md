@@ -204,6 +204,9 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
 - `record.measure.events-grouped` — **[GAP]** (#5545 → #6982) for each checked event the report gives the share of
   its statements a method grouped together and the share of the method's group that belongs to it. *Test (to
   write):* test_events_scorer.py.
+  Built: `knowledge/events_scorer.py` `score_events` (per checked event, against the method's
+  group sharing most of its statements), covered by that test. Not built: the event rows of the check set and a caller
+  that reads them and a method's groups.
 - `record.measure.date-and-place-against-the-written` — **[GAP]** (#5545 → #6983) a method that proposes a document's
   date or place is scored on documents whose written date and place a person confirmed, with those hidden from the
   method: the median error in years and the share within five and within twenty-five; the share of places right at

@@ -362,6 +362,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/date_and_place.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/decision_labels.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/dedupe.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/entity_vectors.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/events_scorer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/graph.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/graph_reasoning.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/jsonld_context.py
