@@ -56,31 +56,40 @@ def github_milestones(root, gh: str = "gh") -> set[str] | None:
     return set(r.stdout.splitlines()) if r.returncode == 0 else None
 
 
+def breaks(d: dict, in_order: list[str], parked: list[str], on_github: set[str] | None) -> dict[str, list]:
+    """What is wrong with the roadmap, once: {"no-phase": [milestone], "not-on-github": [(phase, milestone)], "planned": [(phase, milestone)],
+    "other": [refusal text]}. `check` words them as refusals and notes, `gaps` counts them."""
+    other, seen, not_gh, planned = [], {}, [], []
+    ids = [p.get("id") for p in d["phases"]]
+    other += [f"phase id {i!r} is used twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    for p in d["phases"]:
+        pid = p.get("id") or "?"
+        if not p.get("id"):
+            other.append("a phase has no id")
+        if not str(p.get("exit") or "").strip():
+            other.append(f"phase {pid} has no exit")
+        for m in p.get("milestones") or ():
+            seen.setdefault(m, []).append(pid)
+            if m not in in_order and m not in parked:
+                other.append(f"phase {pid}: milestone {m!r} is not in build-order.md")
+            if on_github is not None and m not in on_github:
+                not_gh.append((pid, m))
+        rank = [in_order.index(m) for m in p.get("milestones") or () if m in in_order]
+        other += [f"phase {pid} lists {in_order[b]!r} after {in_order[a]!r}: build-order.md puts it before" for a, b in zip(rank, rank[1:]) if b < a]
+        planned += [(pid, m) for m in p.get("planned") or ()]
+    other += [f"milestone {m!r} is in {len(ps)} phases: {', '.join(ps)}" for m, ps in seen.items() if len(ps) > 1]
+    return {"no-phase": [m for m in in_order if m not in seen], "not-on-github": not_gh, "planned": planned, "other": other}
+
+
 def check(d: dict, in_order: list[str], parked: list[str], on_github: set[str] | None) -> tuple[list[str], list[str]]:
     """(refusals, notes). Refused: a phase with no id or no exit, a phase id twice, an In order milestone in no phase or in two, a
     phase's milestone not in build-order.md or not on GitHub, and a phase that lists two In order milestones the other way round
     from build-order.md (the only milestone order). Noted: each phase's `planned:` milestones, and a GitHub that did not answer."""
-    bad, notes, seen = [], [], {}
-    ids = [p.get("id") for p in d["phases"]]
-    bad += [f"phase id {i!r} is used twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
-    for p in d["phases"]:
-        pid = p.get("id") or "?"
-        if not p.get("id"):
-            bad.append("a phase has no id")
-        if not str(p.get("exit") or "").strip():
-            bad.append(f"phase {pid} has no exit")
-        for m in p.get("milestones") or ():
-            seen.setdefault(m, []).append(pid)
-            if m not in in_order and m not in parked:
-                bad.append(f"phase {pid}: milestone {m!r} is not in build-order.md")
-            if on_github is not None and m not in on_github:
-                bad.append(f"phase {pid}: milestone {m!r} is not on GitHub")
-        rank = [in_order.index(m) for m in p.get("milestones") or () if m in in_order]
-        bad += [f"phase {pid} lists {in_order[b]!r} after {in_order[a]!r}: build-order.md puts it before" for a, b in zip(rank, rank[1:]) if b < a]
-        notes += [f"phase {pid} plans {m!r}, not yet a milestone in build-order.md" + ("" if on_github is None or m in on_github else " or on GitHub")
-                  for m in p.get("planned") or ()]
-    bad += [f"milestone {m!r} is in {len(ps)} phases: {', '.join(ps)}" for m, ps in seen.items() if len(ps) > 1]
-    bad += [f"milestone {m!r} (build-order.md, In order) is in no phase" for m in in_order if m not in seen]
+    br = breaks(d, in_order, parked, on_github)
+    bad = br["other"] + [f"phase {pid}: milestone {m!r} is not on GitHub" for pid, m in br["not-on-github"]]
+    bad += [f"milestone {m!r} (build-order.md, In order) is in no phase" for m in br["no-phase"]]
+    notes = [f"phase {pid} plans {m!r}, not yet a milestone in build-order.md" + ("" if on_github is None or m in on_github else " or on GitHub")
+             for pid, m in br["planned"]]
     if on_github is None:
         notes.append("GitHub did not answer: the milestones were not checked against it")
     return bad, notes
@@ -92,15 +101,11 @@ _ALSO = re.compile(r"\bAlso:\s*([^—\n]+)")
 
 
 def open_issues(root, gh: str = "gh") -> list[dict] | None:
-    """Every open issue: {number, milestone (title or ''), labels}; None when gh cannot answer."""
-    r = subprocess.run([gh, "issue", "list", "--state", "open", "--limit", "10000", "--json", "number,milestone,labels"],
-                       capture_output=True, text=True, timeout=300, cwd=str(root))
-    if r.returncode != 0:
-        return None
+    """Every open issue: {number, title, body, milestone (title or ''), labels}; None when gh cannot answer."""
+    from fichero_builder import issue_reconcile
     try:
-        return [{"number": i["number"], "milestone": (i.get("milestone") or {}).get("title", ""), "labels": [x["name"] for x in i.get("labels") or ()]}
-                for i in json.loads(r.stdout or "[]")]
-    except (ValueError, KeyError, TypeError):
+        return issue_reconcile.issue_rows("open", "number,title,body,milestone,labels", 10000, gh=gh, cwd=root)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired):
         return None
 
 
@@ -124,30 +129,25 @@ def gaps(root, d: dict, in_order: list[str], parked: list[str], on_github: set[s
     out: dict[str, list[str]] = {k: [] for k in KINDS}
     names = set(in_order) | set(parked)
     placed = placed_specs(root)
-    cited: set[int] = set()
-    for sp in triage.spec_files(root):
-        rel = str(sp.relative_to(Path(root) / triage.SPECS))
-        text = sp.read_text()
-        title = triage.spec_milestone(text)
-        if rel not in placed and not (title and triage.matches(title, names)):
-            out["spec-no-milestone"].append(f"{rel}: " + (f"milestone {title!r} is not in build-order.md" if title else "no `> Milestone:` line"))
-        for b in issue_reconcile.parse_bullets(rel, text):
-            cited |= b.owned
-            if b.tag in ("GAP", "BROKEN") and not b.owned:
-                out["behaviour-no-issue"].append(f"{rel}: {b.behavior_id} [{b.tag}] names no issue")
-    seen = {m for p in d["phases"] for m in p.get("milestones") or ()}
-    out["milestone-no-phase"] = [f"{m} (build-order.md, In order)" for m in in_order if m not in seen]
-    if on_github is not None:
-        out["milestone-not-on-github"] = [f"{m} (phase {p.get('id')})" for p in d["phases"] for m in p.get("milestones") or () if m not in on_github]
-    out["milestone-planned-only"] = [f"{m} (phase {p.get('id')}) is planned, not yet a milestone" for p in d["phases"] for m in p.get("planned") or ()]
+    specs = [(str(sp.relative_to(Path(root) / triage.SPECS)), sp.read_text()) for sp in triage.spec_files(root)]
+    bullets = [b for rel, text in specs for b in issue_reconcile.parse_bullets(rel, text)]
+    out["spec-no-milestone"] = [f"{p['spec']}: {p['problem']}" for p in issue_reconcile.spec_milestone_problems(
+        [(rel, t) for rel, t in specs if rel not in placed], lambda path, n: "" if triage.matches(n, names) else f"milestone {n!r} is not in build-order.md")]
+    br = breaks(d, in_order, parked, on_github)
+    out["milestone-no-phase"] = [f"{m} (build-order.md, In order)" for m in br["no-phase"]]
+    out["milestone-not-on-github"] = [f"{m} (phase {pid})" for pid, m in br["not-on-github"]]
+    out["milestone-planned-only"] = [f"{m} (phase {pid}) is planned, not yet a milestone" for pid, m in br["planned"]]
     if issues is not None:
         opened: dict[str, int] = {}
         for i in issues:
             opened[i["milestone"]] = opened.get(i["milestone"], 0) + 1
             if not i["milestone"]:
                 out["issue-no-milestone"].append(f"#{i['number']}")
-            elif not triage.is_ops(i["milestone"]) and i["number"] not in cited:
-                out["issue-no-behaviour"].append(f"#{i['number']} ({i['milestone']})")
+        by_n = {i["number"]: i for i in issues}
+        out["issue-no-behaviour"] = [f"#{n} ({by_n[n]['milestone']})" for n in issue_reconcile.issues_without_spec_link(specs, bullets, by_n)
+                                     if by_n[n]["milestone"] and not triage.is_ops(by_n[n]["milestone"])]
+        out["behaviour-no-issue"] = [f"{r['spec']}: {r['id']} [{r['tag']}] names no open issue"
+                                     for r in issue_reconcile.nonok_without_open_issue(bullets, by_n)]
         cur = current(d, opened.get)
         if cur is not None and lanes is not None:
             from fichero_builder import queue
