@@ -3262,9 +3262,10 @@ after its one retry on another runner, as held: none is sent back. A train whose
 - `local.roadmap.strict-check` [OK] (owner 2026-12-03, one system step 1) (`roadmap.py` `gaps`) — `builder roadmap check` also reports
   the chain roadmap phase → build-order milestone → spec → spec behaviour → GitHub issue → queue lane as a number per kind
   (`--json` gives `counts`, the rows behind them and `unjudged`; each run writes a `roadmap`/`gaps` journal row with the counts, so the
-  console can show them shrinking): `spec-no-milestone` (no `> Milestone:` line or one build-order.md does not name, and not a
-  `Spec:`/`Also:` path there), `milestone-no-phase`, `milestone-not-on-github`, `milestone-planned-only` (a phase's `planned:` names,
-  counted and still noted), `issue-no-milestone`, `issue-no-behaviour` (an open issue no behaviour bullet owns; ops buckets owe none),
+  console can show them shrinking): `spec-no-milestone` (a spec with behaviour bullets, not named `OPEN-*` or `SPEC-*`, with no milestone header or a `TBD` one, or one
+  build-order.md does not name, and not a `Spec:`/`Also:` path there), `milestone-no-phase`, `milestone-not-on-github`, `milestone-planned-only` (a phase's `planned:` names,
+  counted and still noted), `issue-no-milestone`, `issue-no-behaviour` (an open issue with a milestone that no behaviour bullet owns, no spec cites and whose title or body names no
+  behaviour id; ops buckets owe none),
   `behaviour-no-issue` (a behaviour bullet tagged gap or broken that names no open issue; the same rules as `issue_reconcile.link_audit`) and `phase-milestone-no-lane` (the current phase's milestone with
   no queue lane by its id, slug or `milestone`, and not in the phase's `lane_ids`). It never refuses work: the gap counts change no exit
   code; a source that cannot be read (GitHub, the queue) is named unjudged and its kinds count nothing. Test:
