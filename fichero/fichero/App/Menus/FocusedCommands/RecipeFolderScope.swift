@@ -13,7 +13,7 @@ enum RecipeFolderScope {
         var folderId: String?
         var pages: [String]
         var count: Int
-        var isEmpty: Bool { count == 0 }
+        var isEmpty: Bool { count < 1 }
 
         /// The one Run the Recipe label, by what it acts on.
         var recipeTitle: String {

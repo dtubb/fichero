@@ -59,25 +59,32 @@ struct RedoScopeTests {
     }
 
     /// #7223: Run Recipe and Run Step are offered for every selection kind on every surface, never hidden by kind.
+    struct Case: CustomTestStringConvertible {
+        let selection: [String]
+        let pages: Int
+        let title: String
+        var testDescription: String { title }
+    }
+
     @Test("selection kind x surface: every cell has a scope with pages, and the one label by what it acts on",
           arguments: [
-            (["p1"], 1, "Run the Recipe on This Item…"),
-            (["p1", "p2"], 2, "Run the Recipe on These 2 Items…"),
-            (["f1"], 1, "Run the Recipe on This Folder…"),
-            (["top"], 1, "Run the Recipe on This Folder…"),
-            (["f1", "f2"], 2, "Run the Recipe on These 2 Items…")
-          ] as [([String], Int, String)])
-    func everyKindEverySurface(selection: [String], pages: Int, title: String) {
-        let set = Set(selection)
-        let clicked = selection[0]
+            Case(selection: ["p1"], pages: 1, title: "Run the Recipe on This Item…"),
+            Case(selection: ["p1", "p2"], pages: 2, title: "Run the Recipe on These 2 Items…"),
+            Case(selection: ["f1"], pages: 1, title: "Run the Recipe on This Folder…"),
+            Case(selection: ["top"], pages: 1, title: "Run the Recipe on This Folder…"),
+            Case(selection: ["f1", "f2"], pages: 2, title: "Run the Recipe on These 2 Items…")
+          ])
+    func everyKindEverySurface(_ testCase: Case) {
+        let set = Set(testCase.selection)
+        let clicked = testCase.selection[0]
         let surfaces = [
             RecipeFolderScope.forClick(on: clicked, selection: set, in: documents),  // sidebar, item list, canvas rows
             RecipeFolderScope.forSelection(set, shownFolderId: nil, in: documents)  // the menu bar
         ]
         for scope in surfaces {
             #expect(!scope.isEmpty)
-            #expect(scope.recipeTitle == title)
-            #expect(scope.pages.count >= pages)
+            #expect(scope.recipeTitle == testCase.title)
+            #expect(scope.pages.count >= testCase.pages)
         }
         #expect(surfaces[0] == surfaces[1], "one table: the menu bar and the context menu agree")
     }
