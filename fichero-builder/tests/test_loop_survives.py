@@ -185,3 +185,65 @@ def test_ten_ticks_past_the_drain_limit_write_one_row_a_lane_and_head_and_the_lo
         queue.DRAIN[0] = False
         queue.DRAIN_SINCE[0] = 0.0
         pool.shutdown(wait=False, cancel_futures=True)
+
+
+def test_a_drain_past_the_limit_raises_one_alert_naming_what_is_alive_and_a_second_tick_raises_no_second(state):
+    """A rules or code edit that holds every check for DRAIN_MAX_S is seen as an alert (2026-12-04: 106 minutes of journal rows only)."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    queue.add("ext", "/w/ext", "1.1", str(state / "b1.1"), [7], kind="external")
+    fake = Fake()
+    from fichero_builder import __main__ as cli
+    assert cli.main(["done", "ext", "abc123", "--state", str(journal.STATE)]) == 0
+    pool = ThreadPoolExecutor(max_workers=2)
+    chains = {"pool": pool, "other": pool.submit(time.sleep, 30)}
+    queue.DRAIN[0] = True
+    queue.DRAIN_SINCE[0] = time.time() - queue.DRAIN_MAX_S - 1
+    try:
+        for _ in range(3):
+            queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)
+        alerts = [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "drain-stalled"]
+        assert len(alerts) == 1, "one alert for the drain spell, not one a tick"
+        assert "other" in alerts[0]["what"] and "re-exec" in alerts[0]["what"]
+    finally:
+        queue.DRAIN[0] = False
+        queue.DRAIN_SINCE[0] = 0.0
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def test_no_second_train_starts_during_a_drain_while_one_runs_and_the_re_exec_is_due_after_it_ends(state, monkeypatch):
+    import threading
+    stop = threading.Event()
+    t = threading.Thread(target=stop.wait)
+    t.start()
+    monkeypatch.setattr(queue, "TRAIN_THREAD", [t])
+    monkeypatch.setattr(queue, "DRAIN", [True])
+    monkeypatch.setattr(queue, "train_on", lambda procs: True)
+    monkeypatch.setattr(queue, "_train_memory", lambda: pytest.fail("a train start was tried during a drain"))
+    try:
+        queue.train_when_due(Fake().procs, None)
+        assert not queue.restart_due(("old",), state, {}), "the running train holds the re-exec"
+    finally:
+        stop.set()
+        t.join()
+    assert queue.restart_due(("old",), state, {}), "after the train ends the re-exec is due"
+
+
+def test_a_retry_of_a_done_step_with_no_check_behind_it_during_a_drain_is_not_sent_to_a_session(state, monkeypatch):
+    from test_loop import lane as mk_lane
+    mk_lane(state)
+    lanes = queue.load()
+    s = lanes[0]["steps"][0]
+    s.update(state="done", head="")
+    s.pop("checked_head", None)
+    queue.save(lanes)
+    aid = queue.alert("m1", s["step"], "no check behind it", "/e", ["retry"])
+    monkeypatch.setattr(queue, "DRAIN", [True])
+    assert queue.answer(aid, "retry")[0] == 0
+    assert queue.load()[0]["steps"][0]["state"] == "done", "no session while the drain starts no check"
+    assert "draining" in [r for r in journal.read() if r.get("state") == "retry"][-1]["detail"]
+    monkeypatch.setattr(queue, "DRAIN", [False])
+    aid = queue.alert("m1", s["step"], "no check behind it", "/e", ["retry"])
+    assert queue.answer(aid, "retry")[0] == 0
+    assert queue.load()[0]["steps"][0]["state"] == "queued", "without a drain the old path stands"

@@ -1423,6 +1423,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 lane["drain_expired_head"] = s.get("head")
                 journal.append("queue", lane=lane["id"], step=s["step"], state="drain-expired", detail=f"waited {DRAIN_MAX_S // 60} min for a re-exec: no chain starts before it, which comes at the first tick with no chain running")
                 store(lane, expect=(s["step"], s.get("head", "")))
+            drain_alert(chains)
             return True
         if (hold := journal.manual_hold()) and touches_build(lane, s, getattr(procs, "root", None)):
             # owner 2026-11-06: a held Xcode build rung sat on the only chain worker for an hour; a batch that would build waits HERE,
@@ -2229,6 +2230,8 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
                 moved, head_ = head_, now
             again = "done" if action == "approve" or (action == "retry" and head_) else "queued"
             said = f"{a.get('what', '')}\n{s.get('why', '')}"
+            if again == "queued" and DRAIN[0] and s["state"] == "done" and not head_:  # a drain starts no check: the step stays done, not sent to a session
+                again = "done"
             s.update(state=again, rounds=0, restarts=0, why="")
             if s.get("fix_rounds", 0) >= MAX_ROUNDS[0]:  # only a manager's answer to the cap's alert sends a capped step again
                 s.pop("fix_rounds"), s.pop("fix_findings", None)
@@ -2245,7 +2248,9 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
                 journal.append("queue", lane=a["lane"], step=a["step"], state="retry", detail=(f"same head ({head_[:9]}) and same rules as the red at {s.get('red_at', '')[11:16]}: "
                                "it answers the same unless the base or the harness changed" if same else
                                f"retried at the tree's head {head_[:9]} (the stored {moved[:9]} is stale): the whole chain" if moved else
-                               f"retried at {head_[:9]} from the failed rung" if head_ else "retried: no check behind it, a session again"))
+                               f"retried at {head_[:9]} from the failed rung" if head_ else
+                               "retried: no check behind it, and the loop is draining for a re-exec, so no check starts yet; the step stays done" if again == "done" else
+                               "retried: no check behind it, a session again"))
             if action == "approve" and s.get("approve_kind") == "guard-data" and s.get("head") and lane is not None:
                 repo_ = s.get("land_tree") or lane["worktree"]  # bound to the files' content: a later head with the same blobs is approved by itself (alert 541)
                 s["approved_guard_blobs"] = {f: blob_at(repo_, s["head"], f) for f in re.findall(r"[\w./-]+\.json", said)}
@@ -3738,6 +3743,20 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
 
 DRAIN: list = [False]
 DRAIN_MAX_S = 15 * 60  # 2026-11-11: a live worker session held the re-exec off 5 h; every other lane's check waited, silently, for a hand restart
+DRAIN_ALERTED: list = [0.0]  # the DRAIN_SINCE a `drain-stalled` alert was raised for: one alert a drain spell
+
+
+def drain_alert(chains: dict | None) -> None:
+    """A drain past DRAIN_MAX_S raises one `drain-stalled` alert (2026-12-04: a rules edit held every check for 106 minutes behind
+    back-to-back trains, with journal rows only): what changed and what is still alive, so it is seen in one tick."""
+    if DRAIN_ALERTED[0] == DRAIN_SINCE[0]:
+        return
+    DRAIN_ALERTED[0] = DRAIN_SINCE[0]
+    live = sorted(k for k, f in (chains or {}).items() if k != "pool" and not f.done())
+    train = FIRST_TID[0] if TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() else ""
+    alive = f"chains {', '.join(live) or 'none'}; train {train or ('second' if train_running() else 'none')}; builds {sum(t.is_alive() for t in BUILDS)}"
+    alert("-", "drain-stalled", f"the loop waited {DRAIN_MAX_S // 60} min for a re-exec after the code or [check]/[jail] rules on disk changed; still alive: {alive}",
+          str(journal.STATE / "journal.jsonl"), [])
 DRAIN_SINCE: list = [0.0]
 WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this process wrote
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them

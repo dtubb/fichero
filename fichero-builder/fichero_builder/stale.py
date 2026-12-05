@@ -33,7 +33,9 @@ def act(lane: dict, *, q, chains: dict | None, hours: dict, now: float, gh: str 
     closed = False
     if state == "said-done" and not _live(chains, lane):
         s.pop("settling", None)
-        action, result = "run-check", "the claim on the check is cleared; the next tick checks"
+        action = "run-check"
+        result = ("the claim on the check is cleared; no check starts while the loop drains for a re-exec (new code or rules on disk), it follows the re-exec"
+                  if q.DRAIN[0] else "the claim on the check is cleared; the next tick checks")
     elif state in ("checking", "reviewing") and not _live(chains, lane):
         s["state"], s["why"], s["entered_at"] = "done", "", now
         action, result = "restart", f"the {state} had no live activity; back to said-done, so the check runs again"
