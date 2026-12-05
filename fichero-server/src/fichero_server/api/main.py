@@ -770,8 +770,8 @@ def prefetch_library_caches(package_path: Path) -> dict:
             if table_name in db._lance_tables():
                 db.lance.open_table(table_name).count_rows()
                 stats["lance_tables_opened"] += 1
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("prefetch_library_caches: could not warm %s for %s: %s", table_name, package_path, exc)
 
     return stats
 

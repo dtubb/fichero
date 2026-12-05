@@ -71,3 +71,18 @@ def test_prefetch_empty_lance_tables_on_fresh_db(test_package):
         "A brand-new test library has no vector tables; "
         f"got lance_tables_opened={stats['lance_tables_opened']}"
     )
+
+
+def test_prefetch_logs_a_table_that_fails_to_open(test_package, monkeypatch, caplog):
+    """A lance table that cannot be opened is logged as a warning, not swallowed; prefetch still returns."""
+    import logging
+
+    from fichero_server.api.main import prefetch_library_caches
+    from fichero_server.db import db_manager
+
+    db = db_manager.get_database(test_package)
+    monkeypatch.setattr(type(db), "_lance_tables", lambda self: (_ for _ in ()).throw(RuntimeError("boom")))
+    with caplog.at_level(logging.WARNING):
+        stats = prefetch_library_caches(test_package)
+    assert stats["lance_tables_opened"] == 0
+    assert "could not warm" in caplog.text
