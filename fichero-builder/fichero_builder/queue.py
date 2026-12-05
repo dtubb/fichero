@@ -1098,9 +1098,10 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         return True  # its check or review is running in its own thread
     if s["state"] == "train" and s.get("train_wait_land") and not _pending(s.get("train_after") or ()):
         # the steps it conflicted with in its train landed (or left the train): its chain rebases it onto origin, then it rides again
-        for k in ("train_wait_land", "train_after", "train_since", "premerged"):
-            s.pop(k, None)
-        move(s, "done", "the steps it conflicted with in its train are no longer waiting: rebased onto origin and checked again")
+        dropped = _stuck(s.get("train_after") or ())  # a step that cannot move holds nothing: one row names it (2026-12-04: a paused lane held three steps)
+        _release_held(s)
+        move(s, "done", "the steps it conflicted with in its train are no longer waiting: rebased onto origin and checked again"
+             + "".join(f"; dropped {k}, which cannot move: {why}" for k, why in dropped.items()))
         return True
     back = s.pop("train_back", None) if s["state"] == "train" else None  # the train's verdict on this step: sent back (a red, a conflict)
     if s["state"] == "train" and back is None:
@@ -1372,8 +1373,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if procs.ahead_of_origin(lane):  # one alert a lane a day
             lane["paused_done_told"] = time.strftime("%Y-%m-%dT%H:%M:%S")
             store(lane)
+            behind = _behind(f"{lane['id']}/{s['step']}")
             alert(lane["id"], s["step"], f"{lane['id']} is paused with a DONE head {s.get('head', '')[:9]} whose commits are not on integration; "
-                                         "resume it to check and land them, or park the step", str(journal.STATE / "queue.json"), ["resume", "park"])
+                                         + (f"{', '.join(behind)} wait behind it; " if behind else "") + "resume it to check and land them, or park the step", str(journal.STATE / "queue.json"), ["resume", "park"])
         return False
 
     h0 = s.get("head", "")
@@ -2216,10 +2218,26 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
         if action == "dispatch":  # #6500: the loop runs this lane from now on, as [loop].dispatch would
             lane["dispatch"] = True
             save(lanes)
-        unasked = None
-        if action == "resume":  # the paused-DONE alert's answer: `builder queue resume` (2026-12-03: it answered ok and left builder-fixes paused)
+        unasked, resumes = None, []
+        if action == "resume" and s["state"] == "train" and s.get("train_wait_land"):
+            # the held-step alert: resume the paused lanes the step waits for, not its own lane
+            holders = [x for x in lanes if x.get("paused") and x["id"] in {k.split("/")[0] for k in s.get("train_after") or ()}]
+            if not holders:
+                why = f"no paused lane holds {a['lane']}/{a['step']}; use release"
+                journal.append("alert-answer", id=alert_id, action=action, ok=False, detail=why)
+                return 1, f"REFUSED: {why}"
+            resumes = [(h["id"], resume_lane(h)) for h in holders]
+            unasked = []
+            save(lanes)
+        elif action == "resume":  # the paused-DONE alert's answer: `builder queue resume` (2026-12-03: it answered ok and left builder-fixes paused)
             unasked = resume_lane(lane)
             save(lanes)
+        if action == "release":  # held-step alert: stop waiting, rebase onto origin and check again
+            if s["state"] == "train" and s.get("train_wait_land"):
+                _release_held(s)
+                s.update(state="done", why="released by the manager from the held-step alert: rebased onto origin and checked again", entered_at=_now())
+                journal.append("queue", lane=a["lane"], step=a["step"], state="done", detail=s["why"])
+                save(lanes)
         if action in ("retry", "approve", "send-back"):
             # an external lane has no worker to send a step to: retry and approve re-take its snapshot; send-back waits for its done
             head_ = s.get("head") or s.get("checked_head", "")  # a worker lane's step records a head only when green: the checked one counts (2026-11-11)
@@ -2298,7 +2316,8 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
             lane["paused"] = False
             save(lanes)
     if unasked is not None:
-        resumed(a["lane"], unasked, gh, cwd)
+        for lane_id, asked in resumes or [(a["lane"], unasked)]:
+            resumed(lane_id, asked, gh, cwd)
     if action == "ask-owner":
         ask(s["issues"], f"{a['lane']} {a['step']}", f"{a['what']} (evidence: {a['evidence']})", gh=gh, cwd=cwd)
     if action in ("send-back", "park") and lane is not None and lane.get("kind") == "external":  # the lane fixes it: tell it how to come back
@@ -3253,11 +3272,67 @@ def _a_cycle(after: dict) -> list:
     return []
 
 
-def _pending(keys) -> list[str]:
-    """The keys among `keys` whose step still waits to land from a train: in a train, or cleared and not landed yet."""
+def _release_held(s: dict) -> None:
+    """Drop the marks of a step held by train_wait_land; the caller moves it to `done`, so its chain rebases it onto origin and checks it again."""
+    for k in ("train_wait_land", "train_after", "train_since", "premerged", "train_wait_since", "train_wait_told"):
+        s.pop(k, None)
+
+
+def _cannot_move(x: dict, st: dict) -> str:
+    """Why this step can move no further by itself, '' when it can: blocked or parked, or waiting for a train in a paused lane with
+    no clearance and no train carrying it. A cleared step in a paused lane lands, so it is not here."""
+    if st["state"] in ("blocked", "parked"):
+        return f"it is {st['state']}"
+    if st["state"] == "train" and x.get("paused") and not st.get("train_cleared") and not st.get("train_id"):
+        return f"its lane {x['id']} is paused and no train has cleared it"
+    return ""
+
+
+def _stuck(keys) -> dict[str, str]:
+    """{lane/step: why} of the keys among `keys` whose step cannot move (`_cannot_move`)."""
     want = set(keys)
-    return [f"{x['id']}/{st['step']}" for x in load() for st in x["steps"] if f"{x['id']}/{st['step']}" in want
+    return {k: why for x in load() for st in x["steps"] if (k := f"{x['id']}/{st['step']}") in want and (why := _cannot_move(x, st))}
+
+
+def _pending(keys) -> list[str]:
+    """The keys among `keys` whose step still waits to land from a train: in a train, or cleared and not landed yet. A step that
+    cannot move (`_cannot_move`) is not waiting: nothing is held behind it."""
+    want = set(keys)
+    return [f"{x['id']}/{st['step']}" for x in load() for st in x["steps"] if f"{x['id']}/{st['step']}" in want and not _cannot_move(x, st)
             and (st["state"] == "train" or (st["state"] in ("done", "checking", "reviewing") and st.get("train_cleared")))]
+
+
+def _behind(key: str) -> list[str]:
+    """The steps held by train_wait_land with `key` among their train_after: what waits behind it."""
+    return [f"{x['id']}/{st['step']}" for x in load() for st in x["steps"] if st["state"] == "train" and st.get("train_wait_land") and key in (st.get("train_after") or ())]
+
+
+HELD_ALERT_S = 2 * 3600  # a step held by train_wait_land this long raises one alert naming the chain
+
+
+def held_alert() -> None:
+    """One `alert` per held step past HELD_ALERT_S: who holds it and why, with resume (the holder's lane) and release (rebase it onto
+    origin now). 2026-12-04: three steps waited 5-16 h behind one paused lane, with a journal row each."""
+    told = []
+    with journal.Lock("queue"):
+        lanes = load()
+        state = {f"{x['id']}/{st['step']}": (x, st) for x in lanes for st in x["steps"]}
+        for x in lanes:
+            for st in x["steps"]:
+                since = st.get("train_wait_since") or st.get("entered_at") or _now()
+                if st["state"] != "train" or not st.get("train_wait_land") or st.get("train_wait_told") or _now() - since < HELD_ALERT_S:
+                    continue
+                st["train_wait_told"] = st["train_wait_land"]
+                holders = []
+                for k in st.get("train_after") or ():
+                    h = state.get(k)
+                    holders.append(f"{k} ({_cannot_move(*h) or h[1]['state'] + (' cleared' if h[1].get('train_cleared') else '')})" if h else f"{k} (gone)")
+                told.append((x["id"], st["step"], f"{x['id']}/{st['step']} has waited {(_now() - since) / 3600:.1f} h for {', '.join(holders) or 'nothing named'} "
+                             f"(held by {st['train_wait_land']})"))
+        if told:
+            save(lanes)
+    for lane_id, step, why in told:
+        alert(lane_id, step, why, str(journal.STATE / "queue.json"), ["resume", "release"])
 
 
 def other_heads(lane_id: str) -> list[tuple[str, str]]:
@@ -3360,6 +3435,35 @@ def _mem(area: str) -> tuple[list, list]:
     if not TRAIN[0].by_area or area in ("", "app"):
         return TRAIN_SIZE, RECENT
     return AREA_MEM.setdefault(area, ([0], []))
+
+
+def train_size_file() -> Path:
+    """The file `queue train-size <n>` leaves: the loop reads it each tick, sets the next train's size and removes it."""
+    return journal.STATE / "train-size"
+
+
+def _size_by_hand() -> None:
+    """`queue train-size <n>`: the size in the running loop's memory (every area's), written to train-memory.json at once. Editing
+    train-memory.json by hand has no effect: the loop reads it once per process and writes it after every train."""
+    f = train_size_file()
+    try:
+        n = int(f.read_text().strip())
+    except FileNotFoundError:
+        return
+    except ValueError:
+        f.unlink(missing_ok=True)
+        journal.append("queue", lane="-", step="-", state="train-size-refused", detail="the train-size file did not hold a whole number")
+        return
+    f.unlink(missing_ok=True)
+    if n < 1:
+        journal.append("queue", lane="-", step="-", state="train-size-refused", detail=f"the train-size file held {n}: a size is 1 or more")
+        return
+    was = TRAIN_SIZE[0]  # a second `queue train-size` between the read above and this unlink is lost; an area not yet in AREA_MEM takes it from TRAIN_SIZE when first read
+    TRAIN_SIZE[0] = n
+    for sizes, _recent in AREA_MEM.values():
+        sizes[0] = n
+    _train_memory(save_it=True)
+    journal.append("train-size", size=n, was=was, detail="set by `queue train-size`")
 
 
 def _train_memory(save_it: bool = False) -> None:
@@ -3521,6 +3625,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             return
         RULES_ALERT[0] = ""
     _train_memory()
+    _size_by_hand()
     first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive()
     base_tid = ""
     if first:  # local.train.second-train-on-the-first: one more, on the running train's candidate, only when the trains are mostly green
@@ -3681,7 +3786,8 @@ def apply_train(res: train.Result, spec: list) -> None:
                     # chain rebases it onto origin (a conflict THERE is the worker's round); cycle-safe as mark_conflicts
                     st.pop("train_id", None)
                     st["train_after"] = sorted(set(st.get("train_after") or ()) | set(earlier))
-                    st["train_wait_land"] = res.id
+                    st["train_wait_land"], st["train_wait_since"] = res.id, _now()
+                    st.pop("train_wait_told", None)
                     journal.append("queue", lane=lane["id"], step=st["step"], state="train-conflict-held", other=", ".join(earlier),
                                    detail=f"{res.id}: conflicts with {', '.join(earlier)} in the train: it waits for them to land, then is rebased onto origin")
                     continue
@@ -3725,6 +3831,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
             out(f"{lane['id']}: lane error (journal row lane-error); the loop goes on")
     idle_alert(chains)
     park_alert()
+    held_alert()
     disk_floor_alerts(procs)
     train_when_due(procs, chains)
     daily_when_due(procs, chains)
@@ -5489,6 +5596,14 @@ def main(a) -> int:
                     fh.write(f"\n\nTold to the running session ({p.name}):\n{text.rstrip(chr(10))}\n")
             save(lanes)
         journal.append("queue", lane=a.lane, step="-", state="told", detail=text[:300])
+        return 0
+    if a.action == "train-size":  # the next train's size, taken by the running loop at its next tick
+        if not isinstance(getattr(a, "size", None), int) or a.size < 1:
+            print("REFUSED: train-size needs a whole number of 1 or more")
+            return 1
+        journal.STATE.mkdir(parents=True, exist_ok=True)
+        train_size_file().write_text(f"{a.size}\n")
+        print(f"train-size: the next train's size is {a.size} (the loop takes it at its next tick)")
         return 0
     if a.action in ("hold-trains", "release-trains"):  # a hand landing or a restart without cutting a train: the running one finishes, none starts
         journal.STATE.mkdir(parents=True, exist_ok=True)

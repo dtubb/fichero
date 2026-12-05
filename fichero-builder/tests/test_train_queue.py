@@ -1045,3 +1045,118 @@ def test_a_step_back_from_owed_not_run_waits_max_wait_min_and_the_second_time_ra
     ticks()
     assert len(t.trains) == 3
     assert len([r for r in journal.read() if r.get("event") == "alert" and "owed-not-run twice" in r.get("what", "")]) == 1, "only the second time"
+
+
+def _held(world, blocker, paused=False):
+    """l2 waits for l1's train (train_wait_land), l1 is in `blocker`'s state: (Trained, loop handles)."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=9))
+    hs: dict = {}
+    for _ in range(3):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    lanes = queue.load()
+    lanes[0]["paused"] = paused
+    lanes[0]["steps"][0].update(blocker)
+    lanes[1]["steps"][0].update(state="train", train_wait_land="train-x", train_after=["l1/1"], train_wait_since=world[1]())
+    queue.save(lanes)
+    return t, hs
+
+
+@pytest.mark.parametrize("blocker,paused", [({"state": "blocked", "why": "stuck"}, False), ({"state": "parked"}, False),
+                                            ({"state": "train", "head": "h1"}, True)])
+def test_a_step_held_behind_a_step_that_cannot_move_is_released_with_one_row_naming_it(world, blocker, paused):
+    """2026-12-04: gt-2 sat cleared in a paused lane and held two steps behind it for 5 h and 16 h."""
+    t, hs = _held(world, blocker, paused)
+    queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    b = queue.load()[1]["steps"][0]
+    assert "train_wait_land" not in b and "train_after" not in b and b["state"] != "train"
+    rows = [r for r in journal.read() if r["event"] == "queue" and r.get("lane") == "l2" and "dropped l1/1" in r.get("detail", "")]
+    assert len(rows) == 1 and "cannot move" in rows[0]["detail"]
+
+
+def test_a_step_held_behind_a_cleared_step_in_a_paused_lane_keeps_waiting(world):
+    """The cleared step lands whatever the pause, so what waits for it waits for a real landing."""
+    t, hs = _held(world, {"state": "done", "head": "h1", "train_cleared": "train-x"}, paused=True)
+    assert queue._pending(["l1/1"]) == ["l1/1"]
+    b = queue.load()[1]["steps"][0]
+    assert b["train_wait_land"] == "train-x" and b["state"] == "train"
+
+
+def test_a_step_held_past_two_hours_raises_one_alert_naming_the_chain(world):
+    tmp, clock = world
+    t, _hs = _held(world, {"state": "done", "head": "h1", "train_cleared": "train-x"}, paused=True)
+    queue.held_alert()
+    assert not [r for r in journal.read() if r["event"] == "alert"], "not yet two hours"
+    clock.t += 3 * 3600
+    queue.held_alert()
+    queue.held_alert()
+    (a,) = [r for r in journal.read() if r["event"] == "alert"]
+    assert a["lane"] == "l2" and a["actions"] == ["resume", "release"]
+    assert "l2/2" in a["what"] and "l1/1 (done cleared)" in a["what"] and "train-x" in a["what"]
+
+
+def test_the_held_alerts_release_rebases_the_step(world):
+    tmp, clock = world
+    _held(world, {"state": "done", "head": "h1", "train_cleared": "train-x"}, paused=True)
+    clock.t += 3 * 3600
+    queue.held_alert()
+    (a,) = [r for r in journal.read() if r["event"] == "alert"]
+    rc, out = queue.answer(a["id"], "release")
+    assert rc == 0, out
+    b = queue.load()[1]["steps"][0]
+    assert b["state"] == "done" and "train_wait_land" not in b
+
+
+def test_what_waits_behind_a_step_is_named(world):
+    _held(world, {"state": "done", "head": "h1"}, paused=True)
+    assert queue._behind("l1/1") == ["l2/2"] and queue._behind("l2/2") == []
+
+
+def test_train_size_sets_the_next_trains_size_in_the_running_loop_and_a_train_result_does_not_undo_it(world):
+    """2026-12-04 00:56: a hand edit of train-memory.json (size 4) was overwritten at 01:09 by the loop's value."""
+    t = Trained(*world, ["1", "2", "3", "4"], cfg=train.Cfg(max_steps=4))
+    queue.TRAIN_SIZE[0] = 1  # what the loop holds in memory
+    assert queue.main(types.SimpleNamespace(action="train-size", size=3)) == 0
+    t.go(4)
+    rows = [r for r in journal.read() if r["event"] == "train"]
+    assert rows[0]["size"] == 3 and len(rows[0]["steps"]) == 3, "the next pick takes the size set by hand"
+    assert rows[0]["result"] == "green" and rows[1]["size"] >= 3, "one train result later it is not back at the loop's old value"
+    assert not (journal.STATE / "train-size").exists(), "the file is read once by the loop"
+
+
+def test_train_size_refuses_a_size_below_one(world):
+    assert queue.main(types.SimpleNamespace(action="train-size", size=0)) == 1 and not (journal.STATE / "train-size").exists()
+
+
+def test_the_held_alerts_resume_unpauses_the_holder_lane_not_the_held_steps_own(world):
+    tmp, clock = world
+    _held(world, {"state": "done", "head": "h1", "train_cleared": "train-x"}, paused=True)
+    lanes = queue.load()
+    lanes[1]["paused"] = True
+    queue.save(lanes)
+    clock.t += 3 * 3600
+    queue.held_alert()
+    (a,) = [r for r in journal.read() if r["event"] == "alert"]
+    rc, out = queue.answer(a["id"], "resume")
+    assert rc == 0, out
+    after = queue.load()
+    assert after[0]["paused"] is False and after[1]["paused"] is True
+
+
+def test_a_train_size_file_below_one_is_refused_by_the_loop(world):
+    Trained(*world, ["1"], cfg=train.Cfg(max_steps=4))
+    queue.TRAIN_SIZE[0] = 2
+    journal.STATE.mkdir(parents=True, exist_ok=True)
+    queue.train_size_file().write_text("0\n")
+    queue._size_by_hand()
+    assert queue.TRAIN_SIZE[0] == 2 and not queue.train_size_file().exists()
+
+
+def test_the_held_alerts_resume_is_refused_when_no_holder_lane_is_paused(world):
+    tmp, clock = world
+    _held(world, {"state": "train", "head": "h1", "train_id": "train-y"}, paused=False)
+    clock.t += 3 * 3600
+    queue.held_alert()
+    (a,) = [r for r in journal.read() if r["event"] == "alert"]
+    rc, out = queue.answer(a["id"], "resume")
+    assert rc == 1 and "use release" in out
+    assert not [r for r in journal.read() if r.get("state") == "resume"], "no resume row for a lane that was never paused"
