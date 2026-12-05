@@ -1143,7 +1143,7 @@ def test_the_held_alerts_resume_unpauses_the_holder_lane_not_the_held_steps_own(
 
 
 def test_a_train_size_file_below_one_is_refused_by_the_loop(world):
-    t = Trained(*world, ["1"], cfg=train.Cfg(max_steps=4))
+    Trained(*world, ["1"], cfg=train.Cfg(max_steps=4))
     queue.TRAIN_SIZE[0] = 2
     journal.STATE.mkdir(parents=True, exist_ok=True)
     queue.train_size_file().write_text("0\n")
