@@ -1673,6 +1673,9 @@ class Device(BaseModel):
     revoked: bool = False
 
 
+P256_ALGORITHM = "ecdsa-p256-sha256"
+
+
 class AccountClient(BaseModel):
     """One client acting for a person (multiuser-always-on, slice 1): a device, the app, the CLI or an MCP client.
 
@@ -1686,6 +1689,7 @@ class AccountClient(BaseModel):
     name: str
     host: str = ""
     public_key_pem: str
+    key_algorithm: str = P256_ALGORITHM  # crypto.signin.algorithm-per-key; an old row has none and is P-256
     created_at: datetime = Field(default_factory=utc_now)
     revoked_at: datetime | None = None
 

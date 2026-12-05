@@ -30,6 +30,7 @@ from fichero_server.core.duckdb_session import connect_utc, rebuild_secondary_in
 from pydantic import BaseModel
 from fichero_server.db.storage import settings
 from fichero_server.models import (
+    P256_ALGORITHM,
     ActionAudit,
     AccountClient,
     AccountInvite,
@@ -440,6 +441,11 @@ class AppDatabase:
         # expires_at existed (#2173). Add it idempotently and backfill existing
         # paired devices with a finite TTL derived from their creation time so the
         # NOT-NULL invariant of fresh schemas is preserved for migrated rows.
+        # The algorithm of a client's sign-in key (crypto.signin.algorithm-per-key). NULL means ecdsa-p256-sha256, so
+        # no existing row is rewritten.
+        _client_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(clients)").fetchall()}
+        if "key_algorithm" not in _client_cols:
+            self.conn.execute("ALTER TABLE clients ADD COLUMN key_algorithm VARCHAR")
         _device_cols = {
             row[1] for row in self.conn.execute("PRAGMA table_info(devices)").fetchall()
         }
@@ -1942,18 +1948,20 @@ class AppDatabase:
     # =========================================================================
 
     def create_client(
-        self, *, user_id: str, kind: str, name: str, host: str = "", public_key_pem: str
+        self, *, user_id: str, kind: str, name: str, host: str = "", public_key_pem: str,
+        key_algorithm: str = P256_ALGORITHM,
     ) -> AccountClient:
         """Register a client's public key for a person (multiuser-always-on)."""
         client = AccountClient(
-            user_id=user_id, kind=kind, name=name.strip(), host=host.strip(), public_key_pem=public_key_pem
+            user_id=user_id, kind=kind, name=name.strip(), host=host.strip(), public_key_pem=public_key_pem,
+            key_algorithm=key_algorithm,
         )
         with self._lock:
             self.conn.execute(
-                "INSERT INTO clients (id, user_id, kind, name, host, public_key_pem, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO clients (id, user_id, kind, name, host, public_key_pem, created_at, key_algorithm) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [client.id, client.user_id, client.kind, client.name, client.host,
-                 client.public_key_pem, client.created_at],
+                 client.public_key_pem, client.created_at, client.key_algorithm],
             )
             self.conn.commit()
         return client
@@ -1962,14 +1970,14 @@ class AppDatabase:
         """Every live client holding exactly this public key, oldest first (the synced key's other devices)."""
         with self._lock:
             rows = self.conn.execute(
-                "SELECT id, user_id, kind, name, host, public_key_pem, created_at, revoked_at "
+                "SELECT id, user_id, kind, name, host, public_key_pem, created_at, revoked_at, key_algorithm "
                 "FROM clients WHERE public_key_pem = ? AND revoked_at IS NULL ORDER BY created_at, id",
                 [public_key_pem],
             ).fetchall()
         return [
             AccountClient(
                 id=r[0], user_id=r[1], kind=r[2], name=r[3], host=r[4] or "", public_key_pem=r[5],
-                created_at=ensure_utc(r[6]), revoked_at=None,
+                created_at=ensure_utc(r[6]), revoked_at=None, key_algorithm=r[8] or P256_ALGORITHM,
             )
             for r in rows
         ]
@@ -2011,7 +2019,7 @@ class AppDatabase:
     def get_client(self, client_id: str) -> AccountClient | None:
         with self._lock:
             row = fetch_one(self.conn.execute(
-                "SELECT id, user_id, kind, name, host, public_key_pem, created_at, revoked_at "
+                "SELECT id, user_id, kind, name, host, public_key_pem, created_at, revoked_at, key_algorithm "
                 "FROM clients WHERE id = ?",
                 [client_id],
             ))
@@ -2020,7 +2028,23 @@ class AppDatabase:
         return AccountClient(
             id=row[0], user_id=row[1], kind=row[2], name=row[3], host=row[4] or "", public_key_pem=row[5],
             created_at=ensure_utc(row[6]), revoked_at=ensure_utc(row[7]) if row[7] else None,
+            key_algorithm=row[8] or P256_ALGORITHM,
         )
+
+    def replace_client_key(self, client_id: str, public_key_pem: str, key_algorithm: str) -> bool:
+        """Swap a live client's sign-in key in one statement; False when the client is revoked or unknown."""
+        with self._lock:
+            live = fetch_one(self.conn.execute(
+                "SELECT 1 FROM clients WHERE id = ? AND revoked_at IS NULL AND public_key_pem <> ''", [client_id]
+            ))
+            if live is None:
+                return False
+            self.conn.execute(
+                "UPDATE clients SET public_key_pem = ?, key_algorithm = ? WHERE id = ?",
+                [public_key_pem, key_algorithm, client_id],
+            )
+            self.conn.commit()
+        return True
 
     def revoke_client(self, client_id: str) -> None:
         """End a client: it can no longer sign in and every session it opened stops working."""
@@ -2035,7 +2059,7 @@ class AppDatabase:
         """The client a session was signed in through, in one read (None for password and device sessions)."""
         with self._lock:
             row = fetch_one(self.conn.execute(
-                "SELECT c.id, c.user_id, c.kind, c.name, c.host, c.public_key_pem, c.created_at, c.revoked_at "
+                "SELECT c.id, c.user_id, c.kind, c.name, c.host, c.public_key_pem, c.created_at, c.revoked_at, c.key_algorithm "
                 "FROM sessions s JOIN clients c ON c.id = s.client_id WHERE s.token_hash = ?",
                 [token_hash],
             ))
@@ -2044,6 +2068,7 @@ class AppDatabase:
         return AccountClient(
             id=row[0], user_id=row[1], kind=row[2], name=row[3], host=row[4] or "", public_key_pem=row[5],
             created_at=ensure_utc(row[6]), revoked_at=ensure_utc(row[7]) if row[7] else None,
+            key_algorithm=row[8] or P256_ALGORITHM,
         )
 
     def create_device(
