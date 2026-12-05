@@ -157,3 +157,23 @@ def test_a_sign_in_that_timed_out_on_the_prompt_says_expired(tmp_path):
     broker = PromptBroker()  # nobody answers
     with pytest.raises(SlurmError, match="expired"):
         _shell(tmp_path).open_master(prompts=broker, timeout=3)
+
+
+def test_askpass_socket_reads_a_line_that_is_not_an_object_as_a_refusal():
+    """A JSON line that is not an object ends as a refusal (an empty reply), not as a crash in the handler thread."""
+    import socket
+
+    from fichero_server.remote_read import ssh_prompts
+
+    crashes = []
+    previous, threading.excepthook = threading.excepthook, lambda args: crashes.append(args.exc_value)
+    server = ssh_prompts.AskpassServer(PromptBroker())
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.connect(str(server.path))
+            client.sendall(b"[]\n")
+            assert client.recv(100) == b""
+        server.close()
+    finally:
+        threading.excepthook = previous
+    assert crashes == []
