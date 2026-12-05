@@ -1796,7 +1796,13 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   section, its behaviour lines and its issues' Where/Test lines name, plus the Python files that import them, each with its
   outline, from the code map when the repo is indexed (a file the tree lacks is dropped), else read by regex; a named file
   the step will write is shown as its existing directory; never `agent-work/` or `LICENSE` (real use 2026-11-02: a search by
-  the step's words listed both, and openapi.json). `--repo-dir` without a `harness.toml` refuses with a `milestone` row.
+  the step's words listed both, and openapi.json). `--repo-dir` without a `harness.toml` refuses with a `milestone` row. **Big steps and refusals** (built 2026-12-05, #6589): a brief over the line cap is not a refusal: `write_briefs` halves that
+  cluster into chained parts `<step>.p1`, `.p2` (the same splitter as `split_big`, each part waiting for the one before, later steps
+  waiting for the last) and tries each again down to one issue, for the verb and for the queue's lane briefs alike; a refusal
+  that remains (one issue alone over the cap, no test file named) prints ONE `REFUSED:` line with a `milestone` row and exits 1,
+  never a traceback. `--spec` is read against `--repo-dir`, not the cwd; a missing file is a `REFUSED:` line. Tests:
+  `::test_a_cluster_over_the_line_cap_is_split_into_smaller_briefs_not_refused`,
+  `::test_one_issue_too_big_for_a_brief_prints_one_refused_line_and_exits_non_zero`, `::test_a_missing_spec_is_refused_in_a_line`.
   Tests: `::test_the_where_list_names_only_what_the_step_its_behaviours_and_its_issues_name_plus_importers`,
   `::test_a_repo_dir_that_is_not_a_checkout_refuses_with_a_row_not_a_traceback`, `fichero-builder/tests/test_milestone_verb.py::test_plan_orders_clusters_and_asks_instead_of_guessing`,
   `::test_the_where_list_is_the_spec_the_designs_directory_and_the_files_found_by_the_steps_words_with_their_outlines`,

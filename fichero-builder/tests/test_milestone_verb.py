@@ -360,3 +360,47 @@ def test_the_code_preamble_does_not_repeat_what_the_standing_prompt_already_says
     assert len(text) <= 650 and "grep every" not in text and "One commit per issue" not in text
     assert "Test first, then the change" in common and "list every reader" in common, "the prompt still carries them"
     assert "Fixes #N" in text and "Already built: #N" in text and "DONE <short sha" in text
+
+
+def _thirty(tmp_path, body):
+    (tmp_path / "spec.md").write_text(SPEC)
+    (tmp_path / "harness.toml").write_text('[brief]\nrules = "Rule one."\n')
+    issues = [{"number": n, "title": f"issue {n}", "body": "Step: 1.1\n"} for n in range(1, 31)]
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "issues.json").write_text(json.dumps(issues))
+    gh = tmp_path / "bin" / "gh"
+    gh.write_text(f'''#!/bin/sh
+case "$*" in
+  "issue list"*) cat {tmp_path}/issues.json ;;
+  "repo view"*) echo o/r ;;
+  *comments*) echo "[]" ;;
+  *issues/*) n=$(echo "$*" | sed 's/.*issues\\/\\([0-9]*\\).*/\\1/'); python3 -c "import json,sys; print(json.dumps([{{'number': int(sys.argv[1]), 'title': 't', 'body': sys.argv[2], 'user': {{'login': 'u'}}, 'author_association': 'OWNER'}}]))" "$n" "$(python3 -c "print('\\n'.join('line %d' % i for i in range({body})))")" ;;
+  *) exit 1 ;;
+esac
+''')
+    gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
+    return str(gh)
+
+
+def test_a_cluster_over_the_line_cap_is_split_into_smaller_briefs_not_refused(tmp_path, capsys):
+    gh = _thirty(tmp_path, 30)  # 5 issues x 30 lines per part is over 120 lines; 2 or 3 issues fit
+    rc = cli.main(["milestone", "m1", "--spec", "spec.md", "--repo-dir", str(tmp_path), "--out", str(tmp_path / "out"), "--base", "abc1234", "--gh", gh])
+    out = capsys.readouterr().out
+    assert rc == 0 and "REFUSED" not in out
+    briefs = sorted(os.listdir(tmp_path / "out"))
+    assert len(briefs) > 6
+    assert all(len((tmp_path / "out" / b).read_text().splitlines()) <= 120 for b in briefs)
+    assert sum(out.count(f"#{n}") for n in range(1, 31)) >= 30
+
+
+def test_one_issue_too_big_for_a_brief_prints_one_refused_line_and_exits_non_zero(tmp_path, capsys):
+    gh = _thirty(tmp_path, 200)
+    rc = cli.main(["milestone", "m1", "--spec", "spec.md", "--repo-dir", str(tmp_path), "--out", str(tmp_path / "out"), "--base", "abc1234", "--gh", gh])
+    out = capsys.readouterr().out
+    assert rc == 1 and out.count("REFUSED:") == 1 and "the cap is" in out
+
+
+def test_a_missing_spec_is_refused_in_a_line(tmp_path, capsys):
+    (tmp_path / "harness.toml").write_text("")
+    rc = cli.main(["milestone", "m1", "--spec", "nope.md", "--repo-dir", str(tmp_path), "--out", str(tmp_path / "out")])
+    assert rc == 1 and "REFUSED:" in capsys.readouterr().out

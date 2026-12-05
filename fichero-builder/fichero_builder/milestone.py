@@ -5,13 +5,14 @@ The step is read from the issue's `step:N.M` label, its title (`... Step 1.3: ..
 line in the body, or a build-order heading that names the issue (`#### Step 1.3 — title (#N)`, for a spec written before `builder steps`). The build order is parsed by the spec guard's own parser (one parser, never two). Imports nothing from the engine."""
 from __future__ import annotations
 
+import functools
 import importlib.util
 import json
 import re
 import subprocess
 from pathlib import Path
 
-from fichero_builder import client, codemap
+from fichero_builder import brief_tool, client, codemap
 
 STEP_IN_TITLE = r"\b{slug} Step (\d+\.\d+)\b"   # `<spec slug> Step 1.3: ...`, the shape `builder steps` files
 STEP_IN_BODY = re.compile(r"^Step:?\s+(\d+\.\d+)\b", re.M)  # a bare line counts only inside the spec's own milestone
@@ -77,25 +78,32 @@ MAX_ISSUES = 5  # ponytail: a step names at most this many issues (the owner's b
 MAX_BODY_BYTES = 30000  # ponytail: issue text that long needs about a diff of [check].max_lines; a constant until a run shows the ratio
 
 
-def split_big(clusters: list[dict]) -> list[dict]:
-    """local.speed.big-steps-are-split-before-they-are-sent: a cluster of more than MAX_ISSUES issues, or of two or more whose text passes MAX_BODY_BYTES, becomes parts `<step>.p1`, `.p2`, ... of
-    near-equal size, in issue order; part k waits for part k-1, the first part for what the step waited for, and a cluster that waited for
-    the step waits for its last part."""
+def split_parts(clusters: list[dict], parts) -> list[dict]:
+    """Each cluster cut into `parts(cluster)` parts `<step>.p1`, `.p2`, ... of near-equal size, in issue order; part k waits for part k-1,
+    the first part for what the step waited for, and a cluster that waited for the step waits for its last part. One part leaves it whole."""
     out, last = [], {}
     for c in clusters:
         n = len(c["issues"])
-        body = sum(len(i.get("body") or "") for i in c["issues"])
-        if n <= MAX_ISSUES and (n < 2 or body <= MAX_BODY_BYTES):
+        k = min(n, parts(c))
+        if k <= 1:
             out.append({**c, "waits": [last.get(w, w) for w in c["waits"]]})
             continue
-        k = min(n, max(-(-n // MAX_ISSUES), -(-body // MAX_BODY_BYTES)))  # parts, rounded up: by the issue count and by the issue text
         size = -(-n // k)
         for j in range(k):
             step = f"{c['step']}.p{j + 1}"
-            out.append({**c, "step": step, "title": f"{c['title']} (part {j + 1} of {k})", "issues": c["issues"][j * size:(j + 1) * size], "of": c["step"],
+            out.append({**c, "step": step, "title": f"{c['title']} (part {j + 1} of {k})", "issues": c["issues"][j * size:(j + 1) * size], "of": c.get("of", c["step"]),
                         "waits": [last.get(w, w) for w in c["waits"]] if j == 0 else [f"{c['step']}.p{j}"]})
         last[c["step"]] = f"{c['step']}.p{k}"
     return out
+
+
+def split_big(clusters: list[dict]) -> list[dict]:
+    """local.speed.big-steps-are-split-before-they-are-sent: a cluster of more than MAX_ISSUES issues, or of two or more whose text passes
+    MAX_BODY_BYTES, becomes near-equal parts (split_parts)."""
+    def parts(c):
+        n, body = len(c["issues"]), sum(len(i.get("body") or "") for i in c["issues"])
+        return 1 if n <= MAX_ISSUES and (n < 2 or body <= MAX_BODY_BYTES) else max(-(-n // MAX_ISSUES), -(-body // MAX_BODY_BYTES))
+    return split_parts(clusters, parts)
 
 
 def plan(issues: list[dict], steps: list[dict], slug: str) -> dict:
@@ -196,18 +204,28 @@ def where_map(spec_path, step: str, repo: str, binary: str, issues=()) -> list[s
 
 def write_briefs(planned: dict, *, out, repo_dir, base: str, rules: str, fetch, cluster, spec_path=None, binary: str = "", lane: str = "") -> list[Path]:
     """One brief file per cluster, through the brief tool (`fetch` reads an issue with its comments, `cluster` builds the text);
-    each carries the step's map when the spec is given."""
+    each carries the step's map when the spec is given. A brief over the line cap halves its cluster into chained parts (split_parts),
+    each tried again down to one issue; `planned["clusters"]` ends as the clusters written."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    written = []
-    for c in planned["clusters"]:
-        issues = [fetch(i["number"]) for i in c["issues"]]
+    issue_text = functools.cache(fetch)  # each issue is read once, however often its cluster is split
+    written, todo, done = [], list(planned["clusters"]), []
+    while todo:
+        c = todo.pop(0)
+        issues = [issue_text(i["number"]) for i in c["issues"]]
         where = where_map(spec_path, c.get("of", c["step"]), str(repo_dir), binary, issues) if spec_path else []
-        text = cluster(issues, repo=str(repo_dir), branch=f"lane-{lane}" if lane else f"step-{c['step']}", base="the lane's head" if lane else base, rules=rules, where=where)
+        try:
+            text = cluster(issues, repo=str(repo_dir), branch=f"lane-{lane}" if lane else f"step-{c['step']}", base="the lane's head" if lane else base, rules=rules, where=where)
+        except brief_tool.Refused as e:
+            if not e.over_cap or len(c["issues"]) < 2:
+                raise
+            todo = split_parts([c, *todo], lambda x: 2 if x is c else 1)
+            continue
         if lane:  # a managed worker's brief: owner paths rewritten (an issue's text never inlines a file: SECURITY), its own done line cut (alert 544)
-            from fichero_builder import brief_tool
             text = brief_tool.for_worker(text, lane, allow=())[0]
         p = out / f"brief-step-{c['step']}.txt"
         p.write_text(text)
         written.append(p)
+        done.append(c)
+    planned["clusters"][:] = done
     return written
