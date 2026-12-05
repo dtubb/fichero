@@ -1812,6 +1812,31 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   **Step from the label** (built 2026-11-01): the verb lists issues with their labels and reads the step from `step:N.M`
   first; the title shape and the `Step: N.M` body line are the fallback for an issue with no step label. Test:
   `fichero-builder/tests/test_milestone_verb.py::test_the_step_label_is_read_first_and_the_title_shape_only_for_an_issue_with_no_step_label`.
+- `dev-workflows.tool.burn` [OK] (built 2026-12-05) — `builder burn add <milestone>` works a milestone's open issues down to zero in a lane
+  `burn-<milestone>` (the milestone `(none)` is the lane `burn-unplaced`). It adds the lane to `[loop].only` and queues its first
+  step: `spec-1` (write or convert the milestone's spec; the `Spec` and `Builder format` cells of `specs/build-order.md` say which)
+  when the milestone has no spec in the builder's format, else `burn-1`. **Continuation:** when a `burn-N` step lands, the loop
+  applies its verdicts and queues `burn-<N+1>` from what is still open, a batch of at most 30 issues, smallest text first; the lane
+  ends with a `burn` row when nothing is open that the builder may work; a step already queued is never queued twice.
+  **Verdicts:** each step's worker triages every issue in its brief before writing code and writes one JSON row an issue to
+  `<workroot>/<lane>/verdicts-<step>.jsonl` (the worker has no GitHub token): `done`, `obsolete` and `duplicate` close the issue
+  with the evidence as a comment (a duplicate names `of`), `partial` rewrites the issue text to what is left, `never-done` is built
+  by the step and closed by its `Fixes #N`, `owner` labels it `awaiting-owner` with the one-line question, `place` moves an
+  unplaced issue to a milestone. The file is data: a row for an issue outside the step, an unknown verdict, a missing verdict or a
+  closing verdict with no evidence changes nothing and is a `burn` row. **Never close an owner's issue:** an issue labelled
+  `awaiting-owner` or `owner` is never briefed and never closed by a burn verdict, the labels re-read live when the verdict is
+  applied; `builder burn owner` lists the `awaiting-owner` issues. **Unplaced pass:** the `burn-unplaced` lane's steps are
+  triage-only and tick ahead of the other lanes' fresh work. **Counts:** `builder burn counts`, the console's Burn-down table
+  and the ETA row show, per milestone with a burn lane, the open issues, those closed in the last 7 days and the applied
+  verdicts by kind. Not yet: the older closers (`issue_reconcile`, bulk triage, `triage.close`) do not check the owner labels;
+  only the burn path does. Tests: `fichero-builder/tests/test_burn.py::test_batch_is_smallest_first_and_never_holds_an_owner_issue`,
+  `::test_landed_step_queues_the_next_with_texts_and_spec`, `::test_the_lane_stops_when_nothing_is_open_or_only_owner_issues_are`,
+  `::test_next_step_is_not_queued_twice_and_other_lanes_are_left_alone`, `::test_spec_1_landing_queues_burn_1`,
+  `::test_verdicts_close_comment_and_label`, `::test_an_owner_labelled_issue_is_never_closed`,
+  `::test_a_forged_or_incomplete_verdict_file_changes_nothing`, `::test_place_moves_an_unplaced_issue`,
+  `::test_add_lane_picks_spec_1_without_a_builder_spec_and_burn_1_with_one`,
+  `::test_unplaced_pass_is_a_triage_only_step_that_ticks_first`, `::test_counts_per_milestone_open_closed_this_week_and_verdicts`,
+  `::test_landing_a_burn_step_applies_and_continues`, `::test_console_roadmap_carries_the_burn_counts`.
 - `dev-workflows.tool.work` [PARTIAL] (#6116) — `builder work --brief FILE --worktree W --name N --issues N...` is the build,
   check, review and land chain as one process: `builder run`, then on end `done` the worktree's commits as patches
   (`git format-patch` over `origin/<[land].branch>` into `<state>/patches-<name>/`), the branch fetched into
@@ -6398,8 +6423,8 @@ Steps a long-running builder can take from the heading. `Depends on` defaults to
 - Size: S
 
 ##### Step 2.3 — the chain as verbs: `builder milestone`, `builder spec`, `builder steps` (owner 2026-11-01)
-- Behaviours: `dev-workflows.tool.milestone`, `dev-workflows.tool.work`, `dev-workflows.tool.spec`, `dev-workflows.tool.steps`, `dev-workflows.tool.file`
-- Tests: fichero-builder/tests/test_milestone_verb.py, fichero-builder/tests/test_work_verb.py, fichero-builder/tests/test_spec_verb.py, fichero-builder/tests/test_steps_verb.py, fichero-builder/tests/test_file_verb.py
+- Behaviours: `dev-workflows.tool.milestone`, `dev-workflows.tool.burn`, `dev-workflows.tool.work`, `dev-workflows.tool.spec`, `dev-workflows.tool.steps`, `dev-workflows.tool.file`
+- Tests: fichero-builder/tests/test_milestone_verb.py, fichero-builder/tests/test_burn.py, fichero-builder/tests/test_work_verb.py, fichero-builder/tests/test_spec_verb.py, fichero-builder/tests/test_steps_verb.py, fichero-builder/tests/test_file_verb.py
 - Depends on: 2.1
 - Size: M
 
@@ -7205,6 +7230,7 @@ Every behaviour names its test above, written in its step; each `security.*` and
 | `dev-workflows.quality.perf-rung-app` | 2.31 |
 | `dev-workflows.quality.perf-security-sweep` | 2.32 |
 | `dev-workflows.tool.milestone` | 2.3 |
+| `dev-workflows.tool.burn` | 2.3 |
 | `dev-workflows.tool.work` | 2.3 |
 | `dev-workflows.tool.spec` | 2.3 |
 | `dev-workflows.tool.steps` | 2.3 |
