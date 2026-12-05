@@ -189,3 +189,44 @@ def test_apply_partly_closes_the_done_comments_only_a_partly_built_row_and_moves
     assert "comments" not in s["7"], "nothing built: no comment"
     assert counts == {"closed": 1, "kept-milestone": 0, "kept-commented": 1, "errors": 0}
     assert "milestone" not in (tmp_path / "calls").read_text()
+
+
+LIST_GH = """#!/usr/bin/env python3
+import json, sys
+if "--state" in sys.argv and sys.argv[sys.argv.index("--state") + 1] == "open":
+    print(json.dumps([
+        {"number": 2, "title": "t", "body": "", "labels": [{"name": "type:bug"}], "milestone": {"title": "m2"}},
+        {"number": 9, "title": "t", "body": "", "labels": [], "milestone": None}]))
+else:
+    sys.exit(3)
+"""
+
+
+def _list_gh(tmp_path):
+    gh = tmp_path / "gh"
+    gh.write_text(LIST_GH)
+    gh.chmod(0o755)
+    return str(gh)
+
+
+def test_issue_rows_gives_label_names_and_the_milestone_title_and_raises_when_gh_fails(tmp_path):
+    gh = _list_gh(tmp_path)
+    rows = issue_reconcile.issue_rows("open", "number,title,body,labels,milestone", 10, gh=gh)
+    assert [(r["number"], r["labels"], r["milestone"]) for r in rows] == [(2, ["type:bug"], "m2"), (9, [], "")]
+    import pytest
+    with pytest.raises(RuntimeError, match="gh issue list failed"):
+        issue_reconcile.issue_rows("closed", "number", 10, gh=gh)
+
+
+def test_link_audit_reads_issues_through_issue_data_and_compares_the_milestone_title(tmp_path, monkeypatch):
+    mod = issue_reconcile
+    monkeypatch.setattr(mod, "GH", _list_gh(tmp_path))
+    monkeypatch.setattr(mod, "load_specs", lambda ref: [("docs/s.md", SPEC)])
+    monkeypatch.setattr(mod, "_git", lambda *a: "")
+    monkeypatch.setattr(mod, "milestone_data", lambda: {"m1": {"title": "m1", "number": 1, "open_issues": 1, "closed_issues": 0}})
+    assert list(mod.issue_data()) == [2, 9] and mod.issue_data()[2]["milestone"] == "m2"
+    a = mod.link_audit("HEAD")
+    assert a["1-no-spec-link"] == [9], "#2 is owned by a.half; #9 is owned by nothing"
+    assert [(r["number"], r["have"], r["want"]) for r in a["3-milestone-mismatch"]] == [(2, "m2", ["m1"])]
+    assert [r["id"] for r in a["2-nonok-no-open-issue"]] == []
+    assert a["4-spec-milestone"] == []
