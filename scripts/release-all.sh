@@ -740,7 +740,7 @@ fi
 
 mac_testflight() {
   echo
-  echo "── Mac TestFlight: archive + upload ──"
+  echo "── Mac TestFlight: archive, export, upload ──"
 
   echo "  TestFlight version: $TESTFLIGHT_MARKETING_VERSION ($TESTFLIGHT_BUILD_VERSION)"
   install_mac_app_store_profile
@@ -800,7 +800,7 @@ mac_testflight() {
   <key>method</key>
   <string>app-store-connect</string>
   <key>destination</key>
-  <string>upload</string>
+  <string>export</string>
   <key>teamID</key>
   <string>QAPB6CWYR6</string>
   <key>signingStyle</key>
@@ -831,18 +831,34 @@ PLIST
 
   rm -rf "$MAC_EXPORT_DIR"
   need_disk "the Mac export" || fail_part "not enough disk for the Mac export"
+  # Two steps, each with its own log: `exportArchive` with destination upload stalled three times on the 1.16 GB pkg
+  # (2026-12-05); a local export (about 12 min, mostly codesign) then `altool` (about 13 min) finished.
   if ! upload_with_watchdog "$RELEASE_DIR/mac-export.log" mac-export "$MAC_EXPORT_DIR" xcodebuild -exportArchive \
     -archivePath "$MAC_ARCHIVE_PATH" \
     -exportPath "$MAC_EXPORT_DIR" \
     -exportOptionsPlist "$MAC_EXPORT_OPTIONS" \
     -allowProvisioningUpdates \
     "${AUTH_ARGS[@]}"; then
-    echo "error: Mac TestFlight export/upload failed" >&2
-    echo "       Check App Store Connect permissions and Mac App Distribution/Mac Installer Distribution signing assets." >&2
-    fail_part "export/upload failed (log: $RELEASE_DIR/mac-export.log)"
+    echo "error: Mac TestFlight export failed" >&2
+    echo "       Check Mac App Distribution/Mac Installer Distribution signing assets." >&2
+    fail_part "export failed (log: $RELEASE_DIR/mac-export.log)"
   fi
+  MAC_PKG="$MAC_EXPORT_DIR/Fichero.pkg"
+  [ -f "$MAC_PKG" ] || fail_part "export wrote no $MAC_PKG (log: $RELEASE_DIR/mac-export.log)"
+  [ -f "$APP_STORE_CONNECT_KEY_PATH" ] || fail_part "Mac upload needs the App Store Connect key at APP_STORE_CONNECT_KEY_PATH"
+  if ! upload_with_watchdog "$RELEASE_DIR/mac-upload.log" mac-upload "$MAC_EXPORT_DIR" xcrun altool --upload-package "$MAC_PKG" -t macos \
+    --api-key "$APP_STORE_CONNECT_KEY_ID" \
+    --api-issuer "$APP_STORE_CONNECT_ISSUER_ID" \
+    --p8-file-path "$APP_STORE_CONNECT_KEY_PATH" \
+    --show-progress; then
+    echo "error: Mac TestFlight upload failed" >&2
+    fail_part "upload failed (log: $RELEASE_DIR/mac-upload.log)"
+  fi
+  grep -q "UPLOAD SUCCEEDED" "$RELEASE_DIR/mac-upload.log" \
+    || fail_part "altool printed no UPLOAD SUCCEEDED (log: $RELEASE_DIR/mac-upload.log)"
+  rm -f "$MAC_PKG"
 
-  # exportArchive returns on upload completion, NOT when Apple finishes
+  # altool returns on upload completion, NOT when Apple finishes
   # processing the build into TestFlight. By default we stop here and let Apple
   # email the team when processing completes/fails — no polling, no JWT, no
   # ASC-key dependency. --wait-for-processing opts into polling the ASC REST
