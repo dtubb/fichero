@@ -721,6 +721,7 @@ view's per-step rates (decision 37); no second model.
   counts and the elapsed time update live from the change stream. Acceptance: while page 5 of 20 works, the outline shows it
   highlighted with the 4 done pages folded under "4 done"; scrolling away stops the reveal until the person selects the run again.
   *Not built:* the outline view and its model; none has a test yet.
+- `activity.run.footer-counts-its-runs` — **[PARTIAL]** (#7224, #7118; built, the Swift test not yet run) the Runs footer's "pages done" is the sum of the listed runs' own done counts (`ActivityPane.pagesDoneByRuns`), "N pages done by these runs", not the history's finished-job count, which read 0 while the rows read 80 of 90. Acceptance: a run row of 80 of 90 gives a footer of 80. *Test:* `ActivityFooterPagesDoneTests` in `ActivityForegroundGlyphTests.swift`; the engine's 3-file run at mid-step and at the end, `fichero-server/tests/unit/execution/test_three_file_run_outline_7224.py` (2 passed). *Not built:* the outline view's rows (current row revealed, done folded, failed inline) and the run row's target and item count.
 - `activity.run.failed-page-inline` — **[GAP]** (#7118) a failed page shows its error inline; selecting it offers Retry and Show Page,
   and its Tools list under it. Acceptance: a failed page row reads its reason on the row, and its selection offers exactly Retry and
   Show Page. *Not built:* no test yet.
