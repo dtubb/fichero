@@ -101,8 +101,8 @@ the engine done, the app not seen in a build); a started recipe does not redo wh
 (`source.recipe.done-is-not-redone`); a project with no pages says so and queues nothing.
 
 - `recipes-run.journey.start-on-project-or-folder` — **[PARTIAL]** (#5540; `source.recipe.folder-scoped-start` (P)
-  owns it) Start on the project, "Run the Recipe on This Folder…" on a folder, and an import's own run are
-  one loop (`runner.enqueue`); the folder's plan covers only its live pages. *Left:* the app's folder Start
+  owns it) Start on the project, "Run the Recipe on This Folder…" on a folder or on any selection (#7223: "… on This Item…", "… on These N
+  Items…"), and an import's own run are one loop (`runner.enqueue`); the folder's plan covers only its live pages. *Left:* the app's folder Start
   seen in a build; Set Up… shows the whole project's plan when a folder's refusal is the reason.
 - `recipes-run.journey.start-opens-the-run` — **[OK]** (#5576) pressing Start closes Set Up and opens the
   run in Activity (the window, the run's row selected), so the person sees where the work went. Built at every

@@ -2959,12 +2959,16 @@ Projects
   `MenuTerminologyBoundaryTests.testRunTheRecipeOnThisFolderIsOneComponent`, `testRecipeFolderScope`,
   `testProjectMenuDeclaresTheStageSectionsInRecipeOrder`, and
   `RecipeSetupStoreTests.folderPlanAndStartSendTheFolder`): one item, "Run the Recipe on This Folder…", in the
-  Project menu's Read section and in the library's and the sidebar's folder context menus (one component, one
-  label, one action). It acts on one folder: the clicked folder in a context menu (not a folder among several
-  selected); in the menu bar the one selected folder, or with nothing selected the folder the window shows; with
-  anything else the menu bar's item is disabled and says "Select one folder to run the recipe on", and a context
-  menu does not offer it. It reads the folder's Start plan (`folder_id`) and, when the plan can start, starts it
-  on that folder and opens the run in Activity, as Start does; when it cannot, Set Up… opens so the steps say why,
+  Project menu's Read section and in the library's and the sidebar's context menus (one component, one action).
+  It is offered on ANY selection, never hidden or greyed by its kind (#7223, #6411; owner 2026-12-05): one file or
+  PDF, several, a folder, a folder of folders. Its label says what it acts on: "Run the Recipe on This Folder…"
+  for one folder, "… on This Item…" for one other item, "… on These N Items…" for several. It acts on the clicked
+  row, or on the selection when the clicked row is in it (Finder semantics); in the menu bar on the selection, or
+  with nothing selected on the folder the window shows; with neither it is disabled and says "Select an item or a
+  folder to run the recipe on". One folder starts through the folder's Start plan (`folder_id`); any other
+  selection starts on the pages under it (`documents`, folders recursive; a selection with no pages is refused in
+  words). Run Step ▸ is offered beside it on every surface, including Project › Read › Reading ▸. When the plan
+  can start, it opens the run in Activity, as Start does; when it cannot, Set Up… opens so the steps say why,
   as Start does. Not seen: Set Up… then shows the whole project's plan, so a refusal only the folder has (a folder
   with no pages) is not on its screen.
 - `source.recipe.batch-at-archive-scale` — **[OK]** (#5540; rule 9 of `compute/jobs-and-fine-tuning.md`; built
