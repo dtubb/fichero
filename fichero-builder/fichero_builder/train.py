@@ -70,9 +70,6 @@ def size_after(size: int, res: Result, cfg: Cfg) -> int:
     return size if res.base_red else next_size(size, res.result, cfg)
 
 
-AREAS = ("docs", "app", "other")
-
-
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
     """local.train.one-area-per-train: "docs" when every path is under docs/ or is a top-level `*.md`, and none is a file a guard reads (a
     [check.guard_inputs] entry naming a file, or a path under one); "app" when any path is under `build_paths`; else "other". An `.md`
