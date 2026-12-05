@@ -1274,8 +1274,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     s["session"] = "kept"
                 procs.send(lane, Path(brief_of(s)).read_text())  # a send-back or a fix round writes it (review 2026-11-02: the finding never reached a live session)
         except (RuntimeError, OSError, ValueError, KeyError) as e:  # a refusal is a row, never a traceback
-            if rules_error(e) and s.get("rules_retry") != s.get("head", ""):  # the loop's own old code: the step waits once per head for the re-exec
-                s["rules_retry"] = s.get("head", "")
+            if rules_error(e) and s.get("rules_wait") != s.get("head", ""):  # the loop's own old code: the step waits once per head for the re-exec
+                s["rules_wait"] = s.get("head", "")  # its own marker: retry_rules_blocked keeps its one retry after the re-exec
                 move(s, "queued", f"rules newer than this code: {e}")
                 _follow_now(getattr(procs, "root", "") or "")
                 return True

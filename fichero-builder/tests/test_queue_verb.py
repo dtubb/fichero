@@ -870,3 +870,4 @@ def test_a_step_start_refused_by_newer_rules_goes_back_to_queued_once_per_head_t
     assert run(fake) == 0
     assert tries == ["1.1", "1.1"] and steps()["1.1"]["state"] == "blocked"
     assert [r for r in journal.read() if r["event"] == "queue" and r.get("step") == "1.1" and r.get("state") == "queued"]
+    assert queue.retry_rules_blocked(lambda m: None) == ["m1"] and steps()["1.1"]["state"] == "queued", "the re-exec retries it once more"
