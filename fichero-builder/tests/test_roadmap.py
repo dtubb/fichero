@@ -177,3 +177,22 @@ def test_a_milestone_with_a_lane_is_not_a_gap_and_unreadable_sources_are_unjudge
     assert roadmap.gaps(root, d, ["m1"], [], None, issues, [{"id": "m1", "steps": []}])["phase-milestone-no-lane"] == []
     g = roadmap.gaps(root, d, ["m1"], [], None, None, None)
     assert g["milestone-not-on-github"] == g["issue-no-milestone"] == g["phase-milestone-no-lane"] == []
+
+
+def test_code_with_no_spec_is_a_gap_and_names_the_issue_title(tmp_path):
+    (tmp_path / "docs/contributor_manual/specs").mkdir(parents=True)
+    (tmp_path / "docs/contributor_manual/specs/a.md").write_text("# a\n")
+    (tmp_path / "pkg/one").mkdir(parents=True), (tmp_path / "pkg/two").mkdir(), (tmp_path / "pkg/__pycache__").mkdir()
+    (tmp_path / roadmap.CODE_AREAS).write_text("roots: [pkg]\nareas:\n  - {id: one, path: pkg/one, specs: [a.md]}\n  - {id: mcp, path: m, specs: []}\n  - {id: old, path: o, specs: [gone.md]}\n")
+    g = roadmap.code_area_gaps(tmp_path)
+    assert g["code-area-no-spec"] == ["mcp (m)", "old (o) names a missing spec"] and g["code-area-unmapped"] == ["pkg/two"]
+    assert roadmap.area_issue_titles(tmp_path) == ["Spec: mcp", "Spec: old"]
+    (tmp_path / roadmap.CODE_AREAS).unlink()
+    assert roadmap.code_area_gaps(tmp_path)["code-area-unmapped"] == [f"{roadmap.CODE_AREAS} is missing"]
+
+
+def test_the_committed_code_areas_name_real_paths_and_cover_every_directory():
+    g = roadmap.code_area_gaps(REPO)
+    assert g["code-area-unmapped"] == []
+    assert all((REPO / a["path"]).exists() for a in roadmap._yaml(REPO / roadmap.CODE_AREAS)["areas"])
+    assert "Spec: mcp-server" in roadmap.area_issue_titles(REPO)
