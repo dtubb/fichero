@@ -1274,6 +1274,10 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     s["session"] = "kept"
                 procs.send(lane, Path(brief_of(s)).read_text())  # a send-back or a fix round writes it (review 2026-11-02: the finding never reached a live session)
         except (RuntimeError, OSError, ValueError, KeyError) as e:  # a refusal is a row, never a traceback
+            if isinstance(e, ValueError) and RULES_NEWER.search(str(e)):  # the loop's own old code: the step waits for the re-exec, never blocks
+                move(s, "queued", f"rules newer than this code: {e}")
+                _follow_now(getattr(procs, "root", "") or "")
+                return True
             return block(s, f"the step could not start: {e}")
         lane["session_step"], lane["session_head"] = s["step"], procs.head_of(lane)  # what an adopting loop checks (items: step and head must match)
         move(s, "sent", f"message {lane['seq']}")
@@ -3366,6 +3370,8 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     (a thread; inline when `chains` is None). One at a time; a step's cheap rungs never wait for it."""
     if not train_on(procs) or train_hold().exists():  # `queue hold-trains`: the running train finishes, none starts
         return
+    if DRAIN[0]:  # new builder code on disk (a follow): no train starts on the old code, so the re-exec comes when the running one ends
+        return
     _train_memory()
     first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive()
     base_tid = ""
@@ -3398,6 +3404,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
 
     def run_it():
         t0 = _now()
+        config_error = False
         try:
             try:
                 res = procs.train_run(spec, tid, **kw)
@@ -3410,6 +3417,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 journal.append("train", id=tid, steps=[x["key"] for x in spec], result="rules-error", detail=str(e)[:300], followed=followed)
                 res = procs.train_run(spec, tid, **kw)
         except Exception as e:  # noqa: BLE001 - a train that cannot run is a row and an alert; its steps wait again
+            config_error = isinstance(e, ValueError) and bool(RULES_NEWER.search(str(e)) or str(e).startswith("harness.toml"))
             # 2026-11-28: "PermissionError: [Errno 1] Operation not permitted" said neither where nor what: the row has both now
             journal.append("train", id=tid, steps=[x["key"] for x in spec], result="error", detail=f"{type(e).__name__}: {e}"[:500],
                            path=str(getattr(e, "filename", "") or ""), traceback=traceback.format_exc()[-3000:])
@@ -3434,7 +3442,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         train.CANCEL.pop(tid, None)
         # local.train.speculative-cancel-is-no-result: its base's own result is already counted; a train that set its app steps aside on a
         # Swift NOT RUN says nothing about the size (dev-workflows.check.swift-tests-command)
-        if res.result != "cancelled" and not res.aside:
+        if res.result != "cancelled" and not res.aside and not config_error:  # the loop's own rules error says nothing about the steps
             RECENT.append(res.result)
             del RECENT[:-5]
             TRAIN_SIZE[0] = train.size_after(size, res, TRAIN[0])
