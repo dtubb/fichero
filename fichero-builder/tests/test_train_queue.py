@@ -857,3 +857,29 @@ def test_the_size_floor_is_capped_at_max_steps(world):
     queue.TRAIN[0] = train.Cfg(size_floor=8, max_steps=6)
     queue.TRAIN_SIZE[0] = 1
     assert queue._pick_train("")[2] == 6
+
+
+def test_a_rules_error_in_the_loop_is_not_a_train_result_and_new_code_on_disk_starts_no_train(world, monkeypatch):
+    """2026-12-02 21:53-22:43: the followed landing named a [check].auto rule the running loop did not know; every train failed
+    "unknown rules" and the size fell 12 -> 1. That error is the loop's own: no result, no size change; and while new code waits
+    for its re-exec (DRAIN) no train starts."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(max_steps=12, min_steps=1))
+    monkeypatch.setattr(queue, "TRAIN_SIZE", [12])
+    monkeypatch.setattr(queue, "_follow_now", lambda root: "")
+    calls = []
+
+    def boom(spec, tid, **kw):
+        calls.append(tid)
+        raise ValueError("harness.toml [check].auto: unknown rules ['x'] (known: [])")
+    t.fake.procs.train_run = boom
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=1.0)
+    queue.save(lanes)
+    monkeypatch.setattr(queue, "DRAIN", [True])
+    queue.train_when_due(t.fake.procs, None)
+    assert calls == []
+    monkeypatch.setattr(queue, "DRAIN", [False])
+    queue.train_when_due(t.fake.procs, None)
+    assert len(calls) == 2, "the train ran once and once more after the follow"
+    assert queue.TRAIN_SIZE[0] == 12 and queue.RECENT == []

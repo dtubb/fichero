@@ -854,3 +854,22 @@ def test_workers_zero_starts_nothing_while_other_counts_keep_one_per_lane(tmp_pa
     for n, lanes, want in ((0, 3, 0), (1, 3, 3), (4, 2, 4)):
         (tmp_path / "harness.toml").write_text(f"[queue]\nworkers = {n}\n")
         assert queue.worker_slots(tmp_path, lanes) == want
+
+
+def test_a_step_start_refused_by_newer_rules_stays_queued_never_blocked_with_one_follow_and_one_alert(state, monkeypatch):
+    """2026-12-02: a start refused "unknown rules" blocked the step; it now waits queued, however many ticks the old code lives."""
+    lane(state)
+    fake = Fake()
+    tries, follows = [], []
+    fake.procs.start = lambda lane_, step: (tries.append(step["step"]), (_ for _ in ()).throw(ValueError("harness.toml [check].auto: unknown rules ['x'] (known: [])")))[1]
+    monkeypatch.setattr(queue, "_follow_now", lambda root: follows.append(1) or "")
+    monkeypatch.setattr(queue, "DRAIN", [False])
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)  # no follow helped: tried again, no row
+    monkeypatch.setattr(queue, "DRAIN", [True])  # a follow moved the code: the re-exec is coming
+    for _ in range(3):
+        queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    assert len(tries) == 2 and steps()["1.1"]["state"] == "queued", "with DRAIN set, later ticks never call start"
+    assert len(follows) == 1 and len([r for r in journal.read() if r["event"] == "alert"]) == 1
+    assert len([r for r in journal.read() if r["event"] == "queue" and r.get("step") == "1.1" and r.get("state") == "queued" and "rules newer" in r.get("detail", "")]) == 1
+
