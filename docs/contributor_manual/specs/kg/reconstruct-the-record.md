@@ -246,6 +246,9 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
   an inference naming the claims it rests on and the rule that found it, never as a statement. A person can dismiss
   one, or make it a lead in a research folder (`research.ops.learn.kg-proposes-terms`, `ui/research-operations.md`).
   *Test (to write):* test_implied_gaps.py (a series 1 to 10 without 7 lists 7 once, with the nine claims it rests on).
+  Built: `knowledge/implied_gaps.py` `implied_series_gaps` (numbers absent from a numbered series, each one inference
+  with the rule and the claims it rests on), covered by that test. Not built: the other rules (an act cited and not
+  held, a role with no second trace), the list a person reads, dismissing one and making it a lead.
 - `record.date.proposed-from-parallels` — **[GAP]** (#5341 → #6983) an undated document gets a proposed date range and
   place from its nearest dated parallels (shared formulae, names and hand), shown with the parallels as evidence and
   stored as a qualifier with the basis `inferred` (`kg/kg-confidence-and-provenance.md` section H), never as a written
