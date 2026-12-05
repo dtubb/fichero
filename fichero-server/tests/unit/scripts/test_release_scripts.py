@@ -546,3 +546,26 @@ def test_a_second_release_the_same_day_updates_main_by_a_branch_with_the_build_s
     assert r.returncode == 0, r.stdout + r.stderr
     assert [c for c in calls if c.startswith(("git push", "gh pr merge"))] == [
         "git push origin abc123:refs/heads/release/2026.11.27-41", "gh pr merge release/2026.11.27-41 --merge"]
+
+
+def test_the_mac_testflight_step_exports_locally_then_uploads_with_altool() -> None:
+    """The 1.16 GB Mac pkg stalled three times under `exportArchive` with destination upload (2026-12-05):
+    the step exports to a local dir, then `altool --upload-package` sends it with the API key variables."""
+    text = _script_text(RELEASE_ALL)
+    mac = text[text.index("mac_testflight() {"):text.index("# Publish right after the DMG")]
+    assert "<string>export</string>" in mac
+    assert "<string>upload</string>" not in mac
+    export = mac.index("-exportArchive")
+    upload = mac.index("xcrun altool --upload-package")
+    assert export < upload < mac.index("--wait-for-processing")
+    altool = mac[upload:mac.index("UPLOAD SUCCEEDED")]
+    assert "-t macos" in altool
+    assert '--api-key "$APP_STORE_CONNECT_KEY_ID"' in altool
+    assert '--api-issuer "$APP_STORE_CONNECT_ISSUER_ID"' in altool
+    assert '--p8-file-path "$APP_STORE_CONNECT_KEY_PATH"' in altool
+    assert "--show-progress" in altool
+    assert "mac-export.log" in mac and "mac-upload.log" in mac
+    assert 'rm -f "$MAC_PKG"' in mac[mac.index("UPLOAD SUCCEEDED"):]
+    # the iOS step keeps its single exportArchive upload
+    ios = text[text.index("ios_testflight() {"):]
+    assert "<string>upload</string>" in ios

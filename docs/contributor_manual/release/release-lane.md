@@ -43,7 +43,7 @@ check back when it exits; no per-step polling:
 - **`notarize.sh` submits WITHOUT `--wait`** and polls `notarytool info`
   instead (the `--wait` mode hits deadline-exceeded failures), stapling once
   Apple returns Accepted. Do not "simplify" it back to `--wait`.
-- **TestFlight processing-wait (opt-in)**: `xcodebuild -exportArchive` returns on
+- **TestFlight processing-wait (opt-in)**: `altool` returns on
   *upload* completion, not when Apple finishes *processing* the build into
   TestFlight. **By default the lane stops at a successful upload** and lets Apple
   email the team when processing completes/fails — no polling, no JWT, no ASC-key
