@@ -1623,6 +1623,16 @@
         "response_model": "StatusResponse"
       },
       {
+        "method": "POST",
+        "path": "/auth/rekey",
+        "operation_id": "rekey_api_auth_rekey_post",
+        "summary": "Rekey",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "RekeyRequest",
+        "response_model": "StatusResponse"
+      },
+      {
         "method": "GET",
         "path": "/auth/sessions",
         "operation_id": "list_sessions_api_auth_sessions_get",
