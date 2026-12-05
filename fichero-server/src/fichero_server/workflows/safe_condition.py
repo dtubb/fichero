@@ -29,6 +29,16 @@ SAFE_OPERATORS = {
 }
 
 
+#: Longest sequence a repeat (`'ab' * n`) may build; a condition is text from a workflow file, not a place to allocate gigabytes.
+MAX_REPEAT_LENGTH = 10_000
+
+
+def _refuse_huge_repeat(left: Any, right: Any) -> None:
+    for seq, count in ((left, right), (right, left)):
+        if isinstance(seq, (str, bytes, list, tuple)) and isinstance(count, int) and len(seq) * max(count, 0) > MAX_REPEAT_LENGTH:
+            raise ValueError(f"Repeat longer than {MAX_REPEAT_LENGTH} items")
+
+
 def safe_eval_node(node: ast.AST) -> Any:
     """Recursively evaluate an allowlisted AST node."""
 
@@ -75,6 +85,8 @@ def safe_eval_node(node: ast.AST) -> Any:
             raise ValueError(f"Unsupported binary operator: {type(node.op).__name__}")
         left = safe_eval_node(node.left)
         right = safe_eval_node(node.right)
+        if isinstance(node.op, ast.Mult):
+            _refuse_huge_repeat(left, right)
         return op_func(left, right)
     if isinstance(node, ast.Name):
         if node.id == "True":

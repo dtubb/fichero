@@ -177,3 +177,14 @@ def test_realistic_workflow_conditions():
     assert se("5 > 3 and 'ok' in ['ok', 'fail']") is True
     assert se("(2 + 2) == 4 and not False") is True
     assert se("10 >= 20 or 'a' == 'a'") is True
+
+
+@pytest.mark.parametrize("expr", ["'ab' * 100000000000", "[0] * 100000000000", "100000000000 * (1, 2)", "'ab' * 100000000000 == ''"])
+def test_sequence_repetition_over_the_cap_is_refused_not_allocated(expr):
+    # A condition is text from a workflow file; a huge repeat must raise, not exhaust memory.
+    with pytest.raises(ValueError):
+        se(expr)
+
+
+def test_sequence_repetition_under_the_cap_still_works():
+    assert se("'ab' * 3") == "ababab"
