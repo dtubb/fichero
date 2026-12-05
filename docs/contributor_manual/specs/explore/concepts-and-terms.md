@@ -301,12 +301,17 @@ that rests on a model's readings says so in the footnote itself and cannot be ex
   when and where, who writes it about whom, company, slot. A part whose data the project does not have yet says
   what it waits for and shows nothing invented. On iPhone the parts are swiped. *Test (to write):*
   AttestationSheetTests.swift.
-- `terms.sheet.when-and-where-in-four-states` — **[GAP]** (#5032 → #7019) use along time, by place and by archive is
+- `terms.sheet.when-and-where-in-four-states` — **[PARTIAL]** (#5032 → #7019) use along time, by place and by archive is
   drawn as a rate against what was read, and each period or place is in one of four states that are drawn
   differently: present; absent in pages read with confidence; unknown because the pages are unread or read
   unsurely; no such pages held. A zero is never drawn for the third or fourth state. Builds
-  `explore.corpus.word-use-over-time` and `explore.corpus.ocr-quality-is-shown`. *Test (to write):*
-  test_when_and_where_four_states.py.
+  `explore.corpus.word-use-over-time` and `explore.corpus.ocr-quality-is-shown`. Built: the engine route
+  `GET /api/terms/when-and-where`, by calendar year of the document date from the first to the last dated page of
+  the set; a year is `present`, `absent_read_with_confidence`, `unknown` or `no_pages_held`; only the first two carry
+  a count and a rate per thousand words read (the others carry null), and every year carries its pages held, words
+  read and words read unsurely; undated pages are counted apart. Not built: the drawing in the app, use by place and
+  by archive (documents have no such field; the payload names it in `waits_for`), and the share of the counted text
+  that is machine-read and unchecked. *Test:* `search/test_when_and_where_four_states.py`.
 - `terms.reader.tracked-terms-layer` — **[GAP]** (#5032 → #7019) in the Reader a layer underlines the terms the
   person chose to track in any document; each opens its sheet. Off by default. *Test (to write):*
   TrackedTermsLayerTests.swift.
