@@ -57,6 +57,8 @@ system's small model) stand under "Open questions" further down.
 
 ### 1. Filter bars: one for each pane, or one for everything? (owner, 2026-11-28)
 
+**Ruled** (manager 2026-11-30; the owner may change it): option A, the recommendation: one filter pattern, a filter for each pane, one global search. It is what `panes.chrome.one-filter-pattern` and `panes.bar.one-filter-and-options-component` (owner 2026-11-13) already ask for; section L holds what A adds.
+
 **What exists today.** Eight filter fields, built four ways (read 2026-11-28; file and line in finding 14):
 
 | Pane | Where | What typing narrows | Shows it is filtered | Kept |
@@ -142,6 +144,8 @@ selection change does, and the hand-off to search.
 
 ### 2. Which key is the search field's, and which is a pane filter's?
 
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation: ⌘F is always the search field (`search.always-visible`, owner 2026-11-19), and ⌥⌘F filters or finds in the focused pane. `panes.chrome.one-filter-pattern` is read with that key.
+
 Today the only ⌘F focuses the Items filter, and no key reaches the search field; `search.always-visible` (owner
 2026-11-19) and `ui/menus-and-commands.md` say ⌘F is search, and `panes.chrome.one-filter-pattern` says ⌘F is the Items
 filter. **Recommendation:** ⌘F is always the search field. ⌥⌘F, which is Find in Page today, becomes "filter or find in
@@ -149,6 +153,8 @@ the focused pane": the Reader's find, the Items filter, the sidebar filter, by w
 clears it, then leaves it.
 
 ### 3. Where do saved searches live in the sidebar?
+
+**Ruled** (manager 2026-11-30; the owner may change it): (a), the recommendation: as today, a row the person files anywhere, plus Recent Searches in the field's menu.
 
 Today a saved search is a row in its project's one list, filed wherever it was made, moved into folders like any row
 (the order confirmed 2026-07-21 removed the Saved Searches header: `agent-work/status/SIDEBAR_STATUS.md@fee4cca781^`).
@@ -160,6 +166,8 @@ the same rows.
 
 ### 4. How is a date, tag or attribute filter built?
 
+**Ruled** (manager 2026-11-30; the owner may change it): (a), the recommendation: one token grammar for the search field, a pane filter and a saved search; Ask compiles to the same tokens.
+
 Options: (a) words typed in the one field, each becoming a removable token (`date:1935..1940`, `tag:deed`, `kind:page`,
 `lang:es`, `flagged`, `notary:"Juan de A."`), with the field's menu inserting the same tokens so nobody has to remember
 them; (b) rows of pop-ups under the field (Finder's "Kind is … / Date is …" rows); (c) plain language only, through
@@ -170,6 +178,8 @@ of pop-ups (b) only in the sheet that edits a saved search, later.
 
 ### 5. What does a page found by meaning alone look like?
 
+**Ruled** (manager 2026-11-30; the owner may change it): (a), the recommendation: a Related band under Matches (`search.adopt.two-bands`).
+
 Today such a row has no reason chip, a figure that is the raw cosine, and a snippet with no word lit; three rows can
 read 100%. Options: (a) a second band, Related, under Matches, each row with a "Related" chip, its closest passage as
 the snippet, no figure; (b) one list with a strength mark (dots or a bar, as the older note asked: "a DEVONthink-style
@@ -179,12 +189,16 @@ strength inside a band can follow if the bands prove too coarse.
 
 ### 6. Should the Items filter read the pages' text?
 
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the filter matches what a row shows, as `panes.bar.filter-field-like-xcode` says; words in the text are the search field's.
+
 Today it does: name, the first 4,000 characters of each page, and status, so a row can match on a word the row does not
 show, and a word after the first 4,000 characters is not found. `panes.bar.filter-field-like-xcode` says the typed text
 "filters by name". **Recommendation:** the filter matches what a row shows (name, tags, the shown attributes); words in
 the text are the search field's with This Folder, which ranks and shows the passage.
 
 ### 7. What does choosing another folder do to a search that is showing?
+
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation.
 
 Today nothing: the results stay and the sidebar shows another folder selected (clicking the same folder again, changing
 project, Escape and emptying the field do end it). **Recommendation:** with This Folder the search runs again in the
@@ -194,11 +208,15 @@ way; leaving returns to the folder as it was. Section S holds the lines.
 
 ### 8. Is Everywhere offered before a search across projects exists?
 
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation: hidden until `search.all-libraries-fanout` is built. This replaces the manager ruling of 2026-11-20 that offered it.
+
 Today it is offered and sends the same call as This Project (built by the manager ruling of 2026-11-20). The older note
 said to "omit it rather than showing a disabled control". **Recommendation:** hide it until
 `search.all-libraries-fanout` is built.
 
 ### 9. Excluding a document: one switch or two?
+
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation: two switches, one direction; either removes the page's vectors.
 
 Today Exclude from Search stops embedding and hides the page from the two indexes, its vectors stay on disk, four other
 legs still return it, and Exclude from Processing does nothing to search (#4580 asks that it should).
@@ -206,6 +224,8 @@ legs still return it, and Exclude from Processing does nothing to search (#4580 
 Search alone is for a processed page a person does not want found. Either removes the page's vectors.
 
 ### 10. The routes nobody calls: wire them or delete them?
+
+**Ruled** (manager 2026-11-30; the owner may change it): the recommendation (one path): the stream route is wired with the permission filter and the parser, the explain routes go, the two semantic graph routes fold into the statement search of Step 1.10.
 
 `/api/search/stream`, the four `/api/search/explain` routes and the two semantic graph routes have no caller in the app.
 **Recommendation:** the stream route gets the permission filter and the parser and becomes
@@ -1064,13 +1084,13 @@ research data stays in the project, and the project's own index is the only one.
 
 ### Open questions (for the owner)
 
-1. Should the start of a word always match (typing "dredg" finds "dredges"), or only with a star?
+1. **Ruled** (manager 2026-11-30; the owner may change it): always, as proposed. Should the start of a word always match (typing "dredg" finds "dredges"), or only with a star?
    Proposed: always.
-2. A name prefix with other words: both must hold (proposed), or either?
-3. Ask in the search field: an answer above the rows (proposed), or stays a search and answers live
+2. **Ruled** (manager 2026-11-30; the owner may change it): both must hold, as proposed. A name prefix with other words: both must hold (proposed), or either?
+3. **Ruled** (manager 2026-11-30; the owner may change it): an answer above the rows, as proposed; the rows stay a search. Ask in the search field: an answer above the rows (proposed), or stays a search and answers live
    only in chat?
-4. Undated pages in a date search: left out and counted (proposed), or shown last?
-5. Is the system's small embedding model worth a measured trial for iPad and 8 GB Macs?
+4. **Ruled** (manager 2026-11-30; the owner may change it): left out and counted, as proposed. Undated pages in a date search: left out and counted (proposed), or shown last?
+5. **Ruled** (manager 2026-11-30; the owner may change it): yes, as a measured trial on the search evaluation set only. It is local and free; the default model does not change until the figures are in the spec. Is the system's small embedding model worth a measured trial for iPad and 8 GB Macs?
 
 ## Review of 2026-11-28: findings
 
@@ -1152,7 +1172,7 @@ same subject and stay where they are; a change to one is made there.
 | Sees the field and its scope menu | `shell.search.always-visible-with-scope`, `shell.search.field-stays-visible-ui-test` | `ui/panes-workspaces.md` |
 | Uses a pane's bottom bar and Filter | `panes.chrome.one-filter-pattern`, `panes.bar.one-filter-and-options-component`, `panes.bar.filter-field-like-xcode` | `ui/panes-workspaces.md` |
 | Filters the sidebar | `read.filter-never-hides-selection`, `sidebar.filter-menu.shows-toggles`, `sidebar.bar.filter-field-like-xcode`, `sidebar.bar.filter-menu-toggles-what-the-sidebar-shows`, `sidebar.bar.toggles-are-per-window` | `ui/sidebar-crud.md` |
-| Filters segments | `source.editor.segments-list-has-a-filter-bar` | `source/segment-editor-crud.md` |
+| Filters segments | `source.editor.segments-list-has-a-filter-bar` | `source/segment-editor.md` |
 | Filters the names and statements tables | `kg.tables.filter.text`, `.entity-type`, `.claim-type`, `.combines-with-search`, `.empty-state`, `.pushdown` | `kg/kg-tables.md` |
 | Filters and sorts the catalogue table | `catalogue.table.sort-and-filter-on-the-server` | `ui/catalogue-table.md` |
 | Filters Activity | `activity.pane.bottom-bar-like-every-pane` | `ui/activity-pane.md` |

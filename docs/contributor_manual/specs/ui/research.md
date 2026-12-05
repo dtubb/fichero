@@ -545,7 +545,7 @@ This spec proposes (not yet added — **[PROPOSED]**, neither exists):
    RESOLVED (creative-director ruling, 2026-09-18, third round, `modes-to-panes.md`
    Rulings): inside the Source/Preview pane as `PaneSurface.webBrowser`, no browser pane
    kind, no tab strip of its own. See `research.embedded-browser-home-surface` above.
-2. **Does `ResearchBrowserPane`'s save action move to the chat composer's pin menu, or stay
+2. **Ruled** (manager 2026-11-30; the owner may change it): the default is the one the ruling prefers: the page's extracted output where the page supports it, else the `.webarchive`; the save menu offers the other. No per-page-type setting. **Does `ResearchBrowserPane`'s save action move to the chat composer's pin menu, or stay
    a research-node-only capability?** Narrowed by the same ruling: only an explicit save
    makes a node, and it takes one of two shapes — the page captured as a native
    `.webarchive` (URL + capture time), or, preferred where the page supports it, the
@@ -559,13 +559,13 @@ This spec proposes (not yet added — **[PROPOSED]**, neither exists):
    engine change (return entity/claim IDs alongside `RetrievalInfo` on a chat reply), not a
    UI decision. Recommendation: file the engine issue rather than building a UI ahead of the
    data.
-4. **Do research notes/checklists get their own child-node kind (e.g. a lightweight text
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a node kind, once the node-model work (#2081, #2591) lands; `research.notes-are-child-nodes` holds it. **Do research notes/checklists get their own child-node kind (e.g. a lightweight text
    node under the workspace folder), or stay rows in the `ResearchNote`/`ResearchChecklist`
    tables reachable only through the Plan tab?** Recommendation: node-kind, once the
    node-model EPIC (#2081/#2591) lands — keeps "everything in the workspace is a child node"
    literal rather than half-true. Not urgent; the Plan tab's current row-based UI already
    works.
-5. **Per-model tool grants (owner-configurable allow/deny per model identity, beyond
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: deferred past this milestone. **Per-model tool grants (owner-configurable allow/deny per model identity, beyond
    role)** — `agent_chat_as_user.md` marks this "TO BUILD" with no settings surface.
    Recommendation: defer past this milestone; the role-based allowlist is a sufficient
    authority boundary for the DRAFT surface, and a per-tool UI is real design work of its
@@ -576,7 +576,7 @@ This spec proposes (not yet added — **[PROPOSED]**, neither exists):
    spec does not duplicate that increment plan — it tracks the behavior id
    (`research.plan-tab-is-only-plan-surface`) and points at #4719 for the retirement
    itself.
-7. **Several chats, each scoped to a part of the project — one workspace, many
+7. **Ruled** (manager 2026-11-30; the owner may change it): not an owner question now: it stays the GAP line `research.workspace-many-chats`, designed after increment 6 lands. **Several chats, each scoped to a part of the project — one workspace, many
    conversations?** Raised by the creative director (2026-09-18, latitude + method
    comment on #4705) as a real possibility: chat = node, scope = its own Sources tab, once
    increment 6's one-mount-per-conversation state work (lifting conversation state out of

@@ -1,7 +1,7 @@
 # Runner reliability — one contract for every place work runs — Design Spec (#6354, #6675)
 
 > Milestone: recipes-run (the open issues sit there, in `activity` and in `ai-settings` until the milestone hygiene in
-> `reviews/2026-11-18-runner-reliability-plan.md` is done; this spec names no milestone of its own on purpose)
+> "Issue triage" below is done; this spec names no milestone of its own on purpose)
 > Manual: TBD — a "When a run stops" section: what a paused run looks like, what Continue does, which problems Fichero
 > fixes by itself and which it asks about, and why automatic work goes slower while you use the Mac.
 >
@@ -212,24 +212,33 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   (extend: each runner's failure path through a stub yields a `RunFailure`, never a bare string).
 - `runner.kinds.pause-or-fail-is-the-tables` — **[OK]** (#6675, #6569, #6354) each kind's pause-or-fail rule (section 1)
   is a column of the table (`pauses: bool`, `engine_retries: bool`) served on `RunFailure`, and the runner acts on it: a
-  pausing kind settles the run `paused` with its `failure`; a failing kind fails the item and goes on. Today only a rate
-  limit and the cap pause; `no-credit` and `key-refused` are `fatal` in `llm/retry.resilient` (the provider is marked dead for
-  `DEAD_FOR_SECONDS`, every later call raises, the pages fail, `SystemicErrorDetected` fails the run). *Test (to write, a new file beside
-  `fichero-server/tests/unit/llm/test_rate_limit_backs_off_then_pauses_6584.py`):* a 402 with no in-flight reason on page 4 of 10
+  pausing kind settles the run `paused` with its `failure`; a failing kind fails the item and goes on. Built: `llm/failure.PAUSES`
+  and `ENGINE_RETRIES` served as `RunFailure.pauses`/`engine_retries`; `no-credit` and `key-refused` pause through
+  `llm/retry._pause_the_run_for_credit` and settle with `failure.credit_pause_failure` in `execution/runner.py`. *Test:*
+  `fichero-server/tests/unit/llm/test_pause_or_fail_is_the_tables_6675.py` (`::test_a_402_with_no_credit_pauses_the_run_with_no_credit_and_sends_nothing_more`,
+  `::test_a_401_pauses_the_run_with_key_refused`, `::test_a_bug_fails_that_page_and_the_run_ends_partial`,
+  `::test_continue_after_the_provider_recovers_reads_the_missing_pages_only_and_ends_done`): a 402 with no in-flight reason on page 4 of 10
   leaves the run paused with `failure.kind == "no-credit"`, three pages kept, nothing sent to that provider; Continue after
   the stub recovers reads pages 4 to 10 only; a bare `RuntimeError` fails that page and the run ends partial.
 - `runner.pause.one-path` — **[PARTIAL]** (#6675, #5933) every pause for a cause goes through
   `execution/cancellation.request_pause` and settles in `_finish_as_paused` with `failure` set; no runner keeps a second
   paused state. Built: a person's Pause, the cap (`spend._ask_run_to_pause`), a rate limit (`retry._pause_the_run_for`), a dropped
   connection (`retry._pause_the_run_for_network`, `failure.network_pause_failure`; manager ruling 2026-11-30, the owner may change it:
-  network is a pausing kind, never a failed run; *test:* `fichero-server/tests/unit/llm/test_a_dropped_connection_pauses_the_run_6354.py`).
-  Not built: `no-credit`, `key-refused`, `memory` after the hold gives up, `library-closed`; the recipe run parking on
-  the paused step for those causes. *Test:* `fichero-server/tests/unit/llm/test_rate_limit_backs_off_then_pauses_6584.py`
+  network is a pausing kind, never a failed run; *test:* `fichero-server/tests/unit/llm/test_a_dropped_connection_pauses_the_run_6354.py`),
+  `no-credit` and `key-refused` (`retry._pause_the_run_for_credit`, `failure.credit_pause_failure`), `memory` after the hold gives up
+  (`retry.pause_the_run_for_memory`, `failure.memory_pause_failure`; *test:* `test_pause_or_fail_is_the_tables_6675.py::test_a_run_paused_for_memory_settles_paused_with_a_memory_failure_and_continue_first`),
+  the recipe run parking on the paused step (`recipes/runner.py::_park`; *test:* `fichero-server/tests/unit/recipes/test_recipe_parks_on_a_paused_step_6354.py`).
+  Not built: `library-closed` and `export-folder-gone` pause job rows outside `request_pause` (`execution/jobs.py::_pause_for_close`,
+  `_PAUSED_NOT_FAILED`), a second paused state. *Test:* `fichero-server/tests/unit/llm/test_rate_limit_backs_off_then_pauses_6584.py`
   (extend to each pausing kind).
 - `runner.pause.continue-from-first-not-done` — **[PARTIAL]** (#6569, #6331, #6332) Continue on a paused run re-checks the
   cause, forgets the pause (`forget_provider_pause`: `forget_rate_limit_pause`, `forget_cap_stop`, `forget_credit_pause`), and takes up the first item not done; done pages
   are never re-read; Retry inside a run redoes only the failed pages and the step list updates. Built for the rate limit, the
-  cap and no credit or a refused key (a plain run's Continue, `resume_workflow`, and the recipe row's both call the helper); owed for the other causes and the recipe parking. *Test:* `fichero-server/tests/unit/recipes/test_recipe_pause_5933.py`,
+  cap, no credit or a refused key, memory and network (`llm/retry.forget_provider_pause`; a plain run's Continue, `resume_workflow`, and the recipe row's,
+  `recipes/runner.py`, both call the helper; *test:* `test_recipe_pause_5933.py::test_resume_on_a_recipe_parked_for_no_credit_forgets_the_pause_so_the_first_call_is_a_probe_6569`,
+  `test_pause_or_fail_is_the_tables_6675.py::test_continue_after_the_provider_recovers_reads_the_missing_pages_only_and_ends_done`); owed for
+  `library-closed` and `export-folder-gone` (job rows, not the run's pause); Retry inside a run redoing only the failed pages is cited by no test here
+  (a batch's `execution/batch.py::retry_failed_items` exists). *Test:* `fichero-server/tests/unit/recipes/test_recipe_pause_5933.py`,
   `fichero-server/tests/unit/recipes/test_a_page_waits_for_its_inputs_6673.py` (extend: a continued run makes only the missing calls).
 - `runner.pause.survives-relaunch` — **[OK]** (#6584) a run paused for a cause is still paused after a relaunch, with its
   cause; the open continues only work that was running when the app quit. *Test:*
@@ -241,7 +250,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   Continue, Stop run). A `rate-limited`, `network`, `memory` or `interrupted` pause raises no dialogue: the row says it and
   Continue enables when the wait is up. *Test:* `fichero/Tests/Unit/general/Views/RunFailureAlertTests.swift` (extend: a `no-credit`
   pause builds one prompt with those buttons; two pages meeting it build one prompt), `fichero/Tests/Unit/general/Models/CreditPausePromptTests.swift`
-  (`oneDialoguePerCause`, `dialogueHoldsEveryRun`). Built for `no-credit`; the other pausing kinds raise no dialogue yet.
+  (`oneDialoguePerCause`, `dialogueHoldsEveryRun`). Built for `no-credit` (`CreditPausePrompt.isCreditPause` reads `kind == "no-credit"` only); the other pausing kinds raise no dialogue yet.
 - `runner.surface.one-row-one-alert` — **[PARTIAL]** (#6354, #6597, #6599) the failure is shown in the Activity row (the
   kind's ≤ 8 row words and its fix button; `activity.pane.failure-with-its-fix-in-the-row`), in the opened run, and as the
   one alert; a job row never carries exception text (`activity.failure.no-raw-text-ever`). Built: `failed_reason` writes row
@@ -253,8 +262,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   a place the person accepted at Start (`ai.where.fallback-free-and-asked`). Built: the plan's `use-instead`; the read-a-page
   override honoured (#6269's model-choice half). *Test:* `fichero-server/tests/unit/recipes/test_fallback_free_and_asked.py::test_ai_where_fallback_free_and_asked_offers_a_free_place_and_applies_it_only_on_the_press`, `::test_a_paid_or_unpriced_place_is_never_offered`.
 - `runner.cli-mcp.same-words` — **[OK]** (#6354, #6350) the CLI and MCP print the run's `failure` words, fix and
-  actions; a refusal or a pause carries its typed shape intact. Built for a failed workflow run and a cloud refusal; not for a
-  paused recipe run's cause or a remote job. *Test:* `fichero-cli/tests/test_cli_run_failure_words_6354.py`,
+  actions; a refusal or a pause carries its typed shape intact. Built for a failed workflow run and a cloud refusal. *Test:* `fichero-cli/tests/test_cli_run_failure_words_6354.py`,
   `fichero-server/tests/unit/mcp/test_mcp_run_failure_6354.py`.
   Built: a job row paused for a cause (its way on is Continue) and a failed remote job, in `fichero activity jobs` and the MCP
   jobs answer.
@@ -277,14 +285,14 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `fichero-server/tests/unit/jobs/test_blocked_work_waits_on_its_blocker_6593.py::test_a_missing_model_blocks_the_embeds_on_one_download_and_the_lane_picks_none`, `::test_a_failed_download_keeps_them_blocked_and_a_finished_one_lets_them_run`.
 - `runner.results.no-silent-loss` — **[OK]** (#6673, #6271, #4420) no runner drops an item it found without a word: Kraken's
   line without an outline is boxed and counted (`recipes-run.kraken.no-silent-line-loss`, built); a page a step skipped is
-  counted and named with its reason on the step (#6271: 545 pages never segmented and counted done, owed); a names run
-  counts its "left out: no text" pages on its row (`engine.silent.pages-left-out-of-a-names-run`, owed). *Test:*
+  counted and named with its reason on the step (#6271: 545 pages never segmented and counted done, built); a names run
+  counts its "left out: no text" pages on its row (`engine.silent.pages-left-out-of-a-names-run`, built). *Test:*
   `fichero-server/tests/unit/llm/test_kraken_line_without_outline_is_boxed_6673.py`, `fichero-server/tests/unit/recipes/test_left_out_is_not_done_6271.py`.
   Built: #6271's skipped pages are counted and named on the step (`left_out`), never "already done".
   Built: a finished names run's row says the count and the reason ("Partial: 997 pages left out: no text", `run_account.done_row_words`); *test:* `fichero-server/tests/unit/workflows/test_entities_only_left_out_is_counted.py`. Both parts the text calls owed are built.
 - `runner.results.counted-done-only-with-a-result` — **[OK]** (#6271, #6673; `fichero-server/tests/unit/recipes/test_left_out_is_not_done_6271.py::test_a_page_with_no_lines_and_no_judgement_is_not_done_for_read_a_line_and_is_not_dropped`, `::test_find_lines_is_done_only_on_a_page_that_has_lines_and_a_page_without_them_stays_to_do`, `::test_every_page_left_out_as_blank_is_not_said_to_be_already_done`, `fichero-server/tests/unit/recipes/test_unread_lines_not_read_5758.py`) a page is done for a step only when the
   step's result is there (lines on the working pass, a reading on each line, a judgement "blank"); a page with no result and
-  no judgement is neither done nor silent. Built for the steps §13 covers; owed for `read-a-line`'s done check against pages
+  no judgement is neither done nor silent. Built for the steps §13 covers and for `read-a-line`'s done check against pages
   Kraken never saw (#6271).
   Built: `read-a-line`'s done check for a page with no lines (`test_left_out_is_not_done_6271.py`).
 
@@ -320,18 +328,21 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   the plan never routes handwriting to a print reader (#5451). Owed: the root cause of the stopped worker (#6288).
   Built: a stopped worker's failure names the signal or exit code when the engine forked the worker itself; a seed-forked
   worker's end is not visible to the engine, so it names none.
-- `runner.local.whisper-yolo-opencv` — **[GAP]** (#4628, #5525, #6592; `ai/local-runtimes.md`) Whisper, YOLO and the
+- `runner.local.whisper-yolo-opencv` — **[PARTIAL]** (#4628, #5525, #6592; `ai/local-runtimes.md`) Whisper, YOLO and the
   OpenCV steps (image preparation) raise the same kinds: a missing model `model-missing` with a download that reports its
   bytes (#6592), a build that cannot install it `runtime-unavailable`, a page that fails `model-error` for that page. Today
-  their downloads say nothing until they end and their failures reach the row as text.
+  their failures reach the row as text. Built: their downloads report bytes as they come (`llm/local_models.py::_run_download`,
+  `_watching_growth`; *test:* `fichero-server/tests/unit/llm/test_every_download_reports_bytes_6592.py::test_a_stub_download_writing_ten_chunks_reports_rising_bytes`).
 - `runner.cloud.provider` — **[PARTIAL]** (#6675, #6671, #5944, #6569; `ai/where-models-run.md` `ai.where.one-retry-policy`,
   `ui/activity-pane.md` `activity.limits.*` own the numbers) one retry layer (`llm/retry.resilient` over
   `circuit_breaker.call_with_breaker`): a 429 or in-flight budget backs off honouring Retry-After and pauses after
-  `RATE_LIMIT_PAUSE_AFTER` spent calls; a 402 with no credit, a 401 and a key limit PAUSE and ask (owed, #6675); a 5xx or a
-  dropped connection backs off then pauses as `network` (owed); a 404 or a refused request fails the page as `model-error`;
-  one cap of calls in flight per provider across every run; LangChain's own retries off behind the breaker (owed, #5944).
-  Built: LangChain's own retries off (`max_retries=0`) with a call sent at most 5 times by the breaker, the classification, the in-flight budget as a slow-down, the per-provider cap, the rate-limit pause. *Test:*
-  `fichero-server/tests/unit/workflows/test_in_flight_budget_6671.py`, `test_rate_limit_backs_off_then_pauses_6584.py`.
+  `RATE_LIMIT_PAUSE_AFTER` spent calls; a 402 with no credit, a 401 and a key limit PAUSE and ask (the pause built, the ask for `no-credit` only, #6675); a 5xx or a
+  dropped connection backs off then pauses as `network` (built for a dropped connection; a 5xx is not a network pause); a 404 or a refused request fails the page as `model-error`;
+  one cap of calls in flight per provider across every run; LangChain's own retries off behind the breaker (built, #5944).
+  Built: LangChain's own retries off (`max_retries=0`) with a call sent at most 5 times by the breaker, the classification, the in-flight budget as a slow-down, the per-provider cap, the rate-limit pause,
+  the credit and key pause (`llm/retry._pause_the_run_for_credit`), the dropped-connection pause (`llm/retry._pause_the_run_for_network`). *Test:*
+  `fichero-server/tests/unit/workflows/test_in_flight_budget_6671.py`, `test_rate_limit_backs_off_then_pauses_6584.py`, `test_pause_or_fail_is_the_tables_6675.py`,
+  `test_a_dropped_connection_pauses_the_run_6354.py` (`::test_a_server_error_is_not_a_network_pause` pins that a 5xx does not pause).
 - `runner.cloud.batch` — **[PARTIAL]** (#5940, #6251; `compute/recipe-steps-at-scale.md` owns it) a provider batch's
   errored or expired lines fail only their pages (`model-error`), a batch the account cannot pay for pauses as `no-credit`,
   a batch id the provider forgot replans its pages; Stop cancels at the provider and keeps what came back. Built against
@@ -351,7 +362,9 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
 - `runner.download` — **[PARTIAL]** (#6592, #5649, #6591) every model download is a `download-model` job that reports its
   bytes and time left, resumes at launch whichever project started it (#5649, owner's ruling owed), and marks a model
   `installed` only after a load check; a failed download is `network` (Retry) or `model-broken` (Download again), never
-  silent.
+  silent. Built: bytes on every download (`llm/local_models.py::_run_download`; *test:* `test_every_download_reports_bytes_6592.py`), a download that
+  gave up is `network` (`KindedFailure`; *test:* `test_runner_failure_paths_6354.py::test_a_download_that_gave_up_classifies_as_network`).
+  Owed: the resume at launch whichever project started it (#5649), `installed` after a load check (#6591).
 - `runner.security.yolo-weights-pinned` — **[OK]** (#6697; `fichero-server/tests/unit/llm/test_yolo_pinned_and_hashed_6697.py::test_a_file_whose_hash_differs_is_refused_and_never_reaches_yolo`, `::test_the_download_names_a_commit_revision`) the YOLO
   layout weights are a pickle: the download names a commit revision, and a file whose sha256 differs from the pinned one is
   refused as `model-broken` and never reaches `YOLO()`.
@@ -446,6 +459,36 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   #3931); a refused grant shows the engine's reason (#6602). Built (uncompiled): Start, the folder's run, the batch service
   (`BatchServiceError.engineRefused`), a provider that fails to add and a model that fails to delete. Owed: the remaining
   run-starting `.undocumented` sites.
+
+**What makes each hand-run path unreliable, and the fix** (folded from the 2026-11-18 plan; the line numbers are
+those of 2026-11-18, and the behaviours above say what has been built since):
+
+**The context menus that run things.** "Run the Recipe on This Folder…" and "Run a Step Again on This Folder"
+(`FocusedCommandButtons+Recipe.swift:190-232`) open Set Up when the start is refused and say nothing at the menu; Project
+› Start's refusal is a silent `guard` (`:145`); Find the Documents writes the error to a store nobody traced to a view
+(`:304-305`); Run Workflow on Selection labels a start failure "Import Error" (`ContentViewModifiers.swift:135-141`); a batch
+run with an empty scope logs and returns (`LibraryView+BatchWorkflow.swift:76-80`); Duplicate and Make Alias log only
+(`LibraryView+ContextMenu.swift:183, 206`); Translate shows no progress (`isTranslating` never read). What is right: Run
+Workflow's submenu says "Models unavailable" and "needs API key" in place (`RunWorkflowSubmenuItems.swift:46-74`); Stop and
+Read Again report the engine's words (`FocusedCommandButtons+Activity.swift:38-52`); a cloud refusal before Start is the
+typed alert. Fix: Step 3.2 (every start path shows the engine's refusal; every failure mid-run is the one alert of Step 1.3).
+
+**The workflow bar.** The chain's start says the right things (`Models/ChainRunWords.swift`), but a step that cannot be
+realised just turns its chip red (`ContentView+WorkflowChainEngine.swift:299`), the poll swallows errors and ends silently
+at four hours (`:389-425`), Stop's failures are logged (`:277`), auto-save failures are logged (`ContentView+WorkflowActions.swift:155`),
+and a model pin the tool cannot take is dropped so the sentence shows a different model (`:27-97`). A run started while a
+workflow row is selected takes the workflow as its scope (#4961); the bar sends an override to workflows with no
+language or vision node (#4963). What is right: the step chip's "This step failed — double-click to see why" and its
+popover (`WorkflowBar+ChainRail.swift:374`, `WorkflowStepInspectPopover.swift:184-208`); Compare's failed capsules with their
+reasons (`WorkflowBar+Compare.swift:159-182`). Fix: Step 3.2 for the scope and override bugs and the silent paths; Step
+1.3 for the alert.
+
+**The recipe runner.** The engine's half is the most solid: batches, checkpoints, resume, pause, a page waits for its
+inputs, models fetched first, memory recorded (all §13 [OK]). What breaks it is the failure kinds that still fail the run
+(no credit, a key), the zero-output page (#6271), the vision path's own breaker, and the app: the summary's words exist but
+the alert is unwired, the Start guard is silent, "Done with failures" is a `Partial` glyph with no words in the table when
+the reason runs past eight words. Fix: Steps 1.1 to 1.3 and 2.2; the load leg (`recipes-run.reliability.hundred-pages-finish`)
+run on the M4 with a provider stub that runs out of credit at page 40.
 
 ### F. The engine: one failure, on the run (carried from the former failure-alerts spec, 2026-11-18)
 
@@ -635,7 +678,7 @@ open question 3). No test cited any of the twelve ids.
    the sixteen kinds of section F (`run.fail.kinds-table`, carried from the former failure-alerts spec) and `llm/failure.py`; §J's three
    live behaviours (`activity.failure.credit-exhausted-pauses`, `activity.failure.partial-results-kept`,
    `activity.failure.cancelled-is-not-a-failure`) are section K here since 2026-11-18, the rest deleted as superseded (section K says
-   by which id). `disk-full` is a wanted kind the code lacks (listed under "Issues to file" in the plan).
+   by which id). `disk-full` is a wanted kind the code lacks (listed under "New issues to file" in "Issue triage").
 2. The former failure-alerts spec decision 2 ("a failed run is one that ends `failed` … the run stopped at page N of M") is
    amended: `no-credit`, `key-refused`, `network` and `memory` PAUSE and ask (owner 2026-11-13 and 2026-11-18, #6675); the
    words of those rows say "paused", not "stopped". Decision 9 and the `rate-limited` row already pause.
@@ -648,10 +691,171 @@ open question 3). No test cited any of the twelve ids.
 
 Not changed: the lanes, the throttle rule, the batch loop, the alert's shape, the bug report.
 
+## Issue triage (folded from the 2026-11-18 plan)
+
+What the 2026-11-18 plan said should change on GitHub. Nothing here was filed, closed or moved: each line is a
+proposal for the maintainer, with its evidence as of 2026-11-18.
+
+#### Milestones to merge or retire (no new milestone)
+
+| Milestone | Open | Do | Why |
+|---|---|---|---|
+| `engine-memory-at-scale` (#349) | 1 (#6076) | fold into `recipes-run` | one issue; `recipes-run.md` Step 2.3 owns it |
+| `workflows-scope-and-empty-states` (#350) | 2 (#4397, #4387) | fold into `workflows` | its spec steps are `workflows.md` 4.1 and 3.5 |
+| `compute-linux-image` (#353) | 1 (#5642) | fold into `remote-compute` | `linux-server-image.md` is a slice of the compute set |
+| `provider-keys` (#305) | 2 (#4632, #4631) | fold into `ai-settings` | `ai/provider-keys.md` was folded into `ai-settings.md` on 2026-10-04 |
+| `ACENet` (#335), `HF` (#334) | 4, 19 | fold into `remote-compute` with `phase:` labels | parked buckets; `recipe-steps-at-scale.md` orders HF before ACENET; the window spec lists both as places |
+| `cloud-permission-and-spend` (#348) | 9 | keep | its spec is live and its steps are being built |
+| `Next release` (#333) | 92 | file each reliability issue into its spec's milestone (list below) | a grab-bag, per `build-order.md` Parked |
+| (none) `run-failure-alerts` | — | do NOT create; the spec's `Milestone:` line now reads `activity` | #6354 already sits in `activity`; one window, one milestone |
+
+#### Issues with no milestone that belong to this work
+
+#6675 → `recipes-run` · #6569 → `recipes-run` (closes with Step 1.2) · #6587 → `Bugs - Tests - Engine` (Step 2.2) · #6602 →
+`activity` (Step 3.2) · #6671 is closed; leave it.
+
+#### From `Next release` into a spec's milestone
+
+`recipes-run`: #5944, #5943 (dup of #5987's cap: close one), #5987, #6000, #6001, #5935, #5936, #5937, #5938, #5920,
+#5919, #5874, #5877, #5881, #5863, #5862, #5861, #5859, #5872, #5865, #5870, #5939, #5963, #5952, #5953, #5954, #5955,
+#5956, #6351, #6352. `activity`: #5878, #5868, #5866, #5958, #5957, #5959, #6023 (see below). `ai-settings`: #5922, #5964
+(iPhone, no), #6033 … the Set Up review items stay with `recipe-designer`.
+
+#### Duplicates, stale, or done (with the evidence)
+
+| Issue | Verdict | Evidence |
+|---|---|---|
+| #5853 Stop on a page / Retry within run | fold into #6331 + #6332 (the concrete cases); close #5853 as the umbrella | `recipes-run.steps.retry-flows-through` [OK] with `test_a_page_waits_for_its_inputs_6673.py`; #6331/#6332 report a build where it did not hold: verify on a build first |
+| #5355 global Pause Background Work survives relaunch | likely done: `needs-your-test` | `activity.window.run-controls` built 2026-11-15 (`jobs.pause_all`, `PUT /jobs/paused`); `test_pause_all_continue_all_6588.py` |
+| #5356 pause/resume/cancel/retry on every job | mostly done: re-scope to the remainder (jobs of their own have no `failure`, Step 1.3) | `ActivityPaneVerbs.allows`; the states table in `activity-pane.md` |
+| #5357 durable work | close as done, residue to Step 1.2 | `recipes-run.journey.resume-after-quit` [OK], `activity.relaunch.only-running-work-resumes` [OK] |
+| #5352, #5353, #5354, #5116, #5117 SPEC umbrellas | close: the specs are APPROVED (`activity-and-automatic-work.md`) and superseded by `activity-pane.md` | the spec headers |
+| #5415, #4960, #1559, #1264, #493 Activity window designs | close as superseded by #6441 (built: the pane, the window, the sidebar) | `activity.window.sidebar` built 2026-11-15 |
+| #5622 two heavy jobs under memory pressure | duplicate of #6000 (close one) | `recipes-run.memory.one-heavy-model` [OK], `test_one_heavy_when_memory_tight.py` |
+| #5920, #5939, #5963 model juggling / order | `needs-your-test`: built | `MODEL_ORDER` (`execution/jobs.py`), `activity.lane.one-model-at-a-time` [PARTIAL: test unrun], `test_a_run_does_not_juggle_models_5939.py` |
+| #5592 fallback across places needs a ruling | close the ruling half (given: `ai.where.fallback-free-and-asked` [OK]); re-title the rest "mid-run: a failed place pauses and asks" (Step 1.1) | `where-models-run.md` §F |
+| #4987 memory budget (needs-spec, in recipe-designer) | move to `recipes-run`; §1-2 and §5 done (`settings.local-model-refused-before-it-loads`, one heavy model, idle unload); §3-4 to Step 3.1 and the window | the cited ids |
+| #5267 runtimes work end to end, #4620, #4621, #4626, #4628, #4629 capability audits | merge into #5267 ("each runtime proves it runs on a real page, weekly, on the owner's Mac") | five issues, one job |
+| #4307, #4302, #4304, #4665, #4883, #1059, #1200 one models list / pickers / browser | re-home under the window spec; #4304 and #4302 likely done (`test_search_model_downloads_in_the_app.py`) | `models-and-compute-window.md` |
+| #5649 download resumes only in its project | needs the owner's ruling (A recommended); Step 2.3 | the issue's three options |
+| #6023 speed controls in Settings | close or rule: the contract and `recipes-run.md` add no setting ("the engine measures and decides") | `recipes-run.md` Prior art |
+| #5370 runtimes reload per call | partly done (Kraken resident cache, `_resident`; spaCy loaded once) → `needs-your-test`, the rest to #5267 | `activity.limits.load-a-model-once` verified 2026-11-14 |
+| #6354 | keep open as the alert's umbrella; its engine half is built (`run.fail.*` PARTIAL/OK) | `run-failure-alerts.md` |
+| #3931 182 sites drop the error body | re-scope: the run-starting subset first (Step 3.2) | the review's silent list |
+
+#### New issues to file (title, then one paragraph)
+
+1. **Out of credit or a refused key pauses the run through the one pause path** — exists as #6675; add to it the
+   `pauses`/`engine_retries` columns on `RunFailure` and the `_PAUSED_NOT_FAILED` set reading them, so `execution/jobs.py`,
+   `llm/retry.py` and `execution/runner.py` agree on which kinds pause. No new issue; a comment.
+2. **The vision tool bypasses the one retry layer, so a 429 fails the page instead of pausing** — `workflows/tools/vision_base.py:4383`
+   builds a per-call `ProviderCircuitBreaker` and calls `call_with_breaker` directly; `llm/retry.resilient`, where the
+   rate-limit pause and the dead marks live, never sees it. Route the vision call through `resilient`; pin with a stub
+   provider answering 429 five times (the run pauses, no page fails). Spec: `runner.cloud.provider`.
+3. **Kraken's "reader is not on this Mac yet" is a plain RuntimeError and reads as a bug in Fichero** —
+   `llm/kraken_runtime.py:432-456` raises `RuntimeError`; `llm/failure.kind_of` types it `unexpected` and the row says
+   "Something went wrong in Fichero". Raise `LocalModelNotInstalledError` (typed `model-missing`); the same for
+   `llm/mlx_runtime.py:253, 277` (`runtime-unavailable`). Spec: `runner.local.kraken`, `runner.local.mlx`.
+4. **A page Kraken found no lines on is read anyway and the read ends done with no text** — `recipes/done.py:705-737`
+   says not done (`found > 0`), the read runs, `failed_reads` (`:446-466`) counts only pages with reasons, so the step
+   ends done. Sibling of #6271. A zero-line page with no blank judgement is "no result": not done, counted and named on
+   the step ("N pages had no lines to read"). Spec: `runner.results.counted-done-only-with-a-result`.
+5. **Kraken's three geometry drop sites log nothing** — `kraken_runtime.py:1764, 1851, 1942` skip a polygon under three
+   points and `_usable` (`:1544-1545`) drops short baselines, with no count and no line; verify whether the boxing of
+   31f94d0dda runs before them, and either way count what is dropped on the page's call log beside `lines_without_outline`.
+   Spec: `runner.results.no-silent-loss`.
+6. **spaCy absent on the default path makes a names step "done" with no names** — `knowledge/spacy_ner.py:326-363` returns
+   `None` with a warning and `extract_entities` returns `[]`; only a pinned pipeline raises `PipelineMissing`. Raise it on the
+   default path too, so the step blocks under the pipeline's download (`runtime.spacy.pipelines-download-as-data`). Spec:
+   `runner.local.spacy`.
+7. **A 5xx is typed `network` and reads "Could not reach <Provider>"** — `llm/failure.py:197`; a provider that answered
+   with an error is reachable. Add the words "<Provider> answered with an error" for 5xx under the same `network` kind (or a
+   `provider-error` row words), keep "could not reach" for DNS and connection errors. Spec: `runner.cloud.provider`.
+8. **`EmbedderUnavailable` while the model is being fetched is typed `model-broken`** — `llm/failure.py:177-178`; the
+   words say "could not be loaded" when the model is merely not here yet. Type the fetch case `model-missing`, the load
+   failure `model-broken`. Spec: `runner.local.embedder`.
+9. **An MLX model that waits for memory past its deadline fails the page; it should pause** —
+   `llm/local_inference.py:371-372` raises `LocalModelMemoryUnavailableError` after the wait; the contract's `memory` kind
+   pauses with Continue and "Choose a smaller model". Spec: `runner.memory.hold-not-kill`.
+10. **`_await_downloads` counts a download row that vanished as landed** — `recipes/runner.py:1040-1078`: `if row is None
+    or row["state"] == "done": entry["landed"] = True`. A `None` row is a download that was deleted or never queued; treat it
+    as failed so the step blocks, never runs without its model. Spec: `runner.download`.
+11. **A dropped Slurm login fails the run with shards still out** — `remote_read/slurm_target.py:182-190` raises
+    `SlurmError`, which `training/hf_jobs.cannot_reach` does not know, so `remote_read/job.py:408-428` re-raises and the row
+    fails; the shards keep running. Treat it as out of reach (the row waits and says "sign in again"), and keep `send_ahead`'s
+    refusal (`remote_read/pipeline.py:31-54`) on the batch's row. Spec: `runner.remote.cluster`.
+12. **Activity shows neither the failure's words nor its fix, and the pane's verbs swallow their errors** —
+    `failure.words`/`fix` are rendered nowhere; `ActivityPaneView+Actions.swift:118-148` turns every verb's error into
+    "Retried 0 · 1 skipped"; `ActivityRunControlsBar.swift:67` shows Pause All's failure as a tooltip; the table says
+    "Continue" and the Inspector "Resume"; a reason over eight words with no row words leaves the State cell blank
+    (`ActivityPane+Row.swift:156-175`). One item, Step 1.3. Spec: `runner.surface.one-row-one-alert`.
+13. **`RunFailurePrompt` is built and called only from tests** — `Models/RunFailurePrompt.swift:8-40` has no caller
+    outside `RunFailureAlertTests`. Wire it from `ActivityStore` for a run that gains a `failure` the person must act on,
+    keyed `id@failed_at`. Part of #6354 Step 2.1; file as its own step issue.
+14. **Start, the folder's "Run the Recipe on This Folder…" and a workflow start fail silently or under the wrong title** —
+    `FocusedCommandButtons+Recipe.swift:145` (`guard await store.start() else { return }`), `:216-232` (opens Set Up with no
+    word), `ContentViewModifiers.swift:135-141` ("Import Error" for a workflow start). Show the engine's refusal in words at
+    the place the person pressed. Spec: `runner.hand-run.same-contract`.
+15. **The workflow bar drops a model pin the tool cannot take and swallows its poll's errors** —
+    `ContentView+WorkflowActions.swift:27-97` sends the tier default with no notice; `ContentView+WorkflowChainEngine.swift:389-425`
+    `try?`s the status poll and exits at four hours with no word; `:299` a step that cannot be realised turns red with no
+    message. Spec: `runner.hand-run.same-contract`.
+16. **Settings' Add Provider, Test Connection and delete-model errors are log-only or a tooltip** —
+    `AddProviderSheet+Helpers.swift:84-86`, `ProvidersView+ProviderDetailView.swift:183-185, 497-526`. They move to the
+    window (`models-and-compute-window.md`), where every verb reports; until then show the words. Spec:
+    `runner.hand-run.never-swallowed`.
+17. **A `disk-full` failure kind** — `activity-and-automatic-work.md` §J named it; `llm/failure.py` has none; `ENOSPC` and
+    DuckDB's out-of-space land as `unexpected`. Add the kind (pauses; fix "Free disk space"; the volume named, no path).
+    Spec: `runner.kinds.one-table`.
+18. **A memory hold that lasts past its patience becomes a pause that says so** — `execution/throttle.py` holds for ever
+    while memory is short; nothing tells the person why nothing moves except the grey line. After ten minutes (owner to
+    confirm) the run pauses as `memory` with Continue and "Choose a smaller model". Spec: `runner.memory.hold-not-kill`.
+19. **Spec task: the runner-reliability contract** (`specs/compute/runner-reliability.md`, DRAFT) — the owner's approval,
+    then the harness files its eight steps; the open questions (network's scope, the memory patience, `disk-full`) ruled.
+20. **Spec task: the Models and Compute window** (`specs/ui/models-and-compute-window.md`, DRAFT) — approval, the
+    milestone question (ai-settings or activity), the four stages filed; Settings › AI slimmed in its Step 4.1.
+
+#### Issues to close with the evidence above
+
+#5622 (dup of #6000), #5943 (dup of #5987), #5853 (umbrella; #6331/#6332 carry it), #5352/#5353/#5354/#5116/#5117
+(spec umbrellas, specs approved), #5415/#4960/#1559/#1264/#493 (superseded by #6441), #5357 (done; residue in Step 1.2),
+the ruling half of #5592; `needs-your-test` on #5355, #5920, #5939, #5963, #5370, #4302, #4304.
+
 ## Build order
 
-The ordered plan with its tests and the issues each step closes is `reviews/2026-11-18-runner-reliability-plan.md`;
-the steps below are the same steps, in the shape the harness reads.
+### The fastest path to a solid runner (ranked 2026-12-04, runner-audit-1)
+
+The open steps of this spec (rr) and of `../source/recipes-run.md` (rec) and the runner steps of `../ui/activity-pane.md`
+(act), ranked by the five goals: **W** never loses work, **H** never hangs silently, **R** resumes after a quit or a
+crash, **P** pauses on network or credit and says why, **A** every run shows in Activity. Each is one builder step.
+A step whose behaviours are all [OK] is done and listed last.
+
+| Rank | Step | Goals | Why this place |
+|---|---|---|---|
+| 1 | rr 1.1 | P, W | The pause-or-fail column every other pause reads; no-credit and key-refused pause, not fail. |
+| 2 | rr 1.2 | P, R, W | Continue from the first item not done, for every pausing kind. |
+| 3 | rec 1.1 | R, W | Dead claims requeue and release their lanes after a crash. |
+| 4 | rec 1.2 | R, H | Resume at once after a restart, and the gate is shown. |
+| 5 | rec 4.2, rec 5.1 | R, W, A | Resume in place after a crash; Continue after a quit adopts the step and the row keeps its count. |
+| 6 | rec 2.3 | H | A page never spins silently; the ceiling is measured. |
+| 7 | rr 3.1 | H, P | A memory hold past its patience becomes a said pause, never a kill. |
+| 8 | rr 1.3 | P, A | One dialogue per cause; the row and the alert say why. |
+| 9 | rr 2.1 | P, W | Cloud: a network failure pauses, the batch's kinds are typed. |
+| 10 | rr 2.2, rec 5.8 | W, H | Local runtimes raise typed kinds, never a silent empty page; the summary counts boxed lines. |
+| 11 | rr 2.3 | W, H | Apple, Whisper, YOLO, OpenCV and the downloads say their kind once. |
+| 12 | rec 1.3, rec 5.6 | H | The engine answers while a run goes. |
+| 13 | act 11.4, act 11.5 | W, R | The durable queue: rows, leases, a paused job stays paused, nothing twice. |
+| 14 | act 8.4, act 9.1 | A | Imports, conversions and the Mac's own work are job rows. |
+| 15 | rr 3.2 | A, H | The hand-run paths on the same contract; no error body dropped. |
+| 16 | rr 2.4 | P, A | Remote places: a lost login waits and says so; the remote row under its step. |
+| 17 | rr 5.1, rr 5.2, rr 5.3 | A | The app's alert, its actions, the bug report. |
+| 18 | rr 4.3 | A | The bug report's contents and redaction. |
+| 19 | rr 3.3 with rec 6.1 | W, H | The soak and the runtime matrix on the real Macs. |
+| 20 | the rest of rec 2.2, 2.4, 3.1, 3.2, 4.1, 5.4, 5.7, 6.2 to 6.4 | (speed, words) | Speed, memory and words once the five goals hold. |
+| done | rr 2.5, rr 4.1, rr 4.2, rr 4.4, rec 2.1, rec 5.2, rec 5.3, rec 5.5 | | Every behaviour [OK]. |
+
+Each step of Stages 1 to 3 names the files it changes (`- Files:`) and the issues it closes (`- Issues:`), folded from
+the 2026-11-18 plan.
 
 ### Stage 1 — The shared foundation
 
@@ -659,18 +863,24 @@ the steps below are the same steps, in the shape the harness reads.
 - Behaviours: `runner.kinds.pause-or-fail-is-the-tables`, `runner.pause.one-path`, `runner.kinds.one-table`, `activity.failure.credit-exhausted-pauses`, `activity.failure.partial-results-kept`
 - Tests: fichero-server/tests/unit/llm/test_run_failure_kinds_6354.py, fichero-server/tests/unit/llm/test_rate_limit_backs_off_then_pauses_6584.py (plus the new pause-or-fail file described under `runner.kinds.pause-or-fail-is-the-tables`)
 - Size: M
+- Files: `llm/failure.py` (two columns on `RunFailure` and a `PAUSES` set), `llm/retry.resilient` (a fatal answer asks the run to pause through `spend._ask_run_to_pause` as a rate limit does, and records the cause), `execution/runner.py` (`_finish_as_paused` with `failure` set for every pausing kind; `SystemicErrorDetected` for a pausing kind settles paused), `workflows/builder.py:2374-2392` (the quota wrap becomes `WorkflowPaused`), `execution/jobs.py` `_PAUSED_NOT_FAILED` reads the table's column instead of its own two names.
+- Issues: #6675; the pause half of #6569; `activity.failure.credit-exhausted-pauses` to [OK].
 
 #### Step 1.2 — Continue from the first item not done, for every pausing kind; the recipe parks on it (#6569)
 - Behaviours: `runner.pause.continue-from-first-not-done`, `runner.pause.survives-relaunch`
 - Tests: fichero-server/tests/unit/recipes/test_recipe_pause_5933.py, fichero-server/tests/unit/recipes/test_a_page_waits_for_its_inputs_6673.py
 - Depends on: 1.1
 - Size: M
+- Files: `recipes/runner.py` (`ParkedOnStepRun` for a step paused for a cause; Continue clears the cause with `forget_rate_limit_pause` / `forget_cap_stop` and a new `forget_provider_pause`, then takes the step up over the pages not done), `api/routes/system/activity.py` (Continue on the recipe row reaches it), `llm/retry._DEAD` (Continue clears the dead mark for that provider so the first call is a real probe).
+- Issues: #6569; verifies #6331 and #6332 on a build (Retry inside a run) or re-files them with the failing case.
 
 #### Step 1.3 — One dialogue per cause; the row and the alert (#6354, #6597)
 - Behaviours: `runner.ask.one-dialogue-per-cause`, `runner.surface.one-row-one-alert`, `runner.cli-mcp.same-words`, `activity.failure.cancelled-is-not-a-failure`
 - Tests: fichero/Tests/Unit/general/Views/RunFailureAlertTests.swift, fichero-server/tests/unit/execution/test_failure_in_words_6212.py
 - Depends on: 1.1
 - Size: M
+- Files: wire `RunFailurePrompt` (`Models/RunFailurePrompt.swift`) from `ActivityStore` when a run gains a `failure` with a pausing kind that needs the person, keyed `id@failed_at`, coalesced by cause and provider; render `failure.words` and `failure.fix` in the Inspector heading and under the table's row words (`Views/Activity/Pane/ActivityPane+Row.swift`, `ActivityDetailsSections.swift`); make every pane verb report the engine's words in the status line and the Inspector (`ActivityPaneView+Actions.swift:118-148`), not a count; `ActivityRunControlsBar` shows its notice, not a tooltip; "Resume" becomes "Continue" in `ActivityMonitorModel.Control.label`; `open-settings` lands on the control named (`settings.ai.providers`). Where (engine): `failure` on every job row (`BackgroundJob.failure` for jobs of their own, downloads, remote shards), from `failed_reason`'s classification.
+- Issues: #6597, #6599 (the fix-button and needs-you parts), the alert half of #6354 (Stage 2 of `run-failure-alerts.md`).
 
 ### Stage 2 — Each runner on the contract
 
@@ -679,24 +889,39 @@ the steps below are the same steps, in the shape the harness reads.
 - Tests: fichero-server/tests/unit/workflows/test_in_flight_budget_6671.py, fichero-server/tests/unit/llm/test_rate_limit_backs_off_then_pauses_6584.py
 - Depends on: 1.1
 - Size: M
+- Files: `workflows/tools/vision_base.py:4383` (the per-call breaker goes; the vision call runs through `retry.resilient` so the 429 pause and the per-provider cap apply), LangChain `max_retries=0` behind the breaker, `transient` after the retries → `network` pause (not a failed page), the `network` words for a 5xx ("<Provider> answered with an error" vs "Could not reach <Provider>"), `provider_batch` lines `errored`/`expired` → `model-error` per page, a batch the account cannot pay for → `no-credit` pause.
+- Issues: #5944; the 5xx-words finding; the vision bypass finding.
 
 #### Step 2.2 — Local runtimes: Kraken, spaCy, the embedder, MLX (#5267, #6271)
-- Behaviours: `runner.local.kraken`, `runner.local.spacy`, `runner.local.embedder`, `runner.local.mlx`, `runner.results.no-silent-loss`, `runner.results.counted-done-only-with-a-result`
+- Behaviours: `runner.local.kraken`, `runner.local.spacy`, `runner.local.embedder`, `runner.local.mlx`
 - Tests: fichero-server/tests/unit/llm/test_kraken_line_without_outline_is_boxed_6673.py, fichero-server/tests/unit/db/test_embedder_model_missing_says_so.py
 - Depends on: 1.1
-- Size: L
+- Size: M
+- Files: `llm/kraken_runtime.py:432-456` raises `LocalModelNotInstalledError` (typed `model-missing`); the three geometry drop sites (`:1764, 1851, 1942`, `_usable`) count and log what they drop onto the page's call log beside `lines_without_outline`; `recipes/done.py` a page with zero lines and no blank judgement is "not done, no result" and the read step reports it ("N pages had no lines to read"), `failed_reads` counts it; `knowledge/spacy_ner.py:326-363` raises `PipelineMissing` on the default path too (the names step blocks under the download, `runtime.spacy.pipelines-download-as-data` fetches it); `llm/failure.py:177-178` `EmbedderUnavailable` while fetching → `model-missing`, broken → `model-broken`; `llm/mlx_runtime.py:253, 277` typed `runtime-unavailable`; `llm/local_inference.py:371-372` a memory deadline → pause, not a failed page; the Kraken unit tests stub the layout model (#6587).
+- Issues: #6271, #6587, the typed-kind findings; part of #5267 (the per-runtime smoke stays with it).
 
 #### Step 2.3 — Apple, Whisper, YOLO, OpenCV and the downloads (#6288, #6592)
 - Behaviours: `runner.local.apple`, `runner.local.whisper-yolo-opencv`, `runner.download`
 - Tests: fichero-server/tests/unit/llm/test_spacy_pipelines_as_files_to_spec.py, fichero-server/tests/unit/llm/test_every_download_reports_bytes_6592.py
 - Depends on: 2.2
 - Size: M
+- Files: `workflows/tools/apple_vision_worker.py` (a stopped worker said once per run, `model-error` per page; the plan never routes handwriting to Apple Vision, #5451); `llm/whisper_runtime.py`, `llm/yolo_runtime.py`, `recipes/prepare_suggest.py` (`cv2` import failure typed `runtime-unavailable`); `llm/local_models.py` `_run_download` reports bytes for every runtime (the typed fields on the row, #6592); `installed` after a load check in the local-models list (#6591); downloads recorded in the global project and resumed at launch (#5649 option A, the owner to confirm); `recipes/runner._await_downloads` treats a `None` row as failed, never landed.
+- Issues: #6592, #6591, #5649 (with the ruling), part of #6288 (the saying-once half; the root cause stays open).
 
 #### Step 2.4 — Remote places: another Mac, the cluster, HF Jobs under their step (#5740)
 - Behaviours: `runner.remote.mac`, `runner.remote.cluster`, `runner.remote.hf-jobs`
 - Tests: fichero-server/tests/unit/remote_read/test_slurm_target.py, fichero-server/tests/unit/remote_read/test_read_at_scale_job.py
 - Depends on: 1.1
 - Size: M
+- Files: `remote_read/slurm_target.py` `SlurmError` for a lost login joins `cannot_reach` so the row waits out of reach and says so (`compute.hpc.mfa-modes`), `remote_read/pipeline.send_ahead` keeps `_why` on the batch's row; `training/job.py` a cancel before submit sends nothing (#5412); `sacct` states mapped onto the table (TIMEOUT/OOM → `memory` with a smaller slice on Retry, NODE_FAIL/PREEMPTED → `interrupted`, resent once); the remote row under its recipe step with far-side state, shards and cost (`activity.remote-under-its-step`, #5740); the app's `RemoteRunInspector` reports each button's result; another Mac as an endpoint place whose loss pauses its pages.
+- Issues: #5412, #5740; part of #5457 and #5951.
+
+#### Step 2.5 — No result is lost or counted done without a result (#6271, #6673)
+- Behaviours: `runner.results.no-silent-loss`, `runner.results.counted-done-only-with-a-result`
+- Tests: fichero-server/tests/unit/recipes/test_left_out_is_not_done_6271.py, fichero-server/tests/unit/llm/test_kraken_line_without_outline_is_boxed_6673.py, fichero-server/tests/unit/workflows/test_entities_only_left_out_is_counted.py, fichero-server/tests/unit/recipes/test_unread_lines_not_read_5758.py
+- Depends on: 2.2
+- Size: S
+- Files: none; both behaviours are [OK]. Split from Step 2.2 (2026-12-04), which listed six behaviours at Size L.
 
 ### Stage 3 — Memory and the hand-run paths
 
@@ -705,12 +930,23 @@ the steps below are the same steps, in the shape the harness reads.
 - Tests: fichero-server/tests/unit/jobs/test_kraken_holds_under_swap_and_pressure_6075.py, fichero-server/tests/unit/jobs/test_throttle.py
 - Depends on: 1.1
 - Size: M
+- Files: `execution/throttle.py` (a hold that lasts past its patience, default ten minutes, becomes a `memory` pause on the run with Continue; the first paging reading reads the previous sample from the run's record so it can hold; warn-level pressure with swap growing holds), `execution/jobs.py` (a started run begins at once, throttled, never waits for Run now; in-use slows to half the performance cores, `activity.throttle.in-use-slows-to-half`), the popover's paging line.
+- Issues: #6263, #6230, the pause half of #6075 and #4987 §3.
 
 #### Step 3.2 — Context menus, the workflow bar and the selection runner on the contract (#4961, #4963, #3931)
-- Behaviours: `runner.hand-run.same-contract`, `runner.hand-run.never-swallowed`
-- Tests: fichero/Tests/Unit/general/Views/RunFailureAlertTests.swift (plus a new Swift test of the workflow bar's scope and override, #4961, #4963, to write)
+- Behaviours: `runner.hand-run.same-contract`, `runner.hand-run.never-swallowed`, `runner.hand-run.redo-selection`, `runner.hand-run.run-on-pages-from-three-places`
+- Tests: fichero/Tests/Unit/general/Views/RunFailureAlertTests.swift, fichero-server/tests/unit/recipes/test_run_step_input_reading_7112.py (plus a new Swift test of the workflow bar's scope and override, #4961, #4963, to write)
 - Depends on: 1.3
 - Size: M
+- Files: `App/Menus/FocusedCommands/FocusedCommandButtons+Recipe.swift:137-151` (Start's `guard … else { return }` shows the engine's refusal; the folder's "Run the Recipe on This Folder…" shows why before opening Set Up), `ContentView+WorkflowActions.swift` (the start-failure alert is titled for a workflow, never "Import Error"; a dropped model pin is said; `try?` on stop reports), `ContentView+WorkflowChainEngine.swift:389-425` (poll errors and the deadline say so), `LibraryView+BatchWorkflow.swift:76-80, 200-214` (an empty scope and a workflow not runnable here say so), `ContentView+WorkflowScope.swift` (a selected workflow row is never the scope, #4961; no override a workflow cannot take, #4963), `AddProviderSheet+Helpers.swift:84-86` and `ProvidersView+ProviderDetailView.swift` (errors shown, not logged), the 182 `.undocumented` sites that start work read `detail` (#3931, the run-starting subset first).
+- Issues: #4961, #4963, #6602, part of #3931; #6744 (the redo menu's visibility test), #7112 (the current-page entry, the Source and Reader panes' Run… button, the page strip menu).
+
+#### Step 3.3 — The soak and the runtime matrix on the real Macs (#6732, #6860)
+- Behaviours: `runner.soak.drives-the-real-engine`, `runner.measured.runtime-matrix`
+- Tests: fichero-server/tests/unit/scripts/test_soak_run_6732.py, fichero-server/tests/unit/scripts/test_runtime_matrix.py
+- Depends on: 3.1
+- Size: S
+- Files: `scripts/soak_run.py` (a per-page ledger beside the per-step account); the manager's runs on the iMac and the 8 GB M1 over 5000 real pages are the acceptance. `recipes-run.md` Step 6.1 (#6860) builds the matrix's code half under this behaviour; the measured runs on each Mac are owed here.
 
 The two stages below are the former failure-alerts spec's build order, carried here on 2026-11-18 with its steps renumbered (its 1.x became 4.x, its 2.x became 5.x); every step keeps #6354. Stage 1 above (the pause-or-fail columns) and Stage 4 (the kinds table and the served model) describe the same table from two sides and are built together.
 
@@ -766,6 +1002,8 @@ The two stages below are the former failure-alerts spec's build order, carried h
 - Depends on: 4.3, 5.2
 - Size: M
 
+After Stage 5: the Models and Compute window. Its own spec and build order (`../ui/models-and-compute-window.md`, four stages). It depends on Stage 1 here (the window's "Last failed" column reads `failure`) and on Activity's Models tree (built, `activity.window.models-tree`).
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -796,16 +1034,16 @@ The two stages below are the former failure-alerts spec's build order, carried h
 
 ## Open questions for the owner
 
-1. **Does `network` pause the whole run, or only the pages of the provider that is unreachable?** Recommended: the
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the run pauses; local steps on pages already read go on. **Does `network` pause the whole run, or only the pages of the provider that is unreachable?** Recommended: the
    run pauses (the next pages would fail the same way); local steps on pages already read go on.
-2. **How long does a `memory` hold wait before it becomes a pause that asks?** Recommended: ten minutes of holding with no
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: ten minutes with no page admitted, then a pause that asks. **How long does a `memory` hold wait before it becomes a pause that asks?** Recommended: ten minutes of holding with no
    page admitted, then "Paused: not enough memory for <model>" with Continue and "Choose a smaller model".
-3. **A `disk-full` kind.** The §J table named it; the code has none. Recommended: add it (pauses, fix "Free disk space",
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: add it, as its own issue. **A `disk-full` kind.** The §J table named it; the code has none. Recommended: add it (pauses, fix "Free disk space",
    the volume named), filed as its own issue (the plan lists it).
 
 Carried from the former failure-alerts spec (its questions 1 to 6, unanswered when it merged here):
 
-4. **Is a partial run a failed run?** Decision 2 says no: "Done with failures: 3 of 203 pages" finished, and Activity's
+4. **Ruled** (manager 2026-11-30; the owner may change it): no, as Decision 2 says. No share-of-pages threshold is added; `SystemicErrorDetected` already ends a run that fails throughout. **Is a partial run a failed run?** Decision 2 says no: "Done with failures: 3 of 203 pages" finished, and Activity's
    Partial line with Retry is the surface; only a run that ENDS failed, or pauses at a cap or the images rule, alerts. If
    the owner wants an alert when more than some share of pages fail (say a quarter), that is one threshold in the
    runner's `SystemicErrorDetected`, which already ends such a run failed.
@@ -814,13 +1052,13 @@ Carried from the former failure-alerts spec (its questions 1 to 6, unanswered wh
    mail to the maintainer through the Send Logs path (needs the address that `help.send-logs-to-the-maintainer` still
    lacks); (c) a local file the person attaches by hand (what the spec does until ruled); (d) a maintainer-run endpoint.
    The route builds the same report whichever is chosen.
-6. **A notification when the app is in the background?** `run.fail.alert-reaches-a-background-app` asks for
+6. **Ruled** (manager 2026-11-30; the owner may change it): as the spec line has it: `run.fail.alert-reaches-a-background-app` asks for notification permission the first time a run fails; a person who refuses gets the red Activity pill and the alert on return. **A notification when the app is in the background?** `run.fail.alert-reaches-a-background-app` asks for
    notification permission the first time a run fails. The alternative is no system notification: the alert waits for the
    app to come to the front, and the Activity pill shows red meanwhile.
-7. **Does a recipe stop at a step whose failure will fail every later cloud step** (`no-credit`, `key-refused`,
+7. **Ruled** (manager 2026-11-30; the owner may change it): it stops the later cloud steps, which would fail the same way, and alerts once at that step; local steps on pages already read go on, as question 1 has it. `source/recipes-run.md` carries the recipe line. **Does a recipe stop at a step whose failure will fail every later cloud step** (`no-credit`, `key-refused`,
    `cap-refused`, `network`), or carry on to the next step as it does today and alert once at the end? The spec alerts at
    the step's failure and leaves the recipe's own behaviour to `source/recipes-run.md`.
-8. **Is the project's name private?** The bug report leaves out every path and document id; it keeps the workflow's and
+8. **Ruled** (manager 2026-11-30; the owner may change it): yes: the project's and the library's names stay out of the report, the default written here. **Is the project's name private?** The bug report leaves out every path and document id; it keeps the workflow's and
    step's names. Whether the project's name and the library's name are in it is the owner's call (default here: out).
-9. **Does `rate-limited` alert at all?** The retry layer already waits; a run that still fails is rare. The table alerts
+9. **Ruled** (manager 2026-11-30; the owner may change it): as the table has it: it alerts with "wait a few minutes", and only when the run still ends failed after the retry layer's waits. **Does `rate-limited` alert at all?** The retry layer already waits; a run that still fails is rare. The table alerts
    with "wait a few minutes"; the owner may prefer it silent in Activity with Retry.

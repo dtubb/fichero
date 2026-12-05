@@ -319,7 +319,7 @@ readings.
 
 ## Open questions (for the maintainer — options the code makes cheap, not a recommendation)
 
-1. **Answered in part** (owner 2026-11-21): the Reader and the sidebar are where this layer is met; the
+1. **Answered** (owner 2026-11-21, the paragraph above: "The Inspector tab stays as the list of one document's readings", so (c) both: the Inspector keeps the list, the Reader shows a reading beside its passage.) **Answered in part** (owner 2026-11-21): the Reader and the sidebar are where this layer is met; the
    Inspector keeps the per-document list. **Does the Interpretations tab move, or does the Inspector stay its home?** The code makes
    cheap: (a) leave it in the Inspector, alongside Notes, as today; (b) give it a Reader
    rendition once it has a source anchor (mirrors the readable-representation ruling that the

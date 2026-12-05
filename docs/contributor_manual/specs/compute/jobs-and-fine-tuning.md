@@ -234,15 +234,17 @@ checksum); an audited action makes it global; a model trained on data that may n
 steps like any other (the guided path in `source/models-chains-and-projects.md`), run by the job runner
 under the memory rules below and where the compute is (Hugging Face Jobs, ACENET or another Alliance
 cluster, a bigger Mac).
-- `compute.model.lives-in-project` — **[PARTIAL]** (#5539) *Built (engine) for Kraken readers and
-  vision students: a training job lands the model in `<project>.fichero/models/` (a reader's `.mlmodel`
-  and `fichero-card.json`; a student's `mlx/` build, `adapter/` and, when kept, merged `hf/` weights),
+- `compute.model.lives-in-project` — **[PARTIAL]** (#5539) *Built (engine) for Kraken readers, vision
+  students and YOLO layout models: a training job lands the model in `<project>.fichero/models/` (a reader's
+  `.mlmodel` and `fichero-card.json`; a student's `mlx/` build, `adapter/` and, when kept, merged `hf/`
+  weights; a YOLO model's weights and card, `training/yolo_local.py`),
   with paths on the card relative to the model's folder; the resolvers look in the engine's global store,
   then in every open project, so a reader or step names the model by the same id as before, and a model
   landed before the ruling keeps working from the global store. The project's Models node shows where
   each model lives (`lives`: `project`, `global`, `both`). Tested in
-  `fichero-server/tests/unit/training/test_models_live_in_the_project.py`. Not built: spaCy pipelines and
-  YOLO weights (no training lands them yet).* A model made for a project lives in it: its card and its
+  `fichero-server/tests/unit/training/test_models_live_in_the_project.py` and
+  `fichero-server/tests/unit/training/test_yolo_regions_training.py`. Not built: spaCy pipelines (no
+  training lands them yet).* A model made for a project lives in it: its card and its
   weights (a Kraken `.mlmodel`, a 4-bit vision student, a spaCy pipeline, YOLO weights), so a project
   copied or moved to another Mac carries its models. (On 2026-10-06 a project copied to the M1 Air
   showed its vision student as not here and lost its Kraken fine-tunes, #5535.)
@@ -252,13 +254,16 @@ cluster, a bigger Mac).
   back any model the project lost and never overwrites or removes one trained since. Tested in
   `fichero-server/tests/unit/db/test_snapshot_keeps_project_models.py`.* A backup of a project keeps
   its trained models; a backup that loses one is a defect.
-- `compute.model.make-global` — **[PARTIAL]** (#5539) *Built (engine): `POST
+- `compute.model.make-global` — **[OK]** (#5539) *Built: `POST
   /api/training/models/make-global`, one audited action (`training.make_model_global`), copies a
   project's model, card and weights, into the engine's global store; the project keeps its copy; 404 when
   the project holds no such model, 409 when the global store already has one by that id (never
-  overwritten); CLI and MCP from the OpenAPI. Tested in
-  `fichero-server/tests/unit/training/test_models_live_in_the_project.py`. Not built: the app's "Use in
-  all projects" command on the model node.* "Use in all projects" puts the model in the app's model
+  overwritten); CLI and MCP from the OpenAPI. The app's command on the model node, "Make Available in
+  Every Project" (`FocusedCommandButtons+Train.swift` `MakeModelGlobalMenuItem`, through
+  `TrainedModelsStore.swift` `makeGlobal`). Tested in
+  `fichero-server/tests/unit/training/test_models_live_in_the_project.py`,
+  `fichero/Tests/Unit/general/Models/TrainedModelNodeActionsTests.swift` and
+  `fichero/Tests/Unit/general/App/ProjectTrainMenuTests.swift`.* "Use in all projects" puts the model in the app's model
   store; every project's discovery and bake-off can then offer it.
 - `compute.model.never-publishable-stays-so` — **[OK]** (#5539) *Built: Make Global copies the card
   unchanged, `not_for_release` included, and reports `may_publish` from it. Tested in
@@ -267,7 +272,12 @@ cluster, a bigger Mac).
 - `compute.model.publish` — **[GAP]** (#5539) To Hugging Face or Zenodo with its card, its base's
   licence, the training data's consent (refused where the data may not be released) and its scores with
   the sets they were measured on (`compute/distillation.md`, best practice).
-- `compute.model.training-is-a-recipe-step` — **[GAP]** (#5539) a train, fine-tune or distil step is a
+- `compute.model.training-is-a-recipe-step` — **[PARTIAL]** (#5539) *Built: an assembled recipe carries a
+  `train-a-model` step (`recipes/assemble.py`, `recipes/jobs.py`), and under `here` the runner asks after each step
+  whether training is due and starts it (`recipes/runner.py` through `train_offers.start_when_ready`). Tested in
+  `fichero-server/tests/unit/recipes/test_training_starts_by_setting_5440.py`. Not built: the step is not run by the
+  runner's own step loop like the others (it is started beside it as a `train-a-model` job), and fine-tune and
+  distil steps have no recipe job.* a train, fine-tune or distil step is a
   recipe step like any other, run by the job runner; today training starts from its own routes.
 - `compute.model.one-id-one-model` — **[GAP]** (#5539) two open projects holding different models under the
   same id (a vision student's id is its name, `fichero-trained/<name>`) each resolve to their own; today
@@ -343,7 +353,9 @@ What the memory check does for a local model's load (#5537), each pinned in
   from the Mach free, active, inactive and speculative pages — everything not wired or compressed)
   times physical memory, never only the free + inactive + speculative pages, which leave out what
   the compressor frees. On the 8 GB Air at 2.2 GB raw free and 64% free by pressure, a 3B vision
-  model loads. The job throttle and every guard read this one number (rule 4).
+  model loads. The job throttle and every guard read this one number (rule 4). *Built in
+  `llm/kraken_runtime.py` (`kern.memorystatus_level`); tested in
+  `fichero-server/tests/unit/llm/test_memory_waits_5537.py`.*
 - `compute.memory.need-is-weights` — **[OK]** (#5537) a local model's need is its resident weights
   (its 4-bit download, or a trained model's own weight files) plus a 1 GB margin for reading a page
   — 3.9 GB for the 3B; `FICHERO_MLX_MEMORY_NEED_MB` overrides it on one machine. The margin is set
@@ -357,15 +369,21 @@ What the memory check does for a local model's load (#5537), each pinned in
   reading with them, idle embedding models; a switch stops the other model's server), then the page
   waits, its row saying "Waiting: memory is tight: <model> needs about X GB …, this Mac has about Y
   GB free", and looks again every 5 s; it fails only after 5 minutes, with that reason. Pressure
-  CRITICAL refuses the load the same way. Stop and Pause on the run end the wait.
+  CRITICAL refuses the load the same way. Stop and Pause on the run end the wait. *Built:
+  `llm/local_inference.py` (`MEMORY_LOOK_AGAIN_SECONDS`, `MEMORY_WAIT_LIMIT_SECONDS`); tested in
+  `fichero-server/tests/unit/llm/test_memory_waits_5537.py` and
+  `fichero-server/tests/unit/jobs/test_memory_gate_frees_idle_models_6129.py`.*
 - `compute.memory.decided-before-start` — **[OK]** (#5537) the wait and the refusal are decided
   before the model server starts, so a refusal costs no start (it was ~50 s a page). A model already
-  loaded is not checked again.
-- `compute.memory.run-peak` — **[PARTIAL]** (#5537, #5555) a run's account (`run_usage`, in the run's status)
+  loaded is not checked again. *Tested in `fichero-server/tests/unit/llm/test_memory_waits_5537.py`.*
+- `compute.memory.run-peak` — **[OK]** (#5537, #5555) a run's account (`run_usage`, in the run's status)
   carries the engine's and the model servers' peak memory (physical footprint, sampled each second).
   Since #5555 the run's account (`activity.run.account`) carries the peaks, the peaks so far while the
   run runs, and Activity's run row shows them
-  (`fichero-server/tests/unit/jobs/test_run_account_5555.py`). Before Start, see `compute.memory.plan-states-need`.
+  (`fichero-server/tests/unit/jobs/test_run_account_5555.py`,
+  `fichero-server/tests/unit/llm/test_memory_waits_5537.py`, and in the app
+  `fichero/Tests/Unit/general/Models/ActivityDetailsTests.swift` "Peak memory, engine" / "Peak memory, model
+  server"). Before Start, see `compute.memory.plan-states-need`.
 - `compute.memory.reads-follow-memory` — **[OK]** (#5537) how many reads (pages, or a page's line
   batches) the engine's local model server is asked at once is decided from the model's need and the
   Mac's memory, in one place (`local_inference.local_reads_at_once`), and held at the call
@@ -489,7 +507,7 @@ All [GAP]: designed, not built.
   semantics, as a run on the Mac. No separate runner exists. The rule for runs on the Mac (every way a run starts goes through the
   runner) is owned by `activity.run.one-way-to-run`; this line adds only that the image runs the
   same runner. *Existing data:* the default
-  `runner_command` in `build_remote_run_spec` (`remote_jobs.py:435-442`) is replaced by the
+  `runner_command` in `build_remote_run_spec` (`workflows/remote_jobs.py` `build_remote_run_spec`) is replaced by the
   image's "run a package" command. *Test:* the same three-page workflow on this Mac and in the
   cpu image yields identical readings.
 - `compute.job.one-state-machine` — **[PARTIAL]** (#5240, #5353) *Built for training (#5398): a `train-a-model` job is a row in the one `jobs` table, lane `remote`, with `target` and `detail` (request, far-side id, phase history) columns; workflow runs are rows too since 2026-10-04 (`activity.jobs-are-a-tree`); a remote job a run sends is not yet under its step (`activity.remote-under-its-step`), and `job.updated` broadcast on every phase is not built. The one job model is owned by `activity.one-job-model`; this line owns only the remote phases.* every compute job, on every target, is a row in
@@ -499,16 +517,23 @@ All [GAP]: designed, not built.
   `compute_jobs` table. *Existing data:* none. *Test:* pure transitions; illegal ones raise; a
   remote job appears in `/api/jobs` beside local ones.
 - `compute.job.done-means-landed` — **[GAP]** (#5240) see `compute.land.completed-means-landed`.
-- `compute.job.array-by-shard` — **[PARTIAL]** (#5240; built for reading at scale (#5398): `remote_read/job.py` (one Hugging Face Job a shard, one row) and `remote_read/slurm.py` (`--array=0-19` for 1,000 at 50, described, not yet sent); not yet for a `workflow` job) a `workflow` job over many sources is one Slurm array job, one
+- `compute.job.array-by-shard` — **[PARTIAL]** (#5240; built for reading at scale (#5398, #5457): `remote_read/job.py` (one Hugging Face Job a shard, one row; on a cluster every shard still to send as ONE array, `remote_read/slurm_target.py` `SlurmReadTarget.submit_all`) and `remote_read/slurm.py` `describe_slurm_read` (`--array=0-19` for 1,000 at 50); tested in `fichero-server/tests/unit/remote_read/test_read_on_slurm.py` and `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py`; not yet for a `workflow` job) a `workflow` job over many sources is one Slurm array job, one
   piece for each shard of a fixed number of sources; the number is a setting on the job with a
   default that amortises start-up. Built as a pure rule for one piece for each *file*
-  (VERIFIED `api/routes/ai/hpc.py:298-301`); this changes the unit to a shard. *Test:* 1,000
+  (`api/routes/ai/hpc.py` `dry_run_submit`); this changes the unit to a shard. *Test:* 1,000
   sources at 50 to a shard yields `--array=0-19`.
-- `compute.job.sparse-resubmit` — **[PARTIAL]** (#5240; built for reading at scale (#5398): `reading.resend_failed` re-sends only the failed shards; `describe_slurm_read(shards=[3, 7])` gives `--array=3,7`) when some pieces fail, "Send the failed pieces again" submits
-  only those indices. Built as a pure rule (VERIFIED `remote_jobs.py:310-344`). *Test:* fixture:
+- `compute.job.sparse-resubmit` — **[PARTIAL]** (#5240; built for reading at scale (#5398): `remote_read/job.py` `resend_failed` re-sends only the failed shards, on a cluster as one sparse array; `describe_slurm_read(shards=[3, 7])` gives `--array=3,7`; tested in `fichero-server/tests/unit/remote_read/test_read_on_slurm.py` and `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py`; not yet for a `workflow` job) when some pieces fail, "Send the failed pieces again" submits
+  only those indices. Built as a pure rule (`workflows/remote_jobs.py` `build_array_directive`, `_compress_indices`). *Test:* fixture:
   pieces 3 and 7 of 10 fail; the re-submit names `3,7`; the other eight are not re-run and
   their results are landed once.
-- `compute.job.live-submit` — **[GAP]** (#5240) Fichero controls Slurm itself: `SshCliSubmitter`'s `submit`
+- `compute.job.live-submit` — **[PARTIAL]** (#5240) *Built for reading at scale and training on a cluster (#5457,
+  #5769): `remote_read/slurm_target.py` `SlurmTarget` / `SlurmReadTarget` send the package, `sbatch`, poll with
+  `sacct`, `scancel` and fetch results over the person's own SSH connection (`SshShell`), each a phase of a
+  `read-at-scale` row in the one job table, behind the pages-leave yes. Tested in
+  `fichero-server/tests/unit/remote_read/test_slurm_target.py` and
+  `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py`. Not built: `SshCliSubmitter`
+  (`workflows/remote_jobs.py`) still carries the `enabled` flag and stays disabled, so a `workflow` job is not
+  submitted; the two paths are separate code.* Fichero controls Slurm itself: `SshCliSubmitter`'s `submit`
   (`sbatch`), `poll` (`squeue`, `sacct`), `cancel` (`scancel`) and the fetch of results are
   implemented over the in-process SSH connection with the person's own account, each a step of a
   row in the one job table (`compute.job.one-state-machine`), and the `enabled` flag goes away: the guard
@@ -516,19 +541,30 @@ All [GAP]: designed, not built.
   *Existing data:* `DryRunSubmitter` stays as the test fake; the dry-run route stays as "show
   me what will run". *Test:* fixture: submit returns the scheduler's job id; poll follows it to
   COMPLETED; cancel ends it.
-- `compute.job.poll-is-gentle` — **[PARTIAL]** (#5240; built for Hugging Face (#5398): one `list_jobs` call a round for every shard of a run (`HfJobsTarget.statuses`); the `sacct` side waits for live submit) polling a cluster is one `sacct` call for all of a person's
+- `compute.job.poll-is-gentle` — **[PARTIAL]** (#5240; built for Hugging Face (#5398): one `list_jobs` call a round for every shard of a run (`HfJobsTarget.statuses`); built for a cluster read (#5457): one `sacct` call a round for every array of one run (`remote_read/slurm_target.py` `SlurmReadTarget.statuses`), tested in `fichero-server/tests/unit/remote_read/test_slurm_target.py`; not built: one call across all of a person's open jobs on a cluster, and the stated interval) polling a cluster is one `sacct` call for all of a person's
   open jobs on that cluster, no more often than a stated interval (default 60 seconds), and
   stops when none are open. *Test:* three open jobs produce one call for each interval on the
   fixture's log.
 - `compute.job.queued-says-so` — **[GAP]** (#5240) a job waiting in a cluster's queue reads "Queued on *name*",
   with the scheduler's estimated start (`squeue --start`) if it gives one; it never reads "running". *Data:* the
-  existing `QUEUED_SLURM_STATES` (VERIFIED `remote_jobs.py:267`). *Test:* pure.
-- `compute.job.fails-with-a-reason` — **[GAP]** (#5240) a failed job carries a reason from a fixed list (*out of
+  existing `QUEUED_SLURM_STATES` (`workflows/remote_jobs.py`), and a cluster read's PENDING shard already reads
+  "waiting in the queue" (`remote_read/slurm_target.py` `_WORDS`), without the cluster's name or the estimated
+  start. *Test:* pure.
+- `compute.job.fails-with-a-reason` — **[PARTIAL]** (#5240) *Built for a cluster read (#5457): a failed shard's
+  Slurm state is said in words from a fixed table (`remote_read/slurm_target.py` `_WORDS`: ran out of time, ran
+  out of memory, the node failed, pre-empted, cancelled) and `SlurmTarget.last_lines` fetches the far side's
+  last lines; tested in `fichero-server/tests/unit/remote_read/test_slurm_target.py`
+  (`test_sacct_rows_become_one_status_per_task_in_words`). Not built: *a model was missing* and *the step
+  refused*, the package's exit record, and a `workflow` job.* a failed job carries a reason from a fixed list (*out of
   time*, *out of memory*, *node failed*, *a model was missing*, *the step refused: …*,
   *cancelled by the cluster*) and the last lines of the far side's output, fetched before the
   job folder is cleaned. *Data:* Slurm's state (`TIMEOUT`, `OUT_OF_MEMORY`, `NODE_FAIL`…;
-  VERIFIED mapping `:246-263`) and the package mode's exit record. *Test:* one for each reason.
-- `compute.job.cancel-everywhere` — **[GAP]** (#5412, #5240) cancelling a job stops sending, cancels it on the target,
+  mapping in `workflows/remote_jobs.py` `map_slurm_state`) and the package mode's exit record. *Test:* one for each reason.
+- `compute.job.cancel-everywhere` — **[PARTIAL]** (#5412, #5240) *Built for reading at scale: Stop cancels the
+  running shards on Hugging Face and a cluster's whole array in one `scancel` (`remote_read/job.py`,
+  `remote_read/slurm_target.py` `SlurmReadTarget.cancel_all`), lands the shards the far side had finished and
+  cancels only the rest; tested in `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py`. Not built:
+  training jobs, a `workflow` job, and a test for each state.* cancelling a job stops sending, cancels it on the target,
   fetches nothing more, cleans the far side, and lands nothing that was not already landed.
   *Test:* cancel in each state.
 - `compute.job.survives-the-app-quitting` — **[GAP]** (#5240) a job on a target carries on while the Mac sleeps
@@ -537,7 +573,7 @@ All [GAP]: designed, not built.
 - `compute.job.resources-from-the-card` — **[GAP]** (#5240) the GPU, memory and time a job asks for come from the
   model cards it uses and its size, shown and changeable before sending; they are never silent
   constants. On Alliance clusters the GPU is asked for by its model name (CITED, S7). *Data:*
-  `SlurmJobConfig` (VERIFIED `remote_jobs.py:28-36`), filled from cards. *Test:* an 8B LoRA
+  `SlurmJobConfig` (`workflows/remote_jobs.py` `SlurmJobConfig`), filled from cards. *Test:* an 8B LoRA
   recipe proposes one GPU of at least 40 GB.
 - `compute.job.costs-shown-where-known` — **[PARTIAL]** (#5240) *Built for training (#5398): the price per hour is read from `list_jobs_hardware` and returned when the job starts, and the time limit is always sent; no app sheet shows it yet.* for Hugging Face Jobs, the price for each hour of the
   chosen hardware is shown before sending, read from its API, and a time limit is always set
@@ -643,12 +679,12 @@ needs them.
 
 ### Fine-tuning
 
-- `compute.tune.one-trainer-three-places` — **[PARTIAL]** (#5119, #5397) *Built: `training/one_trainer.py` `run_package` is the one path (trainer, held-out score, log, model) and runs in this process or as the image's package entry with `hf_jobs.package_args`; a stub trainer gives byte-identical logs apart from timings and the same CER here and as the Job would run it; tested in `fichero-server/tests/unit/training/test_hf_trainer_in_the_image.py`. Not built: the Kraken trainer behind it, and the run in the cpu image.* a `train-a-model` job runs one engine
+- `compute.tune.one-trainer-three-places` — **[PARTIAL]** (#5119, #5397) *Built: `training/one_trainer.py` `run_package` (trainer, held-out score, log, model), runnable in this process or as the image's package entry with `hf_jobs.py` `package_args`; a stub trainer gives byte-identical logs apart from timings and the same CER both ways; tested in `fichero-server/tests/unit/training/test_hf_trainer_in_the_image.py`. Not built: the Kraken trainer behind it; the run in the cpu image; any caller: the Job `training/job.py` sends still runs `hf_kraken_train.py` with `hf_jobs.py` `kraken_args`, training on this Mac runs `ketos` from `training/local.py`, and `package_args` is called only by the test.* a `train-a-model` job runs one engine
   code path wherever it runs: in the engine's process on this Mac, and in the image's "run a
   package" mode on Hugging Face Jobs or a cluster. The same training set gives a model, a log and
   a held-out score of the same form in all three. *Test:* a tiny Kraken set for two epochs on
   this Mac's CPU and in the cpu image yields loadable models and scores of the same shape.
-- `compute.tune.where-cheapest-first` — **[OK]** (#5119, #4950; built: `training/tune_places.py` `choose_place` with the reason, evidence shown for a costlier place; tested in `fichero-server/tests/unit/training/test_hf_trainer_in_the_image.py`. Not built: calling it from the start sheet; no training defaults to this Mac, so its answer is shown, never applied, `compute.tune.local-mlx-shown-never-default`) a train step runs on this Mac when its card's
+- `compute.tune.where-cheapest-first` — **[PARTIAL]** (#5119, #4950; built: `training/tune_places.py` `choose_place` with the reason, evidence shown for a costlier place; tested in `fichero-server/tests/unit/training/test_hf_trainer_in_the_image.py`. Not built: any caller (nothing in the engine, the start sheet or a route calls `choose_place`, so no train step is placed by it); no training defaults to this Mac, so its answer is shown, never applied, `compute.tune.local-mlx-shown-never-default`) a train step runs on this Mac when its card's
   measured memory fits this Mac beside the resident embedder; otherwise on the project's bound
   `gpu-service` target, then its `cluster` target (`source.recipe.runs-on-binds-to-a-target`). A
   costlier place is chosen only when the A/B evidence on the project's pages (error rate, cost,
@@ -667,7 +703,7 @@ needs them.
   never the default route; only the person chooses it. Ruled 2026-10-04: nothing trains on this Mac by
   default, Kraken included; Kraken trains on Hugging Face or on Rorqual. This narrows
   `compute.tune.where-cheapest-first` and `compute.tune.on-this-mac`.
-- `compute.tune.proven-on-huggingface-first` — **[OK]** (#5398; built: `training/tune_places.py` `record_proof` and `cluster_offer`; tested in `fichero-server/tests/unit/training/test_hf_trainer_in_the_image.py`. Not built: the two real Hugging Face runs that fill a recipe's record, and the cluster offer reading it) a training recipe is first run on Hugging Face
+- `compute.tune.proven-on-huggingface-first` — **[PARTIAL]** (#5398; built: `training/tune_places.py` `record_proof` and `cluster_offer`, called only by the test; tested in `fichero-server/tests/unit/training/test_hf_trainer_in_the_image.py`. Not built: the two real Hugging Face runs that fill a recipe's record, and the cluster offer reading it) a training recipe is first run on Hugging Face
   Jobs and counts as proven when two runs reach the same held-out CER within a stated noise
   band; the proof (dates, image digest, hardware, CER) is recorded on the recipe before it is run
   on a cluster. *Test:* the recipe file carries the proof record; a cluster run of an unproven
@@ -735,7 +771,7 @@ needs them.
   pages in its subfolders.
   *Test:* `fichero-server/tests/unit/training/test_copied_pages_train_5699.py`,
   `fichero-server/tests/unit/training/test_training_scope_5710.py`.
-- `compute.tune.kraken-recognition` — **[PARTIAL]** (#4621, #5240) *Built on Hugging Face Jobs (#5398): `ketos train -f page -q early` from a base reader card, best model returned; on this Mac and in the image, and held-out scores, not built.* a `train-kraken-recognition` job runs `ketos train` on the
+- `compute.tune.kraken-recognition` — **[PARTIAL]** (#4621, #5240) *Built on Hugging Face Jobs (#5398): `training/hf_kraken_train.py` (`ketos train -f page`, `-N 50 --schedule constant`, `compute.tune.kraken-schedule-is-fixed`) from a base reader card, best model returned; built on this Mac (`training/local.py`, `POST /api/training/kraken/here`, `compute.tune.on-this-mac`; tested in `fichero-server/tests/unit/jobs/test_training_on_this_mac.py`). Not built: the run in the cpu image, and character and word error rates on the held-out part returned with the model.* a `train-kraken-recognition` job runs `ketos train` on the
   training set, from a base model card or from nothing, and returns the best model, its log,
   and character and word error rates on the held-out part. *Data:* the training set's split
   (`source.train.split-by-manuscript`). *Test:* a tiny set in the cpu image for two epochs
@@ -805,7 +841,7 @@ needs them.
   and licence class, and the training set's; publishing reads them. *Routed:*
   `source.model.licence-class`. *Test:* an adapter on a base with a bespoke licence is marked
   so.
-- `compute.tune.bootstrapped-data-is-marked` — **[PARTIAL]** (#5240) *Built (#5398): the set's manifest and the reader's card count lines read by a model and lines checked by a person; no app view shows it yet.* if a training set includes readings made by a
+- `compute.tune.bootstrapped-data-is-marked` — **[PARTIAL]** (#5240) *Built (#5398): `training/kraken_set.py` writes `lines_read_by_a_model` and `lines_checked_by_a_person` on the set's manifest, carried on the job's `training_set` and the landed card (`training/landing.py`); tested in `fichero-server/tests/unit/training/test_kraken_training_set.py` and `fichero-server/tests/unit/training/test_trained_reader_lands.py`. No app view shows it yet.* if a training set includes readings made by a
   model rather than checked by a person, which `source.train.human-checked-by-default`
   allows only by a deliberate choice, the job's record and the card say how many, so a model
   taught by another model is never mistaken for one taught by a person. *Test:* counts on the
@@ -813,8 +849,8 @@ needs them.
 
 ### Publishing (offered to the exporter and model-card specs)
 
-- `compute.tune.bakeoff-reads-become-training-lines` — **[PARTIAL]** (#5894; the training step of the bake-off, `source.recipe.reader-variants-measured`) the bake-off harness (`fichero-server/scripts/ab_kraken_cloud.py`) leaves `lines.json`, which names its `arms` and holds, for every line of Kraken's, each arm's reading and, with three or more readers, whether they agree. A **winner** (the arm the bake-off crowned, named by the person; never chosen silently) turns those lines into training pairs (`training/bakeoff_lines.py` `winning_lines`): the winner's text for each line where every reader that answered agrees (`agreement == "agree"`) and the text is not empty; a line where the readers split, or that fewer than two read, is left out and counted (the split lines are the owner's spot-check sheet, not training data). A pair is marked as a model's reading, never a person's check (`compute.tune.bootstrapped-data-is-marked`: `read_by` is the winner's arm name, `checked_by_person` false). A winner that is not a column of the file is refused in words. The picture of a pair is the line cut by `llm.line_reader.crop_line`, the very cut the teacher read (`compute.tune.input-is-a-training-set`); `training/bakeoff_lines.py` `stage_dataset` writes the crops and `pairs.jsonl` (picture, text, read_by, agreed_by) into a folder the caller names, and a dataset card (`README.md`: a model's readings, not checked by a person, not ground truth, private, for training only); it REFUSES a folder that already holds anything (so only what was staged can be sent) and a folder inside ANY git work tree, this checkout or another: material from the owner's test pages is never written where `git add` could take it. *Tests (red first, no network, no model, tiny drawn pages):* `tests/unit/training/test_bakeoff_dataset_5894.py`. Built: each staged line carries its check level and `bakeoff_lines.as_trainer_set` writes a set the vision trainer reads; tested in `fichero-server/tests/unit/training/test_training_start_sheet.py`. Not built: the harness calling it.
-- `compute.tune.training-data-goes-only-to-a-private-dataset` — **[GAP]** (#5894, owner 2026-10-20: train yes, release no; Hugging Face, not the Macs) the staged lines go up only to a **private Hugging Face dataset** of the person's own account (`training/bakeoff_lines.py` `push_private_dataset`; the repository is public, so nothing of the test pages is committed). It is refused, before any byte leaves, when: local-only mode is on, or the app's places do not include `huggingface` (`core/egress.check_egress`, the first refusal, `source.egress.every-call-site`, ## 985; `fichero-server/tests/unit/training/test_bakeoff_dataset_5894.py::test_a_push_meets_the_egress_gate_before_any_hub_call`); there is no Hugging Face token (`NoHuggingFaceToken`, in words); the token may not write repositories (`HfJobsTarget`'s own check, `_lacks`: a read token or a fine-grained one without `repo.write`); the dataset is not under the token's own account (`NotYourNamespace`); the named dataset already exists and is **public** (`dataset_info(...).private` is not true); the repository comes back from creation not private; or the person's yes does not name the number of lines about to go (an outward-facing step is confirmed with its count). The dataset is created with `private=True` and there is no argument that makes it public. No token, or no confirmation, and the Hub is not called at all; a token that may not write, or a public dataset, and nothing is created. The upload is its own step after those checks, never chained to them; it sends only the files `stage_dataset` listed (`allow_patterns` by name: the crops, `pairs.jsonl`, `README.md`), so a stray file in the folder does not leave and the number the yes named is the number that goes; a test never uploads (`HfApi` is replaced at the boundary). GPU time on Hugging Face and the bulk cloud reads that make more lines are separate spends and each needs the owner's own cap: nothing in this entry starts a Job or a paid read. The training Job reads the dataset as a Jobs volume of type `dataset`; that wiring, and the first run, are the owner's go. *Tests:* `tests/unit/training/test_bakeoff_dataset_5894.py`.
+- `compute.tune.bakeoff-reads-become-training-lines` — **[PARTIAL]** (#5894; the training step of the bake-off, `source.recipe.reader-variants-measured`) the bake-off harness (`fichero-server/scripts/ab_kraken_cloud.py`) leaves `lines.json`, which names its `arms` and holds, for every line of Kraken's, each arm's reading and, with three or more readers, whether they agree. A **winner** (the arm the bake-off crowned, named by the person; never chosen silently) turns those lines into training pairs (`training/bakeoff_lines.py` `winning_lines`): the winner's text for each line where every reader that answered agrees (`agreement == "agree"`) and the text is not empty; a line where the readers split, or that fewer than two read, is left out and counted (the split lines are the owner's spot-check sheet, not training data). A pair is marked as a model's reading, never a person's check (`compute.tune.bootstrapped-data-is-marked`: `read_by` is the winner's arm name, `checked_by_person` false). A winner that is not a column of the file is refused in words. The picture of a pair is the line cut by `llm/line_cut.py` `crop_line` (re-exported by `llm/line_reader.py`), the very cut the teacher read (`compute.tune.input-is-a-training-set`); `training/bakeoff_lines.py` `stage_dataset` writes the crops and `pairs.jsonl` (picture, text, read_by, agreed_by) into a folder the caller names, and a dataset card (`README.md`: a model's readings, not checked by a person, not ground truth, private, for training only); it REFUSES a folder that already holds anything (so only what was staged can be sent) and a folder inside ANY git work tree, this checkout or another: material from the owner's test pages is never written where `git add` could take it. *Tests (red first, no network, no model, tiny drawn pages):* `fichero-server/tests/unit/training/test_bakeoff_dataset_5894.py`. Built: each staged line carries its check level and `bakeoff_lines.as_trainer_set` writes a set the vision trainer reads; tested in `fichero-server/tests/unit/training/test_training_start_sheet.py`. Not built: the harness calling it.
+- `compute.tune.training-data-goes-only-to-a-private-dataset` — **[PARTIAL]** (#5894, owner 2026-10-20: train yes, release no; Hugging Face, not the Macs; built: `training/bakeoff_lines.py` `push_private_dataset` with every refusal below, tested in `fichero-server/tests/unit/training/test_bakeoff_dataset_5894.py`; not built: any caller (no route, CLI or script sends a staged folder), and the training Job reading the dataset as a volume) the staged lines go up only to a **private Hugging Face dataset** of the person's own account (`training/bakeoff_lines.py` `push_private_dataset`; the repository is public, so nothing of the test pages is committed). It is refused, before any byte leaves, when: local-only mode is on, or the app's places do not include `huggingface` (`core/egress.check_egress`, the first refusal, `source.egress.every-call-site`, ## 985; `fichero-server/tests/unit/training/test_bakeoff_dataset_5894.py::test_a_push_meets_the_egress_gate_before_any_hub_call`); there is no Hugging Face token (`NoHuggingFaceToken`, in words); the token may not write repositories (`HfJobsTarget`'s own check, `_lacks`: a read token or a fine-grained one without `repo.write`); the dataset is not under the token's own account (`NotYourNamespace`); the named dataset already exists and is **public** (`dataset_info(...).private` is not true); the repository comes back from creation not private; or the person's yes does not name the number of lines about to go (an outward-facing step is confirmed with its count). The dataset is created with `private=True` and there is no argument that makes it public. No token, or no confirmation, and the Hub is not called at all; a token that may not write, or a public dataset, and nothing is created. The upload is its own step after those checks, never chained to them; it sends only the files `stage_dataset` listed (`allow_patterns` by name: the crops, `pairs.jsonl`, `README.md`), so a stray file in the folder does not leave and the number the yes named is the number that goes; a test never uploads (`HfApi` is replaced at the boundary). GPU time on Hugging Face and the bulk cloud reads that make more lines are separate spends and each needs the owner's own cap: nothing in this entry starts a Job or a paid read. The training Job reads the dataset as a Jobs volume of type `dataset`; that wiring, and the first run, are the owner's go. *Tests:* `fichero-server/tests/unit/training/test_bakeoff_dataset_5894.py`.
 - `compute.publish.good-models-released-by-fichero` — **[GAP]** (#5240) a model that cleared its project's bar,
   whose training data's rights and whose base model's licence allow it, can be released on
   Hugging Face as part of Fichero, with its card stating its data, hand, period, held-out CER and
@@ -1000,7 +1036,7 @@ machine, after the dry run was read by the person.
    choice on the request, Qwen3-VL 8B (Apache-2.0) by default, Qwen2.5-VL 7B or another family after a
    bake-off of the untrained readers; trained in bf16 and landed as MLX 4-bit and as Hugging Face
    weights; the 3B's licence is research-only.*
-5. **Does the merged model come home by default?** It is about 16 GB for an 8B model.
+5. **Ruled** (manager 2026-11-30; the owner may change it): as built (#5398): the MLX conversion runs on this Mac, so the merged weights come down, and this Mac's copy is deleted after the 4-bit build lands unless `keep_merged_here`. Converting in the Job is not built. **Does the merged model come home by default?** It is about 16 GB for an 8B model.
    *Proposal: no. The adapter always; the merged model only when the person wants it on the
    Mac.* **As built (#5398):** the merged model IS downloaded, because the MLX conversion runs on
    this Mac (MLX is Apple's, and the spec puts `compute.tune.convert-for-mlx` here), and

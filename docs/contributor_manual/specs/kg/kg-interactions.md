@@ -113,4 +113,4 @@ Ties #4542 (wire `ux_smoke.py` into the gate), #4250 (iPad/iOS/CLI/MCP legs), #4
   **Answered 2026-10-04:** its own threaded record, anchored to any node; see Rulings.
 - **Answered** (design lead 2026-10-04, applying the spec's lean): Both: the internal id inside the app and JSON-LD outward. Drag payload: JSON-LD item vs an internal id — or both (internal for in-app, JSON-LD for
   out)?
-- Which extra claim fields become table COLUMNS vs inspector-only (columns cost width)?
+- **Ruled** (manager 2026-11-30; the owner may change it): none by default. The table keeps today's columns; every other claim field is shown in the Inspector and may be added as a column by the person, so no width is spent unasked. Which extra claim fields become table COLUMNS vs inspector-only (columns cost width)?

@@ -311,10 +311,10 @@ spec asks for.
 
 ## Open questions
 
-1. Is the graph's home the entity card (a small neighbourhood under the statements), a view mode
+1. **Ruled** (manager 2026-11-30; the owner may change it): both, as the spec assumes; #5037 records it. Is the graph's home the entity card (a small neighbourhood under the statements), a view mode
    of the Entities collection, or both? This spec assumes both; #5037 holds the ruling.
-2. Events: a node by default, or off until asked for? This spec says off.
-3. Should a keyword (concept) ever be a graph node? This spec says only when asked for.
+2. **Ruled** (manager 2026-11-30; the owner may change it): off until asked for, as the spec says. Events: a node by default, or off until asked for? This spec says off.
+3. **Ruled** (manager 2026-11-30; the owner may change it): only when asked for, as the spec says. Should a keyword (concept) ever be a graph node? This spec says only when asked for.
 
 ## Build order
 

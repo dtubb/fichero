@@ -397,6 +397,10 @@ That is possible because by reference a page costs almost nothing locally:
   with text granularity (`block`, `line`, `word`, `glyph`). The counting reading of each segment
   is its text, with its language and maker. Other readings, notes, editorial facts and claims go
   as further annotation pages, each labelled, so a viewer can turn them on and off.
+  (From the earlier staged plan's standards map, folded 2026-11-30: the box selector is a W3C
+  Media Fragment, `#xywh=x,y,w,h`; the same standard's `#t=start,end` is the form for a stretch
+  of a recording, which this spec does not yet export. Recordings are in
+  `segments-and-geometry.md`.)
 - **Round trip.** A manifest Fichero exported and then imports again lands where it came from:
   the same canvases, the same segments, no duplicate pages (the "test per path" rule: export,
   then import into a fresh library and into the one it came from). Three things make it hold.
@@ -1156,35 +1160,35 @@ that changes how Fichero asks.
 
 For the owner, from the review of 2026-11-21:
 
-6. **Open** (#5327): **May the Mac answer for remote pages to the library's own people?** The
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which is the owner's request of 2026-11-21: yes for signed-in accounts of the library, no for anonymous viewers and for anything exported or published. It narrows the 2026-10-04 answer to question 3. **Open** (#5327): **May the Mac answer for remote pages to the library's own people?** The
    2026-10-04 ruling says remote images are not proxied to viewers of a shared library. The
    owner's request of 2026-11-21 is that the iPhone, the iPad and shared libraries get previews
    from the Mac. Recommendation: yes for signed-in accounts of the library (the Mac's cache
    serves them, as the storage routes already do), no for anonymous viewers and for anything
    exported or published, which always point at the institution.
-7. **Open** (#5324): **Ranges as sub-folders, or as an outline only?** Sub-folders make a
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: sub-folders when the ranges divide the canvases cleanly, an outline otherwise. **Open** (#5324): **Ranges as sub-folders, or as an outline only?** Sub-folders make a
    manifest's parts things a person can select, run a recipe on and export; they also change
    what a "page's folder" is and make refresh move pages. Recommendation: sub-folders when the
    ranges divide the canvases cleanly, an outline otherwise.
-8. **Open** (#5324): **Keeping a local copy from a service that caps sizes.** One measured
+8. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: say so first, default to the largest single request, full resolution as an explicit choice. **Open** (#5324): **Keeping a local copy from a service that caps sizes.** One measured
    service gives 1,200 px a request for 6,500 px pages; full resolution is two dozen region
    requests a page, a hundred if tiles. Recommendation: say so before starting, default to the
    largest single request, and offer full resolution as a slower, explicit choice.
-9. **Open** (#5327): **Which builds get IIIF, and when?** It is `dev` tier today, so File ›
+9. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: beta once Stages 1 and 2 are in, release with Stage 4. **Open** (#5327): **Which builds get IIIF, and when?** It is `dev` tier today, so File ›
    Import from IIIF… works only in the daily build. Recommendation: beta once Stages 1 and 2 are
    in; release with Stage 4.
-10. **Open** (#3177): **What a published site carries for each local page.** Sizes only (a
+10. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: sizes by default, tiles as a choice per published folder. **Open** (#3177): **What a published site carries for each local page.** Sizes only (a
     thumbnail, 1,024 and 2,200 px: about a megabyte a page, no deep zoom) or sizes and tiles
     (deep zoom, about one and a third times the original's bytes, some 250 files for a
     48-megapixel page). Recommendation: sizes by default, tiles as a choice per published folder.
-11. **Open** (#5671): **Does a bound folder refresh by itself?** Recommendation: no schedule in
+11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: no schedule in version 1. **Open** (#5671): **Does a bound folder refresh by itself?** Recommendation: no schedule in
     version 1; Refresh in the Inspector, and a quiet check when a folder not refreshed for a week
     is opened (one request when nothing changed).
-12. **Open** (#5327): **Is "Fichero's own screens, and manifests any viewer can read" enough for
+12. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: yes for version 1; the Authorization Flow is later. **Open** (#5327): **Is "Fichero's own screens, and manifests any viewer can read" enough for
     version 1 of the server?** Mirador in a browser against a shared library needs the
     Authorization Flow on Fichero's side or an openly published folder. Recommendation: later.
 
-5. **Open** (#5671): **Straight to Hugging Face.** Should a IIIF source be sent to a training or
+5. **Ruled** (manager 2026-11-30; the owner may change it): not in this spec and not in version 1: a remote run's package is built on this Mac (local first). Whether a package may name an outside fetch is `compute/remote-compute.md`'s to raise if a real case appears. **Open** (#5671): **Straight to Hugging Face.** Should a IIIF source be sent to a training or
    reading job on Hugging Face directly, with the images fetched there from the source, rather than
    through this Mac? Out of scope for #5671; it decides whether a remote run's package may name a
    Hugging Face destination.
