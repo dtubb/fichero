@@ -785,9 +785,9 @@ def _waiting_n(tmp, n, red=()):
     queue.save(lanes)
 
 
-def test_the_size_floor_lifts_a_size_of_one_to_the_eligible_steps(world, monkeypatch):
+def test_the_size_floor_lifts_a_size_of_one_to_the_eligible_steps(world):
     """local.train.size-follows-the-last-result: with [train].size_floor 4 a size memory of 1 and 20 eligible steps waiting gives a train
-    of 4; a floor past max_steps is capped at max_steps."""
+    of 4, with one `size-floor` row."""
     tmp, clock = world
     _waiting_n(tmp, 20)
     queue.TRAIN[0] = train.Cfg(size_floor=4, max_steps=6)

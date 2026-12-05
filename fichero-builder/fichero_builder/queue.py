@@ -29,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import statistics
 import time
 import traceback
 import tomllib
@@ -3643,18 +3644,17 @@ PACE_LAST: list = [0.0]
 LOAD_PER_CORE_MAX = 1.5
 
 
-def landing_rate(rows: list[dict], size: int) -> tuple[float, float] | None:
-    """(steps landing per hour, hours of landing for `n` steps is n / rate): the median minutes of the last PACE_TRAINS non-infra
-    trains, the current train size and the green share of those trains; None with fewer than PACE_TRAINS of them or no green one."""
+def landing_rate(rows: list[dict], size: int) -> float | None:
+    """Steps landing per hour: 60 / the median minutes of the last PACE_TRAINS non-infra trains x the current train size x the green
+    share of those trains; None with fewer than PACE_TRAINS of them or no green one."""
     trains = [r for r in rows if r.get("event") == "train" and r.get("result") and r["result"] not in INFRA_RESULTS and r.get("seconds")]
     trains = trains[-PACE_TRAINS:]
     if len(trains) < PACE_TRAINS:
         return None
-    mins = sorted(r["seconds"] / 60 for r in trains)
-    median = (mins[len(mins) // 2] + mins[(len(mins) - 1) // 2]) / 2
+    median = statistics.median(r["seconds"] / 60 for r in trains)
     green = sum(1 for r in trains if r["result"] in ("green", "conflict")) / len(trains)
     rate = 60 / median * max(1, size) * green if median > 0 else 0.0
-    return (rate, green) if rate > 0 else None
+    return rate if rate > 0 else None
 
 
 def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None,
@@ -3688,9 +3688,8 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
         SWAP_UNREAD[0] = swap_mb is None
     cap = float(watcher.table(root).get("day_usd", 0) or 0)
     now = time.time() if now is None else now
-    rows = journal.read_cached()
-    pace = landing_rate(rows, TRAIN_SIZE[0] or TRAIN[0].max_steps)
-    pile_h = pile / pace[0] if pace else None
+    pace = landing_rate(journal.read_cached(markers=(b'"event": "train"',)), TRAIN_SIZE[0] or TRAIN[0].max_steps)
+    pile_h = pile / pace if pace else None
     held = bool(pace) and now - PACE_LAST[0] < PACE_HOLD_S  # the pile and room rules wait; the checks, load and swap downs never do
     new, reason = cur, ""
     if pile_h is not None and pile_h > 2 and not held:
