@@ -103,9 +103,9 @@ Every open line names its test, and none of the test files exists yet unless the
   `fichero-server/tests/unit/scripts/`.
 - `crypto.policy.new-weak-use-fails` [OK] (#7192) — a new use of P-256, Ed25519, a key exchange limited to X25519,
   SHA-1 or MD5 outside the allowlist fails a builder check that names the file and the line. The allowlist is the
-  inventory's rows, each with its reason; it only shrinks, and adding a row is a spec change. Check:
-  `scripts/check_crypto_policy.py` with `docs/contributor_manual/specs/transport/crypto-policy-allowlist.json`. Test:
-  `fichero-server/tests/unit/scripts/test_check_crypto_policy.py`.
+  inventory's rows, each with its reason; it only shrinks, and adding a row is a spec change. Test:
+  `fichero-server/tests/unit/scripts/test_check_crypto_policy.py`. Built: `scripts/check_crypto_policy.py` with
+  `docs/contributor_manual/specs/transport/crypto-policy-allowlist.json`.
 
 ### Transport
 
@@ -199,8 +199,8 @@ Every open line names its test, and none of the test files exists yet unless the
   `fichero-server/tests/unit/security/test_accounts.py`, `fichero-server/tests/unit/actions/test_audit_chain_primitives.py`.
 - `crypto.hashes.weak-ones-are-marked` [PARTIAL] (#7192) — every SHA-1 and MD5 call passes `usedforsecurity=False`
   (Python) or carries a one-line reason (Swift), so a reader and a scanner can tell a cache key from a mistake.
-  Counted 2026-12-04: 1 of the 57 Python calls is marked; the engine files named in #7192 now are too
-  (`fichero-server/tests/unit/core/test_weak_hashes_marked.py` holds their digests). The rest are not yet.
+  Counted 2026-12-04: 1 of the 57 Python calls is marked. Test:
+  `fichero-server/tests/unit/core/test_weak_hashes_marked.py`. Built: the engine files named in #7192 are marked; the rest are not yet.
 
 ### Outside our control
 
