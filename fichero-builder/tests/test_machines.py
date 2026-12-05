@@ -312,3 +312,22 @@ def test_a_build_with_machines_declared_takes_a_runner_build_slot_and_is_not_run
     monkeypatch.setattr(check_tool, "runner_rows", lambda: _now(low))
     r = check_tool._build_one("/tmp", ["App/a.swift"], cfg, cfg.build, "build")
     assert r["not_run"] and "under 20" in r["stdout_tail"] and len(ran) == 1
+
+
+def test_a_waiter_that_fails_while_polling_leaves_no_waiting_marker(monkeypatch):
+    imac = _ms()["imac"]
+    with machines.take(imac, "build", what="a"), machines.take(imac, "build", what="b"):
+        def boom(_s):
+            raise RuntimeError("poll failed")
+        monkeypatch.setattr(machines.time, "sleep", boom)
+        with pytest.raises(RuntimeError):
+            machines.take(imac, "build", what="c").__enter__()
+        assert machines.waiting() == []
+
+
+def test_runner_history_keeps_the_window_and_stops_at_the_first_old_row(monkeypatch):
+    t = time.mktime(time.strptime("2026-12-05T10:00:00", "%Y-%m-%dT%H:%M:%S"))
+    rows = [{"event": "runner", "runner": "x", "ts": ts} for ts in ("2026-12-05T08:00:00", "2026-12-05T09:58:00", "2026-12-05T09:59:30")]
+    monkeypatch.setattr(journal, "read_cached", lambda **_k: rows)
+    got = check_tool._runner_history(t, 300)
+    assert [r["ts"] for r in got] == ["2026-12-05T09:58:00", "2026-12-05T09:59:30"]

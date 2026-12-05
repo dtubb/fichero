@@ -1109,11 +1109,13 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
 def _runner_history(now: float, window_s: float = machines_.SWAP_WINDOW_S) -> list:
     """The journal's `runner` rows of the last `window_s` seconds, each with its `at` (the swap trend machines.place reads)."""
     out = []
-    for r in journal.read_cached(markers=(b'"event": "runner"',)):
+    for r in reversed(journal.read_cached(markers=(b'"event": "runner"',))):  # newest first: stop at the first row out of the window
         if r.get("event") == "runner" and r.get("runner"):
             at = time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))
-            if now - at <= window_s:
-                out.append({**r, "at": at})
+            if now - at > window_s:
+                break
+            out.append({**r, "at": at})
+    out.reverse()
     return out
 
 
@@ -4148,17 +4150,40 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
     tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter, since=since)
     own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)  # the pytest rungs: head as it will land; a runner makes its own
     rebuilt = []
+    busy = {"running": 0, "remaking": False}  # together rungs share the trees: remake waits for the other rung to leave them
+    cond = threading.Condition()
 
     def remake():
         nonlocal tree, own
-        drop_tree(root, tree)
-        drop_tree(root, own)
-        tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter, since=since)
-        own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)
-        seen.pop("security", None)  # the scan of the old tree is not reused
+        with cond:
+            busy["remaking"] = True
+            cond.wait_for(lambda: busy["running"] == 0)
+        try:
+            drop_tree(root, tree)
+            drop_tree(root, own)
+            tree = _scratch_tree(root, head, pinned, cfg, data_from_head=tuple(guard_data), stricter_from_head=stricter, since=since)
+            own = _scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=since)
+            seen.pop("security", None)  # the scan of the old tree is not reused
+        finally:
+            with cond:
+                busy["remaking"] = False
+                cond.notify_all()
+
+    def counted(fn):
+        def run():
+            with cond:
+                cond.wait_for(lambda: not busy["remaking"])
+                busy["running"] += 1
+            try:
+                return fn()
+            finally:
+                with cond:
+                    busy["running"] -= 1
+                    cond.notify_all()
+        return run
 
     def once_more(name, fn):  # the lambdas read the new trees
-        return lambda: rebuild_once(rebuilt, name, fn, remake, head)
+        return lambda: rebuild_once(rebuilt, name, counted(fn), remake, head)
     try:
         ok_pin = {"name": "pinned-checks", "argv": [], "exit_code": 0, "ok": True, "timed_out": False, "seconds": 0,
                   "stdout_tail": (noted + "\n" if noted else "") + f"checks from the pinned copy over {head}", "stderr_tail": ""}
