@@ -194,20 +194,38 @@ def where_map(spec_path, step: str, repo: str, binary: str, issues=()) -> list[s
             *(f"{f}: {', '.join(syms) or '(no symbols)'}" for f, syms in found.items())]
 
 
+def brief_tool_refused():
+    from fichero_builder import brief_tool
+    return brief_tool.Refused
+
+
 def write_briefs(planned: dict, *, out, repo_dir, base: str, rules: str, fetch, cluster, spec_path=None, binary: str = "", lane: str = "") -> list[Path]:
     """One brief file per cluster, through the brief tool (`fetch` reads an issue with its comments, `cluster` builds the text);
     each carries the step's map when the spec is given."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    written = []
-    for c in planned["clusters"]:
+    written, todo, done = [], list(planned["clusters"]), []
+    while todo:
+        c = todo.pop(0)
         issues = [fetch(i["number"]) for i in c["issues"]]
         where = where_map(spec_path, c.get("of", c["step"]), str(repo_dir), binary, issues) if spec_path else []
-        text = cluster(issues, repo=str(repo_dir), branch=f"lane-{lane}" if lane else f"step-{c['step']}", base="the lane's head" if lane else base, rules=rules, where=where)
+        try:
+            text = cluster(issues, repo=str(repo_dir), branch=f"lane-{lane}" if lane else f"step-{c['step']}", base="the lane's head" if lane else base, rules=rules, where=where)
+        except brief_tool_refused() as e:
+            if "lines; the cap is" not in str(e) or len(c["issues"]) < 2:
+                raise
+            half = len(c["issues"]) // 2  # a brief over the line cap: two chained parts, tried again each (down to one issue)
+            a, b = f"{c['step']}.a", f"{c['step']}.b"
+            todo[:0] = [{**c, "step": a, "title": f"{c['title']} (part 1)", "issues": c["issues"][:half], "of": c.get("of", c["step"])},
+                        {**c, "step": b, "title": f"{c['title']} (part 2)", "issues": c["issues"][half:], "of": c.get("of", c["step"]), "waits": [a]}]
+            todo[2:] = [{**t, "waits": [b if w == c["step"] else w for w in t["waits"]]} for t in todo[2:]]
+            continue
         if lane:  # a managed worker's brief: owner paths rewritten (an issue's text never inlines a file: SECURITY), its own done line cut (alert 544)
             from fichero_builder import brief_tool
             text = brief_tool.for_worker(text, lane, allow=())[0]
         p = out / f"brief-step-{c['step']}.txt"
         p.write_text(text)
         written.append(p)
+        done.append(c)
+    planned["clusters"][:] = done
     return written
