@@ -875,7 +875,7 @@ def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_en
         assert ok and (set(seen[-1]) - {"GET /old"} == set(rows)) is kept, (rows, seen[-1])
 
 
-def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, **cfg_kw):
+def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, **cfg_kw):
     """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
     import subprocess as sp
     from fichero_builder import check_tool, jail, journal, land_tool
@@ -902,7 +902,7 @@ def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, **cfg_kw):
         calls.append(c.build_remote)
         return swift_results.pop(0)
     monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
-    merge, rung, _ = train.real_runners(r, "integration", "pin", "t")
+    merge, rung, _ = train.real_runners(r, "integration", "pin", "t", **(real_kw or {}))
     return rung, head, calls
 
 
@@ -1266,29 +1266,52 @@ def test_two_red_rungs_are_both_in_the_train_row_and_in_the_one_fix_brief():
     assert "guards red" in brief and "unit red" in brief, brief
 
 
-def test_no_rung_row_has_runner_localhost_with_every_runner_up_or_two_slots_up():
-    import threading
-    import time as _t
+def test_with_the_key_on_no_engine_test_may_fall_back_to_this_mac_and_with_it_off_one_may(monkeypatch, tmp_path):
     from fichero_builder import check_tool
-    for slots in (5, 2):
-        sem, seen = threading.Semaphore(slots), []
+    for key, expect in ((True, True), (False, False)):
+        seen = []
 
-        def rung(name, cand, only=(), sem=sem, seen=seen):
-            with sem:
-                seen.append(getattr(check_tool.TRAIN_LIMIT, "no_local", False))
-                _t.sleep(0.05)
-            return True, "ok"
-        res = _at_once(rung, ["guards", "whole-tests", "unit", "security", "perf"])
-        assert res.result == "green" and len(res.rungs) == 5 and not any(r.get("runner") == "localhost" for r in res.rungs)
+        def unit(tree, files, cfg, everything=False, seen=seen):
+            seen.append(getattr(check_tool.TRAIN_LIMIT, "no_local", False))
+            return {"ok": True, "results": [{}], "stdout_tail": "ok"}
+        rung, head, _ = _real_rung(monkeypatch, tmp_path, [], real_kw={"python_at_once": key})
+        monkeypatch.setattr(check_tool, "unit", unit)
+        ok, _out = rung("unit", head)
+        assert ok is True and seen == [expect], (key, seen)
+        assert getattr(check_tool.TRAIN_LIMIT, "no_local", False) is False, "reset when the rung ends"
 
 
-def test_the_longest_rungs_start_first():
-    order = []
-    res = _at_once(lambda n, c, only=(): (order.append(n) or True, "ok"), ["guards", "unit", "perf", "whole-tests"])
-    assert res.result == "green" and order[0] == "whole-tests"
+def test_a_rung_with_no_runner_answering_is_not_run_never_run_on_this_mac_while_the_flag_is_set(monkeypatch):
+    from fichero_builder import check_tool
+    monkeypatch.setattr(check_tool, "_remote_run", lambda *a, **k: None)
+    check_tool.TRAIN_LIMIT.no_local = True
+    try:
+        res = check_tool._run("unit", ["true"], "/nonexistent", 5, check_tool.Config(remotes=("imac:/g1",), build_remote="imac:/g1"), remote=True)
+    finally:
+        check_tool.TRAIN_LIMIT.no_local = False
+    assert res["not_run"] and res["infra"] and not res["ok"]
+
+
+def test_the_longest_rungs_start_first(monkeypatch):
+    import threading
+    started = []
+    real = threading.Thread.start
+
+    def start(self):
+        started.append(self.name)
+        real(self)
+    monkeypatch.setattr(threading.Thread, "start", start)
+    names = ["guards", "unit", "perf", "whole-tests"]
+    res = _at_once(lambda n, c, only=(): (True, "ok"), names)
+    assert res.result == "green"
+    mine = [n for n in started if n.startswith("train-t-")]
+    assert len(mine) == 4 and [r["name"] for r in res.rungs if r["phase"] == "train"].count("whole-tests") == 1
+    order = {f"train-t-{i}": n for i, n in enumerate(["whole-tests", "unit", "guards", "perf"], 1)}
+    assert [order[m] for m in mine] == ["whole-tests", "unit", "guards", "perf"]
 
 
 def test_a_rung_losing_its_runner_is_retried_once_and_the_train_is_not_red_for_it():
+    import threading
     w = InfraWorld(infra_runners=())
     calls = []
 
@@ -1296,7 +1319,7 @@ def test_a_rung_losing_its_runner_is_retried_once_and_the_train_is_not_red_for_i
         calls.append((name, retry))
         w.rung_facts.last = {"infra": "lost its runner", "runner": "air:/g"} if (name == "unit" and not retry) else {}
         return (False, "NOT RUN") if (name == "unit" and not retry) else (True, "ok")
-    w.rung_facts = type("F", (), {"last": {}})()
+    w.rung_facts = threading.local()  # as real_runners keeps it: the guards and unit rungs run at once
     rung.facts = w.rung_facts
     res = train.run_train([{"key": "l/a", "head": "a"}], merge=w.merge, rung=rung, rungs_for=lambda hs: ["guards", "unit"], tid="t", infra=True, python_at_once=True)
     assert res.result == "green" and ("unit", False) in calls and ("unit", True) in calls and calls.count(("unit", True)) == 1
