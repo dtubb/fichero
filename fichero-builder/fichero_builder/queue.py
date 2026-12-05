@@ -250,8 +250,17 @@ def requeue_lost_trains() -> list[str]:
                 st.pop("train_id", None)
                 st.pop("train_pos", None)
                 lost.setdefault(tid, []).append(f"{x['id']}/{st['step']}")
-        if lost:
+        freed = []
+        for x in lanes:  # a step held after a train's earlier steps rides again when that train is lost: nothing is left to wait for
+            for st in x["steps"]:
+                if (w := st.get("train_wait_land")) and w not in RESUME and st["state"] == "train":
+                    st.pop("train_wait_land")
+                    st.pop("train_after", None)
+                    freed.append((x["id"], st["step"], w))
+        if lost or freed:
             save(lanes)
+    for lid, step, w in freed:
+        journal.append("queue", lane=lid, step=step, state="train-requeued", detail=f"{w} was lost: the step no longer waits for it and joins the next train")
     for tid, keys in lost.items():
         journal.append("train", state="train-lost", id=tid, steps=keys, detail=f"train {tid} lost to a restart: {', '.join(keys)} wait for the next one")
     for tid, rec in RESUME.items():

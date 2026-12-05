@@ -535,6 +535,23 @@ def test_a_restart_mid_train_frees_its_steps_with_one_row_and_a_lane_with_no_pau
     assert not [r for r in journal.read() if r.get("state") == "lane-error"]
 
 
+def test_a_step_waiting_on_a_lost_train_joins_the_next_train(world):
+    """2026-12-02: three steps marked train_wait_land = train-20261202-171646 waited 3 h after a restart lost it, until cleared by hand."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=9))
+    hs: dict = {}
+    for _ in range(3):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(train_id="train-x", train_pos=0)
+    lanes[1]["steps"][0].update(state="train", train_wait_land="train-x", train_after=["l1/1"])
+    queue.save(lanes)
+    assert queue.requeue_lost_trains() == ["train-x"]
+    a, b = (x["steps"][0] for x in queue.load())
+    assert "train_wait_land" not in b and "train_after" not in b and b["state"] == "train"
+    rows = [r for r in journal.read() if r.get("state") == "train-requeued" and r.get("lane") == "l2"]
+    assert len(rows) == 1
+
+
 def test_a_train_that_cannot_run_records_its_error_with_the_path_and_the_traceback(world):
     """2026-11-28 11:13: train-20261128-102821 ended with only "PermissionError: [Errno 1] Operation not permitted": no path, no
     traceback. Its row now has both."""
