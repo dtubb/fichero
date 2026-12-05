@@ -1333,7 +1333,9 @@ def _header(page: SourcePage, report: LossReport, root: Any) -> Any:
 
     kept = (page.foreign.get("tei") or {}).get("teiHeader")
     if kept:
-        candidate = etree.fromstring(kept.encode("utf-8"))
+        from fichero_server.formats.validation import safe_parser
+
+        candidate = etree.fromstring(kept.encode("utf-8"), parser=safe_parser())
         if _header_validates(candidate):
             root.append(candidate)
             _write_identity(page, candidate, q)
@@ -1402,11 +1404,14 @@ def _write_identity(page: SourcePage, header: Any, q: Any) -> None:
 def _header_validates(header: Any) -> bool:
     from lxml import etree
 
-    from fichero_server.formats.validation import validate_xml
+    from fichero_server.formats.validation import safe_parser, validate_xml
     from fichero_server.formats.harness import SCHEMA_DIR
 
     wrapper = etree.Element(f"{{{TEI_NS}}}TEI", nsmap={None: TEI_NS})
-    wrapper.append(etree.fromstring(etree.tostring(header)))
+    try:
+        wrapper.append(etree.fromstring(etree.tostring(header), parser=safe_parser()))
+    except etree.XMLSyntaxError:
+        return False  # a header that cannot be re-read on its own (an entity it declared) is not kept
     facs = etree.SubElement(wrapper, f"{{{TEI_NS}}}text")
     body = etree.SubElement(facs, f"{{{TEI_NS}}}body")
     etree.SubElement(etree.SubElement(body, f"{{{TEI_NS}}}div"), f"{{{TEI_NS}}}ab").text = "x"

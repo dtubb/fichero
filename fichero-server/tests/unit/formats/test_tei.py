@@ -346,6 +346,18 @@ class TestDialectsAHandWrittenFileStandsInFor:
         data, report = write_page("tei", page)
         assert "teiHeader" in report.lost and b"letDesc" not in data
 
+    def test_a_stored_header_with_an_external_entity_does_not_read_the_file(self, tmp_path):
+        secret = tmp_path / "secret.txt"
+        secret.write_text("TOPSECRET-VALUE")
+        page = tei.read_pages(self._tei("<div><ab>hi</ab></div>"))[0]
+        page.foreign["tei"]["teiHeader"] = (
+            f'<!DOCTYPE teiHeader [<!ENTITY x SYSTEM "{secret}">]>'
+            '<teiHeader xmlns="http://www.tei-c.org/ns/1.0"><fileDesc><titleStmt><title>&x;</title>'
+            '</titleStmt><publicationStmt><p/></publicationStmt><sourceDesc><p/></sourceDesc>'
+            '</fileDesc></teiHeader>')
+        data, _ = write_page("tei", page)
+        assert b"TOPSECRET-VALUE" not in data
+
     def test_a_header_that_validates_is_written_back(self):
         page = tei.read_pages(self._tei("<div><ab>hi</ab></div>"))[0]
         data, report = write_page("tei", page)
