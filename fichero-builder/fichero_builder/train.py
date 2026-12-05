@@ -22,10 +22,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-RUNG_ORDER = ("build", "swift-tests", "ui", "guards", "whole-tests", "unit", "security", "perf")
+RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
         "swift_down_holds_app_only", "size_floor"}
-SWIFT_CHAIN = ("build", "swift-tests", "ui")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
+SWIFT_CHAIN = ("build", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
 
 
@@ -196,7 +196,7 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
             res.rungs.append(row)
             if ok is None:  # held: every build runner is down; the signal is the rung's own result, never the shared `rung.last`
-                raise (BaseRed if row.get("base_red") else SwiftHeld if name == "swift-tests" else OutOfTime)(res, t_start, out)
+                raise (BaseRed if row.get("base_red") else SwiftHeld if name in ("swift-tests", "ui-smoke") else OutOfTime)(res, t_start, out)
             if not ok:
                 return name, out
             if phase == "train" and on == cand and on_progress is not None:
@@ -241,7 +241,7 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
         if bad:
             raise
         res.aside, res.candidate = [s["key"] for s in aside], c
-        res.bisect.append(f"swift-tests not run: {', '.join(res.aside)} set aside; the rest runs again on its own candidate")
+        res.bisect.append(f"swift-tests or ui-smoke not run: {', '.join(res.aside)} set aside; the rest runs again on its own candidate")
         if on_candidate is not None:
             on_candidate(c)
         rest_reds = reds_of([n for n in rungs_for([s["head"] for s in rest]) if n not in SWIFT_CHAIN], c, "rest")
@@ -332,8 +332,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             if ok:
                 flaky_add(sorted(new), tid)
                 return "flaky", {}, None, True
-        if culprit is None and (name == "swift-tests" or not touching):
-            res.bisect.append(f"no {'Swift ' if name == 'swift-tests' else ''}step alone fails the new {'cases' if name != 'guards' else 'guard reds'}: "
+        if culprit is None and (name in ("swift-tests", "ui-smoke") or not touching):
+            res.bisect.append(f"no {'Swift ' if name in ('swift-tests', 'ui-smoke') else ''}step alone fails the new {'cases' if name != 'guards' else 'guard reds'}: "
                               "they come from the steps together; none is sent back")
             return "none", {}, None, True
         if culprit is None:  # only two (or more) together break it: the newest goes back, naming the others
@@ -352,7 +352,7 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             if backs:
                 res.bisect.append(f"security: sent back {', '.join(backs)}; the rest go on")
                 return "back", backs, None, False
-        if name == "swift-tests" and touches_swift is not None:  # never a prefix bisect on Swift (train-20261126-192626)
+        if name in ("swift-tests", "ui-smoke") and touches_swift is not None:  # never a prefix bisect on Swift (the UI smoke set is a UI build and run per prefix) (train-20261126-192626)
             return find(name, tail, new, touches_swift)
         if name in ("whole-tests", "guards") and new and touches is not None:
             return find(name, tail, new, lambda h: touches(name, h, new))
@@ -729,11 +729,11 @@ def swift_changed(files: list[str], build_paths: tuple) -> bool:
     return bool(build_paths) and any(f.startswith(tuple(build_paths)) for f in files)
 
 
-def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False) -> list[str]:
+def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False, ui_smoke: bool = False) -> list[str]:
     """The rungs a train over `files` runs: the Swift build and tests when Swift changed, the UI pass when the segment editor did, the
-    whole-tests dirs its steps owe when there are any, the unit tier always, and with `scans` the security scanners and perf, last."""
+    whole-tests dirs its steps owe when there are any, the UI smoke set (`ui_smoke`) beside the Swift build, the unit tier always, and with `scans` the security scanners and perf, last."""
     swift = swift_changed(files, build_paths)
-    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n in ("build", "swift-tests") and swift) or (n == "ui" and ui_required(files))
+    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n in ("build", "swift-tests") and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
             or (n == "whole-tests" and bool(whole)) or (n in ("security", "perf") and scans)]
 
 
@@ -918,7 +918,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, gui=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
-                 else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.unit(tree, files, cfg, everything=True))
+                 else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
             ran_on = scfg.build_remote
             if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote \
                     and (other := check_tool.other_runner(scfg, check_tool.swift_faulted_today())):
@@ -940,9 +940,19 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         row = (r.get("results") or [{}])[0]
         out = (r.get("stdout_tail") or row.get("errors") or row.get("stdout_tail") or "")[-3000:]
         if name == "swift-tests" and not r.get("ok") and not r.get("not_run"):
-            ok, said, said_facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: swift_on(base, suites), selection=sel, time_left=left())
+            ok, said, said_facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: run_on_base(base, "swift-tests", lambda t: check_tool.swift_tests(t, cfg, suites, left())), selection=sel, time_left=left())
             facts.last = {**getattr(facts, "last", {}), **{k: r[k] for k in ("selected", "ran", "cut_at_s", "never_ran") if k in r}, **said_facts}
             return ok, said
+        if name == "ui-smoke" and not r.get("ok") and not r.get("not_run") and (failing := r.get("failing")):
+            # #7205: a UI case red on the land branch too is the land branch's: the smoke set runs on the base once per base sha and
+            # selection (against_base keeps it, like swift-tests), and a red whose every failing case fails there holds the train
+            def ui_base() -> dict:
+                return run_on_base(base, "ui-smoke", lambda t: check_tool.ui_smoke(t, cfg, left(), tuple(only)))
+            held_red, said = against_base(list(failing), out, base, ui_base, tuple(only), label="ui-smoke")
+            if held_red:
+                facts.last = {**getattr(facts, "last", {}), "base_red": True}
+                return None, (f"ui-smoke: red on the base {base[:9]} too, every failing case fails there: the land branch is red, "
+                              f"no step is sent back\n{out[-2600:]}")
         return bool(r.get("ok")), out
 
     rung.facts = facts
@@ -1029,16 +1039,17 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         return any(f.startswith(tuple(dirs)) or f.startswith(tuple(prefixes)) or f in tests for f in files)
     rung.touches = touches
 
-    def swift_on(sha: str, sel=()) -> dict:
+    def run_on_base(sha: str, label: str, run: Callable) -> dict:
+        """`run(tree)` over a scratch tree of `sha` (the train's base), under the jail and the rung's key; the tree is dropped after."""
         j = jail.load(pinned)
         if j is not None:
             j.require()
         check_tool._jail_enter(j)
-        check_tool._KEY[0] = f"train {tid} swift-tests base"
+        check_tool._KEY[0] = f"train {tid} {label} base"
         tree = None
         try:
             tree = check_tool._scratch_tree(repo, sha, pinned, cfg, overlay=True)
-            return check_tool.swift_tests(tree, cfg, sel, left())
+            return run(tree)
         finally:
             check_tool._jail_exit()
             if tree:
@@ -1047,7 +1058,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def rungs_for(heads):
         heads_now[:] = list(heads)
         files = sorted({f for h in heads for f in _git(repo, "diff", "--name-only", f"{base}...{h}").stdout.split()})
-        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, check_tool._whole_tests(files, cfg), scans)
+        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, check_tool._whole_tests(files, cfg), scans, bool(cfg.ui_smoke))
         if "swift-tests" in names and cfg.swift_tests and cfg.swift_canary and "t" not in canary:  # beside the guards: a fit runner costs no wall time
             canary["t"] = threading.Thread(target=check_tool.swift_canaries, args=(repo, cfg), name=f"canary-{tid}")
             canary["t"].start()

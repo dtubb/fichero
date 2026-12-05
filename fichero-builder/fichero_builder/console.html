@@ -504,6 +504,7 @@ function Now({ st }) {
       ${[...d.trains].reverse().map(t => html`<tr class="row"><td class="mono">${t.id}</td><td><${Ago} ts=${t.ts} /></td><td class="mono">${(t.steps || []).join(", ")}</td>
         <td><span class=${"pill " + (t.result === "green" ? "green" : t.result ? "red" : "blue")}>${t.result || "running"}</span></td><td class="mono">${(t.landed || []).join(", ")}</td></tr>`)}</tbody></table></div>` : html`<p class="muted">No train yet.</p>`}
     ${d.waiting_for_train.length > 0 && html`<p class="muted">Waiting for the next train: <span class="mono">${d.waiting_for_train.join(", ")}</span></p>`}
+    ${d.pace && html`<p class="muted">${d.pace.pile} step(s) waiting to land${d.pace.landing_per_h != null ? html`, the trains land ${d.pace.landing_per_h} an hour` : ""}${d.pace.writers != null ? html`; writers ${d.pace.writers}: ${d.pace.writers_why}` : ""}</p>`}
     <h2>Check slots</h2><div class="wrap"><table><tbody>${d.slots.map(s => html`<tr class="row"><td class="mono">${s.slot}</td>
       <td>${s.held ? html`<span class="pill blue"><span class="dot blue pulse"></span>held</span>` : html`<span class="muted">free</span>`}</td><td>${s.name}</td><td class="mono muted">${s.holder}</td></tr>`)}</tbody></table></div>`;
 }

@@ -150,10 +150,21 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
         # local.train.console: a train is one row with its steps; the steps waiting for the next one beside it
         "trains": trains(rows),
         "waiting_for_train": [f"{x['id']}/{st['step']}" for x in lanes for st in queue.live_steps(x) if st["state"] == "train"],
+        "pace": pace(rows, lanes),  # local.flow.writers-follow-the-checks: the pile, what the trains land, the writers and why
         "swift_down": check_tool.swift_down(),  # local.train.swift-down-holds-app-steps: the runner, the reason; None when Swift is up
         "open_questions": [{"lane": x["id"], "step": st["step"], "question": st["waiting"]}  # #6855: a worker asked and its step waits
                            for x in lanes for st in x["steps"] if st.get("waiting") and st["state"] == "blocked"],
     }
+
+
+def pace(rows: list[dict], lanes: list[dict]) -> dict:
+    """local.flow.writers-follow-the-checks (#6589): the steps waiting to land, the trains' landing rate per hour (None under
+    `queue.PACE_TRAINS` trains), and the writers with the reason of the last `capacity` row (None and "" when none was written)."""
+    pile = sum(1 for x in lanes for st in x["steps"] if st["state"] in queue.LAND_WAITING)  # as follow_capacity counts it
+    rate = queue.landing_rate(rows, queue.TRAIN_SIZE[0] or queue.TRAIN[0].max_steps)
+    cap = next((r for r in reversed(rows) if r.get("event") == "capacity" and r.get("writers") is not None), None)
+    return {"pile": pile, "landing_per_h": round(rate, 2) if rate else None,
+            "writers": cap["writers"] if cap else None, "writers_why": cap.get("detail", "") if cap else ""}
 
 
 def per_landing(on: list[dict]) -> dict:
