@@ -118,6 +118,8 @@ class Config:
     swift_canary_limit_s: int = 180     # the hard limit of that run: its process group is killed there
     swift_canary_max_age_min: int = 30  # a runner's canary older than this is run again before a train routes its Swift rung
     swift_smoke: tuple = ()             # the suite ids the train runs when a diff compiles Swift but no suite is affected (#6589)
+    ui_smoke: tuple = ()                # -only-testing ids of the train's UI smoke set (#7205); () = no ui-smoke rung
+    ui_smoke_budget_s: int = 600        # the ui-smoke rung's whole budget, its retry included
     swift_tests: tuple = ()             # the build tool's argv up to the action (project, scheme, destination, -testPlan fichero): `swift_tests()` appends build-for-testing, then test-without-building
     rungs: tuple = ()                   # [check].rungs: the rungs to run, in this order, by name (RUNGS and the [[check.rung]] names); () = every RUNGS rung
     rung: tuple = ()                    # [[check.rung]]: {name, argv, timeout_s}: a rung that runs argv in the scratch tree, green on exit 0
@@ -179,7 +181,7 @@ def load(root) -> Config:
         max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s),
         build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
-        always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())),
+        always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
         swift_canary_max_age_min=int(c.get("swift_canary_max_age_min", d.swift_canary_max_age_min)),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
@@ -2827,6 +2829,57 @@ def ui(root, changed: list[str], cfg: Config) -> dict:
     if not r["ok"] and not enforce:
         _rung_alert("ui", "ui (report-only) would be red: " + lines[0])
     return {"ok": r["ok"] or not enforce, "skipped": False, "enforced": enforce, "stdout_tail": "\n".join(lines), "stderr_tail": "", "results": [row]}
+
+
+def ui_smoke(root, cfg: Config, timeout_s: float | None = None) -> dict:
+    """#7205: the train's UI smoke set, `[check].ui_smoke` as `-only-testing:` on a runner whose ssh user's console is unlocked
+    (`routed(gui=True)`). No such runner, or a run that executed no case, is NOT RUN with `held`: never green. A launch that could not
+    start the tests is tried once more; a red is red. The whole rung, retry included, stays inside `[check].ui_smoke_budget_s`."""
+    if not cfg.ui_smoke:
+        return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].ui_smoke", "results": []}
+    host = ""
+
+    def not_run(why: str, detail: str = "", held: bool = False) -> dict:
+        journal.append("check", state="not-run", rung="ui-smoke", reason=why, detail=detail[-300:], runner=host)
+        return {"ok": False, "skipped": False, "not_run": True, "stdout_tail": f"NOT RUN: {why}\n{detail[-300:]}".strip(), "stderr_tail": "", "results": [],
+                **({"held": why} if held else {})}
+
+    r = routed(cfg, cfg.build, "ui-smoke", gui=True)
+    hosts = tuple(h for h in _build_hosts(r) if not on_this_mac(h))  # never this Mac: a UI run quits the maintainer's app
+    if not hosts:
+        why = "no build runner fits the UI smoke set (no runner row with an unlocked console for the ssh user, see the route row)"
+        _rung_alert("ui-smoke", why)
+        return not_run(why, held=True)
+    host = hosts[0]
+    argv = (*cfg.build[:-1], *(f"-only-testing:{t}" for t in cfg.ui_smoke), "test")
+    t0, budget = time.time(), float(min(cfg.ui_smoke_budget_s, timeout_s or cfg.ui_smoke_budget_s))
+    said = ""
+    for attempt in (1, 2):
+        left = budget - (time.time() - t0)
+        if left < 60:
+            return not_run(f"the {cfg.ui_smoke_budget_s} s budget ran out before attempt {attempt}", said)
+        t = _remote_build(root, replace(r, build_remote=host, build_remotes=(host,)), argv, "ui", reuse=False, timeout_s=left)
+        if t is None:
+            return not_run(f"runner {host} unreachable", said)
+        row = t["results"][0]
+        out = (row.get("stdout_tail") or "") + "\n" + (row.get("stderr_tail") or "")
+        names = failing_cases(out)
+        count, failed = swift_count(out, names)
+        if t.get("remote_env_red"):
+            return not_run(f"the runner {host} could not run the UI tests (not a test failure)", row.get("stderr_tail") or "")
+        if not t["ok"] and (why := runner_fault(row)):
+            return not_run(why, out)
+        if not names and (count == 0 or (not t["ok"] and COULD_NOT_RUN.search(out))):  # no case ran: a flaky launch, tried once more
+            said = out
+            continue
+        head = f"ui-smoke: {count} tests, {failed} failed on {host}"
+        journal.append("check", state="ui-smoke", rung="ui-smoke", ok=bool(t["ok"]), tests=count, failures=failed, runner=host, attempt=attempt,
+                       seconds=round(time.time() - t0, 1))
+        if t["ok"]:
+            return {"ok": True, "skipped": False, "stdout_tail": head, "stderr_tail": "", "results": [row]}
+        return {"ok": False, "skipped": False, "stdout_tail": f"RED: {head}\nfailing: {', '.join(names) or '(no test name read)'}\n" + out[-2000:],
+                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names}
+    return not_run("the UI tests ran no case on two launches (not a test failure)", said)
 
 
 # 2026-11-26 journal: 296 suites (1006 tests) took 921 and 858 s, the whole plan (5077 tests) 786 to 1246 s, 58 tests 181 s: about

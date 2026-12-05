@@ -22,10 +22,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-RUNG_ORDER = ("build", "swift-tests", "ui", "guards", "whole-tests", "unit", "security", "perf")
+RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
         "swift_down_holds_app_only", "size_floor"}
-SWIFT_CHAIN = ("build", "swift-tests", "ui")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
+SWIFT_CHAIN = ("build", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
 
 
@@ -196,7 +196,7 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
             res.rungs.append(row)
             if ok is None:  # held: every build runner is down; the signal is the rung's own result, never the shared `rung.last`
-                raise (BaseRed if row.get("base_red") else SwiftHeld if name == "swift-tests" else OutOfTime)(res, t_start, out)
+                raise (BaseRed if row.get("base_red") else SwiftHeld if name in ("swift-tests", "ui-smoke") else OutOfTime)(res, t_start, out)
             if not ok:
                 return name, out
             if phase == "train" and on == cand and on_progress is not None:
@@ -729,11 +729,11 @@ def swift_changed(files: list[str], build_paths: tuple) -> bool:
     return bool(build_paths) and any(f.startswith(tuple(build_paths)) for f in files)
 
 
-def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False) -> list[str]:
+def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False, ui_smoke: bool = False) -> list[str]:
     """The rungs a train over `files` runs: the Swift build and tests when Swift changed, the UI pass when the segment editor did, the
-    whole-tests dirs its steps owe when there are any, the unit tier always, and with `scans` the security scanners and perf, last."""
+    whole-tests dirs its steps owe when there are any, the UI smoke set (`ui_smoke`) beside the Swift build, the unit tier always, and with `scans` the security scanners and perf, last."""
     swift = swift_changed(files, build_paths)
-    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n in ("build", "swift-tests") and swift) or (n == "ui" and ui_required(files))
+    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n in ("build", "swift-tests") and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
             or (n == "whole-tests" and bool(whole)) or (n in ("security", "perf") and scans)]
 
 
@@ -918,7 +918,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, gui=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
-                 else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.unit(tree, files, cfg, everything=True))
+                 else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left()) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
             ran_on = scfg.build_remote
             if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote \
                     and (other := check_tool.other_runner(scfg, check_tool.swift_faulted_today())):
@@ -1047,7 +1047,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def rungs_for(heads):
         heads_now[:] = list(heads)
         files = sorted({f for h in heads for f in _git(repo, "diff", "--name-only", f"{base}...{h}").stdout.split()})
-        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, check_tool._whole_tests(files, cfg), scans)
+        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, check_tool._whole_tests(files, cfg), scans, bool(cfg.ui_smoke))
         if "swift-tests" in names and cfg.swift_tests and cfg.swift_canary and "t" not in canary:  # beside the guards: a fit runner costs no wall time
             canary["t"] = threading.Thread(target=check_tool.swift_canaries, args=(repo, cfg), name=f"canary-{tid}")
             canary["t"].start()

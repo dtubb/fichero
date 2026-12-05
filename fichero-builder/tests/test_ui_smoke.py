@@ -1,0 +1,93 @@
+"""#7205, the harness check spec's train rungs: a ui-smoke rung runs a named UI smoke set on a runner whose ssh user's console is
+unlocked (check_tool.routed gui=True); no such runner is NOT RUN (held, never green); one retry for a flaky launch."""
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+
+from fichero_builder import check_tool, journal, train
+
+SMOKE = ("FicheroUITests/SidebarRenameUITests", "FicheroUITests/SearchWithInspectorClosedUITests")
+CFG = check_tool.Config(build=("xb", "-scheme", "S", "build"), ui_smoke=SMOKE, build_remote="imac:~/g", build_remotes=("imac:~/g", "m4:~/g"),
+                        remote="imac:~/g", remotes=("imac:~/g", "m4:~/g"))
+GREEN = "Executed 5 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"
+COULD_NOT = "Could not launch Fichero: Launchd job spawn failed\n** TEST EXECUTE FAILED **"
+
+
+@pytest.fixture
+def state(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    return tmp_path
+
+
+def _row(name, **kw):
+    return {"runner": name, "reachable": True, "cores": 10, "load": 1.0, "free_ram_gb": 10.0, "free_gb": 50.0, "swap_mb": 0.0, **kw}
+
+
+def _fake(monkeypatch, outs: list, runs: list):
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
+        runs.append((cfg.build_remote, cmd, name, timeout_s))
+        ok, tail = outs.pop(0)
+        return {"ok": ok, "skipped": False, "results": [{"name": "ui", "ok": ok, "exit_code": 0 if ok else 65, "stdout_tail": tail, "stderr_tail": ""}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False: replace(cfg, build_remote="imac:~/g", build_remotes=("imac:~/g",)))
+
+
+def test_the_smoke_set_runs_as_only_testing_on_the_routed_gui_runner_within_the_budget(state, monkeypatch):
+    runs = []
+    _fake(monkeypatch, [(True, GREEN)], runs)
+    out = check_tool.ui_smoke(state, CFG, 900)
+    assert out["ok"] and not out.get("not_run") and "5 tests" in out["stdout_tail"]
+    (host, cmd, name, limit), = runs
+    assert host == "imac:~/g" and cmd[-1] == "test" and name == "ui"
+    assert [a for a in cmd if a.startswith("-only-testing:")] == [f"-only-testing:{t}" for t in SMOKE]
+    assert limit <= CFG.ui_smoke_budget_s == 600
+
+
+def test_no_runner_with_an_unlocked_console_is_not_run_and_runs_nothing(state, monkeypatch):
+    for n in ("imac:~/g", "m4:~/g"):
+        journal.append("runner", **_row(n, gui=False, gui_why="the screen is locked"))
+    ran = []
+    monkeypatch.setattr(check_tool, "_remote_build", lambda *a, **k: ran.append(a))
+    out = check_tool.ui_smoke(state, CFG, 900)
+    assert out["not_run"] and not out["ok"] and out.get("held") and "no build runner fits" in out["stdout_tail"] and ran == []
+    assert any(x.get("state") == "not-run" and x.get("rung") == "ui-smoke" for x in journal.read())
+
+
+def test_a_flaky_launch_is_retried_once_and_two_are_not_run(state, monkeypatch):
+    runs = []
+    _fake(monkeypatch, [(False, COULD_NOT), (True, GREEN)], runs)
+    assert check_tool.ui_smoke(state, CFG, 900)["ok"] and len(runs) == 2
+    runs.clear()
+    _fake(monkeypatch, [(False, COULD_NOT), (False, COULD_NOT)], runs)
+    out = check_tool.ui_smoke(state, CFG, 900)
+    assert out["not_run"] and not out["ok"] and len(runs) == 2 and "Could not launch" in out["stdout_tail"]
+
+
+def test_a_real_red_is_red_without_a_retry_and_a_zero_test_green_is_not_run(state, monkeypatch):
+    runs = []
+    _fake(monkeypatch, [(False, "Test Case '-[UI.A testB]' failed (1.0 seconds).\nExecuted 3 tests, with 1 failure (0 unexpected)\n** TEST FAILED **")], runs)
+    out = check_tool.ui_smoke(state, CFG, 900)
+    assert not out["ok"] and not out.get("not_run") and "UI.A testB" in out["stdout_tail"] and len(runs) == 1
+    _fake(monkeypatch, [(True, "** TEST SUCCEEDED **"), (True, "** TEST SUCCEEDED **")], runs)
+    out = check_tool.ui_smoke(state, CFG, 900)
+    assert out["not_run"] and not out["ok"]
+
+
+def test_no_smoke_set_skips_and_the_key_loads(tmp_path):
+    assert check_tool.ui_smoke(tmp_path, replace(CFG, ui_smoke=()), 900)["skipped"]
+    (tmp_path / "harness.toml").write_text('[check]\nui_smoke = ["A/B"]\nui_smoke_budget_s = 300\n')
+    c = check_tool.load(tmp_path)
+    assert c.ui_smoke == ("A/B",) and c.ui_smoke_budget_s == 300
+
+
+def test_the_train_runs_ui_smoke_with_swift_when_configured_and_holds_on_not_run(tmp_path, monkeypatch):
+    assert "ui-smoke" in train.names_for(["fichero/x.swift"], ("fichero/",), lambda f: False, ui_smoke=True)
+    assert "ui-smoke" not in train.names_for(["fichero/x.swift"], ("fichero/",), lambda f: False)
+    assert "ui-smoke" not in train.names_for(["a.py"], ("fichero/",), lambda f: False, ui_smoke=True)
+    assert "ui-smoke" in train.SWIFT_CHAIN
+    res = train.run_train([{"key": "a", "head": "h1"}], merge=lambda heads: ("c", {}),
+                          rung=lambda name, cand, only=(): (None, "NOT RUN: x") if name == "ui-smoke" else (True, "ok"),
+                          rungs_for=lambda h: ["unit", "ui-smoke"], tid="t1")
+    assert res.result == "cancelled" and res.again == ["a"] and not res.back
