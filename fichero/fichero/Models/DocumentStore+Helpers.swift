@@ -55,6 +55,11 @@ extension DocumentStore {
         if selectedDocument?.id == document.id {
             selectedDocument = document
         }
+
+        // `childrenCache` is @ObservationIgnored: a row held only there (inside an expanded sidebar folder)
+        // changes nothing the sidebar observes, so a rename or move showed no change (#7204). `revision` is
+        // the observable proxy for it, as in the change-stream splice.
+        revision += 1
     }
 
     /// Replace a document in all caches without folder-membership checks.

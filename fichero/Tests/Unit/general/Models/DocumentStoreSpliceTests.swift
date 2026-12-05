@@ -207,4 +207,34 @@ struct DocumentStoreSpliceTests {
 
         #expect(store.currentDocuments.contains { $0.id == "new-row" })
     }
+
+    // #7204: a row inside an expanded folder lives only in `childrenCache`, which nothing observes. A rename
+    // or a move that patched it without moving `revision` left the sidebar showing the old name and place.
+    @Test("a rename of a row held only in childrenCache wakes the sidebar")
+    func renameOfAChildWakesTheSidebar() {
+        let store = store()
+        store.collections = [doc("folder", docType: .folder)]
+        store.childrenCache["folder"] = [doc("kid", parent: "folder", name: "Old")]
+        let before = store.revision
+
+        store.updateLocal(doc("kid", parent: "folder", name: "New"))
+
+        #expect(store.childrenCache["folder"]?.first?.name == "New")
+        #expect(store.revision > before)
+    }
+
+    @Test("a move between two loaded folders wakes the sidebar")
+    func moveBetweenLoadedFoldersWakesTheSidebar() {
+        let store = store()
+        store.collections = [doc("a", docType: .folder), doc("b", docType: .folder)]
+        store.childrenCache["a"] = [doc("kid", parent: "a")]
+        store.childrenCache["b"] = []
+        let before = store.revision
+
+        #expect(store.applyMoveLocally("kid", toParent: "b"))
+
+        #expect(store.childrenCache["a"]?.isEmpty == true)
+        #expect(store.childrenCache["b"]?.map(\.id) == ["kid"])
+        #expect(store.revision > before)
+    }
 }
