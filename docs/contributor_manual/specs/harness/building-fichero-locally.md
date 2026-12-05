@@ -1609,6 +1609,12 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `fichero-builder/tests/test_train_queue.py::test_a_step_held_past_two_hours_raises_one_alert_naming_the_chain`,
   `fichero-builder/tests/test_train_queue.py::test_the_held_alerts_release_rebases_the_step`,
   `fichero-builder/tests/test_check_stall.py::test_the_paused_done_alert_names_what_waits_behind_it`.
+  `builder queue train-size <n>` leaves a `train-size` file in the state dir; the running loop reads it at its next tick, sets the
+  next train's size (every area's) to `n`, writes train-memory.json and removes the file, with one `train-size` row. Editing
+  train-memory.json by hand has no effect on a running loop: it reads that file once per process and writes it after every train.
+  Tests:
+  `fichero-builder/tests/test_train_queue.py::test_train_size_sets_the_next_trains_size_in_the_running_loop_and_a_train_result_does_not_undo_it`,
+  `fichero-builder/tests/test_train_queue.py::test_train_size_refuses_a_size_below_one`.
   The scratch sweep also runs at the loop's start and then daily whether a lane is busy or not, over the scratch dirs a day old
   that no running process names (`when_idle` never ran on a loop that is never idle). A lane whose new tree meets "a branch named
   'lane-<id>' already exists" deletes that branch as the worker when origin's land branch holds it in full, with one

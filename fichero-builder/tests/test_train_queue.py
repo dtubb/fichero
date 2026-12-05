@@ -1109,3 +1109,19 @@ def test_the_held_alerts_release_rebases_the_step(world):
 def test_what_waits_behind_a_step_is_named(world):
     _held(world, {"state": "done", "head": "h1"}, paused=True)
     assert queue._behind("l1/1") == ["l2/2"] and queue._behind("l2/2") == []
+
+
+def test_train_size_sets_the_next_trains_size_in_the_running_loop_and_a_train_result_does_not_undo_it(world):
+    """2026-12-04 00:56: a hand edit of train-memory.json (size 4) was overwritten at 01:09 by the loop's value."""
+    t = Trained(*world, ["1", "2", "3", "4"], cfg=train.Cfg(max_steps=4))
+    queue.TRAIN_SIZE[0] = 1  # what the loop holds in memory
+    assert queue.main(types.SimpleNamespace(action="train-size", size=3)) == 0
+    t.go(4)
+    rows = [r for r in journal.read() if r["event"] == "train"]
+    assert rows[0]["size"] == 3 and len(rows[0]["steps"]) == 3, "the next pick takes the size set by hand"
+    assert rows[0]["result"] == "green" and rows[1]["size"] >= 3, "one train result later it is not back at the loop's old value"
+    assert not (journal.STATE / "train-size").exists(), "the file is read once by the loop"
+
+
+def test_train_size_refuses_a_size_below_one(world):
+    assert queue.main(types.SimpleNamespace(action="train-size", size=0)) == 1 and not (journal.STATE / "train-size").exists()

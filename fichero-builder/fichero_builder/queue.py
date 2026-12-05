@@ -3422,6 +3422,32 @@ def _mem(area: str) -> tuple[list, list]:
     return AREA_MEM.setdefault(area, ([0], []))
 
 
+def train_size_file() -> Path:
+    """The file `queue train-size <n>` leaves: the loop reads it each tick, sets the next train's size and removes it."""
+    return journal.STATE / "train-size"
+
+
+def _size_by_hand() -> None:
+    """`queue train-size <n>`: the size in the running loop's memory (every area's), written to train-memory.json at once. Editing
+    train-memory.json by hand has no effect: the loop reads it once per process and writes it after every train."""
+    f = train_size_file()
+    try:
+        n = int(f.read_text().strip())
+    except FileNotFoundError:
+        return
+    except ValueError:
+        f.unlink(missing_ok=True)
+        journal.append("queue", lane="-", step="-", state="train-size-refused", detail="the train-size file did not hold a whole number")
+        return
+    f.unlink(missing_ok=True)
+    was = TRAIN_SIZE[0]
+    TRAIN_SIZE[0] = n
+    for sizes, _recent in AREA_MEM.values():
+        sizes[0] = n
+    _train_memory(save_it=True)
+    journal.append("train-size", size=n, was=was, detail="set by `queue train-size`")
+
+
 def _train_memory(save_it: bool = False) -> None:
     """TRAIN_SIZE and RECENT (and each area's with `[train].by_area`) in the state dir's train-memory.json: read once per process,
     written after every train. A missing or bad file starts at max_steps with no results, as before; a file with no areas (written
@@ -3581,6 +3607,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             return
         RULES_ALERT[0] = ""
     _train_memory()
+    _size_by_hand()
     first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive()
     base_tid = ""
     if first:  # local.train.second-train-on-the-first: one more, on the running train's candidate, only when the trains are mostly green
@@ -5551,6 +5578,14 @@ def main(a) -> int:
                     fh.write(f"\n\nTold to the running session ({p.name}):\n{text.rstrip(chr(10))}\n")
             save(lanes)
         journal.append("queue", lane=a.lane, step="-", state="told", detail=text[:300])
+        return 0
+    if a.action == "train-size":  # the next train's size, taken by the running loop at its next tick
+        if not isinstance(getattr(a, "size", None), int) or a.size < 1:
+            print("REFUSED: train-size needs a whole number of 1 or more")
+            return 1
+        journal.STATE.mkdir(parents=True, exist_ok=True)
+        train_size_file().write_text(f"{a.size}\n")
+        print(f"train-size: the next train's size is {a.size} (the loop takes it at its next tick)")
         return 0
     if a.action in ("hold-trains", "release-trains"):  # a hand landing or a restart without cutting a train: the running one finishes, none starts
         journal.STATE.mkdir(parents=True, exist_ok=True)
