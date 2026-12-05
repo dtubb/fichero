@@ -148,7 +148,7 @@ paths are under `fichero-server/src/fichero_server/`, app paths under `fichero/f
   `test_graph_reasoning` (460). Callers to move: none in source.
   Test: gone; unchanged: the graph route tests under `tests/unit/kg/`.
 - `one-path.engine.one-match-scorer` [GAP] (#7174) — Entity matches are scored in `knowledge/dedupe.py`. Goes:
-  `knowledge/probabilistic_scorer.py` (160 lines; `kg/kg-confidence-and-provenance.md` says it "is called by nothing")
+  the probabilistic scorer module (deleted by #6766; 160 lines; `kg/kg-confidence-and-provenance.md` says it "is called by nothing")
   with its test file `test_probabilistic_scorer` (202) and one import in `test_kg_untested_symbols`. Callers: none in source.
   Test: gone; unchanged: the dedupe tests under `tests/unit/kg/`.
 - `one-path.dead.engine-symbols-workflows-knowledge` [GAP] (#7174) — Goes: the 45 symbols with no reference in `workflows/`,

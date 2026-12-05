@@ -45,7 +45,7 @@ Lives in: `models/knowledge.py` (`KnowledgeClaim.confidence`, `confidence_source
 `SourceSupport`, `EntityMatchCandidate.score`), `workflows/tools/_entity_writer.py`
 (`save_claim`, `derive_evidential_dimensions`, `_merge_corroborating_claim`, `upsert_entity`),
 `workflows/tools/extractors.py` (`_write_kg_rows`), `importers/nlp_draft.py`,
-`knowledge/triangulation.py`, `knowledge/probabilistic_scorer.py`, `knowledge/authorities.py`,
+`knowledge/triangulation.py`, `knowledge/authorities.py`,
 `api/routes/kg/entity_curation.py`, `api/routes/kg/graph.py`, `api/routes/kg/search.py`; the
 app's `ConfidenceBand`, the Claims and Entities panes, and the graph, timeline and map views.
 
@@ -215,7 +215,7 @@ paid model was used).
   `EntityMatchCandidate.method`, `reason`, `score`. Not built: one meaning for `score` (it holds
   a cosine for one method and a string ratio for another, and its description offers "calibrated
   probability or cosine"); the confidence; the same fields on the merge's audit row (#1675).
-  The uncalibrated `knowledge/probabilistic_scorer.py` (a 0.4, 0.4, 0.2 blend) is deleted; the
+  The uncalibrated probabilistic scorer module (a 0.4, 0.4, 0.2 blend) is deleted; the
   fitted matcher below replaces it.
 - `kg.confidence.authority-link` — **[PARTIAL]** (#5123) a proposed link to an authority record
   carries how it was found and a confidence; a chosen link keeps the confidence it had when
@@ -479,10 +479,11 @@ paid model was used).
   authority and per name type (a project may look places up and never people: a name in a
   private archive is itself sensitive), a candidate is only offered from an authority that
   holds that type (a person is never matched to a place record), and the run summary says what
-  was sent where. Built: `_external_authority_candidates` skips a snapshot whose own `type`
-  (`place`, `geographic`, `personal`, `corporate`) is not the entity's type; a snapshot with
-  another or no type is still offered. Not built: the opt-in is still one switch for all, and
-  the run summary. *Test:* `fichero-server/tests/unit/api/test_gazetteer_candidates.py`.
+  was sent where. Today one switch covers all, and `_external_authority_candidates` compares
+  names with no regard to type. *Test:* `fichero-server/tests/unit/api/test_gazetteer_candidates.py`.
+  Built: `_external_authority_candidates` skips a snapshot whose own `type` (`place`,
+  `geographic`, `personal`, `corporate`) is not the entity's type; a snapshot with another or no
+  type is still offered. Not built: the per-authority and per-type opt-in, and the run summary.
 - `kg.authority.fetchers` — **[PARTIAL]** (#5123) built: search of Wikidata, VIAF and the
   Library of Congress into `AuthoritySnapshot` rows; Wikidata statements by SPARQL or JSON-LD
   (`knowledge/wikidata_enrich.py`). Not built: any fetcher for GeoNames, Getty TGN, Pleiades or
