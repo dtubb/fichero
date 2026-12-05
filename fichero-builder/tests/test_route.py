@@ -267,7 +267,7 @@ def test_a_stale_gui_row_is_probed_again_before_a_gui_rung_is_placed_and_unknown
     journal.append("runner", **_row("air:~/g", load=1.0, gui=None, gui_why="unknown", gui_at=time.time()))
     probed = []
 
-    def probe(remote, last=None):
+    def probe(remote, last=None, max_load=None):
         probed.append(remote)
         return {**_row(remote, load=0.5), "gui": False, "gui_why": "the GUI host did not launch: x", "gui_at": time.time()}
     monkeypatch.setattr(check_tool, "probe_runner", probe)
