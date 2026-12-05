@@ -1667,11 +1667,19 @@ def build(root, changed: list[str], cfg: Config) -> dict:
     if cfg.build_ios and _side_by_side(cfg):
         return _build_both(root, changed, cfg)
     cfg = replace(cfg, parallel_builds=False)  # in order: both builds under the one lock pair
-    mac = _build_one(root, changed, cfg, tuple(cfg.build), "build")
+    mac = _build_one(root, changed, cfg, _mac_build_cmd(cfg), "build")
     if not mac["ok"] or not cfg.build_ios:
         return mac
     ios = _build_one(root, changed, cfg, tuple(cfg.build_ios), "build-ios")  # #7183: an iOS-only error is caught at the train, not at the release
     return {**ios, "results": [*mac["results"], *ios["results"]]}
+
+
+def _mac_build_cmd(cfg: Config) -> tuple:
+    """tool.check.swift-tests-reuse-the-build: a merge train's Mac build is `[check].swift_tests` with build-for-testing, so its Swift rung
+    runs the built tests with `-xctestrun` and builds nothing again; every other build is `[check].build`."""
+    if not cfg.swift_tests or not cfg.swift_test_target or not str(_KEY[0]).startswith("train "):
+        return tuple(cfg.build)
+    return (*cfg.swift_tests, *(() if "-derivedDataPath" in cfg.swift_tests else ("-derivedDataPath", "derived")), "build-for-testing")
 
 
 def _side_by_side(cfg: Config) -> bool:
@@ -1705,7 +1713,7 @@ def _build_both(root, changed: list[str], cfg: Config) -> dict:
             _stable_build_tree(root, ios_cfg)
         with ThreadPoolExecutor(max_workers=1) as pool:
             pending = pool.submit(ios)
-            mac = _build_one(root, changed, unlocked, tuple(cfg.build), "build")
+            mac = _build_one(root, changed, unlocked, _mac_build_cmd(cfg), "build")
             other = pending.result()
     first = mac if not mac["ok"] else other
     return {**first, "ok": mac["ok"] and other["ok"], "results": [*mac["results"], *other["results"]]}
@@ -1751,6 +1759,39 @@ def _build_env_red(host: str, name: str, why: str) -> None:
     already = any(r.get("event") == "alert" and r.get("step") == "rung-build-remote" and f" on {host} " in r.get("what", "") for r in rows[start:])
     if run >= BUILD_ENV_RED_ALERT_AFTER and not already:  # a streak already past three (older rows) alerts now, once per streak
         _rung_alert("build-remote", f"the remote {name} on {host} env-red {run} times in a row; last error: {why}")
+
+
+BUILT_FOR_TESTING = "built-for-testing.json"
+
+
+def _built_read() -> dict:
+    f = journal.STATE / BUILT_FOR_TESTING
+    try:
+        return json.loads(f.read_text()) if f.is_file() else {}
+    except ValueError:
+        return {}
+
+
+def _built_write(d: dict) -> None:
+    f = journal.STATE / BUILT_FOR_TESTING
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(d))
+    tmp.replace(f)
+
+
+def built_for_testing(runner: str, sha: str) -> str:
+    """tool.check.swift-tests-reuse-the-build: the .xctestrun path of the build-for-testing that built `sha` on `runner` and left that
+    runner's one derived dir untouched since; '' when there is none (another sha, another runner, or a later build changed the products)."""
+    rec = _built_read().get(runner) or {}
+    return rec.get("xctestrun", "") if sha and rec.get("sha") == sha else ""
+
+
+def _built_set(runner: str, rec: dict | None) -> None:
+    d = _built_read()
+    if rec is None and runner not in d:
+        return
+    _built_write({**{k: v for k, v in d.items() if k != runner}, **({runner: rec} if rec else {})})
 
 
 def _remote_build(root, cfg: Config, cmd: tuple = (), name: str = "build", reuse: bool = True, timeout_s: float | None = None) -> dict | None:
@@ -1822,6 +1863,9 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     bundle = f"{rbase}/results/{name}.xcresult"  # a build only: Xcode refuses a bundle path that exists, so it is removed first
     b = with_result_bundle(b, bundle)
     pre = f"rm -rf {shlex.quote(bundle)} && mkdir -p {shlex.quote(rbase + '/results')} && " if "-resultBundlePath" in b else ""
+    shared = name in SHARED_DERIVED and not keep_git
+    if shared and (name == "ui" or b[-1] in ("build", "build-for-testing", "test")):  # the products of an earlier build-for-testing change
+        _built_set(cfg.build_remote, None)
     lock = "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock"  # side by side: the iOS compile has its own lock file
     script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}")
     log = journal.STATE / "build-logs" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"
@@ -1855,6 +1899,11 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     if r["ok"] and name in WARNING_PLATFORMS and not keep_git:
         _warning_ratchet(Path(src), host, bundle, name, r)
     journal.append("check", state="build-remote", rung=name, runner=host, ok=r["ok"], seconds=r.get("seconds"))
+    if r["ok"] and shared and b[-1] == "build-for-testing":
+        ls = _ssh(host, f"ls -t {shlex.quote(derived)}/Build/Products/*.xctestrun 2>/dev/null | head -1", 30)
+        if (xt := ls.stdout.decode().strip()).startswith("/") and (sha := (_lines(src, "rev-parse", "HEAD") or [""])[0]):
+            _built_set(cfg.build_remote, {"sha": sha, "xctestrun": xt})
+            r["xctestrun"] = xt
     if r["ok"] and key:
         _build_result_put(key, (_lines(src, "rev-parse", "HEAD") or [""])[0])
     return {"ok": r["ok"], "skipped": False, "results": [r]}
@@ -3022,8 +3071,13 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     def on(h: str, cmd: tuple, limit):
         return _swift_here(root, cfg, cmd, limit) if h == "local" else _remote_build(root, replace(cfg, build_remote=h), cmd, "test", reuse=False, timeout_s=limit)
 
-    host, b = "", None
+    sha = (_lines(root, "rev-parse", "HEAD") or [""])[0]
+    hosts = tuple(sorted(hosts, key=lambda h: not built_for_testing(h, sha)))  # the runner that built this candidate leads
+    host, b, xctestrun = "", None, ""
     for host in hosts:
+        if xctestrun := built_for_testing(host, sha) if host != "local" else "":
+            b = {"ok": True, "results": []}  # the build rung built it here: nothing to build again
+            break
         if (b := on(host, (*base, "build-for-testing"), timeout_s)) is not None:
             break
     if b is None:
@@ -3039,7 +3093,12 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         return {"ok": False, "skipped": False, "stdout_tail": "RED: the test target does not compile\n" + (row.get("errors") or row.get("stdout_tail") or "")[-3000:],
                 "stderr_tail": row.get("stderr_tail") or "", "results": [row]}
     left = None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0))
-    t = on(host, (*base, *(f"-only-testing:{x}" for x in only), "test-without-building"), left)
+    if xctestrun:  # -xctestrun takes the place of -project/-scheme/-testPlan; the destination stays
+        dest = [a for i, a in enumerate(base) if a == "-destination" or (i and base[i - 1] == "-destination")]
+        cmd = (base[0], "-xctestrun", xctestrun, *dest, *(f"-only-testing:{x}" for x in only), "test-without-building")
+    else:
+        cmd = (*base, *(f"-only-testing:{x}" for x in only), "test-without-building")
+    t = on(host, cmd, left)
     if t is None:
         return not_run("the build runner became unreachable", fault=True)
     said = "\n".join((x.get("stderr_tail") or "") + (x.get("stdout_tail") or "") for x in t.get("results") or [])
@@ -3085,7 +3144,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         early = {"early": True, "selected": len(only) if only else "whole", "ran": ran_suites, "cut_at_s": cut_at, "never_ran": never_ran,
                  "ran_failing": ran_failing}
     journal.append("check", state="swift-tests", rung="swift-tests", ok=t["ok"], seconds=secs, tests=count, failures=failed, runner=host,
-                   suites=len(only) if only else "whole")  # the selection's size beside its time: SWIFT_SELECT_MAX is set from these
+                   suites=len(only) if only else "whole", build_reused=bool(xctestrun))  # the selection's size beside its time: SWIFT_SELECT_MAX is set from these
     swift_down_ran(bool(t["ok"]), host)  # it executed cases: Swift is up
     head = f"swift-tests: {count} tests, {failed} failed, {secs} s"
     if early:
