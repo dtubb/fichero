@@ -448,7 +448,7 @@ def test_a_down_fact_older_than_2_hours_with_no_probe_raises_one_alert(state, mo
     _probe_tick(now + 30)
     alerts = [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "rung-swift-down"]
     assert len(alerts) == 1 and "no probe has run" in alerts[0]["what"] and calls == []
-=======
+
 def _commit_file(r, name):
     def g(*a):
         return subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()
@@ -487,4 +487,3 @@ def test_a_one_step_train_whose_candidate_checks_nothing_is_not_run_never_green(
     res = train.run_train([{"key": "a", "head": "h1"}], merge=lambda heads: ("c", {}), rung=lambda name, cand, only=(): (None, "NOT RUN"),
                           rungs_for=lambda h: ["build", "whole-tests"], tid="t1")
     assert res.result == "cancelled" and not res.landed and res.again == ["a"]
->>>>>>> b4c1507327 (fix(builder): a train rung that ran no case is NOT RUN, and owed-not-run backs off (#6589))
