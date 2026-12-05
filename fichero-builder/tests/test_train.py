@@ -1118,3 +1118,120 @@ def test_an_empty_swift_selection_with_no_compiled_swift_file_skips_the_rung(mon
 def test_an_empty_swift_selection_over_compiled_swift_with_no_smoke_set_is_held_never_green(monkeypatch, tmp_path):
     ok, out, _row, ran = _empty_selection_rung(monkeypatch, tmp_path, "fichero/client/ContractIdentity.generated.swift")
     assert ran == [] and ok is None and "[check].swift_smoke" in out
+
+
+def test_a_diff_is_docs_only_when_every_path_is_docs_and_none_is_a_file_a_guard_reads():
+    """local.train.one-area-per-train: docs, app (any build path), other; an unreadable or empty diff is app."""
+    gi = {"check_agents": ["AGENTS.md", "fichero-server/src"], "check_spec": ["docs/contributor_manual", "scripts"]}
+    bp = ("fichero/",)
+    assert train.area_of(["docs/a.md", "README.md"], bp, gi) == "docs"
+    assert train.area_of(["docs/contributor_manual/specs/x.md"], bp, gi) == "docs", "the docs train runs the guards its diff touches"
+    assert train.area_of(["docs/a.md", "AGENTS.md"], bp, gi) == "other", "a file a guard reads is not docs"
+    assert train.area_of(["docs/a.md", "fichero/x.swift"], bp, gi) == "app"
+    assert train.area_of(["scripts/x.py"], bp, gi) == "other"
+    assert train.area_of(["fichero-server/src/fichero_server/resources/prompts/catalogue/x.md"], bp, gi) == "other", "a prompt the server loads is code"
+    assert train.area_of(["fichero/AGENTS.md"], bp, gi) == "app" and train.area_of(["docs/a.md", "fichero/AGENTS.md"], bp, gi) == "app"
+    assert train.area_of(None, bp, gi) == "app" and train.area_of([], bp, gi) == "app"
+
+
+# local.train.runner-trouble-is-not-red: [train].infra_is_not_red
+
+class InfraWorld(World):
+    """`whole-tests` proves nothing (its runner is unreachable) until `ok_on_retry`; every rung call is kept with its retry flag."""
+
+    def __init__(self, infra_runners=("imac:/g1", "air:/g"), **kw):
+        super().__init__(**kw)
+        self.infra_runners, self.calls = list(infra_runners), []
+
+    def rung(self, name, cand, only=(), retry=False):
+        self.calls.append((name, retry))
+        self.runs.append((name, cand))
+        self.rung_facts.last = {}
+        if name == "whole-tests":
+            runner = self.infra_runners[1 if retry else 0] if self.infra_runners else ""
+            if runner:
+                self.rung_facts.last = {"infra": "no check runner answered", "runner": runner}
+                return False, "NOT RUN: no check runner answered"
+        return True, "ok"
+
+    def go(self, heads, infra=True, names=("build", "whole-tests", "unit")):
+        steps = [{"key": f"l/{h}", "head": h} for h in heads]
+        self.rung_facts = type("F", (), {"last": {}})()
+        fn = self.rung
+        fn2 = lambda name, cand, **kw: fn(name, cand, **kw)  # noqa: E731
+        fn2.facts = self.rung_facts
+        return train.run_train(steps, merge=self.merge, rung=fn2, rungs_for=lambda hs: list(names), tid="t1", infra=infra)
+
+
+def test_an_unreachable_check_remote_on_the_whole_tests_rung_is_infra_with_one_retry_on_the_second_runner():
+    w = InfraWorld()
+    r = w.go(["a", "b", "c", "d"])
+    assert r.result == "infra" and not r.back and not r.landed and r.again == ["l/a", "l/b", "l/c", "l/d"]
+    assert [c for c in w.calls if c[0] == "whole-tests"] == [("whole-tests", False), ("whole-tests", True)], "one retry, no more"
+    assert r.runner == "air:/g" and "whole-tests" in r.why
+    cfg = train.Cfg()
+    assert train.size_after(4, r, cfg) == 4, "the size memory is left alone"
+    assert r.result in train.NO_VERDICT, "the queue leaves the recent list and the second-train gate's input alone"
+
+
+def test_a_retry_on_the_second_runner_that_answers_is_a_normal_green():
+    w = InfraWorld(infra_runners=())
+    assert w.go(["a", "b"]).result == "green"
+
+
+def test_a_rung_that_proves_nothing_is_red_with_the_key_off():
+    r = InfraWorld().go(["a", "b", "c", "d"], infra=False)
+    w_calls_once = lambda res: not res.runner  # noqa: E731
+    assert r.result == "unresolved" and w_calls_once(r), "off: today's behaviour, the rung is a red the search cannot place; no infra result"
+
+
+def test_a_build_row_with_exit_0_and_no_ratchet_row_is_never_red():
+    assert train.infra_of_build({"ok": False, "exit_code": 0, "stdout_tail": "** BUILD SUCCEEDED **"}), "exit 0 and red: infra"
+    assert train.infra_of_build({"ok": False, "exit_code": 65, "stdout_tail": "** BUILD SUCCEEDED **\nkilled"}), "BUILD SUCCEEDED with no reason: infra"
+    assert train.infra_of_build({"ok": False, "exit_code": 0, "warnings_grew": True, "stdout_tail": "new warning"}) == "", "a ratchet row naming a warning is red"
+    assert train.infra_of_build({"ok": False, "exit_code": 65, "stdout_tail": "x", "errors": "a.swift:1:1: error: boom"}) == "", "a compiler error is red"
+    assert train.infra_of_build({"ok": True, "exit_code": 0}) == ""
+
+
+def test_a_rung_past_the_train_limit_is_killed_with_its_children(tmp_path):
+    import os
+    import time
+    from fichero_builder import check_tool
+    pidfile = tmp_path / "child.pid"
+    check_tool.TRAIN_LIMIT.at = time.time() + 1.5
+    t0 = time.time()
+    try:
+        r = check_tool.run_command("limit", ["sh", "-c", f"sleep 300 & echo $! > {pidfile}; wait"], tmp_path, 300, {"PATH": os.environ["PATH"]}, as_jail=False)
+    finally:
+        check_tool.TRAIN_LIMIT.at = None
+    assert time.time() - t0 < 30 and r["timed_out"] and not r["ok"]
+    pid = int(pidfile.read_text())
+    time.sleep(0.5)
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
+
+
+def test_a_train_stopped_by_the_loop_is_interrupted_and_leaves_the_memory_alone():
+    w = World()
+    train.INTERRUPT.set()
+    try:
+        r = w.go(["a", "b", "c", "d"])
+    finally:
+        train.INTERRUPT.clear()
+    assert r.result == "interrupted" and not r.back and r.again == ["l/a", "l/b", "l/c", "l/d"]
+    assert train.size_after(4, r, train.Cfg()) == 4 and r.result in train.NO_VERDICT
+
+
+def test_an_unknown_rule_name_starts_no_train_and_alerts_once_over_three_turns(tmp_path, monkeypatch):
+    from test_train_queue import Trained
+    from fichero_builder import journal, queue
+    (tmp_path / "harness.toml").write_text('[check]\nautofix = ["no-such-class"]\n')
+    t = Trained(tmp_path, lambda: 1000.0, ["1", "2", "3", "4"], cfg=train.Cfg(min_steps=1, infra_is_not_red=True))
+    t.fake.procs.root = str(tmp_path)
+    alerts = []
+    monkeypatch.setattr(queue, "alert", lambda *a, **k: alerts.append(a) or "id")
+    monkeypatch.setattr(queue, "RULES_ALERT", [""])
+    for _ in range(3):
+        queue.train_when_due(t.fake.procs, None)
+    assert len(alerts) == 1 and "no-such-class" in alerts[0][2] and not t.trains, "one alert, no train, no row per attempt"
+    assert not [x for x in journal.read() if x["event"] == "train"]

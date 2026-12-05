@@ -5620,13 +5620,24 @@ One of these is built (`local.throughput.a-run-of-no-tests-is-not-run`); the res
 
 Runs that proved nothing:
 
-- `local.train.runner-trouble-is-not-red` [GAP] (#6589, #7188) — a train run that proved nothing is NOT RUN, never red:
-  a runner that cannot be reached, a runner under its free-disk floor, a runner's run that timed out, a build row whose
-  tail says the build succeeded, a rules error, a loop restart. It sends no step back, starts no search, and leaves the
-  train size and the last five results as they were; the steps wait for the next train. About 38 of 120 trains ended
-  this way. This carries `local.check.runner-trouble-reruns-elsewhere` from the step's ladder to the train. Test: owed,
-  in the builder's train tests (each of the six causes ends a train NOT RUN with no step sent back and the size
-  unchanged). Serves: reliable.
+- `local.train.runner-trouble-is-not-red` [GAP] (#6589, #7188) — a train run that proved nothing is `infra`, never red.
+  Built behind `[train].infra_is_not_red` (off in the committed harness.toml; off is today's behaviour). Covered: a rung
+  row that did not run, ran no case (whole-tests) or lost its runner is run once more on another runner, then the train
+  ends `infra`; a build row red with exit 0 and no warning-ratchet row, or whose tail says BUILD SUCCEEDED with no error
+  line, is infra; every rung command ends at `[train].max_run_min` (its process group killed, no engine test falls back
+  to this Mac); a harness.toml that does not load starts no train and alerts once; a loop stop (SIGTERM) ends the train
+  `interrupted`. An `infra` or `interrupted` train sends no step back, leaves the size memory and the last five results
+  as they were, and its steps wait for the next train; its journal row names the runner and the reason, two infra
+  results in a row for one runner raise one alert and skip the runner until its probe is green, and `builder status`
+  counts them apart from reds (`trains_today`). Not yet covered: a remote process an ssh kill leaves behind, and "ran
+  no case" on rungs other than whole-tests. About 38 of 120 trains ended this way. This carries
+  `local.check.runner-trouble-reruns-elsewhere` from the step's ladder to the train. Tests:
+  `fichero-builder/tests/test_train.py::test_an_unreachable_check_remote_on_the_whole_tests_rung_is_infra_with_one_retry_on_the_second_runner`,
+  `::test_a_build_row_with_exit_0_and_no_ratchet_row_is_never_red`,
+  `::test_a_rung_past_the_train_limit_is_killed_with_its_children`,
+  `::test_an_unknown_rule_name_starts_no_train_and_alerts_once_over_three_turns`,
+  `::test_a_train_stopped_by_the_loop_is_interrupted_and_leaves_the_memory_alone`,
+  `::test_a_rung_that_proves_nothing_is_red_with_the_key_off`. Serves: reliable, fast.
 - `local.throughput.a-run-of-no-tests-is-not-run` [OK] (#6589; built 2026-12-03) — a Swift test run that executes no case
   is NOT RUN, never red and never green; a selection that matches no test is NOT RUN naming the selection.
   `builder.selftest.swift-not-run-is-no-verdict` holds the reason code, the timeout and full-disk causes, and what the
@@ -5653,12 +5664,12 @@ Keys and order:
 
 Boarding and proof:
 
-- `local.train.one-area-per-train` [GAP] (#6589) — a train boards steps of one area: docs (a diff of only docs, specs
-  and Markdown), no-build (engine, builder, scripts; no path under the app build paths) or Swift (any step that touches
-  the app). A docs-only step boards alone and at once, and its train runs only the docs guards and the docs contract
-  tests. Each area keeps its own size and its own last five results. 76 rides of docs, engine and builder steps shared
-  a Swift train's red in the window. Test: owed, in the builder's train tests (a docs step and a Swift step waiting
-  make two trains; a Swift red changes no other area's size). Serves: fast.
+- `local.train.one-area-per-train` [OK] (#6589) — a train boards steps of one area: docs (every path under `docs/` or a
+  top-level `.md`, and no file a guard reads; any other `.md` is code the program loads), no-build (engine, builder,
+  scripts; no path under the build paths) or Swift (any step that touches a build path). A docs-only step boards alone
+  and at once, and its train runs the guards, the whole-tests dirs its paths map to and the security scanners, with no
+  build, Swift, unit or perf rung. Each area keeps its own size and its own last five results. 76 rides of docs, engine
+  and builder steps shared a Swift train's red in the window. Tests: `fichero-builder/tests/test_train_queue.py::test_two_app_two_other_and_one_docs_step_make_three_trains_docs_first_none_mixed`, `fichero-builder/tests/test_train_queue.py::test_a_docs_step_alone_starts_a_train_at_once_and_its_rungs_hold_no_build_unit_or_perf`, `fichero-builder/tests/test_train_queue.py::test_a_red_app_train_leaves_the_other_and_docs_size_and_recent_list_unchanged`, `fichero-builder/tests/test_train_queue.py::test_an_old_train_memory_file_loads_with_its_size_kept_and_is_copied_to_the_other_areas_once`, `fichero-builder/tests/test_train_queue.py::test_with_app_steps_arriving_every_turn_an_other_step_still_boards_within_three_trains`, `fichero-builder/tests/test_train_queue.py::test_an_area_passed_over_by_three_trains_boards_next`, `fichero-builder/tests/test_train_queue.py::test_a_step_that_waits_not_yet_due_has_its_area_saved_and_its_diff_read_once`, `fichero-builder/tests/test_train_queue.py::test_the_console_counts_waiting_and_landed_per_hour_by_area`, `fichero-builder/tests/test_train.py::test_a_diff_is_docs_only_when_every_path_is_docs_and_none_is_a_file_a_guard_reads`. Serves: fast.
 - `local.check.owed-rungs-proven-before-boarding` [GAP] (#6589) — before a step boards, the guard selection and the
   owed test dirs the train will run for its diff are run on the step alone, on a runner slot, while its review runs. A
   green run is a proof for that head; a step with no proof for its current head does not board. About 20 of 69 train

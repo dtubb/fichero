@@ -3,6 +3,7 @@ sends the culprit or the conflicting step back. Processes are fakes."""
 from __future__ import annotations
 
 import json
+import time
 import types
 
 import pytest
@@ -30,6 +31,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "RECENT", [])
     monkeypatch.setattr(queue, "MEMORY_READ", [False])
     monkeypatch.setattr(queue, "CYCLES_SEEN", set())
+    for name, empty in (("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""])):
+        monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
 
 
@@ -41,7 +44,7 @@ class Trained:
             (tmp / f"b{n}").write_text(f"brief {n}")
             queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
         queue.TRAIN[0] = cfg or train.Cfg()
-        self.fake, self.bad, self.conflict, self.rungs, self.trains = Fake(), set(bad), set(conflict), [], []
+        self.fake, self.bad, self.conflict, self.rungs, self.trains, self.areas = Fake(), set(bad), set(conflict), [], [], []
         self.fake.procs.train_run = self.run_train
         self.fake.procs.sleep = lambda s: setattr(clock, "t", clock.t + 600)  # ten minutes a tick
         self.fake.chain = self.chain
@@ -60,8 +63,9 @@ class Trained:
         hit = [h for h in cand.split("+") if h in self.bad and name == "swift-tests" and not fixed]
         return not hit, f"{name} failed: {hit}" if hit else "ok"
 
-    def run_train(self, spec, tid):
+    def run_train(self, spec, tid, area=None):
         self.trains.append([x["key"] for x in spec])
+        self.areas.append(area)
         return train.run_train(spec, merge=self.merge, rung=self.rung, rungs_for=lambda hs: ["build", "swift-tests", "unit"], tid=tid)
 
     def go(self, n=4):
@@ -150,6 +154,29 @@ def test_the_console_shows_a_train_as_one_row_with_its_steps_and_the_waiting_one
     first = st["trains"][0]
     assert first["steps"] == ["l1/1", "l2/2", "l3/3", "l4/4"] and first["result"] == "red" and first["landed"] == ["l1/1", "l2/2", "l4/4"] and first["back"] == ["l3/3"]
     assert st["waiting_for_train"] == ["l1/1"]
+
+
+def test_the_console_counts_waiting_and_landed_per_hour_by_area(world):
+    from fichero_builder import console
+    Trained(*world, ["1"])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="hd", train_area="docs", train_area_head="hd")
+    rows = [{"event": "train", "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "landed": ["a", "b", "c"], "area": "docs"},
+            {"event": "train", "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "landed": ["d"]}]
+    assert console.by_area(rows, lanes) == {"docs": {"waiting": 1, "landed_per_hour": 0.12}, "app": {"waiting": 0, "landed_per_hour": 0.04}}
+    assert console.status(rows, lanes)["by_area"]["docs"]["waiting"] == 1
+
+
+def test_a_step_that_waits_not_yet_due_has_its_area_saved_and_its_diff_read_once(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AREAS_ON))
+    calls = []
+    t.fake.procs.area_of = lambda head: (calls.append(head), "other")[1]
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=queue._now())
+    queue.save(lanes)
+    assert queue._pick_train("", t.fake.procs) is None and queue._pick_train("", t.fake.procs) is None, "one step, min_steps 3: not due"
+    st = queue.load()[0]["steps"][0]
+    assert st["train_area"] == "other" and st["train_area_head"] == "h1" and calls == ["h1"]
 
 
 def test_a_tick_with_no_dead_train_does_not_rewrite_the_lanes_file(world, monkeypatch):
@@ -827,7 +854,7 @@ def test_the_size_floor_lifts_a_size_of_one_to_the_eligible_steps(world):
     _waiting_n(tmp, 20)
     queue.TRAIN[0] = train.Cfg(size_floor=4, max_steps=6)
     queue.TRAIN_SIZE[0] = 1
-    _tid, spec, size, left = queue._pick_train("")
+    _tid, spec, size, left, _area = queue._pick_train("")
     assert (size, len(spec), left) == (4, 4, 16)
     row = next(r for r in journal.read() if r["event"] == "size-floor")
     assert (row["was"], row["size"], row["eligible"]) == (1, 4, 20)
@@ -838,7 +865,7 @@ def test_the_size_floor_never_forces_a_red_named_step_into_a_train(world):
     _waiting_n(tmp, 20, red=range(2, 20))
     queue.TRAIN[0] = train.Cfg(size_floor=4, max_steps=6)
     queue.TRAIN_SIZE[0] = 1
-    _tid, spec, size, _left = queue._pick_train("")
+    _tid, spec, size, _left, _area = queue._pick_train("")
     assert size == 2 and {x["key"] for x in spec} == {"f0/1", "f1/2"}
 
 
@@ -847,7 +874,7 @@ def test_size_floor_off_keeps_the_memory_size(world):
     _waiting_n(tmp, 3)
     queue.TRAIN[0] = train.Cfg(size_floor=0, max_steps=6, min_steps=3)
     queue.TRAIN_SIZE[0] = 1
-    _tid, spec, size, _left = queue._pick_train("")
+    _tid, spec, size, _left, _area = queue._pick_train("")
     assert size == 1 and len(spec) == 1 and not [r for r in journal.read() if r["event"] == "size-floor"]
 
 
@@ -883,3 +910,85 @@ def test_a_rules_error_in_the_loop_is_not_a_train_result_and_new_code_on_disk_st
     queue.train_when_due(t.fake.procs, None)
     assert len(calls) == 2, "the train ran once and once more after the follow"
     assert queue.TRAIN_SIZE[0] == 12 and queue.RECENT == []
+
+
+# local.train.one-area-per-train ([train].by_area)
+AREAS_ON = dict(by_area=True, min_steps=3)
+
+
+def by_area(t, areas: dict):
+    t.fake.procs.area_of = lambda head: areas[head]
+
+
+def test_two_app_two_other_and_one_docs_step_make_three_trains_docs_first_none_mixed(world):
+    t = Trained(*world, ["1", "2", "3", "4", "5"], cfg=train.Cfg(**AREAS_ON))
+    by_area(t, {"h1": "app", "h2": "app", "h3": "other", "h4": "other", "h5": "docs"})
+    t.go()
+    assert t.trains[0] == ["l5/5"] and t.areas[0] == "docs", "docs boards at once, before the others reach min_steps or max_wait"
+    assert sorted(map(sorted, t.trains[1:])) == [["l1/1", "l2/2"], ["l3/3", "l4/4"]] and len(t.trains) == 3
+    assert sorted(t.areas) == ["app", "docs", "other"] and set(states().values()) == {"landed"}
+    assert [r["area"] for r in journal.read() if r["event"] == "train"] == t.areas
+
+
+def test_a_docs_step_alone_starts_a_train_at_once_and_its_rungs_hold_no_build_unit_or_perf(world):
+    t = Trained(*world, ["1"], cfg=train.Cfg(**AREAS_ON, security_perf=True))
+    by_area(t, {"h1": "docs"})
+    t.go(1)
+    assert t.trains == [["l1/1"]] and queue._now() - 1000 < 45 * 60, "no min_steps, no max_wait"
+    names = train.names_for(["docs/a.md"], ("fichero/",), lambda f: True, whole=("docs-tests",), scans=True, area="docs")
+    assert names == ["guards", "whole-tests", "security"], "the scanners still read a token in a .md"
+    assert train.names_for(["docs/a.md"], ("fichero/",), lambda f: True, scans=True, area="docs") == ["guards", "security"]
+    assert "build" in train.names_for(["fichero/a.swift"], ("fichero/",), lambda f: False, scans=True, area="app")
+    assert train.names_for(["scripts/x.py"], ("fichero/",), lambda f: False, scans=True, area="other") == ["guards", "unit", "security", "perf"]
+
+
+def test_a_red_app_train_leaves_the_other_and_docs_size_and_recent_list_unchanged(world):
+    t = Trained(*world, ["1", "2", "3", "4"], bad={"h3"}, cfg=train.Cfg(**AREAS_ON))
+    by_area(t, {f"h{n}": "app" for n in "1234"})
+    queue.AREA_MEM.update(docs=([3], ["green"]), other=([2], ["red", "green"]))
+    t.go()
+    assert queue.RECENT and "red" in queue.RECENT and queue.TRAIN_SIZE[0] != 0
+    assert queue.AREA_MEM == {"docs": ([3], ["green"]), "other": ([2], ["red", "green"])}
+
+
+def test_an_old_train_memory_file_loads_with_its_size_kept_and_is_copied_to_the_other_areas_once(world):
+    (journal.STATE).mkdir(parents=True, exist_ok=True)
+    (journal.STATE / "train-memory.json").write_text(json.dumps({"size": 3, "recent": ["green", "red"]}))
+    queue._train_memory()
+    assert queue.TRAIN_SIZE[0] == 3 and queue.RECENT == ["green", "red"]
+    assert queue.AREA_MEM == {"docs": ([3], ["green", "red"]), "other": ([3], ["green", "red"])}
+    queue.TRAIN[0] = train.Cfg(by_area=True)
+    queue.AREA_MEM["docs"][0][0] = 1
+    queue._train_memory(save_it=True)
+    saved = json.loads((journal.STATE / "train-memory.json").read_text())
+    assert saved["size"] == 3 and saved["areas"]["docs"]["size"] == 1 and saved["areas"]["other"]["size"] == 3
+
+
+def test_the_key_off_saves_the_one_list_file_and_boards_every_area_in_one_train(world):
+    t = Trained(*world, ["1", "2", "3", "4"])
+    by_area(t, {"h1": "app", "h2": "docs", "h3": "other", "h4": "docs"})
+    t.go()
+    assert t.trains == [["l1/1", "l2/2", "l3/3", "l4/4"]] and t.areas == [None], "no area is passed to the train"
+    assert set(json.loads((journal.STATE / "train-memory.json").read_text())) == {"size", "recent"}
+    assert all("area" not in r for r in journal.read() if r["event"] == "train")
+
+
+def _wait(n, head, since):
+    return ({"id": f"l{n}"}, {"step": str(n), "head": head, "train_since": since})
+
+
+def test_with_app_steps_arriving_every_turn_an_other_step_still_boards_within_three_trains(world):
+    queue.TRAIN[0] = train.Cfg(**AREAS_ON)
+    procs = types.SimpleNamespace(area_of=lambda h: "other" if h == "o" else "app")
+    boarded = []
+    for i in range(6):
+        got = queue._choose_area([_wait(i, f"a{i}", 100 + i) for i in range(3)] + [_wait(9, "o", 100)], "", procs)
+        boarded.append(got[0])
+    assert "other" in boarded[:3]
+
+
+def test_an_area_passed_over_by_three_trains_boards_next(world):
+    queue.TRAIN[0] = train.Cfg(**AREAS_ON)
+    procs = types.SimpleNamespace(area_of=lambda h: {"d": "docs", "a": "app"}[h[0]])
+    boarded = [queue._choose_area([_wait(1, "d1", 200), _wait(2, "a1", 100), _wait(3, "a2", 100)], "", procs)[0] for _ in range(4)]
+    assert boarded == ["docs", "docs", "docs", "app"]
