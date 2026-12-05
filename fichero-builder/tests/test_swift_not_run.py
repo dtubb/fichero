@@ -383,3 +383,68 @@ def test_the_probe_refuses_a_runner_whose_host_cannot_open_a_tracked_file_under_
     assert check_tool.probe_runner("imac:~/g")["gui"] is True
     out["text"] = head + b"gui-launch 0 1 tree none\n"
     assert check_tool.probe_runner("imac:~/g")["gui"] is True, "no tracked file to read yet: the screen proof stands"
+
+
+def _probe_world(monkeypatch, result):
+    """swift_tests is replaced: it records its calls and, like the real one on a run that executed cases, calls swift_down_ran."""
+    calls = []
+
+    def fake(root, cfg, only=(), timeout_s=None):
+        calls.append(root)
+        if not result.get("not_run"):
+            check_tool.swift_down_ran(bool(result["ok"]), "m4:~/g")
+        return result
+    monkeypatch.setattr(check_tool, "swift_tests", fake)
+    monkeypatch.setattr(check_tool, "build_lock_free", lambda cfg: True)
+    check_tool._PROBE_TICK[0] = None
+    return calls
+
+
+def _probe_tick(now=None):
+    check_tool.swift_probe_tick("/base", CANARY_CFG, now=now)
+    if check_tool._PROBE_TICK[0]:
+        check_tool._PROBE_TICK[0].join(10)
+
+
+def test_a_down_fact_starts_a_probe_that_runs_the_swift_tests_on_base_and_a_green_one_turns_it_to_recovering(state, monkeypatch):
+    calls = _probe_world(monkeypatch, {"ok": True})
+    check_tool.swift_down_set("m4:~/g", "could not build", "t-1")
+    _probe_tick()
+    assert calls == ["/base"]
+    d = check_tool.swift_down()
+    assert d["down"] is False and d["greens"] == 1, "recovering: the first app step boards the next train"
+    (row,) = [r for r in journal.read() if r.get("event") == "swift-probe"]
+    assert row["ran"] is True and row["ok"] is True
+
+
+def test_a_not_run_probe_keeps_the_down_fact_and_writes_one_row(state, monkeypatch):
+    _probe_world(monkeypatch, {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: the runner cannot build"})
+    check_tool.swift_down_set("m4:~/g", "could not build", "t-1")
+    _probe_tick()
+    assert check_tool.swift_down()["down"] is True
+    (row,) = [r for r in journal.read() if r.get("event") == "swift-probe"]
+    assert row["ran"] is False and "cannot build" in row["why"]
+
+
+def test_no_second_probe_starts_inside_20_minutes_and_one_does_after(state, monkeypatch):
+    import time
+    calls = _probe_world(monkeypatch, {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: x"})
+    check_tool.swift_down_set("m4:~/g", "could not build", "t-1")
+    t0 = time.time()
+    _probe_tick(t0)
+    _probe_tick(t0 + 19 * 60)
+    assert len(calls) == 1
+    _probe_tick(t0 + 21 * 60)
+    assert len(calls) == 2
+
+
+def test_a_down_fact_older_than_2_hours_with_no_probe_raises_one_alert(state, monkeypatch):
+    import time
+    calls = _probe_world(monkeypatch, {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: x"})
+    monkeypatch.setattr(check_tool, "build_lock_free", lambda cfg: False)  # no probe can start: the alert is the only sign
+    check_tool.swift_down_set("m4:~/g", "could not build", "t-1")
+    now = time.time() + 2 * 3600 + 60
+    _probe_tick(now)
+    _probe_tick(now + 30)
+    alerts = [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "rung-swift-down"]
+    assert len(alerts) == 1 and "no probe has run" in alerts[0]["what"] and calls == []

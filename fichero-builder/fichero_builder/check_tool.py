@@ -3292,15 +3292,53 @@ def swift_canary(root, cfg: Config, host: str) -> dict:
 
 
 _CANARY_TICK: list = [None]
+_PROBE_TICK: list = [None]
+SWIFT_PROBE = "swift-probe.json"
+SWIFT_PROBE_S = 1200  # local.train.swift-down-holds-app-steps: while Swift is down, the Swift tests run on base this often, no train needed
+SWIFT_DOWN_ALERT_S = 7200  # a down fact this old with no probe since it began: one alert
+
+
+def swift_probe(root, cfg: Config) -> dict:
+    """While Swift is down, the Swift tests on base through `swift_tests` (a free build runner, the build lock): a run that executed any
+    case has already called `swift_down_ran` (the fact turns to recovering); a NOT RUN keeps the fact. One `swift-probe` row, the result
+    kept in `swift-probe.json` for the rate and the alert."""
+    t0 = time.time()
+    r = swift_tests(root, cfg)
+    ran = not r.get("not_run") and not r.get("skipped") and not r.get("held")
+    rec = {"at": t0, "ran": ran, "ok": bool(r.get("ok")), "why": "" if ran else (r.get("stdout_tail") or "")[:300]}
+    _state_json_write(SWIFT_PROBE, rec)
+    journal.append("swift-probe", ran=ran, ok=rec["ok"], why=rec["why"], seconds=round(time.time() - t0, 1))
+    return rec
+
+
+def swift_probe_tick(root, cfg: Config, now: float | None = None) -> None:
+    """Each loop tick while Swift is down: a probe in the background when the last one is SWIFT_PROBE_S old (none running), and one alert
+    when the down fact is older than SWIFT_DOWN_ALERT_S and no probe has run since it began."""
+    now = time.time() if now is None else now
+    d = swift_down() or {}
+    if not d.get("down") or not cfg.swift_tests:
+        return
+    last = _state_json_read(SWIFT_PROBE, {}).get("at", 0.0)
+    try:
+        since = time.mktime(time.strptime(d.get("since", ""), "%Y-%m-%dT%H:%M:%S"))
+    except ValueError:
+        since = now
+    if now - since >= SWIFT_DOWN_ALERT_S and last < since:
+        _rung_alert("swift-down", f"Swift has been down since {d.get('since')} ({d.get('runner')}: {d.get('reason', '')[:150]}) and no probe has run: app steps wait for it")
+    t = _PROBE_TICK[0]
+    if now - last >= SWIFT_PROBE_S and not (t and t.is_alive()) and build_lock_free(cfg):
+        _PROBE_TICK[0] = threading.Thread(target=swift_probe, args=(root, cfg), name="swift-probe-tick", daemon=True)
+        _PROBE_TICK[0].start()
 
 
 def swift_canary_tick(root, cfg: Config) -> None:
     """Each loop tick: while Swift is down, the canary of each runner that is due (every SWIFT_CANARY_DOWN_S) runs in the background;
-    a fit one ends the down fact. One at a time."""
+    a fit one ends the down fact. One at a time. The probe (swift_probe_tick) runs beside it."""
     t = _CANARY_TICK[0]
     if (swift_down() or {}).get("down") and cfg.swift_tests and cfg.swift_canary and not (t and t.is_alive()):
         _CANARY_TICK[0] = threading.Thread(target=swift_canaries, args=(root, cfg), name="swift-canary-tick", daemon=True)
         _CANARY_TICK[0].start()
+    swift_probe_tick(root, cfg)
 
 
 def swift_canaries(root, cfg: Config, force: bool = False) -> dict:
