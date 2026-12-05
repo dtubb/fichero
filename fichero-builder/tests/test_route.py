@@ -206,10 +206,10 @@ def _fake_ssh(monkeypatch, out: dict, scripts: list | None = None):
 def test_the_gui_probe_is_a_launch_a_host_that_launched_is_true_though_the_console_is_another_users(monkeypatch):
     """local.flow.swift-tests-need-an-unlocked-gui (2026-12-04): the probe starts a tiny GUI host in the ssh user's launchd gui domain,
     the way the test runner is spawned, and reads its answer; the console user is context, never the verdict."""
-    out = {"text": RES + b"dtubb owner 1 1\ngui-launch 0 1\n"}
+    out = {"text": RES + b"other owner 1 1\ngui-launch 0 1\n"}
     _fake_ssh(monkeypatch, out)
     row = check_tool.probe_runner("imac:~/g")
-    assert row["gui"] is True and "launched" in row["gui_why"] and "console dtubb" in row["gui_why"] and row["gui_at"] > 0
+    assert row["gui"] is True and "launched" in row["gui_why"] and "console other" in row["gui_why"] and row["gui_at"] > 0
     assert "launchctl bootstrap $d" in check_tool.GUI_LAUNCH and "GUILAUNCH" in check_tool.PROBE
 
 
