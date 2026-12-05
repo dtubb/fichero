@@ -95,7 +95,8 @@ def check(d: dict, in_order: list[str], parked: list[str], on_github: set[str] |
     return bad, notes
 
 
-KINDS = ("spec-no-milestone", "milestone-no-phase", "milestone-not-on-github", "milestone-planned-only", "issue-no-milestone",
+CODE_AREAS = Path("docs/contributor_manual/specs/code-areas.yaml")
+KINDS = ("code-area-no-spec", "code-area-unmapped", "spec-no-milestone", "milestone-no-phase", "milestone-not-on-github", "milestone-planned-only", "issue-no-milestone",
          "issue-no-behaviour", "behaviour-no-issue", "phase-milestone-no-lane")
 _ALSO = re.compile(r"\bAlso:\s*([^—\n]+)")
 
@@ -107,6 +108,29 @@ def open_issues(root, gh: str = "gh") -> list[dict] | None:
         return issue_reconcile.issue_rows("open", "number,title,body,milestone,labels", 10000, gh=gh, cwd=root)
     except (RuntimeError, OSError, subprocess.TimeoutExpired):
         return None
+
+
+def code_area_gaps(root) -> dict[str, list[str]]:
+    """Code with no spec (code-areas.yaml maps each code area to the specs that own it): {"code-area-no-spec": areas whose `specs:` is
+    empty or names a file that is gone, "code-area-unmapped": a directory under a `roots:` entry that no area names}. An absent file
+    is one unmapped row, so the gap shows instead of vanishing."""
+    from fichero_builder import triage
+    f = Path(root) / CODE_AREAS
+    if not f.is_file():
+        return {"code-area-no-spec": [], "code-area-unmapped": [f"{CODE_AREAS} is missing"]}
+    d = _yaml(f) or {}
+    areas = d.get("areas") or []
+    nospec = [f"{a['id']} ({a['path']})" + ("" if not a.get("specs") else " names a missing spec")
+              for a in areas if not a.get("specs") or not all((Path(root) / triage.SPECS / s).is_file() for s in a["specs"])]
+    named = {str(a.get("path")) for a in areas}
+    unmapped = [str(r / x.name) for r in map(Path, d.get("roots") or ()) if (Path(root) / r).is_dir()
+                for x in sorted((Path(root) / r).iterdir()) if x.is_dir() and not x.name.startswith(("_", ".")) and str(r / x.name) not in named]
+    return {"code-area-no-spec": nospec, "code-area-unmapped": unmapped}
+
+
+def area_issue_titles(root) -> list[str]:
+    """The `Spec: <area>` issue titles for every area with no spec (intake files them in the milestone of the area's owner)."""
+    return [f"Spec: {r.split(' (')[0]}" for r in code_area_gaps(root)["code-area-no-spec"]]
 
 
 def placed_specs(root) -> set[str]:
@@ -133,6 +157,7 @@ def gaps(root, d: dict, in_order: list[str], parked: list[str], on_github: set[s
     bullets = [b for rel, text in specs for b in issue_reconcile.parse_bullets(rel, text)]
     out["spec-no-milestone"] = [f"{p['spec']}: {p['problem']}" for p in issue_reconcile.spec_milestone_problems(
         [(rel, t) for rel, t in specs if rel not in placed], lambda path, n: "" if triage.matches(n, names) else f"milestone {n!r} is not in build-order.md")]
+    out.update(code_area_gaps(root))
     br = breaks(d, in_order, parked, on_github)
     out["milestone-no-phase"] = [f"{m} (build-order.md, In order)" for m in br["no-phase"]]
     out["milestone-not-on-github"] = [f"{m} (phase {pid})" for pid, m in br["not-on-github"]]
@@ -185,6 +210,10 @@ def questions(root, unanswered_only: bool = True) -> list[dict]:
 def main(a) -> int:
     from fichero_builder import journal
     try:
+        if a.what == "areas":
+            for ttl in area_issue_titles(a.root):
+                print(ttl)
+            return 0
         if a.what == "questions":
             qs = questions(a.root, unanswered_only=not a.all)
             if a.json:
