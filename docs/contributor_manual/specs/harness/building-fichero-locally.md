@@ -6258,7 +6258,12 @@ The loop does not die, and does not repeat an error in silence:
   tip tick, the idle, park, held and disk alerts, and the when-due family) end the loop. Serves rule 2. Test (to write):
   `fichero-builder/tests/test_loop_survives.py`, case
   `test_any_per_tick_helper_that_raises_writes_one_row_and_the_tick_goes_on`: parametrised over every helper the two
-  functions call, read from their source; today most cases end the tick.
+  functions call, read from their source; today most cases end the tick. Built 2026-12-06 (#7308): `queue._safe` wraps
+  each of those helpers in `tick` and `run` (the scratch daily and idle jobs too): one `loop` row `helper-error` naming the
+  helper with the traceback tail, the tick goes on, and the same exception type three ticks running is one
+  `helper-error` alert. Not yet: the case list is written in the test and checked against the source, not read from
+  it, so a new unguarded helper is not caught. Tests: the case above and
+  `test_the_same_helper_error_three_ticks_running_is_one_alert`.
 - `local.reliable.full-disk-does-not-kill-the-loop` [BROKEN] (#6589; test review G2; three loop deaths with no space
   left, in the journal's lock) — a full disk does not raise out of `journal.Lock` or `journal.append` into the tick
   (`journal.py:85`): the loop holds new work, raises one alert naming the volume, keeps the row in memory until it can
