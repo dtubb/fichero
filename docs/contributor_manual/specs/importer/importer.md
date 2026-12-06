@@ -67,7 +67,9 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `import_uploaded_file_impl` is deleted. Who may import does not change (manager ruling 2026-12-06): the body is one function, and
   each door keeps its own gate. `import.file` stays owner-only because it reads a path on the engine's disk (#6325);
   `import.upload_file` and the research save carry their own bytes, so they keep today's check (write access to
-  the library) and call the shared body, not the `import.file` action. Why: a rule added to one body (the
+  the library) and call the shared body, not the `import.file` action.
+  Tests: `fichero-server/tests/unit/importers/test_upload_provenance.py`,
+  `fichero-server/tests/unit/models/test_research_fetch_save_failure_loud.py`. Why: a rule added to one body (the
   import-root check, the audit row, the folder announcement) is otherwise missing from the other.
 - `importer.one-path.one-set-importer` — **[BROKEN]** (#7241) one body imports a set of files and pairs each
   layout file with its image. Today `import_file_set` (by path; also what the synced folder uses) and
