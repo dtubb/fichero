@@ -201,19 +201,6 @@ def _invert_source_setting_set(before, after, ctx: ActionContext):
     return ("source_setting.clear", address)
 
 
-def _node_and_below(db: Database, node_id: str) -> list[str]:
-    """The node's id, then every document under it: a fact stated on a folder reaches the pages below, and
-    the change event names them so a window that shows one re-reads it."""
-    found = [node_id]
-    frontier = [node_id]
-    while frontier:
-        for child in db.query(Document, parent_id=frontier.pop()):
-            if child.id not in found:
-                found.append(child.id)
-                frontier.append(child.id)
-    return found
-
-
 @action(
     "source_setting.set",
     SourceSettingSetParams,
@@ -260,7 +247,8 @@ def _action_source_setting_set(
         )
         db.save(node)
         target_ids = [node.id]
-        document_ids = _node_and_below(db, node.id)
+        # a fact stated on a folder reaches the pages below: the change event names them so a window showing one re-reads it
+        document_ids = sorted(db._collect_folder_descendants(node.id))
 
     address = {"level": params.level, "key": params.key, "target_id": params.target_id}
     spec = ChangeSpec(
@@ -340,7 +328,8 @@ def _action_source_setting_clear(
         setattr(node, f"{params.key}_meta", None)
         db.save(node)
         target_ids = [node.id]
-        document_ids = _node_and_below(db, node.id)
+        # a fact stated on a folder reaches the pages below: the change event names them so a window showing one re-reads it
+        document_ids = sorted(db._collect_folder_descendants(node.id))
 
     address = {"level": params.level, "key": params.key, "target_id": params.target_id}
     spec = ChangeSpec(
