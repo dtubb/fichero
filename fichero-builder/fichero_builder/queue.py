@@ -3900,13 +3900,34 @@ def apply_train(res: train.Result, spec: list) -> None:
         alert(lane_id, step, why, str(journal.path()), [])
 
 
+HELPER_FAILS: dict = {}  # helper name -> [exception type, ticks running]: local.reliable.tick-helpers-are-guarded
+
+
+def _safe(fn, *a):
+    """local.reliable.tick-helpers-are-guarded (2026-12-05: a KeyError in idle_alert crash-looped the loop for 35 minutes): a per-tick
+    helper that raises writes one `helper-error` row naming it, and the tick goes on; the same exception three ticks running is one alert."""
+    name = getattr(fn, "__name__", str(fn))
+    try:
+        r = fn(*a)
+    except Exception as e:  # noqa: BLE001 - no helper ends the loop
+        journal.append("loop", state="helper-error", helper=name, detail=traceback.format_exc()[-1500:])
+        was = HELPER_FAILS.get(name, ["", 0])
+        HELPER_FAILS[name] = now = [type(e).__name__, was[1] + 1 if was[0] == type(e).__name__ else 1]
+        if now[1] == 3:
+            with contextlib.suppress(Exception):
+                alert("-", "helper-error", f"{name} raised {now[0]} three ticks running: {e}"[:300], str(journal.STATE / "journal.jsonl"), [])
+        return None
+    HELPER_FAILS.pop(name, None)
+    return r
+
+
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     workers_n = WRITERS[0] or workers_n  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick
     workers_n = min(workers_n, LANES_CAP[0]) if LANES_CAP[0] else workers_n  # local.loop.from-roadmap: the phase's lane count
     busy = False
     DISK_HELD.clear()
     PARKED.clear()
-    tip_tick(procs)
+    _safe(tip_tick, procs)
     for lane in sorted(filter(_ours, load()), key=_green_first):
         try:
             if manage(lane, procs):
@@ -3924,34 +3945,34 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
         except Exception:  # noqa: BLE001 - the same for the tick's own work on a lane: a row, and the other lanes still tick
             journal.append("loop", state="lane-error", lane=lane["id"], detail=traceback.format_exc()[-1500:])
             out(f"{lane['id']}: lane error (journal row lane-error); the loop goes on")
-    idle_alert(chains)
-    park_alert()
-    held_alert()
-    disk_floor_alerts(procs)
-    train_when_due(procs, chains)
-    daily_when_due(procs, chains)
-    nightly_when_due(procs, chains)
+    _safe(idle_alert, chains)
+    _safe(park_alert)
+    _safe(held_alert)
+    _safe(disk_floor_alerts, procs)
+    _safe(train_when_due, procs, chains)
+    _safe(daily_when_due, procs, chains)
+    _safe(nightly_when_due, procs, chains)
     if procs.watchdog is not None:  # local.watchdog.slow-work: slow steps, silent sessions, hung rungs, acted on once per cause
         try:
             for line in procs.watchdog(load()):
                 out(f"watchdog: {line}")
         except Exception:  # noqa: BLE001 - the watchdog never stops the tick
             journal.append("loop", state="watchdog-error", detail=traceback.format_exc()[-1500:])
-        velocity_when_due()
-        profile_when_due()
-    reconcile_when_due(procs, chains)
-    uv_prune_when_due(procs, chains)
-    worker_cli_when_due(procs, chains)
-    deps_when_due(procs, chains)
-    gh_watch_when_due(procs, chains)
+        _safe(velocity_when_due)
+        _safe(profile_when_due)
+    _safe(reconcile_when_due, procs, chains)
+    _safe(uv_prune_when_due, procs, chains)
+    _safe(worker_cli_when_due, procs, chains)
+    _safe(deps_when_due, procs, chains)
+    _safe(gh_watch_when_due, procs, chains)
     if getattr(procs, "root", ""):
         from fichero_builder import scratch
-        scratch.daily(procs.root)
+        _safe(scratch.daily, procs.root)
     if not busy:
-        verify_when_idle(procs, chains)
+        _safe(verify_when_idle, procs, chains)
         if getattr(procs, "root", ""):  # housekeeping at a quiet tick: the ladders' old scratch dirs (run.scratch-sweep)
             from fichero_builder import scratch
-            scratch.when_idle(procs.root)
+            _safe(scratch.when_idle, procs.root)
     return busy
 
 
@@ -4364,11 +4385,11 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         signal.signal(signal.SIGTERM, stop_loop)
     while True:
         if root:
-            reload_rules(root)  # #6589
-            follow_capacity(root, workers_n, count_slots(root))
-            check_stall()  # after the probe: it reads the runners' rows
-            machines_tick(root)
-            publish_all(root, out)  # #6851
+            _safe(reload_rules, root)  # #6589
+            _safe(follow_capacity, root, workers_n, count_slots(root))
+            _safe(check_stall)  # after the probe: it reads the runners' rows
+            _safe(machines_tick, root)
+            _safe(publish_all, root, out)  # #6851
         if heartbeat:  # after a reboot the lanes' sessions come back in new panes (run.loop-launchd)
             for m in repane():
                 out(m)

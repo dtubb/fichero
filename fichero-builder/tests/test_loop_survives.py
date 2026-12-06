@@ -53,6 +53,50 @@ def test_a_lane_whose_tick_raises_is_a_row_and_the_other_lanes_still_tick(state,
     assert any("m1: lane error" in s for s in said) and ("m2", "2.1", 0) in [(x[0], x[1], 0) for x in fake.starts], "m2 started"
 
 
+RUN_HELPERS = ("reload_rules", "follow_capacity", "check_stall", "machines_tick", "publish_all")
+TICK_HELPERS = ("tip_tick", "idle_alert", "park_alert", "held_alert", "disk_floor_alerts", "train_when_due", "daily_when_due", "nightly_when_due",
+                "reconcile_when_due", "uv_prune_when_due", "worker_cli_when_due", "deps_when_due", "gh_watch_when_due", "verify_when_idle")
+
+
+@pytest.mark.parametrize("name", RUN_HELPERS + TICK_HELPERS)
+def test_any_per_tick_helper_that_raises_writes_one_row_and_the_tick_goes_on(state, monkeypatch, name):
+    """local.reliable.tick-helpers-are-guarded (#7308; 23 tracebacks and 107 loop exits in loop.log the week to 2026-12-06): a helper
+    `run` or `tick` calls outside the per-lane guard that raises writes one row naming it, and the tick still reaches the rest."""
+    import inspect
+
+    from fichero_builder import scratch
+    assert name in inspect.getsource(queue.run if name in RUN_HELPERS else queue.tick), "the helper is one the loop calls"
+    called = []
+    for h in RUN_HELPERS + TICK_HELPERS:
+        def fake(*a, _h=h, **k):
+            called.append(_h)
+            if _h == name:
+                raise RuntimeError(f"boom in {_h}")
+        fake.__name__ = h
+        monkeypatch.setattr(queue, h, fake)
+    monkeypatch.setattr(scratch, "daily", lambda *a, **k: None)
+    monkeypatch.setattr(scratch, "when_idle", lambda *a, **k: None)
+    f = Fake()
+    f.procs.root = str(state)
+    assert queue.run(f.procs, workers_n=1, push=False, once=True, out=lambda s: None, feed_milestones=False) == 0, "the loop returned"
+    assert "gh_watch_when_due" in called and "train_when_due" in called, "the tick reached the rest"
+    (row,) = [r for r in journal.read() if r.get("state") == "helper-error"]
+    assert row["helper"] == name and "boom in" in row["detail"]
+
+
+def test_the_same_helper_error_three_ticks_running_is_one_alert(state, monkeypatch):
+    """local.reliable.tick-helpers-are-guarded: the same exception from the same helper on three ticks in a row is one alert."""
+    def idle_alert(*a, **k):
+        raise KeyError("paused")
+    monkeypatch.setattr(queue, "idle_alert", idle_alert)
+    f = Fake()
+    for _ in range(4):
+        queue.tick(f.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    assert len([r for r in journal.read() if r.get("state") == "helper-error"]) == 4
+    (a,) = [r for r in journal.read() if r["event"] == "alert"]
+    assert "idle_alert" in a["what"] and "KeyError" in a["what"]
+
+
 def _git(cwd, *a):
     return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
