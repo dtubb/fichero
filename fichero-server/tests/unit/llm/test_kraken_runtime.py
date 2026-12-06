@@ -180,10 +180,14 @@ def test_the_throttle_never_leaks_onto_the_callers_thread(monkeypatch: pytest.Mo
     import threading
 
     from fichero_server.core import background_compute as bc
+    from fichero_server.core import compute_preferences
 
     monkeypatch.setattr(kraken_runtime, "is_installed", lambda: True)
     monkeypatch.setattr(kraken_runtime, "assert_memory_available_for_kraken", lambda: None)
     monkeypatch.setattr(kraken_runtime, "_shim_cross_for_2d", lambda: None)  # the seam under test needs no kraken package
+    # The default priority, whatever the machine saved: a saved "fast", FICHERO_COMPUTE_PRIORITY or *Start* left on by
+    # another test in the same worker made the work run at user-initiated QoS, not utility.
+    monkeypatch.setattr(compute_preferences, "priority_for", lambda person: "balanced")
     seen: dict[str, object] = {}
 
     def op() -> str:
