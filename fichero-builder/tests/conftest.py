@@ -1,4 +1,31 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from fichero_builder import client, journal  # noqa: E402
+
+REAL_STATE = journal.STATE  # the state dir the environment names, read before any test patches it
+_BEFORE = set(p.name for p in REAL_STATE.iterdir()) if REAL_STATE.is_dir() else set()
+
+
+@pytest.fixture(autouse=True)
+def own_state_dir(tmp_path_factory, monkeypatch):
+    """Every test has its own state dir (test review I4: 34 files never set journal.STATE, so a test read the real `hold-trains` and
+    tests left `git-config-*.lock` files there). A test that sets its own STATE still wins: its monkeypatch runs after this one."""
+    d = tmp_path_factory.mktemp("state")
+    monkeypatch.setattr(journal, "STATE", d)
+    monkeypatch.setenv(client.state_env(), str(d))  # subprocesses the tests start
+    yield d
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """The real state dir gains no file from the suite. ponytail: top-level names only; a file a test rewrites in place is not seen."""
+    if not REAL_STATE.is_dir():
+        return
+    new = sorted(set(p.name for p in REAL_STATE.iterdir()) - _BEFORE)
+    if new:
+        print(f"\nthe builder tests wrote into the real state dir {REAL_STATE}: {new[:10]}", file=sys.stderr)
+        session.exitstatus = 1
