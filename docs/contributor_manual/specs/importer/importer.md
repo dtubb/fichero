@@ -358,7 +358,7 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 
 #### Step 1.1 — one body imports a file (#7240)
 - Behaviours: `importer.one-path.one-file-import-body`
-- Tests: new: the upload route and the research save each make their page through `import.file` (one audit row, the import-root check applied); new: a guard that `import_uploaded_file_impl` is gone; the new tests are cases in `fichero-server/tests/unit/importers/test_upload_provenance.py` and `fichero-server/tests/unit/models/test_research_fetch_save_failure_loud.py`
+- Tests: new: the upload route and the research save each make their page through `import_file_impl` (the import-root check runs on the staged file; the upload writes one audit row); new: a guard that `import_uploaded_file_impl` is gone; the new tests are cases in `fichero-server/tests/unit/importers/test_upload_provenance.py` and `fichero-server/tests/unit/models/test_research_fetch_save_failure_loud.py`
 - Size: M
 
 #### Step 1.2 — one set importer (#7241)
