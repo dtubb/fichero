@@ -34,7 +34,7 @@ import stat
 from pathlib import Path
 import uuid
 
-from fastapi import Depends, FastAPI, Header, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from fichero_server.security import accounts
@@ -558,15 +558,14 @@ def actor_from_request(request: Request) -> str:
         # Loopback + the bootstrap token is the owner (ruled), Multi-user on or off; the multi-user
         # path leaves ``user`` empty for authz, so attribution resolves the owner here (#5319).
         user = _resolve_single_user_owner()
-    if user is None:
-        return "system"
     username = getattr(user, "username", None)
     if username:
         return str(username)
     user_id = getattr(user, "id", None)
     if user_id:
         return str(user_id)
-    return "system"
+    # A request with no user is refused; "system" is the actor of a background job only.
+    raise HTTPException(status_code=401, detail="request has no authenticated user")
 
 
 def request_actor(request: Request) -> str:

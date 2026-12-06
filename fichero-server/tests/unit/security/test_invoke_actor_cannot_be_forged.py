@@ -38,3 +38,15 @@ def test_the_same_invoke_without_the_field_runs_under_the_request_actor(client, 
     audit = db.get(ActionAudit, response.json()["audit_id"])
     assert audit is not None
     assert audit.actor and audit.actor != "mallory"
+
+
+def test_an_invoke_whose_request_has_no_user_is_refused_and_writes_no_row(client, db, monkeypatch):
+    monkeypatch.setattr("fichero_server.api.auth._resolve_single_user_owner", lambda: None)
+
+    response = client.post(
+        "/api/actions/invoke", json={"name": "entity.create", "params": PARAMS}
+    )
+
+    assert response.status_code == 401, response.text
+    assert not [e for e in db.all(KnowledgeEntity) if e.canonical_name == "Forged Person"]
+    assert not [a for a in db.all(ActionAudit) if a.action_name == "entity.create"]

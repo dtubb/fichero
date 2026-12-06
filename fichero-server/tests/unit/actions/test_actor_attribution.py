@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import HTTPException
 from pydantic import BaseModel
 
 from fichero_server.actions.registry import (
@@ -47,7 +48,7 @@ def actor_action():
     registry._actions.pop(name, None)
 
 
-def test_actor_from_request_prefers_username_and_falls_back_to_system():
+def test_actor_from_request_returns_the_username_and_refuses_a_request_with_no_user():
     class _State:
         user = type("User", (), {"username": "alice", "id": "user-id"})()
 
@@ -55,7 +56,9 @@ def test_actor_from_request_prefers_username_and_falls_back_to_system():
     assert actor_from_request(request) == "alice"
 
     request.state.user = None
-    assert actor_from_request(request) == "system"
+    with pytest.raises(HTTPException) as refused:
+        actor_from_request(request)
+    assert refused.value.status_code == 401
 
 
 def test_registry_invoke_uses_authenticated_request_state_not_forged_actor(
@@ -97,20 +100,33 @@ def test_registry_invoke_uses_authenticated_request_state_not_forged_actor(
     assert captured[0]["origin_user"] == "alice"
 
 
-def test_multiuser_off_request_state_keeps_system_actor(
-    db,
-    actor_action,
-):
+def test_a_request_with_no_user_is_refused_and_writes_no_row(db, actor_action):
     class _State:
         user = None
 
     request = type("Request", (), {"state": _State()})()
-    result = registry.invoke(
-        db,
-        actor_action,
-        {"value": "after"},
-        action_context(request, "/lib/test.fichero", None),
-    )
+    with pytest.raises(HTTPException) as refused:
+        action_context(request, "/lib/test.fichero", None)
+
+    assert refused.value.status_code == 401
+    assert not [a for a in db.all(ActionAudit) if a.action_name == actor_action]
+
+
+def test_bootstrap_whose_owner_cannot_be_resolved_is_refused(monkeypatch):
+    monkeypatch.setattr("fichero_server.api.auth._resolve_single_user_owner", lambda: None)
+
+    class _State:
+        user = None
+        bootstrap_auth = True
+
+    request = type("Request", (), {"state": _State()})()
+    with pytest.raises(HTTPException) as refused:
+        actor_from_request(request)
+    assert refused.value.status_code == 401
+
+
+def test_a_job_context_records_system(db, actor_action):
+    result = registry.invoke(db, actor_action, {"value": "after"}, ActionContext())
 
     audit = db.get(ActionAudit, result.audit_id)
     assert audit is not None

@@ -4,7 +4,7 @@ These pure-ish helpers gate security-sensitive behaviour (bootstrap-secret
 loopback trust, sliding session refresh, forgery-proof audit actor) but had no
 direct test — only the middleware exercised them indirectly. Focus is on the
 security edges: forwarded headers defeating loopback trust, env-parsing
-validation, and actor resolution falling back to "system".
+validation, and actor resolution refusing a request with no user.
 """
 
 from __future__ import annotations
@@ -12,6 +12,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
+import pytest
+from fastapi import HTTPException
 from starlette.requests import Request
 
 from fichero_server.api import auth
@@ -141,14 +143,17 @@ def test_expiry_refresh_only_within_window(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_actor_is_system_when_no_user() -> None:
+def test_a_request_with_no_user_is_refused() -> None:
     req = _request("127.0.0.1")
     # request.state has no `user` attribute at all.
-    assert auth.actor_from_request(req) == "system"
-    assert auth.request_actor(req) == "system"
+    with pytest.raises(HTTPException) as refused:
+        auth.actor_from_request(req)
+    assert refused.value.status_code == 401
+    with pytest.raises(HTTPException):
+        auth.request_actor(req)
 
 
-def test_actor_prefers_username_then_id_then_system() -> None:
+def test_actor_prefers_username_then_id_then_refuses() -> None:
     req = _request("127.0.0.1")
     req.state.user = SimpleNamespace(username="alice", id="u-1")
     assert auth.actor_from_request(req) == "alice"
@@ -157,10 +162,12 @@ def test_actor_prefers_username_then_id_then_system() -> None:
     assert auth.actor_from_request(req) == "u-2"
 
     req.state.user = SimpleNamespace(username=None, id=None)
-    assert auth.actor_from_request(req) == "system"
+    with pytest.raises(HTTPException):
+        auth.actor_from_request(req)
 
 
 def test_actor_ignores_header_supplied_identity() -> None:
     # Identity must come only from middleware-populated state, never headers.
     req = _request("127.0.0.1", {"x-fichero-actor": "mallory", "x-user": "mallory"})
-    assert auth.actor_from_request(req) == "system"
+    with pytest.raises(HTTPException):
+        auth.actor_from_request(req)
