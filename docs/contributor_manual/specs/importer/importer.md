@@ -65,8 +65,11 @@ the other deleted; Stage 1 does that before anything else is built on the import
   and the research browser's save, which calls `ingest_file` itself with no action
   (`fichero-server/src/fichero_server/api/routes/research/tools.py`). Kept: `import.file`. The upload route
   saves the bytes and invokes it in copy mode under the file's own name; the research save invokes it; the
-  second body is deleted. Why: a rule added to one body (the import-root check, the audit row, the folder
-  announcement) is otherwise missing from the other.
+  second body is deleted. Who may import does not change (manager ruling 2026-12-06): the body is one function, and
+  each door keeps its own gate. `import.file` stays owner-only because it reads a path on the engine's disk (#6325);
+  `import.upload_file` and the research save carry their own bytes, so they keep today's check (write access to
+  the library) and call the shared body, not the `import.file` action. Why: a rule added to one body (the
+  import-root check, the audit row, the folder announcement) is otherwise missing from the other.
 - `importer.one-path.one-set-importer` — **[BROKEN]** (#7241) one body imports a set of files and pairs each
   layout file with its image. Today `import_file_set` (by path; also what the synced folder uses) and
   `import_dropped_set` (uploads; `fichero-server/src/fichero_server/api/routes/document/documents.py`) both run
@@ -112,7 +115,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
   not at its source (`fichero-server/tests/unit/security/test_library_membership_and_ingest_mode_api.py`).
 - `importer.alto-multi-page-reads-every-page` — **[OK]** an ALTO file that holds several pages gives each page its
   own lines (`fichero-server/tests/unit/importers/test_alto_multi_page_reads_every_page.py`).
-- `importer.folder-status-names-its-folder` — **[OK]** (#5584) a folder import's status answers the id of the
+- `importer.folder-status-names-its-folder` — **[OK]** (#5584) a folder import's status (`GET /api/ingest/status/{task_id}`) answers the id of the
   folder it made (`_made_folder_id`; `fichero-server/tests/unit/recipes/test_setup_through_mcp_edges.py`).
 - `importer.same-name.files-from-different-folders-both-import` — **[PARTIAL]** (#7241) files of one name from
   different folders all come in, each its own page keeping its name, by every way in; a layout file that could

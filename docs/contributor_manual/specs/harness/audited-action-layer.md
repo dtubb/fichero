@@ -71,7 +71,8 @@ Earlier documents, now folded in or kept as the manual:
 
 ### A. The mechanism (built)
 
-- `audit.registry-is-the-one-write-choke-point` — **[OK]** a registered action's change runs
+- `audit.registry-is-the-one-write-choke-point` — **[OK]** `GET /api/actions/registry` lists the registered
+  actions and `GET /api/actions/audit` the recent audit rows, newest first. A registered action's change runs
   inside `ActionRegistry.invoke` (`actions/registry.py`): unknown name refused, parameters
   validated into the action's model, write access checked, the change and its `ActionAudit` row
   in one transaction. Pinned on a real action (`entity.merge`) through the route and directly:
