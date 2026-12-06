@@ -81596,7 +81596,7 @@
           "snapshot_interval_seconds": {
             "type": "number",
             "title": "Snapshot Interval Seconds",
-            "default": 0.0
+            "default": 86400.0
           },
           "snapshot_retention_count": {
             "type": "integer",

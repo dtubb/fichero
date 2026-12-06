@@ -2394,9 +2394,8 @@ class KnownLibrary(BaseModel):
     added_at: datetime = Field(default_factory=utc_now)
     last_accessed: datetime = Field(default_factory=utc_now)
 
-    # Backup configuration. Interval <= 0 keeps scheduled snapshots disabled,
-    # preserving current behavior until a library explicitly opts in.
-    snapshot_interval_seconds: float = 0.0
+    # Backup configuration. A snapshot is due every interval; <= 0 means the daily default.
+    snapshot_interval_seconds: float = 86400.0
     snapshot_retention_count: int = 10
     snapshot_offsite_path: str | None = None
 

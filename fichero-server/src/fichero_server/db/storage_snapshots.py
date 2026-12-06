@@ -14,7 +14,7 @@ import json
 import logging
 import os
 import shutil
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from fichero_server.core.timeutil import utc_now
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -139,7 +139,22 @@ def _list_scheduled_libraries():
     finally:
         registry_db.conn.close()
 
-    return [lib for lib in libraries if lib.snapshot_interval_seconds > 0]
+    return list(libraries)
+
+
+def _effective_interval(library) -> float:
+    """A stored interval <= 0 (every registry row written before the daily default) means daily."""
+    interval = library.snapshot_interval_seconds
+    return interval if interval > 0 else DAILY_SNAPSHOT_INTERVAL_SECONDS
+
+
+def _changed_since(library_path: Path, since: datetime) -> bool:
+    """True when the library's database file was written after `since` (plus the copy's own checkpoint)."""
+    db_file = library_path / "fichero.duckdb"
+    if not db_file.exists():
+        return False
+    modified = datetime.fromtimestamp(db_file.stat().st_mtime, tz=timezone.utc)
+    return modified > since + timedelta(seconds=SNAPSHOT_OWN_CHECKPOINT_GRACE_S)
 
 
 def _resolve_offsite_dir(
@@ -820,6 +835,11 @@ def _enforce_retention(
 #: (#5185). Long enough for an ordinary write; short enough that a request is answered.
 SNAPSHOT_WRITE_WAIT_S = 10.0
 
+#: One snapshot per project per day.
+DAILY_SNAPSHOT_INTERVAL_SECONDS = 86400.0
+#: A snapshot checkpoints the database after `created_at`; a write within this many seconds of it is not a change.
+SNAPSHOT_OWN_CHECKPOINT_GRACE_S = 60.0
+
 
 class SnapshotBusy(RuntimeError):
     """The library was mid-write for longer than a snapshot waits (#5185): no snapshot was taken,
@@ -894,7 +914,7 @@ def auto_snapshot_before_risky_operation(
 
 
 def has_scheduled_snapshots_enabled() -> bool:
-    """True when at least one known library opted into periodic snapshots."""
+    """True when at least one library is known; every known library is snapshotted daily."""
     try:
         return any(_list_scheduled_libraries())
     except Exception:
@@ -930,9 +950,11 @@ def run_due_scheduled_snapshots(
         )
         if latest_snapshot is not None:
             next_due_at = latest_snapshot.created_at + timedelta(
-                seconds=library.snapshot_interval_seconds
+                seconds=_effective_interval(library)
             )
             if next_due_at > current_time:
+                continue
+            if not _changed_since(library_path, latest_snapshot.created_at):
                 continue
 
         try:

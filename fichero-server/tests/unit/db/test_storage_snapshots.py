@@ -438,20 +438,43 @@ def test_snapshot_offsite_unconfigured_is_noop(
     assert manifest["paths"]["offsite"] is None
 
 
-def test_scheduled_snapshots_default_to_disabled_noop(
+def test_a_project_with_no_interval_set_gets_a_daily_snapshot_only_when_changed(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
+    import os
+    from datetime import timedelta
+
     _use_snapshot_state(monkeypatch, tmp_path)
-    library_path = tmp_path / "Disabled.fichero"
+    library_path = tmp_path / "Daily.fichero"
     _create_library_with_document(library_path)
-    _register_known_library(library_path)
+    _register_known_library(library_path)  # default interval: nothing was switched on
 
-    created = storage_snapshots.run_due_scheduled_snapshots()
+    first = storage_snapshots.run_due_scheduled_snapshots()
+    assert [s.reason for s in first] == ["scheduled periodic snapshot"]
+    assert storage_snapshots.has_scheduled_snapshots_enabled()
 
-    assert created == []
-    assert storage_snapshots.list_snapshots(library_name="Disabled") == []
-    assert storage_snapshots.start_periodic_snapshot_task() is None
+    # a day later with no change: none
+    day_later = first[0].created_at + timedelta(days=1, minutes=1)
+    assert storage_snapshots.run_due_scheduled_snapshots(now=day_later) == []
+
+    # a change since the last snapshot: one, but not before the day is up
+    db_file = library_path / "fichero.duckdb"
+    changed = first[0].created_at.timestamp() + 3600
+    os.utime(db_file, (changed, changed))
+    assert storage_snapshots.run_due_scheduled_snapshots(
+        now=first[0].created_at + timedelta(hours=2)
+    ) == []
+    assert len(storage_snapshots.run_due_scheduled_snapshots(now=day_later)) == 1
+
+
+def test_a_stored_interval_of_zero_means_daily(tmp_path: Path, monkeypatch) -> None:
+    _use_snapshot_state(monkeypatch, tmp_path)
+    library_path = tmp_path / "Legacy.fichero"
+    _create_library_with_document(library_path)
+    _register_known_library(library_path, snapshot_interval_seconds=0.0)
+
+    assert len(storage_snapshots.run_due_scheduled_snapshots()) == 1
 
 
 @pytest.mark.asyncio
