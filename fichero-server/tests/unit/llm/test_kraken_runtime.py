@@ -227,7 +227,11 @@ def test_an_error_inside_the_seam_reaches_the_caller(monkeypatch: pytest.MonkeyP
 def test_the_seam_serializes_concurrent_calls(monkeypatch: pytest.MonkeyPatch) -> None:
     """One Kraken call runs at a time — two pages must never double the
     memory (the maintainer's "never peg the machine" rule)."""
+    from fichero_server.core import compute_preferences
+
     monkeypatch.setattr(kraken_runtime, "assert_memory_available_for_kraken", lambda: None)
+    # The default priority, whatever the machine saved: on "fast" a person's run may read more than one page at once.
+    monkeypatch.setattr(compute_preferences, "priority_for", lambda person: "balanced")
     monkeypatch.setattr(kraken_runtime, "_shim_cross_for_2d", lambda: None)  # the seam under test needs no kraken package
     order: list[tuple[str, str, float]] = []
 
