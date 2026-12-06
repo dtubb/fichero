@@ -797,6 +797,7 @@ def test_while_swift_is_down_a_train_takes_only_the_steps_with_no_app_path_and_t
     s1, s2 = (x["steps"][0] for x in queue.load()[:2])
     assert (s1["state"], s1["train_since"], s2["state"], s2["train_since"]) == ("train", 100, "train", 101), "the app steps keep their place"
     assert "train_id" not in s1 and "train_id" not in s2
+    _down_since(25)  # local.reliable.probe-honours-its-timer: past swift_probe_min
     queue.train_when_due(t.fake.procs, None)
     assert t.trains[1:] == [["l1/1"]], "two app steps alone: the oldest boards alone as the probe (local.train.swift-down-probe-train)"
     check_tool.swift_down_ran(True, "imac:~/g")  # back, recovering: one app step per train, first
@@ -826,6 +827,7 @@ def test_a_step_waiting_behind_an_app_step_boards_while_swift_is_down(world):
     lanes[1]["steps"][0].update(state="train", train_since=200)
     lanes[1]["steps"][0].pop("train_id", None)
     queue.save(lanes)
+    _down_since(25)  # local.reliable.probe-honours-its-timer: past swift_probe_min
     queue.train_when_due(t.fake.procs, None)
     assert t.trains == [["l2/2"], ["l1/1"]], "only the app step waits: it goes alone as the probe, not with the step it follows"
 
@@ -1172,9 +1174,13 @@ def _down_since(minutes_ago: float) -> None:
 
 def test_swift_down_with_only_app_steps_waiting_boards_the_oldest_alone_as_a_probe(world):
     """local.train.swift-down-probe-train (2026-12-05 10:44-14:35: 18 steps waited, every one an app step or after one): with
-    nothing that can board, the oldest app step goes alone, with no timer, and one swift-probe row names the train and the step."""
+    nothing that can board, the oldest app step goes alone, on its timer (local.reliable.probe-honours-its-timer), and one swift-probe
+    row names the train and the step."""
     t = _app_world(world, ["1", "2", "3"], {"1", "2", "3"}, train.Cfg(min_steps=1))
     check_tool.swift_down_set("imac:~/g", "SIGSEGV before the test started", "train-0")
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [], "down just now: no probe before swift_probe_min"
+    _down_since(25)
     queue.train_when_due(t.fake.procs, None)
     assert t.trains == [["l1/1"]]
     (row,) = [r for r in journal.read() if r["event"] == "swift-probe"]
@@ -1203,6 +1209,7 @@ def test_no_probe_train_boards_while_the_last_swift_run_was_held_before_any_buil
     assert check_tool.swift_down()["down"] is True, "a fit canary does not end the down fact while the route held the last run"
     with journal.path().open("a") as f:
         f.write(json.dumps({**held, "ts": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 25 * 60))}) + "\n")
+    _down_since(25)
     queue.train_when_due(t.fake.procs, None)
     assert t.trains == [["l1/1"]], "held 25 minutes ago: the oldest app step probes"
 
@@ -1248,3 +1255,63 @@ def test_a_train_with_no_green_verdict_writes_its_reason_in_detail(world, result
         queue.TRAIN_THREAD[0].join(10)
     rows = [r for r in journal.read() if r["event"] == "train" and r.get("result") == result]
     assert len(rows) == 1 and rows[0].get("detail") == want, rows
+
+
+
+def test_a_step_whose_train_was_swift_held_does_not_board_again_until_a_runner_fits(world):
+    """local.reliable.swift-held-is-its-own-result (#7304; 2026-12-05 16:50 to 12-06 12:49 three steps rode about 60 trains, each
+    thrown away at a held Swift rung): the train ends `swift-held`; its steps wait (`waits_for: swift-runner`) while the down fact
+    stands, recovering or not, and board again when it is gone. The probe on its timer is the other way back (a test of its own)."""
+    t = Trained(*world, ["1"], cfg=train.Cfg(min_steps=1))
+    t.fake.procs.touches_app = lambda lane, step: True
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=100)
+    queue.save(lanes)
+    rode = []
+
+    def held(spec, tid, base=""):
+        rode.append(tid)
+        check_tool.swift_down_set("imac:~/g", "NOT RUN: no build runner fits the Swift tests", tid)  # as the real rung does
+        res = train.run_train([{"key": x["key"], "head": x["head"]} for x in spec], merge=lambda heads: ("c", {}),
+                              rung=lambda name, cand, only=(): (None, "NOT RUN: no build runner fits the Swift tests") if name == "swift-tests" else (True, "ok"),
+                              rungs_for=lambda h: ["unit", "swift-tests"], tid=tid, touches_app=lambda head: True)
+        assert res.result == "swift-held" and res.again == ["l1/1"] and "no build runner fits" in res.why, res
+        return res
+    t.fake.procs.train_run = held
+
+    def turn():
+        queue.train_when_due(t.fake.procs, None)
+        if queue.TRAIN_THREAD[0] is not None:
+            queue.TRAIN_THREAD[0].join(10)
+    turn()
+    assert len(rode) == 1
+    st = queue.load()[0]["steps"][0]
+    assert st["state"] == "train" and st.get("waits_for") == "swift-runner" and not st.get("train_due"), st
+    d = check_tool.swift_down()
+    check_tool._swift_down_write({**d, "down": False})  # a canary said fit: recovering, yet no train has run a case
+    for _ in range(3):
+        turn()
+    assert len(rode) == 1, "no train while the down fact stands"
+    (journal.STATE / "swift-down.json").unlink()
+    turn()
+    assert len(rode) == 2, "a runner fits: it boards again"
+
+
+
+def test_after_a_probe_train_ends_not_run_no_second_probe_boards_before_swift_probe_min(world):
+    """local.reliable.probe-honours-its-timer (#7304; probe trains ran back to back at 01:14, 01:39 and 02:25 on 2026-12-06, 19
+    `swift-probe` rows said nothing else can board): with only app steps waiting, a probe boards at most once per swift_probe_min."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=1, swift_probe_min=20))
+    t.fake.procs.touches_app = lambda lane, step: True
+    lanes = queue.load()
+    for i, x in enumerate(lanes):
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=100 + i)
+    queue.save(lanes)
+    hour_ago = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 3600))
+    check_tool._swift_down_write({"down": True, "since": hour_ago, "runner": "imac:~/g", "reason": "no build runner fits", "greens": 0})
+    check_tool._state_json_write(check_tool.SWIFT_PROBE, {"at": time.time() - 60, "ran": True, "ok": False})
+    assert queue._pick_train("", t.fake.procs) is None, "the last probe was a minute ago"
+    check_tool._state_json_write(check_tool.SWIFT_PROBE, {"at": time.time() - 21 * 60, "ran": True, "ok": False})
+    got = queue._pick_train("", t.fake.procs)
+    assert got is not None and [x["key"] for x in got[1]] == ["l1/1"], "21 min on: the oldest boards alone as the probe"
+    assert [r["why"] for r in journal.read() if r["event"] == "swift-probe"] == ["nothing else can board"]

@@ -158,7 +158,7 @@ def test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_s
     res = train.run_train([{"key": "a", "head": "h1"}, {"key": "b", "head": "h2"}], merge=lambda heads: ("c", {}),
                           rung=lambda name, cand, only=(): (None, said) if name == "swift-tests" else (True, "ok"),
                           rungs_for=lambda h: ["unit", "swift-tests"], tid="t1")
-    assert res.result == "cancelled" and res.again == ["a", "b"] and not res.back, "no step goes back; the train's steps wait again"
+    assert res.result == "swift-held" and res.again == ["a", "b"] and not res.back, "no step goes back; the train's steps wait for a runner"
     assert not any("prefix" in b or "alone" in b for b in res.bisect), "a held rung starts no bisect"
 
 

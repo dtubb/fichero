@@ -155,7 +155,7 @@ class Infra(OutOfTime):
     """A rung proved nothing about the steps (not run, ran no case, lost its runner) and its retry on another runner did too: result `infra`."""
 
 
-NO_VERDICT = ("cancelled", "infra", "interrupted")  # results that say nothing about the steps: no size memory, no recent list, no ride
+NO_VERDICT = ("cancelled", "swift-held", "infra", "interrupted")  # results that say nothing about the steps: no size memory, no recent list, no ride
 INTERRUPT = threading.Event()  # set when the loop stops: the train ends `interrupted` at its next rung
 INFRA_WORDS = re.compile(r"no tests ran|collected 0 items|\b0 tests? (?:ran|executed)\b", re.I)
 
@@ -228,6 +228,11 @@ def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
     if isinstance(e, BaseRed):
         res.again, res.result, res.base_red = [s["key"] for s in steps if s["key"] not in res.back], "unresolved", True
         res.bisect.append("the land branch is red on the same selection: no step is sent back")
+        return res
+    if isinstance(e, SwiftHeld) and len(e.args) >= 3:  # local.reliable.swift-held-is-its-own-result: no runner, not a cancel
+        res.again, res.result = [s["key"] for s in steps if s["key"] not in res.back], "swift-held"
+        res.why = str(e.args[2]).strip().splitlines()[0][:300] if str(e.args[2]).strip() else "swift-tests or ui-smoke not run"
+        res.bisect.append(f"swift-held {'%.0f' % (clock() - e.args[1])} s in: {res.why}: its steps wait for a runner that fits")
         return res
     res.again, res.result = [s["key"] for s in steps if s["key"] not in res.back], "timeout" if len(e.args) < 3 else "cancelled"
     res.bisect.append(f"stopped: past the train's time limit ({'%.0f' % (clock() - e.args[1])} s in)" if len(e.args) < 3

@@ -6074,7 +6074,10 @@ A cancel says why, and boards again only when it can run:
   step boards the next train at once; three tests pin that. Serves rule 3. Test (to write):
   `fichero-builder/tests/test_train_queue.py`, case
   `test_a_step_whose_train_was_swift_held_does_not_board_again_until_a_runner_fits`: an all-app-step train with Swift
-  held, then three loop turns with no fit runner; today a new train starts on each turn.
+  held, then three loop turns with no fit runner; today a new train starts on each turn. Built 2026-12-06 (#7304): `_stopped`
+  ends such a train `swift-held` with the hold's reason as `why`; `apply_train` sets `waits_for: swift-runner` (and
+  `waits_why`) instead of `train_due`, and `_pick_train` holds those steps while `swift-down.json` stands, recovering
+  too; boarding clears them. Test: the case named above.
 - `local.reliable.no-verdict-rides-are-capped` [GAP] (#6589; test review A5; one step, the fix for a base red, rode 28
   trains with no verdict, 11.6 train-hours) — a step whose last three trains ended with no verdict for a runner reason
   raises one alert naming the runner and the reason, and boards no fourth train until a Swift run has executed a case on
@@ -6092,7 +6095,9 @@ A cancel says why, and boards again only when it can run:
   `local.train.swift-down-probe-train`, which keeps its [OK] for the rest. Serves rule 3. Test (to write):
   `fichero-builder/tests/test_train_queue.py`, case
   `test_after_a_probe_train_ends_not_run_no_second_probe_boards_before_swift_probe_min`: Swift down, only app steps
-  waiting, a probe that built and ended NOT RUN one minute ago; today a second probe boards.
+  waiting, a probe that built and ended NOT RUN one minute ago; today a second probe boards. Built 2026-12-06 (#7304):
+  `swift_probe_train_due` waits `swift_probe_min` from the down time or the last probe on every path, and answers while
+  the fact is recovering too. Test: the case named above.
 - `local.reliable.no-second-train-on-a-doomed-first` [BROKEN] (#6589; review rank 8 and test review B2; 17 second trains
   were cancelled after running rungs, 4.5 hours, two of them with every rung green, and 23 rows say the base did not
   land) — no second train starts on a probe train, nor while Swift is down, nor when the first train's area has ended

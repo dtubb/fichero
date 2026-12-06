@@ -1070,7 +1070,7 @@ def test_a_mixed_train_whose_swift_rung_is_not_run_lands_the_rest_after_its_rung
     r = go(unit_red={"b+c"})
     assert (r.result, r.landed, r.again, r.aside, r.back) == ("unresolved", [], ["l/a", "l/b", "l/c"], ["l/a"], {}), "red on the rest: all wait"
     r = go(app="abc")
-    assert (r.result, r.landed, r.again, r.aside) == ("cancelled", [], ["l/a", "l/b", "l/c"], []), "every step an app step: cancelled as before"
+    assert (r.result, r.landed, r.again, r.aside) == ("swift-held", [], ["l/a", "l/b", "l/c"], []), "every step an app step: swift-held (local.reliable.swift-held-is-its-own-result)"
     # the queue: the train row names the aside; the size memory and the recent results are untouched
     from test_train_queue import Trained
     from fichero_builder import queue

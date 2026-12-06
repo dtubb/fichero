@@ -3511,17 +3511,18 @@ def _swift_down_since(d: dict, now: float) -> float:
 
 
 def swift_probe_train_due(minutes: float, boardable: int, held: int, now: float | None = None) -> str:
-    """local.train.swift-down-probe-train: why the next train is a probe, "" when it is not. While Swift is down and `held` app steps wait:
-    `boardable` 0 is a probe with no timer; else one when `minutes` have passed since the down time or the last probe (the base probe's
-    record counts, and so does a train probe's)."""
+    """local.train.swift-down-probe-train: why the next train is a probe, "" when it is not. While a Swift down fact stands (down, or
+    recovering with swift-held steps waiting) and `held` steps wait: one when `minutes` have passed since the down time or the last probe
+    (the base probe's record counts, and so does a train probe's). local.reliable.probe-honours-its-timer (#7304): also when nothing else
+    can board; that path once answered at once, and probe trains ran back to back."""
     now = time.time() if now is None else now
     d = swift_down() or {}
-    if not d.get("down") or held <= 0 or swift_held_lately(now):
+    if not d or held <= 0 or swift_held_lately(now):
         return ""
-    if boardable <= 0:
-        return "nothing else can board"
     last = max(_swift_down_since(d, now), _state_json_read(SWIFT_PROBE, {}).get("at", 0.0))
-    return "swift_probe_min passed" if now - last >= minutes * 60 else ""
+    if now - last < minutes * 60:
+        return ""
+    return "nothing else can board" if boardable <= 0 else "swift_probe_min passed"
 
 
 SWIFT_HELD = ("no build runner fits", "every Swift runner is benched", "no Swift runner passed its canary")  # swift_tests' holds before any build
