@@ -143,17 +143,20 @@ def test_expiry_refresh_only_within_window(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_a_request_with_no_user_is_refused() -> None:
+def test_actor_is_system_when_no_user() -> None:
+    """Name kept from when this returned "system"; a request with no user is now refused (#3129)."""
     req = _request("127.0.0.1")
     # request.state has no `user` attribute at all.
     with pytest.raises(HTTPException) as refused:
         auth.actor_from_request(req)
     assert refused.value.status_code == 401
-    with pytest.raises(HTTPException):
+    with pytest.raises(HTTPException) as dependency_refused:
         auth.request_actor(req)
+    assert dependency_refused.value.status_code == 401
+    assert refused.value.detail == "request has no authenticated user"
 
 
-def test_actor_prefers_username_then_id_then_refuses() -> None:
+def test_actor_prefers_username_then_id_then_system() -> None:
     req = _request("127.0.0.1")
     req.state.user = SimpleNamespace(username="alice", id="u-1")
     assert auth.actor_from_request(req) == "alice"
@@ -162,12 +165,14 @@ def test_actor_prefers_username_then_id_then_refuses() -> None:
     assert auth.actor_from_request(req) == "u-2"
 
     req.state.user = SimpleNamespace(username=None, id=None)
-    with pytest.raises(HTTPException):
+    with pytest.raises(HTTPException) as refused:
         auth.actor_from_request(req)
+    assert refused.value.status_code == 401
 
 
 def test_actor_ignores_header_supplied_identity() -> None:
     # Identity must come only from middleware-populated state, never headers.
     req = _request("127.0.0.1", {"x-fichero-actor": "mallory", "x-user": "mallory"})
-    with pytest.raises(HTTPException):
+    with pytest.raises(HTTPException) as refused:
         auth.actor_from_request(req)
+    assert refused.value.status_code == 401

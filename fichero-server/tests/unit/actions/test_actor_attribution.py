@@ -48,7 +48,8 @@ def actor_action():
     registry._actions.pop(name, None)
 
 
-def test_actor_from_request_returns_the_username_and_refuses_a_request_with_no_user():
+def test_actor_from_request_prefers_username_and_falls_back_to_system():
+    """Name kept from when this returned "system"; a request with no user is now refused (#3129)."""
     class _State:
         user = type("User", (), {"username": "alice", "id": "user-id"})()
 
@@ -100,7 +101,8 @@ def test_registry_invoke_uses_authenticated_request_state_not_forged_actor(
     assert captured[0]["origin_user"] == "alice"
 
 
-def test_a_request_with_no_user_is_refused_and_writes_no_row(db, actor_action):
+def test_multiuser_off_request_state_keeps_system_actor(db, actor_action):
+    """Name kept from when this recorded "system"; a request with no user is now refused (#3129)."""
     class _State:
         user = None
 

@@ -162,7 +162,7 @@ Earlier documents, now folded in or kept as the manual:
   with no authenticated user is refused; `"system"` is the actor only for a scheduler or a job
   (ruled, roadmap question 38). `actor_from_request` in `api/auth.py` answers 401 when the
   request has no user; a job's `ActionContext` keeps the default actor `"system"`. Tests:
-  `test_a_request_with_no_user_is_refused_and_writes_no_row`,
+  `test_multiuser_off_request_state_keeps_system_actor`,
   `test_an_invoke_whose_request_has_no_user_is_refused_and_writes_no_row`,
   `test_a_job_context_records_system`. The #2980 bootstrap-and-session contract cases
   (multiuser on and bootstrap, multiuser on and a viewer session) are not yet pinned.
