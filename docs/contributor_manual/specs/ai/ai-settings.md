@@ -287,9 +287,9 @@ are not yet cut into steps.
 
 ### Stage 1 — Local-only, and key status that matches a call
 
-#### Step 1.1 — the local-only switch and its indicator; key status reads the keys a call uses; a remote engine is never sent the app's keys (#2063, #5369, #4820)
-- Behaviours: `settings.local-only-mode`, `keys.status-sees-supplied-keys`, `keys.add-provider-uses-the-one-store`, `keys.remote-engine-not-app-business`
-- Tests: to write: the switch writes the local-only setting and the indicator follows it; a key-status read reports a key the app supplied; a key entered in Add Provider is not written to the engine keychain; `supplyProviderKeysToEngine()` returns before supplying when the engine is remote
+#### Step 1.1 — the local-only switch and its indicator; key status reads the keys a call uses; a remote engine is never sent the app's keys; a key is never logged (#2063, #5369, #4820, #4821)
+- Behaviours: `settings.local-only-mode`, `keys.status-sees-supplied-keys`, `keys.add-provider-uses-the-one-store`, `keys.remote-engine-not-app-business`, `keys.key-never-in-logs`
+- Tests: to write: the switch writes the local-only setting and the indicator follows it; a key-status read reports a key the app supplied; a key entered in Add Provider is not written to the engine keychain; `supplyProviderKeysToEngine()` returns before supplying when the engine is remote. Written, for `keys.key-never-in-logs`: `fichero-server/tests/unit/security/test_provider_key_never_logged_4821.py`, `fichero-server/tests/unit/security/test_keychain_logs_never_leak_to_spec.py`; what is left is the line's tag, which stays [PARTIAL] until its citations give full paths and the app half has a Swift test
 - Size: M
 
 ## Test matrix
