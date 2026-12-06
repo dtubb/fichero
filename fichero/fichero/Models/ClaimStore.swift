@@ -51,12 +51,13 @@ final class ClaimStore: ObservableDomainStore {
     private(set) var scope: Scope = .none
 
     // ─── The Inspector's grouped document read (`/api/documents/{id}/knowledge-graph`) ───
-    // Separate from `claims`: that list is the flat `/api/claims` scope; this one is the
+    // Written only by `ClaimStore+DocumentGraph.swift` and the mutators here (cross-file, so not
+    // `private(set)`). Separate from `claims`: that list is the flat `/api/claims` scope; this one is the
     // claims plus the entity groups the KG section buckets by kind (#3186).
-    private(set) var graphClaims: [Components.Schemas.KnowledgeClaim] = []
-    private(set) var graphGroups: [Components.Schemas.KGEntityGroup] = []
-    private(set) var graphIsLoading = false
-    private(set) var graphLoadError: String?
+    var graphClaims: [Components.Schemas.KnowledgeClaim] = []
+    var graphGroups: [Components.Schemas.KGEntityGroup] = []
+    var graphIsLoading = false
+    var graphLoadError: String?
 
     /// Monotonic counter bumped on every applied `claim.*` change event,
     /// regardless of scope. Views that keep their own (differently-scoped) claim
@@ -65,11 +66,11 @@ final class ClaimStore: ObservableDomainStore {
     /// own list when it changes. This is how those not-yet-store-backed surfaces
     /// retire their `.ficheroClaim*` NotificationCenter receivers (#1862) while
     /// keeping their bespoke load logic (iterate, never replace).
-    private(set) var changeToken: Int = 0
+    var changeToken: Int = 0  // internal(set) only for ClaimStore+DocumentGraph.swift
 
     // ─── Transport: the EXISTING generated wrappers, unchanged ───
-    private let entityService: EntityService
-    private let kgCurationService: KGCurationService
+    let entityService: EntityService
+    let kgCurationService: KGCurationService
     private let libraryPath: String
     private let log = Logger(subsystem: "app.fichero.fichero", category: "ClaimStore")
 
@@ -115,36 +116,6 @@ final class ClaimStore: ObservableDomainStore {
                 limit: 500
             )
         }
-    }
-
-    /// Load the grouped claims + entity groups for a document. Replaces the held
-    /// graph wholesale: it is a new scope or an explicit resync, never a row edit.
-    func loadDocumentGraph(documentId: String, includeDescendants: Bool) async {
-        graphIsLoading = true
-        graphLoadError = nil
-        defer { graphIsLoading = false }
-        do {
-            let response = try await entityService.documentKnowledgeGraph(
-                documentId: documentId,
-                includeChildren: includeDescendants
-            )
-            graphClaims = response.claims
-            graphGroups = response.groups
-        } catch {
-            if error.isCancellationError {
-                // Superseded by a newer selection — keep current state.
-                return
-            }
-            graphLoadError = "Couldn't load: \(error.localizedDescription)"
-            graphClaims = []
-            graphGroups = []
-        }
-    }
-
-    /// Replace one row of the grouped read with `updated`, by id. No fetch.
-    func spliceGraphClaim(_ updated: Components.Schemas.KnowledgeClaim) {
-        guard let id = updated.id, let index = graphClaims.firstIndex(where: { $0.id == id }) else { return }
-        graphClaims[index] = updated
     }
 
     private func load(
@@ -230,26 +201,10 @@ final class ClaimStore: ObservableDomainStore {
         }
     }
 
-    // `transition` / `batchTransition` / `unmerge` were removed here: three write
-    // actions with zero callers, ever. On a store whose whole purpose is being
-    // THE write path, an uncalled action is worse than ordinary dead code — it
-    // advertises a route nobody has taken, so the next person adding a
-    // review-queue action wires one up believing it was proven. The lifecycle
-    // transitions the review queue actually performs go through `patch`.
-    //
-    // The hand-rolled `entityService.transitionClaim` / `batchTransitionClaims`
-    // are gone too (#5613): uncalled, and both sent `state` where the engine
-    // takes `to_state`, so the first caller would have met a 422. A transition
-    // goes through the generated client (`transitionClaimApiClaimsClaimIdTransitionPatch`,
-    // as `StatementService.reject` does). `kgCurationService.unmergeClaims` still
-    // exists and is still banned in views by ClaimStoreRoutingTests. If a surface
-    // ever needs one, add the store action back with its caller in the same
-    // commit, so it is never again a route that exists only in theory.
-    //
-    // `unmerge` in particular was here for #1689, the claim-unmerge UI that has
-    // not been built. Whoever builds it adds the action back alongside the view
-    // that calls it — that is four lines, and it is the commit where the
-    // behaviour can actually be tested.
+    // `transition` / `batchTransition` / `unmerge` were removed: write actions with zero callers
+    // advertise a route nobody has taken. The review queue's transitions go through `patch`;
+    // a surface that needs one adds the action back with its caller in the same commit
+    // (the claim-unmerge UI, #1689, is unbuilt).
 
     /// Edit a claim in place (`InlineClaimEditor`, #1135). Returns the updated
     /// claim so callers can update not-yet-migrated surfaces.
@@ -408,18 +363,6 @@ final class ClaimStore: ObservableDomainStore {
             claims.removeAll { $0.id == claimId }
             graphClaims.removeAll { $0.id == claimId }
         }
-    }
-
-    /// Suppress the trivially-true claims in `scope`. A prune can touch rows outside the
-    /// loaded scope, so the current scope is re-fetched and `changeToken` bumps for every
-    /// surface that keeps its own read.
-    func pruneTrivialClaims(
-        scope pruneScope: KGCurationService.PruneTrivialScope
-    ) async throws -> Components.Schemas.PruneTrivialClaimsResponse {
-        let response = try await kgCurationService.pruneTrivialClaims(scope: pruneScope)
-        changeToken &+= 1
-        await reload()
-        return response
     }
 
     // MARK: - ChangeEventConsumer (called by LibraryChangeStream, NOT by views)
