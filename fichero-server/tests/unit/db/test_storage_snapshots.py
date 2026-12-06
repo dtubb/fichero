@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
+import time
 import unicodedata
 from pathlib import Path
 
@@ -567,12 +569,20 @@ async def test_scheduled_snapshots_enforce_retention(
     task = storage_snapshots.start_periodic_snapshot_task()
     assert task is not None
 
+    def mark_changed() -> None:
+        # a snapshot is taken only when the database was written after the last one
+        future = time.time() + 3600
+        os.utime(library_path / "fichero.duckdb", (future, future))
+
     try:
         for _ in range(80):
+            mark_changed()
             if len(storage_snapshots.list_snapshots(library_name="ScheduledRetention")) >= 2:
                 break
             await asyncio.sleep(0.01)
-        await asyncio.sleep(0.08)
+        for _ in range(8):
+            mark_changed()
+            await asyncio.sleep(0.01)
 
         snapshots = storage_snapshots.list_snapshots(library_name="ScheduledRetention")
         assert len(snapshots) == 2
