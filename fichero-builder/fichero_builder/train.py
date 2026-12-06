@@ -1034,7 +1034,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 facts.last = {"selection": f"no suite affected: the smoke set, {len(sel)} suite(s)"}
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
-            scfg = check_tool.routed(cfg, cfg.swift_tests, name, gui=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7)
+            scfg = check_tool.routed(cfg, cfg.swift_tests, name, rows_only=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7); the unit tests need no GUI proof (#6589), only ui-smoke does
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                  else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
             ran_on = scfg.build_remote

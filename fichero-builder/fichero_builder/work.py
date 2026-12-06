@@ -194,14 +194,18 @@ def _patch_ids(repo, since: str, head: str) -> dict:
     return out
 
 
-def foreign_commits(repo, since: str, head: str, others) -> list[tuple[str, str]]:
+def foreign_commits(repo, since: str, head: str, others, landed: str = "") -> list[tuple[str, str]]:
     """[(other lane/step, "<sha> <subject>")] of the commits of since..head whose patch-id is one of another lane's unlanded step's
-    commits (its own range over the same base). [] when none, or when nothing can be read."""
+    commits (its own range over the same base). A commit whose patch-id is also in since..`landed` (origin/<land branch>) has landed:
+    it is no lane's, so it is never matched. [] when none, or when nothing can be read."""
     if not since or not others:
         return []
     try:
         since = since if re.fullmatch(r"[0-9a-f]{40}", since) else r_since(repo, since)  # a branch name: its sha in the engine repo
         mine = _patch_ids(repo, since, head)
+        if landed and not _git(repo, "cat-file", "-e", f"{landed}^{{commit}}").returncode:
+            gone = set(_patch_ids(repo, since, landed))
+            mine = {p: c for p, c in mine.items() if p not in gone}
         hits = []
         for key, other in others:
             if not other or _git(repo, "cat-file", "-e", f"{other}^{{commit}}").returncode:
@@ -983,7 +987,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
         head = do_fetch(a, repo, branch)
         if not step("fetch", bool(head), head or f"could not fetch the worktree branch into {repo}"):
             return no("error", f"could not fetch the worktree's branch into {repo}")
-        if (others := getattr(a, "foreign_heads", ())) and (foreign := foreign_commits(repo, branch, head, others)):
+        if (others := getattr(a, "foreign_heads", ())) and (foreign := foreign_commits(repo, branch, head, others, f"origin/{branch}")):
             # 2026-11-27 05:14: told of a train conflict, kg-readable 2.3's worker MERGED the training lane's branch; the rebase after it
             # flattened ~25 training commits into the step. A step never carries another lane's unlanded commits into a check
             step("foreign", False, f"{len(foreign)} commit(s) of another lane's unlanded step")

@@ -718,7 +718,7 @@ def load_suspect(row: dict, max_load: float) -> bool:
 def probe_runner(remote: str, last: dict | None = None, max_load: float | None = None) -> dict:
     """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory, free disk of the gate dir
     and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh.
-    `gui` (a Swift test run needs it; local.flow.swift-tests-need-an-unlocked-gui, 2026-12-04): proved by a launch (GUI_LAUNCH), never
+    `gui` (a UI test run needs it; local.flow.swift-tests-need-an-unlocked-gui, 2026-12-04): proved by a launch (GUI_LAUNCH), never
     by comparing the console user with the ssh user. True: the host launched and answered; False: it did not, the reason in `gui_why`;
     None: unknown (no launch reading), which routes like False and, after GUI_UNKNOWN_ALERT_S, is one alert. `gui_at` is the proof's
     time; `last` (this runner's previous row) with a proof under GUI_PROOF_S old is carried over without a launch."""
@@ -751,6 +751,8 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     row.update(gui=gui, gui_why=why, gui_at=now)
     if gui is not None:
         GUI_PROOFS[host] = {"gui": gui, "gui_why": why, "gui_at": now}
+    if gui is False:  # #6589: a failed GUI proof is the runner's alert; it holds back the UI tests only, never the Swift unit tests
+        _rung_alert("gui-probe", f"{remote}: {why}: UI tests do not go there")
     if gui is None:
         since = (last or {}).get("gui_unknown_since") if (last or {}).get("gui", False) is None else None
         row["gui_unknown_since"] = since or now
@@ -872,36 +874,39 @@ def route(argv, cfg: Config, kind: str, busy=(), heavy_: bool | None = None, oth
 
 
 
-def routed(cfg: Config, argv, kind: str, gui: bool = False) -> Config:
+def routed(cfg: Config, argv, kind: str, gui: bool = False, rows_only: bool = False) -> Config:
     """local.flow.one-router for a rung on `[check].build_remote` (manager msg-7: every Mac runner has Xcode): the router's pick
     (heavy, the other held slots' runners last) as build_remote; build_remote itself when none fits; unchanged without one.
     ponytail: a routed runner builds in its own derived data under its gate dir, cold on its first build there.
-    `gui` (the train's Swift tests, manager 2026-12-01 13:05): the pick needs its ssh user's console unlocked, and leads the failover
+    `gui` (the UI tests, manager 2026-12-01 13:05; the Swift unit tests pass `rows_only`): the pick needs its ssh user's console unlocked, and leads the failover
     list, from which a runner whose latest row says its GUI session is not usable is dropped.
     local.flow.one-router (2026-12-03, six false reds from 0-test runs on the Pro): a host with no runner row is never kept; "local"
     (this Mac) only when the list names no runner, `[check].local_fallback` is on and this Mac's own row (`localhost:...`) says gui
     True. Nothing left: build_remote "" and no list, so swift_tests is NOT RUN (never red, never this Mac).
     2026-12-04: a runner is kept only on a GUI launch proof (`gui` True; unknown routes like False), and a proof older than
     GUI_PROOF_S is launched again (one `runner` row) before the rung is placed.
-    local.throughput.this-mac-lands: with `[machines]` role entries "local" is never kept (the land Mac takes no Swift tests)."""
+    local.throughput.this-mac-lands: with `[machines]` role entries "local" is never kept (the land Mac takes no Swift tests).
+    `rows_only` (the train's Swift unit tests, #6589: no XCUITest, so no GUI proof): the same filters with a reachable runner row in
+    place of a GUI proof, and no relaunch of the proof."""
     if not cfg.build_remote:
         return cfg
     pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote, gui=gui)
-    if not gui:
+    if not (gui or rows_only):
         return replace(cfg, build_remote=pick) if pick else cfg
     rows = runner_rows()
+    fits = (lambda r: r.get("gui") is True) if gui else (lambda r: bool(r.get("reachable")))  # a GUI proof, or only a runner that answers
     listed = _build_hosts(cfg)
-    for h in {pick, *listed} - {"", "local"}:  # a GUI proof older than GUI_PROOF_S is launched again before the rung is placed
+    for h in ({pick, *listed} - {"", "local"}) if gui else ():  # a GUI proof older than GUI_PROOF_S is launched again before the rung is placed
         if h in rows and time.time() - (rows[h].get("gui_at") or rows[h]["at"]) >= GUI_PROOF_S:
             journal.append("runner", **{**probe_runner(h, last=rows[h], max_load=cfg.runner_max_load), "runner": h, "host": h.partition(":")[0]})
             rows = runner_rows()
-    if pick and rows.get(pick, {}).get("gui") is not True:
+    if pick and not fits(rows.get(pick, {})):
         pick = ""
     here_ok = not cfg.machines and cfg.local_fallback and not any(h != "local" for h in listed) and any(  # the land Mac: never
-        k.startswith("localhost:") and r.get("gui") is True for k, r in rows.items())
+        k.startswith("localhost:") and fits(r) for k, r in rows.items())
 
     def keep(h: str) -> bool:
-        return here_ok if h == "local" else h in rows and rows[h].get("gui") is True  # unknown routes like False
+        return here_ok if h == "local" else h in rows and fits(rows[h])  # unknown routes like False
     hosts = ((pick,) if pick else ()) + tuple(h for h in listed if h != pick and keep(h))
     return replace(cfg, build_remote=hosts[0] if hosts else "", build_remotes=hosts, night_build_remotes=())
 
@@ -3605,7 +3610,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
             return {**not_run(why), "held": why}
         hosts = left
     if not hosts:
-        why = "no build runner fits the Swift tests (no runner row with a usable GUI session, see the route row); never this Mac"
+        why = "no build runner fits the Swift tests (no runner row fit, see the route row); never this Mac"
         _rung_alert("swift-tests", why)
         return {**not_run(why), "held": why}
     if only and cfg.swift_test_target:
