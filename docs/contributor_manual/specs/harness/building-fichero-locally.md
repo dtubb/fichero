@@ -6319,6 +6319,8 @@ A rules edit, a restart:
   `infra`, never red, and its steps wait. A tree at high CPU is never killed. A train whose run has had an idle tree for
   two minutes does not hold the loop's re-exec: its steps are requeued by the restart path. Tests:
   `fichero-builder/tests/test_stuck_runner.py`, cases `test_an_unreachable_runner_mid_run_goes_to_the_next_runner_in_the_same_call`,
+  `test_a_stuck_run_is_retried_once_on_another_runner_and_a_second_one_ends_the_train_infra`,
+  `test_a_swift_rung_marked_infra_final_ends_the_train_infra_with_no_second_retry`,
   `test_an_idle_process_tree_is_killed`, `test_a_busy_build_is_never_killed`,
   `test_a_train_that_only_waits_for_its_runner_does_not_block_the_reexec`.
 - `local.reliable.every-rules-key-says-restart-or-per-tick` [GAP] (#6589; test review E2 and K3; two tests have opposite

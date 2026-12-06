@@ -3660,7 +3660,7 @@ def swift_canaries(root, cfg: Config, force: bool = False) -> dict:
         return dict(zip(due, pool.map(lambda h: swift_canary(root, cfg, h), due)))
 
 
-def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None) -> dict:
+def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None, stuck_retried: bool = False) -> dict:
     """The Swift unit tests (not a per-step rung; the merge train runs it once per train): `[check].swift_tests` with build-for-testing,
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
     is RED with the compiler errors; failing tests are RED naming them. No runner, or one that cannot run it, is a not-run row (never green)."""
@@ -3695,6 +3695,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         if not only:  # never the whole plan for a selection no name of which reads as a suite
             return not_run("no -only-testing selector could be read from the names", ", ".join(asked)[:300])
     t0 = time.time()
+    given = list(only)  # a run that goes to another runner asks again with the names it was given, not the selectors made from them
     base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")  # the runner's kept dir is put in by _remote_build
     def on(h: str, cmd: tuple, limit):
         return _swift_here(root, cfg, cmd, limit) if h == "local" else _remote_build(root, replace(cfg, build_remote=h), cmd, "test", reuse=False, timeout_s=limit)
@@ -3712,8 +3713,16 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         why = f"no build runner reachable ({', '.join(hosts)}): the Swift tests wait; the train is held, not red"
         _rung_alert("swift-tests", why)
         return {**not_run("every build runner is unreachable", ", ".join(hosts)), "runner_down": True, "held": why}
+    def elsewhere(row: dict, stuck: bool = False) -> dict:
+        """The run goes to the next build runner in this call. A stuck run gets one such retry; a second stuck run is returned as it is."""
+        rest = tuple(h for h in hosts if h != host)
+        if not rest or (stuck and stuck_retried):
+            return row
+        return swift_tests(root, replace(cfg, build_remote=rest[0], build_remotes=rest, night_build_remotes=()), given,
+                           None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0)), stuck_retried or stuck)
+
     if b.get("stuck"):
-        return {**not_run(f"the Swift build stopped: {b['stuck']}", fault=True), "stuck": b["stuck"]}
+        return elsewhere({**not_run(f"the Swift build stopped: {b['stuck']}", fault=True), "stuck": b["stuck"]}, True)
     if b.get("remote_env_red"):
         return not_run("the runner could not build (not a compile error)", b["results"][0].get("stderr_tail") or "", fault=True)
     if not b["ok"] and (why := runner_fault(b["results"][0])):
@@ -3730,14 +3739,9 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         cmd = (*base, *(f"-only-testing:{x}" for x in only), "test-without-building")
     t = on(host, cmd, left)
     if t is None:  # the runner stopped answering mid-run (marked down by _remote_build): the next runner takes it in this tick
-        gone = not_run("the build runner became unreachable", fault=True)
-        rest = tuple(h for h in hosts if h != host)
-        if rest:
-            return swift_tests(root, replace(cfg, build_remote=rest[0], build_remotes=rest, night_build_remotes=()), only,
-                               None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0)))
-        return gone
+        return elsewhere(not_run("the build runner became unreachable", fault=True))
     if t.get("stuck"):
-        return {**not_run(f"the Swift tests stopped: {t['stuck']}", fault=True), "stuck": t["stuck"]}
+        return elsewhere({**not_run(f"the Swift tests stopped: {t['stuck']}", fault=True), "stuck": t["stuck"]}, True)
     said = "\n".join((x.get("stderr_tail") or "") + (x.get("stdout_tail") or "") for x in t.get("results") or [])
     if NOT_IN_PLAN.search(said):  # no runner can run what the builder asked for: one alert, never a retry on another runner
         what = next((ln for ln in said.splitlines() if NOT_IN_PLAN.search(ln)), "")[-300:]

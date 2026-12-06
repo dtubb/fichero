@@ -3,6 +3,7 @@ runner in the same tick; a run whose process tree sits idle is killed; a train t
 from __future__ import annotations
 
 import subprocess
+from dataclasses import replace
 import threading
 import time
 
@@ -49,11 +50,7 @@ def test_a_stuck_run_is_a_runner_fault_row_naming_the_reason(state, monkeypatch)
     assert row["runner_fault"] and why in row["reason"]
 
 
-def _ps(lines):
-    return lambda host, script, timeout_s, stdin=None, probe=False: subprocess.CompletedProcess([], 0, "\n".join(lines).encode(), b"")
-
-
-def _watch(monkeypatch, ps_lines, polls: int, kill_after: float):
+def _watch(monkeypatch, ps_lines, kill_after: float):
     monkeypatch.setattr(check_tool, "IDLE_POLL_S", 0.01)
     monkeypatch.setattr(check_tool, "IDLE_KILL_S", kill_after)
     sent = []
@@ -73,19 +70,56 @@ def _watch(monkeypatch, ps_lines, polls: int, kill_after: float):
     return hit, sent
 
 
+def test_a_stuck_run_is_retried_once_on_another_runner_and_a_second_one_ends_the_train_infra(state, monkeypatch):
+    why = "its process tree stayed under 5% CPU for 10 min"
+    runs = []
+
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
+        runs.append((cfg.build_remote, cmd[-1]))
+        return BUILT if cmd[-1] == "build-for-testing" else {"ok": False, "skipped": False, "stuck": why, "remote": cfg.build_remote, "results": [{}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    monkeypatch.setattr(check_tool, "by_idleness", lambda hosts, cfg: tuple(hosts))
+    three = replace(CFG, build_remotes=("imac:~/g", "m4:~/g", "pro:~/g"))
+    out = check_tool.swift_tests(state, three, ["Suite"])
+    assert out["stuck"] == why and [r[0] for r in runs if r[1] == "test-without-building"] == ["imac:~/g", "m4:~/g"], "one retry, never a third runner"
+    assert out["not_run"] and not out["ok"]
+
+
+def test_a_stuck_run_then_a_green_one_is_green(state, monkeypatch):
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
+        if cmd[-1] == "build-for-testing":
+            return BUILT
+        return GREEN if cfg.build_remote.startswith("m4") else {"ok": False, "skipped": False, "stuck": "idle", "remote": cfg.build_remote, "results": [{}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    monkeypatch.setattr(check_tool, "by_idleness", lambda hosts, cfg: tuple(hosts))
+    assert check_tool.swift_tests(state, CFG)["ok"]
+
+
+def test_a_swift_rung_marked_infra_final_ends_the_train_infra_with_no_second_retry():
+    from fichero_builder import train
+    calls = []
+
+    def rung(name, cand, only=(), retry=False):
+        calls.append(retry)
+        rung.last = {"infra": "stuck twice", "infra_final": True, "runner": "m4:~/g"}
+        return False, "stuck twice"
+    res = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: ["swift-tests"], tid="t", infra=True)
+    assert res.result == "infra" and res.runner == "m4:~/g" and calls == [False] and not res.back
+
+
 def test_an_idle_process_tree_is_killed(state, monkeypatch):
     hit, sent = _watch(monkeypatch, ["  101   0.3 /usr/bin/xcodebuild test", "  102   1.0 /x/swift-frontend -c", "  103   0.0 /g/derived/Build/Products/App.app/Host",
-                                     "  104   0.0 python -c xcodebuild /g/derived"], 5, 0.05)
+                                     "  104   0.0 python -c xcodebuild /g/derived"], 0.05)
     assert "under 5% CPU" in hit["why"] and sent == ["kill -9 101 102 103"], "the wrapper python is not part of the tree"
 
 
 def test_a_busy_build_is_never_killed(state, monkeypatch):
-    hit, sent = _watch(monkeypatch, ["  101  310.0 /usr/bin/xcodebuild test", "  102  250.5 /x/swift-frontend -c", "  103   0.0 /x/clang"], 5, 0.02)
+    hit, sent = _watch(monkeypatch, ["  101  310.0 /usr/bin/xcodebuild test", "  102  250.5 /x/swift-frontend -c", "  103   0.0 /x/clang"], 0.02)
     assert hit == {} and sent == []
 
 
 def test_a_lock_wait_with_no_process_is_waiting_but_never_killed(state, monkeypatch):
-    hit, sent = _watch(monkeypatch, [], 5, 0.02)
+    hit, sent = _watch(monkeypatch, [], 0.02)
     assert hit == {} and sent == []
 
 
