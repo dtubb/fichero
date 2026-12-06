@@ -168,7 +168,7 @@ Earlier documents, now folded in or kept as the manual:
   `test_multiuser_off_request_state_keeps_system_actor`,
   `test_an_invoke_whose_request_has_no_user_is_refused_and_writes_no_row`,
   `test_a_job_context_records_system`. A loopback bootstrap request resolves to the owner with
-  multiuser on or off (manager ruling 2026-12-06, owner may revisit): its edits record
+  multiuser on or off, as the manager ruled on 2026-12-06 and the owner may revisit: its edits record
   `owner`, pinned by `test_a_loopback_bootstrap_invoke_records_the_owner_as_actor`. A multiuser
   session records its username and a viewer is refused:
   `test_audited_create_mutations_enforce_multiuser_write_authz`.
