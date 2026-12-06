@@ -77,7 +77,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | ai-settings | in order 42 | ai/ai-settings.md | no | 19 | 8 | 46 | - | no | no | no lane |
 | App - Release & Distribution | parked | - | no spec | - | - | 3 | - | no | no | no lane |
 | applescript | MISSING | - | no spec | - | - | 2 | - | no | no | no lane |
-| audited-action-layer | in order 3 | harness/audited-action-layer.md | converted | 9 | 2 | 19 | 0 (1 reopened, 1 moved) | no | no | lane-burn-audited-action-layer |
+| audited-action-layer | in order 3 | harness/audited-action-layer.md | converted | 3 | 5 | 14 | 0 (1 reopened, 1 moved) | no | no | lane-burn-audited-action-layer |
 | automation | MISSING | ui/automation.md | no | 3 | 2 | 3 | - | no | no | no lane |
 | Bugs - Crashes | parked | - | no spec | - | - | 2 | - | no | no | no lane |
 | Bugs - Log Errors | track | - | no spec | - | - | 11 | - | no | no | no lane |
@@ -186,7 +186,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 
 1. `observable-data-layer` — tier 1 · GAP 2 · BROKEN 4 · Spec: harness/observable-data-layer.md — live updates that reach every window; every pane the source model fills reads through this (#6309, #4913, #4825, #3677)
 2. `transport-http-uds` — tier 1 · GAP 9 · BROKEN 0 · Spec: transport/transport-http-uds.md — how the app reaches the engine; every request rides on it (#4560, #4561, #4790). Its iPhone and iPad issues (#3278, #3279, #3281, #3282) are tier 7 work in this milestone
-3. `audited-action-layer` — tier 1 · GAP 9 · BROKEN 2 · Spec: harness/audited-action-layer.md — every write through one audited action; undo and the record stand on it (#4831, #2508, #5792, #3129; questions 37 and 38). The chat, App Intents and AppleScript doors (#1847, #3304, #5262) are tier 7 work in this milestone
+3. `audited-action-layer` — tier 1 · GAP 3 · BROKEN 5 · Spec: harness/audited-action-layer.md — every write through one audited action; undo and the record stand on it (#3129, #7228, #7229, #4831, #4084, #7230; questions 37 and 38); the second logs and undo routes go first. The chat, App Intents and AppleScript doors (#1847, #3304, #5262) are tier 7 work in this milestone
 4. `engine-startup-lifecycle` — tier 1 · GAP 16 · BROKEN 0 · Spec: harness/engine-startup-lifecycle.md — the app owns the engine and launches in seconds; nothing in any tier runs if launch does not (#3947, #5228, #4538, #3989, #3362, #5628, #5272; question 35)
 5. `importer` — tier 1 · GAP 21 · BROKEN 1 · Spec: importer/importer.md — getting pages in, which the source model holds (#4182, #1328, #2386, #5220, #6733, #6828); #4609 is an early step (question 33). Its capture, clip and 100,000-image issues (#2353, #2364, #2380, #5544, #4203) are tier 7 work in this milestone; #5544 is split (question 50)
 6. `undo-trash-rollback` — tier 1 · GAP 114 · BROKEN 0 · Spec: safety/undo-trash-rollback.md · Also: safety/undo.md, safety/trash.md, safety/safety-net.md, safety/the-record.md, safety/run-take-back.md, safety/versions-and-restore.md, ui/undo-everywhere.md — taking things back, so a wrong edit to the source model is never final; the spec slices (#5242 to #5247, #5657, #5658) come first, then the build (#5659, #5129, #5109); the safety specs fold into one current spec (question 31)
