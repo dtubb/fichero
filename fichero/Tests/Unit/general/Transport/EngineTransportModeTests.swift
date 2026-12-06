@@ -133,11 +133,29 @@ struct EngineTransportModeTests {
         for sandboxed in [false, true] {
             let path = EngineConfig.udsSocketPath(
                 sandboxed: sandboxed, temporaryDirectory: home + "/Library/Containers/app.fichero.fichero/Data/tmp/",
-                home: home, bundleId: "app.fichero.fichero"
+                home: home, bundleId: "app.fichero.fichero", uid: 501
             )
-            #expect(path.utf8.count <= 104)
-            #expect(path.hasPrefix("/tmp/fichero-") && path.hasSuffix(".sock"))
+            #expect(path == "/tmp/fichero-501/fichero.sock")
+            #expect(path.utf8.count <= EngineConfig.udsSocketPathLimit)
         }
+    }
+
+    @Test("the fallback depends on the uid only, so a sandboxed app and the CLI (which see different homes) agree")
+    func fallbackIgnoresHome() {
+        let tmp = "/Volumes/Fichero Dev Disk/home/fichero-tester/Library/Containers/app.fichero.fichero/Data/tmp/"
+        let app = EngineConfig.udsSocketPath(sandboxed: true, temporaryDirectory: tmp, home: "/container/Data", bundleId: nil, uid: 501)
+        let cli = EngineConfig.udsSocketPath(sandboxed: true, temporaryDirectory: tmp, home: "/Volumes/other", bundleId: nil, uid: 501)
+        #expect(app == cli)
+    }
+
+    @Test("prepareUDSDirectory makes the fallback directory 0700 and ignores any other path")
+    func prepareFallbackDirectory() throws {
+        let uid = getuid()
+        try EngineConfig.prepareUDSDirectory(socketPath: "/tmp/fichero-\(uid)/fichero.sock", uid: uid)
+        var info = stat()
+        #expect(lstat("/tmp/fichero-\(uid)", &info) == 0)
+        #expect(info.st_uid == uid && info.st_mode & 0o077 == 0)
+        try EngineConfig.prepareUDSDirectory(socketPath: "/var/empty/not-ours/fichero.sock", uid: uid)
     }
 
     @Test("socket path stays well under the ~104-byte sun_path limit")

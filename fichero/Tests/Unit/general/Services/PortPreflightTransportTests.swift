@@ -57,7 +57,7 @@ struct PortPreflightTransportTests {
         let path = EngineConfig.udsSocketPath(
             sandboxed: false, temporaryDirectory: "/var/folders/xx/T/", home: home, bundleId: "app.fichero.fichero"
         )
-        #expect(path.utf8.count <= 104)
+        #expect(path.utf8.count <= EngineConfig.udsSocketPathLimit)
         #expect(!EmbeddedBackendService.portPreflightApplies(transportMode: .uds(path: path)))
     }
 

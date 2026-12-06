@@ -82,9 +82,14 @@ fi
 # #4222). Still under the AF_UNIX sun_path (~104B) limit for normal home
 # paths; override with FICHERO_UDS_PATH or --uds=/path if yours is longer.
 FICHERO_UDS_PATH="${FICHERO_UDS_PATH:-$HOME/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock}"
-# Same rule as EngineConfig.udsSocketPath: over 104 bytes falls back to /tmp/fichero-<8 hex sha256(HOME)>.sock.
-if [ "${#FICHERO_UDS_PATH}" -gt 104 ] && [ "$FICHERO_UDS_PATH" = "$HOME/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock" ]; then
-  FICHERO_UDS_PATH="/tmp/fichero-$(printf %s "$HOME" | shasum -a 256 | cut -c1-8).sock"
+# Same rule as EngineConfig.udsSocketPath: over 104 BYTES falls back to fichero.sock in our own 0700 /tmp/fichero-<uid>.
+if [ "$(printf %s "$FICHERO_UDS_PATH" | wc -c | tr -d ' ')" -gt 104 ] && [ "$FICHERO_UDS_PATH" = "$HOME/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock" ]; then
+  FALLBACK_DIR="/tmp/fichero-$(id -u)"
+  FICHERO_UDS_PATH="$FALLBACK_DIR/fichero.sock"
+  mkdir -p -m 700 "$FALLBACK_DIR"
+  if [ -L "$FALLBACK_DIR" ] || [ "$(stat -f '%u %Lp' "$FALLBACK_DIR")" != "$(id -u) 700" ]; then
+    echo "error: $FALLBACK_DIR must be a 0700 directory owned by you" >&2; exit 1
+  fi
 fi
 if [ "${UDS_MODE:-false}" = true ]; then mkdir -p "$(dirname "$FICHERO_UDS_PATH")"; fi
 
