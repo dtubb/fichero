@@ -92,6 +92,18 @@ def test_a_head_only_failure_under_the_same_footer_is_sent_back_naming_it_with_n
     assert [REAL] in calls, "the id was run on base"
 
 
+def test_a_base_run_that_timed_out_is_not_run_never_a_head_only_red(env, monkeypatch):
+    """local.reliable.base-not-run-is-not-run (#7307): a base run that timed out or lost its runner names no failing id; that is NOT
+    RUN for the whole judgment, never "passes on base", so the head's failure is not reported as the step's own."""
+    rows, _heads, heads_in, _calls, _kept, tmp_path = env
+    heads_in += [head_row(ids=[REAL], out="1 failed, 1 passed")]
+    monkeypatch.setattr(check_tool, "pytest_rung", lambda root, files, cfg=None, timeout_s=0: {"ok": False, "timed_out": True, "stdout_tail": ""})
+    r = run(tmp_path)
+    assert r["ok"] and r["not_run"] and "NOT RUN" in r["stdout_tail"] and "base" in r["stdout_tail"]
+    assert "failing on head" not in r.get("stderr_tail", "")
+    assert any(x["event"] == "check" and x.get("state") == "not-run" for x in rows)
+
+
 def test_a_head_failure_that_also_fails_on_base_is_a_base_red_row_in_base_reds_json_and_the_step_goes_on(env):
     rows, heads, heads_in, _calls, kept, tmp_path = env
     kept["base_failing"] = {OLD}

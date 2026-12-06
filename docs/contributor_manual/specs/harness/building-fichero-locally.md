@@ -6216,7 +6216,10 @@ A base red is proven on the base:
   night was not checked; the code path is confirmed. Serves rule 6. Test (to write):
   `fichero-builder/tests/test_train.py`, cases `test_a_build_red_that_is_red_on_the_base_too_sends_no_step_back` and
   `test_a_whole_tests_red_naming_no_case_that_fails_to_collect_on_the_base_holds_the_train`: a candidate and a base that
-  both fail, one step on the train; today the step is sent back.
+  both fail, one step on the train; today the step is sent back. Built 2026-12-06 (#7307): `_judge` runs the red rung once on the
+  base (`merge([])`, a `base` row) before any blame; red there too gives `BaseRed`, a base that did not run gives
+  `BaseNotRun`: unresolved, no step back, the size as it was. Green lets the bisect go on. Not yet: the base run is once
+  per rung per train, not kept per base and runner across trains. Tests: the two cases named above.
 - `local.reliable.base-not-run-holds-the-train` [BROKEN] (#6589; test review D1; train-20261204-213158 sent a step back
   with the base NOT RUN, and 9 more send-backs named cases already listed as base reds) — in the train, a base run that
   was NOT RUN, could not run or was cut early judges nothing: the rung is held (no verdict), no step is sent back, the
@@ -6224,14 +6227,19 @@ A base red is proven on the base:
   candidate's red standing, and three tests pin that as correct; they are turned round. Serves rules 1 and 6. Test (to
   write):
   `fichero-builder/tests/test_train.py`, case `test_a_base_run_that_did_not_run_holds_the_rung_and_sends_no_step_back`:
-  the base run returns not ok with no failing case; today the red stands and the newest step is sent back.
+  the base run returns not ok with no failing case; today the red stands and the newest step is sent back. Built 2026-12-06
+  (#7307): `against_base` returns held (ok None) for a base that did not run, keeps nothing, and writes one `base-not-run`
+  train row; `swift_judge`, the UI smoke set and whole-tests mark the row `base_not_run`, and the train ends
+  `BaseNotRun` (unresolved). The three tests that pinned the old red were turned round. Test: the case named above.
 - `local.reliable.base-not-run-is-not-run` [BROKEN] (#6589; review rank 12; from the code, no row this week shows it) —
   in the step's ladder, a base run that timed out or lost its runner gives no failing ids, and that is NOT RUN for the
   whole judgment, never "passes on base": the row says the base did not run and why, and the step is judged again when
   it can. Today `_judge_head_red` (`check_tool.py:2667-2675`) reads the empty set as a green base and reports every head
   failure as the step's own. Serves rules 1 and 6. Test (to write):
   `fichero-builder/tests/test_red_on_base.py`, case `test_a_base_run_that_timed_out_is_not_run_never_a_head_only_red`:
-  the base pytest returns not ok with no failing id; today the result is a red naming the head's cases.
+  the base pytest returns not ok with no failing id; today the result is a red naming the head's cases. Built 2026-12-06 (#7307):
+  `_judge_head_red` returns NOT RUN (with a `not-run` check row) when the base run is not ok and names no failing id.
+  Test: `fichero-builder/tests/test_red_on_base_cases.py`, same case name (its fixture lives there).
 - `local.reliable.base-red-is-filed-at-once` [BROKEN] (#6589; test review D4) — the first train that finds a new base
   red files the base-red step at once, and no train carrying a selection that reaches the same cases starts until that
   step lands or the cases are listed as known. Today the alert waits two hours and a test pins the wait. Serves rule 6.

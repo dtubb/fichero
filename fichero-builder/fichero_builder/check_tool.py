@@ -2701,6 +2701,10 @@ def _judge_head_red(here: dict, base, head_tree, files: list[str], whole: tuple,
             finally:
                 BASE_RUN[0] = False
             now = set(_failing_ids(b))
+            if not b.get("ok") and not now:  # local.reliable.base-not-run-is-not-run: a timed-out or lost base run never passes on base
+                why = f"the base run of {len(ids)} failing id(s) {'timed out' if b.get('timed_out') else 'did not run'} and named no failing id"
+                journal.append("check", state="not-run", rung="red-on-base", reason="base not run", detail=why)
+                return {**here, "ok": True, "not_run": True, "skipped": False, "stdout_tail": f"NOT RUN: {why}", "stderr_tail": ""}
             on_base |= {i for i in ids if i in now}
             if any(i not in now for i in ids):
                 only = [i for i in seen if i not in on_base]
