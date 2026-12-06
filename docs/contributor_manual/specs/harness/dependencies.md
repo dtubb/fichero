@@ -26,7 +26,7 @@ puts the counts where the manager already looks.
 
 | What | Today | Where |
 |---|---|---|
-| Dependabot | three entries, weekly on Monday against `integration`: `uv` for `/fichero-server`, `swift` for `/fichero/fichero-api-client` only, `github-actions` for `/` | `.github/dependabot.yml`; owned by `ci.dependabot` (`harness/github-ci.md`) |
+| Dependabot | six entries, weekly on Monday against `integration`: `uv` for `/fichero-server`, `pip` for `/fichero-builder` and for `/` (`requirements-docs.txt`), `swift` for `/fichero/fichero-api-client` only, `docker` for `/fichero-server/docker`, `github-actions` for `/` | `.github/dependabot.yml`; owned by `ci.dependabot` (`harness/github-ci.md`) |
 | What the builder does with its pull requests | merges a green grouped or Actions bump, queues a step for a major or a red one, on the configured day | `local.deps.weekly` (`harness/building-fichero-locally.md`), tests `fichero-builder/tests/test_deps.py` |
 | The vulnerability scanner | osv-scanner over the Python lock and both `Package.resolved` files, in the `security` rung and the security workflow, behind the `osv` switch | `dev-workflows.quality.security-scan-rung` (`harness/building-fichero-locally.md`), `ci.security-workflow` (`harness/github-ci.md`) |
 | The engine's outdated packages | 165 (the brief's count on integration at b2bb8f2b62) | `fichero-server/uv.lock` |
@@ -64,7 +64,7 @@ Every open line names its test; `test_deps_weekly.py` exists. Each part is behin
   too, is compared with each package's latest release and its advisories, and one issue carries the exact list
   (package, from, to, why). A worker never commits a `Package.resolved` or the project file: the person with Xcode
   applies the list (`ci.dependabot`, `harness/github-ci.md`: nobody edits a `Package.resolved` by hand). The workflow
-  that runs the comparison is lane deps step deps-coverage-1's. Test: `test_deps_weekly.py` (the report issue is read and shown; the workflow that files it, deps-coverage-1, is not built).
+  that runs the comparison is `.github/workflows/swift-packages-behind.yml` (`ci.swift-packages-behind`, `harness/github-ci.md`). Test: `test_deps_weekly.py` (the report issue is read and shown; the workflow that files it, deps-coverage-1, is not built).
 - `deps.weekly.support-package-and-openssl` [PARTIAL] (#6600) — the Briefcase support package's version and the OpenSSL
   version inside it are read weekly. A newer build, or one whose OpenSSL is 3.5 or newer, files an issue. The floor
   itself is `crypto.tls.engine-openssl-floor` (`transport/cryptography-policy.md`); this line only watches for a
