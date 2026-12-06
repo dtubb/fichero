@@ -1469,3 +1469,16 @@ def test_a_base_run_that_did_not_run_holds_the_rung_and_sends_no_step_back(tmp_p
                         rungs_for=lambda hs: ["build", "swift-tests"], tid="t")
     assert not r.back and r.again == ["l/a", "l/b"] and r.result == "unresolved" and r.base_red
     assert any("the base did not run" in b for b in r.bisect)
+
+
+def test_overlap_min_green_defaults_to_four_and_zero_means_any_free_runner():
+    from fichero_builder import train
+    assert train.load({}).overlap_min_green == 4
+    assert train.load({"train": {"overlap": 2, "overlap_min_green": 0}}).overlap_min_green == 0
+
+
+def test_overlap_min_green_out_of_range_refuses():
+    import pytest
+    from fichero_builder import train
+    with pytest.raises(ValueError, match="overlap_min_green"):
+        train.load({"train": {"overlap_min_green": 6}})

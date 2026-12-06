@@ -24,7 +24,8 @@ from typing import Callable
 
 RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
-        "swift_down_holds_app_only", "swift_probe_min", "size_floor", "by_area", "infra_is_not_red", "python_at_once"}
+        "swift_down_holds_app_only", "swift_probe_min", "size_floor", "by_area", "infra_is_not_red", "python_at_once",
+        "overlap_min_green"}
 SWIFT_CHAIN = ("build", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
 LONGEST_FIRST = ("whole-tests", "unit", "guards", "security", "perf")  # local.train.python-rungs-at-once: with fewer slots than rungs the longest rungs start first
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
@@ -37,6 +38,7 @@ class Cfg:
     max_wait_min: float = 45.0
     max_run_min: float = 30.0  # owner 2026-11-26: a train never holds its steps longer; past it, it stops and they wait again
     overlap: int = 1  # local.train.second-train-on-the-first: 2 = a second train may run on the first one's candidate; 1 = one at a time
+    overlap_min_green: int = 4  # the second train needs this many of the area's last 5 trains green; 0 = whenever a build runner is free (owner 2026-12-06: use every machine)
     max_steps: int = 6  # local.train.size-follows-the-last-result: the most steps one train takes; its size halves after a red, doubles after a green
     whole_tests: bool = False  # local.check.red-on-base-changed-tests-only: the steps owe their whole-tests dirs to the train, which runs them once
     security_perf: bool = False  # local.train.security-and-perf-once: a step runs the added-line lints only; the train the scanners and perf
@@ -62,13 +64,15 @@ def load(rules: dict) -> Cfg:
               side_by_side=bool(t.get("side_by_side", False)), swift_down_holds_app_only=bool(t.get("swift_down_holds_app_only", True)),
               size_floor=int(t.get("size_floor", 0)), swift_probe_min=float(t.get("swift_probe_min", 20)),
               by_area=bool(t.get("by_area", False)), infra_is_not_red=bool(t.get("infra_is_not_red", False)),
-              python_at_once=bool(t.get("python_at_once", False)))
+              python_at_once=bool(t.get("python_at_once", False)), overlap_min_green=int(t.get("overlap_min_green", 4)))
     if t.get("security_perf", False) not in (True, False, "train", "tip"):
         raise ValueError('harness.toml [train]: security_perf is true, false, "train" or "tip"')
     if cfg.scans_at_tip and not rules.get("tip", {}).get("every_min", 0) > 0:
         raise ValueError('harness.toml [train]: security_perf = "tip" needs [tip].every_min above 0 (the watch is off)')
     if cfg.overlap not in (1, 2):
         raise ValueError("harness.toml [train]: overlap is 1 or 2 (never more than two trains)")
+    if not 0 <= cfg.overlap_min_green <= 5:
+        raise ValueError("harness.toml [train]: overlap_min_green is 0 to 5 (of the last 5 trains)")
     if cfg.size_floor < 0:
         raise ValueError("harness.toml [train]: size_floor is 0 (off) or more")
     if cfg.min_steps < 1 or cfg.max_steps < 1 or cfg.max_wait_min <= 0 or cfg.max_run_min <= 0:
