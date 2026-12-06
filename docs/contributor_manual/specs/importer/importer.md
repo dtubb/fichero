@@ -120,7 +120,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
   path and by upload (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`). *Not built:* a
   layout file that names its image inside is not matched against the twins; and the behaviour must survive the
   move to one set importer, which is why it rides that step.
-- `importer.format-coverage-gaps` — **[PARTIAL]** (#4206) every format the importer accepts either yields a page
+- `importer.format-coverage-gaps` — **[PARTIAL]** (#7263) every format the importer accepts either yields a page
   with its text or says in words why not. *Built:* the fixture set of accepted formats
   (`fichero-server/tests/unit/importers/test_ingest_format_fixtures.py`). *Not built:* legacy `.doc`, HEIC
   stills, and an audio or video file with no transcript beside it, which today lands with no text and no
@@ -224,13 +224,13 @@ the other deleted; Stage 1 does that before anything else is built on the import
   when its thumbnail lands, so the count moves through the whole wait. *Built:* for a page with no text
   (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). *Not built:* a page with text counts only
   when its embed job ends, so the row sits still through the thumbnails and then jumps.
-- `importer.scale.five-thousand-pages-budget` — **[PARTIAL]** (#4203) a folder of 5,000 page images linked from a
+- `importer.scale.five-thousand-pages-budget` — **[PARTIAL]** (#7264) a folder of 5,000 page images linked from a
   solid-state disk is all rows within 5 minutes, shows its first thumbnail within a minute, has every thumbnail
   within 20 minutes, keeps the engine under 1.5 GB and adds under 1 GB to the project. *Built:* the soak script
   that drives a folder import and two kills against these figures
   (`fichero-server/tests/unit/scripts/test_import_soak.py`, against a fake engine). *Not built:* a run against a
   real engine each night, and the same figures at 100,000 files.
-- `importer.scale.a-linked-file-is-read-once` — **[PARTIAL]** (#4203) a link import reads each file's bytes once.
+- `importer.scale.a-linked-file-is-read-once` — **[PARTIAL]** (#7264) a link import reads each file's bytes once.
   *Built:* one read, counted (`fichero-server/tests/unit/importers/test_a_linked_file_is_read_once.py`). *Not
   built:* how many times the disk is asked about each file is neither reduced nor measured; the soak run counts
   it.
@@ -355,48 +355,48 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 
 #### Step 1.1 — one body imports a file (#7240)
 - Behaviours: `importer.one-path.one-file-import-body`
-- Tests: new: the upload route and the research save each make their page through `import.file` (one audit row, the import-root check applied); new: a guard that `import_uploaded_file_impl` is gone
+- Tests: new: the upload route and the research save each make their page through `import.file` (one audit row, the import-root check applied); new: a guard that `import_uploaded_file_impl` is gone; the new tests are cases in `fichero-server/tests/unit/importers/test_upload_provenance.py` and `fichero-server/tests/unit/models/test_research_fetch_save_failure_loud.py`
 - Size: M
 
 #### Step 1.2 — one set importer (#7241)
 - Behaviours: `importer.one-path.one-set-importer`, `importer.same-name.files-from-different-folders-both-import`
-- Tests: `fichero-server/tests/unit/importers/test_same_named_uploads_import.py` and `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py` stay green through `import_file_set`; new: a guard that `import_dropped_set` is gone; new: a layout file that names its image pairs with the right twin
+- Tests: `fichero-server/tests/unit/importers/test_same_named_uploads_import.py` and `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py` stay green through `import_file_set`; new: a guard that `import_dropped_set` is gone; new: a layout file that names its image pairs with the right twin; the new tests are cases in `fichero-server/tests/unit/importers/test_same_named_uploads_import.py`
 - Depends on: 1.1
 - Size: M
 
 #### Step 1.3 — the Mac client sends paths in every mode; one upload route (#5220)
 - Behaviours: `importer.one-path.local-client-sends-paths`, `importer.copy-mode-drop-pairs-layout-with-image`
-- Tests: `fichero/Tests/Unit/general/Services/ImportServiceTests.swift` and `fichero/Tests/Unit/general/Services/DropGrantsBeforeIngestTests.swift` extended: a copy-mode drop of an image and its ALTO file sends one by-path set request; new: the one-file upload route is gone from the contract
+- Tests: `fichero/Tests/Unit/general/Services/ImportServiceTests.swift` and `fichero/Tests/Unit/general/Services/DropGrantsBeforeIngestTests.swift` extended: a copy-mode drop of an image and its ALTO file sends one by-path set request; new: the one-file upload route is gone from the contract; the new tests are cases in `fichero/Tests/Unit/general/Services/ImportServiceTests.swift`
 - Depends on: 1.2
 - Size: M
 
 #### Step 1.4 — one import service and one IngestMode in the Mac client (#3288)
 - Behaviours: `importer.dead-fe-surface-cleanup`
-- Tests: new: a guard that finds one `IngestMode` type and no `ingestFolder` on `DocumentService`; new: the AppleScript import command goes through `ImportService`
+- Tests: new: a guard that finds one `IngestMode` type and no `ingestFolder` on `DocumentService`; new: the AppleScript import command goes through `ImportService`; the new tests are cases in `fichero/Tests/Unit/general/Services/ImportServiceTests.swift` and `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift`
 - Depends on: 1.3
 - Size: S
 
 #### Step 1.5 — one language detector (#7242)
 - Behaviours: `importer.language-detection-says-not-reliable`
-- Tests: `fichero-server/tests/unit/llm/test_language_detection_not_reliable_5572.py` extended to the two former callers; new: a guard that one `detect_language` is defined under `fichero-server/src`
+- Tests: `fichero-server/tests/unit/llm/test_language_detection_not_reliable_5572.py` extended to the two former callers; new: a guard that one `detect_language` is defined under `fichero-server/src`; the new tests are cases in `fichero-server/tests/unit/llm/test_language_detection_not_reliable_5572.py`
 - Size: S
 
 ### Stage 2 — PDFs without PyMuPDF
 
 #### Step 2.1 — PDF pages render through pypdfium2 (#7243)
 - Behaviours: `importer.pdf.pages-render-through-pdfium`
-- Tests: new: a PDF page renders to the same size and orientation through pypdfium2, a rotated page and an encrypted one included
+- Tests: new: a PDF page renders to the same size and orientation through pypdfium2, a rotated page and an encrypted one included; the new tests are cases in `fichero-server/tests/unit/workflows/test_pdf_batch_render.py`
 - Size: M
 
 #### Step 2.2 — PDF text and metadata through pypdf; PyMuPDF removed (#4609)
 - Behaviours: `importer.no-agpl-pdf-dependency`
-- Tests: new: no module under `fichero-server/src` imports `fitz` or `pymupdf`, and neither is in the lock; new: a PDF's text and page count match the fixtures' recorded values
+- Tests: new: no module under `fichero-server/src` imports `fitz` or `pymupdf`, and neither is in the lock; new: a PDF's text and page count match the fixtures' recorded values; the new tests are cases in `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py` and `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`
 - Depends on: 2.1
 - Size: M
 
 #### Step 2.3 — Kreuzberg uses the bundled pdfium (#5650)
 - Behaviours: `importer.kreuzberg-pdf-uses-bundled-pdfium`
-- Tests: new: Kreuzberg's PDF call resolves its library inside the bundle path it is given and fails in words when it is absent
+- Tests: new: Kreuzberg's PDF call resolves its library inside the bundle path it is given and fails in words when it is absent; the new tests are cases in `fichero-server/tests/unit/importers/test_kreuzberg_cache.py` and `fichero-server/tests/unit/scripts/test_clean_embedded_engine_pdfium.py`
 - Depends on: 2.2
 - Size: S
 
@@ -404,35 +404,35 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 
 #### Step 3.1 — drops: the Dock icon, a PDF by link and by drop, the folder row drawn (#4182)
 - Behaviours: `import.dock-drop-folder-reliable`, `import.folder-shows-at-once`, `importer.pdf-import-from-link-and-drop`
-- Tests: `fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift`; new: a Dock drop makes the same request as a window drop; new: a PDF by link and by drop each make their pages; new: the folder row shows the spinner and the error mark
+- Tests: `fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift`; new: a Dock drop makes the same request as a window drop; new: a PDF by link and by drop each make their pages; new: the folder row shows the spinner and the error mark; the new tests are cases in `fichero/Tests/Unit/general/Services/ExternalFileDropLoaderBehaviorTests.swift` and `fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift`
 - Depends on: 1.3
 - Size: M
 
 #### Step 3.2 — a spreadsheet imports from Data ▸ Import… (#4210)
 - Behaviours: `importer.spreadsheet-import-reachable-from-app`
-- Tests: `fichero-server/tests/unit/loaders/test_xlsx_reader.py`; new: choosing an `.xlsx` in the import panel calls `import.xlsx` and shows its records
+- Tests: `fichero-server/tests/unit/loaders/test_xlsx_reader.py`; new: choosing an `.xlsx` in the import panel calls `import.xlsx` and shows its records; the new tests are cases in `fichero-server/tests/unit/loaders/test_xlsx_reader.py` and `fichero/Tests/Unit/general/Services/ImportServiceTests.swift`
 - Depends on: 1.4
 - Size: M
 
 #### Step 3.3 — a folder from another machine (#4579)
 - Behaviours: `importer.remote-folder-upload`
-- Tests: new: a folder uploaded with its relative paths makes the same folders and pages as a local drop, same-named files in different folders included
+- Tests: new: a folder uploaded with its relative paths makes the same folders and pages as a local drop, same-named files in different folders included; the new tests are cases in `fichero-server/tests/unit/importers/test_same_named_uploads_import.py` and `fichero-server/tests/unit/importers/test_ingest_folder_name_collision.py`
 - Depends on: 1.3
 - Size: M
 
-#### Step 3.4 — formats that land without text say why (#4206)
+#### Step 3.4 — formats that land without text say why (#7263)
 - Behaviours: `importer.format-coverage-gaps`
 - Tests: `fichero-server/tests/unit/importers/test_ingest_format_fixtures.py` extended with a `.doc`, a HEIC still and an audio file with no transcript
 - Size: M
 
 #### Step 3.5 — a very large image opens from a preview (#5183)
 - Behaviours: `importer.image-ingest-limit-200-megapixels`
-- Tests: `fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`; new: an image above 64 megapixels gets a downsampled preview and the original is untouched
+- Tests: `fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`; new: an image above 64 megapixels gets a downsampled preview and the original is untouched; the new tests are cases in `fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`
 - Size: M
 
 #### Step 3.6 — a transcript attaches to its recording (#975)
 - Behaviours: `importer.timecoded-transcript-ingest`
-- Tests: `fichero-server/tests/unit/loaders/test_transcript_loader.py`; new: an `.srt` beside a recording of the same name becomes that recording's segments
+- Tests: `fichero-server/tests/unit/loaders/test_transcript_loader.py`; new: an `.srt` beside a recording of the same name becomes that recording's segments; the new tests are cases in `fichero-server/tests/unit/loaders/test_transcript_loader.py`
 - Depends on: 1.2
 - Size: M
 
@@ -440,12 +440,12 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 
 #### Step 4.1 — segmentation is queued at import (#4822)
 - Behaviours: `importer.segmentation-automatic-no-toggle`
-- Tests: new: a page image gets a segmentation job at import with no setting, and a page that already has lines gets none
+- Tests: new: a page image gets a segmentation job at import with no setting, and a page that already has lines gets none; the new tests are cases in `fichero-server/tests/unit/api/test_post_ingest_derivatives.py`
 - Size: M
 
 #### Step 4.2 — the draft purge in the app, then the draft pass on (#4830)
 - Behaviours: `importer.nlp-auto-at-import`
-- Tests: `fichero-server/tests/unit/api/test_nlp_draft_import.py`, `fichero-server/tests/unit/api/test_nlp_draft_purge_action.py`; new: the purge is reachable from the app and the pass is on by default once it is
+- Tests: `fichero-server/tests/unit/api/test_nlp_draft_import.py`, `fichero-server/tests/unit/api/test_nlp_draft_purge_action.py`; new: the purge is reachable from the app and the pass is on by default once it is; the new tests are cases in `fichero-server/tests/unit/api/test_nlp_draft_purge_action.py` and `fichero-server/tests/unit/api/test_nlp_draft_import.py`
 - Size: M
 
 #### Step 4.3 — the import's Activity rows count what lands (#3308)
@@ -453,9 +453,9 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 - Tests: `fichero-server/tests/unit/api/test_post_ingest_derivatives.py` extended: a page with text is counted when its thumbnail lands; one coalesced row at 100,000 files
 - Size: M
 
-#### Step 4.4 — the soak runs each night against a real engine (#4203)
+#### Step 4.4 — the soak runs each night against a real engine (#7264)
 - Behaviours: `importer.scale.five-thousand-pages-budget`, `importer.scale.a-linked-file-is-read-once`
-- Tests: `fichero-server/tests/unit/scripts/test_import_soak.py`; new: the nightly tier runs the soak on a real engine and records the budget figures and the disk calls per file
+- Tests: `fichero-server/tests/unit/scripts/test_import_soak.py`; new: the nightly tier runs the soak on a real engine and records the budget figures and the disk calls per file; the new tests are cases in `fichero-server/tests/unit/scripts/test_import_soak.py` and `fichero-server/tests/unit/scripts/test_soak_run_6732.py`
 - Depends on: 4.3
 - Size: M
 
@@ -466,7 +466,7 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 
 #### Step 4.6 — a text and its translation make one set of rows (#1798)
 - Behaviours: `importer.bilingual-content-does-not-duplicate-kg-rows`
-- Tests: new: a two-language fixture page yields each entity once, tagged with its language
+- Tests: new: a two-language fixture page yields each entity once, tagged with its language; the new tests are cases in `fichero-server/tests/unit/llm/test_multilingual.py`
 - Size: S
 
 ### Stage 5 — An import survives a quit
@@ -478,7 +478,7 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 
 #### Step 5.2 — resume, alert: the sentence, Dismiss, one line per import (#7246)
 - Behaviours: `importer.resume.an-interrupted-import-is-offered-again`, `importer.resume.launch-alert-is-one-row-per-queue`
-- Tests: `fichero-server/tests/unit/execution/test_continue_is_one_statement.py`; new: Dismiss drops the held import and leaves its pages; new: a Swift test of the alert against the one-item list
+- Tests: `fichero-server/tests/unit/execution/test_continue_is_one_statement.py`; new: Dismiss drops the held import and leaves its pages; new: a Swift test of the alert against the one-item list; the new tests are cases in `fichero-server/tests/unit/execution/test_continue_is_one_statement.py` and `fichero/Tests/Unit/general/Models/ActivityLaunchAlertTests.swift`
 - Depends on: 5.1
 - Size: M
 
@@ -486,7 +486,7 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 
 #### Step 6.1 — the bookmark is followed; Retry relinks (#6733)
 - Behaviours: `importer.originals.bookmark-followed`, `importer.originals.retry-finds-and-relinks`
-- Tests: new: a moved and renamed original is found by its bookmark, twice in a row; new: Retry finds one and offers the rest of its folder
+- Tests: new: a moved and renamed original is found by its bookmark, twice in a row; new: Retry finds one and offers the rest of its folder; the new tests are cases in `fichero-server/tests/unit/importers/test_locate_originals_5672.py` and `fichero/Tests/Unit/general/Services/EngineBookmarkPayloadTests.swift`
 - Size: M
 
 #### Step 6.2 — the Locate Originals sheet: one test, one ask, its counts (#6828)
@@ -505,19 +505,19 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 
 #### Step 7.1 — a folder with a JSONL manifest (#1632)
 - Behaviours: `importer.folder-jsonl-corpus-manifest`
-- Tests: new: a folder with a manifest imports its records and fields through the folder path
+- Tests: new: a folder with a manifest imports its records and fields through the folder path; the new tests are cases in `fichero-server/tests/unit/importers/test_manifest_folder_drop.py`
 - Depends on: 1.2
 - Size: M
 
 #### Step 7.2 — a cluster's output merges into its project (#1651)
 - Behaviours: `importer.merge-portable-library-output`
-- Tests: new: a returned output merges with no page twice and its readings attached to the pages they were made from
+- Tests: new: a returned output merges with no page twice and its readings attached to the pages they were made from; the new tests are cases in `fichero-server/tests/unit/importers/test_imported_pages_counted_once_5690.py`
 - Depends on: 7.1
 - Size: M
 
 #### Step 7.3 — an import of 80,000 to 400,000 images (#5544)
 - Behaviours: `importer.archive-scale-and-remote-storage`
-- Tests: new: the nightly soak at 100,000 files meets the scaled budget and the window stays usable
+- Tests: new: the nightly soak at 100,000 files meets the scaled budget and the window stays usable; the new tests are cases in `fichero-server/tests/unit/scripts/test_import_soak.py`
 - Depends on: 4.4
 - Size: M
 
