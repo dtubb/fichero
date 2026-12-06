@@ -987,8 +987,14 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         facts.last = {}
         if infra or python_at_once:
             check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local = deadline, True
-        if name == "swift-tests" and "t" in canary:
-            canary["t"].join()
+        if name == "swift-tests" and "t" in canary and canary["t"].is_alive():
+            # #7273: twice the canary's limit (its lock wait, then its run), never past the train's deadline; a canary still out is
+            # a row, and the rung routes on the last canary records
+            wait = 2 * cfg.swift_canary_limit_s if deadline is None else max(0.0, min(2 * cfg.swift_canary_limit_s, deadline - time.time()))
+            canary["t"].join(wait)
+            if canary["t"].is_alive():
+                journal.append("check", state="canary-late", rung="swift-tests", id=tid,
+                               detail=f"{canary['t'].name} still running after {wait:g} s: swift-tests routes on the last canary records")
         j = jail.load(pinned)
         if j is not None:
             j.require()

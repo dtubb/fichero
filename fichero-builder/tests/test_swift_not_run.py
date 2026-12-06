@@ -335,6 +335,30 @@ def test_the_canary_starts_with_the_trains_rungs_and_the_swift_rung_waits_for_it
     assert order == ["canary-start", "canary-done", "swift"], "the Swift rung is routed after the canary ended"
 
 
+def test_the_swift_rung_waits_for_a_stuck_canary_twice_its_limit_then_routes_with_a_row(tmp_path, monkeypatch):
+    """Bug review rank 4 (#7273): `canary['t'].join()` had no limit; train-20261206-110449's swift-tests row took 1,610 s behind it."""
+    import threading
+    import time
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    (pinned / "harness.toml").write_text((pinned / "harness.toml").read_text() + "swift_canary_limit_s = 1\n")
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False: cfg)
+    monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
+    monkeypatch.setattr(train, "names_for", lambda *a, **k: ["guards", "swift-tests"])
+    stuck = threading.Event()
+    monkeypatch.setattr(check_tool, "swift_canaries", lambda root, cfg, force=False: stuck.wait(30))
+    ran = []
+    monkeypatch.setattr(check_tool, "swift_tests", lambda tree, cfg, only=(), timeout_s=None: ran.append(1) or {"ok": True, "results": []})
+    rung, rungs_for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)[1:]
+    rungs_for([base])
+    t0 = time.time()
+    rung("swift-tests", base, only=["FicheroTests/A"])
+    stuck.set()
+    assert ran and time.time() - t0 < 10, "routed on the last canary records, not after the canary"
+    (row,) = [x for x in journal.read() if x.get("state") == "canary-late"]
+    assert row["id"] == "t-1" and "canary-t-1" in row["detail"] and "2 s" in row["detail"]
+
+
 # local.check.swift-tree-unreadable-is-not-run (velocity-review-0426-1, test-20261204-032224-imac.log): a runner the OS would not let read its
 # own build tree failed every test that reads Swift source with Code=257 / "Operation not permitted"
 def _denied(n: int, path="/srv/g/build-tree/fichero/App.swift") -> str:
