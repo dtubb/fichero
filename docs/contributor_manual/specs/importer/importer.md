@@ -71,7 +71,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
   Tests: `fichero-server/tests/unit/importers/test_upload_provenance.py`,
   `fichero-server/tests/unit/models/test_research_fetch_save_failure_loud.py`. Why: a rule added to one body (the
   import-root check, the audit row, the folder announcement) is otherwise missing from the other.
-- `importer.one-path.one-set-importer` (#7241) one body imports a set of files and pairs each
+- `importer.one-path.one-set-importer` — **[OK]** (#7241) one body imports a set of files and pairs each
   layout file with its image. `import_file_set` (by path; also what the synced folder uses) is that body. The
   upload route (`POST /api/documents/import-batch`) stages its files, same-named ones kept apart, and calls it
   with the staged files and the count of uploads that share each image's name; `import_dropped_set` is deleted.
