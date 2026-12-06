@@ -51,7 +51,7 @@ final class ClaimStore: ObservableDomainStore {
     private(set) var scope: Scope = .none
 
     // ─── The Inspector's grouped document read (`/api/documents/{id}/knowledge-graph`) ───
-    // Written only by `ClaimStore+DocumentGraph.swift` and the mutators here (cross-file, so not
+    // Written only by `Claims/ClaimStore+DocumentGraph.swift` and the mutators here (cross-file, so not
     // `private(set)`). Separate from `claims`: that list is the flat `/api/claims` scope; this one is the
     // claims plus the entity groups the KG section buckets by kind (#3186).
     var graphClaims: [Components.Schemas.KnowledgeClaim] = []
