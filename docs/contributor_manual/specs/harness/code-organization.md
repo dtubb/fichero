@@ -631,24 +631,28 @@ one step at a time, and no step of it may hold a feature lane up:
 - Behaviours: `code-org.core.rung`
 - Tests: the Builder pytest `test_swift_core_rung`; the 132 tests of fichero/fichero-api-client/Tests run by the rung on a runner with no screen session
 - Size: M
+Tests: <fichero-builder/tests/test_swift_core_rung.py>
 
 #### Step 0.2 — the package, the move tool and the first cluster
 - Behaviours: `code-org.core.package`, `code-org.core.settings-match-the-target`, `code-org.core.one-import-line`, `code-org.core.tests-run-hostless`, `code-org.core.cluster-first-leaves`
 - Tests: the suite `PackageShapeTests` in the package's test target; the pytest `test_move_to_core` (the engine's `tests/unit/scripts/`); the thirteen moved test files, green under `swift test` in the rung of 0.1; the app build and the hosted tests green without them
 - Depends on: 0.1
 - Size: M
+Tests: <fichero/fichero-core/Tests/FicheroCoreTests/PackageShapeTests.swift>, <fichero-server/tests/unit/scripts/test_move_to_core.py>
 
 #### Step 0.3 — the boundary guard
 - Behaviours: `code-org.core.no-ui-imports`, `code-org.core.move-is-only-a-move`, `code-org.core.closed-once-moved`, `code-org.core.guards-scan-the-package`
 - Tests: (to write) `check_swift_core_boundary --self-test`; the placement guard's own pytest; the pytest `test_swift_guards_scan_the_core_package` (the engine's `tests/unit/scripts/`)
 - Depends on: 0.2
 - Size: M
+Tests: <fichero-server/tests/unit/scripts/test_check_swift_core_boundary.py>, <fichero-server/tests/unit/scripts/test_swift_guards_scan_the_core_package.py>
 
 #### Step 0.4 — the measure and the two direction ratchets
 - Behaviours: `code-org.core.hostless-share`, `code-org.core.no-upward-names`, `code-org.core.models-services-import-no-ui`
 - Tests: (to write) `check_swift_hostless_share --self-test`, `check_swift_layer_direction --self-test`; both baselined on the day's tree
 - Depends on: 0.2
 - Size: S
+Tests: <fichero-server/tests/unit/scripts/test_check_swift_hostless_share.py>, <fichero-server/tests/unit/scripts/test_check_swift_layer_direction.py>
 
 ### Stage 1 — guards first, then the tree
 
@@ -662,12 +666,14 @@ one step at a time, and no step of it may hold a feature lane up:
 - Tests: (to write) `check_engine_package_layout`, `check_repo_root`, each with `--self-test`; baselined on today's tree
 - Depends on: 1.0
 - Size: M
+Tests: <fichero-server/tests/unit/scripts/test_check_engine_package_layout.py>, <fichero-server/tests/unit/scripts/test_check_repo_root.py>
 
 #### Step 1.2 — the Swift file guard
 - Behaviours: `code-org.naming.swift-file-is-type`, `code-org.folders.swift-view-local-state`, `code-org.folders.swift-test-mirror`
 - Tests: `check_swift_one_type_per_file` (built); new rules in scripts/check_folder_organization.py
 - Depends on: 1.1
 - Size: M
+Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py, fichero-server/tests/unit/scripts/test_check_folder_organization.py
 
 #### Step 1.3 — the ratchets
 - Behaviours: `code-org.ratchet.swift-compiler-warnings`, `code-org.ratchet.python-type-warnings`, `code-org.size.python-file`, `code-org.dead.no-unused-python`, `code-org.dead.no-unused-files-swift`
@@ -686,6 +692,7 @@ one step at a time, and no step of it may hold a feature lane up:
 - Tests: scripts/check_dead_files.py (the test-only report), (to write) `_check_floor.require_reasoned_allowlist`
 - Depends on: 1.3
 - Size: S
+Tests: fichero-server/tests/unit/scripts/test_check_dead_files.py, <fichero-server/tests/unit/scripts/test_check_floor.py>
 
 ### Stage 2 — the tree (one review batch per step; the review names the files)
 
@@ -700,36 +707,42 @@ one step at a time, and no step of it may hold a feature lane up:
 - Tests: (to write) `check_engine_package_layout` with an empty root allowlist beyond the two files
 - Depends on: 2.1
 - Size: M
+Tests: <fichero-server/tests/unit/scripts/test_check_engine_package_layout.py>
 
 #### Step 2.3 — Python test folders renamed to their packages
 - Behaviours: `code-org.folders.python-test-mirror`, `code-org.naming.python-tests`
 - Tests: (to write) `check_engine_package_layout` mirror rule at zero
 - Depends on: 2.2
 - Size: M
+Tests: <fichero-server/tests/unit/scripts/test_check_engine_package_layout.py>
 
 #### Step 2.4 — `Models/` and `Services/` by feature
 - Behaviours: `code-org.folders.swift-models-services-by-feature`
 - Tests: scripts/check_folder_organization.py with `Models` and `Services` out of `KNOWN_VIOLATIONS`
 - Depends on: 1.2
 - Size: M (review lanes S1–S4, one feature cluster each)
+Tests: fichero-server/tests/unit/scripts/test_check_folder_organization.py
 
 #### Step 2.5 — `Views/Components` and `Views/Library` emptied of feature files
 - Behaviours: `code-org.folders.swift-feature-folders`
 - Tests: scripts/check_folder_organization.py with `Views/Components`, `Views/Library` out of `KNOWN_VIOLATIONS`
 - Depends on: 1.2
 - Size: M
+Tests: fichero-server/tests/unit/scripts/test_check_folder_organization.py
 
 #### Step 2.6 — names
 - Behaviours: `code-org.naming.swift-views-end-view`, `code-org.naming.swift-platform-suffix`
 - Tests: `check_swift_one_type_per_file` (built in 1.2); its baseline lowered to the files not renamed
 - Depends on: 1.2
 - Size: S
+Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py
 
 #### Step 2.7 — the oversized engine modules split
 - Behaviours: `code-org.size.python-split`
 - Tests: scripts/check_openapi_route_set_current.py, (to write) `check_python_file_size_ratchet` baseline lowered per module
 - Depends on: 1.3, 2.2
 - Size: M (review lanes P4, one module each)
+Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py, <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py>
 
 ### Stage 3 — duplicate and dead code (review of 2026-11-30)
 
@@ -740,18 +753,21 @@ The counts first, so nothing rises while the review's removal batches lower it. 
 - Tests: (to write) `check_swift_dead_declarations_ratchet --self-test`, a pytest for `review_dead_code`
 - Depends on: 1.3
 - Size: M
+Tests: <fichero-server/tests/unit/scripts/test_check_swift_dead_declarations_ratchet.py>, <fichero-server/tests/unit/scripts/test_review_dead_code.py>
 
 #### Step 3.2 — flags have readers, functions exist once
 - Behaviours: `code-org.dup.flag-has-a-reader-and-an-end`, `code-org.dup.no-second-copy-of-a-function`
 - Tests: (to write) `check_feature_flags_have_readers --self-test`, `check_duplicate_functions_ratchet --self-test`
 - Depends on: 3.1
 - Size: S
+Tests: <fichero-server/tests/unit/scripts/test_check_feature_flags_have_readers.py>, <fichero-server/tests/unit/scripts/test_check_duplicate_functions_ratchet.py>
 
 #### Step 3.3 — a route names its caller
 - Behaviours: `code-org.dead.route-names-its-caller`
 - Tests: scripts/check_endpoint_coverage_matrix.py (the "generated surface only" count and its baseline)
 - Depends on: 3.1
 - Size: S
+Tests: fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py
 
 ### Stage 4 — clusters into the core module (leaves first; one batch of pure moves per step)
 
@@ -763,42 +779,49 @@ order is by what names what: the client glue is named by every later cluster. Co
 - Tests: the moved test files under fichero/fichero-core/Tests/FicheroCoreTests/EngineClient/; `swift test` green in the rung; the app build green
 - Depends on: 0.3
 - Size: M
+Tests: <fichero/fichero-core/Tests/FicheroCoreTests/EngineClient/TransportModeTests.swift>, <fichero/fichero-core/Tests/FicheroCoreTests/EngineClient/RequestDeadlineTests.swift>
 
 #### Step 4.2 — segments and geometry
 - Behaviours: `code-org.core.cluster-segments`
 - Tests: the moved test files under fichero/fichero-core/Tests/FicheroCoreTests/Segments/; `swift test` green in the rung
 - Depends on: 4.1
 - Size: S
+Tests: <fichero/fichero-core/Tests/FicheroCoreTests/Segments/SegmentSelectionTests.swift>, <fichero/fichero-core/Tests/FicheroCoreTests/Segments/SegmentLabelTests.swift>
 
 #### Step 4.3 — pairing, sign-in and connectivity
 - Behaviours: `code-org.core.cluster-pairing`
 - Tests: the moved test files under fichero/fichero-core/Tests/FicheroCoreTests/Pairing/; `swift test` green in the rung
 - Depends on: 4.1
 - Size: M
+Tests: <fichero/fichero-core/Tests/FicheroCoreTests/Pairing/PairingSequenceTests.swift>, <fichero/fichero-core/Tests/FicheroCoreTests/Pairing/PairingPayloadTests.swift>
 
 #### Step 4.4 — actions, automation and chains
 - Behaviours: `code-org.core.cluster-actions`
 - Tests: the moved test files under fichero/fichero-core/Tests/FicheroCoreTests/Actions/; `swift test` green in the rung
 - Depends on: 4.1
 - Size: M
+Tests: <fichero/fichero-core/Tests/FicheroCoreTests/Actions/RunStepOnSegmentsTests.swift>, <fichero/fichero-core/Tests/FicheroCoreTests/Actions/AutomationVerbsMenuTests.swift>
 
 #### Step 4.5 — activity and runs
 - Behaviours: `code-org.core.cluster-activity`
 - Tests: the moved test files under fichero/fichero-core/Tests/FicheroCoreTests/Activity/; `swift test` green in the rung
 - Depends on: 4.3, 4.4
 - Size: S
+Tests: <fichero/fichero-core/Tests/FicheroCoreTests/Activity/ActivityLiveRunRowsTests.swift>, <fichero/fichero-core/Tests/FicheroCoreTests/Activity/ActivityModelsHeldTests.swift>
 
 #### Step 4.6 — entities, statements and annotations
 - Behaviours: `code-org.core.cluster-knowledge`
 - Tests: the moved test files under fichero/fichero-core/Tests/FicheroCoreTests/Knowledge/; `swift test` green in the rung
 - Depends on: 4.2, 4.4
 - Size: M
+Tests: <fichero/fichero-core/Tests/FicheroCoreTests/Knowledge/StatementCorrectionTests.swift>, <fichero/fichero-core/Tests/FicheroCoreTests/Knowledge/EntityFingerprintTests.swift>
 
 #### Step 4.7 — the remaining stores and rules
 - Behaviours: `code-org.core.cluster-stores-and-rules`
 - Tests: the moved test files under fichero/fichero-core/Tests/FicheroCoreTests/; `check_swift_hostless_share` baseline raised
 - Depends on: 4.1
 - Size: M (two batches, by folder)
+Tests: <fichero/fichero-core/Tests/FicheroCoreTests/IdentityStoreTests.swift>, <fichero-server/tests/unit/scripts/test_check_swift_hostless_share.py>
 
 ### Stage 5 — shared types out of view files, then the second wave
 
@@ -807,6 +830,7 @@ order is by what names what: the client glue is named by every later cluster. Co
 - Tests: (to write) `check_swift_layer_direction` baseline lowered per batch (one feature per batch: Activity first, then Workflow, Sidebar, the rest); `check_swift_hostless_share` baseline raised
 - Depends on: 0.4, 4.7
 - Size: M (one feature per batch; the guard's `--list` names the files)
+Tests: <fichero-server/tests/unit/scripts/test_check_swift_layer_direction.py>, <fichero-server/tests/unit/scripts/test_check_swift_hostless_share.py>
 
 ## Test matrix
 
