@@ -134,7 +134,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | model-selector-consistency | MISSING | - | no spec | - | - | 0 | - | no | yes | no lane |
 | modes-to-panes | in order 33 | ui/modes-to-panes.md | no | 11 | 2 | 22 | - | no | no | no lane |
 | Next release | parked | - | no spec | - | - | 64 | - | no | no | no lane |
-| observable-data-layer | in order 1 | harness/observable-data-layer.md | converted | 3 | 2 | 8 | 0 | no | no | lane-burn-observable-data-layer |
+| observable-data-layer | in order 1 | harness/observable-data-layer.md | converted | 2 | 4 | 8 | 0 | no | no | lane-burn-observable-data-layer |
 | panes | MISSING | source/panes.md | yes | 10 | 2 | 8 | - | no | no | no lane |
 | panes-workspaces | in order 32 | ui/panes-workspaces.md | yes | 81 | 11 | 109 | - | no | no | no lane |
 | people-and-lives | in order 22 | kg/people-and-lives.md | yes | 48 | 0 | 18 | - | no | no | lane-people-and-lives |
@@ -184,7 +184,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 
 ## In order
 
-1. `observable-data-layer` — tier 1 · GAP 3 · BROKEN 2 · Spec: harness/observable-data-layer.md — live updates that reach every window; every pane the source model fills reads through this (#6309, #4913, #4825, #3677)
+1. `observable-data-layer` — tier 1 · GAP 2 · BROKEN 4 · Spec: harness/observable-data-layer.md — live updates that reach every window; every pane the source model fills reads through this (#6309, #4913, #4825, #3677)
 2. `transport-http-uds` — tier 1 · GAP 9 · BROKEN 0 · Spec: transport/transport-http-uds.md — how the app reaches the engine; every request rides on it (#4560, #4561, #4790). Its iPhone and iPad issues (#3278, #3279, #3281, #3282) are tier 7 work in this milestone
 3. `audited-action-layer` — tier 1 · GAP 9 · BROKEN 2 · Spec: harness/audited-action-layer.md — every write through one audited action; undo and the record stand on it (#4831, #2508, #5792, #3129; questions 37 and 38). The chat, App Intents and AppleScript doors (#1847, #3304, #5262) are tier 7 work in this milestone
 4. `engine-startup-lifecycle` — tier 1 · GAP 16 · BROKEN 0 · Spec: harness/engine-startup-lifecycle.md — the app owns the engine and launches in seconds; nothing in any tier runs if launch does not (#3947, #5228, #4538, #3989, #3362, #5628, #5272; question 35)
