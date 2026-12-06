@@ -107,7 +107,7 @@ Questions 31 to 52 in `questions.yaml`, each answered on 2026-12-01. The ruling 
 
 | Q | The answer | Where it changes the plan |
 |---|---|---|
-| 31 | The tier 1 engine milestones are approved in intent: `observable-data-layer`, `audited-action-layer`, `engine-startup-lifecycle`, `importer`, `undo-trash-rollback`. `undo-trash-rollback` folds the safety specs (`safety/`, `ui/undo-everywhere.md`) into one current spec. `segment-representations`: slice 0 is approved; it may merge into `source-model` | 1.0 (milestone 1); `build-order.md`, tier 1 and line 10 |
+| 31 | The tier 1 engine milestones are approved in intent: `observable-data-layer`, `audited-action-layer`, `engine-startup-lifecycle`, `importer`, `undo-trash-rollback`. `undo-trash-rollback` folds the safety specs (`safety/`, `safety/undo-trash-rollback.md`) into one current spec. `segment-representations`: slice 0 is approved; it may merge into `source-model` | 1.0 (milestone 1); `build-order.md`, tier 1 and line 10 |
 | 32 | A new milestone, `capture` (#373), with its own spec: the person and the researcher agent capture through one audited path | `build-order.md`, tier 7 planned; the spec is to be written |
 | 33 | #4609: PyMuPDF is replaced by pypdfium2 and pypdf now, as an early importer step | `build-order.md`, line 5 |
 | 34 | #5906 comes first in `source-model` | 1.0 (milestone 1); `build-order.md`, line 7 |

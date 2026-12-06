@@ -1261,7 +1261,7 @@ quarter: one thread on a 4-core Mac), at utility QoS since the 2026-10-20 ruling
   and a fingerprint of it, and invalidation walks those edges. We differ in one important way:
   a build system overwrites its outputs, but a person may have curated a derived claim, so a
   stale output that a person has touched is **flagged**, not replaced.
-- **W3C PROV** (already adopted in `safety/run-take-back.md`): a job is an `Activity`; what it made
+- **W3C PROV** (already adopted in `safety/undo-trash-rollback.md`): a job is an `Activity`; what it made
   `wasGeneratedBy` it and `wasDerivedFrom` its inputs. The derivation edges here are PROV's
   `wasDerivedFrom`, stored.
 
@@ -1289,7 +1289,7 @@ engine's global library). Fields, in plain terms:
 | `cost` | tokens and money from the vendored price list (`llm/model_types.py`), summed up the tree |
 | `error` | the reason in words, and on which child |
 | `started_by` | a person, the project's recipe ("automatic"), a schedule, a trigger, an assistant session |
-| `run_id` | the one stamp from `safety/run-take-back.md` (`safety.run.one-stamp`, #5245): a job's outputs carry it, so a job can be taken back |
+| `run_id` | the one stamp from `safety/undo-trash-rollback.md` (`safety.run.one-stamp`, #5245): a job's outputs carry it, so a job can be taken back |
 | `lease_owner`, `lease_until`, `attempts` | durability (below) |
 
 **Iterate, do not replace.** The task queue (`workflows/tasks.py`, `background_tasks` table) is
@@ -1321,7 +1321,7 @@ The Activity window (`ActivityMonitorWindow.swift`) becomes a SwiftUI `Table` wi
   sub-workflows), a step into its pages and remote jobs; a page's failed line shows its error.
 - **Groups, not filters:** the list is three groups, NOW · UP NEXT · DONE TODAY (`activity.window.three-groups`, #5960); there is no filter bar. A search field stays.
 - **Toolbar:** *Pause Background Work* / *Resume*; per-selection Pause, Resume, Cancel, Retry
-  Failed, Show What It Made (opens the take-back list, `safety/run-take-back.md`), Delete from
+  Failed, Show What It Made (opens the take-back list, `safety/undo-trash-rollback.md`), Delete from
   history.
 - **Selecting a row** shows its detail: one view for a run, a step, a page or a job, read from the
   row's own job record, with its log under it ("The details view (#5561)" below). The five tabs
@@ -1925,7 +1925,7 @@ builder (not injected services) under `fichero/Tests/Unit/general/Models/`.
   (`testRunListRootsRefusalSaysTheProjectsLocation`, `testRunListCredentialsRefusalSaysCredentials`,
   `testJobsPollRefusalReachesTheFooterAndClearsOnTheNextGoodPoll`).
 - `activity.window.what-it-made` — **[PARTIAL]** (→ #5245) a finished job opens the list of what it made
-  and can be taken back (`safety/run-take-back.md`). Manager's ruling 2026-11-23 (manager): the list only; Take Back is not offered and `entity.take_back_run` is not called. Built (Swift, not compiled): the list is built: a recipe run lists from its summary (`ActivityDetailsSummary`), a workflow run from its artifacts (`GET /api/artifacts/?run_id=`, one read through `ActivityStore.loadRunMade`, read again when its row changes): each artifact's name and type, opening its document, then "and N more" from the engine's count, nothing at 0. Test: `fichero/Tests/Unit/general/Models/ActivityWhatItMadeTests.swift`. Not built: taking a run back waits for `safety/run-take-back.md` (#5245).
+  and can be taken back (`safety/undo-trash-rollback.md`). Manager's ruling 2026-11-23 (manager): the list only; Take Back is not offered and `entity.take_back_run` is not called. Built (Swift, not compiled): the list is built: a recipe run lists from its summary (`ActivityDetailsSummary`), a workflow run from its artifacts (`GET /api/artifacts/?run_id=`, one read through `ActivityStore.loadRunMade`, read again when its row changes): each artifact's name and type, opening its document, then "and N more" from the engine's count, nothing at 0. Test: `fichero/Tests/Unit/general/Models/ActivityWhatItMadeTests.swift`. Not built: taking a run back waits for `safety/undo-trash-rollback.md` (#5245).
 - `activity.document.what-has-been-run` — **[PARTIAL]** (#5434) the reverse of
   `activity.window.what-it-made`: each document has a history of every step that has touched it
   (split, lines, read, names, statements, check). Each entry gives the model, the provider, the
@@ -2927,7 +2927,7 @@ and node, not by job); a retry action for failed pages.
 - `activity.durable.nothing-twice` — **[PARTIAL]** (#5357) a job whose kind, subject and
   inputs fingerprint already finished is skipped; today the derivative stages happen to be
   idempotent and the NLP stage skips marked pages, while re-running a workflow has three different
-  behaviours (`safety/run-take-back.md`). Built: queuing a page whose stage is already waiting
+  behaviours (`safety/undo-trash-rollback.md`). Built: queuing a page whose stage is already waiting
   reuses that job (`fichero-server/tests/unit/jobs/test_derivatives_on_the_lane.py`); a paused run resumed after a
   relaunch does not read again the page it read before the pause (`fichero-server/tests/unit/jobs/test_durable_5357.py`).
   Still a gap: the inputs fingerprint, and a per-kind check that each queued kind is safe to run twice.
@@ -3330,8 +3330,8 @@ How the list is laid out (a live block per project, a background group, finished
   (`Views/Activity/Window/ActivityMonitorWindow.swift`), a list of workflow runs across every open
   library. What it shows is `activity.window.table` and the behaviours under it (#5415).
 - `activity.delete-by-workflow-run` — **[GAP]** (#1830) a run's outputs can be taken back without
-  touching sources or other runs. Owned by `safety/run-take-back.md`, reached from the window as
-  `activity.window.what-it-made`. Manager's ruling 2026-11-23 (manager): stays [GAP]; the window offers no take-back and calls no `entity.take_back_run` until `safety/run-take-back.md` (#1830) defines it.
+  touching sources or other runs. Owned by `safety/undo-trash-rollback.md`, reached from the window as
+  `activity.window.what-it-made`. Manager's ruling 2026-11-23 (manager): stays [GAP]; the window offers no take-back and calls no `entity.take_back_run` until `safety/undo-trash-rollback.md` (#1830) defines it.
 - `activity.columns-move-into-activity-view` — **[GAP]** (#2277) a run's progress and state
   columns live in the Activity window, not in the workflow node editor. Answered by
   `activity.window.measures` and `activity.window.table` (#5415).
@@ -3704,7 +3704,7 @@ Identifiers: `activity.window` · `activity.table` · `activity.row.<jobId>` · 
 - `source/models-chains-and-projects.md`: recipes gain an `automatic` section; job kinds declare
   inputs and outputs (already proposed there as typed jobs).
 - `source/segments-and-geometry.md`: `source.derived.recomputable` widens to the knowledge layer.
-- `safety/run-take-back.md`: a job is a run; `run_id` is the one stamp.
+- `safety/undo-trash-rollback.md`: a job is a run; `run_id` is the one stamp.
 
 Stale tags found by the 2026-10-01 workflow-runner review (corrections for those specs' owners):
 
@@ -3748,7 +3748,7 @@ Code read 2026-10-01: `api/routes/system/activity.py`, `importers/derivatives.py
 `Views/Activity/Window/ActivityMonitorWindow.swift`, `ActivityJobsView.swift (deleted, #6441)`,
 `Views/Activity/RunControls.swift`, `Views/Components/LiveUpdatesPausedPill.swift`,
 `App/FicheroApp.swift:646-690`. Specs: `ui/workflows.md`, `ui/automation.md`,
-`safety/run-take-back.md`, `compute/jobs-and-fine-tuning.md`,
+`safety/undo-trash-rollback.md`, `compute/jobs-and-fine-tuning.md`,
 `source/models-chains-and-projects.md`, `source/segments-and-geometry.md`.
 
 Workflow-runner review, 2026-10-01 (read, one scheduled run reproduced, Kraken timed on this Mac):

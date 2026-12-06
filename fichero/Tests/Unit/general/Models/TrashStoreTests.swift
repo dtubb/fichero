@@ -2,7 +2,7 @@
 //  TrashStoreTests.swift
 //  FicheroTests
 //
-//  The app half of the Trash (`docs/contributor_manual/specs/safety/trash.md`, #2077, #5243):
+//  The app half of the Trash (`docs/contributor_manual/specs/safety/undo-trash-rollback.md`, #2077, #5243):
 //  `safety.trash.a-place-in-the-sidebar`, `safety.trash.lists-what-and-why`, `safety.trash.put-back`,
 //  `safety.trash.empty-names-moved-items`. Driven through the real store and the generated client
 //  against a stub scoped to /api/documents/trash and /restore, replying with the shapes the engine's

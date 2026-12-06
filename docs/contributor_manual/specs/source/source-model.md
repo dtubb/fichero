@@ -395,7 +395,7 @@ result cannot attach below the document even when it was made from a line.
    kinds (`selection.py:31-45`); `Artifact` names a document only.
 9. **Machine writes to document fields are plain saves.** Work Out Dates saves the columns with
    `db.save` (`date_extract.py:490`), so the date a run set is undone only by a person's own edit,
-   not by taking the run back (`safety/run-take-back.md`).
+   not by taking the run back (`safety/undo-trash-rollback.md`).
 
 #### The target
 

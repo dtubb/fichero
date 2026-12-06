@@ -41,10 +41,10 @@ git and in the closed issues named on each line.
 
 Owned elsewhere, not restated here:
 
-- Taking back one step, a set of steps or a whole run, the Trash and the record view over
-  `ActionAudit`: `safety/undo-trash-rollback.md` and its slices (`safety/undo.md`,
-  `safety/run-take-back.md`, `safety/the-record.md`). `audit.run-scoped-undo` and
-  `audit.blame-and-rollback-view` were lines here; those specs own them now.
+- Taking back one step, the Trash and daily snapshots: `safety/undo-trash-rollback.md`.
+  `audit.run-scoped-undo` and `audit.blame-and-rollback-view` were lines here; taking back a
+  whole run and a record view over `ActionAudit` are not built and not planned, and that spec
+  says so.
 - Sign-in, roles and what a role may write: `transport/multiuser-always-on.md`.
 - The generated CLI and MCP tools: `harness/surfaces-from-openapi.md`.
 - The AppleScript dictionary and its smoke tests: `ui/automation.md`.
@@ -377,7 +377,7 @@ Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.m
 | Guardrail (Python scan) | y | routes call the registry; undo coverage; one shared connection; whole-tree list | `scripts/check_routes_use_action_layer.py`, `scripts/check_undo_coverage.py`, `fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py`, `fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py`, `fichero-server/tests/unit/scripts/test_single_connection_guardrail.py` |
 | MCP | y | every MCP write goes through `registry.invoke`; external tools reach the chat through an action | `fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py`, `fichero-server/tests/unit/mcp/test_mcp_tools_reach_the_chat_5761.py` |
 | CLI | y | the CLI changes a library only over HTTP | `fichero-cli/tests/test_cli_reaches_capabilities_only_over_http.py` |
-| Click-around (XCUITest, Mac) | n | no window of its own; undo in the window is `safety/undo.md` | — |
+| Click-around (XCUITest, Mac) | n | no window of its own; undo in the window is `safety/undo-trash-rollback.md` | — |
 | iPhone (iOS) | n | — | — |
 | iPad | n | — | — |
 | Load (#4634) | n | — | — |
@@ -394,4 +394,4 @@ Answered and folded into the behaviours above: the agent-write policy folds into
 `audit.chat-tools-share-the-registry`); the older mutation undo retires and `MutationLog` stops
 being written (2026-10-04, `audit.one-log-not-two`); the long kg routes become job-shaped
 actions and the cache and model-store routes are by-design (`audit.every-mutating-route-uses-the-registry`);
-undo by run belongs to `safety/run-take-back.md`.
+undo by run is not built and not planned (`safety/undo-trash-rollback.md`).

@@ -15,7 +15,7 @@
 > and the chords; `panes-workspaces.md` of the pane heads and bars; `segment-editor.md` and
 > `../source/segment-editor-crud.md` of the segment tools and the Order list; `reader-view.md` of the
 > Reader; `canvas-organize.md` and `library-view-modes.md` of the canvas; `sidebar-crud.md` of the
-> sidebar's verbs; `undo-everywhere.md` of undo. Ids here are `affordances.*`; the lines this step adds
+> sidebar's verbs; `../safety/undo-trash-rollback.md` of undo. Ids here are `affordances.*`; the lines this step adds
 > to the Reader and the segment editor are `reader.density.*` and `segment-editor.outline.*` /
 > `segment-editor.density.*` in their own files.
 > Extended 2026-12-01 (owner: "for source and editors we want affordances"): the Source view, the
@@ -358,7 +358,7 @@ Specs read (at `176e8c0d40`), and what this file takes from each without restati
 - `library-view-modes.md@176e8c0d40` — `library.canvas.context-menus`,
   `library.chrome.every-mode-menu-matches-the-menu-bar`, `library.drag.move-from-and-to-every-mode`;
   `canvas-organize.md@176e8c0d40` — `canvas-organize.toolbar`.
-- `undo-everywhere.md@176e8c0d40` — `undo.refusal`, `undo.refusal.in-words`.
+- `../safety/undo-trash-rollback.md` — `undo.refusal`.
 
 Three places where the older text and the rulings of 2026-11-28 pull apart; none is reworded here,
 each is a question above or a note on the new line:

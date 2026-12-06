@@ -1,4 +1,4 @@
-"""A project's Trash: what is in it and why, Put Back, and Empty Trash (`safety/trash.md`, #2077, #5243).
+"""A project's Trash: what is in it and why, Put Back, and Empty Trash (`safety/undo-trash-rollback.md`, #2077, #5243).
 
 Each project is one database, so its Trash is that database's soft-deleted documents
 (`safety.trash.one-per-project`). The routes live on the documents router

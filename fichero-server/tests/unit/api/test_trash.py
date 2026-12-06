@@ -1,4 +1,4 @@
-"""The Trash, engine half (`docs/contributor_manual/specs/safety/trash.md`, #2077, #5243).
+"""The Trash, engine half (`docs/contributor_manual/specs/safety/undo-trash-rollback.md`, #2077, #5243).
 
 Pins `safety.trash.one-per-project`, `safety.trash.lists-what-and-why`, `safety.trash.put-back`,
 `safety.trash.empty-names-moved-items`, `safety.trash.empty-is-one-step` and

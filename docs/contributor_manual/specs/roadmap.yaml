@@ -212,17 +212,10 @@ targets:
       export/exporter.md: export-roundtrip
       export/open-standards-profile.md: export-pipeline
       importer/importer.md: importer
-      safety/run-take-back.md: undo-trash-rollback
-      safety/safety-net.md: undo-trash-rollback
-      safety/the-record.md: undo-trash-rollback
-      safety/trash.md: undo-trash-rollback
       safety/undo-trash-rollback.md: undo-trash-rollback
-      safety/undo.md: undo-trash-rollback
-      safety/versions-and-restore.md: undo-trash-rollback
       source/historical-text-normalization.md: historical-text-normalization
       source/synced-folder.md: null
       ui/search.md: search-correct-and-fast
-      ui/undo-everywhere.md: undo-trash-rollback
   - id: release-and-channels
     title: "1.0 Release and channels"
     at_1_0: "release"

@@ -768,7 +768,7 @@ non-image batch ids return `404`.
 
 ### The Trash and taking steps back (2026-10-10)
 
-`docs/contributor_manual/specs/safety/trash.md` (#2077, #5243) and `safety/undo.md` (#5242, #5658).
+`docs/contributor_manual/specs/safety/undo-trash-rollback.md` (#2077, #5243) and `safety/undo-trash-rollback.md` (#5242, #5658).
 
 - `GET /api/documents/trash` — the Trash of the project the request names (one per project). Each thing deleted once, newest first: `item_count` (what inside went with it), `deleted_at`, `deleted_by`, where it was (`from_folder_id`, `from_folder_path`, `from_folder_state`: `top`, `live`, `in-trash`, `gone`, and `from_where` in words), and why (`reason`: `deleted` or `moved`; for a move `moved_to_project`, `moved_on`, `transfer_id`; `why` in words, "Moved to Archive B on 10 Oct 2026"). `total` counts every item the caller may see.
 - A move between projects writes the reason by soft-deleting its source through `document.delete` with `moved_to: {project, transfer_id}`.

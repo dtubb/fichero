@@ -4,7 +4,7 @@
 //
 //  `activity.window.what-it-made`: a finished workflow run's details list what it made from the run's artifacts
 //  (`GET /api/artifacts/?run_id=`), then "and N more". Through the real store and generated client; only the transport
-//  is stubbed. Taking a run back is not tested: it waits for `safety/run-take-back.md`.
+//  is stubbed. Taking a run back is not tested: it is not built and not planned (`safety/undo-trash-rollback.md`).
 //
 
 @testable import Fichero

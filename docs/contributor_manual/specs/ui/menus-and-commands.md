@@ -675,8 +675,8 @@ rulings-2026-10-17). The design holds (shared components), and iOS-only tests ma
   *Built 2026-10-10 for Find the Documents* (`menus.project.find-the-documents-one-component`); the
   rest is #5652.
 - `menus.undo-reaches-every-mutating-action` — **[BROKEN]** (#5658) superseded on 2026-10-10:
-  what ⌘Z and ⇧⌘Z do is owned by `ui/undo-everywhere.md` (one helper, one step stack per window,
-  the engine judging every reversal), and the undo design by `safety/undo.md`. The central seam
+  what ⌘Z and ⇧⌘Z do is owned by `safety/undo-trash-rollback.md` (one helper, one step stack per window,
+  the engine judging every reversal), and the undo design by `safety/undo-trash-rollback.md`. The central seam
   this line once recorded as OK (`ActionInvokeService.invokeAction` writing every audited call
   into a per-library `LastAction`, and `UndoLastActionButton` walking `AuditStore`'s log) reverses
   the newest row of the always-there project, whoever made it and whichever project the window

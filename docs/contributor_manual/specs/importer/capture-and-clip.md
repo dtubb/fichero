@@ -152,7 +152,7 @@ when the capture is made and read by every surface:
   the same request sent three times gives one document and one audit row of creation. Tests:
   test_capture_is_idempotent.py.
 - `capture.undo-is-one-step` — **[GAP]** (#2364) a capture is undoable as one step whose inverse puts its
-  document, its snapshot and its clean text in the Trash together (`safety/trash.md`); redo brings them back.
+  document, its snapshot and its clean text in the Trash together (`safety/undo-trash-rollback.md`); redo brings them back.
   Tests: test_capture_undo.py.
 - `capture.no-second-import-path` — **[GAP]** (#2364) no route, tool or view brings outside material into a
   project except through `capture.create`, the `import.*` actions, `format.import` and `iiif.import`. A guard

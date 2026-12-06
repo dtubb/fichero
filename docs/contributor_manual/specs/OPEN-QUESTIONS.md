@@ -177,7 +177,7 @@ the spec's lean)". Questions in these specs not listed here stay open in the spe
   once worked; the 100k claim needs a load profile first.
 - `kg/hermeneutic-layer.md` — wire the create form's claim/passage link now; claim type belongs in
   the claim-editing spec.
-- `safety/the-record.md`, `safety/undo.md` — older records stop being written and their undo
+- `safety/undo-trash-rollback.md` — older records stop being written and their undo
   retires; redo of a create keeps the id.
 - `source/build-notes-formats-harness.md` — write PAGE XML 2019-07-15, read both.
 - `source/checking.md` — statement/entity corrections in a later slice.

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What a finished workflow run made: each artifact's name and type, opening its document, then "and N more". The list
-/// only; taking a run back waits for `safety/run-take-back.md`.
+/// only; taking a run back is not built and not planned (`safety/undo-trash-rollback.md`).
 struct ActivityMadeList: View {
     let made: ActivityDetails.Made
     let open: (_ documentId: String) -> Void
