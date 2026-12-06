@@ -50,6 +50,8 @@ extension EngineConfig {
         // one the dev pre-action binds), so the Dev Local scheme can request UDS
         // with a plain `FICHERO_FORCE_UDS=1` and never hardcode a per-user path.
         if let flag = env["FICHERO_FORCE_UDS"], isTruthy(flag) {
+            // An engine this app did not spawn: never dial a fallback socket in a directory another user could own.
+            guard udsDirectoryTrusted(socketPath: udsSocketPath) else { return nil }
             return .uds(path: udsSocketPath)
         }
         return nil
@@ -265,10 +267,25 @@ extension EngineConfig {
         let dir = (socketPath as NSString).deletingLastPathComponent
         guard dir == "/tmp/fichero-\(uid)" else { return }
         if mkdir(dir, 0o700) != 0, errno != EEXIST { throw UDSDirectoryError.notOwnerOnly("\(dir): mkdir failed (errno \(errno))") }
-        var info = stat()
-        guard lstat(dir, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR, info.st_uid == uid, info.st_mode & 0o077 == 0 else {
+        guard isOwnerOnlyDirectory(dir, uid: uid) else {
             throw UDSDirectoryError.notOwnerOnly("\(dir) is not a 0700 directory owned by this user")
         }
+    }
+
+    /// Check-only form: false when the fallback directory exists but is a symlink, another user's, or open to others.
+    /// A socket path outside the fallback, or a fallback directory not made yet (nothing to dial), is trusted.
+    /// Every dial or adopt of a socket we did not just spawn asks this first.
+    nonisolated static func udsDirectoryTrusted(socketPath: String, uid: uid_t = getuid()) -> Bool {
+        let dir = (socketPath as NSString).deletingLastPathComponent
+        guard dir == "/tmp/fichero-\(uid)" else { return true }
+        var info = stat()
+        if lstat(dir, &info) != 0 { return errno == ENOENT }
+        return isOwnerOnlyDirectory(dir, uid: uid)
+    }
+
+    nonisolated private static func isOwnerOnlyDirectory(_ dir: String, uid: uid_t) -> Bool {
+        var info = stat()
+        return lstat(dir, &info) == 0 && (info.st_mode & S_IFMT) == S_IFDIR && info.st_uid == uid && info.st_mode & 0o077 == 0
     }
 
     /// Pure strategy → transport mapping, dependency-injected so all five cases

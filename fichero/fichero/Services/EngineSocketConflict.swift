@@ -39,6 +39,8 @@ enum EngineSocketConflict {
     /// Whether an engine ANSWERS on `socketPath`: a connect succeeds. A socket file with nothing
     /// listening behind it (an engine that died) is not live -- the spawn clears it as before.
     nonisolated static func isLive(socketPath: String) -> Bool {
+        // The probe can end in adopting this engine, so a fallback socket in a directory we do not own is not live.
+        guard EngineConfig.udsDirectoryTrusted(socketPath: socketPath) else { return false }
         let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else { return false }
         defer { close(descriptor) }

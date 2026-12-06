@@ -148,14 +148,17 @@ struct EngineTransportModeTests {
         #expect(app == cli)
     }
 
-    @Test("prepareUDSDirectory makes the fallback directory 0700 and ignores any other path")
-    func prepareFallbackDirectory() throws {
-        let uid = getuid()
-        try EngineConfig.prepareUDSDirectory(socketPath: "/tmp/fichero-\(uid)/fichero.sock", uid: uid)
-        var info = stat()
-        #expect(lstat("/tmp/fichero-\(uid)", &info) == 0)
-        #expect(info.st_uid == uid && info.st_mode & 0o077 == 0)
-        try EngineConfig.prepareUDSDirectory(socketPath: "/var/empty/not-ours/fichero.sock", uid: uid)
+    @Test("a fallback directory that belongs to another uid is refused, and any other path is ignored")
+    func fallbackDirectoryOwnerIsChecked() throws {
+        let otherUID: uid_t = 4_242_426  // the directory made below is ours, so for this uid it is someone else's
+        let dir = "/tmp/fichero-\(otherUID)"
+        defer { rmdir(dir) }
+        let socket = dir + "/fichero.sock"
+        #expect(EngineConfig.udsDirectoryTrusted(socketPath: socket, uid: otherUID))  // not made yet: nothing to dial
+        #expect(throws: EngineConfig.UDSDirectoryError.self) { try EngineConfig.prepareUDSDirectory(socketPath: socket, uid: otherUID) }
+        #expect(!EngineConfig.udsDirectoryTrusted(socketPath: socket, uid: otherUID))
+        try EngineConfig.prepareUDSDirectory(socketPath: "/var/empty/not-ours/fichero.sock", uid: otherUID)
+        #expect(EngineConfig.udsDirectoryTrusted(socketPath: "/var/empty/not-ours/fichero.sock", uid: otherUID))
     }
 
     @Test("socket path stays well under the ~104-byte sun_path limit")
