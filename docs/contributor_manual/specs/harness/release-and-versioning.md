@@ -617,6 +617,17 @@ its own Build order.
 - Tests: fichero-server/tests/unit/scripts/test_check_mac_app_store_target.py, fichero-server/tests/unit/scripts/test_embed_phase_one_engine_for_dmg_and_mas_3982.py
 - Size: M
 
+### Stage 6 — signing lines of two companion specs (milestone `Security and dependencies`)
+
+#### Step 6.1 — the DMG's engine is signed with the sandboxed entitlements; the App Store build has no channel (#5741, #5121)
+- Behaviours: `signing.dmg-engine-sandboxed-entitlements`, `signing.rung-2-proved-by-one-notarization`, `channel.app-store-has-no-channel`
+- Tests: fichero-server/tests/unit/scripts/test_resign_engine_entitlement_keys.py, fichero-server/tests/unit/scripts/test_check_mac_app_store_target.py
+- Size: M
+
+The `signing.*` lines are in `testing/xcode-build-configs.md` and the `channel.*` line in
+`harness/release-channels-and-feature-tiers.md`; neither spec has a build order, and this lane signs and publishes
+what they describe.
+
 ## Future (ideas, not scheduled)
 - (#4255) Trademark notice is in LICENSING.md:20; formal wordmark registration is an external legal step, not code.
 - (#4273) Release speed pass (shared SPM derived data, parallel Apple round-trips); optimisation, not behaviour.
