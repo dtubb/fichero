@@ -103,7 +103,7 @@ class ItemTypeRegistry {
         if let handler = createWorkspace {
             items.append(ItemTypeDefinition(
                 id: "workspace",
-                name: "Workspace",
+                name: "Research Folder",
                 icon: "square.grid.2x2",
                 category: .aiTools,
                 handler: handler

@@ -311,7 +311,7 @@ struct ChatView: View {
     }
 
     /// Shared bottom mini-toolbar (#3532) — a per-tab status line plus the
-    /// on-demand "Save as Workspace" action (#3533): a chat is ephemeral until
+    /// on-demand "Keep in Research Folder…" action (#3533): a chat is ephemeral until
     /// the user saves it as a persistent workspace node (#3547 backend).
 
     /// Persist the current conversation as a workspace via the store (#3533).
