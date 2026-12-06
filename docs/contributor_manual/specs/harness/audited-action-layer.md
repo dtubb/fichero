@@ -164,8 +164,11 @@ Earlier documents, now folded in or kept as the manual:
   request has no user; a job's `ActionContext` keeps the default actor `"system"`. Tests:
   `test_multiuser_off_request_state_keeps_system_actor`,
   `test_an_invoke_whose_request_has_no_user_is_refused_and_writes_no_row`,
-  `test_a_job_context_records_system`. The #2980 bootstrap-and-session contract cases
-  (multiuser on and bootstrap, multiuser on and a viewer session) are not yet pinned.
+  `test_a_job_context_records_system`. A loopback bootstrap request resolves to the owner with
+  multiuser on or off (manager ruling 2026-12-06, owner may revisit): its edits record
+  `owner`, pinned by `test_a_loopback_bootstrap_invoke_records_the_owner_as_actor`. A multiuser
+  session records its username and a viewer is refused:
+  `test_audited_create_mutations_enforce_multiuser_write_authz`.
 - `audit.every-mutating-route-uses-the-registry` — **[BROKEN]** (#4831) every mutating route
   under `api/routes/kg/` and `api/routes/entity/` calls `registry.invoke` in its own body.
   `scripts/check_routes_use_action_layer.py` finds 7 violations and 5 read-only by-design routes
