@@ -44,7 +44,8 @@ extension ShareSettingsView {
             shareError = nil
             defer { isApplyingChange = false }
             do {
-                try await backendService.start()
+                guard let engineRestart else { throw EngineRestartUnavailable() }
+                try await engineRestart("the Sharing card found the engine not running") {}
             } catch {
                 showFailure(error, "Couldn't start the engine")
             }

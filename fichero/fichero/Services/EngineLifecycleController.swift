@@ -83,6 +83,22 @@ final class EngineLifecycleController {
         await connect(restart: true)
     }
 
+    /// The one restart (`engine.one-restart-path`, #7244): stop the engine, run `whileStopped`, start it, end with one
+    /// running engine when a start already in flight was waited for and our stop killed it (#5909), read health and
+    /// point the generated clients at the host. Every screen that restarts the engine calls this and no other
+    /// `backendService.stop()` / `start()` exists outside this file and the service. `reason` is logged. Throws what
+    /// `start()` throws; the caller words the failure.
+    func restart(reason: String, whileStopped: () -> Void = {}) async throws {
+        logger.info("Engine restart asked: \(reason, privacy: .public)")
+        backendService.stop(askedBy: reason)
+        whileStopped()
+        try await backendService.start()
+        if EmbeddedBackendService.needsAnotherStart(status: backendService.status) { try await backendService.start() }
+        await appState.checkBackendHealth()
+        appState.reconfigureGeneratedClientsForCurrentHost()
+        libraryManager.reconfigureGeneratedClientsForCurrentHost()
+    }
+
     /// Auto-restart the supervised embedded backend after a mid-session drop
     /// (#4064), REUSING the existing spawn supervisor (#2611) — never a new
     /// spawn mechanism. Bounded retries with backoff; only when they run out

@@ -21,10 +21,11 @@ struct EngineHostSwitchTests {
 
     private func make(_ log: Log) -> EngineHostSwitch {
         EngineHostSwitch(
-            stop: { log.steps.append("stop") },
             setHost: { log.host = $0; log.steps.append("set \($0)") },
             repoint: { log.steps.append("repoint") },
-            start: {
+            restart: { whileStopped in
+                log.steps.append("stop")
+                whileStopped()
                 log.steps.append("start")
                 if log.startFails > 0 { log.startFails -= 1; throw URLError(.cannotConnectToHost) }
             },

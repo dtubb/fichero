@@ -89,4 +89,35 @@ struct EngineRestartPolicyTests {
         #expect(EngineRestartPolicy.busySentence(failures: 7)
             == "The engine is busy: no answer for 35 s. It is not restarted while it works.")
     }
+
+    // engine.one-restart-path (#7244): the controller is the one place the engine is stopped and started for a restart.
+    @Test func noFileOutsideTheControllerAndTheServiceStopsOrStartsTheEngine() throws {
+        let root = try AppSource.root()
+        let files = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
+        var scanned = 0
+        var offenders: [String] = []
+        for case let url as URL in files where url.pathExtension == "swift" {
+            let name = url.lastPathComponent
+            if name.hasPrefix("EmbeddedBackendService") || name.hasPrefix("EngineLifecycleController") { continue }
+            scanned += 1
+            let source = try String(contentsOf: url, encoding: .utf8)
+            if source.contains("backendService.stop(") || source.contains("backendService.start(") { offenders.append(name) }
+        }
+        #expect(scanned > 100, "the scan must see the app's files")
+        #expect(offenders.isEmpty, "restart through EngineLifecycleController.restart(reason:): \(offenders)")
+    }
+
+    @Test func restartRunsStopStartHealthAndClientRepointingOnceInThatOrder() throws {
+        let source = try String(
+            contentsOf: AppSource.root().appendingPathComponent("Services/EngineLifecycleController.swift"), encoding: .utf8)
+        let body = try #require(source.components(separatedBy: "func restart(reason:").dropFirst().first)
+        let order = ["backendService.stop(", "backendService.start(", "needsAnotherStart", "checkBackendHealth()",
+                     "appState.reconfigureGeneratedClientsForCurrentHost()",
+                     "libraryManager.reconfigureGeneratedClientsForCurrentHost()"]
+        var from = body.startIndex
+        for needle in order {
+            let hit = try #require(body.range(of: needle, range: from..<body.endIndex), "\(needle) missing or out of order")
+            from = hit.upperBound
+        }
+    }
 }

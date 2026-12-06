@@ -93,12 +93,9 @@ extension ShareLibrarySheet {
             return
         }
 
-        backendService.stop()
         do {
-            try await backendService.start()
-            await appState.checkBackendHealth()
-            appState.reconfigureGeneratedClientsForCurrentHost()
-            libraryManager.reconfigureGeneratedClientsForCurrentHost()
+            guard let engineRestart else { throw EngineRestartUnavailable() }
+            try await engineRestart("Sharing was turned on from the Share sheet") {}
         } catch {
             showFailure(error, "Couldn't turn Sharing on")
         }

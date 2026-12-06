@@ -7,6 +7,7 @@ struct EngineSettingsView: View {
     @Environment(AppState.self) var appState
     @Environment(EmbeddedBackendService.self) var backendService
     @Environment(LibraryManager.self) var libraryManager
+    @Environment(\.engineRestart) var engineRestart
     @AppStorage(EngineConfig.userDefaultsKey) private var engineHost = EngineConfig.defaultHostString
 
     @State private var storageStats: StorageStats?
@@ -86,7 +87,7 @@ struct EngineSettingsView: View {
         await advanced.commit(stored: engineHost) { from, target, notResponding in
             try await EngineHostSwitch.standard(
                 appState: appState, backendService: backendService, libraryManager: libraryManager,
-                setHost: { engineHost = $0 }
+                restart: engineRestart, setHost: { engineHost = $0 }
             ).run(from: from, to: target, notResponding: notResponding)
         }
         advanced.sync(stored: engineHost)
@@ -96,12 +97,9 @@ struct EngineSettingsView: View {
         isRestarting = true
         restartError = nil
         defer { isRestarting = false }
-        backendService.stop()
         do {
-            try await backendService.start()
-            await appState.checkBackendHealth()
-            appState.reconfigureGeneratedClientsForCurrentHost()
-            libraryManager.reconfigureGeneratedClientsForCurrentHost()
+            guard let engineRestart else { throw EngineRestartUnavailable() }
+            try await engineRestart("Restart in Settings › Engine") {}
             await appState.identityStore.load()
         } catch {
             restartError = error.localizedDescription
