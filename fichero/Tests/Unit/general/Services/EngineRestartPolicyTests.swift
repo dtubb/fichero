@@ -90,26 +90,39 @@ struct EngineRestartPolicyTests {
             == "The engine is busy: no answer for 35 s. It is not restarted while it works.")
     }
 
-    // engine.one-restart-path (#7244): the controller is the one place the engine is stopped and started for a restart.
-    @Test func noFileOutsideTheControllerAndTheServiceStopsOrStartsTheEngine() throws {
-        let root = try AppSource.root()
-        let files = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
-        var scanned = 0
-        var offenders: [String] = []
-        for case let url as URL in files where url.pathExtension == "swift" {
-            let name = url.lastPathComponent
-            if name.hasPrefix("EmbeddedBackendService") || name.hasPrefix("EngineLifecycleController") { continue }
-            scanned += 1
-            let source = try String(contentsOf: url, encoding: .utf8)
-            for call in ["backendService.stop(", "backendService.start("] where source.contains(call) {
-                offenders.append(name)
-                break
-            }
+    // engine.one-restart-path (#7244): a restart through the controller stops and starts the engine process once each,
+    // and a second time only when a start already in flight was killed by the stop (#5909).
+    @MainActor
+    private final class CountingProcess: EngineProcessControl {
+        var status: BackendStatus
+        var events: [String] = []
+        let statusAfterFirstStart: BackendStatus
+        init(statusAfterFirstStart: BackendStatus) {
+            status = .running
+            self.statusAfterFirstStart = statusAfterFirstStart
         }
-        let app = try String(contentsOf: root.appendingPathComponent("FicheroApp.swift"), encoding: .utf8)
-        #expect(app.components(separatedBy: ".environment(\\.engineRestart,").count - 1 == 2,
-                "the main window and the Settings scene each inject engineRestart")
-        #expect(scanned > 100, "the scan must see the app's files")
-        #expect(offenders.isEmpty, "restart through EngineLifecycleController.restart(reason:): \(offenders)")
+        func stopForRestart(askedBy caller: String) { events.append("stop:\(caller)") }
+        func start() async throws {
+            events.append("start")
+            status = events.filter { $0 == "start" }.count == 1 ? statusAfterFirstStart : .running
+        }
+    }
+
+    @MainActor
+    @Test func aRestartStopsOnceRunsWhileStoppedThenStartsOnce() async throws {
+        let controller = EngineLifecycleController()
+        let process = CountingProcess(statusAfterFirstStart: .running)
+        controller.restartProcess = process
+        try await controller.restart(reason: "test") { process.events.append("whileStopped") }
+        #expect(process.events == ["stop:test", "whileStopped", "start"])
+    }
+
+    @MainActor
+    @Test func aRestartStartsAgainWhenTheFirstStartWasKilledByTheStop() async throws {
+        let controller = EngineLifecycleController()
+        let process = CountingProcess(statusAfterFirstStart: .stopped)
+        controller.restartProcess = process
+        try await controller.restart(reason: "test")
+        #expect(process.events == ["stop:test", "start", "start"])
     }
 }

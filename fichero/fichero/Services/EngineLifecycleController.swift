@@ -36,6 +36,9 @@ final class EngineLifecycleController {
     /// engine. One per app.
     let backendService = EmbeddedBackendService()
 
+    /// What `restart(reason:whileStopped:)` stops and starts. The app's engine process; a test swaps in a counting fake.
+    var restartProcess: any EngineProcessControl
+
     /// The connection half — readiness probe, auth, heartbeat, and the observable
     /// `EngineSession` phase the window gate renders.
     let appState = AppState()
@@ -51,6 +54,7 @@ final class EngineLifecycleController {
     private var isConnecting = false
 
     init() {
+        restartProcess = backendService
         // Fetch the readiness probe through the app-wide generated client so it
         // rides the same transport (UDS / in-memory / HTTPS) and auth middleware
         // the app uses — a UDS-only engine never answered the old raw-URLSession
@@ -90,10 +94,10 @@ final class EngineLifecycleController {
     /// `start()` throws; the caller words the failure.
     func restart(reason: String, whileStopped: () -> Void = {}) async throws {
         logger.info("Engine restart asked: \(reason, privacy: .public)")
-        backendService.stop(askedBy: reason)
+        restartProcess.stopForRestart(askedBy: reason)
         whileStopped()
-        try await backendService.start()
-        if EmbeddedBackendService.needsAnotherStart(status: backendService.status) { try await backendService.start() }
+        try await restartProcess.start()
+        if EmbeddedBackendService.needsAnotherStart(status: restartProcess.status) { try await restartProcess.start() }
         await appState.checkBackendHealth()
         appState.reconfigureGeneratedClientsForCurrentHost()
         libraryManager.reconfigureGeneratedClientsForCurrentHost()
@@ -445,3 +449,15 @@ final class EngineLifecycleController {
     }
 }
 #endif
+
+/// The stop and start `EngineLifecycleController.restart` makes of the engine process.
+@MainActor
+protocol EngineProcessControl: AnyObject {
+    var status: BackendStatus { get }
+    func stopForRestart(askedBy caller: String)
+    func start() async throws
+}
+
+extension EmbeddedBackendService: EngineProcessControl {
+    func stopForRestart(askedBy caller: String) { stop(askedBy: caller) }
+}
