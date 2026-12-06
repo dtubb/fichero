@@ -5549,6 +5549,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `::test_a_fresh_gui_proof_is_reused_for_10_min_and_a_stale_one_is_launched_again`,
   `::test_a_stale_gui_row_is_probed_again_before_a_gui_rung_is_placed_and_unknown_routes_like_false`,
   `fichero-builder/tests/test_swift_not_run.py`.
+  Where a runner's build tree lives is its `[check].remote` path, never code (2026-12-05, owner: the iMac's trees move to the internal disk so the console user can read them: macOS privacy control refused the removable volume); changing that path moves the tree.
 - `local.flow.shortcut-runner-storm-is-reaped` [OK] (#6589; built 2026-12-05; 11:10-12:00 the iMac ran at load 500-750 on 10 cores with
   the CPU 15-20% idle, from 39 and 42 macOS `BackgroundShortcutRunner` processes under two accounts, and every imac gate was refused
   for 50 minutes) — (1) the GUI launch proof is per ssh target (user and host), not per gate dir: one launch within 10 min answers
