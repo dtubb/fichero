@@ -215,7 +215,7 @@ Earlier documents, now folded in or kept as the manual:
   only `ActionAudit`, then the table's writes and the two routes are deleted. Tests to write: a
   merge writes one row in one table; the history lists it with its actor; its undo through the
   registry route restores both entities; the generated client has no entity-curation undo call.
-- `audit.agent-write-policy-is-one-gate` — **[BROKEN]** (#7230) (owner question pending) a
+- `audit.agent-write-policy-is-one-gate` — **[BROKEN]** (#7230) (ruled 2026-12-06: fold it in) a
   model's write is allowed, held or refused in one place, inside `registry.invoke`, and the
   decision is on its `ActionAudit` row. Today `/api/agents/write*` and
   `/api/policies/orchestration*` (`api/routes/workflow/orchestration.py`,
@@ -294,17 +294,17 @@ Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.m
 
 #### Step 1.1 — a request-bound action with no user is refused; "system" is for jobs only (#3129)
 - Behaviours: `audit.request-without-user-is-refused`
-- Tests: to write in fichero-server/tests/unit/security: a request with no user is refused and writes no row; a job records "system"; the bootstrap and session contract cases (#2980)
+- Tests: fichero-server/tests/unit/security/test_invoke_actor_cannot_be_forged.py, fichero-server/tests/unit/actions/test_actor_attribution.py (new cases in those files): a request with no user is refused and writes no row; a job records "system"; the bootstrap and session contract cases (#2980)
 - Size: S
 
 #### Step 1.2 — MutationLog and its undo route retire; ActionAudit is the one log (#7228)
 - Behaviours: `audit.one-log-not-two`
-- Tests: fichero-server/tests/unit/kg/test_mutations.py; to write: no source constructs a MutationLog; the document-delete cascade and the NLP-draft purge write one ActionAudit row each
+- Tests: fichero-server/tests/unit/kg/test_mutations.py (new cases in that file): no source constructs a MutationLog; the document-delete cascade and the NLP-draft purge write one ActionAudit row each
 - Size: M
 
 #### Step 1.3 — merge, split and authority link write one trail; the entity-curation audit routes go (#7229)
 - Behaviours: `audit.merge-history-reads-the-action-record`
-- Tests: fichero-server/tests/unit/api/test_routes_entity_curation.py; to write: one row in one table per merge, the history reads ActionAudit, undo through the registry route, no entity-curation undo call in the generated client
+- Tests: fichero-server/tests/unit/api/test_routes_entity_curation.py (new cases in that file): one row in one table per merge, the history reads ActionAudit, undo through the registry route, no entity-curation undo call in the generated client
 - Depends on: 1.2
 - Size: M
 
@@ -316,24 +316,24 @@ Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.m
 
 #### Step 1.5 — the whole-tree list of direct writers becomes a ratchet with a class per handler (#4084)
 - Behaviours: `actions.no-residual-direct-mutations`
-- Tests: fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py; to write: the list fails on an unclassed handler and on a count that rises
+- Tests: fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py (new cases in that file): the list fails on an unclassed handler and on a count that rises
 - Depends on: 1.4
 - Size: M
 
 #### Step 1.6 — a research browser save is an audited action with an inverse (#4435)
 - Behaviours: `audit.research-source-actions`
-- Tests: fichero-server/tests/unit/models/test_research_notes_actions.py; to write: a browser save writes one audit row and is undone through its inverse
+- Tests: fichero-server/tests/unit/models/test_research_notes_actions.py (new case in that file): a browser save writes one audit row and is undone through its inverse
 - Size: S
 
 #### Step 1.7 — every undo-coverage gap records a decided reason (#7231)
 - Behaviours: `audit.every-mutating-op-has-an-undo-surface-or-says-why-not`
-- Tests: fichero-server/tests/unit/scripts/test_check_undo_coverage.py; to write: the guard refuses the generic reason
+- Tests: fichero-server/tests/unit/scripts/test_check_undo_coverage.py (new case in that file): the guard refuses the generic reason
 - Depends on: 1.5
 - Size: M
 
 #### Step 1.8 — the agent-write policy is evaluated inside registry.invoke; its own routes and audit table go (#7230)
 - Behaviours: `audit.agent-write-policy-is-one-gate`
-- Tests: fichero-server/tests/unit/api/test_agent_write_policy_is_durable.py; to write: a holding rule stops a model actor's action in registry.invoke and the decision is on the audit row
+- Tests: fichero-server/tests/unit/api/test_agent_write_policy_is_durable.py (new cases in that file): a holding rule stops a model actor's action in registry.invoke and the decision is on the audit row
 - Depends on: 1.1
 - Size: M
 
@@ -341,7 +341,7 @@ Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.m
 
 #### Step 2.1 — a guard diffs the CLI's and MCP's mutating operations against the registry (#4847)
 - Behaviours: `audit.only-the-action-surface-reaches-capabilities`
-- Tests: fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py, fichero-cli/tests/test_cli_reaches_capabilities_only_over_http.py; to write: the diff
+- Tests: fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py, fichero-cli/tests/test_cli_reaches_capabilities_only_over_http.py (new case in the first file): the diff
 - Depends on: 1.5
 - Size: M
 
@@ -353,17 +353,17 @@ Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.m
 
 #### Step 2.3 — move actions for an artifact, an annotation and a page, so a drop has one to call (#3707)
 - Behaviours: `actions.drop-resolves-to-typed-action`
-- Tests: to write in fichero-server/tests/unit/api: each of the three moved by its action and undone
+- Tests: fichero-server/tests/unit/api/test_action_layer_batch3.py (new cases in that file): each of the three moved by its action and undone
 - Size: M
 
 #### Step 2.4 — App Intents take typed entities and the delete intent asks first (#3304)
 - Behaviours: `audit.app-intents-use-typed-entities-not-raw-ids`
-- Tests: to write in fichero/Tests/Unit/mac: each FicheroActionIntents record parameter is an AppEntity with a query; the delete intent requests confirmation
+- Tests: fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift (a new suite in that file, the Mac automation-door tests): each FicheroActionIntents record parameter is an AppEntity with a query; the delete intent requests confirmation
 - Size: S
 
 #### Step 2.5 — AppleScript engine verbs come from the registry and run through /api/actions/invoke (#5262)
 - Behaviours: `audit.applescript-is-a-door-onto-the-action-layer`
-- Tests: fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift; to write: an engine verb writes one audit row through the invoke route
+- Tests: fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift (new case in that file): an engine verb writes one audit row through the invoke route
 - Depends on: 2.1
 - Size: M
 
