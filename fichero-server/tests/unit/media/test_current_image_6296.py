@@ -29,9 +29,11 @@ def _page(db, tmp_path, name="page.png"):
 
 
 def _red_at(image_path, fraction):
+    """Red within JPEG's error: the edited picture is a quality-90 JPEG (`importer.scale.edited-image-cache-is-bounded`, #6834)."""
     with Image.open(image_path) as image:
         x, y = round(fraction[0] * image.width), round(fraction[1] * image.height)
-        return image.convert("RGB").getpixel((min(x, image.width - 1), min(y, image.height - 1))) == (255, 0, 0)
+        r, g, b = image.convert("RGB").getpixel((min(x, image.width - 1), min(y, image.height - 1)))
+        return r > 200 and g < 60 and b < 60
 
 
 def _edit(db, doc, operations):
