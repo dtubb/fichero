@@ -2559,60 +2559,6 @@ async def reorder_documents(
     return ReorderResponse.model_validate(result.result)
 
 
-def import_uploaded_file_impl(
-    db: Database,
-    file_path: Path,
-    *,
-    original_filename: str | None = None,
-    parent_id: str | None = None,
-) -> Document:
-    """Ingest a file already on disk (COPY mode) and create a Document.
-
-    Extracted from the ``POST /import`` route so the route and the
-    ``import.upload_file`` action share the SAME ingest + filename-preservation
-    logic (iterate-not-replace, EPIC #1848 / #2014). The caller owns the file's
-    lifecycle — the route writes+cleans a multipart temp file; the action is
-    handed a server-side path it does not delete.
-    """
-    from fichero_server.importers.ingest import ingest_file, IngestMode
-    from fichero_server.importers.derivatives import queue_derivatives
-
-    # Get library package path from database path.
-    # db.path is like /path/to/Library.fichero/fichero.duckdb
-    # package_path should be /path/to/Library.fichero
-    package_path = Path(db.path).parent
-
-    # Ingest the file (copies to library storage and saves to database).
-    # original_filename rides INTO ingest (#4471), not as a post-hoc rename:
-    # the old #1104 fixup renamed only the parent AFTER page children were
-    # created, so every page kept "fichero_upload_<random>.pdf - Page N" and
-    # metadata recorded the server temp dir as source_path — provenance loss
-    # on an archival corpus. Inside ingest, the real name lands before pages
-    # are named and the temp path is never recorded as a source.
-    from fichero_server.importers.sources_folder import import_parent_id
-
-    doc = ingest_file(
-        path=file_path,
-        mode=IngestMode.COPY,  # Copy file into library
-        # Where the upload names, else the project's Sources folder (#5413).
-        parent_id=import_parent_id(db, parent_id),
-        extract_metadata=True,  # Extract file metadata
-        extract_text=True,  # Extract text for search
-        # Deferred (2026-08-09): the upload request used to block on the
-        # ~19s embedding-model load plus per-page compute — the frozen
-        # 'Import…' button. The derivative stage embeds after the response.
-        auto_embed=False,
-        save=True,  # Save to database
-        db=db,  # Database instance
-        package_path=package_path,  # Library package path
-        original_filename=original_filename,
-    )
-    queue_derivatives([doc], library_path=package_path, db=db)
-
-    logger.info(f"Imported document: {doc.id} ({doc.name})")
-    return doc
-
-
 @router.post("/import")
 async def import_file(
     request: Request,
@@ -4582,8 +4528,8 @@ def _action_list_document_trash(
 # ---------------------------------------------------------------------------
 # import.upload_file (EPIC #1848 / #2014) — the IMPORT-domain action for the
 # multipart ``POST /import`` route. The file/folder/xlsx import actions live in
-# ``api/routes/ingest.py``; this one lives here because it wraps the upload
-# route's ``import_uploaded_file_impl``. Creates ONE document, so — like
+# ``api/routes/ingest.py``; this one lives here because it calls the
+# shared ``import_file_impl``. Creates ONE document, so — like
 # ``document.create`` and ``import.file`` — it inverts to ``document.delete``.
 
 
@@ -4650,12 +4596,17 @@ def _action_import_upload_file(
                 status_code=400,
                 detail="Upload path must stay inside the library package",
             ) from exc
-    doc = import_uploaded_file_impl(
+    from fichero_server.api.routes.ingest.core import IngestFileRequest, import_file_impl
+    from fichero_server.importers.derivatives import queue_derivatives
+
+    package_path = Path(db.path).parent
+    doc = import_file_impl(
         db,
-        file_path,
+        IngestFileRequest(path=str(file_path), parent_id=params.parent_id, mode="copy"),
+        package_path,
         original_filename=params.original_filename,
-        parent_id=params.parent_id,
     )
+    queue_derivatives([doc], library_path=package_path, db=db)
     # A TEI, PAGE or ALTO file on its own is a document of its pages (#5143).
     from fichero_server.api.routes.document.format_import import import_file_as_pages
 

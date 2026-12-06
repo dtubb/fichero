@@ -578,7 +578,8 @@ async def browser_save(
     import httpx  # lazy (#3985): keep off the engine boot path
     import tempfile
     from pathlib import Path as _Path
-    from fichero_server.importers.ingest import ingest_file, IngestMode
+    from fichero_server.api.routes.ingest.core import IngestFileRequest, import_file_impl
+    from fichero_server.importers.derivatives import queue_derivatives
 
     if await _is_sandbox_violation(request.url):
         raise HTTPException(status_code=400, detail="URL scheme not allowed in sandboxed fetch")
@@ -625,25 +626,19 @@ async def browser_save(
         with os.fdopen(fd, "wb") as f:
             f.write(raw_bytes)
 
-        from fichero_server.importers.sources_folder import import_parent_id
-
         package_path = _Path(db.path).parent
-        doc = ingest_file(
-            path=temp_path,
-            mode=IngestMode.COPY,
-            # Where the save names, else the project's Sources folder (#5413).
-            parent_id=import_parent_id(db, request.parent_folder_id),
-            extract_metadata=True,
-            extract_text=True,
-            save=True,
-            db=db,
-            package_path=package_path,
+        doc = import_file_impl(
+            db,
+            IngestFileRequest(
+                path=str(temp_path),
+                # Where the save names, else the project's Sources folder (#5413): the body resolves it.
+                parent_id=request.parent_folder_id,
+                mode="copy",
+            ),
+            package_path,
+            original_filename=display_name,
         )
-
-        # Fix display name (ingest derives from temp filename)
-        if doc.name != display_name:
-            doc.name = display_name
-            db.save(doc)
+        queue_derivatives([doc], library_path=package_path, db=db)
 
         # Tag with research context
         doc.metadata = {
