@@ -101,11 +101,14 @@ struct EngineRestartPolicyTests {
             if name.hasPrefix("EmbeddedBackendService") || name.hasPrefix("EngineLifecycleController") { continue }
             scanned += 1
             let source = try String(contentsOf: url, encoding: .utf8)
-            for call in ["backendService.stop(", "backendService.start("] where source.range(of: call) != nil {
+            for call in ["backendService.stop(", "backendService.start("] where source.contains(call) {
                 offenders.append(name)
                 break
             }
         }
+        let app = try String(contentsOf: root.appendingPathComponent("FicheroApp.swift"), encoding: .utf8)
+        #expect(app.components(separatedBy: ".environment(\\.engineRestart,").count - 1 == 2,
+                "the main window and the Settings scene each inject engineRestart")
         #expect(scanned > 100, "the scan must see the app's files")
         #expect(offenders.isEmpty, "restart through EngineLifecycleController.restart(reason:): \(offenders)")
     }

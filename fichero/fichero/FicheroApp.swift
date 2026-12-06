@@ -734,6 +734,8 @@ struct FicheroApp: App {
                 // grabbing FeatureManager.shared themselves, so the scene must inject it.
                 // A singleton is legitimate at the composition root — not in a pane.
                 .environment(FeatureManager.shared)
+                // The Settings panes that restart the engine read this; the main window's value does not reach here.
+                .environment(\.engineRestart, { try await appDelegate.controller.restart(reason: $0, whileStopped: $1) })
         }
     }
 }
