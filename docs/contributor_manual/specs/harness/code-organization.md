@@ -681,13 +681,13 @@ Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py, 
 - Depends on: 1.1
 - Size: M
 
-#### Step 1.4 — the generator range cap
+#### Step 1.4 — the generator range cap (#6608)
 - Behaviours: `code-org.ratchet.generated-warnings-fixed-at-source`
 - Tests: fichero/fichero-api-client/Tests/FicheroAPIClientTests/GeneratorRangeCapTests.swift; (to write) the generated bucket of `check_swift_compiler_warning_ratchet` at zero on a clean build
 - Depends on: 1.3
 - Size: S
 
-#### Step 1.5 — dead code out
+#### Step 1.5 — dead code out (#6606)
 - Behaviours: `code-org.dead.test-only-code`, `code-org.dead.waiver`
 - Tests: scripts/check_dead_files.py (the test-only report), (to write) `_check_floor.require_reasoned_allowlist`
 - Depends on: 1.3
