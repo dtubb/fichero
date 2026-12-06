@@ -5429,7 +5429,10 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   (600 s cap; a run that times out is not a red, the ladder decides). Test: fichero-builder/tests/test_dry_run.py (a red
   prediction is told twice, then the run ends; a green one ends at the first DONE; the changed test files run and a red one
   is told; a green or timed-out run is not a red), fichero-builder/tests/test_done_gate.py (a merge commit is refused with the fix), fichero-builder/tests/test_autofix.py (the precheck runs `ready` and a
-  red names it). (#6589, #7196)
+  red names it). (#6589, #7196) Built 2026-12-06 (#7272; worker journal: 193 guards-lock waits over 30 s this week, the
+  longest 9,312 s): the prediction waits at most 120 s for any lock (the guards lock another lane holds), then writes a `lock`
+  row `gave-up` naming the holder, and the ladder judges the step; the ladder's own waits are not limited. Test:
+  fichero-builder/tests/test_dry_run.py (test_the_prediction_gives_up_on_a_held_guards_lock_with_a_row_and_the_ladder_judges).
 - `local.speed.big-steps-are-split-before-they-are-sent` [OK] — a step whose milestone names more than five issues is
   queued as parts `<step>.p1`, `.p2`, ... of near-equal size in issue order; each part's brief carries only its issues and
   the spec map of the whole step, part k waits for part k-1, and a step that waited for the whole waits for the last part.

@@ -613,7 +613,7 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
         st["lanes_note"] += f" · {st['live_sessions']} live session(s)"
     st["machines"] = MACHINES
     st["load_peak"] = load_profile.peak(journal.STATE / "load-profile.jsonl", now)  # #6887: what drove this Mac's last peak today
-    acquired = {(r.get("pid"), r.get("name")) for r in rows if r.get("event") == "lock" and r.get("state") == "acquired"}
+    acquired = {(r.get("pid"), r.get("name")) for r in rows if r.get("event") == "lock" and r.get("state") in ("acquired", "gave-up")}
     # a waiter that died (tmux crash 2026-11-08) never wrote `acquired`: its row is not a wait. flock is released by the kernel when
     # its holder dies, so a dead holder never blocks anyone; only a live waiter's row shows
     st["lock_waits"] = [dict(r) for r in rows if r.get("event") == "lock" and r.get("state") == "waiting" and (r.get("pid"), r.get("name")) not in acquired
