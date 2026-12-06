@@ -25,7 +25,7 @@ phases:
     lanes: 6
     exit: "Open a folder of page photos, run Find Regions, Find Lines and Read on 200 pages, quit and relaunch mid-run and it resumes; watch Run, Step, File and Tool in Activity with no wrong spinner; fix lines in the segment editor and the edited lines re-read; pick Alpha in Settings and get the Alpha build."
     lane_ids: [seg-draw, seg-finish, seg-inspector, runner-reliability, activity, launch]
-    milestones: [source-model, recipes-run, activity, segment-representations]
+    milestones: [code-organization, source-model, recipes-run, activity, segment-representations]  # code-organization: owner 2026-12-06, tier 1 (the Swift core module first); its lane id is the manager's to add
     planned: [segments-and-geometry, segment-editor, release-channels]
     document: ["manual: your-first-project", "manual: correcting-a-page", "video: core-loop-private"]
   - id: things
