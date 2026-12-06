@@ -279,6 +279,19 @@ one thing that reads as unexplained plumbing today is exactly `settings.mlx-runt
 status`'s gap: a green dot that doesn't mean "ready" is worse than a toggle, because it
 looks like a fact rather than a choice.
 
+## Build order
+
+The spec is DRAFT; the guard reads this section as warnings. Only the step the milestone `Security and dependencies`
+asks for is written (`transport/cryptography-policy.md`, "Security build order"); the rest of the spec's open bullets
+are not yet cut into steps.
+
+### Stage 1 — Local-only, and key status that matches a call
+
+#### Step 1.1 — the local-only switch and its indicator; key status reads the keys a call uses; a remote engine is never sent the app's keys (#2063, #5369, #4820)
+- Behaviours: `settings.local-only-mode`, `keys.status-sees-supplied-keys`, `keys.add-provider-uses-the-one-store`, `keys.remote-engine-not-app-business`
+- Tests: to write: the switch writes the local-only setting and the indicator follows it; a key-status read reports a key the app supplied; a key entered in Add Provider is not written to the engine keychain; `supplyProviderKeysToEngine()` returns before supplying when the engine is remote
+- Size: M
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
