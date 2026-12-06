@@ -143,7 +143,7 @@ def test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_s
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     r, pinned, base = _repo(tmp_path)
     seen = []
-    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False: cfg)
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False, rows_only=False: cfg)
     monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
 
     def swift(tree, cfg, only=(), timeout_s=None):
@@ -165,7 +165,7 @@ def test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_s
 def _train_rung(tmp_path, monkeypatch, seen):
     """The real train rung over a fake swift_tests that is NOT RUN on every runner, as the M4 hang and the iMac's gate were."""
     r, pinned, base = _repo(tmp_path)
-    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False: cfg)
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False, rows_only=False: cfg)
     monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
 
     def swift(tree, cfg, only=(), timeout_s=None):
@@ -353,7 +353,7 @@ def test_the_canary_starts_with_the_trains_rungs_and_the_swift_rung_waits_for_it
     import time
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     r, pinned, base = _repo(tmp_path)
-    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False: cfg)
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False, rows_only=False: cfg)
     monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
     monkeypatch.setattr(train, "names_for", lambda *a, **k: ["guards", "swift-tests"])
     order = []
@@ -583,13 +583,23 @@ def test_no_runner_with_a_gui_proof_still_routes_the_swift_unit_tests_to_the_lea
     """#6589 (2026-12-05 15:34, builder-live 9e04881eb0: every row `gui: false`, train cancelled, swift-down set): the unit tests need no screen."""
     journal.append("runner", **_row("imac:~/g", load=6.0, gui=False, gui_why="the GUI host cannot read its build tree"))
     journal.append("runner", **_row("m4:~/g", load=1.0, gui=False, gui_why="launched but gave no answer of a screen"))
-    r = check_tool.routed(CFG, CFG.swift_tests, "swift-tests")
+    r = check_tool.routed(CFG, CFG.swift_tests, "swift-tests", rows_only=True)
     assert r.build_remote == "m4:~/g"
+    assert check_tool._build_hosts(r) == ("m4:~/g", "imac:~/g"), "the failover list keeps the runners with a row, never 'local'"
     runs = []
     _fake(monkeypatch, "Executed 4 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **", True, runs)
     out = check_tool.swift_tests(state, r)
     assert out["ok"] and not out.get("not_run") and runs and runs[0][0] == "m4:~/g"
     assert check_tool.swift_down() is None
+
+
+def test_the_unit_tests_keep_the_row_filters_a_host_with_no_row_is_never_kept_and_local_stays_out(state):
+    journal.append("runner", **_row("m4:~/g", load=1.0, gui=False, gui_why="no screen"))
+    r = check_tool.routed(CFG, CFG.swift_tests, "swift-tests", rows_only=True)
+    assert check_tool._build_hosts(r) == ("m4:~/g",), "imac has no row; local is not kept while runners are listed"
+    assert r.night_build_remotes == ()
+    journal.append("runner", **_row("m4:~/g", reachable=False))
+    assert check_tool._build_hosts(check_tool.routed(CFG, CFG.swift_tests, "swift-tests", rows_only=True)) == ()
 
 
 def test_the_ui_tests_wait_for_a_runner_with_a_gui_proof(state):

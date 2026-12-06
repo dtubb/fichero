@@ -5499,7 +5499,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   ring; base runs put the head's runner last. Every Mac runner has Xcode (manager msg-7), so the build rung (`build`: the ladder,
   the train, verify-all) and the train's Swift tests ask the same router through `check_tool.routed`: the pick becomes
   `[check].build_remote` for that run, which stays when none fits (the train's Swift tests excepted: a host with no runner row is
-  never chosen, and this Mac only by its own row, see `local.flow.swift-tests-need-an-unlocked-gui`); the train's one Swift retry goes to another runner
+  never chosen, and this Mac only by its own row, see `local.flow.swift-tests-need-an-unlocked-gui`; the unit tests need a reachable runner row, the UI tests a GUI proof, #6589); the train's one Swift retry goes to another runner
   than the routed one, and its base Swift run keeps `build_remote`. `builder run -- <cmd>` asks the same router (kind `run`): on the picked runner the
   tree is shipped, a python word becomes the runner's gate python, the runner's heavy lock is held and the copy is removed
   after; in place (light, none fits, or the runner is down) a heavy command holds this machine's heavy lock. One `ran` row
@@ -5526,7 +5526,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
 - `local.flow.swift-tests-need-an-unlocked-gui` [OK] (#6589; built 2026-12-02; the manager 2026-12-01 13:05: train-20261201-121144 retried
   NOT RUN on the M4 Air for 50 min, its console another user's locked session) — the runner probe reads the console user
   (`stat -f %Su /dev/console`), the ssh user and the screen lock (`CGSSessionScreenIsLocked` in `ioreg -n Root -d1`); a
-  runner row's `gui` is true only when the ssh user owns the console and no screen is locked. The train's Swift tests ask the
+  runner row's `gui` is true only when the ssh user owns the console and no screen is locked. The train's UI tests (`ui-smoke`; the Swift unit tests need only a reachable runner row, `rows_only`, #6589: same filters, no GUI proof) ask the
   router with `gui`: only a runner whose row says true fits (no reading does not fit), the pick leads the failover list, a
   runner whose row says false is dropped from it, and the one retry after a NOT RUN goes to the next runner in the list
   that is not the one it ran on. The `route` row names `gui`. Corrected 2026-12-03 (every runner read false while the iMac ran 5,240
