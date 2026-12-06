@@ -6107,7 +6107,10 @@ A cancel says why, and boards again only when it can run:
   read as mostly green. This corrects `local.train.second-train-on-the-first`. Serves rule 3. Test (to write):
   `fichero-builder/tests/test_train_queue.py`, case
   `test_no_second_train_starts_on_a_probe_train_or_after_trains_with_no_verdict`: five cancelled first trains, then a
-  probe train running with `overlap = 2`; today a second train starts.
+  probe train running with `overlap = 2`; today a second train starts. Built 2026-12-06 (#7305): the gate also refuses
+  while `swift-down.json` stands (a probe boards only then) and when one of the area's last five first-train results in
+  `queue.GATE` (kept in train-memory.json as `gate`) is cancelled, swift-held, timeout, infra or error; the size memory is
+  unchanged. Test: the case named above, one run per result and one for Swift down.
 - `local.reliable.no-verdict-train-hands-on-its-greens` [GAP] (#6589; review rank 11; each repeat in rank 1 ran about 25
   minutes of green rungs again) — when a train ends with no verdict and the next train holds the same heads on the same
   base, it starts from that train's candidate and its passed rows and runs only the rungs that have none. A changed

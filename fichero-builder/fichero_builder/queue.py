@@ -3448,6 +3448,8 @@ def _under_first(got: list) -> list:
 TRAIN_SIZE: list = [0]  # the next train's size (0 = [train].max_steps); kept in the state dir (train-memory.json) across a restart
 MEMORY_READ: list = [False]
 AREA_MEM: dict = {}  # [train].by_area: "docs" | "other" -> ([size], recent results); the "app" area (and every train with the key off) uses TRAIN_SIZE and RECENT
+GATE: dict = {}  # local.reliable.no-second-train-on-a-doomed-first: area -> the last five first-train results, no-verdict ones too
+GATE_NO = ("cancelled", "swift-held", "timeout", "infra", "error")  # one of these in the last five: no second train
 AREA_SKIPS: dict = {}  # area -> trains that left while a step of it waited (fair boarding: at 3 it boards next)
 LAST_AREA = [""]
 FIRST_AREA = [""]  # the area of the train in flight
@@ -3458,6 +3460,11 @@ def _mem(area: str) -> tuple[list, list]:
     if not TRAIN[0].by_area or area in ("", "app"):
         return TRAIN_SIZE, RECENT
     return AREA_MEM.setdefault(area, ([0], []))
+
+
+def _gate(area: str) -> list:
+    """The second-train gate's last five results for the area (the shared one with `[train].by_area` off)."""
+    return GATE.setdefault("app" if not TRAIN[0].by_area or area in ("", "app") else area, [])
 
 
 def train_size_file() -> Path:
@@ -3498,6 +3505,7 @@ def _train_memory(save_it: bool = False) -> None:
         d = {"size": TRAIN_SIZE[0], "recent": RECENT[-5:]}
         if TRAIN[0].by_area:
             d["areas"] = {a: {"size": AREA_MEM[a][0][0], "recent": AREA_MEM[a][1][-5:]} for a in ("docs", "other") if a in AREA_MEM}
+        d["gate"] = {a: g[-5:] for a, g in GATE.items()}
         f.write_text(json.dumps(d) + "\n")
         return
     if MEMORY_READ[0]:
@@ -3509,6 +3517,7 @@ def _train_memory(save_it: bool = False) -> None:
         for a in ("docs", "other"):
             m = (d.get("areas") or {}).get(a) or {"size": TRAIN_SIZE[0], "recent": RECENT}
             AREA_MEM[a] = ([int(m.get("size", 0))], [str(r) for r in m.get("recent", [])][-5:])
+        GATE.update({str(a): [str(r) for r in g][-5:] for a, g in (d.get("gate") or {}).items()})
 
 
 def _area(procs: Procs, s: dict) -> str:
@@ -3706,7 +3715,9 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     base_tid = ""
     if first:  # local.train.second-train-on-the-first: one more, on the running train's candidate, only when the trains are mostly green
         if (TRAIN[0].overlap < 2 or (SECOND.get("thread") and SECOND["thread"].is_alive()) or not (cand := train.CAND.get(FIRST_TID[0]))
-                or sum(1 for r in _mem(FIRST_AREA[0])[1][-5:] if r in ("green", "conflict", "red-landed")) < 4 or not procs.build_free()):
+                or sum(1 for r in _mem(FIRST_AREA[0])[1][-5:] if r in ("green", "conflict", "red-landed")) < 4 or not procs.build_free()
+                or check_tool.swift_down()  # local.reliable.no-second-train-on-a-doomed-first: a probe boards only while it stands
+                or any(r in GATE_NO for r in _gate(FIRST_AREA[0])[-5:])):
             return
         base_tid = FIRST_TID[0]
     with journal.Lock("queue"):
@@ -3775,6 +3786,10 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         train.CANCEL.pop(tid, None)
         # local.train.speculative-cancel-is-no-result: its base's own result is already counted; a train that set its app steps aside on a
         # Swift NOT RUN says nothing about the size (dev-workflows.check.swift-tests-command)
+        if not base_tid and not config_error:  # local.reliable.no-second-train-on-a-doomed-first: every first train, no verdict too
+            (g := _gate(area)).append(res.result)
+            del g[:-5]
+            _train_memory(save_it=True)
         if res.result not in train.NO_VERDICT and not res.aside and not config_error:  # the loop's own rules error says nothing about the steps
             sizes, recent = _mem(area)
             recent.append(train.verdict(res))

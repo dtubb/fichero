@@ -282,7 +282,7 @@ def test_a_red_train_that_named_its_culprit_and_landed_the_rest_keeps_the_size(w
     assert rows[0]["size"] == 4 and rows[0]["result"] == "red" and rows[1]["size"] == 4
 
 
-def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None):
+def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gate=None, between=None):
     """Two lanes waiting for a train; the first train blocks until released; then two more lanes wait (the second train)."""
     import threading
     tmp, _clock = world
@@ -291,6 +291,7 @@ def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None):
     monkeypatch.setattr(queue, "SECOND", {})
     monkeypatch.setattr(queue, "TRAIN_DONE", {})
     monkeypatch.setattr(queue, "RECENT", list(recent) if recent else ["green"] * greens)
+    monkeypatch.setattr(queue, "GATE", {"app": list(gate)} if gate else {}, raising=False)
     monkeypatch.setattr(train, "CAND", {})
     queue.TRAIN[0] = train.Cfg(overlap=2, min_steps=2)
 
@@ -316,8 +317,11 @@ def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None):
         return train.Result(id=tid, steps=keys, landed=keys, result="green")
     fake = Fake()
     fake.procs.train_run = train_run
+    fake.procs.touches_app = lambda lane, step: False  # no app path: only the gate can stop the second train
     wait(["1", "2"])
     queue.train_when_due(fake.procs, {})
+    if between:
+        between()
     wait(["3", "4"])
     queue.train_when_due(fake.procs, {})
     release.set()
@@ -374,6 +378,19 @@ def test_no_second_train_starts_unless_four_of_the_last_five_were_green(world, m
                                            (["red", "red", "red-landed", "green", "green"], False)])
 def test_the_gate_counts_a_red_that_landed_steps_as_green(world, monkeypatch, recent, second):
     assert len(_two_trains(world, monkeypatch, recent=recent)) == (2 if second else 1)
+
+
+@pytest.mark.parametrize("case", ["swift-down", "cancelled", "swift-held", "timeout", "infra", "error"])
+def test_no_second_train_starts_on_a_probe_train_or_after_trains_with_no_verdict(world, monkeypatch, case):
+    """local.reliable.no-second-train-on-a-doomed-first (#7305; 17 second trains were cancelled after running rungs, 4.5 hours): the
+    gate read greens in a list no cancel enters. No second train while swift-down.json stands (a probe train boards only then), nor
+    when one of the area's last five first trains ended with no verdict; every first train's result is kept for this gate."""
+    def down():  # the first train is a probe or rides while Swift goes down
+        check_tool.swift_down_set("imac:~/g", "no build runner fits the Swift tests", "train-0")
+    calls = _two_trains(world, monkeypatch, gate=None if case == "swift-down" else ["green", case, "green", "green", "green"],
+                        between=down if case == "swift-down" else None)
+    assert len(calls) == 1, f"{case}: the first train only ({calls})"
+    assert queue.GATE["app"][-1] == "green", "the first train's own result is kept for the gate"
 
 
 def test_a_stacked_step_never_enters_a_train_ahead_of_the_step_under_it(world):
@@ -991,7 +1008,7 @@ def test_the_key_off_saves_the_one_list_file_and_boards_every_area_in_one_train(
     by_area(t, {"h1": "app", "h2": "docs", "h3": "other", "h4": "docs"})
     t.go()
     assert t.trains == [["l1/1", "l2/2", "l3/3", "l4/4"]] and t.areas == [None], "no area is passed to the train"
-    assert set(json.loads((journal.STATE / "train-memory.json").read_text())) == {"size", "recent"}
+    assert set(json.loads((journal.STATE / "train-memory.json").read_text())) == {"size", "recent", "gate"}, "no areas key (the gate list is local.reliable.no-second-train-on-a-doomed-first)"
     assert all("area" not in r for r in journal.read() if r["event"] == "train")
 
 
