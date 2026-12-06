@@ -782,7 +782,9 @@ def _refused(
 
 
 def attach_auth_disabled_owner(app: FastAPI) -> None:
-    """With auth disabled no middleware sets a user; every request is the single-user owner.
+    """With auth disabled no middleware sets a user; every request is a bootstrap request.
+
+    ``actor_from_request`` resolves a bootstrap request to the single-user owner.
 
     Without this, ``actor_from_request`` would refuse every request-bound action on an
     engine started with FICHERO_DISABLE_AUTH.
@@ -791,7 +793,6 @@ def attach_auth_disabled_owner(app: FastAPI) -> None:
     @app.middleware("http")
     async def _owner_when_auth_disabled(request: Request, call_next):
         request.state.bootstrap_auth = True
-        request.state.user = _resolve_single_user_owner()
         return await call_next(request)
 
 
