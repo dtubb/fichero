@@ -15,7 +15,7 @@ struct OneRefreshRouteScanTests {
         for case let url as URL in files where url.pathExtension == "swift" {
             scanned += 1
             let text = try String(contentsOf: url, encoding: .utf8)
-            for name in Self.gone where text.contains(name) { found.append("\(url.lastPathComponent): \(name)") }
+            for name in Self.gone where text.range(of: name) != nil { found.append("\(url.lastPathComponent): \(name)") }
         }
         #expect(scanned > 100, "the scan read the app source")
         #expect(found.isEmpty, "a second refresh route came back: \(found)")
