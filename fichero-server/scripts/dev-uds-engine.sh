@@ -52,7 +52,7 @@ case "$MODE" in
     SOCK="${FICHERO_UDS_PATH:-$CONTAINER_UDS}"
     export FICHERO_UDS_PATH="$SOCK"
     mkdir -p -m 700 "$(dirname "$SOCK")" 2>/dev/null
-    case "$SOCK" in /tmp/fichero-*)
+    case "$SOCK" in /tmp/fichero-*/*)
       if [ -L "$(dirname "$SOCK")" ] || [ "$(stat -f '%u %Lp' "$(dirname "$SOCK")")" != "$(id -u) 700" ]; then
         echo "dev-engine: $(dirname "$SOCK") must be a 0700 directory owned by you" >&2; exit 1
       fi ;; esac

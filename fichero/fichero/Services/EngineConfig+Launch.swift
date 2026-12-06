@@ -50,8 +50,9 @@ extension EngineConfig {
         // one the dev pre-action binds), so the Dev Local scheme can request UDS
         // with a plain `FICHERO_FORCE_UDS=1` and never hardcode a per-user path.
         if let flag = env["FICHERO_FORCE_UDS"], isTruthy(flag) {
-            // An engine this app did not spawn: never dial a fallback socket in a directory another user could own.
-            guard udsDirectoryTrusted(socketPath: udsSocketPath) else { return nil }
+            // An engine this app did not spawn: make the fallback directory ours (0700) now, so another user cannot
+            // create it between this check and the dial. A directory that is not ours refuses the transport.
+            guard (try? prepareUDSDirectory(socketPath: udsSocketPath)) != nil else { return nil }
             return .uds(path: udsSocketPath)
         }
         return nil

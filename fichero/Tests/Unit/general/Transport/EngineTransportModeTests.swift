@@ -161,6 +161,16 @@ struct EngineTransportModeTests {
         #expect(EngineConfig.udsDirectoryTrusted(socketPath: "/var/empty/not-ours/fichero.sock", uid: otherUID))
     }
 
+    @Test("our own fallback directory is made 0700 and then trusted")
+    func ownFallbackDirectoryIsPrepared() throws {
+        let uid = getuid()
+        let socket = "/tmp/fichero-\(uid)/fichero.sock"
+        try EngineConfig.prepareUDSDirectory(socketPath: socket, uid: uid)
+        #expect(EngineConfig.udsDirectoryTrusted(socketPath: socket, uid: uid))
+        var info = stat()
+        #expect(lstat("/tmp/fichero-\(uid)", &info) == 0 && info.st_mode & 0o077 == 0 && info.st_uid == uid)
+    }
+
     @Test("socket path stays well under the ~104-byte sun_path limit")
     func socketPathIsShortEnough() {
         // AF_UNIX `sun_path` is ~104 bytes; a path at/over that fails to bind.
