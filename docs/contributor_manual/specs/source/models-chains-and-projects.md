@@ -5066,6 +5066,16 @@ Amended 2026-11-08 21:12 (the owner's one go during the spec pause; the builder'
 
 Engine first: the setting and its resolution, the question on the stage list, the job in the registry and its place in the assembled recipe. The Step's own work (the record it writes, stale entries, corrections) is Steps 9.1 to 9.3 of `kg/kg-entities-and-statements.md`. The app's Inspector row and setup question follow in the same step only if it stays under 25 files; otherwise they are cut as Step 4.2 before building.
 
+### Stage 5 — Nothing leaves this Mac unasked (milestone `Security and dependencies`)
+
+#### Step 5.1 — no resolver falls back to the cloud, the Set Up answer is the gate, Fichero's own fetches are listed (#5368, #5810)
+- Behaviours: `source.egress.no-silent-cloud-fallback`, `source.egress.setting-is-reachable`, `source.egress.fichero-own-fetches-listed`, `source.onboard.places-cap-projects`
+- Tests: fichero-server/tests/unit/api/test_chat_never_falls_back_to_the_cloud.py, fichero-server/tests/unit/recipes/test_places_cap_projects_5828.py
+- Size: M
+
+Placed here by `transport/cryptography-policy.md`, "Security build order". What each line still owes is in its own
+"Not yet" note; #5810 is cited by `source.onboard.places-cap-projects` for its engine half only.
+
 ## Open questions (with recommendations)
 
 Ruled 2026-10-01 (former questions 1-4):
