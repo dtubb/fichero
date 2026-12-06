@@ -960,6 +960,17 @@ def app_db(tmp_path):
     db.close()
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _basetemp_is_an_allowed_library_root(tmp_path_factory):
+    """`test_package` libraries live under pytest's basetemp. Under /tmp or /var/folders the engine allows them; a basetemp
+    elsewhere (a TMPDIR or --basetemp on another disk) made every `client` request a 403 before the route ran
+    (test_editor_rotate_route_reaches_the_rotate_step, #6194). The basetemp is one more configured root, as the sample
+    corpus is."""
+    os.environ["FICHERO_LIBRARY_ALLOWED_ROOTS"] = os.pathsep.join(
+        p for p in (os.environ.get("FICHERO_LIBRARY_ALLOWED_ROOTS", "").strip(), str(tmp_path_factory.getbasetemp())) if p
+    )
+
+
 @pytest.fixture
 def test_package(tmp_path):
     """
