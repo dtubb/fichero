@@ -11,7 +11,7 @@ struct EngineHostSwitch {
     /// Point the generated clients (and the library) at the host just written.
     var repoint: () -> Void
     /// Stop the engine, run the closure it is given, start the engine (`EngineLifecycleController.restart`).
-    var restart: (_ whileStopped: () -> Void) async throws -> Void
+    var restart: @MainActor (_ whileStopped: () -> Void) async throws -> Void
     /// Read the engine's health after a start; true when it answers.
     var reconnect: () async -> Bool
     /// Even the previous host would not start again.
