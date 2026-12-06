@@ -3439,7 +3439,8 @@ def swift_canary(root, cfg: Config, host: str) -> dict:
     journal.append("check", state="swift-canary", rung="swift-canary", runner=host, fit=out["fit"], why=out["why"], cases=out["cases"])
     if out["fit"] is False:
         _rung_alert(f"swift-canary-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"the Swift canary says {host} is unfit: {out['why']}")
-    elif out["fit"] and host.partition(":")[0] not in swift_benched():  # a benched machine's canary passes where its real runs fail
+    elif out["fit"] and host.partition(":")[0] not in swift_benched() and not swift_held_lately():  # a benched machine's canary passes where
+        # its real runs fail, and a canary runs where the route lets no Swift run go (2026-12-06 08:21-12:47: fit, a train, held, down)
         swift_down_ran(False, host)  # a case ran there: the down fact ends (it counts toward no green and is no Swift rung)
     return out
 
@@ -3477,12 +3478,30 @@ def swift_probe_train_due(minutes: float, boardable: int, held: int, now: float 
     record counts, and so does a train probe's)."""
     now = time.time() if now is None else now
     d = swift_down() or {}
-    if not d.get("down") or held <= 0:
+    if not d.get("down") or held <= 0 or swift_held_lately(now):
         return ""
     if boardable <= 0:
         return "nothing else can board"
     last = max(_swift_down_since(d, now), _state_json_read(SWIFT_PROBE, {}).get("at", 0.0))
     return "swift_probe_min passed" if now - last >= minutes * 60 else ""
+
+
+SWIFT_HELD = ("no build runner fits", "every Swift runner is benched", "no Swift runner passed its canary")  # swift_tests' holds before any build
+
+
+def swift_held_lately(now: float | None = None) -> str:
+    """local.train.swift-down-probe-train: the reason when the last swift-tests row was held before any build (SWIFT_HELD) less than
+    SWIFT_PROBE_S ago, "" otherwise. 2026-12-06 08:21-12:47: eight probe trains ran their Python rungs for 20-30 min each only to hold
+    there; the base probe asks the same question in seconds and ends the down fact when a case runs."""
+    now = time.time() if now is None else now
+    r = next((r for r in reversed(journal.read()) if r.get("event") == "check" and r.get("rung") == "swift-tests"), {})
+    if r.get("state") != "not-run" or not str(r.get("reason", "")).startswith(SWIFT_HELD):
+        return ""
+    try:
+        at = time.mktime(time.strptime(r.get("ts", "")[:19], "%Y-%m-%dT%H:%M:%S"))
+    except ValueError:
+        return ""
+    return r["reason"] if now - at < SWIFT_PROBE_S else ""
 
 
 def swift_probe_train_boarded(tid: str, key: str, why: str) -> None:

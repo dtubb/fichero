@@ -1184,6 +1184,29 @@ def test_swift_down_with_only_app_steps_waiting_boards_the_oldest_alone_as_a_pro
     assert check_tool.swift_down()["down"] is False
 
 
+def test_no_probe_train_boards_while_the_last_swift_run_was_held_before_any_build_inside_20_minutes(world, monkeypatch):
+    """local.train.swift-down-probe-train (2026-12-06 08:21-12:47: eight trains ran their Python rungs 20-30 min each, then held at
+    "no build runner fits"): while the last swift-tests row is such a hold younger than SWIFT_PROBE_S, no train probes; the base probe does."""
+    t = _app_world(world, ["1", "2", "3"], {"1", "2", "3"}, train.Cfg(min_steps=1))
+    check_tool.swift_down_set("", "no build runner fits the Swift tests", "train-0")
+    held = {"event": "check", "state": "not-run", "rung": "swift-tests", "runner": "",
+            "reason": "no build runner fits the Swift tests (no runner row with a usable GUI session, see the route row); never this Mac"}
+    with journal.path().open("a") as f:
+        f.write(json.dumps({**held, "ts": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 5 * 60))}) + "\n")
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [] and not [r for r in journal.read() if r["event"] == "swift-probe"], "held 5 minutes ago: no train"
+    check_tool._built_set("imac:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    ran = {"ok": True, "skipped": False, "results": [{"name": "test", "ok": True, "exit_code": 0, "stdout_tail": "Executed 8 tests, with 0 failures"}]}
+    monkeypatch.setattr(check_tool, "_remote_build", lambda *a, **k: ran)
+    cfg = check_tool.Config(swift_tests=("xb", "test"), swift_test_target="T", swift_canary=("A",), build_remotes=("imac:~/g",))
+    assert check_tool.swift_canary(world[0], cfg, "imac:~/g")["fit"] is True
+    assert check_tool.swift_down()["down"] is True, "a fit canary does not end the down fact while the route held the last run"
+    with journal.path().open("a") as f:
+        f.write(json.dumps({**held, "ts": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 25 * 60))}) + "\n")
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1"]], "held 25 minutes ago: the oldest app step probes"
+
+
 def test_swift_down_with_a_step_that_can_board_probes_only_after_swift_probe_min(world):
     """The same probe on a timer: the steps that can board keep their trains until [train].swift_probe_min minutes have passed since the
     down time or the last probe; then the oldest app step goes alone."""
