@@ -117,33 +117,33 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   action and research events have no list, and no test says every emitter of a domain fills its list. *Tests:*
   `fichero-server/tests/unit/api/test_change_stream_segment_ids.py`,
   `fichero-server/tests/unit/api/test_routes_artifacts.py`.
-- `observable.document-scoped-stores-splice-events` — **[PARTIAL]** (#4824) `ArtifactStore`, `AnnotationStore` and
+- `observable.document-scoped-stores-splice-events` — **[PARTIAL]** (#7234) `ArtifactStore`, `AnnotationStore` and
   `NoteStore` apply a `created` or `updated` event by fetching the named rows in one request and splicing them, with
   no scope reload. *Built:* `ArtifactStore.apply` drops the rows a `deleted` event names in place. *Not built:* the
   `created` and `updated` verbs still call `scheduleReload()` in all three (the list symptoms of #1961 and #1970).
   *Tests:* `fichero/Tests/Unit/general/Models/ArtifactStoreTests.swift::testADeletedEventRemovesTheNamedRowInPlaceWithNoRefetch`.
-- `observable.kg-stores-splice-events` — **[PARTIAL]** (#4824) `ClaimStore`, `CitationStore`, `ReferenceStore` and
+- `observable.kg-stores-splice-events` — **[PARTIAL]** (#7235) `ClaimStore`, `CitationStore`, `ReferenceStore` and
   `InterpretationStore` apply a `created`, `updated`, `merged` or `linked` event to the named rows alone. *Built:*
   `ClaimStore.apply` removes the claims a `deleted` event names. *Not built:* the other verbs reload the scope.
-- `observable.change-stream-applies-granularly` — **[PARTIAL]** (#4824) no store's `apply(_:)` reloads its scope for
+- `observable.change-stream-applies-granularly` — **[PARTIAL]** (#7236) no store's `apply(_:)` reloads its scope for
   an event that names its rows. The last two, `ActionStore.apply` and `ResearchStore.apply`, splice, and the
   allowlist holds no `apply` entry.
 
 ### A mutator splices
 
-- `observable.kg-store-mutators-splice` — **[PARTIAL]** (#4824) the knowledge-graph stores' own mutators splice the
+- `observable.kg-store-mutators-splice` — **[PARTIAL]** (#7237) the knowledge-graph stores' own mutators splice the
   one row they changed. *Built:* `ClaimStore.delete`, `.link`, `.merge` and `InterpretationStore.create`. *Not
   built:* `ClaimStore.setCuration` and `.patch`, `CitationStore.associate`, `ReferenceStore.runExtractor`,
   `.patchReference` and `.resolveReference`, `InterpretationStore.update`.
-- `observable.action-and-backup-store-mutators-splice` — **[PARTIAL]** (#4824) `ActionStore.createAction`,
+- `observable.action-and-backup-store-mutators-splice` — **[PARTIAL]** (#7238) `ActionStore.createAction`,
   `.deleteAction` and `.importAction`, `BackupStore.create` and `.delete`, `AuditStore.undo`,
   `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed. *Not built:* all eight
   reload or reassign today.
-- `observable.people-and-library-store-mutators-splice` — **[PARTIAL]** (#4824) `UsersStore.createUser`,
+- `observable.people-and-library-store-mutators-splice` — **[PARTIAL]** (#7239) `UsersStore.createUser`,
   `.createInvite`, `.setActive` and `.revokeInvite`, `KnownLibraryRegistryStore.remove` and `.noteOpenedLibrary`,
   `KeptExportStore.preview` and `ModelsWindowStore.addByAddress` splice the one row they changed. *Not built:* all
   eight reload or reassign today.
-- `observable.store-mutator-updates-in-place` — **[PARTIAL]** (#4824) every non-private method of a store, other
+- `observable.store-mutator-updates-in-place` — **[PARTIAL]** (#7261) every non-private method of a store, other
   than its load, reload and refresh family, updates the item it changed in place: it never calls its own reload and
   never reassigns the whole collection. The rule is structural (every method is scanned whatever its name) and new
   debt cannot land. *Built:* the scan and its allowlist (`scripts/check_store_wholesale_reload.py`,
@@ -192,22 +192,22 @@ No step adds a second path: each keeps one route and removes the other in the sa
 
 #### Step 1.1 — a segment edit refreshes by the change stream alone (#7232)
 - Behaviours: `observable.one-refresh-route`
-- Tests: to write: SegmentEditOneRouteTests, an edit makes no NotificationCenter post and the Reader and the Order list still change; fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift
+- Tests: to add in fichero/Tests/Unit/general/Models/SegmentEditTests.swift: an edit makes no NotificationCenter post and the Reader and the Order list still change; fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift
 - Size: M
 
 #### Step 1.2 — the Inspector's KG section reads claims from ClaimStore alone (#3186)
 - Behaviours: `observable.inspector-kg-section-reads-claim-store`
-- Tests: to write: KnowledgeGraphInspectorSectionStoreTests, the section takes no service and shows the store's claims
+- Tests: to add in fichero/Tests/Unit/general/Views/Inspector/KnowledgeGraphInspectorSectionTests.swift: the section takes no service and shows the store's claims
 - Size: M
 
 #### Step 1.3 — each font file comes through the generated client (#5263)
 - Behaviours: `observable.fonts-fetched-through-the-generated-client`
-- Tests: fichero-server/tests/unit/api/test_bundled_fonts.py
+- Tests: fichero-server/tests/unit/api/test_bundled_fonts.py, fichero/Tests/Unit/general/Models/BundledFontsTests.swift
 - Size: S
 
 #### Step 1.4 — the guardrails name this spec and the architecture document goes (#7233)
 - Behaviours: `observable.one-rule-document`
-- Tests: to write: test_view_guardrails_name_the_spec, both scans' rule path is this spec and no file names the removed document
+- Tests: to add in fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py: both scans' rule path is this spec and no file names the removed document
 - Size: S
 
 ### Stage 2 — A change names its rows, and a store splices them
@@ -217,19 +217,19 @@ No step adds a second path: each keeps one route and removes the other in the sa
 - Tests: fichero-server/tests/unit/api/test_change_stream_segment_ids.py, fichero-server/tests/unit/api/test_routes_artifacts.py
 - Size: M
 
-#### Step 2.2 — the artifact, annotation and note stores splice a created or updated event
+#### Step 2.2 — the artifact, annotation and note stores splice a created or updated event (#7234)
 - Behaviours: `observable.document-scoped-stores-splice-events`
 - Tests: fichero/Tests/Unit/general/Models/ArtifactStoreTests.swift
 - Depends on: 2.1
 - Size: M
 
-#### Step 2.3 — the claim, citation, reference and interpretation stores splice an event
+#### Step 2.3 — the claim, citation, reference and interpretation stores splice an event (#7235)
 - Behaviours: `observable.kg-stores-splice-events`
-- Tests: to write: ClaimStoreEventSpliceTests, an updated event for one claim changes one row and makes no scope fetch
+- Tests: to add in fichero/Tests/Unit/general/Models/ClaimStoreTests.swift: an updated event for one claim changes one row and makes no scope fetch
 - Depends on: 2.1
 - Size: M
 
-#### Step 2.4 — no apply reloads a scope: the action and research stores splice, the allowlist holds no apply
+#### Step 2.4 — no apply reloads a scope: the action and research stores splice, the allowlist holds no apply (#7236)
 - Behaviours: `observable.change-stream-applies-granularly`
 - Tests: fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py
 - Depends on: 2.2, 2.3
@@ -237,22 +237,22 @@ No step adds a second path: each keeps one route and removes the other in the sa
 
 ### Stage 3 — Every mutator splices
 
-#### Step 3.1 — the knowledge-graph stores' mutators splice
+#### Step 3.1 — the knowledge-graph stores' mutators splice (#7237)
 - Behaviours: `observable.kg-store-mutators-splice`
-- Tests: to write: ClaimStoreMutatorSpliceTests, setCuration and patch change one row with no reload
+- Tests: to add in fichero/Tests/Unit/general/Models/ClaimStoreTests.swift: setCuration and patch change one row with no reload
 - Size: M
 
-#### Step 3.2 — the action, backup, audit, batch and workspace stores' mutators splice
+#### Step 3.2 — the action, backup, audit, batch and workspace stores' mutators splice (#7238)
 - Behaviours: `observable.action-and-backup-store-mutators-splice`
-- Tests: to write: ActionStoreMutatorSpliceTests, a created action is one inserted row with no reload
+- Tests: to add in fichero/Tests/Unit/general/Models/ActionStoreTests.swift: a created action is one inserted row with no reload
 - Size: M
 
-#### Step 3.3 — the users, known-library, kept-export and models-window stores' mutators splice
+#### Step 3.3 — the users, known-library, kept-export and models-window stores' mutators splice (#7239)
 - Behaviours: `observable.people-and-library-store-mutators-splice`
-- Tests: to write: UsersStoreMutatorSpliceTests, setActive changes one row with no reload
+- Tests: to add in fichero/Tests/Unit/general/Models/UsersStoreErrorTests.swift: setActive changes one row with no reload
 - Size: M
 
-#### Step 3.4 — the allowlist's violations are zero and the scan refuses a new one (#4824)
+#### Step 3.4 — the allowlist's violations are zero and the scan refuses a new one (#7261)
 - Behaviours: `observable.store-mutator-updates-in-place`
 - Tests: fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py
 - Depends on: 2.4, 3.1, 3.2, 3.3
@@ -262,20 +262,20 @@ No step adds a second path: each keeps one route and removes the other in the sa
 
 #### Step 4.1 — the store-missing operations are sorted: engine-only says why, the rest are wrapped (#3677)
 - Behaviours: `data.store-wraps-app-endpoints`
-- Tests: scripts/check_endpoint_coverage_matrix.py
+- Tests: fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py
 - Size: M
 
 ### Stage 5 — Knowledge-graph panes (tier 6 work in this milestone)
 
 #### Step 5.1 — each window holds its own claim scope (#4913)
 - Behaviours: `observable.claim-store-scope-is-per-window`
-- Tests: to write: ClaimStoreScopeTests, two scopes loaded at once each read their own claims
+- Tests: to add in fichero/Tests/Unit/general/Models/ClaimStoreRoutingTests.swift: two scopes loaded at once each read their own claims
 - Depends on: 1.2
 - Size: M
 
 #### Step 5.2 — the KG web pane re-injects on a claim or entity change, with no page reload (#1857)
 - Behaviours: `observable.kg-web-pane-refreshes-on-mutation`
-- Tests: to write: DocumentKGWebPaneMutationTests, one evaluateJavaScript refresh and no page reload
+- Tests: to add in fichero/Tests/Unit/general/Models/DocumentKGPaneRouteTests.swift: one evaluateJavaScript refresh and no page reload
 - Depends on: 5.1
 - Size: S
 
