@@ -558,17 +558,22 @@ def test_recognition_download_records_the_fetched_model_path(data_home: Path) ->
     assert kraken_runtime.is_recognition_model_installed("kraken-mccatmus") is True
 
 
+def _repository_record(monkeypatch, model_type: list[str]) -> None:
+    """The repository's record as htrmopo's `get_description` returns it, from a stand-in module: htrmopo comes with
+    Kraken, not uv.lock, and the checks run with neither and without network."""
+    import types
+
+    htrmopo = types.ModuleType("htrmopo")
+    htrmopo.get_description = lambda doi: types.SimpleNamespace(model_type=model_type, software_name="kraken")
+    monkeypatch.setitem(sys.modules, "htrmopo", htrmopo)
+
+
 def test_a_repository_reader_is_fetched_by_its_doi_into_its_own_folder(data_home: Path, monkeypatch) -> None:
     """Any reader in Kraken's repository can be downloaded by DOI (kraken-zenodo-<n>), not only the
     catalogue's two, once the repository says it IS a Kraken recognition model. It lands in its own
     folder and resolves to ITS file even when another reader was fetched later: in a shared folder
     PP-OCRv6 (.safetensors) resolved to McCATMuS ("the newest .mlmodel"), a silent substitute."""
-    import types
-
-    import htrmopo
-
-    monkeypatch.setattr(htrmopo, "get_description", lambda doi: types.SimpleNamespace(
-        model_type=["recognition"], software_name="kraken"), raising=False)
+    _repository_record(monkeypatch, model_type=["recognition"])
 
     def land(model_id, name):
         folder = kraken_runtime.recognition_data_home() / model_id / "x"
@@ -584,12 +589,7 @@ def test_a_repository_reader_is_fetched_by_its_doi_into_its_own_folder(data_home
 
 
 def test_a_record_that_is_not_a_kraken_reader_is_refused_before_fetching(data_home: Path, monkeypatch) -> None:
-    import types
-
-    import htrmopo
-
-    monkeypatch.setattr(htrmopo, "get_description", lambda doi: types.SimpleNamespace(
-        model_type=["segmentation"], software_name="kraken"), raising=False)
+    _repository_record(monkeypatch, model_type=["segmentation"])
     fetched = []
     with pytest.raises(ValueError, match="not a Kraken recognition model"):
         kraken_runtime.download_recognition_model("kraken-zenodo-1", run_call=lambda op: fetched.append(1))
