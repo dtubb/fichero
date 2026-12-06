@@ -1160,7 +1160,7 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
     /// below it; `SegmentStore` takes that domain and re-reads the pages it holds, no other, which moves their revision.
     func testASourceSettingEventReloadsTheLoadedPagesItNames() async throws {
         let store = try await loadedStore()
-        XCTAssertTrue(store.changeDomains.contains("source_setting"))
+        XCTAssertEqual(store.changeDomains.intersection(["source_setting"]), ["source_setting"])
         let event = try JSONDecoder().decode(ChangeEvent.self, from: JSONSerialization.data(withJSONObject: [
             "type": "source_setting.changed", "document_ids": ["folder-1", "doc-0001", "doc-0002"], "actor": "person"
         ]))

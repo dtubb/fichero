@@ -12,7 +12,8 @@ enum SourceDirection {
          SourceDirectionRequest(value: direction, targetId: nodeId))
     }
 
-    /// Sends it through the audited choke point, ⌘Z registered. The pages below re-read when the engine's `source_setting.changed` event reaches `SegmentStore`.
+    /// Sends it through the audited choke point, ⌘Z registered. The pages below re-read when the engine's
+    /// `source_setting.changed` event reaches `SegmentStore`.
     @MainActor
     static func apply(
         _ direction: String?, on nodeId: String, actionsService: ActionsService, steps: WindowSteps?
