@@ -59,13 +59,12 @@ job that has one; a step that needs a new way in adds a thin entry that calls th
 Found on 2026-12-06: the same job is done by more than one body of code. Each is broken until one is kept and
 the other deleted; Stage 1 does that before anything else is built on the importer.
 
-- `importer.one-path.one-file-import-body` — **[BROKEN]** (#7240) one body imports one file. Today there are two
-  and a bypass: `import_file_impl` (action `import.file`, `fichero-server/src/fichero_server/api/routes/ingest/core.py`),
-  `import_uploaded_file_impl` (action `import.upload_file`, `fichero-server/src/fichero_server/api/routes/document/documents.py`),
-  and the research browser's save, which calls `ingest_file` itself with no action
-  (`fichero-server/src/fichero_server/api/routes/research/tools.py`). Kept: `import.file`. The upload route
-  saves the bytes and invokes it in copy mode under the file's own name; the research save invokes it; the
-  second body is deleted. Who may import does not change (manager ruling 2026-12-06): the body is one function, and
+- `importer.one-path.one-file-import-body` — **[OK]** (#7240) one body imports one file: `import_file_impl`
+  (action `import.file`, `fichero-server/src/fichero_server/api/routes/ingest/core.py`). The upload action
+  `import.upload_file` (`fichero-server/src/fichero_server/api/routes/document/documents.py`) and the research
+  browser's save (`fichero-server/src/fichero_server/api/routes/research/tools.py`) both call it. The upload action
+  saves the bytes and calls it in copy mode under the file's own name; the research save calls it;
+  `import_uploaded_file_impl` is deleted. Who may import does not change (manager ruling 2026-12-06): the body is one function, and
   each door keeps its own gate. `import.file` stays owner-only because it reads a path on the engine's disk (#6325);
   `import.upload_file` and the research save carry their own bytes, so they keep today's check (write access to
   the library) and call the shared body, not the `import.file` action. Why: a rule added to one body (the
