@@ -378,9 +378,7 @@ struct FicheroApp: App {
         // during `.starting` / failures too — #startup-transport-ux S1) can
         // offer Retry without re-implementing `start()` (#3108).
         .environment(\.engineRetry, { await appDelegate.controller.retry() })
-        .environment(\.engineRestart, { reason, whileStopped in
-            try await appDelegate.controller.restart(reason: reason, whileStopped: whileStopped)
-        })
+        .environment(\.engineRestart, { try await appDelegate.controller.restart(reason: $0, whileStopped: $1) })
         // #4530: hand the app-scoped `openWindow` action to the delegate so
         // `applicationShouldHandleReopen` can reopen a window after the last
         // one closes. Captured while a window exists because that is the only
