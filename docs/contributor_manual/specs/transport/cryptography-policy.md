@@ -255,7 +255,7 @@ issue a step heading names more than once is placed under the first step that na
      Step 6.3 (#6568) and Step 8.3 (#3290).
 2. What leaves the Mac.
    - `source/models-chains-and-projects.md` Step 5.1 (#5368, #5810).
-   - `ai/ai-settings.md` Step 1.1 (#2063, with the key issues #5369 and #4820).
+   - `ai/ai-settings.md` Step 1.1 (#2063, with the key issues #5369, #4820 and #4821).
 3. Keys.
    - `transport/multiuser-always-on.md` Step 1.1 (#5799, #6374).
 4. Transport.
@@ -277,6 +277,15 @@ The worker that wrote this list has no GitHub access; these are for the manager 
   `audit.cli-writes-go-over-http` (`harness/audited-action-layer.md`), is [OK], pinned by
   `fichero-cli/tests/test_cli_reaches_capabilities_only_over_http.py:94`. No spec line states the "real per-user
   token" half of its title; if the issue still asks for that, it goes to "For the owner" instead.
+- **Close, if still open:** #5983 (a trained YOLO `model.pt` is a pickle). It is not in the 2026-12-05 list of the
+  milestone's open issues, and no step names it. Built: `_verify_pinned`
+  (`fichero-server/src/fichero_server/llm/yolo_runtime.py:141`) refuses a trained model whose sha256 this Mac did
+  not record at landing (`trust_trained`, line 134, called from `training/yolo_local.py:128`), pinned by
+  `fichero-server/tests/unit/security/test_trained_yolo_trust_5983.py:15`. The spec text is the "Built: (#5983)"
+  note on `prep.yolo.fine-tune-from-corrected-regions` (`source/image-preparation.md`). If the issue asks for more
+  than that note states, it goes to "For the owner" instead.
+- **Add to the milestone, if open and outside it:** #4821 (`keys.key-never-in-logs`, [PARTIAL]). It is not in the
+  2026-12-05 list either; `ai/ai-settings.md` Step 1.1 names it, so `builder milestone` places it once it is in.
 - **Move to the milestone `iPhone`:** #6754. Its spec is `ui/iphone-ipad.md`, whose Steps 2.1, 2.2 and 2.5 name it.
 - **Move to the milestone `export-pipeline`:** #6439, the issue of `export/open-standards-profile.md`.
 - **Move to the milestone `remote-compute`:** #5238, #5240 and #5241, the issues of
