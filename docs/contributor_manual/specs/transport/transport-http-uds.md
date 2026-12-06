@@ -120,10 +120,18 @@ behaviour's text changed.
 - Tests: fichero/Tests/Unit/general/Services/EngineSocketConflictTests.swift
 - Size: S
 
-#### Step 1.6 — a network listener only while Sharing is on (#5736)
+#### Step 1.6 — a network listener only while Sharing is on (#5736, #4037)
 - Behaviours: `transport.lan-listener-only-when-checked`
 - Tests: to write: test_share_on_listeners_to_spec.py (see For the owner: the line may be retired for `sharing.listener`)
 - Size: S
+
+#### Step 1.7 — the CLI dials over the Unix socket or pinned HTTPS, never unverified HTTP (#4083)
+- Behaviours: `connection.cli-transport-fails-closed`
+- Tests: to write: the CLI refuses a server address it can reach only over HTTP with no pin
+- Size: S
+
+The behaviour line is in `compute/targets-and-connection.md`, which has no build order; the step is here because this
+spec owns how a client dials the engine.
 
 ### Stage 2 — A remote host's panes
 
