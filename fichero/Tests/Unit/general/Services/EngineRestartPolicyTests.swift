@@ -94,10 +94,10 @@ struct EngineRestartPolicyTests {
     // and a second time only when a start already in flight was killed by the stop (#5909).
     @MainActor
     private final class CountingProcess: EngineProcessControl {
-        var status: BackendStatus
+        var status: EmbeddedBackendService.BackendStatus
         var events: [String] = []
-        let statusAfterFirstStart: BackendStatus
-        init(statusAfterFirstStart: BackendStatus) {
+        let statusAfterFirstStart: EmbeddedBackendService.BackendStatus
+        init(statusAfterFirstStart: EmbeddedBackendService.BackendStatus) {
             status = .running
             self.statusAfterFirstStart = statusAfterFirstStart
         }
