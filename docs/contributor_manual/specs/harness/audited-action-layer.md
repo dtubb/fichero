@@ -293,7 +293,7 @@ Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.m
 
 ### Stage 1 — One write path, one log, one undo
 
-#### Step 1.1 — a request-bound action with no user is refused; "system" is for jobs only (#3129)
+#### Step 1.1 — a request-bound action with no user is refused; "system" is for jobs only (#3129, #2980)
 - Behaviours: `audit.request-without-user-is-refused`
 - Tests: fichero-server/tests/unit/security/test_invoke_actor_cannot_be_forged.py, fichero-server/tests/unit/actions/test_actor_attribution.py (new cases in those files): a request with no user is refused and writes no row; a job records "system"; the bootstrap and session contract cases (#2980)
 - Size: S

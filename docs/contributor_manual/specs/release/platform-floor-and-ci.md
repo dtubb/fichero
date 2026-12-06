@@ -834,7 +834,7 @@ lane's work and lands alone. A step that edits `project.pbxproj` says so; no oth
 - Depends on: 3.3, 7.1
 - Size: M
 
-#### Step 7.3 — The App Store archive is checked for Sparkle on Xcode Cloud
+#### Step 7.3 — The App Store archive is checked for Sparkle on Xcode Cloud (#7106)
 - Behaviours: `hosted.app-store-archive-has-no-sparkle`
 - Tests: test_xcode_cloud_archive_has_no_sparkle.py
 - Depends on: 7.1

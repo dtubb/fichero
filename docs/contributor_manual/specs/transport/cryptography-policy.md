@@ -109,31 +109,31 @@ Every open line names its test, and none of the test files exists yet unless the
 
 ### Transport
 
-- `crypto.tls.engine-openssl-floor` [GAP] (#7192) — the embedded engine's OpenSSL is 3.5 or newer, and the release
+- `crypto.tls.engine-openssl-floor` [GAP] (#7213) — the embedded engine's OpenSSL is 3.5 or newer, and the release
   check refuses a bundle below it, naming the version it found. The floor lives here; `deps.weekly.support-package-and-openssl`
   (`harness/dependencies.md`) watches for a support package that meets it. Open question 2 says what is asked if no
   Python 3.12 package carries it. Test (to write): `test_check_engine_openssl_floor.py` in
   `fichero-server/tests/unit/scripts/`.
-- `crypto.tls.engine-negotiates-hybrid` [GAP] (#7192) — the engine, as server and as client, completes a TLS 1.3
+- `crypto.tls.engine-negotiates-hybrid` [GAP] (#7213) — the engine, as server and as client, completes a TLS 1.3
   handshake when both ends are limited to X25519MLKEM768. On an OpenSSL without it the test fails; it is never
   skipped. Test (to write): `test_tls_hybrid_key_exchange.py` in `fichero-server/tests/integration/`.
-- `crypto.tls.sharing-reports-key-exchange` [GAP] (#5049) — the sharing report and Settings › Sharing say, for each
+- `crypto.tls.sharing-reports-key-exchange` [GAP] (#7214) — the sharing report and Settings › Sharing say, for each
   connected device, whether its connection used the hybrid exchange, in words ("post-quantum key exchange" or
   "classical key exchange"), from what the TLS layer negotiated, never from a version guess. Test (to write):
   `test_sharing_report_key_exchange.py` in `fichero-server/tests/unit/security/`.
-- `crypto.tls.sharing-requires-hybrid` [GAP] (#5049) — staged, after the floor has shipped and the report has shown
+- `crypto.tls.sharing-requires-hybrid` [GAP] (#7214) — staged, after the floor has shipped and the report has shown
   hybrid connections in use: a sharing connection that does not use the hybrid exchange is refused, and the device
   shows why in words and what to update. *needs-your-decision:* the date it turns on (open question 1). Until that
   date nothing is refused. Test (to write): `test_sharing_requires_hybrid.py` in `fichero-server/tests/unit/security/`.
 
 ### The sharing certificate
 
-- `crypto.cert.new-hosts-p384` [GAP] (#5049) — a sharing certificate made for a host that has none is P-384, signed
+- `crypto.cert.new-hosts-p384` [GAP] (#7214) — a sharing certificate made for a host that has none is P-384, signed
   with SHA-384. A host that already has P-256 material keeps working unchanged until it is rotated
   (`crypto.cert.rotation-with-pin-rollover`); nothing is regenerated on upgrade, because that would break every
   recorded pin (`sharing.certificate-pinned`, `source/sharing-two-macs.md`). Test (to write):
   `test_remote_access_tls_p384.py` in `fichero-server/tests/unit/security/`.
-- `crypto.cert.rotation-with-pin-rollover` [GAP] (#5049) — the host replaces its certificate key on request. Before
+- `crypto.cert.rotation-with-pin-rollover` [GAP] (#7214) — the host replaces its certificate key on request. Before
   it does, it announces the next pin over the signed-in connection; for a stated window a device accepts the old pin
   or the next one, and after the window only the new one. A device that was away for the whole window is told to
   pair again, in words, and is never connected on an unknown pin. Tests (to write): an engine unit test
@@ -234,91 +234,108 @@ Most of this spec has no screen: it is the engine, the release scripts and the b
 
 ## Umbrella issues (linked, never closed by a step)
 
-These stay open as the places the work is discussed, and no build-order step names them: #4901 and #6726 (the update
-path), #5049 (sharing across machines), #2403 and #3284 (every connection a signed-in person), #5238 (cluster targets),
-#7192 (the security review's findings), #6600 (profile and scan every batch), #3290 (the device client's security
-pass), #5973 (no MCP tool returns a token). `builder milestone` asks about each, as it does for any issue under no
-step; the answer is that it stays.
+These stay open as the places the work is discussed, and no step of this spec's build order names them: #4901 and
+#6726 (the update path), #5049 (sharing across machines), #5238 (cluster targets), #7192 (the security review's
+findings), #6600 (profile and scan every batch), #5973 (no MCP tool returns a token). `builder milestone` asks about
+each one that is in the milestone, as it does for any issue under no step; the answer is that it stays. #2403 and
+#3284 (every connection a signed-in person) and #3290 (the device client's security pass) are named by steps of
+`source/sharing-two-macs.md`, listed in "Security build order" below.
+
+## Security build order
+
+The milestone's open issues (read 2026-12-05), each under the step of the spec that owns its behaviour line, in the
+order the work runs: the perimeter first (who is acting, what leaves the Mac, keys), then transport, then signing and
+release, then the scan baselines. `builder milestone "Security and dependencies" --spec <that spec>` places them. An
+issue a step heading names more than once is placed under the first step that names it.
+
+1. Who is acting.
+   - `harness/audited-action-layer.md` Step 1.1 (#3129, #2980) and Step 1.4 (#4831).
+   - `source/rights-and-access.md` Step 1.1 (#5181).
+   - `source/sharing-two-macs.md` Step 0.1 (#3284), Step 0.5 (#5351), Step 2.4 (#2403), Step 2.5 (#5898),
+     Step 6.3 (#6568) and Step 8.3 (#3290).
+2. What leaves the Mac.
+   - `source/models-chains-and-projects.md` Step 5.1 (#5368, #5810).
+   - `ai/ai-settings.md` Step 1.1 (#2063, with the key issues #5369, #4820 and #4821).
+3. Keys.
+   - `transport/multiuser-always-on.md` Step 1.1 (#5799, #6374).
+4. Transport.
+   - `source/sharing-two-macs.md` Step 1.1 (#2603, #5311) and Step 1.4 (#5320).
+   - `transport/transport-http-uds.md` Step 1.6 (#4037) and Step 1.7 (#4083).
+   - this spec, Step 1.1 (#7213) and Step 1.3 (#7214), then its Stages 2 to 5.
+5. Signing and release.
+   - `harness/release-and-versioning.md` Step 1.1 (#4704), Step 1.3 (#4333), Step 2.3 (#2582), Step 5.3 (#3340)
+     and Step 6.1 (#5741, #5121).
+   - `release/platform-floor-and-ci.md` Step 7.3 (#7106).
+6. Scan baselines.
+   - this spec, Step 7.1 (#7100, #6618, #6619, #6620, #6621).
+
+### To the manager
+
+The worker that wrote this list has no GitHub access; these are for the manager to apply.
+
+- **Close, if the cited line is the whole issue:** #2888. The only spec line that cites it,
+  `audit.cli-writes-go-over-http` (`harness/audited-action-layer.md`), is [OK], pinned by
+  `fichero-cli/tests/test_cli_reaches_capabilities_only_over_http.py:94`. No spec line states the "real per-user
+  token" half of its title; if the issue still asks for that, it goes to "For the owner" instead.
+- **Close, if still open:** #5983 (a trained YOLO `model.pt` is a pickle). It is not in the 2026-12-05 list of the
+  milestone's open issues, and no step names it. Built: `_verify_pinned`
+  (`fichero-server/src/fichero_server/llm/yolo_runtime.py:141`) refuses a trained model whose sha256 this Mac did
+  not record at landing (`trust_trained`, line 134, called from `training/yolo_local.py:128`), pinned by
+  `fichero-server/tests/unit/security/test_trained_yolo_trust_5983.py:15`. The spec text is the "Built: (#5983)"
+  note on `prep.yolo.fine-tune-from-corrected-regions` (`source/image-preparation.md`). If the issue asks for more
+  than that note states, it goes to "For the owner" instead.
+- **Add to the milestone, if open and outside it:** #4821 (`keys.key-never-in-logs`, [PARTIAL]). It is not in the
+  2026-12-05 list either; `ai/ai-settings.md` Step 1.1 names it, so `builder milestone` places it once it is in.
+- **Move to the milestone `iPhone`:** #6754. Its spec is `ui/iphone-ipad.md`, whose Steps 2.1, 2.2 and 2.5 name it.
+- **Move to the milestone `export-pipeline`:** #6439, the issue of `export/open-standards-profile.md`.
+- **Move to the milestone `remote-compute`:** #5238, #5240 and #5241, the issues of
+  `compute/targets-and-connection.md`, `compute/jobs-and-fine-tuning.md` and `compute/linux-server-image.md`. The
+  `crypto.ssh.*` lines here cite #5238 only until their own issue is filed.
+
+### For the owner
+
+- #5882 (a Keychain key reads as found after it is deleted) and #2581 (the code-signing certificates): no spec has a
+  behaviour line for either, so no step names them. Each needs its line written before it can be placed.
+- #7192 and #6600 are umbrellas (above) and under no step, so `builder milestone` asks about each on every run. The
+  choice: leave that, or name each in a step.
+- #6374: the step builds what the line states, the local fallback. Whether the DMG builds get the shared keychain
+  group is left open on that line, for the manager.
+- #4037: its line, `transport.lan-listener-only-when-checked`, is already under "For the owner" in
+  `transport/transport-http-uds.md` (retire it for `sharing.listener`, or reword it). Step 1.6 follows that answer.
+- #5181: the line lists two stores and "etc."; the step needs the list of engine-wide stores before it is built.
+- `source/sharing-two-macs.md` Step 1.1 (#2603, #5311) depends on its Step 0.1 (#3284), so `builder milestone` with
+  that spec prints one line saying Step 1.1 is queued after Step 0.1. That is the spec's own order.
+- The steps hold 1 to 3 of the milestone's issues each, fewer than the 3 to 5 asked for, because each issue is
+  under the step that already holds its behaviour line and those lines are spread over ten specs.
 
 ## Build order
 
 The milestone holds three kinds of work, in the risk order `build-order.md` gives the track: the open security
-issues filed before this spec (Stage 0, by risk class), this spec's own behaviours (Stages 1 to 5), and the
-dependency behaviours of `harness/dependencies.md` (Stages 6 and 8) with the scanner baselines between them (Stage 7).
-A Stage 0 or Stage 7 step is placed by the issue numbers in its heading; its behaviours and tests are the ones those
-issues' spec lines name, in the spec given.
-
-### Stage 0 — open security work filed before this spec, by risk class
-
-#### Step 0.1 — code execution from a received project; a trained model file that is unpickled (#5983)
-- Behaviours: `source.onboard.model-search-adapters-name-their-base`
-- Tests: named in the issue
-- Size: M
-
-#### Step 0.2 — keys in the keychain and in logs (#5882, #6374, #5369, #4821)
-- Behaviours: `multiuser.owner-key-kept-locally-without-keychain-entitlement`, `keys.add-provider-uses-the-one-store`, `keys.status-sees-supplied-keys`, `keys.key-never-in-logs`
-- Tests: named on those lines of transport/multiuser-always-on.md and ai/ai-settings.md
-- Size: M
-
-#### Step 0.3 — device tokens: migration shown, the iOS client's storage (#5799)
-- Behaviours: `multiuser.migrate-device-tokens`, `sharing.ios-device-token-hygiene`
-- Tests: named on those lines of transport/multiuser-always-on.md and source/sharing-two-macs.md
-- Size: M
-
-#### Step 0.4 — nothing leaves the Mac without consent (#5368, #5810, #2063)
-- Behaviours: `source.egress.every-call-site`, `source.egress.no-silent-cloud-fallback`, `source.onboard.places-cap-projects`, `settings.local-only-mode`
-- Tests: named on those lines of source/models-chains-and-projects.md and ai/ai-settings.md
-- Size: M
-
-#### Step 0.5 — every connection is a signed-in person (#6568, #6754, #5898, #5351)
-- Behaviours: `sharing.multiuser-shares-by-address`, `sharing.guest-addresses-the-hosts-library`, `sharing.synced-device-registers`, `sharing.revoke-cascades`
-- Tests: named on those lines of source/sharing-two-macs.md
-- Size: M
-
-#### Step 0.6 — access per library, and an actor that cannot be forged (#5181, #3129, #2980, #4820)
-- Behaviours: `source.rights.engine-wide-stores-follow-the-library`, `audit.actor-cannot-be-forged`, `audit.request-without-user-is-refused`, `keys.remote-engine-not-app-business`
-- Tests: named on those lines of source/rights-and-access.md, harness/audited-action-layer.md and ai/ai-settings.md
-- Size: M
-
-#### Step 0.7 — every write through the audited layer (#4831, #2888, #4161)
-- Behaviours: `audit.every-mutating-route-uses-the-registry`, `audit.write-policy-durable`
-- Tests: named on those lines of harness/audited-action-layer.md
-- Size: M
-
-#### Step 0.8 — where the engine listens and how a client dials it (#2603, #4037, #4083, #5311, #5320)
-- Behaviours: `sharing.hand-started-engine-stays-on-loopback`, `transport.lan-listener-only-when-checked`, `connection.cli-transport-fails-closed`, `sharing.tailscale-serve`, `sharing.tailscale-never-funnel`
-- Tests: named on those lines of source/sharing-two-macs.md, transport/transport-http-uds.md and compute/targets-and-connection.md
-- Size: M
-
-#### Step 0.9 — the updater is in the builds that update and out of the ones that do not (#7106, #5121, #3340, #2582)
-- Behaviours: `config.mas-has-no-sparkle`, `channel.app-store-has-no-channel`, `release.mas.sandboxed-build`, `release.update.an-update-is-proven-to-install-before-publishing`
-- Tests: named on those lines of testing/xcode-build-configs.md, harness/release-channels-and-feature-tiers.md and harness/release-and-versioning.md
-- Size: M
-
-#### Step 0.10 — signing: the engine's entitlements, the disk image, the local identity, the certificates (#5741, #4704, #4333, #2581)
-- Behaviours: `signing.dmg-engine-sandboxed-entitlements`, `release.dmg-container-signed`, `release.verify-embedded-launch-local-signing`
-- Tests: named on those lines of testing/xcode-build-configs.md and harness/release-and-versioning.md
-- Size: M
+issues filed before this spec, each placed by the build order of the spec that owns its line ("Security build order"
+above lists them; there is no Stage 0 here), this spec's own behaviours (Stages 1 to 5), and the dependency
+behaviours of `harness/dependencies.md` (Stages 6 and 8) with the scanner baselines between them (Stage 7). The
+Stage 7 step is placed by the issue numbers in its heading; its behaviours and tests are the ones those issues' spec
+lines name, in the spec given.
 
 ### Stage 1 — the floor, the hybrid handshake, P-384 for new hosts, the report
 
-#### Step 1.1 — the embedded engine's OpenSSL is 3.5 or newer
+#### Step 1.1 — the embedded engine's OpenSSL is 3.5 or newer (#7213)
 - Behaviours: `crypto.tls.engine-openssl-floor`
 - Tests: fichero-server/tests/unit/scripts/ test_check_engine_openssl_floor (to write)
 - Size: M
 
-#### Step 1.2 — the engine completes a handshake limited to the hybrid exchange
+#### Step 1.2 — the engine completes a handshake limited to the hybrid exchange (#7213)
 - Behaviours: `crypto.tls.engine-negotiates-hybrid`
 - Tests: fichero-server/tests/integration/ test_tls_hybrid_key_exchange (to write)
 - Depends on: 1.1
 - Size: S
 
-#### Step 1.3 — a new host's certificate is P-384
+#### Step 1.3 — a new host's certificate is P-384 (#7214)
 - Behaviours: `crypto.cert.new-hosts-p384`
 - Tests: fichero-server/tests/unit/security/ test_remote_access_tls_p384 (to write)
 - Size: S
 
-#### Step 1.4 — the sharing report says which exchange each device used
+#### Step 1.4 — the sharing report says which exchange each device used (#7214)
 - Behaviours: `crypto.tls.sharing-reports-key-exchange`
 - Tests: fichero-server/tests/unit/security/ test_sharing_report_key_exchange (to write)
 - Depends on: 1.2
@@ -361,7 +378,7 @@ issues' spec lines name, in the spec given.
 - Depends on: 3.1
 - Size: S
 
-#### Step 3.4 — the host rotates its certificate and devices follow the announced pin
+#### Step 3.4 — the host rotates its certificate and devices follow the announced pin (#7214)
 - Behaviours: `crypto.cert.rotation-with-pin-rollover`
 - Tests: an engine unit test, Swift cases beside the pin tests, a CLI test (to write)
 - Depends on: 1.3
@@ -382,7 +399,7 @@ issues' spec lines name, in the spec given.
 
 ### Stage 5 — sharing requires the hybrid exchange (the owner's date)
 
-#### Step 5.1 — a sharing connection without the hybrid exchange is refused in words
+#### Step 5.1 — a sharing connection without the hybrid exchange is refused in words (#7214)
 - Behaviours: `crypto.tls.sharing-requires-hybrid`
 - Tests: fichero-server/tests/unit/security/ test_sharing_requires_hybrid (to write)
 - Depends on: 1.1, 1.4
