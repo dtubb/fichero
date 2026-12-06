@@ -17,4 +17,19 @@ struct BackupStoreTests {
         #expect(!store.isCreating)
         #expect(store.snapshots.isEmpty)
     }
+
+    @Test("a snapshot's reason says why it was taken")
+    func originNamesTheReason() {
+        #expect(BackupStore.origin(ofReason: "scheduled periodic snapshot") == "Daily")
+        #expect(BackupStore.origin(ofReason: "Before emptying the Trash") == "Before Empty Trash")
+        #expect(BackupStore.origin(ofReason: "") == "By hand")
+        #expect(BackupStore.origin(ofReason: "before migration") == "By hand")
+    }
+
+    @Test("the next daily snapshot is due a day after the newest one")
+    func nextDailyDue() {
+        let newest = Date(timeIntervalSince1970: 1_000_000)
+        #expect(BackupStore.nextDailyDue(newestSnapshot: newest) == newest.addingTimeInterval(86_400))
+        #expect(BackupStore.nextDailyDue(newestSnapshot: nil) == nil)
+    }
 }

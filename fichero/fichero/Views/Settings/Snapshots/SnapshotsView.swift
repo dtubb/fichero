@@ -1,9 +1,9 @@
 import FicheroAPIClient
 import SwiftUI
 
-// MARK: - Backups / Snapshots (#2087)
+// MARK: - Snapshots (#2087)
 
-/// Settings → Backups: list a library's point-in-time snapshots, create a new
+/// Settings → Snapshots: list a library's point-in-time snapshots, create a new
 /// one, restore an older one (destructive — overwrites the live library), and
 /// delete snapshots. All networking flows through `BackupStore` (generated
 /// OpenAPI client only).
@@ -38,7 +38,7 @@ struct SnapshotsView: View {
         }
         .task { await store.load() }
         .alert(
-            "Restore this backup?",
+            "Restore this snapshot?",
             isPresented: restoreAlertBinding,
             presenting: pendingRestore
         ) { id in
@@ -49,7 +49,7 @@ struct SnapshotsView: View {
             Button("Cancel", role: .cancel) { pendingRestore = nil }
         } message: { _ in
             Text("This overwrites the current project with the snapshot’s contents. "
-                + "The backend keeps a backup of the replaced files, but any changes made "
+                + "The replaced files are kept aside, but any changes made "
                 + "since the snapshot will be replaced.")
         }
     }
@@ -74,6 +74,9 @@ struct SnapshotsView: View {
             }
             .disabled(store.isCreating)
             Spacer()
+            Text(nextDailyText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -85,17 +88,17 @@ struct SnapshotsView: View {
     @ViewBuilder
     private var content: some View {
         if store.isLoading && store.snapshots.isEmpty {
-            ProgressView("Loading backups…")
+            ProgressView("Loading snapshots…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let error = store.loadError, store.snapshots.isEmpty {
             ContentUnavailableView(
-                "Couldn’t load backups",
+                "Couldn’t load snapshots",
                 systemImage: "exclamationmark.triangle",
                 description: Text(error)
             )
         } else if store.snapshots.isEmpty {
             ContentUnavailableView(
-                "No backups yet",
+                "No snapshots yet",
                 systemImage: "externaldrive.badge.timemachine",
                 description: Text("Create a snapshot to capture this project’s current state.")
             )
@@ -120,6 +123,8 @@ struct SnapshotsView: View {
                     Text(dateText(snapshot.createdAt))
                     Text("·")
                     Text(sizeText(snapshot))
+                    Text("·")
+                    Text(BackupStore.origin(ofReason: snapshot.reason ?? ""))
                 }
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -164,6 +169,15 @@ struct SnapshotsView: View {
         )
     }
 
+    private var nextDailyText: String {
+        guard let due = BackupStore.nextDailyDue(newestSnapshot: store.snapshots.first?.createdAt) else {
+            return "Next daily snapshot: when the project next changes"
+        }
+        return due <= Date()
+            ? "Next daily snapshot: due now, if the project changed"
+            : "Next daily snapshot: \(due.formatted(date: .abbreviated, time: .shortened))"
+    }
+
     private func title(_ snapshot: Components.Schemas.LibrarySnapshot) -> String {
         if let reason = snapshot.reason, !reason.isEmpty { return reason }
         return "Manual snapshot"
@@ -182,7 +196,7 @@ struct SnapshotsView: View {
 
 // MARK: - Settings host
 
-/// Settings → Backups tab. Reads the backup store off the current library via
+/// Settings → Snapshots tab. Reads the snapshot store off the current library via
 /// the `libraryManager` env object (the only stores the Settings scene injects),
 /// so it never trips the #2051 missing-env-object trap.
 struct SnapshotsSettingsTab: View {
@@ -196,7 +210,7 @@ struct SnapshotsSettingsTab: View {
                 ContentUnavailableView(
                     "No project open",
                     systemImage: "externaldrive.badge.timemachine",
-                    description: Text("Open a project to manage its backups.")
+                    description: Text("Open a project to manage its snapshots.")
                 )
             }
         }
