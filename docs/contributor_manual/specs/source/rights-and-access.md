@@ -141,6 +141,19 @@ against their sources before approval.)
   pictures, synced-folder files and quoted evidence; a claim that rested on it is kept with a
   stated absence.
 
+## Build order
+
+The spec is DRAFT; the guard reads this section as warnings. Only the step the milestone `Security and dependencies`
+asks for is written (`transport/cryptography-policy.md`, "Security build order"); the rest of the spec's [GAP] bullets
+are not yet cut into steps.
+
+### Stage 1 — Engine-wide stores follow the library
+
+#### Step 1.1 — a store that mentions a library's content is filtered by that library's permissions; global settings are owner-only (#5181)
+- Behaviours: `source.rights.engine-wide-stores-follow-the-library`
+- Tests: to write: a row of an engine-wide store that mentions a library's content is not returned to a person that library denies, and a global setting is refused to a person who is not the owner
+- Size: M
+
 ## Test matrix
 
 To be filled at approval.
