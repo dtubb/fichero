@@ -5,6 +5,7 @@ background session of the ssh user as usable."""
 from __future__ import annotations
 
 import subprocess
+import time
 from dataclasses import replace
 
 import pytest
@@ -492,3 +493,24 @@ def test_a_one_step_train_whose_candidate_checks_nothing_is_not_run_never_green(
     res = train.run_train([{"key": "a", "head": "h1"}], merge=lambda heads: ("c", {}), rung=lambda name, cand, only=(): (None, "NOT RUN"),
                           rungs_for=lambda h: ["build", "whole-tests"], tid="t1")
     assert res.result == "cancelled" and not res.landed and res.again == ["a"]
+
+
+def test_a_runner_fault_benches_every_slot_of_its_machine_for_two_hours_and_a_canary_there_ends_no_down_fact(state, monkeypatch):
+    """local.check.swift-runner-benched (2026-12-06 00:10-02:05: the iMac's TCC deny failed gate, gate2, gate3, gate5, gate6 in turn,
+    each right after a canary on gate said fit and ended the down fact)."""
+    runs = []
+    _fake(monkeypatch, _denied(11) + "Executed 11 tests, with 11 failures (0 unexpected)\n** TEST FAILED **\n", False, runs)
+    slots = replace(CFG, build_remote="imac:~/g2", build_remotes=("imac:~/g2", "imac:~/g3"))
+    assert check_tool.swift_tests(state, replace(slots, build_remotes=("imac:~/g",)))["not_run"]
+    assert set(check_tool.swift_benched()) == {"imac"}
+    runs.clear()
+    out = check_tool.swift_tests(state, slots)
+    assert out["not_run"] and out.get("held") and "benched" in out["stdout_tail"] and runs == [], "no other iMac slot builds"
+    _fake(monkeypatch, "Executed 3 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **", True, runs)
+    assert check_tool.swift_tests(state, replace(slots, build_remotes=("imac:~/g2", "m4:~/g")))["ok"] and runs[-1][0] == "m4:~/g", "the other machine runs"
+    check_tool.swift_down_set("imac:~/g", "the runner cannot read its build tree", "t-1")
+    check_tool._built_set("imac:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    _canary_run(monkeypatch, "Executed 8 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **")
+    assert check_tool.swift_canary(state, CANARY_CFG, "imac:~/g")["fit"] is True
+    assert check_tool.swift_down()["down"] is True, "a benched machine's canary does not end the down fact"
+    assert check_tool.swift_benched(time.time() + check_tool.SWIFT_BENCH_S) == {}, "after two hours one real run may go there again"

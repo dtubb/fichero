@@ -3214,6 +3214,30 @@ def swift_faulted_today() -> set:
     return {h for h, fault in last.items() if fault}
 
 
+SWIFT_BENCH_S = 7200  # local.check.swift-runner-benched: a machine's Swift runner fault keeps every slot of it out this long
+
+
+def swift_benched(now: float | None = None) -> dict:
+    """local.check.swift-runner-benched: {machine: why} for each machine (the host before ':') whose last swift-tests row with a runner
+    is NOT RUN for a runner fault, younger than SWIFT_BENCH_S. 2026-12-06: the iMac's TCC deny failed gate, gate2, gate3, gate5 and gate6
+    in turn, 10-37 min each, each right after a canary there said fit; the fault is the machine's, so all its slots wait, then one real run."""
+    now = time.time() if now is None else now
+    last = {}
+    for r in journal.read():
+        if r.get("event") == "check" and r.get("rung") == "swift-tests" and r.get("runner"):
+            last[r["runner"].partition(":")[0]] = r
+    out = {}
+    for m, r in last.items():
+        if r.get("state") == "not-run" and r.get("runner_fault"):
+            try:
+                at = time.mktime(time.strptime(r.get("ts", "")[:19], "%Y-%m-%dT%H:%M:%S"))
+            except ValueError:
+                continue
+            if now - at < SWIFT_BENCH_S:
+                out[m] = f"{r['runner']}: {r.get('reason', '')} at {r['ts'][11:16]}"
+    return out
+
+
 def swift_whole_why(changed: list[str], cfg: Config, contract: bool = False) -> str:
     """Why the train's Swift run is the whole suite ('' = a selection may be made): what the train row says beside the rung.
     `contract`: an openapi.json is mapped to suites (contract_types), never the whole plan; the generator's Package and config still are."""
@@ -3415,7 +3439,7 @@ def swift_canary(root, cfg: Config, host: str) -> dict:
     journal.append("check", state="swift-canary", rung="swift-canary", runner=host, fit=out["fit"], why=out["why"], cases=out["cases"])
     if out["fit"] is False:
         _rung_alert(f"swift-canary-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"the Swift canary says {host} is unfit: {out['why']}")
-    elif out["fit"]:
+    elif out["fit"] and host.partition(":")[0] not in swift_benched():  # a benched machine's canary passes where its real runs fail
         swift_down_ran(False, host)  # a case ran there: the down fact ends (it counts toward no green and is no Swift rung)
     return out
 
@@ -3522,6 +3546,12 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         if not hosts:
             why = "no Swift runner passed its canary: " + "; ".join(f"{h}: {w}" for h, w in bad.items())
             return {**not_run(why), "held": why}
+    if hosts and (benched := swift_benched()) and any(h.partition(":")[0] in benched for h in hosts):  # local.check.swift-runner-benched
+        left = tuple(h for h in hosts if h.partition(":")[0] not in benched)
+        if not left:  # held at once: no build-for-testing on a machine that just failed one
+            why = "every Swift runner is benched after a runner fault: " + "; ".join(benched.values())
+            return {**not_run(why), "held": why}
+        hosts = left
     if not hosts:
         why = "no build runner fits the Swift tests (no runner row with a usable GUI session, see the route row); never this Mac"
         _rung_alert("swift-tests", why)
