@@ -438,6 +438,23 @@ def test_snapshot_offsite_unconfigured_is_noop(
     assert manifest["paths"]["offsite"] is None
 
 
+def test_scheduled_snapshots_default_to_disabled_noop(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """A registered library whose directory is gone is skipped: no snapshot, none listed."""
+    _use_snapshot_state(monkeypatch, tmp_path)
+    library_path = tmp_path / "Disabled.fichero"
+    _create_library_with_document(library_path)
+    _register_known_library(library_path)
+    shutil.rmtree(library_path)
+
+    created = storage_snapshots.run_due_scheduled_snapshots()
+
+    assert created == []
+    assert storage_snapshots.list_snapshots(library_name="Disabled") == []
+
+
 def test_a_project_with_no_interval_set_gets_a_daily_snapshot_only_when_changed(
     tmp_path: Path,
     monkeypatch,
