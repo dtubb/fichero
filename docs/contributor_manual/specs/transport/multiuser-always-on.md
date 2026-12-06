@@ -219,6 +219,19 @@ that the TCP listener refuses them; (3) the synced key means an iCloud compromis
 compromise, which Strict mitigates; (4) every route in `security/authz_kinds.py` keeps its declaration and no route
 may use `bootstrap == owner` after slice 10.
 
+## Build order
+
+The spec is DRAFT; the guard reads this section as warnings. The slices above are the plan for the rest; only the
+step the milestone `Security and dependencies` asks for is written here (`transport/cryptography-policy.md`,
+"Security build order").
+
+### Stage 1 — Device tokens and the owner key
+
+#### Step 1.1 — a failed device-token migration is reported; the owner key is kept on a build without the keychain group (#5799, #6374)
+- Behaviours: `multiuser.migrate-device-tokens`, `multiuser.owner-key-kept-locally-without-keychain-entitlement`
+- Tests: fichero-server/tests/unit/security/test_migrate_device_tokens_to_spec.py, fichero/Tests/Unit/general/Services/OwnerKeyStoreFallbackTests.swift
+- Size: M
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
