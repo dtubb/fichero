@@ -381,7 +381,7 @@ def test_the_swift_rung_waits_for_a_stuck_canary_twice_its_limit_then_routes_wit
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     r, pinned, base = _repo(tmp_path)
     (pinned / "harness.toml").write_text((pinned / "harness.toml").read_text() + "swift_canary_limit_s = 1\n")
-    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False: cfg)
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False, rows_only=False: cfg)
     monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
     monkeypatch.setattr(train, "names_for", lambda *a, **k: ["guards", "swift-tests"])
     stuck = threading.Event()
