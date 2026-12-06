@@ -80,8 +80,6 @@ struct DocumentInspector: View {
     @SceneStorage("inspectorSelectedTab") var selectedTab: InspectorTab = .content
     @Environment(DocumentStore.self) var documentStore
     @Environment(EntityService.self) var entityService
-    @Environment(ArtifactService.self) var artifactService
-    @Environment(KGCurationService.self) var kgCurationService
     @Environment(ClaimFocusState.self) var claimFocusState
     /// The observable data layer for claims (#5098: `entityArm` used to reach
     /// `LibraryManager.shared.globalLibrary?.claimStore` directly — the singleton

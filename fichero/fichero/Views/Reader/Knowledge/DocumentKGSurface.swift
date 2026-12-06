@@ -73,9 +73,6 @@ struct DocumentKGSurface: View {
     /// has not injected one safely no-ops, and the KG focus above still fires.
     @Environment(ClaimSourceNavigationState.self)
     private var claimSourceNavigationState: ClaimSourceNavigationState?
-    @Environment(EntityService.self) private var entityService
-    @Environment(ArtifactService.self) private var artifactService
-    @Environment(KGCurationService.self) private var kgCurationService
     // For resolving the Document the native Entities sub-mode needs (#3503) when
     // the caller doesn't supply one via `document`.
     @Environment(DocumentStore.self) private var documentStore
@@ -247,9 +244,6 @@ struct DocumentKGSurface: View {
             KnowledgeGraphInspectorSection(
                 documentId: documentId,
                 documentScope: documentScope,
-                entityService: entityService,
-                artifactService: artifactService,
-                kgCurationService: kgCurationService,
                 onClaimSelect: { claimId, claimText, sourceDocId, pageLabel, charStart, charEnd in
                     // `onClaimSelect`'s payload carries no entity id of its
                     // own (see the comment below on the four dropped

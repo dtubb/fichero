@@ -9,7 +9,7 @@ import SwiftUI
 /// Only rendered when there are audit records — keeps the panel tight
 /// for the common case where no curation has happened.
 struct KGCurationHistorySection: View {
-    let entityService: EntityService
+    @Environment(EntityService.self) private var entityService
 
     @State private var audits: [Components.Schemas.EntityAuditResponse] = []
     @State private var isLoading = false

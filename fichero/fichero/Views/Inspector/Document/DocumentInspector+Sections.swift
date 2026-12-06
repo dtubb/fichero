@@ -79,9 +79,6 @@ extension DocumentInspector {
         KnowledgeGraphInspectorSection(
             documentId: doc.id,
             documentScope: doc.docType == .page ? .page : .folder,
-            entityService: entityService,
-            artifactService: artifactService,
-            kgCurationService: kgCurationService,
             onNavigateToSource: onNavigateToSource,
             onClaimSelect: { claimId, claimText, sourceDocId, pageLabel, charStart, charEnd in
                 // Direct observable call — no NotificationCenter round-trip

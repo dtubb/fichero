@@ -14,20 +14,10 @@ import OSLog
 /// (#1863) emits `claim.*` events. Swapping reload for push is then a no-op at
 /// every call site.
 ///
-/// **The one exception is `pruneTrivialClaims`**, which the KG inspector calls on
-/// `KGCurationService` directly, on purpose. This store's scope is a single
-/// document or entity and `reload()` re-queries that scope; a prune is
-/// library-wide. An action here could not refresh what it had just changed, so it
-/// would look like the converging path while leaving other scopes stale — worse
-/// than the direct call it replaced. Nothing is lost by going direct: the route
-/// is audited (`claim.prune_trivial`) and emits `claim.updated`, which this store
-/// consumes like any other change.
-///
-/// The rule is enforced, not merely stated: `ClaimStoreRoutingTests` sweeps all of
-/// `Views/` for direct claim writes and excludes prune by name.
-/// `testPruneTrivialIsKnowinglyStillDirect` records the decision so the next
-/// person sweeping can tell it was considered rather than missed. It was — twice
-/// (#4486).
+/// `pruneTrivialClaims` is a named action like the others: it calls
+/// `KGCurationService`, reloads the current scope and bumps `changeToken` so every
+/// surface that keeps its own differently-scoped read resyncs. `ClaimStoreRoutingTests`
+/// sweeps all of `Views/` for direct claim writes.
 ///
 /// Claims are loaded against one of two scopes (whichever the view set last):
 ///   • a *document* scope (`loadClaims(forDocument:)`) — the inspector claims
@@ -59,6 +49,14 @@ final class ClaimStore: ObservableDomainStore {
     private(set) var isLoading = false
     private(set) var loadError: String?
     private(set) var scope: Scope = .none
+
+    // ─── The Inspector's grouped document read (`/api/documents/{id}/knowledge-graph`) ───
+    // Separate from `claims`: that list is the flat `/api/claims` scope; this one is the
+    // claims plus the entity groups the KG section buckets by kind (#3186).
+    private(set) var graphClaims: [Components.Schemas.KnowledgeClaim] = []
+    private(set) var graphGroups: [Components.Schemas.KGEntityGroup] = []
+    private(set) var graphIsLoading = false
+    private(set) var graphLoadError: String?
 
     /// Monotonic counter bumped on every applied `claim.*` change event,
     /// regardless of scope. Views that keep their own (differently-scoped) claim
@@ -117,6 +115,36 @@ final class ClaimStore: ObservableDomainStore {
                 limit: 500
             )
         }
+    }
+
+    /// Load the grouped claims + entity groups for a document. Replaces the held
+    /// graph wholesale: it is a new scope or an explicit resync, never a row edit.
+    func loadDocumentGraph(documentId: String, includeDescendants: Bool) async {
+        graphIsLoading = true
+        graphLoadError = nil
+        defer { graphIsLoading = false }
+        do {
+            let response = try await entityService.documentKnowledgeGraph(
+                documentId: documentId,
+                includeChildren: includeDescendants
+            )
+            graphClaims = response.claims
+            graphGroups = response.groups
+        } catch {
+            if error.isCancellationError {
+                // Superseded by a newer selection — keep current state.
+                return
+            }
+            graphLoadError = "Couldn't load: \(error.localizedDescription)"
+            graphClaims = []
+            graphGroups = []
+        }
+    }
+
+    /// Replace one row of the grouped read with `updated`, by id. No fetch.
+    func spliceGraphClaim(_ updated: Components.Schemas.KnowledgeClaim) {
+        guard let id = updated.id, let index = graphClaims.firstIndex(where: { $0.id == id }) else { return }
+        graphClaims[index] = updated
     }
 
     private func load(
@@ -190,6 +218,10 @@ final class ClaimStore: ObservableDomainStore {
                 for index in claims.indices {
                     guard let id = claims[index].id, confirmedIds.contains(id) else { continue }
                     claims[index].curationState = state
+                }
+                for index in graphClaims.indices {
+                    guard let id = graphClaims[index].id, confirmedIds.contains(id) else { continue }
+                    graphClaims[index].curationState = state
                 }
             }
         }
@@ -279,6 +311,7 @@ final class ClaimStore: ObservableDomainStore {
             timeEnd: timeEnd,
             timePrecision: timePrecision
         )
+        spliceGraphClaim(updated)
         if let index = claims.firstIndex(where: { $0.id == claimId }) {
             claims[index] = updated
         } else {
@@ -316,9 +349,17 @@ final class ClaimStore: ObservableDomainStore {
             guard let id = claim.id else { return false }
             return absorbed.contains(id)
         }
-        if let index = claims.firstIndex(where: { $0.id == response.targetClaimId }),
-           let fresh = try? await entityService.getClaim(response.targetClaimId) {
-            claims[index] = fresh
+        graphClaims.removeAll { claim in
+            guard let id = claim.id else { return false }
+            return absorbed.contains(id)
+        }
+        let inScope = claims.contains { $0.id == response.targetClaimId }
+        let inGraph = graphClaims.contains { $0.id == response.targetClaimId }
+        if inScope || inGraph, let fresh = try? await entityService.getClaim(response.targetClaimId) {
+            if let index = claims.firstIndex(where: { $0.id == response.targetClaimId }) {
+                claims[index] = fresh
+            }
+            spliceGraphClaim(fresh)
         }
         return response
     }
@@ -365,7 +406,20 @@ final class ClaimStore: ObservableDomainStore {
         for claimId in claimIds {
             try await entityService.deleteClaim(claimId)
             claims.removeAll { $0.id == claimId }
+            graphClaims.removeAll { $0.id == claimId }
         }
+    }
+
+    /// Suppress the trivially-true claims in `scope`. A prune can touch rows outside the
+    /// loaded scope, so the current scope is re-fetched and `changeToken` bumps for every
+    /// surface that keeps its own read.
+    func pruneTrivialClaims(
+        scope pruneScope: KGCurationService.PruneTrivialScope
+    ) async throws -> Components.Schemas.PruneTrivialClaimsResponse {
+        let response = try await kgCurationService.pruneTrivialClaims(scope: pruneScope)
+        changeToken &+= 1
+        await reload()
+        return response
     }
 
     // MARK: - ChangeEventConsumer (called by LibraryChangeStream, NOT by views)
@@ -383,6 +437,10 @@ final class ClaimStore: ObservableDomainStore {
             changeToken &+= 1
             let deleted = Set(event.claimIds)
             claims.removeAll { claim in
+                guard let id = claim.id else { return false }
+                return deleted.contains(id)
+            }
+            graphClaims.removeAll { claim in
                 guard let id = claim.id else { return false }
                 return deleted.contains(id)
             }
