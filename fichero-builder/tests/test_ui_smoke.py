@@ -91,7 +91,7 @@ def test_the_train_runs_ui_smoke_with_swift_when_configured_and_holds_on_not_run
     res = train.run_train([{"key": "a", "head": "h1"}], merge=lambda heads: ("c", {}),
                           rung=lambda name, cand, only=(): (None, "NOT RUN: x") if name == "ui-smoke" else (True, "ok"),
                           rungs_for=lambda h: ["unit", "ui-smoke"], tid="t1")
-    assert res.result == "cancelled" and res.again == ["a"] and not res.back
+    assert res.result == "swift-held" and res.again == ["a"] and not res.back
 
 
 def test_a_ui_smoke_red_searches_the_swift_steps_alone_never_by_prefix_and_none_alone_sends_none_back():
