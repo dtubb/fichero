@@ -1515,6 +1515,10 @@ if os.environ.get("FICHERO_DISABLE_AUTH", "").lower() not in {"1", "true", "yes"
     from fichero_server.api.auth import attach_auth_middleware, initialize_token
 
     attach_auth_middleware(app, token_provider=initialize_token)
+else:
+    from fichero_server.api.auth import attach_auth_disabled_owner
+
+    attach_auth_disabled_owner(app)
 
 
 # CORS configuration
