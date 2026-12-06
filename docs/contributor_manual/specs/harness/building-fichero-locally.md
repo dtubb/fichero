@@ -1734,7 +1734,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `fichero-builder/tests/test_train.py::test_a_train_past_its_time_limit_stops_and_every_step_waits_again`.
 - `local.train.off-keeps-per-step` [OK] (#6589; test `fichero-builder/tests/test_train_queue.py::test_a_train_that_is_off_lands_each_step_by_itself`) — with `[train].enabled = false` a step runs the whole ladder alone and lands as before.
 - `local.train.journal-row` [OK] (#6589; test `fichero-builder/tests/test_train_queue.py::test_four_green_steps_land_together_after_one_swift_run`) — every train writes one journal row: its id, its steps, the candidate, the result, the steps
-  landed and the steps sent back.
+  landed and the steps sent back. Built 2026-12-06 (#7303; 90 cancelled and 3 timeout rows had none): a row with no green result also says its reason in `detail` (the why, else the last bisect line). Test: `fichero-builder/tests/test_train_queue.py::test_a_train_with_no_green_verdict_writes_its_reason_in_detail`.
 - `local.train.console-row` [OK] (#6589; test `fichero-builder/tests/test_train_queue.py::test_the_console_shows_a_train_as_one_row_with_its_steps_and_the_waiting_ones`) — `builder console` status lists the last trains (id, steps, candidate, result, landed, sent back)
   and the steps waiting for the next one.
 

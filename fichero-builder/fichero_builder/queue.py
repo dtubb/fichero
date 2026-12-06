@@ -3754,7 +3754,8 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=res.landed,
                            back=res.back, again=res.again, bisect=res.bisect, extra_runs=res.extra_runs, seconds=round(_now() - t0, 1),
                            size=size, left=left, **ar, **({"ci": res.ci} if res.ci else {}), **({"aside": res.aside} if res.aside else {}),
-                           **({"runner": res.runner, "reason": res.why} if res.result in ("infra", "interrupted") else {}))
+                           **({"runner": res.runner, "reason": res.why} if res.result in ("infra", "interrupted") else {}),
+                           **({"detail": res.why or (res.bisect or [""])[-1]} if res.result != "green" else {}))  # #7303: the reason, where readers look
             infra_streak(res)
             if res.result == "timeout":  # owner 2026-11-26: a train never holds its steps past [train].max_run_min; one alert, they wait again
                 alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict; its {len(res.again)} step(s) "

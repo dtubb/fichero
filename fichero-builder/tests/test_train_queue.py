@@ -1226,3 +1226,25 @@ def test_swift_down_with_a_step_that_can_board_probes_only_after_swift_probe_min
     assert row["why"] == "swift_probe_min passed"
     queue.train_when_due(t.fake.procs, None)
     assert t.trains[-1] == ["l3/3"] and len([r for r in journal.read() if r["event"] == "swift-probe"]) == 1, "no second probe inside swift_probe_min"
+
+
+
+@pytest.mark.parametrize("result,why,bisect,want", [
+    ("cancelled", "", ["merged 2 heads", "cancelled 1803 s in: NOT RUN: no build runner fits the Swift tests"],
+     "cancelled 1803 s in: NOT RUN: no build runner fits the Swift tests"),
+    ("timeout", "", ["stopped after 60 min with no verdict"], "stopped after 60 min with no verdict"),
+    ("infra", "the runner went away", ["x"], "the runner went away"),
+])
+def test_a_train_with_no_green_verdict_writes_its_reason_in_detail(world, result, why, bisect, want):
+    """Bug review 10 (#7303): 90 cancelled rows and 3 timeout rows this week had no `detail`; the reason sat only in `bisect`."""
+    t = Trained(*world, ["1"], cfg=train.Cfg(min_steps=1))
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=100)
+    queue.save(lanes)
+    t.fake.procs.train_run = lambda spec, tid, base="": train.Result(id=tid, steps=["l1/1"], again=["l1/1"], result=result, why=why,
+                                                                      bisect=bisect)
+    queue.train_when_due(t.fake.procs, None)
+    if queue.TRAIN_THREAD[0] is not None:
+        queue.TRAIN_THREAD[0].join(10)
+    rows = [r for r in journal.read() if r["event"] == "train" and r.get("result") == result]
+    assert len(rows) == 1 and rows[0].get("detail") == want, rows
