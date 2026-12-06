@@ -3581,6 +3581,8 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     down = check_tool.swift_down() if TRAIN[0].swift_down_holds_app_only else None
     app = {f"{x['id']}/{s['step']}" for x, s in waiting if touches_app(x, s)} if down else set()
     held = app if down and down.get("down") else set()  # down: no app step boards, and none holds another back by train_after
+    if down:  # local.reliable.swift-held-is-its-own-result: a step whose train was swift-held waits while the fact stands, recovering too
+        held |= {f"{x['id']}/{s['step']}" for x, s in waiting if s.get("waits_for") == "swift-runner"}
     after = _after_no_cycle(waiting)
     held_waiting = [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in held and not p[1].get('stacked_on') and not after.get(f"{p[0]['id']}/{p[1]['step']}", set()) & keys]
     waiting = _under_first([(x, s) for x, s in waiting if f"{x['id']}/{s['step']}" not in held
@@ -3638,7 +3640,8 @@ def _board(waiting: list, base_tid: str) -> tuple[str, list]:
         for i, (x, s) in enumerate(waiting):
             st = next(y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"])
             st["train_id"], st["train_pos"] = tid, i
-            st.pop("train_due", None)
+            for k in ("train_due", "waits_for", "waits_why"):
+                st.pop(k, None)
             if base_tid:
                 st["train_base"] = base_tid  # it lands only after every step of that train
             else:
@@ -3872,6 +3875,8 @@ def apply_train(res: train.Result, spec: list) -> None:
                     st.pop("train_id", None)
                     if res.result == "cancelled":  # its base did not land: it boards the next train at once (speed idea 4)
                         st["train_due"] = res.id
+                    elif res.result == "swift-held":  # no runner fits: it waits for one, never at once (local.reliable.swift-held-is-its-own-result)
+                        st["waits_for"], st["waits_why"] = "swift-runner", res.why[:200]
                     continue
                 journal.append("queue", lane=lane["id"], step=st["step"], state="train-cleared" if key in res.landed else "train-sent-back",
                                detail=f"{res.id}: " + ("green; lands in train order" if key in res.landed else res.back[key]["why"][:200]))
@@ -4040,7 +4045,7 @@ LANES_MIN: list = [1]  # [loop].lanes_min: the floor the writers never go under
 SWAP_UNREAD: list = [False]  # the swap could not be read last tick (one row a spell)
 CHECK_WAITING = ("done", "said-done", "checking")  # a step waiting for (or in) its check
 LAND_WAITING = (*CHECK_WAITING, "train")  # a step waiting to land: its check, a train or its landing
-INFRA_RESULTS = ("error", "rules-error", "cancelled", "timeout", "infra", "interrupted")  # a train that said nothing about the code
+INFRA_RESULTS = ("error", "rules-error", "cancelled", "swift-held", "timeout", "infra", "interrupted")  # a train that said nothing about the code
 PACE_TRAINS = 10  # the trains the landing rate is read from; fewer and the pile rule does not move the writers
 PACE_HOLD_S = 20 * 60  # at most one pile-rule change this often
 PACE_LAST: list = [0.0]
