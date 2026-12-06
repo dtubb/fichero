@@ -86,7 +86,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | Bugs - Tests - API Surface & Test Harness | parked | - | no spec | - | - | 1 | - | no | no | no lane |
 | Bugs - Tests - Engine | parked | - | no spec | - | - | 6 | - | no | no | no lane |
 | build-notes-inspector | MISSING | source/build-notes-inspector.md | no | 0 | 2 | 0 | - | no | no | no lane |
-| Builder | in order 50 | harness/building-fichero-locally.md | yes | 149 | 10 | 94 | - | no | no | no lane |
+| Builder | in order 50 | harness/building-fichero-locally.md | yes | 172 | 41 | 94 | - | no | no | no lane |
 | cand 14 | parked | - | no spec | - | - | 10 | - | no | no | no lane |
 | cand 16 | parked | - | no spec | - | - | 12 | - | no | no | no lane |
 | canvas-organize | MISSING | ui/canvas-organize.md | yes | 51 | 0 | 0 | - | no | no | lane-canvas-organize (parked; resumes once its build steps are filed, a later landing of this audit) |
@@ -233,7 +233,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 47. `ui-test-harness` — tier 7 · GAP - · BROKEN - — testing and release
 48. `release-and-versioning` — tier 7 · GAP - · BROKEN - — testing and release
 49. `test-environment-contract` — track builder-speed · GAP 11 · BROKEN 5 · Spec: testing/test-environment-contract.md — tests never touch the person's real engine registry, libraries or keys (#5266 registers temp libraries in the real registry); the builder's checks rest on it, so the builder's lane works it
-50. `Builder` — track builder-speed · GAP 149 · BROKEN 10 · Spec: harness/building-fichero-locally.md — the harness itself (the milestone was dev-workflows in this file and dev-orchestration-harness on GitHub until the Phase 0 batch); worked beside every tier, with the one-path removals (architecture/one-path.md)
+50. `Builder` — track builder-speed · GAP 172 · BROKEN 41 · Spec: harness/building-fichero-locally.md — the harness itself (the milestone was dev-workflows in this file and dev-orchestration-harness on GitHub until the Phase 0 batch); worked beside every tier, with the one-path removals (architecture/one-path.md)
 51. `Security and dependencies` — track security-deps · GAP 29 · BROKEN 0 · Spec: transport/cryptography-policy.md · Also: harness/dependencies.md — security and dependency work from specs and issues: the open security issues by risk class first, then the embedded OpenSSL floor and the hybrid key exchange, keys that can be replaced, a weekly read of every package, pin and toolchain, and a known vulnerability worked the day it is found
 
 ## Parked

@@ -2022,8 +2022,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   **Reading metric**: a run's first tick with the worktree's HEAD moved writes a `reading` row (turns and tokens before the
   first commit, per generation), the cost row repeats them (none when nothing was committed); both stay in the journal (the old `builder watch` page that showed them per run is gone, owner 2026-11-03).
   Tests: `fichero-builder/tests/test_codemap.py::test_provide_copies_the_install_and_the_wrapper_runs_it_past_the_owner_only_shebang`,
-  `::test_prepare_registers_only_the_copied_server_and_keeps_the_strict_config`,
-  `::test_the_worker_side_command_indexes_the_worktree_first_and_a_failed_index_does_not_stop_it`,
+  `::test_prepare_registers_only_the_two_copied_servers_and_keeps_the_strict_config`,
+  `::test_the_worker_side_command_indexes_the_worktree_with_both_servers_first_and_a_failed_index_stops_it`,
   `fichero-builder/tests/test_dry_run.py::test_a_run_records_what_it_read_before_its_first_commit`.
 - `dev-workflows.tool.build` [PARTIAL] (#6344; owner 2026-11-02) — `builder build --dev` is the owner's dev DMG as one command, so nobody
   re-derives the procedure. It runs the project's own `scripts/build-release-dmg.sh` from `--root` and rewrites none of it: the dev
@@ -5841,6 +5841,637 @@ Reporting and self-tests:
 - actions-1 is folded into the step that makes hosted runners a place to run.
 - The affected-tests part of speed-tests-1 is replaced by `local.check.tests-by-reach`.
 
+## Reliability rules (reviews of 2026-12-06)
+
+Two read-only reviews of 2026-12-06 are the source: a bug review of the running builder code against its journal for
+2026-11-30 to 2026-12-06, twelve findings ranked by what they cost in landings, and a test review of the 1,939 builder
+tests against the same journal. From 2026-12-04 00:00 to 2026-12-06 12:50, 90 trains ran rungs and ended `cancelled`
+(29.3 hours of train time), 54 ended `green` (84 steps landed), the wait from `train` to `train-cleared` had a median
+of 40 min and a p90 of 534 min, and one train landed three steps whose Swift tests, security and perf rungs never ran.
+Over the whole week the loop left 23 tracebacks and 107 exits, and one lane error repeated 1,747 times. The test
+review's main finding: the suite has almost no empty test, but many tests assert the behaviour that stalled the builder
+as the correct one, and the fixes written after each stall test one runner, one slot or one tick, where the live
+failures ran across two runners or many ticks.
+
+The owner's ruling of 2026-12-06 (paraphrased): these rules are foundational; the builder is to proceed steadily, with
+trains that land, no silent wait and no false green.
+
+Seven rules hold everything below. Each specific behaviour names the rule it serves.
+
+1. Fail closed: a rung that crashed, timed out or was not run is never green, and a train lands only on rungs that ran
+   and passed.
+2. No unbounded wait: every lock acquire, thread join, subprocess wait and canary carries a deadline, and writes a row
+   naming what it waited on when the deadline passes. The loop itself is such a wait: it does not die and it does not
+   drain without end.
+3. A cancel says why, in `detail`; a step cancelled for lack of a runner does not board again until a fitting runner
+   exists; an error that repeats is said once and then acted on.
+4. Runner health is one answer: the canary, the router, the retry and the probe agree on whether a runner fits.
+5. A pinned tree is never pruned while a train uses it.
+6. A base red is proven on the base before a step is blamed.
+7. Every stall becomes a regression test, and no test pins a stall as correct.
+
+### Where the reviews' lines are now
+
+The bug review read the running copy at `4b36e05ad1`; the test review read `0e202ecd25`. This section was checked
+against `origin/integration` at `de68cee54e`, three builder commits after the first: the silent-run restart (#7267,
+which changed `queue.py`), the two-hour bench of a faulted machine (#7268) and the hold on probe trains (#7269), which
+both changed `check_tool.py` from line 3215 on. Every cited line in `train.py`, `run.py`, `journal.py`, `landed.py`,
+`codemap.py` and in `check_tool.py` before line 3215 is where the reviews say. These moved from the bug review's lines:
+
+| Bug review cites | At `de68cee54e` | What is there |
+|---|---|---|
+| `queue.py:3570` | `queue.py:3590` | the probe-train question |
+| `queue.py:3686-3690` | `queue.py:3704-3707` | the second-train gate |
+| `queue.py:3734-3737` | `queue.py:3754-3757` | the train row, written with no `detail` |
+| `queue.py:3742-3749` | `queue.py:3762-3769` | the second train's cancel |
+| `queue.py:3853` | `queue.py:3872-3873` | `train_due` set on every `cancelled` result |
+| `queue.py:5302` | `queue.py:5348` | the train pins once, at its start |
+| `queue.py:5441` | `queue.py:5488` | `precheck` |
+| `check_tool.py:3397` | `check_tool.py:3421` | the canary's run, its limit wrapping the lock wait |
+| `check_tool.py:3419` | `check_tool.py:3444` | a fit canary ends the down fact |
+| `check_tool.py:3435` | `check_tool.py:3455` | `swift_probe`, not routed |
+| `check_tool.py:3459` | `check_tool.py:3483-3484` | "nothing else can board", no timer |
+
+The test review's `queue.py` lines stand (the file has not changed since `0e202ecd25`); its `check_tool.py` lines after
+3215 are 25 lower than the file now has them.
+
+Three commits already answer parts of the reviews, and the behaviours below say what is left:
+
+- #7267: the worker's shell starts in the workroot, so the `getcwd` line is gone, and `local.run.silent-run-restarts`
+  kills a run silent for `[loop].silent_minutes`. Left: the cause (`local.reliable.predict-lock-wait-is-bounded`) and
+  the untested halves (`local.reliable.silent-run-is-whole`).
+- #7268: `local.check.swift-runner-benched` benches every slot of a faulted machine for 2 h, and a fit canary on a
+  benched machine ends no down fact. That answers the test review's A2 whole and its A3 in part. Left:
+  `local.reliable.runner-fit-is-one-answer`, `local.reliable.retry-only-on-a-fit-runner`.
+- #7269: no probe train boards while the last Swift row was held before any build. That answers part of the bug
+  review's rank 1. Left: `local.reliable.swift-held-is-its-own-result`, `local.reliable.probe-honours-its-timer`.
+
+### Behaviours
+
+None of these is built. Each names #6589 until the manager files its own issue and cites it here. [BROKEN] is code or
+a test that exists and is wrong today; [GAP] is a rule nothing holds yet. Every test below is to be written and fails
+on `origin/integration` at `de68cee54e`. The ids are fixed: the code is being built to them.
+
+Fail closed:
+
+- `local.reliable.fail-closed` [GAP] (#6589; review rank 5) — the general rule. A rung has three answers: it ran and
+  passed, it ran and failed, or it gave no verdict (crashed, timed out, not run, held). Only the first is green. No code
+  path reads a missing answer as a pass: a result that is `None`, an empty list of reds, an absent row or a swallowed
+  exception is no verdict. A train with a rung that gave no verdict lands nothing and its steps wait. The same holds for
+  the tools around a rung: a prediction, a lint or a test that could not run says so and is never counted as a pass.
+  This is the train's half of `dev-workflows.quality.rung-not-run-is-truthful` and
+  `local.throughput.a-run-of-no-tests-is-not-run`. Test (to write):
+  `fichero-builder/tests/test_train.py`, case `test_no_rung_answer_but_ran_and_passed_lets_a_train_land`: one case per
+  answer (a rung that raises, one that returns `None`, one never called, one past its limit) on a two-chain train with
+  `side_by_side` on; today the raising case ends green.
+- `local.reliable.rung-crash-is-error` [BROKEN] (#6589; review rank 5; train-20261203-023248: both chain threads died
+  with `FileNotFoundError` on the pinned copy, the row lists only guards, build, whole-tests and unit, and three steps
+  were pushed) — a rung thread that raises anything is caught, kept and raised again after every chain has joined, so
+  the train ends `error` with the rung's name, the exception's type and text and its traceback in the row, and no step
+  lands. Today `go()` (`train.py:297-301`) catches only `OutOfTime`; any other exception ends the thread, the chain's
+  slot stays `None`, and `None` reads as no red. Serves rule 1. Test (to write):
+  `fichero-builder/tests/test_train.py`, case `test_a_rung_thread_that_raises_ends_the_train_error_and_lands_nothing`:
+  two chains side by side, the Swift chain's rung raises `FileNotFoundError`, the other chain is green; today the result
+  is green and the steps are in `landed`.
+- `local.reliable.green-needs-every-owed-rung` [GAP] (#6589; review rank 5) — before a train is named green (or
+  `red-landed`), the names `rungs_for` gave for the steps it lands are held against its rows: each has one row on the
+  landing candidate that ran and passed, or is report-only by `harness.toml`. A name with no such row ends the train
+  `error` with `detail` naming the rung; nothing lands. This check does not depend on how a rung went missing, so it
+  holds when the next cause is not an exception. Serves rule 1. Test (to write):
+  `fichero-builder/tests/test_train.py`, case `test_a_train_with_an_owed_rung_that_has_no_passed_row_lands_nothing`: a
+  rung function that returns without a row for `security`; today the train is green.
+- `local.reliable.owed-whole-tests-run-the-owed-dirs` [BROKEN] (#6589; test review A7; 3 trains this week were cancelled
+  because the candidate's diff was under no whole-tests prefix) — when a train's steps owe whole-tests dirs and the
+  merged candidate's diff names none, the rung runs the dirs the steps owe; it is never NOT RUN for that reason and
+  never skipped as green. Today `train.py:1080-1081` returns no verdict, which cancels the train, and a test pins that
+  for a one-step train. Serves rules 1 and 3. Test (to write):
+  `fichero-builder/tests/test_swift_not_run.py`, case
+  `test_whole_tests_runs_the_dirs_the_steps_owe_when_the_candidate_diff_names_none`: two steps that each owe a dir, a
+  candidate whose diff against the base names neither; today the rung is NOT RUN and the train is cancelled.
+- `local.reliable.missing-tool-is-an-alert` [BROKEN] (#6589; test review I1 and I2; the worker journal says the
+  prediction failed for want of ruff 307 times, and the lint tests skip on every runner because the gate's PATH holds
+  neither ruff nor swiftlint) — a check that cannot run because its tool is missing is said, once a day per tool and
+  place, as an alert naming the tool; it is never silent and never a skip. A prediction at DONE that cannot run leaves
+  the ladder to judge, with the alert. A builder test that needs a tool fails naming the tool when it is absent, and the
+  gate's environment check lists the tools the suite needs. Serves rule 1. Test (to write):
+  `fichero-builder/tests/test_dry_run.py`, case
+  `test_a_prediction_that_cannot_run_for_a_missing_tool_alerts_once_a_day_naming_it`, and
+  `fichero-builder/tests/test_lint.py`, case `test_a_lint_test_fails_naming_the_tool_when_it_is_missing`: ruff off the
+  PATH; today the first writes only a `watch` row each time and the second is skipped.
+
+No unbounded wait:
+
+- `local.reliable.every-wait-has-a-deadline` [GAP] (#6589; review ranks 3, 4 and 7; test review C6: 19 subprocess calls
+  in `run.py`, `remote_lane.py` and `harness_start.py` and 65 of 71 in `queue.py` have no time limit) — the general
+  rule. In `fichero_builder` every lock acquire, thread join, subprocess wait and canary has a deadline taken from
+  `harness.toml` or from the train's own. When it passes, the waiter writes one `wait-expired` row (what waited, on
+  what, the holder when one is named, the seconds) and goes on by a rule the call site names: the rung is NOT RUN, the
+  ladder judges, or the last known record is used. It never keeps waiting and never reads the expiry as a pass or a red.
+  The one exception is the journal's own line lock, held for one line. `journal.Lock` takes a deadline and raises
+  `LockTimeout`. A scan holds the rule: it counts the waits with no deadline, the count is kept beside the test and only
+  falls, and a new one fails. Test (to write):
+  `fichero-builder/tests/test_selftest.py`, case
+  `test_no_new_join_flock_or_subprocess_wait_in_the_builder_lacks_a_deadline`: it reads the package's syntax tree for
+  `.join()` with no timeout, `flock` with `LOCK_EX` and no `LOCK_NB` outside the journal's line lock, a lock loop with
+  no limit, and `subprocess` calls with no timeout; today it names `train.py:306` and `train.py:987` (joins),
+  `queue.py:3764` (a join), `check_tool.py:2117` and `check_tool.py:2123` and the remote lock code at
+  `check_tool.py:1032` (blocking `flock`), `journal.py:128-140` (the loop), and the subprocess calls above.
+- `local.reliable.predict-lock-wait-is-bounded` [BROKEN] (#6589; review rank 7; the worker journal has 193 waits for the
+  guards lock over 30 s this week, the longest 9,312 s, and a run log that ends in the wait and then `Terminated`) —
+  after DONE the worker's `run` predicts the cheap rungs in its own process (`run.py:453`, through `precheck` to
+  `journal.Lock("guards")` at `check_tool.py:1518`). That wait ends at `[run].predict_lock_s` (default 120): one
+  `wait-expired` row naming the holder, the prediction returns nothing, and the ladder judges the step as it would have
+  with no prediction. While it waits, `run` still answers a stop, still checks its caps and still writes its rows. Today
+  the wait has no limit and `run` does nothing else, so the loop sees a step sent and never answered.
+  `local.run.silent-run-restarts` is the net under this fault; this removes it. Serves rule 2. Test (to write):
+  `fichero-builder/tests/test_journal.py`, case
+  `test_a_lock_wait_past_its_deadline_raises_and_writes_one_row_naming_the_holder`, and
+  `fichero-builder/tests/test_done_gate.py`, case
+  `test_a_prediction_that_cannot_get_the_guards_lock_returns_nothing_and_the_ladder_judges`: another process holds the
+  guards lock; today neither call returns.
+- `local.reliable.build-lock-wait-is-bounded` [BROKEN] (#6589; review rank 4) — `build_lock` (`check_tool.py:2103`, the
+  blocking `flock` at lines 2117 and 2123) waits at most the caller's limit: the train's remaining time for a train
+  rung, the canary's lock limit for a canary, `[check].build_lock_wait_s` otherwise. Past it the run is NOT RUN, with
+  one `wait-expired` row naming the key the holder wrote, and the caller's NOT RUN rule applies. Serves rule 2. Test (to
+  write):
+  `fichero-builder/tests/test_heavy_lock.py`, case `test_a_build_lock_held_past_the_limit_is_not_run_naming_the_holder`:
+  a second process holds the build lock; today the call blocks until the holder lets go.
+- `local.reliable.canary-join-is-bounded` [BROKEN] (#6589; review rank 4; train-20261206-110449: the swift-tests row
+  took 1,610 s and its tail is the two-second answer that no build runner fits) — the train's Swift rung waits for the
+  canary thread at most `[check].swift_canary_limit_s`, then routes on the last canary record it has, with one
+  `wait-expired` row naming the canary and what it was waiting behind. Today `train.py:987` joins with no limit while
+  the canary sits behind any build or behind a base probe of 20 to 37 minutes. Serves rule 2. Test (to write):
+  `fichero-builder/tests/test_train.py`, case
+  `test_the_swift_rung_stops_waiting_for_the_canary_at_its_limit_and_routes_on_the_last_record`: a canary thread that
+  never ends; today the rung never starts.
+- `local.reliable.train-deadline-holds-inside-a-rung` [BROKEN] (#6589; review rank 4; 8 trains timed out this week over
+  10.0 train-hours) — a train's time limit (`[train].max_run_min`) ends the rung that is running, whichever velocity
+  keys are on: the rung's command and its process group are killed at the deadline and the train ends `timeout`. Today
+  the deadline is looked at only between rungs unless `infra_is_not_red` or `python_at_once` is on (`train.py:984-985`),
+  and both are off in the committed `harness.toml`, so one long rung holds its steps past the limit. This widens to
+  every train the kill that `local.train.runner-trouble-is-not-red` has behind its key. Serves rule 2. Test (to write):
+  `fichero-builder/tests/test_train.py`, case `test_a_rung_past_the_train_limit_is_killed_with_both_velocity_keys_off`:
+  a rung that sleeps past the deadline, driven by a fake clock; today the train ends only when the rung returns.
+- `local.reliable.canary-limit-starts-after-the-lock` [BROKEN] (#6589; review rank 3; one runner's canary hit its 180 s
+  limit 26 times on 2026-12-05 and 2026-12-06 and was fit 3 times, and 21 `swift-not-run-retry` rows say no Swift runner
+  passed its canary) — the canary's run limit counts from the moment the runner's heavy lock is held. The wait for that
+  lock has its own limit, and a canary that never got the lock is unknown (`fit` null, with the seconds it waited and
+  the holder), never unfit: it raises no unfit alert, does not drop the host from the Swift rung, and the last record
+  that ran stands. Today the 180 s wraps the whole ssh command, lock wait included (`check_tool.py:3419-3421`), so a
+  busy runner reads as a broken one. The canary row carries `lock_wait_s`, so the share of the limit spent waiting is
+  measured (the review read it from the code; no row measures it). Serves rules 2 and 4. Test (to write):
+  `fichero-builder/tests/test_swift_not_run.py`, case
+  `test_a_canary_that_waited_out_the_runners_heavy_lock_is_unknown_not_unfit`: a fake runner whose heavy lock is held
+  for longer than the limit; today the row says `fit: false`.
+- `local.reliable.index-timeout-kills-the-group` [BROKEN] (#6589; test review C1; the existing one-second case took
+  30.19 s, and the journal has 126 rows this week saying the code index did not answer) — the code index's readiness
+  check ends at its limit: the whole process group is killed, the reader of its output stops, and no process of the
+  group is left. Today `codemap._mcp` (`codemap.py:135-162`) kills only the shell wrapper; the grandchild keeps the pipe
+  open and the read blocks until it exits, so a hung index server holds `builder run` before the session starts. Serves
+  rule 2. Test (to write):
+  `fichero-builder/tests/test_codemap.py`, case `test_a_hung_index_child_is_killed_with_its_group_within_three_seconds`:
+  a wrapper whose child sleeps 300 s, `timeout_s=1`; today the call returns after the child's own exit.
+- `local.reliable.silent-run-is-whole` [BROKEN] (#6589; test review C2 to C5 and C7; the watchdog stopped silent steps
+  at 131 to 225 minutes, once at 1,591) — `local.run.silent-run-restarts` holds for every lane and is proven on real
+  processes. A sent step on a runner-hosted lane that is quiet past `[loop].silent_minutes` raises one alert naming the
+  host (today `queue.py:4900` reads the host as empty and never judges it). The kill is tested against a real child
+  whose command line holds the lane's feed folder, and leaves a process with a longer feed name alive. The worker start
+  is spawned with its working directory set to the workroot. Inside `run`, a feed run whose step is out, whose session
+  file has not changed for the silent time and whose branch has moved ends its step with a row within two ticks; the
+  test that pins a silent worker as not stopped is turned round. Serves rule 2. Test (to write):
+  `fichero-builder/tests/test_loop.py`, cases
+  `test_kill_run_ends_a_real_child_by_its_feed_folder_and_leaves_a_longer_named_one`,
+  `test_the_worker_start_runs_in_the_workroot` and `test_a_silent_sent_step_on_a_hosted_lane_alerts_naming_the_host`;
+  `fichero-builder/tests/test_dry_run.py`, case
+  `test_a_feed_run_gone_silent_with_a_moved_branch_ends_its_step_within_two_ticks`: today the first two have no test,
+  the third raises nothing and the fourth writes one alert row and waits.
+
+A cancel says why, and boards again only when it can run:
+
+- `local.reliable.cancel-says-why` [BROKEN] (#6589; review rank 10; all 90 cancelled trains that ran rungs and all 3
+  timeouts in the review's window have no `detail`) — every train row whose result is not `green` carries `detail`: the
+  reason in a sentence, taken from the result's `why` or the last `bisect` line, and never empty. The queue rows of its
+  steps repeat it, so `builder status`, the console and the alert all say the same reason. Today the row at
+  `queue.py:3754-3757` has no `detail` and the reason is only in `bisect` (`train.py:233-234`). Serves rule 3. Test (to
+  write):
+  `fichero-builder/tests/test_train_queue.py`, case
+  `test_every_train_row_that_is_not_green_has_a_detail_naming_the_reason`: one train per result (cancelled, timeout,
+  infra, interrupted, unresolved, error, red); today the cancelled and timeout rows have none.
+- `local.reliable.swift-held-is-its-own-result` [BROKEN] (#6589; review rank 1; from 2026-12-05 16:50 to 2026-12-06
+  12:49 three steps rode about 60 trains, one every 10 to 35 minutes, each running guards, build, whole-tests, security
+  and perf green before it was thrown away) — a train whose Swift rung was held and that has no step to set aside ends
+  `swift-held`, not `cancelled`. `swift-held` does not set `train_due`: its steps wait with the reason on the step
+  (`waits_for: swift-runner`) and board again only when the one runner answer
+  (`local.reliable.runner-fit-is-one-answer`) names a runner that fits, or as the single probe train on its timer.
+  `train_due` stays for the one case it was written for, a second train whose base did not land, and even then a step
+  with an app path boards no second train while Swift is down (test review B3). Today `_stopped` names the result
+  `cancelled` (`train.py:232`) and `apply_train` sets `train_due` for every `cancelled` (`queue.py:3872-3873`), so the
+  step boards the next train at once; three tests pin that. Serves rule 3. Test (to write):
+  `fichero-builder/tests/test_train_queue.py`, case
+  `test_a_step_whose_train_was_swift_held_does_not_board_again_until_a_runner_fits`: an all-app-step train with Swift
+  held, then three loop turns with no fit runner; today a new train starts on each turn.
+- `local.reliable.no-verdict-rides-are-capped` [GAP] (#6589; test review A5; one step, the fix for a base red, rode 28
+  trains with no verdict, 11.6 train-hours) — a step whose last three trains ended with no verdict for a runner reason
+  raises one alert naming the runner and the reason, and boards no fourth train until a Swift run has executed a case on
+  a runner that fits. The count is on the step and is cleared by a train that gives a verdict. This is the bound under
+  `local.reliable.swift-held-is-its-own-result`: whatever path lets a step board again, it cannot ride without end.
+  Serves rule 3. Test (to write):
+  `fichero-builder/tests/test_train_queue.py`, case
+  `test_a_step_that_rode_three_trains_with_no_verdict_alerts_once_and_boards_no_fourth`: three cancelled trains for one
+  step; today it boards the fourth and there is no alert.
+- `local.reliable.probe-honours-its-timer` [BROKEN] (#6589; review rank 1 and test review A4; 19 `swift-probe` rows say
+  nothing else can board, and probe trains ran back to back at 01:14, 01:39 and 02:25 on 2026-12-06) — while Swift is
+  down, a probe train starts at most once per `[train].swift_probe_min`, also when every waiting step is an app step or
+  queued behind one. Today `swift_probe_train_due` (`check_tool.py:3475-3486`) answers at once on that path and never
+  reads the minutes; #7269 stops it only while the last Swift row was held before any build. This corrects rule (2) of
+  `local.train.swift-down-probe-train`, which keeps its [OK] for the rest. Serves rule 3. Test (to write):
+  `fichero-builder/tests/test_train_queue.py`, case
+  `test_after_a_probe_train_ends_not_run_no_second_probe_boards_before_swift_probe_min`: Swift down, only app steps
+  waiting, a probe that built and ended NOT RUN one minute ago; today a second probe boards.
+- `local.reliable.no-second-train-on-a-doomed-first` [BROKEN] (#6589; review rank 8 and test review B2; 17 second trains
+  were cancelled after running rungs, 4.5 hours, two of them with every rung green, and 23 rows say the base did not
+  land) — no second train starts on a probe train, nor while Swift is down, nor when the first train's area has ended
+  without a verdict (cancelled, swift-held, timeout, infra, error) in its last five. Those results are kept for this
+  gate, apart from the size memory, which `local.train.speculative-cancel-is-no-result` leaves alone. Today the gate
+  (`queue.py:3704-3707`) counts greens in a list that cancelled results never enter, so twenty hours of cancels still
+  read as mostly green. This corrects `local.train.second-train-on-the-first`. Serves rule 3. Test (to write):
+  `fichero-builder/tests/test_train_queue.py`, case
+  `test_no_second_train_starts_on_a_probe_train_or_after_trains_with_no_verdict`: five cancelled first trains, then a
+  probe train running with `overlap = 2`; today a second train starts.
+- `local.reliable.no-verdict-train-hands-on-its-greens` [GAP] (#6589; review rank 11; each repeat in rank 1 ran about 25
+  minutes of green rungs again) — when a train ends with no verdict and the next train holds the same heads on the same
+  base, it starts from that train's candidate and its passed rows and runs only the rungs that have none. A changed
+  head, a changed base or a changed rules file starts from nothing. The reused rows say which train ran them, so
+  `local.reliable.green-needs-every-owed-rung` still finds one passed row per rung, on the same tree. Today `passed` is
+  filled only on a restart (`train.py:240-256`). Serves: fast. Test (to write):
+  `fichero-builder/tests/test_train_queue.py`, case
+  `test_a_train_after_one_with_no_verdict_on_the_same_heads_and_base_runs_only_the_missing_rungs`: a swift-held train
+  with five green rungs, then the same steps; today all five run again.
+
+Runner health is one answer:
+
+- `local.reliable.runner-fit-is-one-answer` [BROKEN] (#6589; review rank 2, test review A3 and K5; 42 of 48 `swift-up`
+  rows this week came from a canary; on 2026-12-06 at 11:04 a canary said fit with 8 cases, two seconds later the router
+  said no runner fits, two seconds after that Swift was down again and the train was cancelled, and the same at 11:25,
+  11:34 and 11:35; one runner was reachable in its runner row and unreachable to the canary in the same minute) — one
+  function answers whether a runner fits a Swift test run, and the canary, the router, the retry, the probe, the dead
+  mark and the down fact all read it. A runner fits when the router would keep it for a rung that needs a GUI session
+  (an unlocked session, a build tree it can read, the floors of `local.flow.one-router`), its machine is not benched
+  (`local.check.swift-runner-benched`) and its last canary ran a case. A canary ends the down fact only for a runner
+  that fits, and only a fact that names that runner or no other kept runner; a fact whose reason the canary cannot see
+  (an unreadable build tree) is ended only by a real run. A canary on a runner the router refuses writes its row with
+  the router's reason and changes nothing. Today the canary goes straight to the host (`check_tool.py:3421`) and ends
+  the down fact on its own word (`check_tool.py:3444`) unless the machine is benched, while `routed`
+  (`check_tool.py:875`) asks different questions. This corrects `local.check.swift-canary`. Serves rule 4. Test (to
+  write):
+  `fichero-builder/tests/test_route.py`, cases
+  `test_a_fit_canary_on_a_runner_the_router_refuses_does_not_end_swift_down`,
+  `test_a_fit_canary_on_one_runner_does_not_end_a_down_fact_set_for_the_only_kept_runner` and
+  `test_the_runner_row_the_canary_and_the_dead_mark_agree_on_one_runner`: two machines with two gate dirs each over one
+  fake ssh; today the first clears `swift-down.json` and the third reads three answers.
+- `local.reliable.retry-only-on-a-fit-runner` [BROKEN] (#6589; test review A1; the retry ran on four gate dirs of a
+  machine the router had dropped for an unreadable build tree) — the one retry of a Swift run that gave no verdict goes
+  only to a runner the one answer says fits. With none, the rung is held after the one call. Today, with exactly one
+  routed host, `other_runner` (`check_tool.py:3199-3205`) falls back to the raw `[check].remote` list, and the test
+  covers only the case where the router kept no host. Serves rule 4. Test (to write):
+  `fichero-builder/tests/test_train.py`, case `test_the_swift_retry_never_goes_to_a_runner_the_router_dropped`: the
+  router keeps one host, that host is NOT RUN, the other has no GUI session; today the retry runs there.
+- `local.reliable.one-gui-miss-keeps-the-runner` [BROKEN] (#6589; test review A6; one runner's row read no answer of a
+  screen at load 3.2, and with the other machine already dropped the route said no build runner fits) — a GUI proof that
+  gave no answer in its 10 s is read as that: a launch line holding only the source path says no answer in 10 s, not a
+  path. One such miss after a true proof keeps the runner; a second miss in a row drops it. Today `_gui_proof`
+  (`check_tool.py:681-694`) hides the reason behind the echoed path and one miss drops the only Swift runner for ten
+  minutes. Serves rule 4. Test (to write):
+  `fichero-builder/tests/test_route.py`, case
+  `test_a_launch_line_holding_only_the_path_is_no_answer_and_one_miss_after_a_proof_keeps_the_runner`: an empty answer
+  followed by the path; today the runner is dropped and the reason is the path.
+- `local.reliable.probe-is-routed` [BROKEN] (#6589; review rank 13; base probes of 2,257 s and 1,144 s ended on a runner
+  that could not read its build tree) — the base probe (`swift_probe`, `check_tool.py:3455`) is routed as the train's
+  Swift rung is: it goes only to a runner the one answer says fits, and with none it writes its row at once and takes no
+  build lock. Serves rules 2 and 4. Test (to write):
+  `fichero-builder/tests/test_swift_not_run.py`, case
+  `test_the_base_probe_goes_only_to_a_runner_the_router_keeps_and_takes_no_lock_with_none`: the only runner is one the
+  router refuses; today the probe runs there under the build lock.
+- `local.reliable.swift-no-verdict-is-one-table` [GAP] (#6589; test review K1 and K2; thirteen behaviour ids each state
+  a part of what a Swift run that proved nothing means, and four test files test the parts on one runner and one slot) —
+  the table in "A Swift run that proved nothing: the one table" below is the whole rule, and the code has one function
+  that returns its row. The thirteen ids keep their names and tags and each defers to the table where they differ. One
+  table-driven test drives the real train rung over two machines with two gate dirs each, one case per row, and the
+  single-runner tests it covers are removed. Serves rule 4. Test (to write):
+  `fichero-builder/tests/test_swift_not_run.py`, case
+  `test_each_row_of_the_swift_no_verdict_table_on_two_machines_with_two_gate_dirs`: today the rows "retry" and "what
+  ends the down fact" fail (see `local.reliable.retry-only-on-a-fit-runner`, `local.reliable.runner-fit-is-one-answer`).
+
+A pinned tree in use is kept:
+
+- `local.reliable.train-pin-is-in-use` [BROKEN] (#6589; review rank 6; train-20261203-023248 pinned its copy at
+  02:32:35, five landings followed by 02:37 and the copy was gone) — a running train's pinned copy is in use until the
+  train's row is written: the train records the pin's name where `pins_in_use` reads it, and no landing's prune removes
+  it. Today `pins_in_use` (`landed.py:59-78`) counts sessions and queued steps only, the newest three are kept
+  (`landed.py:56`), and the train pins once at its start (`queue.py:5348`), so four landings during one train delete the
+  tree its later rungs need. This widens `local.pin.prune-keeps-live-pins`. Serves rule 5. Test (to write):
+  `fichero-builder/tests/test_landed_verb.py`, case `test_a_pin_prune_keeps_the_copy_a_running_train_pinned`: a train
+  record naming a pin, then four landings; today the pin is removed.
+- `local.reliable.pruned-pin-is-a-row` [BROKEN] (#6589; test review G4; `loop.log` has two tracebacks for a pinned copy
+  that was gone) — a step or a train whose pinned copy is missing is pinned again from its recorded commit, or blocked
+  with one row naming the copy; it is never a traceback and never ends a tick. Serves rules 1 and 5. Test (to write):
+  `fichero-builder/tests/test_landed_verb.py`, case
+  `test_a_step_whose_pinned_copy_is_gone_is_pinned_again_or_blocked_with_a_row`: the step's pinned folder is removed
+  before its tick; today the tick raises `FileNotFoundError`.
+- `local.reliable.no-train-under-the-disk-floor` [GAP] (#6589; review rank 13; a train on 2026-12-06 at 11:52 ended
+  `error` with no space left on the device, with 12 GiB free on the builder's volume) — no train starts while the volume
+  that holds its candidate and pinned copies is under `[check].local_min_free_gb`: its steps wait, with one row per
+  change of state naming the volume and the free space, and the one alert and the sweep of
+  `local.perf.disk-floor-one-alert-sweeps-first`. Serves rules 1 and 3. Test (to write):
+  `fichero-builder/tests/test_train_queue.py`, case
+  `test_no_train_starts_under_the_disk_floor_and_the_row_names_the_volume`: free space faked under the floor with steps
+  due; today the train starts.
+
+A base red is proven on the base:
+
+- `local.reliable.compile-red-is-tried-on-base` [BROKEN] (#6589; review rank 9, test review D2 and D3; on 2026-12-04
+  between 00:28 and 05:37 six different steps were sent back for swift-tests with rows saying the base is not run, and
+  21 steps were sent back at build this week) — before a step is sent back for a build red, a unit red, or a Swift or
+  whole-tests red whose output names no test case (it did not compile, it did not collect), the same rung runs once on
+  the base (the land branch at the train's base commit, one run per base and runner, kept as
+  `local.perf.red-on-base-one-base-run` keeps it). Only a base that ran green lets the bisect blame a step. This also
+  holds for a train of one step, which today is sent back with no run at all. Today `swift_judge` skips the base when
+  there are no case names (`train.py:715-719`), the build rung's bisect has no base check (`train.py:375`), and a
+  whole-tests collection error is always the candidate's (`train.py:1095`). Whether the base was in fact red on that
+  night was not checked; the code path is confirmed. Serves rule 6. Test (to write):
+  `fichero-builder/tests/test_train.py`, cases `test_a_build_red_that_is_red_on_the_base_too_sends_no_step_back` and
+  `test_a_whole_tests_red_naming_no_case_that_fails_to_collect_on_the_base_holds_the_train`: a candidate and a base that
+  both fail, one step on the train; today the step is sent back.
+- `local.reliable.base-not-run-holds-the-train` [BROKEN] (#6589; test review D1; train-20261204-213158 sent a step back
+  with the base NOT RUN, and 9 more send-backs named cases already listed as base reds) — in the train, a base run that
+  was NOT RUN, could not run or was cut early judges nothing: the rung is held (no verdict), no step is sent back, the
+  base result is not kept, and one base-red row tells the manager. Today `against_base` (`train.py:783-784`) leaves the
+  candidate's red standing, and three tests pin that as correct; they are turned round. Serves rules 1 and 6. Test (to
+  write):
+  `fichero-builder/tests/test_train.py`, case `test_a_base_run_that_did_not_run_holds_the_rung_and_sends_no_step_back`:
+  the base run returns not ok with no failing case; today the red stands and the newest step is sent back.
+- `local.reliable.base-not-run-is-not-run` [BROKEN] (#6589; review rank 12; from the code, no row this week shows it) —
+  in the step's ladder, a base run that timed out or lost its runner gives no failing ids, and that is NOT RUN for the
+  whole judgment, never "passes on base": the row says the base did not run and why, and the step is judged again when
+  it can. Today `_judge_head_red` (`check_tool.py:2667-2675`) reads the empty set as a green base and reports every head
+  failure as the step's own. Serves rules 1 and 6. Test (to write):
+  `fichero-builder/tests/test_red_on_base.py`, case `test_a_base_run_that_timed_out_is_not_run_never_a_head_only_red`:
+  the base pytest returns not ok with no failing id; today the result is a red naming the head's cases.
+- `local.reliable.base-red-is-filed-at-once` [BROKEN] (#6589; test review D4) — the first train that finds a new base
+  red files the base-red step at once, and no train carrying a selection that reaches the same cases starts until that
+  step lands or the cases are listed as known. Today the alert waits two hours and a test pins the wait. Serves rule 6.
+  Test (to write):
+  `fichero-builder/tests/test_train.py`, case `test_the_first_train_that_finds_a_new_base_red_files_its_step_at_once`:
+  one train ends with a base red; today no step is filed until two hours have passed.
+
+The loop does not die, and does not repeat an error in silence:
+
+- `local.reliable.tick-helpers-are-guarded` [BROKEN] (#6589; test review G1; 23 tracebacks and 107 loop exits in
+  `loop.log` this week, and a 35-minute crash loop on 2026-12-05) — every helper that `run` (`queue.py:4344-4366`) and
+  `tick` (`queue.py:3906-3935`) call outside the per-lane guard is guarded the same way: a helper that raises writes one
+  row naming the helper and the exception, and the tick still reaches `train_when_due` and the heartbeat. The same
+  exception from the same helper on three ticks in a row is one alert. Today two of about twenty helpers are known to
+  survive; the others (the rules reload, the capacity follow, the stall check, the machines tick, the publishers, the
+  tip tick, the idle, park, held and disk alerts, and the when-due family) end the loop. Serves rule 2. Test (to write):
+  `fichero-builder/tests/test_loop_survives.py`, case
+  `test_any_per_tick_helper_that_raises_writes_one_row_and_the_tick_goes_on`: parametrised over every helper the two
+  functions call, read from their source; today most cases end the tick.
+- `local.reliable.full-disk-does-not-kill-the-loop` [BROKEN] (#6589; test review G2; three loop deaths with no space
+  left, in the journal's lock) — a full disk does not raise out of `journal.Lock` or `journal.append` into the tick
+  (`journal.py:85`): the loop holds new work, raises one alert naming the volume, keeps the row in memory until it can
+  be written, and goes on ticking. Serves rules 1 and 2. Test (to write):
+  `fichero-builder/tests/test_journal.py`, case
+  `test_a_full_disk_in_the_journal_does_not_raise_into_the_tick_and_holds_new_work_with_one_alert`: the write raises
+  `ENOSPC`; today the exception ends the loop.
+- `local.reliable.loop-agent-start-is-proven` [GAP] (#6589; test review G3; the loop agent restarted 106 times in 35
+  minutes because its code root was missing) — the loop agent's own command, run with its own environment, imports the
+  package; a start that cannot import writes one alert and backs off, where today the agent restarts at once. Today the
+  tests read the plist's text and none runs the command. Serves rule 2. Test (to write):
+  `fichero-builder/tests/test_launchd.py`, case
+  `test_the_loop_agents_command_imports_the_package_and_a_start_that_cannot_backs_off_with_one_alert`: the agent's code
+  root is removed; today nothing tests it and the agent restarts at once.
+- `local.reliable.stop-survives-a-missing-feed-folder` [BROKEN] (#6589; test review H1; 1,747 `lane-error` rows from one
+  cause, three lanes, one of them stuck about 16 hours) — `stop` on a lane whose feed folder is missing or unwritable
+  ends the session by its window and clears the lane's feed, with one row and no exception. Today the stop file is
+  written into the folder whatever its state (`queue.py:5261`) and the error repeats every tick. Serves rule 3. Test (to
+  write):
+  `fichero-builder/tests/test_queue_verb.py`, case
+  `test_stop_on_a_lane_whose_feed_folder_is_gone_ends_the_session_by_its_window`: the feed folder is removed, then made
+  read-only; today both raise.
+- `local.reliable.repeated-lane-error-pauses-the-lane` [GAP] (#6589; test review H2) — a lane that raises the same
+  exception on three ticks in a row is paused with one alert naming the lane, the exception and the place; the other
+  lanes go on, and the lane resumes by hand or when the alert is answered. Today each tick writes one more row and
+  nothing else happens. Serves rule 3. Test (to write):
+  `fichero-builder/tests/test_loop_survives.py`, case
+  `test_a_lane_raising_the_same_exception_three_ticks_running_is_paused_with_one_alert`: three ticks, one failing lane;
+  today there are three rows, no alert and no pause.
+- `local.reliable.one-alert-per-cause` [BROKEN] (#6589; review rank 13; 170 `gh-Tests-stuck` alerts since 2026-12-03
+  repeat the same run ids every 10 minutes, and 103 report-only `rung-security` alerts) — an alert is raised once per
+  cause: a stuck hosted run alerts once per run id, a report-only rung once per changed finding set. A repeat updates
+  the open alert's count and last-seen time and writes no new one. Serves: the alerts that matter are read. Test (to
+  write):
+  `fichero-builder/tests/test_gh_watch.py`, case `test_a_stuck_hosted_run_alerts_once_per_run_id`: three watch turns
+  over the same stuck run id; today there are three alerts.
+
+A rules edit, a restart:
+
+- `local.reliable.drain-is-bounded` [BROKEN] (#6589; test review E1; a rules edit drained the loop for 106 minutes on
+  2026-12-04) — a `[check]` edit made while a train and a chain run reaches the re-exec within `DRAIN_MAX_S`: at that
+  time the running train ends `interrupted` and resumes on its candidate after the re-exec, and the running chain's step
+  is checked again. Today, past `DRAIN_MAX_S` no chain starts and the re-exec still waits for the running one
+  (`queue.py:1439-1449`); the alert is the only outcome, and two tests pin that. Serves rule 2. Test (to write):
+  `fichero-builder/tests/test_loop_survives.py`, case
+  `test_a_check_edit_with_a_train_and_a_chain_running_re_execs_within_the_drain_limit`: a train that never ends, a fake
+  clock past the limit; today the loop never re-execs.
+- `local.reliable.every-rules-key-says-restart-or-per-tick` [GAP] (#6589; test review E2 and K3; two tests have opposite
+  names for one function) — every table and key of the committed `harness.toml` is in one of two lists in the code: read
+  again each tick, or restart the loop. A key in neither fails the test, and the manual's table of what a rules edit
+  costs is printed from the two lists. Serves rule 2. Test (to write):
+  `fichero-builder/tests/test_builder_restart.py`, case
+  `test_every_key_of_the_committed_rules_is_listed_as_per_tick_or_restart`: today no list covers the tables read once,
+  and the test would name them.
+- `local.reliable.no-train-on-rules-the-code-cannot-read` [BROKEN] (#6589; test review E3; 12 trains ended `rules-error`
+  on 2026-12-02, and one step rode 6 of them) — when the rules name a key the running code does not know, no train
+  boards at all until the loop has followed the landed code and re-exec'd: one row and one alert, and the steps keep
+  their place. Today each train boards, errors and frees its steps (`queue.py:3742-3752`). Serves rules 1 and 3. Test
+  (to write):
+  `fichero-builder/tests/test_train_queue.py`, case
+  `test_no_train_boards_while_the_rules_hold_a_key_this_code_does_not_know`: an unknown `[train]` key with steps due
+  over three turns; today a train starts and ends `rules-error` on each.
+- `local.reliable.runner-side-is-reaped` [GAP] (#6589; test review F1 and F2; 15 `train-lost` rows this week, and the
+  kill test covers a local child only) — a rung's remote command dies with the rung. A remote rung past its limit runs
+  the runner-side kill for its train id and the runner's heavy lock is released; a loop start that finds a train record
+  with a rung in flight asks each runner to end the processes that hold that train's id before it resumes or frees the
+  steps. Today the remote build and its lock outlive the loop and the resumed train queues behind them. This is the part
+  `local.train.runner-trouble-is-not-red` lists as not yet covered. Serves rule 2. Test (to write):
+  `fichero-builder/tests/test_train.py`, case
+  `test_a_remote_rung_past_its_limit_runs_the_runner_side_kill_and_frees_the_runners_lock`, and
+  `fichero-builder/tests/test_train_queue.py`, case
+  `test_a_loop_start_with_a_rung_in_flight_reaps_the_runners_before_it_resumes`: a fake ssh that records the kill; today
+  it is never asked.
+- `local.reliable.loop-death-is-a-resumable-train` [GAP] (#6589; test review F3) — a loop process that dies with a train
+  running (a kill, a crash, a forced restart of its agent) leaves a record from which the next start resumes the train
+  on its candidate with its passed rows, after the reap above. A stop that the loop sees and a death it does not see end
+  the same way. Today only a stop the loop sees is `interrupted`; the others take the lost path and start again from
+  nothing. Serves rule 2. Test (to write):
+  `fichero-builder/tests/test_train_queue.py`, case
+  `test_a_loop_killed_with_a_train_thread_alive_resumes_that_train_at_the_next_start`: a child loop process killed
+  mid-rung; today the train is lost and its steps board a new one.
+
+The builder's own tests:
+
+- `local.reliable.tests-pin-the-rule-not-the-stall` [GAP] (#6589; test review, its summary and A5, B3, C2, D1, E1, I1;
+  the suite has one test with no assertion in 1,939, and many that assert the stalling behaviour as correct) — a builder
+  test that asserts a behaviour this section calls wrong is turned round in the step that fixes the behaviour, in the
+  same commit, and the step's review names each one. The known ones: the three that pin a cancelled step riding
+  unchanged, the one that pins boarding again at once, the one that pins a silent worker as not stopped, the three that
+  pin a red standing when the base could not run, the two that pin an unbounded drain, and the two that pin a prediction
+  failing in silence. A fix that leaves its pinning test green has not changed the behaviour. Serves rule 7. Test (to
+  write):
+  `fichero-builder/tests/test_selftest.py`, case `test_no_test_named_in_the_reliability_list_still_pins_its_stall`: it
+  holds the list of those test names and fails while one still exists under its old name; today all twelve exist.
+- `local.reliable.failures-are-tested-as-sequences` [GAP] (#6589; test review, its summary and A1 to A3, K2, K4; the
+  fixes after each stall tested one runner, one slot or one tick, where the live failures ran across two runners or many
+  ticks) — the tests of runner faults, of train resume and of restarts run as sequences on a shared world: two machines
+  with two gate dirs each over one fake ssh, a fake clock, and several loop turns, asserting the state after each turn.
+  One fixture holds that world; a new test of a runner or a train rule uses it. Serves rule 7. Test (to write):
+  `fichero-builder/tests/test_swift_not_run.py`, case
+  `test_a_fault_on_one_gate_dir_then_a_canary_then_a_train_over_six_turns_boards_no_app_step`: the 2026-12-06 sequence
+  of 00:10 to 02:05 replayed; today no fixture has two gate dirs on one machine.
+- `local.reliable.tests-never-touch-the-real-state` [BROKEN] (#6589; test review I4; 34 test files never set the state
+  dir, and a run of the suite left lock files in the state dir its environment named) — the builder's suite never writes
+  to the real state directory: one autouse fixture points the state dir at a temporary one, and a check at the end of
+  the session fails if the real one changed. This is the builder's half of the `test-environment-contract` spec. Serves
+  rule 1. Test (to write):
+  `fichero-builder/tests/test_selftest.py`, case `test_the_suite_leaves_the_real_state_dir_as_it_found_it`: today
+  `fichero-builder/tests/conftest.py` sets nothing and the check would fail.
+- `local.reliable.suite-is-sound` [GAP] (#6589; test review I3, I5, K6, L1 to L3; 7 min 09 s serial, owed by every
+  builder change) — the builder's suite passes from an installed package with no surrounding repository (the eight tests
+  that read the repository move to the guards or carry a `repo` mark), has no test with no assertion, no two tests with
+  one name, orders threads by events and never by sleeping, and reads time from a fake clock where it asserts a
+  duration. Its slowest file builds its repositories once per session. Serves: fast, reliable. Test (to write):
+  `fichero-builder/tests/test_selftest.py`, case
+  `test_the_suite_has_no_assertionless_test_no_duplicate_name_and_no_sleep_ordered_threads`: a scan of the test tree;
+  today it names `fichero-builder/tests/test_model_config.py`, two duplicate names and the sleeps in six files.
+- `local.reliable.ok-names-a-test-that-exists` [BROKEN] (#6589; test review J1 to J3 and J5) — an [OK] behaviour of this
+  spec names a test under the builder's tests that exists and reaches `fichero_builder`. The five `pipeline.*`
+  behaviours that are [OK] on tests of the old `pipeline/` package, and the six tested only in the engine's tree, get a
+  builder test or lose their [OK]; the six [OK] behaviours in the stalled areas that no builder test names get a named
+  one. The two cited tests of `dev-workflows.run.code-map` that did not exist were renamed tests; their citations are
+  corrected in this batch. Serves rule 1. Test (to write):
+  `fichero-builder/tests/test_selftest.py`, case
+  `test_every_ok_behaviour_of_the_harness_spec_names_an_existing_builder_test`: today it names at least eleven
+  behaviours.
+- `local.reliable.every-stall-has-a-regression-test` [GAP] (#6589; rule 7) — a stall is a step or a train that waited
+  with no row saying on what, or that repeated the same work with no new input. Each stall in "The stalls of the week"
+  below has one test named for it in a new file, `test_stall_regressions.py`, in the builder's tests, which replays the
+  stall's journal shape against the shared world and asserts the rule that ends it; the file is in `SELFTEST`, so
+  `builder selftest` runs it. From here on, a fix for a stall lands with its test in that file and its line in that
+  list, and the review lens refuses a stall fix without one. A stall whose cause is not known gets its test once it is
+  traced, and is listed as owed until then. Test (to write):
+  `fichero-builder/tests/test_selftest.py`, case `test_every_listed_stall_has_a_test_and_the_self_test_runs_the_file`:
+  it reads the numbered list below and fails for a number with no test function; today the file does not exist.
+### A Swift run that proved nothing: the one table
+
+Thirteen ids each hold a part of this rule: `local.train.swift-down-holds-app-steps`,
+`local.train.swift-down-probe-train`, `local.check.swift-canary`, `dev-workflows.quality.rung-not-run-is-truthful`,
+`local.check.swift-runner-benched`, `local.check.swift-tree-unreadable-is-not-run`,
+`local.flow.swift-tests-need-an-unlocked-gui`, `local.check.runner-trouble-reruns-elsewhere`,
+`local.check.probe-ends-runner-outage`, `builder.selftest.swift-not-run-is-no-verdict`,
+`local.train.runner-trouble-is-not-red`, `local.throughput.a-run-of-no-tests-is-not-run` and
+`local.check.swift-proof-before-boarding`. They keep their names and tags. Where one of them and this table differ,
+the table is the rule (`local.reliable.swift-no-verdict-is-one-table`). "Fits" is the one answer of
+`local.reliable.runner-fit-is-one-answer`.
+
+| What happened | Retry | The machine | The train | The Swift-down fact |
+|---|---|---|---|---|
+| No runner fits, before any build (the router keeps none, every machine is benched, no canary passed) | none | as it was; the held row names no runner | `swift-held`: app steps wait, the rest goes on its own candidate | set if it was not; no probe train while the last row is this hold |
+| A wait ended at its deadline (the build lock, the runner's heavy lock, the canary thread) | none | unknown, not unfit; no bench | the rung is NOT RUN, so `swift-held` | as it was |
+| A runner fault during the run (build tree unreadable, unreachable, disk full, the test host never connected, the limit) | once, on another machine that fits; none when no other fits | every slot benched for 2 h | `swift-held` when the retry gives no verdict too | set when the retry gives no verdict |
+| The run executed no case | once, on another machine that fits | no bench: not the runner's fault | `swift-held` when the retry runs none too | as it was |
+| The selection matches no test | none | as it was | NOT RUN naming the selection; the step is told, the train goes on without it | as it was |
+| A run executed at least one case | not applicable | its bench ends | the verdict of the run | ended, when the runner fits |
+| A canary ran a case | not applicable | as it was | none: a canary is evidence about the runner, not a rung | ended only for a runner that fits, never for a benched machine or a reason the canary cannot see |
+| Swift is down and steps wait | not applicable | as it was | one probe at most per `[train].swift_probe_min`, base probe and probe train counted together, routed like any Swift run | ended by the probe only when it executes a case |
+
+A step never boards a fourth train after three with no verdict for a runner reason
+(`local.reliable.no-verdict-rides-are-capped`), whichever row let it board.
+
+### The stalls of the week (2026-11-30 to 2026-12-06)
+
+Each is one test in `test_stall_regressions.py`, written by the step that builds its rule. The rule names are ids
+under `local.reliable`.
+
+1. Three steps rode about 60 trains in 20 hours (2026-12-05 16:50 to 2026-12-06 12:49), and the fix for a base red
+   rode 28: Swift NOT RUN, cancelled, boarded again at once. Rule: swift-held-is-its-own-result,
+   no-verdict-rides-are-capped.
+2. Probe trains ran back to back (2026-12-06 01:14, 01:39, 02:25). Rule: probe-honours-its-timer.
+3. The canary said up and the router refused every runner, four times in 31 minutes (2026-12-06 11:04 to 11:35), and
+   eight such cycles from 08:21 to 12:47. Rule: runner-fit-is-one-answer.
+4. One machine's fault moved from gate dir to gate dir, each taking one more train (2026-12-06 00:10 to 02:05), and
+   the retry went to a machine the router had dropped. Already held in part by `local.check.swift-runner-benched`.
+   Rule: retry-only-on-a-fit-runner, failures-are-tested-as-sequences.
+5. A busy runner read as unfit: 26 canary limits on one runner in two days, 21 Swift retries that found no canary
+   passed. Rule: canary-limit-starts-after-the-lock.
+6. One slow answer about a screen dropped the only Swift runner for ten minutes. Rule: one-gui-miss-keeps-the-runner.
+7. A Swift rung waited 1,610 s on the canary thread and then had no runner (train-20261206-110449). Rule:
+   canary-join-is-bounded, build-lock-wait-is-bounded, train-deadline-holds-inside-a-rung.
+8. Two rung threads died and three steps landed unchecked (train-20261203-023248). This is a false green, not a stall;
+   it is listed because the base reds it caused stalled later trains. Rule: rung-crash-is-error,
+   green-needs-every-owed-rung.
+9. Five landings in four minutes pruned the pinned copy under that same train, and a pruned copy ended two ticks.
+   Rule: train-pin-is-in-use, pruned-pin-is-a-row.
+10. Worker runs sat behind the guards lock after DONE, 193 times over 30 s, the longest 9,312 s. Rule:
+    predict-lock-wait-is-bounded.
+11. A step sat sent for two hours with a silent run (2026-12-06), and the watchdog stopped silent steps only at 131 to
+    225 minutes. Already held in part by `local.run.silent-run-restarts`. Rule: silent-run-is-whole.
+12. The code index's one-second limit took 30 s, and a hung index server holds a run before its session starts. Rule:
+    index-timeout-kills-the-group.
+13. 17 second trains were cancelled after running rungs, two with every rung green (for one,
+    train-20261206-124424-2). Rule: no-second-train-on-a-doomed-first.
+14. Six steps in five hours were sent back for a Swift red that named no case (2026-12-04 00:28 to 05:37), and a step
+    was sent back with the base NOT RUN (train-20261204-213158). Rule: compile-red-is-tried-on-base,
+    base-not-run-holds-the-train.
+15. 93 trains ended cancelled or timed out with an empty reason. Rule: cancel-says-why.
+16. Base probes of 2,257 s and 1,144 s ran on a runner the router had refused, holding the build lock. Rule:
+    probe-is-routed.
+17. A train started with the disk nearly full and ended `error` (2026-12-06 11:52), and a full disk ended the loop
+    three times. Rule: no-train-under-the-disk-floor, full-disk-does-not-kill-the-loop.
+18. A rules edit drained the loop for 106 minutes (2026-12-04), and 12 trains boarded and errored on rules the code
+    could not read (2026-12-02). Rule: drain-is-bounded, no-train-on-rules-the-code-cannot-read.
+19. 15 trains were lost to a restart, their runner builds left running under the heavy lock. Rule:
+    runner-side-is-reaped, loop-death-is-a-resumable-train.
+20. The loop died outside the lane guard (23 tracebacks) and its agent restarted 106 times in 35 minutes (2026-12-05).
+    Rule: tick-helpers-are-guarded, loop-agent-start-is-proven.
+21. One lane error repeated 1,747 times and a lane sat about 16 hours. Rule: stop-survives-a-missing-feed-folder,
+    repeated-lane-error-pauses-the-lane.
+22. Three trains were cancelled by a whole-tests rung that had nothing to run. Rule:
+    owed-whole-tests-run-the-owed-dirs.
+23. A step sat at `done`, unchecked, for 258 minutes with 12 runners answering (2026-12-06 00:56; the `check-stall`
+    alert fired). Owed: the cause is not traced. The step that builds rule 7 traces it from the journal first, then
+    writes its rule here and its test.
+24. 39 trains ended `unresolved` (no step alone fails), 20.6 train-hours. Owed: neither review traced them;
+    `local.train.flaky-cases` and the base-red rules above cover some. The same step counts what is left after them.
+
+### Judged not a bug, changed, or already held
+
+- The `getcwd` line in the run logs is noise, as the bug review says, and is gone at `de68cee54e`.
+- The scratch directories that pile up in the worker's state are clutter, not the disk problem.
+  `local.perf.remote-run-leaves-no-scratch` already holds the rule and stays [BROKEN]; no new behaviour.
+- The test review's A2 (a fault remembered per gate dir) is built: `local.check.swift-runner-benched`.
+- The test review's B1 asks that a second train with no app step keep its result when its base is cancelled, and land
+  after merging again onto origin. Not taken as written: its rungs ran on a candidate that held the first train's
+  steps, and that proves nothing about a candidate without them (rule 1). What is kept is the waste it names:
+  `local.reliable.no-second-train-on-a-doomed-first` starts no such train, and
+  `local.reliable.no-verdict-train-hands-on-its-greens` reuses rows only for the same tree.
+- The test review's A7 asks that a whole-tests rung that owes nothing be skipped with a row. Changed: the steps do owe
+  dirs, so the rung runs those (`local.reliable.owed-whole-tests-run-the-owed-dirs`); a skip that lands would be a
+  green on nothing.
+- The bug review's ranks 3 and 12 rest on the code alone (no row measures the first, no row shows the second). Both are
+  kept as bugs: the code paths are confirmed at `de68cee54e`.
+- The test review's L4: no builder test shows as flaky in the journal; its L2 and L3 are from reading the tests and are
+  held as hygiene in `local.reliable.suite-is-sound`, not as bugs seen.
+
 ## Build order
 
 Each step is one issue under the one milestone (`builder steps` files them from the headings below). Sonnet builds and Opus reviews
@@ -6433,6 +7064,140 @@ in flight at a time (`local.train.one-landing-logic-change-at-a-time`). 14.11 is
 - Behaviours: `local.throughput.swift-tests-in-shards`, `local.check.tests-by-reach`
 - Tests: fichero-builder/tests/test_train.py
 - Depends on: 14.9, 14.10
+- Size: M
+
+### Stage 15 — reliability rules (reviews of 2026-12-06)
+
+The steps of "Reliability rules", most dangerous first: a false green, then the waits with no end and the loop that
+dies, then cancels and boarding, then runner health, pins, base reds, restarts, and last the suite itself. Small steps,
+one landing at a time: most of them edit the train or the check logic, so
+`local.train.one-landing-logic-change-at-a-time` holds. Each step writes the test of its own stall in
+`test_stall_regressions.py` and turns round the tests that pinned it
+(`local.reliable.tests-pin-the-rule-not-the-stall`).
+
+#### Step 15.1 — a rung that crashed or has no row never lands a train (#6589)
+- Behaviours: `local.reliable.fail-closed`, `local.reliable.rung-crash-is-error`, `local.reliable.green-needs-every-owed-rung`
+- Tests: fichero-builder/tests/test_train.py
+- Size: S
+
+#### Step 15.2 — a lock wait has a deadline; the prediction and the index check stop waiting (#6589)
+- Behaviours: `local.reliable.every-wait-has-a-deadline`, `local.reliable.predict-lock-wait-is-bounded`, `local.reliable.index-timeout-kills-the-group`
+- Tests: fichero-builder/tests/test_selftest.py, fichero-builder/tests/test_journal.py, fichero-builder/tests/test_done_gate.py, fichero-builder/tests/test_codemap.py
+- Depends on: 15.1
+- Size: M
+
+#### Step 15.3 — the build lock, the canary join and the train's limit all end (#6589)
+- Behaviours: `local.reliable.build-lock-wait-is-bounded`, `local.reliable.canary-join-is-bounded`, `local.reliable.train-deadline-holds-inside-a-rung`
+- Tests: fichero-builder/tests/test_heavy_lock.py, fichero-builder/tests/test_train.py
+- Depends on: 15.2
+- Size: M
+
+#### Step 15.4 — the canary's limit starts once it holds the runner's lock (#6589)
+- Behaviours: `local.reliable.canary-limit-starts-after-the-lock`
+- Tests: fichero-builder/tests/test_swift_not_run.py
+- Depends on: 15.2
+- Size: S
+
+#### Step 15.5 — the loop survives a helper that raises, a full disk and a pruned pin (#6589)
+- Behaviours: `local.reliable.tick-helpers-are-guarded`, `local.reliable.full-disk-does-not-kill-the-loop`, `local.reliable.pruned-pin-is-a-row`
+- Tests: fichero-builder/tests/test_loop_survives.py, fichero-builder/tests/test_journal.py, fichero-builder/tests/test_landed_verb.py
+- Depends on: 15.1
+- Size: M
+
+#### Step 15.6 — every train that is not green says why (#6589)
+- Behaviours: `local.reliable.cancel-says-why`
+- Tests: fichero-builder/tests/test_train_queue.py
+- Depends on: 15.1
+- Size: S
+
+#### Step 15.7 — a Swift-held train does not board again until a runner fits, and no step rides without end (#6589)
+- Behaviours: `local.reliable.swift-held-is-its-own-result`, `local.reliable.probe-honours-its-timer`, `local.reliable.no-verdict-rides-are-capped`
+- Tests: fichero-builder/tests/test_train_queue.py
+- Depends on: 15.6
+- Size: M
+
+#### Step 15.8 — no second train on a train that will not land (#6589)
+- Behaviours: `local.reliable.no-second-train-on-a-doomed-first`
+- Tests: fichero-builder/tests/test_train_queue.py
+- Depends on: 15.7
+- Size: S
+
+#### Step 15.9 — a lane error is said once and acted on; one alert per cause (#6589)
+- Behaviours: `local.reliable.stop-survives-a-missing-feed-folder`, `local.reliable.repeated-lane-error-pauses-the-lane`, `local.reliable.one-alert-per-cause`
+- Tests: fichero-builder/tests/test_queue_verb.py, fichero-builder/tests/test_loop_survives.py, fichero-builder/tests/test_gh_watch.py
+- Depends on: 15.5
+- Size: S
+
+#### Step 15.10 — two machines, two gate dirs: the canary, the router and the retry give one answer (#6589)
+- Behaviours: `local.reliable.failures-are-tested-as-sequences`, `local.reliable.runner-fit-is-one-answer`, `local.reliable.retry-only-on-a-fit-runner`
+- Tests: fichero-builder/tests/test_swift_not_run.py, fichero-builder/tests/test_route.py, fichero-builder/tests/test_train.py
+- Depends on: 15.4, 15.7
+- Size: M
+
+#### Step 15.11 — one table for a Swift run that proved nothing; the probe is routed; one screen miss keeps the runner (#6589)
+- Behaviours: `local.reliable.swift-no-verdict-is-one-table`, `local.reliable.probe-is-routed`, `local.reliable.one-gui-miss-keeps-the-runner`
+- Tests: fichero-builder/tests/test_swift_not_run.py, fichero-builder/tests/test_route.py
+- Depends on: 15.10
+- Size: M
+
+#### Step 15.12 — a running train's pin is kept; no train under the disk floor (#6589)
+- Behaviours: `local.reliable.train-pin-is-in-use`, `local.reliable.no-train-under-the-disk-floor`
+- Tests: fichero-builder/tests/test_landed_verb.py, fichero-builder/tests/test_train_queue.py
+- Depends on: 15.6
+- Size: S
+
+#### Step 15.13 — a base that did not run judges nothing (#6589)
+- Behaviours: `local.reliable.base-not-run-holds-the-train`, `local.reliable.base-not-run-is-not-run`
+- Tests: fichero-builder/tests/test_train.py, fichero-builder/tests/test_red_on_base.py
+- Depends on: 15.6
+- Size: S
+
+#### Step 15.14 — a red is proven on the base before a step is blamed, and a new base red is filed at once (#6589)
+- Behaviours: `local.reliable.compile-red-is-tried-on-base`, `local.reliable.base-red-is-filed-at-once`
+- Tests: fichero-builder/tests/test_train.py
+- Depends on: 15.13
+- Size: M
+
+#### Step 15.15 — owed whole-tests dirs run; a missing tool is an alert, never a skip (#6589)
+- Behaviours: `local.reliable.owed-whole-tests-run-the-owed-dirs`, `local.reliable.missing-tool-is-an-alert`
+- Tests: fichero-builder/tests/test_swift_not_run.py, fichero-builder/tests/test_dry_run.py, fichero-builder/tests/test_lint.py
+- Depends on: 15.1
+- Size: S
+
+#### Step 15.16 — the silent-run restart holds for hosted lanes and is proven on real processes (#6589)
+- Behaviours: `local.reliable.silent-run-is-whole`
+- Tests: fichero-builder/tests/test_loop.py, fichero-builder/tests/test_dry_run.py
+- Depends on: 15.2
+- Size: M
+
+#### Step 15.17 — a rules edit reaches its re-exec; no train on rules the code cannot read (#6589)
+- Behaviours: `local.reliable.drain-is-bounded`, `local.reliable.every-rules-key-says-restart-or-per-tick`, `local.reliable.no-train-on-rules-the-code-cannot-read`
+- Tests: fichero-builder/tests/test_loop_survives.py, fichero-builder/tests/test_builder_restart.py, fichero-builder/tests/test_train_queue.py
+- Depends on: 15.6
+- Size: M
+
+#### Step 15.18 — a restart reaps the runners and resumes its train; the loop agent's start is proven (#6589)
+- Behaviours: `local.reliable.runner-side-is-reaped`, `local.reliable.loop-death-is-a-resumable-train`, `local.reliable.loop-agent-start-is-proven`
+- Tests: fichero-builder/tests/test_train.py, fichero-builder/tests/test_train_queue.py, fichero-builder/tests/test_launchd.py
+- Depends on: 15.3, 15.17
+- Size: M
+
+#### Step 15.19 — the builder's suite touches no real state, is sound, and every [OK] names a test that exists (#6589)
+- Behaviours: `local.reliable.tests-never-touch-the-real-state`, `local.reliable.suite-is-sound`, `local.reliable.ok-names-a-test-that-exists`
+- Tests: fichero-builder/tests/test_selftest.py, fichero-builder/tests/conftest.py
+- Depends on: 15.1
+- Size: M
+
+#### Step 15.20 — every stall of the week has its test, no test pins a stall, and the two owed stalls are traced (#6589)
+- Behaviours: `local.reliable.every-stall-has-a-regression-test`, `local.reliable.tests-pin-the-rule-not-the-stall`
+- Tests: fichero-builder/tests/test_selftest.py
+- Depends on: 15.8, 15.11, 15.14, 15.18
+- Size: M
+
+#### Step 15.21 — a train with no verdict hands its green rungs to the next (#6589)
+- Behaviours: `local.reliable.no-verdict-train-hands-on-its-greens`
+- Tests: fichero-builder/tests/test_train_queue.py
+- Depends on: 15.7, 15.20
 - Size: M
 
 ### From `dev-workflows.md` — Build order (history; Step headings demoted so `builder steps` files only this spec's steps)
