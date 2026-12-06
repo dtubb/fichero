@@ -468,6 +468,24 @@ def test_the_python_rungs_run_while_the_swift_rungs_run_and_the_wall_time_is_the
     assert late.result == "timeout", "the time limit holds over both chains"
 
 
+@pytest.mark.parametrize("side_by_side", [True, False])
+def test_a_rung_that_crashes_is_never_green_and_the_train_ends_with_the_error(side_by_side):
+    """local.train.rungs-side-by-side (train-20261203-023248: both chain threads died on a pruned pinned copy, `reds` stayed None
+    and three steps landed with Swift tests, security and perf never run): a rung that raises fails the train closed."""
+    names = ["build", "swift-tests", "guards", "whole-tests", "security", "perf"]
+
+    def rung(name, cand, only=()):
+        if name in ("swift-tests", "security"):
+            raise FileNotFoundError("/Users/Shared/fichero-pinned/pinned-dfed569")
+        return True, "ok"
+    with pytest.raises(FileNotFoundError):
+        train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: names, tid="t",
+                        side_by_side=side_by_side)
+    with pytest.raises(FileNotFoundError):
+        train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: names, tid="t",
+                        python_at_once=True)
+
+
 def test_a_second_train_stops_at_its_next_run_once_its_base_train_failed():
     """local.train.second-train-on-the-first: no waiting for the second train's whole ladder after the first went red."""
     failed, calls = [""], []

@@ -292,21 +292,25 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
         chains = [[n for n in names if n in SWIFT_CHAIN], [n for n in names if n not in SWIFT_CHAIN]]
         if python_at_once:  # ponytail: LONGEST_FIRST is a fixed order; the upgrade is the journal's median seconds per rung
             chains[1:] = [[n] for n in sorted((n for n in names if n not in SWIFT_CHAIN), key=lambda n: LONGEST_FIRST.index(n) if n in LONGEST_FIRST else len(LONGEST_FIRST))]
-        reds, late = [None] * len(chains), []
+        reds, late, crashed = [None] * len(chains), [], []
 
         def go(i):
             try:
                 reds[i] = run(chains[i], on, phase)
             except OutOfTime as e:
                 late.append(e)
+            except Exception as e:  # noqa: BLE001 - fail closed: a chain that crashed never reads as "no red" (train-20261203-023248)
+                crashed.append(e)
         if side_by_side or python_at_once:
             ts = [threading.Thread(target=go, args=(i,), name=f"train-{tid}-{i}") for i, c in enumerate(chains) if c]
             [t.start() for t in ts]
             [t.join() for t in ts]
         else:
             for i, c in enumerate(chains):
-                if c and not late:
+                if c and not late and not crashed:
                     go(i)
+        if crashed:
+            raise crashed[0]
         if late:
             raise late[0]
         got = [(r[0], r[1], cases(r[1])) for r in reds if r]
