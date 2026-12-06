@@ -54,6 +54,7 @@ PARKED: list = []  # the lanes whose worker a cap or a provider refusal parked i
 DISK_HELD: list = []  # the lanes the floor held in this tick; `tick` turns them into one alert, and one more when the floor clears
 STALE_H: list = [dict(stale.HOURS)]  # [loop].stale_hours.<state> over the defaults (builder-console.stale.acted-on)
 SENT_H: list = [3.0]  # [loop].sent_hours: a sent step this old with no row of its own is one alert (retry, park)
+SILENT_MIN: list = [30.0]  # [loop].silent_minutes: a sent step this old whose run log and pane have both been quiet this long has its run killed and restarts (0 = off)
 MAX_ROUNDS: list = [3]  # [loop].max_rounds: fix rounds a step is sent in all, across sessions and retries; past it the step is blocked with every finding (#7168)
 PER_STAGE: list = [False]  # [review].per_stage: a worker lane's steps wait `held` for one review of their build-order stage (local.speed.one-review-per-stage)
 CLOSE_IDLE: list = [False]  # [loop].close_idle_sessions: an idle session is closed once its handoff is written (local.flow.idle-sessions-close, #6887)
@@ -439,6 +440,9 @@ class Procs:
     head_of: Callable[[dict], str] = lambda lane: ""  # lane -> its tree's HEAD now (recorded when a step is sent: an adopted session must descend from it)
     descends: Callable[[dict, str], bool] = lambda lane, sha: bool(sha)  # lane, sha -> the tree's HEAD is the sha or a commit on it
     last_output: Callable[[dict], str] = lambda lane: ""  # lane -> its pane's and its run log's last lines, saved as session-<lane>-<seq>.log
+    # local.run.silent-run-restarts: (lane, silent seconds) -> why its `builder run` is silent ('' = it is not); kill_run ends that run
+    silent_run: Callable[[dict, float], str] = lambda lane, silent_s: ""
+    kill_run: Callable[[dict], None] = lambda lane: None
     session_live: Callable[[dict], Optional[bool]] = lambda lane: True  # lane -> a session at work on its step: a window that runs more than a shell (local.run.sent-needs-a-live-session)
     live_windows: Callable[[dict], list] = lambda lane: []  # #6850: lane -> ids of its tmux windows that run more than an idle shell; the loop never ends one
     end_start: Callable[[object], None] = lambda h: None  # a given-up start's own process group (its index build, its run) is killed
@@ -1300,6 +1304,22 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         return True
     if s["state"] == "sent":
         row = procs.row(lane)
+        if row is None and SILENT_MIN[0] > 0 and _now() - s.get("entered_at", _now()) >= SILENT_MIN[0] * 60 \
+                and (why := procs.silent_run(lane, SILENT_MIN[0] * 60)):
+            # local.run.silent-run-restarts (2026-12-06 uds-path-fits: "sent (message 1)" for 2 h, its run's log one shell-init line)
+            tail = procs.last_output(lane)  # before the kill: the pane goes with its window
+            journal.append("queue", lane=lane["id"], step=s["step"], state="silent-run", tail=tail, detail=why[:300])
+            out(f"{lane['id']}: step {s['step']} silent, its run is killed and the step restarts: {why}")
+            procs.kill_run(lane)
+            procs.stop(lane)
+            procs.end_start(handles.pop(lane["id"], None))
+            lane["feed"] = ""
+            s["restarts"] += 1
+            if s["restarts"] > RESTARTS:
+                return start_error_block(block, lane, s, f"the worker went silent {s['restarts']} times on this step", tail, evidence=tail)
+            start_backoff(lane, s, "the worker ended 'gone' (silent)")
+            move(s, "queued", f"the worker ended 'gone': silent, {why}: a new session after {s['start_after'] - _now():.0f} s")
+            return True
         if row is None:
             live = procs.session_live(lane)  # True, False, or None when the window list could not be read: unknown counts nothing
             starting = (hh := handles.get(lane["id"])) is not None and getattr(hh, "poll", lambda: 0)() is None
@@ -3935,7 +3955,7 @@ WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this proce
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them
 
 
-PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "lanes_max", "lanes_min")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
+PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "silent_minutes", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "lanes_max", "lanes_min")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
 def code_mark(root="") -> tuple:
@@ -4238,6 +4258,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     BLOCKED_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0]))
     CLOSE_IDLE[0] = bool(cfg.get("close_idle_sessions", False))
     SENT_H[0] = float(cfg.get("sent_hours", SENT_H[0]))
+    SILENT_MIN[0] = float(cfg.get("silent_minutes", SILENT_MIN[0]))
     DISK_FLOOR_GB[0] = float(cfg.get("disk_floor_gb", DISK_FLOOR_GB[0]))
     DISK_THIN_GB[0] = float(cfg.get("disk_thin_gb", DISK_THIN_GB[0]))
     STALE_H[0] = {**stale.HOURS, **{str(k): float(v) for k, v in dict(cfg.get("stale_hours", {})).items()}}
@@ -4873,6 +4894,30 @@ def session_live(j, lane: dict):
     return remote_lane.running(out, lane["id"])
 
 
+def silent_run(j, lane: dict, silent_s: float) -> str:
+    """local.run.silent-run-restarts: '' unless the lane's `builder run` lives and has said nothing for `silent_s`: its log
+    (`run-<lane>.log` in the workroot) not written to, and no window of the lane with output (tmux `window_activity`) in that
+    time. Both quiet: a worker busy in its pane is never ended, however little the run logs. Seams: `run_alive`, `tmux_as_worker`."""
+    if j is None or not j.user or lane.get("host") or not run_alive(j, lane.get("feed", "")):
+        return ""
+    now = _now()
+    try:
+        log_idle = now - (Path(j.workroot) / f"run-{lane['id']}.log").stat().st_mtime
+    except OSError:
+        log_idle = silent_s  # no log at all: nothing was ever written
+    acts = [int(x) for x in tmux_as_worker(j, "display-message", "-p", "-t", f"={lane['id']}", "#{window_activity}").split() if x.isdigit()]
+    pane_idle = now - max(acts) if acts else float("inf")
+    if log_idle < silent_s or pane_idle < silent_s:
+        return ""
+    return f"the run log has not grown for {log_idle / 60:.0f} min and the pane has had no output for {'ever' if not acts else f'{pane_idle / 60:.0f} min'}"
+
+
+def kill_run(j, lane: dict) -> None:
+    """KILL every process of the jail user whose command line holds the lane's feed (the run and the shell that started it)."""
+    if j is not None and j.user and lane.get("feed"):
+        subprocess.run([j.sudo, "-n", "-u", j.user, "/usr/bin/pkill", "-KILL", "-f", "--", f"--feed {lane['feed']}"], capture_output=True, timeout=30)
+
+
 def pid_alive(pid) -> bool:
     """Is a process with this id running (any user's: a permission error means it exists)? The seam the tests replace."""
     if not pid:
@@ -5076,7 +5121,8 @@ def real_procs(root) -> Procs:
         own = shlex.quote(str(Path(j.workroot) / f"work-{lane['id']}"))
         env = f"export TMPDIR={own}/tmp PYTEST_ADDOPTS=--basetemp={own}/tmp/pytest"
         return subprocess.Popen([j.sudo, "-n", "-H", "-u", j.user, "sh", "-c", f"mkdir -p {own}/tmp && [ -d {own} ] && [ ! -L {own} ] && [ -O {own} ] && cd {own} && {env} && {cmd}"],
-                                stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+                                stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True,
+                                cwd=j.workroot)  # the sudo'd shell inherits this directory: the owner's own may be unreadable to the worker (getcwd failed 2026-12-06)
 
     def attach(lane, step, window):
         """local.run.sessions-survive-watchers: a `builder run --attach <pane>` on the lane's existing feed; None when it cannot."""
@@ -5351,6 +5397,7 @@ def real_procs(root) -> Procs:
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),
+                 silent_run=lambda lane, silent_s: silent_run(jail.load(root), lane, silent_s), kill_run=lambda lane: kill_run(jail.load(root), lane),
                  landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, area_of=area_of, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
