@@ -286,8 +286,8 @@ issues' spec lines name, in the spec given.
 - Size: M
 
 #### Step 0.8 — where the engine listens and how a client dials it (#2603, #4037, #4083, #5311, #5320)
-- Behaviours: `sharing.hand-started-engine-stays-on-loopback`, `engine.uds-default-at-rest`, `connection.cli-transport-fails-closed`, `sharing.tailscale-serve`, `sharing.tailscale-never-funnel`
-- Tests: named on those lines of source/sharing-two-macs.md, harness/engine-startup-lifecycle.md and compute/targets-and-connection.md
+- Behaviours: `sharing.hand-started-engine-stays-on-loopback`, `transport.lan-listener-only-when-checked`, `connection.cli-transport-fails-closed`, `sharing.tailscale-serve`, `sharing.tailscale-never-funnel`
+- Tests: named on those lines of source/sharing-two-macs.md, transport/transport-http-uds.md and compute/targets-and-connection.md
 - Size: M
 
 #### Step 0.9 — the updater is in the builds that update and out of the ones that do not (#7106, #5121, #3340, #2582)

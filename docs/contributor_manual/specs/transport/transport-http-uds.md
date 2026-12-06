@@ -29,7 +29,7 @@ The contract lives in `EngineConfig.transportMode` / `localDebugTransportOverrid
 territory (the table above). WHETHER the engine's own at-rest listen socket should default to
 UDS (removing the `portConflict` failure class entirely at the source, TCP+TLS brought up only
 when a sharing toggle is on) is a startup-lifecycle decision, not a client-dial decision — owned
-by `harness/engine-startup-lifecycle.md`'s `engine.uds-default-at-rest` behavior. Today `.https`
+by this spec's `transport.lan-listener-only-when-checked` (#4037; `harness/engine-startup-lifecycle.md` no longer restates it). Today `.https`
 is this spec's own documented default (table above), so the two specs currently agree; if that
 default ever changes, it changes there, not here.
 
