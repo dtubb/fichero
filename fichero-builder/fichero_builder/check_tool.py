@@ -3690,12 +3690,12 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         why = "no build runner fits the Swift tests (no runner row fit, see the route row); never this Mac"
         _rung_alert("swift-tests", why)
         return {**not_run(why), "held": why}
+    given = list(only)  # a run that goes to another runner asks again with the names it was given, not the selectors made from them
     if only and cfg.swift_test_target:
         asked, only = list(only), swift_selectors(only, cfg.swift_test_target)
         if not only:  # never the whole plan for a selection no name of which reads as a suite
             return not_run("no -only-testing selector could be read from the names", ", ".join(asked)[:300])
     t0 = time.time()
-    given = list(only)  # a run that goes to another runner asks again with the names it was given, not the selectors made from them
     base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")  # the runner's kept dir is put in by _remote_build
     def on(h: str, cmd: tuple, limit):
         return _swift_here(root, cfg, cmd, limit) if h == "local" else _remote_build(root, replace(cfg, build_remote=h), cmd, "test", reuse=False, timeout_s=limit)
