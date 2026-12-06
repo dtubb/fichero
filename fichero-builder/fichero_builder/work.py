@@ -204,7 +204,8 @@ def foreign_commits(repo, since: str, head: str, others, landed: str = "") -> li
         since = since if re.fullmatch(r"[0-9a-f]{40}", since) else r_since(repo, since)  # a branch name: its sha in the engine repo
         mine = _patch_ids(repo, since, head)
         if landed and not _git(repo, "cat-file", "-e", f"{landed}^{{commit}}").returncode:
-            mine = {p: c for p, c in mine.items() if p not in _patch_ids(repo, since, landed)}
+            gone = set(_patch_ids(repo, since, landed))
+            mine = {p: c for p, c in mine.items() if p not in gone}
         hits = []
         for key, other in others:
             if not other or _git(repo, "cat-file", "-e", f"{other}^{{commit}}").returncode:
