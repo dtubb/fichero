@@ -163,6 +163,7 @@ struct ReadingOrderList: View {
         // pass event re-reads this page in `SegmentStore`), the list re-reads this page's orders.
         .task(id: "\(documentId)/\(parentSegmentId ?? "")/\(workingPassId ?? "")") {
             if store == nil, let service { store = ReadingOrderStore(transport: service) }
+            if let segmentService { store?.follow(SegmentStore.shared(for: segmentService)) }
             // The as-written fallback reads the page's segments; loading is a no-op once loaded.
             if let segmentService { await SegmentStore.shared(for: segmentService).load(documentId: documentId) }
             try? await store?.loadFollowing(documentId: documentId, workingPassId: workingPassId)

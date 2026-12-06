@@ -307,10 +307,11 @@ final class SegmentStore {
 }
 
 extension SegmentStore: ChangeEventConsumer {
-    /// `segment.*` and `pass.*`. Not `artifact.*`: an artifact event says a RESULT
+    /// `segment.*`, `pass.*` and `source_setting.*` (a direction stated on a source reaches the pages below; the event
+    /// names them, and a held one is re-read). Not `artifact.*`: an artifact event says a RESULT
     /// changed, and until a pass is the thing the app edits, reacting to it here
     /// would re-read a page on every workflow run that touched it.
-    nonisolated var changeDomains: Set<String> { ["segment", "pass", "representation"] }
+    nonisolated var changeDomains: Set<String> { ["segment", "pass", "representation", "source_setting"] }
 
     func apply(_ event: ChangeEvent) {
         if event.type.hasPrefix("representation.") {

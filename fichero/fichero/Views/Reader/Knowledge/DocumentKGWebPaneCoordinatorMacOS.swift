@@ -2,6 +2,7 @@
 import AppKit
 import FicheroAPIClient
 import Foundation
+import Observation
 import OSLog
 import WebKit
 
@@ -76,18 +77,39 @@ final class DocumentKGWebPaneCoordinatorMacOS: NSObject, WKNavigationDelegate, W
     var reachability: EngineReachabilityStore?
     var reachabilityFollow: Task<Void, Never>?
 
-    /// A segment edit made elsewhere -- a direction from the Segment menu or the Inspector, a move, its
-    /// ⌘Z -- re-reads the page here if it is shown (#5171).
-    var segmentChanges: SegmentChangeObserver?
+    /// The store whose page revisions this Reader follows, and the revisions it has seen. A segment edit made
+    /// anywhere -- a direction from the Segment menu or the Inspector, a move, its ⌘Z, a direction stated on a
+    /// source -- reaches `SegmentStore` by the engine's change stream; a page whose revision moved is re-read
+    /// here if it is shown (#5171).
+    private var followedStore: SegmentStore?
+    private var seenRevisions: [String: Int] = [:]
 
     init(parent: DocumentKGWebPane) {
         self.parent = parent
         super.init()
-        segmentChanges = SegmentChangeObserver { [weak self] pageId in
-            if let pageId {
-                await Self.refreshIfShown(pageId, in: self?.webView)
-            } else {
-                await Self.refreshShownPages(in: self?.webView)
+    }
+
+    /// Follow the library's `SegmentStore`; a second call for the same store does nothing.
+    func followSegmentStore() {
+        guard let library else { return }
+        let store = SegmentStore.shared(for: library.segmentService)
+        guard followedStore !== store else { return }
+        followedStore = store
+        seenRevisions = store.revisions
+        armSegmentFollow(store)
+    }
+
+    private func armSegmentFollow(_ store: SegmentStore) {
+        withObservationTracking {
+            _ = store.revisions
+        } onChange: { [weak self, weak store] in
+            Task { @MainActor in
+                guard let self, let store, self.followedStore === store else { return }
+                let now = store.revisions
+                let moved = now.filter { self.seenRevisions[$0.key] != $0.value }.keys
+                self.seenRevisions = now
+                self.armSegmentFollow(store)
+                for pageId in moved { await Self.refreshIfShown(pageId, in: self.webView) }
             }
         }
     }
@@ -587,17 +609,6 @@ extension DocumentKGWebPaneCoordinatorMacOS {
         )
         guard (shown as? Bool) == true else { return }
         await refreshPage(pageId, in: webView)
-    }
-
-    /// Every page this Reader shows, each patched in place: a direction stated on a source (#5171).
-    @MainActor
-    static func refreshShownPages(in webView: WKWebView?) async {
-        guard let webView else { return }
-        let ids = try? await webView.callAsyncJavaScript(
-            "return [...document.querySelectorAll('article[data-page-id]')].map((a) => a.dataset.pageId);",
-            arguments: [:], in: nil, contentWorld: .page
-        )
-        for pageId in (ids as? [String]) ?? [] { await refreshPage(pageId, in: webView) }
     }
 
     /// Patch the one page in place (`window.fichero.refreshPage` in `document_view.html`), so the

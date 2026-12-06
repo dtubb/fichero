@@ -59,15 +59,36 @@ final class ReadingOrderStore {
         return sequence
     }
 
-    /// A segment edit made anywhere (a delete, its ⌘Z) changes which rows the order holds; the level shown is
-    /// read again on `SegmentEditRunner.didChange` for THIS page (#6423: a deleted segment stayed listed).
-    @ObservationIgnored private var changes: SegmentChangeObserver?
+    /// A segment edit made anywhere (a delete, its ⌘Z) changes which rows the order holds. The engine's change
+    /// stream reaches `SegmentStore`, which bumps the page's revision; the level shown is read again when THIS
+    /// page's revision moves (#6423: a deleted segment stayed listed).
+    @ObservationIgnored private var followedSegments: SegmentStore?
+    @ObservationIgnored private var seenRevision: [String: Int] = [:]
 
     init(transport: ReadingOrderTransport) {
         self.transport = transport
-        changes = SegmentChangeObserver { [weak self] pageId in
-            guard let self, pageId == nil || pageId == self.documentId else { return }
-            await self.reloadEntries()
+    }
+
+    /// Follow `segments`' revision of the page this store holds; a second call for the same store does nothing.
+    func follow(_ segments: SegmentStore) {
+        guard followedSegments !== segments else { return }
+        followedSegments = segments
+        seenRevision = segments.revisions
+        armFollow(segments)
+    }
+
+    private func armFollow(_ segments: SegmentStore) {
+        withObservationTracking {
+            _ = segments.revisions
+        } onChange: { [weak self, weak segments] in
+            Task { @MainActor in
+                guard let self, let segments, self.followedSegments === segments else { return }
+                let now = segments.revisions
+                let moved = self.documentId.map { now[$0] != self.seenRevision[$0] } ?? false
+                self.seenRevision = now
+                self.armFollow(segments)
+                if moved { await self.reloadEntries() }
+            }
         }
     }
 

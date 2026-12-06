@@ -935,10 +935,9 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   `fichero-server/tests/unit/api/test_vertical_pages_read_top_to_bottom.py::test_the_inspector_and_the_reader_agree_on_the_real_page`); a Return cut follows the
   direction (`return-splits-the-line`). **The app re-reads the Reader's page** when a direction is set
   from the Segment menu or the Inspector, and on that set's ⌘Z and ⇧⌘Z -- once per change, only a page
-  the Reader shows, never a poll: every `SegmentEditRunner` change posts `didChange`, and the Reader's
-  `SegmentChangeObserver` patches that page in place
-  (`ImportedPageDrawsItsBoxesTests.testADirectionSetItsUndoAndItsRedoEachReloadTheReadersPageOnce`,
-  Syriac). A direction stated on a source comes from the Library's right-click or the Inspector (89bde37b4).
+  the Reader shows, never a poll: the engine's change event reaches `SegmentStore`, and the Reader patches that page in place
+  when the store's revision for it moves (`DocumentKGWebPaneCoordinatorMacOS.followSegmentStore`;
+  `ImportedPageDrawsItsBoxesTests.testADirectionSetItsUndoAndItsRedoLeaveTheReReadToTheStore`, Syriac). A direction stated on a source comes from the Library's right-click or the Inspector (89bde37b4).
   Matrix on real corpus files:
   `acceptance-2026-09-27.md` § Directions in the Reader. **Still PARTIAL:** columns that advance
   left to right (Mongolian) cannot be said yet (#5173; ruled 2026-10-04 to be `ttb-lr`, see

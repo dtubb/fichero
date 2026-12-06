@@ -40,12 +40,16 @@ struct SourceDirectionMenu: View {
 }
 
 /// The Inspector's Direction row for a source: what the engine resolves for it and where that came
-/// from, and the menu to state it. Re-read after each change (`SourceDirection.didChange`).
+/// from, and the menu to state it. Re-read when `SegmentStore` re-reads the page, which the engine's `source_setting.changed` event causes.
 struct SourceDirectionRow: View {
     let documentId: String
     let actionsService: ActionsService?
     let segmentService: SegmentService?
     @State private var resolved: InspectorLanguage.Row?
+
+    private var revision: Int {
+        segmentService.map { SegmentStore.shared(for: $0).revision(for: documentId) } ?? 0
+    }
 
     var body: some View {
         LabeledContent("Direction") {
@@ -55,10 +59,7 @@ struct SourceDirectionRow: View {
             )
             .fixedSize()
         }
-        .task(id: documentId) { await load() }
-        .onReceive(NotificationCenter.default.publisher(for: SourceDirection.didChange)) { _ in
-            Task { await load() }
-        }
+        .task(id: "\(documentId)/\(revision)") { await load() }
     }
 
     private func load() async {
