@@ -685,6 +685,7 @@ Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py, 
 - Behaviours: `code-org.ratchet.generated-warnings-fixed-at-source`
 - Tests: fichero/fichero-api-client/Tests/FicheroAPIClientTests/GeneratorRangeCapTests.swift; (to write) the generated bucket of `check_swift_compiler_warning_ratchet` at zero on a clean build
 - Depends on: 1.3
+- State: the `Package.swift` cap and the `Package.resolved` pin (1.10.3) are in place and `GeneratorRangeCapTests` asserts both; the generated-bucket check waits on the Step 1.3 guard `check_swift_compiler_warning_ratchet`, which does not exist yet.
 - Size: S
 
 #### Step 1.5 — dead code out (#6606)
