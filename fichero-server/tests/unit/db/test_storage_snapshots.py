@@ -487,6 +487,45 @@ def test_a_project_with_no_interval_set_gets_a_daily_snapshot_only_when_changed(
     assert len(storage_snapshots.run_due_scheduled_snapshots(now=day_later)) == 1
 
 
+def test_a_change_held_in_the_write_ahead_log_counts_as_a_change(tmp_path: Path, monkeypatch) -> None:
+    import os
+    from datetime import timedelta
+
+    _use_snapshot_state(monkeypatch, tmp_path)
+    library_path = tmp_path / "Wal.fichero"
+    _create_library_with_document(library_path)
+    _register_known_library(library_path)
+    first = storage_snapshots.run_due_scheduled_snapshots()
+    day_later = first[0].created_at + timedelta(days=1, minutes=1)
+    assert storage_snapshots.run_due_scheduled_snapshots(now=day_later) == []
+
+    wal = library_path / "fichero.duckdb.wal"
+    wal.write_bytes(b"x")
+    changed = first[0].created_at.timestamp() + 3600
+    os.utime(wal, (changed, changed))
+
+    assert len(storage_snapshots.run_due_scheduled_snapshots(now=day_later)) == 1
+
+
+def test_the_periodic_task_starts_when_a_library_is_known_and_not_otherwise(tmp_path: Path, monkeypatch) -> None:
+    import asyncio
+
+    _use_snapshot_state(monkeypatch, tmp_path)
+
+    async def run() -> tuple[object, object]:
+        none_known = storage_snapshots.start_periodic_snapshot_task()
+        library_path = tmp_path / "Known.fichero"
+        _create_library_with_document(library_path)
+        _register_known_library(library_path)
+        task = storage_snapshots.start_periodic_snapshot_task()
+        await storage_snapshots.stop_periodic_snapshot_task(task)
+        return none_known, task
+
+    none_known, task = asyncio.run(run())
+    assert none_known is None
+    assert task is not None
+
+
 def test_a_stored_interval_of_zero_means_daily(tmp_path: Path, monkeypatch) -> None:
     _use_snapshot_state(monkeypatch, tmp_path)
     library_path = tmp_path / "Legacy.fichero"
@@ -514,7 +553,7 @@ async def test_periodic_snapshot_loop_creates_snapshot_when_enabled(
     assert task is not None
 
     try:
-        for _ in range(50):
+        for _ in range(500):
             snapshots = storage_snapshots.list_snapshots(library_name="Scheduled")
             if snapshots:
                 break
@@ -575,25 +614,25 @@ async def test_scheduled_snapshots_enforce_retention(
         os.utime(library_path / "fichero.duckdb", (future, future))
 
     try:
-        for _ in range(80):
+        for _ in range(500):
             mark_changed()
             if len(storage_snapshots.list_snapshots(library_name="ScheduledRetention")) >= 2:
                 break
             await asyncio.sleep(0.01)
-        for _ in range(8):
+        for _ in range(30):
             mark_changed()
             await asyncio.sleep(0.01)
 
-        snapshots = storage_snapshots.list_snapshots(library_name="ScheduledRetention")
+        # the snapshot thread may still be copying or pruning; wait until it settles
+        root = storage_snapshots.settings.snapshots_dir / "ScheduledRetention"
+        for _ in range(500):
+            snapshots = storage_snapshots.list_snapshots(library_name="ScheduledRetention")
+            snapshot_dirs = [path for path in root.iterdir() if path.is_dir()]
+            if len(snapshots) == 2 and len(snapshot_dirs) == 2:
+                break
+            mark_changed()
+            await asyncio.sleep(0.01)
         assert len(snapshots) == 2
-
-        snapshot_dirs = [
-            path
-            for path in (
-                storage_snapshots.settings.snapshots_dir / "ScheduledRetention"
-            ).iterdir()
-            if path.is_dir()
-        ]
         assert len(snapshot_dirs) == 2
     finally:
         await storage_snapshots.stop_periodic_snapshot_task(task)

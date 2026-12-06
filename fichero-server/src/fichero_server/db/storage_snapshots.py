@@ -124,8 +124,8 @@ def _load_known_library_config(library_path: Path):
         registry_db.conn.close()
 
 
-def _list_scheduled_libraries():
-    """Return known libraries that opted into periodic snapshots."""
+def _list_known_libraries():
+    """Return every known library; each gets a daily snapshot unless its interval says otherwise."""
     from fichero_server.db import Database
     from fichero_server.models import KnownLibrary
 
@@ -149,11 +149,14 @@ def _effective_interval(library) -> float:
 
 
 def _changed_since(library_path: Path, since: datetime) -> bool:
-    """True when the library's database file was written after `since` (plus the copy's own checkpoint)."""
-    db_file = library_path / "fichero.duckdb"
-    if not db_file.exists():
+    """True when the library's database file or its write-ahead log was written after `since` (plus the copy's own checkpoint)."""
+    # DuckDB keeps recent writes in fichero.duckdb.wal until a checkpoint, so the newer of the two files counts.
+    mtimes = [
+        f.stat().st_mtime for f in (library_path / "fichero.duckdb", library_path / "fichero.duckdb.wal") if f.exists()
+    ]
+    if not mtimes:
         return False
-    modified = datetime.fromtimestamp(db_file.stat().st_mtime, tz=timezone.utc)
+    modified = datetime.fromtimestamp(max(mtimes), tz=timezone.utc)
     return modified > since + timedelta(seconds=SNAPSHOT_OWN_CHECKPOINT_GRACE_S)
 
 
@@ -916,7 +919,7 @@ def auto_snapshot_before_risky_operation(
 def has_scheduled_snapshots_enabled() -> bool:
     """True when at least one library is known; every known library is snapshotted daily."""
     try:
-        return any(_list_scheduled_libraries())
+        return any(_list_known_libraries())
     except Exception:
         logger.exception("Could not inspect scheduled snapshot configuration")
         return False
@@ -930,7 +933,7 @@ def run_due_scheduled_snapshots(
     current_time = now or utc_now()
     created: list["LibrarySnapshot"] = []
 
-    for library in _list_scheduled_libraries():
+    for library in _list_known_libraries():
         library_path = Path(nfc_path(library.path)).expanduser()
         if library_path.suffix != ".fichero":
             logger.warning("Skipping scheduled snapshot for non-library path: %s", library_path)
@@ -984,7 +987,7 @@ async def periodic_snapshot_loop(
     interval = max(float(interval), 0.01)
 
     while True:
-        run_due_scheduled_snapshots()
+        await asyncio.to_thread(run_due_scheduled_snapshots)
         try:
             await asyncio.sleep(interval)
         except asyncio.CancelledError:
@@ -993,7 +996,7 @@ async def periodic_snapshot_loop(
 
 
 def start_periodic_snapshot_task() -> asyncio.Task[None] | None:
-    """Create the background periodic snapshot task when any library opted in."""
+    """Create the background periodic snapshot task when any library is known."""
     if not has_scheduled_snapshots_enabled():
         return None
     return asyncio.create_task(periodic_snapshot_loop())
