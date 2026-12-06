@@ -101,7 +101,10 @@ struct EngineRestartPolicyTests {
             if name.hasPrefix("EmbeddedBackendService") || name.hasPrefix("EngineLifecycleController") { continue }
             scanned += 1
             let source = try String(contentsOf: url, encoding: .utf8)
-            if source.contains("backendService.stop(") || source.contains("backendService.start(") { offenders.append(name) }
+            for call in ["backendService.stop(", "backendService.start("] where source.range(of: call) != nil {
+                offenders.append(name)
+                break
+            }
         }
         #expect(scanned > 100, "the scan must see the app's files")
         #expect(offenders.isEmpty, "restart through EngineLifecycleController.restart(reason:): \(offenders)")
