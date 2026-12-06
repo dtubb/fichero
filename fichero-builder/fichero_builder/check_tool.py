@@ -1031,12 +1031,18 @@ def _drop_remote(cfg: Config) -> None:
 
 _LOCK_CODE = ("import fcntl, os, subprocess, sys; f = open(sys.argv[1], 'a'); fcntl.flock(f, fcntl.LOCK_EX); "
               "sys.exit(subprocess.call(['/bin/sh', '-c', sys.argv[2]]))")
+_LOCK_WAIT_CODE = ("import fcntl, subprocess, sys, time\nf, t = open(sys.argv[1], 'a'), time.time()\nwhile True:\n"
+                   "    try:\n        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)\n        break\n    except BlockingIOError:\n"
+                   "        if time.time() - t >= float(sys.argv[3]):\n            print('the heavy lock stayed held', file=sys.stderr)\n            sys.exit(75)\n"
+                   "        time.sleep(1)\nsys.exit(subprocess.call(['/bin/sh', '-c', sys.argv[2]]))")
+LOCK_BUSY = 75  # #7274: the wrapper with a wait limit gave up on the heavy lock (EX_TEMPFAIL); the script never ran
 
 
-def _remote_heavy(py: str, lock: str, script: str) -> str:
+def _remote_heavy(py: str, lock: str, script: str, wait_s: float | None = None) -> str:
     """`script` on the remote under that machine's own one-heavy-job lock (a flock file in its gate dir, held while the script runs;
-    macOS has no flock(1), so the remote python takes it). Owner order 2026-11-02: one heavy job at a time per machine."""
-    return shlex.join([py, "-c", _LOCK_CODE, lock, script])
+    macOS has no flock(1), so the remote python takes it). Owner order 2026-11-02: one heavy job at a time per machine. With `wait_s`,
+    a lock still held after that long exits LOCK_BUSY and the script does not run."""
+    return shlex.join([py, "-c", _LOCK_CODE, lock, script] if wait_s is None else [py, "-c", _LOCK_WAIT_CODE, lock, script, f"{wait_s:g}"])
 
 
 SECURITY_PATH = ("/opt/homebrew/bin", "~/.local/bin")  # semgrep and gitleaks (brew), bandit (a uv tool); overridden by `[check.security].path`
@@ -1953,12 +1959,15 @@ def _built_set(runner: str, rec: dict | None) -> None:
     _built_write({**{k: v for k, v in d.items() if k != runner}, **({runner: rec} if rec else {})})
 
 
-def _remote_build(root, cfg: Config, cmd: tuple = (), name: str = "build", reuse: bool = True, timeout_s: float | None = None) -> dict | None:
+def _remote_build(root, cfg: Config, cmd: tuple = (), name: str = "build", reuse: bool = True, timeout_s: float | None = None,
+                  lock_wait_s: float | None = None) -> dict | None:
     """The build rung on `[check].build_remote` (manager 2026-11-06 t88: the M1 Air, so the Pro stays the owner's; the first step of
     the machine pool, #6356): the stable build tree rsynced (mtimes kept, removed files removed, no .git) to <dir>/build-tree there,
     xcodebuild there with <dir>/derived as its derived data, under that Mac's own one-heavy-job lock. Everything lives under the
     one registered root <dir>. A green key is reused as here. None when that Mac cannot be reached (ssh failed): the build runs here.
-    A stale-cache red (module not found, PCM mismatch) there clears that derived dir and builds once more, saying so."""
+    A stale-cache red (module not found, PCM mismatch) there clears that derived dir and builds once more, saying so. With `lock_wait_s`
+    (#7274) each lock is waited for at most that long, apart from `timeout_s`: the build lock here (a TimeoutError) and the heavy lock
+    there (`lock_busy`, the command never ran)."""
     host, _, base = cfg.build_remote.partition(":")
     where = _remote_arg(base or ".")
     home = _ssh(host, f"mkdir -p {where} && cd {where} && pwd -P", 30)  # -P: the physical path; Xcode sees one derived-data path, not a symlink's two
@@ -1969,8 +1978,8 @@ def _remote_build(root, cfg: Config, cmd: tuple = (), name: str = "build", reuse
     if name == "security" and not _security_push(root, host, rbase):  # local prep, before the lock
         return None
     # one build at a time over the stable tree here and the one there: a second ladder's rsync must never rewrite a tree mid-build
-    with build_lock(cfg):
-        return _remote_build_locked(root, cfg, host, rbase, cmd, name, reuse, timeout_s)
+    with build_lock(cfg, wait_s=lock_wait_s):
+        return _remote_build_locked(root, cfg, host, rbase, cmd, name, reuse, timeout_s, lock_wait_s)
 
 
 def _security_push(root, host: str, rbase: str) -> bool:
@@ -1990,13 +1999,16 @@ def _security_push(root, host: str, rbase: str) -> bool:
     return push["ok"]
 
 
-def _remote_build_locked(root, cfg: Config, host: str, rbase: str, cmd: tuple = (), name: str = "build", reuse: bool = True, timeout_s: float | None = None) -> dict | None:
+def _remote_build_locked(root, cfg: Config, host: str, rbase: str, cmd: tuple = (), name: str = "build", reuse: bool = True, timeout_s: float | None = None,
+                        lock_wait_s: float | None = None) -> dict | None:
     if name == "security":  # a worktree of this run's own head commit (pushed under `scan`) in its own folder there (the build rung's tree is untouched); history comes with it
-        return _remote_build_synced(root, cfg, host, rbase, cmd, name, reuse, str(root), True, timeout_s)
-    return _remote_build_synced(root, cfg, host, rbase, cmd, name, reuse, _stable_build_tree(root, cfg) if cfg.build_tree else str(root), False, timeout_s)
+        return _remote_build_synced(root, cfg, host, rbase, cmd, name, reuse, str(root), True, timeout_s, lock_wait_s)
+    return _remote_build_synced(root, cfg, host, rbase, cmd, name, reuse, _stable_build_tree(root, cfg) if cfg.build_tree else str(root), False, timeout_s,
+                                lock_wait_s)
 
 
-def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, name: str, reuse: bool, src: str, keep_git: bool, timeout_s: float | None = None) -> dict | None:
+def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, name: str, reuse: bool, src: str, keep_git: bool, timeout_s: float | None = None,
+                        lock_wait_s: float | None = None) -> dict | None:
     key = _build_key(src, cfg, cmd) if reuse else ""  # a measurement is never reused: the same tree on another night is another figure
     if key and (hit := _build_results().get(key)):
         journal.append("check", state="build-reused", rung=name, detail=f"green at {hit.get('head', '?')[:9]} {hit.get('ts', '')}: {key[:12]}")
@@ -2027,13 +2039,17 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _built_set(cfg.build_remote, None)
     lock = (f"build-slot-{BUILD_SLOT[0]}.lock" if BUILD_SLOT[0] is not None  # declared machines: the heavy lock is per build slot (#6887)
             else "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock")  # side by side: the iOS compile has its own lock file
-    script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}")
+    script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}", wait_s=lock_wait_s)
+    timeout_s = (timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0)  # the lock wait has its own limit: the run keeps all of timeout_s
     log = journal.STATE / "build-logs" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"
     r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], src, timeout_s or cfg.build_timeout_s, None,
                     as_jail=False, log=log)
     if r["exit_code"] == 255:
         journal.append("check", state="build-remote-down", rung=name, runner=host, detail=r["stderr_tail"][-200:])
         return None
+    if lock_wait_s is not None and r["exit_code"] == LOCK_BUSY:  # the heavy lock stayed held: nothing ran, nothing is said of the runner
+        journal.append("check", state="heavy-lock-busy", rung=name, runner=host, detail=f"the runner's heavy lock stayed held for {lock_wait_s:g} s")
+        return {"ok": False, "skipped": False, "lock_busy": True, "remote": host, "results": [r]}
     if not r["ok"] and not r.get("timed_out") and name != "perf" and STALE_CACHE.search((r.get("errors") or "") + (r.get("stdout_tail") or "") + (r.get("stderr_tail") or "")):
         # a stale module cache (a module not found, a PCM mismatch) is the runner's kept DerivedData, not the code: clear it, build once more
         journal.append("check", state="retry", rung=name, runner=host, detail=f"stale-cache signature: {derived} cleared, built once more")
@@ -2100,9 +2116,10 @@ def _train_waiting(lp: Path) -> bool:
 
 
 @contextlib.contextmanager
-def build_lock(cfg: Config, train: bool | None = None):
+def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = None):
     """local.train.build-lock-first: `[check].build_lock` held for one build. A merge train's build (its rung key starts `train `) says it
-    waits first, so a lane's build rung that gets the lock meanwhile lets go at once and tries again: the train takes the next turn."""
+    waits first, so a lane's build rung that gets the lock meanwhile lets go at once and tries again: the train takes the next turn.
+    With `wait_s` (the Swift canary, #7274): a lock still held after that long is a TimeoutError, with no turn taken."""
     if not cfg.build_lock:
         yield
         return
@@ -2110,7 +2127,17 @@ def build_lock(cfg: Config, train: bool | None = None):
     lp.parent.mkdir(parents=True, exist_ok=True)
     train = str(_KEY[0]).startswith("train ") if train is None else train
     with open(lp, "a") as f:
-        if train:
+        if wait_s is not None:
+            t0 = time.time()
+            while True:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.time() - t0 >= wait_s:
+                        raise TimeoutError(f"the build lock stayed held for {wait_s:g} s") from None
+                    time.sleep(min(1.0, wait_s / 4))
+        elif train:
             want = lp.with_name(f"{lp.name}.train-{os.getpid()}-{threading.get_ident()}")
             want.write_text(str(_KEY[0]))
             try:
@@ -3417,13 +3444,19 @@ def swift_canary(root, cfg: Config, host: str) -> dict:
         dest = [a for i, a in enumerate(cfg.swift_tests) if a == "-destination" or (i and cfg.swift_tests[i - 1] == "-destination")]
         cmd = (cfg.swift_tests[0], "-xctestrun", xt, *dest, *(f"-only-testing:{cfg.swift_test_target}/{x}" for x in cfg.swift_canary), "test-without-building")
         lim, t0 = int(cfg.swift_canary_limit_s), time.time()
-        # the same path as every Swift run: the build lock and the runner's one-heavy-job lock, so no build runs beside it
-        r = _remote_build(root, replace(cfg, build_remote=host), cmd, "test", reuse=False, timeout_s=lim)
+        # the same path as every Swift run: the build lock and the runner's one-heavy-job lock, so no build runs beside it; each lock
+        # wait has its own `lim` (#7274: 26 'limit hit' on m4 in two days were mostly the wait behind a build), the run keeps all of it
+        try:
+            r = _remote_build(root, replace(cfg, build_remote=host), cmd, "test", reuse=False, timeout_s=lim, lock_wait_s=lim)
+        except TimeoutError as e:
+            r = {"lock_busy": True, "results": [{"stderr_tail": str(e)}]}
         row = ((r or {}).get("results") or [{}])[0]
         said = "\n".join(row.get(k) or "" for k in ("stdout_tail", "stderr_tail", "errors"))
         count, failed = swift_count(said, [])
         out.update(cases=count, failed=failed, seconds=round(time.time() - t0, 1))
-        if (_built_read().get(host) or {}) != kept:  # a build took its turn first and replaced the products this ran against: says nothing of the host
+        if r and r.get("lock_busy"):  # it only waited: nothing ran, nothing is known of the runner
+            out.update(why=f"the canary did not run: {row.get('stderr_tail') or 'the heavy lock stayed held'}: the first real run decides")
+        elif (_built_read().get(host) or {}) != kept:  # a build took its turn first and replaced the products this ran against: says nothing of the host
             out.update(why="a build changed the runner's kept products while the canary waited: the first real run decides")
         elif r is None:
             out.update(fit=False, why="the runner could not be reached")

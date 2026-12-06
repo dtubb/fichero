@@ -243,8 +243,8 @@ def _canary_run(monkeypatch, tail: str, timed_out: bool = False, code: int = 0, 
     """A fake `_remote_build` (the one path every Swift run takes, under the build lock and the runner's heavy lock)."""
     calls = []
 
-    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
-        calls.append((cfg.build_remote, name, reuse, timeout_s, " ".join(cmd)))
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
+        calls.append((cfg.build_remote, name, reuse, timeout_s, " ".join(cmd), lock_wait_s))
         if during:
             during()
         return {"ok": code == 0, "skipped": False, "results": [{"name": "test", "ok": code == 0, "exit_code": code, "timed_out": timed_out,
@@ -260,6 +260,7 @@ def test_a_runner_whose_test_host_never_connects_is_unfit_and_the_swift_rung_is_
     out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
     assert out["fit"] is False and "180 s limit" in out["why"] and "hung before establishing connection" in out["why"]
     assert calls[0][:4] == ("m4:~/g", "test", False, 180), "through _remote_build, hard-limited"
+    assert calls[0][5] == 180, "the lock waits have their own limit, apart from the run's (#7274)"
     assert "-xctestrun /d/x.xctestrun" in calls[0][4] and "-only-testing:FicheroTests/AppSourceTests" in calls[0][4] and calls[0][4].endswith("test-without-building")
     runs = []
     _fake(monkeypatch, "", True, runs)
@@ -300,6 +301,44 @@ def test_a_build_that_replaced_the_kept_products_meanwhile_leaves_the_runner_unk
                 during=lambda: check_tool._built_set("m4:~/g", {"sha": "s2", "xctestrun": "/d/y.xctestrun"}))
     out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
     assert out["fit"] is None and check_tool.swift_canary_unfit() == {}
+
+
+def test_a_canary_that_only_waited_for_the_runners_heavy_lock_is_unknown_never_unfit(state, monkeypatch):
+    """Bug review rank 3 (#7274): 26 'hit its 180 s limit' on m4 in two days, most of it the wait for the heavy lock behind a build."""
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
+        return {"ok": False, "skipped": False, "lock_busy": True, "remote": "m4:~/g",
+                "results": [{"name": "test", "ok": False, "exit_code": 75, "timed_out": False, "stdout_tail": "", "stderr_tail": "the heavy lock stayed held"}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is None and "heavy lock" in out["why"] and check_tool.swift_canary_unfit() == {}
+
+
+def test_a_canary_behind_a_held_build_lock_gives_up_at_its_limit_and_is_unknown(state, monkeypatch, tmp_path):
+    import fcntl
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    lp = tmp_path / "build.lock"
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, cmd, t: subprocess.CompletedProcess([], 0, b"/g\n", b""))
+    monkeypatch.setattr(check_tool, "_remote_build_locked", lambda *a, **k: pytest.fail("ran without the build lock"))
+    with open(lp, "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        t0 = time.time()
+        out = check_tool.swift_canary(state, replace(CANARY_CFG, swift_canary_limit_s=1, build_lock=str(lp)), "m4:~/g")
+    assert time.time() - t0 < 10 and out["fit"] is None and "build lock" in out["why"]
+    assert check_tool.swift_canary_unfit() == {}
+
+
+def test_the_remote_lock_wrapper_with_a_wait_limit_exits_75_when_the_lock_stays_held(tmp_path):
+    import fcntl
+    import sys
+    lock = tmp_path / "heavy.lock"
+    with open(lock, "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        r = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, str(lock), "echo ran", wait_s=0.5)], capture_output=True, text=True, timeout=20)
+    assert r.returncode == 75 and "ran" not in r.stdout and "heavy lock" in r.stderr
+    r = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, str(lock), "echo ran", wait_s=0.5)], capture_output=True, text=True, timeout=20)
+    assert r.returncode == 0 and r.stdout.strip() == "ran", "free: it runs"
 
 
 def test_no_kept_products_is_unknown_and_the_runner_is_used(state, monkeypatch):
