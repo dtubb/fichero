@@ -1684,6 +1684,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             reconcile_landed(procs, lane, s, r["head"], chains)  # owner 2026-11-14: an issue closes when it is done
         elif left:
             journal.append("queue", lane=lane["id"], step=s["step"], state="issue-open", detail=", ".join(left))
+        file_simplify_notes(lane, s, r)
         burn_landed(procs, lane, s, r["head"], chains)
         issue_actions_landed(procs, lane, r["head"])
         return True
@@ -2787,6 +2788,16 @@ def reconcile_landed(procs: Procs, lane: dict, step: dict, head: str, chains: di
         t = threading.Thread(target=run_it, name="issue-reconcile-landed", daemon=True)
         BUILDS.append(t)
         t.start()
+
+
+def file_simplify_notes(lane: dict, step: dict, r: dict) -> None:
+    """A reviewer's `Simplify - <area>` notes become issues on the step's (else the lane's) milestone; a failure is an alert, never a block."""
+    from fichero_builder import file_tool
+    try:
+        file_tool.file_simplify(r.get("review") or "", milestone=step.get("milestone") or lane.get("milestone") or "", step=step["step"], sha=r["head"][:9],
+                                alert=lambda why: alert(lane["id"], step["step"], why, "", []))
+    except Exception as e:  # noqa: BLE001 - the step has landed; a broken filing is a row
+        journal.append("queue", lane=lane["id"], step=step["step"], state="simplify-failed", detail=str(e)[:300])
 
 
 def burn_landed(procs: Procs, lane: dict, step: dict, head: str, chains: dict | None) -> None:

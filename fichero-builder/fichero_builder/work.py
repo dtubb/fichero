@@ -1143,7 +1143,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                 return no("refused", f"the land gate refused: {out[-300:]}", out[-2000:])
         if since_now and not stacked:
             green.write_text(json.dumps({"base": since_now, "files": files, "head": head}))
-        return {"ok": True, "head": head, "out": out, "owed": list(r.get("owed") or [])}
+        return {"ok": True, "head": head, "out": out, "owed": list(r.get("owed") or []), "review": text}
 
 
 def held_ladder(name: str, head: str) -> str:
