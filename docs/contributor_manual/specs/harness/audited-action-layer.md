@@ -160,9 +160,12 @@ Earlier documents, now folded in or kept as the manual:
 
 - `audit.request-without-user-is-refused` — **[GAP]** (#3129, #2980) a request-bound action
   with no authenticated user is refused; `"system"` is the actor only for a scheduler or a job
-  (ruled, roadmap question 38). Today `actor_from_request` in `api/auth.py` returns `"system"`
-  when the request has no user. Tests to write: a request with no user is refused and writes no
-  row; a scheduled job records `"system"`; the bootstrap and session contract cases of #2980.
+  (ruled, roadmap question 38). `actor_from_request` in `api/auth.py` answers 401 when the
+  request has no user; a job's `ActionContext` keeps the default actor `"system"`. Tests:
+  `test_a_request_with_no_user_is_refused_and_writes_no_row`,
+  `test_an_invoke_whose_request_has_no_user_is_refused_and_writes_no_row`,
+  `test_a_job_context_records_system`. The #2980 bootstrap-and-session contract cases
+  (multiuser on and bootstrap, multiuser on and a viewer session) are not yet pinned.
 - `audit.every-mutating-route-uses-the-registry` — **[BROKEN]** (#4831) every mutating route
   under `api/routes/kg/` and `api/routes/entity/` calls `registry.invoke` in its own body.
   `scripts/check_routes_use_action_layer.py` finds 7 violations and 5 read-only by-design routes
