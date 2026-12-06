@@ -471,6 +471,11 @@ struct FicheroApp: App {
                 Divider()
             }
 
+            // The Models & Cluster window has no commands of its own (a fourth `.newItem` replacement looped scenesDidChange).
+            CommandGroup(after: .windowList) {
+                Button(ModelsWindowModel.windowTitle) { openWindow(id: ModelsWindowModel.windowID) }
+            }
+
             // File menu - Database/Library management
             CommandGroup(replacing: .newItem) {
                 FileMenuCommands()

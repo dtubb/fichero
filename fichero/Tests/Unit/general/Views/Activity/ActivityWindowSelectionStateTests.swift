@@ -28,7 +28,8 @@ final class ActivityWindowSelectionStateTests: XCTestCase {
 
     func testActivityIsOneWindowThePanePlusTheInspector() throws {
         // `activity.one-window` (#6441): ONE Activity window, the pane plus the Inspector; no detail window.
-        // The Models & Cluster scene lives in its own file (#6588); its scene line and File-menu replacement count here.
+        // The Models & Cluster scene lives in its own file (#6588); its scene line counts here. It removes its commands: a
+        // fourth `.newItem` replacement overflowed the stack in scenesDidChange (iMac test host, 2026-12-06).
         let appSource = try Self.appSource("FicheroApp.swift") + "\n" + Self.appSource("Views/ModelsWindow/ModelsWindowScene.swift")
         let monitorSource = try Self.appSource("Views/Activity/Window/ActivityMonitorWindow.swift")
 
