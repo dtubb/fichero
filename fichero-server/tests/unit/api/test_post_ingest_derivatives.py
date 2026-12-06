@@ -338,6 +338,8 @@ class TestDeferredEmbedding:
         )
         source = Path(test_package).parent / "upload.md"
         source.write_text("uploaded text", encoding="utf-8")
+        # The import body checks the path against the import roots; a test run's temp dir is not one.
+        monkeypatch.setenv("FICHERO_LIBRARY_ALLOWED_ROOTS", str(source.parent))
 
         result = registry.invoke(
             db,
