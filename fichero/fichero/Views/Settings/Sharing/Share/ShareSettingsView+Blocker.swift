@@ -44,7 +44,7 @@ extension ShareSettingsView {
             shareError = nil
             defer { isApplyingChange = false }
             do {
-                guard let engineRestart else { throw EngineRestartUnavailable() }
+                guard let engineRestart else { throw EngineHostSwitchError.restartUnavailable }
                 try await engineRestart("the Sharing card found the engine not running") {}
             } catch {
                 showFailure(error, "Couldn't start the engine")

@@ -98,7 +98,7 @@ struct EngineSettingsView: View {
         restartError = nil
         defer { isRestarting = false }
         do {
-            guard let engineRestart else { throw EngineRestartUnavailable() }
+            guard let engineRestart else { throw EngineHostSwitchError.restartUnavailable }
             try await engineRestart("Restart in Settings › Engine") {}
             await appState.identityStore.load()
         } catch {

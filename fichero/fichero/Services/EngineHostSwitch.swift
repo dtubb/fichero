@@ -59,7 +59,7 @@ extension EngineHostSwitch {
                 libraryManager.reconfigureGeneratedClientsForCurrentHost()
             },
             restart: { whileStopped in
-                guard let restart else { throw EngineRestartUnavailable() }
+                guard let restart else { throw EngineHostSwitchError.restartUnavailable }
                 try await restart("the engine host changed", whileStopped)
             },
             reconnect: {
@@ -87,10 +87,13 @@ extension EngineHostSwitch {
 
 enum EngineHostSwitchError: LocalizedError {
     case notResponding(String)
+    /// A screen without the `engineRestart` environment value; it never stops and starts the engine itself.
+    case restartUnavailable
 
     var errorDescription: String? {
         switch self {
         case .notResponding(let message): message
+        case .restartUnavailable: "The engine can't be restarted from here."
         }
     }
 }

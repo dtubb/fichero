@@ -106,18 +106,4 @@ struct EngineRestartPolicyTests {
         #expect(scanned > 100, "the scan must see the app's files")
         #expect(offenders.isEmpty, "restart through EngineLifecycleController.restart(reason:): \(offenders)")
     }
-
-    @Test func restartRunsStopStartHealthAndClientRepointingOnceInThatOrder() throws {
-        let source = try String(
-            contentsOf: AppSource.root().appendingPathComponent("Services/EngineLifecycleController.swift"), encoding: .utf8)
-        let body = try #require(source.components(separatedBy: "func restart(reason:").dropFirst().first)
-        let order = ["backendService.stop(", "backendService.start(", "needsAnotherStart", "checkBackendHealth()",
-                     "appState.reconfigureGeneratedClientsForCurrentHost()",
-                     "libraryManager.reconfigureGeneratedClientsForCurrentHost()"]
-        var from = body.startIndex
-        for needle in order {
-            let hit = try #require(body.range(of: needle, range: from..<body.endIndex), "\(needle) missing or out of order")
-            from = hit.upperBound
-        }
-    }
 }

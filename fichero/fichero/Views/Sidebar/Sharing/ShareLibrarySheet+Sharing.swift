@@ -94,7 +94,7 @@ extension ShareLibrarySheet {
         }
 
         do {
-            guard let engineRestart else { throw EngineRestartUnavailable() }
+            guard let engineRestart else { throw EngineHostSwitchError.restartUnavailable }
             try await engineRestart("Sharing was turned on from the Share sheet") {}
         } catch {
             showFailure(error, "Couldn't turn Sharing on")

@@ -97,7 +97,7 @@ extension ShareSettingsView {
         }
 
         do {
-            guard let engineRestart else { throw EngineRestartUnavailable() }
+            guard let engineRestart else { throw EngineHostSwitchError.restartUnavailable }
             try await engineRestart("Sharing was turned \(hostingEnabled ? "on" : "off")") {}
             // Load the SPKI pin AFTER the health handshake. Turning sharing on mints
             // and persists the certificate as part of THIS action, so by the time the
