@@ -1,3 +1,4 @@
+import CryptoKit
 import FicheroAPIClient
 import Foundation
 #if canImport(AppKit)
@@ -226,9 +227,6 @@ extension EngineConfig {
             sandboxed: ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil,
             temporaryDirectory: NSTemporaryDirectory(), home: NSHomeDirectory(), bundleId: Bundle.main.bundleIdentifier
         )
-        // Fail loud rather than silently binding a truncated path: if even this is
-        // over the limit (pathological container prefix), that's a real bug.
-        assert(path.utf8.count <= 104, "UDS socket path exceeds sun_path limit: \(path)")
         return path
     }
 
@@ -236,11 +234,22 @@ extension EngineConfig {
     /// Unsandboxed (the Dev Local Debug build), `NSTemporaryDirectory()` is the user's `/var/folders/…/T/`, which no
     /// engine binds: the dev engine binds the container path (`start_dev_local_engine.sh`), and the app reached it only
     /// through a hand-made symlink (2026-11-28). Pure so both cases are tested.
+    ///
+    /// `sun_path` holds 104 bytes on macOS, and a long home (an external-disk home, a long container prefix) overflows
+    /// the container path. Then the socket falls back to `/tmp/fichero-<8 hex of sha256(home)>.sock`, which always
+    /// fits. `start_fichero_server.sh` and `fichero_cli/client.py` apply the same rule to the same inputs.
+    nonisolated static let udsSocketPathLimit = 104
+
     nonisolated static func udsSocketPath(sandboxed: Bool, temporaryDirectory: String, home: String, bundleId: String?) -> String {
-        guard !sandboxed, let bundleId, !bundleId.isEmpty else {
-            return (temporaryDirectory as NSString).appendingPathComponent("fichero.sock")
+        let preferred: String
+        if !sandboxed, let bundleId, !bundleId.isEmpty {
+            preferred = (home as NSString).appendingPathComponent("Library/Containers/\(bundleId)/Data/tmp/fichero.sock")
+        } else {
+            preferred = (temporaryDirectory as NSString).appendingPathComponent("fichero.sock")
         }
-        return (home as NSString).appendingPathComponent("Library/Containers/\(bundleId)/Data/tmp/fichero.sock")
+        if preferred.utf8.count <= udsSocketPathLimit { return preferred }
+        let digest = SHA256.hash(data: Data(home.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
+        return "/tmp/fichero-\(digest).sock"
     }
 
     /// Pure strategy → transport mapping, dependency-injected so all five cases

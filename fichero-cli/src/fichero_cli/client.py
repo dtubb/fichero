@@ -488,15 +488,10 @@ def _app_socket_to_dial(base_url: str, *, base_url_was_explicit: bool) -> str | 
         return forced
     if base_url_was_explicit or os.environ.get("FICHERO_API_URL"):
         return None
-    candidate = (
-        Path.home()
-        / "Library"
-        / "Containers"
-        / "app.fichero.fichero"
-        / "Data"
-        / "tmp"
-        / "fichero.sock"
-    )
+    candidate = Path.home() / "Library" / "Containers" / "app.fichero.fichero" / "Data" / "tmp" / "fichero.sock"
+    if len(str(candidate).encode()) > 104:  # same rule as EngineConfig.udsSocketPath
+        digest = hashlib.sha256(str(Path.home()).encode()).hexdigest()[:8]
+        candidate = Path(f"/tmp/fichero-{digest}.sock")
     if not candidate.is_socket():
         return None
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

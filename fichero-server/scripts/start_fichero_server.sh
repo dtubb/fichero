@@ -82,6 +82,10 @@ fi
 # #4222). Still under the AF_UNIX sun_path (~104B) limit for normal home
 # paths; override with FICHERO_UDS_PATH or --uds=/path if yours is longer.
 FICHERO_UDS_PATH="${FICHERO_UDS_PATH:-$HOME/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock}"
+# Same rule as EngineConfig.udsSocketPath: over 104 bytes falls back to /tmp/fichero-<8 hex sha256(HOME)>.sock.
+if [ "${#FICHERO_UDS_PATH}" -gt 104 ] && [ "$FICHERO_UDS_PATH" = "$HOME/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock" ]; then
+  FICHERO_UDS_PATH="/tmp/fichero-$(printf %s "$HOME" | shasum -a 256 | cut -c1-8).sock"
+fi
 if [ "${UDS_MODE:-false}" = true ]; then mkdir -p "$(dirname "$FICHERO_UDS_PATH")"; fi
 
 DEFAULTS_REMOTE_ENABLED=false

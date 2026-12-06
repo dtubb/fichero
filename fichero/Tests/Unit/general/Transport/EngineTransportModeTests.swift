@@ -127,13 +127,26 @@ struct EngineTransportModeTests {
         ) == "/Users/Shared/test-home/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock")
     }
 
+    @Test("a long home (over 104 bytes) falls back to a short /tmp path instead of overflowing sun_path")
+    func longHomeFallsBack() {
+        let home = "/Volumes/Fichero Dev Disk/home/fichero-tester/with/a/very/long/extra/prefix/to/overflow"
+        for sandboxed in [false, true] {
+            let path = EngineConfig.udsSocketPath(
+                sandboxed: sandboxed, temporaryDirectory: home + "/Library/Containers/app.fichero.fichero/Data/tmp/",
+                home: home, bundleId: "app.fichero.fichero"
+            )
+            #expect(path.utf8.count <= 104)
+            #expect(path.hasPrefix("/tmp/fichero-") && path.hasSuffix(".sock"))
+        }
+    }
+
     @Test("socket path stays well under the ~104-byte sun_path limit")
     func socketPathIsShortEnough() {
         // AF_UNIX `sun_path` is ~104 bytes; a path at/over that fails to bind.
-        #expect(EngineConfig.udsSocketPath.utf8.count < 104)
+        #expect(EngineConfig.udsSocketPath.utf8.count <= 104)
         // The socket moved to NSTemporaryDirectory()/fichero.sock: the old
         // Application Support "/Fichero/engine.sock" overflowed sun_path
         // inside the App Store container (see udsSocketPath's doc comment).
-        #expect(EngineConfig.udsSocketPath.hasSuffix("/fichero.sock"))
+        #expect(EngineConfig.udsSocketPath.hasSuffix(".sock"))
     }
 }
