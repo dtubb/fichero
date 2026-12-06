@@ -2627,77 +2627,52 @@ class ImportBatchResponse(BaseModel):
     failed: dict[str, str] = {}
 
 
-def _twin_images_reason(image_name: str, uploads: list[tuple[Path, str]]) -> str:
-    count = sum(name.casefold() == image_name.casefold() for _, name in uploads)
-    return f"{count} images in the drop are named {image_name!r}: imported as an ordinary file, paired with none of them"
+def _stage_uploads(staging: Path, uploads: list[tuple[Path, str]]) -> tuple[list[Path], dict[Path, Path], dict[Path, int]]:
+    """Lay uploads out under `staging` as a folder drop would be, each under the name the person's file had.
 
-
-def import_dropped_set(
-    db: Database, uploads: list[tuple[Path, str]], parent_id: str | None, ctx: "ActionContext"
-) -> ImportBatchResponse:
-    """Import files dropped TOGETHER as a folder import would (`plan_pairs`, #5132).
-
-    `uploads` is (temp file, the name the person's file had). A layout file paired with an image
-    in the set becomes a pass on it (`format.import`, its bytes kept as the source record) and
-    not a document; everything else goes through `import.upload_file`, as a one-file upload.
-    Pairing reads the layout files only, so those are staged under their real names; an image
-    is only LISTED by its name and imported from its upload temp.
+    Returns the listed paths, listed path -> upload temp, and the listed first image of each name
+    carried by more than one upload -> that count. Files of one name (case aside) are each a page
+    of their own: the first stands in `staging`, where pairing looks; the others are staged in a
+    folder each, where they pair with nothing. Pairing reads the layout files only, so those are
+    copied to their listed path; an image is only LISTED and imported from its upload temp.
     """
     import shutil
 
-    from fichero_server.api.routes.ingest.core import _import_paired_layout
-    from fichero_server.importers.interchange_pairing import IMAGE_SUFFIXES, plan_pairs
+    from fichero_server.importers.interchange_pairing import IMAGE_SUFFIXES
+
+    listed: list[Path] = []
+    temp_for: dict[Path, Path] = {}
+    first_of: dict[str, Path] = {}
+    for index, (temp, name) in enumerate(uploads):
+        if name.casefold() in first_of:
+            folder = staging / f"same-name-{index}"
+            folder.mkdir()
+            named = folder / name
+        else:
+            named = staging / name
+            first_of[name.casefold()] = named
+        if named.suffix.lower() not in IMAGE_SUFFIXES:
+            shutil.copyfile(temp, named)
+        listed.append(named)
+        temp_for[named] = temp
+    counts = {key: sum(n.casefold() == key for _, n in uploads) for key in first_of}
+    same_named = {first: counts[key] for key, first in first_of.items() if counts[key] > 1}
+    return sorted(listed), temp_for, same_named
+
+
+def _import_uploaded_set(
+    db: Database, uploads: list[tuple[Path, str]], parent_id: str | None, ctx: "ActionContext"
+) -> ImportBatchResponse:
+    """Stage the uploads and hand them to `import_file_set`, the set importer a folder drop uses."""
+    import shutil
+
+    from fichero_server.api.routes.ingest.core import import_file_set
 
     staging = Path(tempfile.mkdtemp(prefix="fichero_drop_")).resolve()
     try:
-        temp_for: dict[Path, Path] = {}
-        # Files of one name (case aside) are each a page of their own. The first stands in the staging folder, where
-        # pairing looks; the others are staged in a folder each, where they pair with nothing.
-        first_of: dict[str, Path] = {}
-        beside: list[Path] = []  # staged where pairing looks
-        for index, (temp, name) in enumerate(uploads):
-            if name.casefold() in first_of:
-                folder = staging / f"same-name-{index}"
-                folder.mkdir()
-                named = folder / name
-            else:
-                named = staging / name
-                first_of[name.casefold()] = named
-                beside.append(named)
-            if named.suffix.lower() not in IMAGE_SUFFIXES:
-                shutil.copyfile(temp, named)
-            temp_for[named] = temp
-        twins = {first for key, first in first_of.items() if sum(n.casefold() == key for _, n in uploads) > 1}
-        plan = plan_pairs(sorted(beside))
-        # A layout file that paired with one of several images of one name pairs with none of them.
-        for layout, image in [(layout, image) for layout, image in plan.pairs.items() if image in twins]:
-            del plan.pairs[layout]
-            plan.formats.pop(layout, None)
-            plan.unpaired[layout] = _twin_images_reason(image.name, uploads)
-        for layout in [layout for layout, by_image in plan.pages.items() if twins & set(by_image)]:
-            image = next(iter(twins & set(plan.pages.pop(layout))))
-            plan.formats.pop(layout, None)
-            plan.unpaired[layout] = _twin_images_reason(image.name, uploads)
-        paired = set(plan.pairs) | set(plan.pages)
-        documents: list[Document] = []
-        by_source: dict[str, Document] = {}
-        failed: dict[str, str] = {}
-        for named, temp in sorted(temp_for.items()):
-            if named in paired:
-                continue
-            try:
-                result = registry.invoke(
-                    db, "import.upload_file",
-                    {"path": str(temp), "original_filename": named.name, "parent_id": parent_id}, ctx,
-                )
-            except HTTPException as exc:
-                failed[named.name] = str(exc.detail)
-                continue
-            doc = Document.model_validate(result.result)
-            documents.append(doc)
-            by_source[str(named)] = doc
-        report = _import_paired_layout(db, documents, plan, ctx, by_source=by_source)
-        return ImportBatchResponse(documents=documents, failed=failed, **report)
+        listed, staged, same_named = _stage_uploads(staging, uploads)
+        docs, report = import_file_set(db, listed, ctx, parent_id=parent_id, staged=staged, same_named=same_named)
+        return ImportBatchResponse(documents=docs, **report)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 
@@ -2728,7 +2703,7 @@ async def import_files_together(
             uploads.append((temp, name))
             if temp.stat().st_size == 0:
                 raise HTTPException(status_code=422, detail=f"Empty upload refused: {name!r} contained no data")
-        return await asyncio.to_thread(import_dropped_set, db, uploads, parent_id, ctx)
+        return await asyncio.to_thread(_import_uploaded_set, db, uploads, parent_id, ctx)
     finally:
         for temp, _name in uploads:
             temp.unlink(missing_ok=True)

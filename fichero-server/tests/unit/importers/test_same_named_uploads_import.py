@@ -67,3 +67,20 @@ def test_a_layout_file_beside_one_image_of_its_name_still_pairs(db, client):
                           ("x.jpg", _jpeg(50)), ("x.jpg", _jpeg(60))]).json()
     assert body["imported_as_passes"] == ["ELIT_WAN_00130_001r.xml"]
     assert body["unpaired"] == {}
+
+
+def test_import_dropped_set_is_gone():
+    from fichero_server.api.routes.document import documents
+
+    assert not hasattr(documents, "import_dropped_set")
+
+
+def test_a_layout_file_that_names_its_image_pairs_with_that_image(db, client):
+    body = _drop(client, [("ELIT_WAN_00130_001r.xml", ALTO.read_bytes()), ("other.jpg", _jpeg(50)),
+                          ("ELIT_WAN_00130_001r.jpg", _jpeg(10))]).json()
+    assert body["imported_as_passes"] == ["ELIT_WAN_00130_001r.xml"]
+    ids = {d["name"]: d["id"] for d in body["documents"]}
+    assert sorted(ids) == ["ELIT_WAN_00130_001r.jpg", "other.jpg"]
+    holders = {p.document_id for p in db.all(SegmentPass)}
+    assert ids["ELIT_WAN_00130_001r.jpg"] in holders
+    assert ids["other.jpg"] not in holders

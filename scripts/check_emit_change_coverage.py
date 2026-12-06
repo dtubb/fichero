@@ -91,7 +91,7 @@ STRING_RE = re.compile(r'\"([^\"]+)\"')
 
 # Deferred gaps to fix later.
 KNOWN_GAPS: set[str] = {
-    # The route hands off to a helper (`import_dropped_set`) whose
+    # The route hands off to a helper (`_import_uploaded_set`) whose
     # `registry.invoke("import.upload_file")` / `format.import` calls emit through the action
     # layer; this route-body scan cannot see one call down (2026-09-28).
     "fichero-server/src/fichero_server/api/routes/document/documents.py::import_files_together",
