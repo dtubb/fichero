@@ -160,7 +160,10 @@ Earlier documents, now folded in or kept as the manual:
 
 - `audit.request-without-user-is-refused` — **[GAP]** (#3129, #2980) a request-bound action
   with no authenticated user is refused; `"system"` is the actor only for a scheduler or a job
-  (ruled, roadmap question 38). `actor_from_request` in `api/auth.py` answers 401 when the
+  (ruled, roadmap question 38). Today `actor_from_request` in `api/auth.py` returns `"system"`
+  when the request has no user. Tests to write: a request with no user is refused and writes no
+  row; a scheduled job records `"system"`; the bootstrap and session contract cases of #2980.
+  **Built:** `actor_from_request` in `api/auth.py` answers 401 when the
   request has no user; a job's `ActionContext` keeps the default actor `"system"`. Tests:
   `test_multiuser_off_request_state_keeps_system_actor`,
   `test_an_invoke_whose_request_has_no_user_is_refused_and_writes_no_row`,
