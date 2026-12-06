@@ -5377,7 +5377,7 @@ def real_procs(root) -> Procs:
         if resume and train._git(repo, "cat-file", "-e", f"{resume['candidate']}^{{commit}}").returncode:  # the ref that pinned it is gone: a fresh merge
             journal.append("train", state="train-resume-gone", id=tid, detail=f"candidate {resume['candidate'][:9]} is not in the repo: the train merges again")
             resume = None
-        rec, rec_lock = {"steps": spec, "candidate": "", "passed": {}}, threading.Lock()
+        rec, rec_lock = {"steps": spec, "candidate": "", "passed": {}, "pinned": Path(pinned).name}, threading.Lock()
         if resume:
             rec.update(candidate=resume["candidate"], passed=dict(resume.get("passed", {})), conflicts=resume.get("conflicts", {}))
 
@@ -5392,6 +5392,8 @@ def real_procs(root) -> Procs:
                 tmp = train_record(tid).with_suffix(".tmp")
                 tmp.write_text(json.dumps(rec))
                 tmp.replace(train_record(tid))
+        progress("pinned", Path(pinned).name)  # local.reliable.train-pin-is-in-use: at once, so no landing during the train prunes it
+        # ponytail: a second train (base) writes no record; it shares the first train's pin, made a moment before
         try:  # the checks are read while the train branch still exists (a re-run needs it); it goes however the train ends
             res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train.run_train(
                 spec, merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,

@@ -6184,7 +6184,9 @@ A pinned tree in use is kept:
   (`landed.py:56`), and the train pins once at its start (`queue.py:5348`), so four landings during one train delete the
   tree its later rungs need. This widens `local.pin.prune-keeps-live-pins`. Serves rule 5. Test (to write):
   `fichero-builder/tests/test_landed_verb.py`, case `test_a_pin_prune_keeps_the_copy_a_running_train_pinned`: a train
-  record naming a pin, then four landings; today the pin is removed.
+  record naming a pin, then four landings; today the pin is removed. Built 2026-12-06 (#7306): `train_run` writes `pinned` (the
+  copy's name) to the train's record at once, and `pins_in_use` reads every `run-train-*.json`. A second train writes no
+  record; it shares the first train's pin. Test: the case named above.
 - `local.reliable.pruned-pin-is-a-row` [BROKEN] (#6589; test review G4; `loop.log` has two tracebacks for a pinned copy
   that was gone) — a step or a train whose pinned copy is missing is pinned again from its recorded commit, or blocked
   with one row naming the copy; it is never a traceback and never ends a tick. Serves rules 1 and 5. Test (to write):

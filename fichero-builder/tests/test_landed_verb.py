@@ -169,6 +169,31 @@ def test_a_pin_prune_keeps_the_newest_three_and_every_pin_a_live_or_queued_step_
     assert not (world.pinned_dir / f"pinned-{shas[2][:7]}").exists() and (world.pinned_dir / f"pinned-{shas[0][:7]}").is_dir()
 
 
+def test_a_pin_prune_keeps_the_copy_a_running_train_pinned(world):
+    """local.reliable.train-pin-is-in-use (#7306; train-20261203-023248 pinned its copy at 02:32:35, five landings followed and by
+    02:37 the copy was gone): a running train's record names its pin, and no landing's prune removes it until the record goes."""
+    shas = []
+    for i in range(6):
+        (world.seed / f"t{i}").write_text(str(i))
+        _g(world.seed, "add", f"t{i}"), _g(world.seed, "commit", "-qm", f"t{i}")
+        env = {**os.environ, "GIT_COMMITTER_DATE": f"2026-11-0{i + 1}T00:00:00"}
+        subprocess.run(["git", "-C", str(world.seed), "commit", "--amend", "-q", "--no-edit"], env=env, check=True)
+        shas.append(_g(world.seed, "rev-parse", "HEAD"))
+    _g(world.engine, "fetch", "-q", str(world.seed), "+refs/heads/lane:refs/heads/work-t")
+    world.pinned_dir.mkdir(exist_ok=True)
+    for s in shas[:-1]:
+        landed.pin(world.engine, s, world.pinned_dir, keep_others=True)
+    rec = journal.STATE / "run-train-20261203-023248.json"
+    rec.write_text(json.dumps({"steps": [], "candidate": "", "passed": {}, "pinned": f"pinned-{shas[0][:7]}"}))
+    assert f"pinned-{shas[0][:7]}" in landed.pins_in_use([])
+    landed.pin(world.engine, shas[5], world.pinned_dir)  # the landings during the train: the newest three stay, and the train's
+    assert (world.pinned_dir / f"pinned-{shas[0][:7]}").is_dir(), "the running train's copy stays"
+    assert not (world.pinned_dir / f"pinned-{shas[1][:7]}").exists(), "a pin nothing uses still goes"
+    rec.unlink()
+    landed.pin(world.engine, shas[5], world.pinned_dir)
+    assert not (world.pinned_dir / f"pinned-{shas[0][:7]}").exists(), "the train's row is written: its copy goes at the next landing"
+
+
 def test_scratch_worktrees_of_the_work_rows_for_that_sha_are_removed_as_the_worker(world):
     """#6204: the landing keeps a fresh worktree (a late review or revert can still use it); past the grace period the sweep
     removes it as the worker with `git worktree remove`, a patch of its uncommitted files first, the branch kept."""
