@@ -1,0 +1,2 @@
+# compiler-rejected files (members declared in excluded files); paths relative to fichero/fichero or fichero/Tests/Unit
+Views/Shell/ContentView/Actions/DroppedURLs.swift
