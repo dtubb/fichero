@@ -387,15 +387,9 @@ the `check_*.py` sweep; the whole-tree ratchet of step 1.5 joins them when it la
 
 ## Open questions for the creative director
 
-1. **The agent-write policy (#7230, step 1.8).** The engine was kept and made durable on an
-   earlier call, but nothing writes through it, so today it is a second gate and a second
-   audit beside the registry. Options: (a) fold it in: its rules are checked inside
-   `registry.invoke` for a model actor, the decision is on the `ActionAudit` row, its own
-   routes and table go; (b) delete it and rely on the role plus the chat confirm of step 2.2;
-   (c) keep it separate. Recommended: (a). It keeps the rules the earlier call wanted and
-   leaves one gate and one log.
+None open.
 
-Answered and folded into the behaviours above: a request with no user is refused (question 38,
+Answered and folded into the behaviours above: the agent-write policy folds into the registry, its rules checked inside `registry.invoke` for a model actor, the decision on the `ActionAudit` row, its own routes and table removed (2026-12-06, step 1.8); a request with no user is refused (question 38,
 `audit.request-without-user-is-refused`); the chat may change data with a confirm (question 37,
 `audit.chat-tools-share-the-registry`); the older mutation undo retires and `MutationLog` stops
 being written (2026-10-04, `audit.one-log-not-two`); the long kg routes become job-shaped

@@ -322,6 +322,5 @@ scans run in the `check_*.py` sweep).
 
 ## Open questions for the creative director
 
-1. #4427 also asks for a change in one client to show live on another device. Recommended: no step of its own here.
-   The per-library stream already reaches every window on one engine; a second device rides the same stream through
-   the sharing specs once Stage 2 lands, and #4427 closes with Step 2.1. No behaviour here waits on the answer.
+None open. Answered 2026-12-06: live updates on a second device belong to the sharing specs, where sync is
+built; the sharing spec checks it (it is believed to work). #4427 closes with Step 2.1.
