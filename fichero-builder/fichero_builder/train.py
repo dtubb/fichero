@@ -877,7 +877,7 @@ def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[
 
 def _git(repo, *args, cwd=None) -> subprocess.CompletedProcess:
     from fichero_builder import land_tool
-    return subprocess.run([land_tool.GIT, "-C", str(cwd or repo), "-c", "user.name=builder", "-c", "user.email=builder@localhost", *args], capture_output=True, text=True)
+    return subprocess.run([land_tool.GIT, "-C", str(cwd or repo), "-c", "user.name=fichero-builder-imac[bot]", "-c", "user.email=365710536+fichero-builder-imac[bot]@users.noreply.github.com", *args], capture_output=True, text=True)
 
 
 def git_merge(repo, base: str, heads: list[str], ref: str, generated: tuple = (), rebake: Callable | None = None, tid: str = "") -> tuple[str, dict]:
