@@ -281,6 +281,9 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             t0 = clock()
             ok, out = rung(name, on)
             row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
+            if infra and ok is False and row.get("infra_final"):  # its retry on another runner was spent inside the rung
+                res.rungs.append(row)
+                raise Infra(res, t_start, f"{name}: {row['infra']}", row.get("runner") or "")
             if infra and ok is False and row.get("infra"):  # proved nothing: once more, on the next runner
                 res.rungs.append({**row, "retried": True})
                 _stop(res, t_start, deadline, clock)
@@ -1018,9 +1021,10 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     canary = {}  # local.check.swift-canary: the runners' canary threads, started with the train's first rung, joined before the Swift rung routes
 
-    def mark_infra(why: str, runner: str = "") -> None:
-        """The rung's row says it proved nothing; its runner is skipped (check_tool._DEAD) until the probe finds it back."""
-        facts.last = {**getattr(facts, "last", {}), "infra": why, "runner": runner}
+    def mark_infra(why: str, runner: str = "", final: bool = False) -> None:
+        """The rung's row says it proved nothing; its runner is skipped (check_tool._DEAD) until the probe finds it back. `final`: its own
+        retry on another runner is spent, so the train ends `infra` without a second one."""
+        facts.last = {**getattr(facts, "last", {}), "infra": why, "runner": runner, **({"infra_final": True} if final else {})}
         for x in filter(None, runner.split(",")):
             check_tool._DEAD[x] = time.time()
 
@@ -1097,6 +1101,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         if infra and name not in ("swift-tests", "ui-smoke") and (r.get("runner_down") or (r.get("not_run") and not r.get("ok"))):
             mark_infra((r.get("stdout_tail") or r.get("held") or "the check did not run")[:200], r.get("runner") or r.get("remote") or "")
             return False, (r.get("stdout_tail") or r.get("held") or "the check did not run")[-3000:]
+        if infra and name == "swift-tests" and r.get("stuck"):  # a stuck run was killed and retried on another runner (above): stuck again, or nowhere to go
+            mark_infra((r.get("stdout_tail") or "the Swift run was stuck")[:200], ran_on, final=True)
+            return False, (r.get("stdout_tail") or "the Swift run was stuck")[-3000:]
         if name == "swift-tests" and r.get("not_run"):  # local.train.swift-down-holds-app-steps: the next trains take no app step
             check_tool.swift_down_set(ran_on, r.get("stdout_tail") or "swift-tests not run", tid)
         if r.get("runner_down"):  # every build runner is unreachable: the train is held, never red (`ok` None says so)

@@ -1964,6 +1964,66 @@ def _built_set(runner: str, rec: dict | None) -> None:
     _built_write({**{k: v for k, v in d.items() if k != runner}, **({runner: rec} if rec else {})})
 
 
+SSH_RUN = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"]  # a runner that stops answering ends the run in ~45 s (255), not at max_run_min
+IDLE_CPU_PCT, IDLE_KILL_S, IDLE_POLL_S, RUNNER_WAIT_S = 5.0, 600.0, 60.0, 120.0  # local.reliable.stuck-run: a Swift run's tree under 5% CPU for 10 min is killed
+RUNNER_IDLE: dict = {}  # thread id -> when its Swift run's tree on the runner went idle; see runner_waiting
+TREE_TOOLS = frozenset({"xcodebuild", "swift-frontend", "swift-build", "swift-test", "swiftc", "xctest", "clang", "ld", "testmanagerd", "XCTRunner"})
+NOT_TREE = re.compile(r"^(?:python[\d.]*|bash|sh|zsh|ssh|sshd|ps|flock)$")
+
+
+def runner_waiting(now: float | None = None) -> bool:
+    """A Swift run in this process has had an idle process tree (or none yet) on its runner for RUNNER_WAIT_S: it waits for the runner,
+    so a re-exec need not wait for it (its train's steps are requeued)."""
+    now = time.time() if now is None else now
+    return any(now - since >= RUNNER_WAIT_S for since in list(RUNNER_IDLE.values()))
+
+
+def tree_cpu(host: str, derived: str) -> tuple[float, list[int]] | None:
+    """(summed %CPU, pids) of the Swift run's processes on `host`: a build tool by name, or any process under its derived-data dir (the
+    test host). None when the runner did not answer. ponytail: macOS %CPU is a decaying average; the upgrade is two `top -l 2` samples."""
+    r = _ssh(host, "ps -axo pid=,pcpu=,command=", 30, probe=True)
+    if r.returncode:
+        return None
+    cpu, pids = 0.0, []
+    for ln in r.stdout.decode(errors="replace").splitlines():
+        f = ln.split(None, 2)
+        if len(f) < 3 or not f[0].isdigit():
+            continue
+        exe = os.path.basename(f[2].split()[0])
+        if NOT_TREE.match(exe) or not (exe in TREE_TOOLS or derived in f[2]):
+            continue
+        try:
+            cpu += float(f[1])
+        except ValueError:
+            continue
+        pids.append(int(f[0]))
+    return cpu, pids
+
+
+def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> None:
+    """While a Swift run is out on `host`: one look at its process tree every IDLE_POLL_S. A tree under IDLE_CPU_PCT for IDLE_KILL_S is
+    killed and the reason put in `hit`; no process yet (a lock wait) marks the run waiting but is never killed."""
+    tid, since = threading.get_ident(), None
+    try:
+        while not stop.wait(IDLE_POLL_S):
+            seen = tree_cpu(host, derived)
+            if seen is None:  # unreachable: the ssh keepalive ends the run
+                continue
+            cpu, pids = seen
+            if pids and cpu >= IDLE_CPU_PCT:
+                since = None
+                RUNNER_IDLE.pop(tid, None)
+                continue
+            since = since or time.time()
+            RUNNER_IDLE[tid] = since
+            if pids and time.time() - since >= IDLE_KILL_S:
+                _ssh(host, "kill -9 " + " ".join(map(str, pids)), 30, probe=True)
+                hit["why"] = f"its process tree on {host} stayed under {IDLE_CPU_PCT:g}% CPU for {IDLE_KILL_S / 60:g} min ({len(pids)} process(es) killed)"
+                return
+    finally:
+        RUNNER_IDLE.pop(tid, None)
+
+
 def _remote_build(root, cfg: Config, cmd: tuple = (), name: str = "build", reuse: bool = True, timeout_s: float | None = None,
                   lock_wait_s: float | None = None) -> dict | None:
     """The build rung on `[check].build_remote` (manager 2026-11-06 t88: the M1 Air, so the Pro stays the owner's; the first step of
@@ -2047,9 +2107,21 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}", wait_s=lock_wait_s)
     timeout_s = (timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0)  # the lock wait has its own limit: the run keeps all of timeout_s
     log = journal.STATE / "build-logs" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"
-    r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], src, timeout_s or cfg.build_timeout_s, None,
-                    as_jail=False, log=log)
+    stop, hit = threading.Event(), {}
+    watch = threading.Thread(target=_watch_idle, args=(host, derived, stop, hit), name=f"idle-watch-{host}", daemon=True) if name == "test" else None
+    if watch:
+        watch.start()
+    try:
+        r = run_command(name, [*SSH_RUN, host, script], src, timeout_s or cfg.build_timeout_s, None, as_jail=False, log=log)
+    finally:
+        stop.set()
+        if watch:
+            watch.join(IDLE_POLL_S + 60)
+    if hit:
+        journal.append("check", state="build-remote-stuck", rung=name, runner=host, detail=hit["why"])
+        return {"ok": False, "skipped": False, "stuck": hit["why"], "remote": host, "results": [r]}
     if r["exit_code"] == 255:
+        _host_mark(host, True)  # no connect failure was seen, but the runner stopped answering: no ladder tries it for HOST_DOWN_S
         journal.append("check", state="build-remote-down", rung=name, runner=host, detail=r["stderr_tail"][-200:])
         return None
     if lock_wait_s is not None and r["exit_code"] == LOCK_BUSY:  # the heavy lock stayed held: nothing ran, nothing is said of the runner
@@ -2059,7 +2131,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         # a stale module cache (a module not found, a PCM mismatch) is the runner's kept DerivedData, not the code: clear it, build once more
         journal.append("check", state="retry", rung=name, runner=host, detail=f"stale-cache signature: {derived} cleared, built once more")
         _ssh(host, f"rm -rf {shlex.quote(derived)}/* {shlex.quote(derived)}/.[!.]* 2>/dev/null; true", 300)
-        r = {**run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], src, timeout_s or cfg.build_timeout_s, None,
+        r = {**run_command(name, [*SSH_RUN, host, script], src, timeout_s or cfg.build_timeout_s, None,
                            as_jail=False, log=log.with_suffix(".clean.log")), "retried": "clean"}
         r["stdout_tail"] = f"retried once with {derived} cleared (a stale-cache signature)\n" + (r.get("stdout_tail") or "")
         if r["exit_code"] == 255:
@@ -3640,6 +3712,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         why = f"no build runner reachable ({', '.join(hosts)}): the Swift tests wait; the train is held, not red"
         _rung_alert("swift-tests", why)
         return {**not_run("every build runner is unreachable", ", ".join(hosts)), "runner_down": True, "held": why}
+    if b.get("stuck"):
+        return {**not_run(f"the Swift build stopped: {b['stuck']}", fault=True), "stuck": b["stuck"]}
     if b.get("remote_env_red"):
         return not_run("the runner could not build (not a compile error)", b["results"][0].get("stderr_tail") or "", fault=True)
     if not b["ok"] and (why := runner_fault(b["results"][0])):
@@ -3655,8 +3729,15 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     else:
         cmd = (*base, *(f"-only-testing:{x}" for x in only), "test-without-building")
     t = on(host, cmd, left)
-    if t is None:
-        return not_run("the build runner became unreachable", fault=True)
+    if t is None:  # the runner stopped answering mid-run (marked down by _remote_build): the next runner takes it in this tick
+        gone = not_run("the build runner became unreachable", fault=True)
+        rest = tuple(h for h in hosts if h != host)
+        if rest:
+            return swift_tests(root, replace(cfg, build_remote=rest[0], build_remotes=rest, night_build_remotes=()), only,
+                               None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0)))
+        return gone
+    if t.get("stuck"):
+        return {**not_run(f"the Swift tests stopped: {t['stuck']}", fault=True), "stuck": t["stuck"]}
     said = "\n".join((x.get("stderr_tail") or "") + (x.get("stdout_tail") or "") for x in t.get("results") or [])
     if NOT_IN_PLAN.search(said):  # no runner can run what the builder asked for: one alert, never a retry on another runner
         what = next((ln for ln in said.splitlines() if NOT_IN_PLAN.search(ln)), "")[-300:]

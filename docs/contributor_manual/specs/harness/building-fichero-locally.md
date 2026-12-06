@@ -6311,6 +6311,16 @@ A rules edit, a restart:
   `fichero-builder/tests/test_loop_survives.py`, case
   `test_a_check_edit_with_a_train_and_a_chain_running_re_execs_within_the_drain_limit`: a train that never ends, a fake
   clock past the limit; today the loop never re-execs.
+- `local.reliable.stuck-run-restarts-at-once` [OK] (#7315; 2026-12-06 three trains held their steps 40-75 min for nothing) — a
+  Swift run never holds a train waiting for nothing. The run's ssh carries a keepalive, so a runner that stops answering
+  ends it in under a minute: the runner is marked down and the same `swift_tests` call goes to the next build runner. A
+  watcher looks at the run's process tree on the runner every minute; a tree under 5% CPU for 10 minutes is killed, the
+  runner gets a fault row with the reason, and the train's one retry goes to another runner; stuck again, the train ends
+  `infra`, never red, and its steps wait. A tree at high CPU is never killed. A train whose run has had an idle tree for
+  two minutes does not hold the loop's re-exec: its steps are requeued by the restart path. Tests:
+  `fichero-builder/tests/test_stuck_runner.py`, cases `test_an_unreachable_runner_mid_run_goes_to_the_next_runner_in_the_same_call`,
+  `test_an_idle_process_tree_is_killed`, `test_a_busy_build_is_never_killed`,
+  `test_a_train_that_only_waits_for_its_runner_does_not_block_the_reexec`.
 - `local.reliable.every-rules-key-says-restart-or-per-tick` [GAP] (#6589; test review E2 and K3; two tests have opposite
   names for one function) — every table and key of the committed `harness.toml` is in one of two lists in the code: read
   again each tick, or restart the loop. A key in neither fails the test, and the manual's table of what a rules edit
@@ -7226,6 +7236,12 @@ one landing at a time: most of them edit the train or the check logic, so
 - Behaviours: `local.reliable.no-verdict-train-hands-on-its-greens`
 - Tests: fichero-builder/tests/test_train_queue.py
 - Depends on: 15.7, 15.20
+- Size: M
+
+#### Step 15.22 — a stuck or vanished Swift runner restarts the run at once (#7315)
+- Behaviours: `local.reliable.stuck-run-restarts-at-once`
+- Tests: fichero-builder/tests/test_stuck_runner.py
+- Depends on: 15.17
 - Size: M
 
 ### From `dev-workflows.md` — Build order (history; Step headings demoted so `builder steps` files only this spec's steps)

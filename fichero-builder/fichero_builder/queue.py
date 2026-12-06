@@ -4319,7 +4319,7 @@ def restart_due(mark: tuple, root, chains, builds=(), followed: bool = False) ->
     read the landed rules with older code (2026-11-25 21:2x-21:39, alerts 1938-1948: every check refused "unknown rules" while
     nine busy lanes kept the quiet tick from coming)."""
     chain_runs = not followed and any(not f.done() for k, f in (chains or {}).items() if k != "pool")
-    return code_mark(root) != mark and not chain_runs and not any(t.is_alive() for t in builds) and not train_running()
+    return code_mark(root) != mark and not chain_runs and not any(t.is_alive() for t in builds) and (not train_running() or check_tool.runner_waiting())
 
 
 def train_running() -> bool:
