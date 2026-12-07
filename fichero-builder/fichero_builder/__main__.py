@@ -374,7 +374,6 @@ def main(argv=None) -> int:
         for c, p in zip(planned["clusters"], written):
             print(f"Step {c['step']}: {', '.join('#%d' % i['number'] for i in c['issues'])} -> {p}")
         if a.enqueue:
-            journal.STATE = Path(a.state) if a.state else journal.STATE
             workroot = rules_doc.get("jail", {}).get("workroot", "")
             lane = queue.slug(a.name)
             for c, p in zip(planned["clusters"], written):
