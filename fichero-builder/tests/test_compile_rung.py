@@ -51,3 +51,11 @@ def test_a_compile_error_is_a_red_rung_with_the_error_lines(monkeypatch, tmp_pat
     _spy(monkeypatch, red)
     out = _in_train(lambda: check_tool.compile_rung(tmp_path, ["fichero/a.swift"], CFG))
     assert out["ok"] is False and "SnapshotsView.swift:77" in out["results"][0]["errors"]
+
+
+def test_the_compile_builds_in_the_runners_shared_derived_dir(tmp_path, monkeypatch):
+    from test_speed_tests import Fake
+    fake = Fake(monkeypatch, tmp_path)
+    cmd = check_tool._build_for_testing_cmd(CFG)
+    assert check_tool._remote_build(tmp_path, check_tool.Config(build_remote="m4:/g"), cmd, "compile", reuse=False)["ok"]
+    assert len(fake.runs) == 1 and "/g/derived" in fake.runs[0][1] and "derived-" not in fake.runs[0][1], "the train's build products, not a second folder"
