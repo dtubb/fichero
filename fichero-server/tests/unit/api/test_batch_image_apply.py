@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,13 @@ from PIL import Image
 from fichero_server.api.routes.workflow import batch as batch_routes
 from fichero_server.models import DocType, Document, FileType
 from fichero_server.execution.batch import BatchManager
+
+
+@pytest.fixture(autouse=True)
+def engine_temp_dir_is_this_tests_own(tmp_path_factory, monkeypatch):
+    """The editor writes under `tempfile.gettempdir()/fichero-image-edits`; with TMPDIR unset that is the shared /tmp,
+    where another user's copy of the folder makes the write a PermissionError (#7316)."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path_factory.mktemp("engine-tmp")))
 
 
 def _image(db, folder: Document, name: str) -> Document:

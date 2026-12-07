@@ -111,7 +111,10 @@ def test_a_turn_is_copied_as_degrees_and_a_square_needs_its_four_corners(db, tmp
 
 
 # --- POST /api/images/batch-apply takes every image operation (`prep.cleanup.*`, #6192) -----------------------------
-from tests.unit.api.test_batch_image_apply import batch_manager  # noqa: E402,F401  (the library's batch manager)
+from tests.unit.api.test_batch_image_apply import (  # noqa: E402,F401  (the library's batch manager; the engine's own temp dir)
+    batch_manager,
+    engine_temp_dir_is_this_tests_own,
+)
 
 
 def _apply(client, folder, operation, **extra):
