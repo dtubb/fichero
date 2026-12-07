@@ -522,12 +522,13 @@ class TestSplitEntityAction:
         assert len(undo_split_audits) == 1
         assert undo_split_audits[0].created_by == "mcp-agent"
 
-    def test_a_split_entity_survives_the_nlp_draft_purge(self, db):
+    def test_a_split_entity_survives_the_nlp_draft_purge(self, db, monkeypatch):
         """Closing the loop with entity.purge_nlp_draft, same shape as the
         entity.link_authority test (#4829)."""
         import fichero_server.api.routes.kg.nlp_draft_purge  # noqa: F401
         from fichero_server.actions.registry import ActionContext, registry
         from fichero_server.importers.nlp_draft import run_nlp_draft
+        from fichero_server.knowledge import spacy_ner
         from fichero_server.knowledge.spacy_ner import EntitySpan
         from fichero_server.knowledge.spacy_svo import ProposedTriple
         from fichero_server.models import Document, DocType, FileType, Status
@@ -544,6 +545,8 @@ class TestSplitEntityAction:
         def _stub_svo(text, language=None):
             return [ProposedTriple(subject="Alice", verb="firmó", object="la escritura", sentence=text, char_start=0, char_end=len(text))]
 
+        # The stubs stand in for spaCy; the draft must not depend on an installed model.
+        monkeypatch.setattr(spacy_ner, "is_pipeline_available", lambda _lang: True)
         run_nlp_draft(db, doc, ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
         entity = db.query(KnowledgeEntity, canonical_name="Alice")[0]
         other = _make_entity(db, "A. Perez")
@@ -603,7 +606,7 @@ class TestBatchCurationAction:
         assert result.ok is True
         assert db.get(KnowledgeEntity, entity.id).curation_state.value == "verified"
 
-    def test_a_curated_entity_survives_the_nlp_draft_purge(self, db):
+    def test_a_curated_entity_survives_the_nlp_draft_purge(self, db, monkeypatch):
         """Unlike `entity.split`/`entity.link_authority`, `entity.batch_
         curation` changes `curation_state` itself -- so a curated entity
         is excluded by `entity.purge_nlp_draft`'s BASE candidate rule
@@ -616,6 +619,7 @@ class TestBatchCurationAction:
         import fichero_server.api.routes.kg.nlp_draft_purge  # noqa: F401
         from fichero_server.actions.registry import ActionContext, registry
         from fichero_server.importers.nlp_draft import run_nlp_draft
+        from fichero_server.knowledge import spacy_ner
         from fichero_server.knowledge.spacy_ner import EntitySpan
         from fichero_server.knowledge.spacy_svo import ProposedTriple
         from fichero_server.models import Document, DocType, FileType, Status
@@ -632,6 +636,8 @@ class TestBatchCurationAction:
         def _stub_svo(text, language=None):
             return [ProposedTriple(subject="Alice", verb="firmó", object="la escritura", sentence=text, char_start=0, char_end=len(text))]
 
+        # The stubs stand in for spaCy; the draft must not depend on an installed model.
+        monkeypatch.setattr(spacy_ner, "is_pipeline_available", lambda _lang: True)
         run_nlp_draft(db, doc, ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
         entity = db.query(KnowledgeEntity, canonical_name="Alice")[0]
 
@@ -886,13 +892,14 @@ class TestLinkAuthorityAction:
         entry = registry._actions["entity.link_authority"]
         assert entry.undoable is False
 
-    def test_a_linked_entity_survives_the_nlp_draft_purge(self, db):
+    def test_a_linked_entity_survives_the_nlp_draft_purge(self, db, monkeypatch):
         """Closing the loop with #4823's purge: an entity linked through
         the ACTION now shows up via the ActionAudit protection check, not
         just the EntityMergeAudit/metadata fallbacks."""
         import fichero_server.api.routes.kg.nlp_draft_purge  # noqa: F401
         from fichero_server.actions.registry import ActionContext, registry
         from fichero_server.importers.nlp_draft import run_nlp_draft
+        from fichero_server.knowledge import spacy_ner
         from fichero_server.knowledge.spacy_ner import EntitySpan
         from fichero_server.knowledge.spacy_svo import ProposedTriple
         from fichero_server.models import Document, DocType, FileType, Status
@@ -909,6 +916,8 @@ class TestLinkAuthorityAction:
         def _stub_svo(text, language=None):
             return [ProposedTriple(subject="Alice", verb="firmó", object="la escritura", sentence=text, char_start=0, char_end=len(text))]
 
+        # The stubs stand in for spaCy; the draft must not depend on an installed model.
+        monkeypatch.setattr(spacy_ner, "is_pipeline_available", lambda _lang: True)
         run_nlp_draft(db, doc, ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
         entity = db.query(KnowledgeEntity, canonical_name="Alice")[0]
         _make_authority_snapshot(db)
