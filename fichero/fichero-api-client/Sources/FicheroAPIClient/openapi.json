@@ -111343,6 +111343,7 @@
         "additionalProperties": true,
         "type": "object",
         "required": [
+          "id",
           "name",
           "item_count",
           "from_folder_path",

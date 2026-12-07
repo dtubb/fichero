@@ -144,6 +144,13 @@ class TestTheListingIsTheFolderListingsShape:
         assert issubclass(route.response_model, DocumentListResponse)
 
 
+    def test_the_contract_requires_the_rows_id(self):
+        """The generated Swift client reads `id` as non-optional only while the schema requires it."""
+        from fichero_server.api.routes.document.trash import TrashItem
+
+        assert "id" in TrashItem.model_json_schema()["required"]
+
+
 class TestPutBack:
     def test_into_its_folder_when_the_folder_is_live(self, db):
         folder = _doc(db, "Letters", kind=DocType.folder)

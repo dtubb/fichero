@@ -44,6 +44,8 @@ class TrashItem(Document):
     """A Trash row: the document as the folder listing returns it (its `deleted_at` and `deleted_by` are the
     when and by whom), plus where it was from and why it is here."""
 
+    id: str  # required in the contract, as before TrashItem extended Document
+
     item_count: int = Field(description="How many things inside it were deleted with it")
     from_folder_path: str | None = Field(description="That folder's path, while the folder is live")
     from_folder_state: FromFolderState = Field(
@@ -274,17 +276,19 @@ def trash_listing(
             to, on = None, None
             why = "Deleted" + (f" by {doc.deleted_by}" if doc.deleted_by else "")
         items.append(
-            TrashItem(
-                **dict(doc),
-                item_count=count,
-                from_folder_path=path,
-                from_folder_state=state,
-                from_where=where,
-                reason="taken_back" if doc.id in taken else "moved" if moved else "deleted",
-                moved_to_project=to.project if to else None,
-                moved_on=on,
-                transfer_id=taken[doc.id][2] if doc.id in taken else to.transfer_id if to else None,
-                why=why,
+            TrashItem.model_validate(
+                {
+                    **doc.model_dump(),
+                    "item_count": count,
+                    "from_folder_path": path,
+                    "from_folder_state": state,
+                    "from_where": where,
+                    "reason": "taken_back" if doc.id in taken else "moved" if moved else "deleted",
+                    "moved_to_project": to.project if to else None,
+                    "moved_on": on,
+                    "transfer_id": taken[doc.id][2] if doc.id in taken else to.transfer_id if to else None,
+                    "why": why,
+                }
             )
         )
     return TrashListResponse(items=items, count=len(items), total=len(tops), withheld=withheld)
