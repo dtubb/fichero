@@ -31850,17 +31850,39 @@
           "migrations"
         ],
         "summary": "Run Migration",
-        "description": "Run a migration with optional dry-run mode.\n\nDry-run mode validates the migration and returns counts without\nmaking any changes to the database. The audit_id can be used\nto rollback the migration if needed.",
+        "description": "Run a migration with optional dry-run mode, as the `migration.run` action.\n\nDry-run mode validates the migration and returns counts without\nmaking any changes to the database. The run id (`audit_id`) can be\nused to rollback the migration if needed.",
         "operationId": "run_migration_api_migrations_run_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/MigrationRunRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -31980,17 +32002,39 @@
           "migrations"
         ],
         "summary": "Rollback Migration",
-        "description": "Rollback a migration using its audit ID.\n\nRestores all entities modified by the migration to their\npre-migration state. This is only possible if the mutation\nlogs are still present.",
+        "description": "Rollback a migration using its run id, as the `migration.rollback` action.\n\nRestores all rows modified by the migration to their pre-migration\nstate, from the `migration.run` audit row that holds them.",
         "operationId": "rollback_migration_api_migrations_rollback_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RollbackRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -42988,95 +43032,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/KGGraphListResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/kg/mutations": {
-      "get": {
-        "tags": [
-          "knowledge-graph"
-        ],
-        "summary": "List recent KG mutations (newest first)",
-        "description": "Recent entity/claim edits + deletes for undo. (#901)",
-        "operationId": "list_mutations_api_kg_mutations_get",
-        "parameters": [
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 500,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MutationListResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/kg/mutations/{mutation_id}/undo": {
-      "post": {
-        "tags": [
-          "knowledge-graph"
-        ],
-        "summary": "Reverse a previous KG mutation",
-        "description": "Restores the before-state of a previously-logged mutation. Writes a new ``restore``-type MutationLog row pointing back at the original via reversal_id, so the undo itself is auditable. (#901)",
-        "operationId": "undo_mutation_api_kg_mutations__mutation_id__undo_post",
-        "parameters": [
-          {
-            "name": "mutation_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Mutation Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UndoResponse"
                 }
               }
             }
@@ -111958,30 +111913,6 @@
         ],
         "title": "UndoRefusalResponse",
         "description": "Why a step was not taken back (`safety.undo.refusal-loses-nothing`)."
-      },
-      "UndoResponse": {
-        "properties": {
-          "mutation_id": {
-            "type": "string",
-            "title": "Mutation Id"
-          },
-          "reversal_mutation_id": {
-            "type": "string",
-            "title": "Reversal Mutation Id"
-          },
-          "restored_entity_id": {
-            "type": "string",
-            "nullable": true,
-            "title": "Restored Entity Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "mutation_id",
-          "reversal_mutation_id",
-          "restored_entity_id"
-        ],
-        "title": "UndoResponse"
       },
       "UndoSetRequest": {
         "properties": {

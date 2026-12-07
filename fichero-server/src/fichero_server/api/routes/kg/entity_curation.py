@@ -32,8 +32,6 @@ from fichero_server.models.knowledge import (
     LibrarySetting,
     KnowledgeEntity,
     KnowledgeClaim,
-    MutationLog,
-    MutationOperationType,
 )
 from fichero_server.models import EntityAuditListResponse, KGGraphListResponse
 from fichero_server.core.off_loop import off_loop
@@ -306,32 +304,6 @@ def _audit_response(audit: EntityMergeAudit) -> EntityAuditResponse:
     )
 
 
-def _log_entity_curation_mutation(
-    *,
-    db: Database,
-    entity: KnowledgeEntity,
-    before_state: dict[str, Any],
-    actor: str,
-) -> None:
-        # #4415: the actor is REQUIRED, never defaulted. `created_by`
-        # defaults to "human", so a site that omits it records a human
-        # edit whoever made it — and the incremental runner treats a
-        # mutation-log entry as "a person curated this, do not
-        # regenerate". A wrong actor there does not mislead a reader, it
-        # decides whether the user's work is overwritten.
-    db.save(
-        MutationLog(
-            entity_type="KnowledgeEntity",
-            entity_id=entity.id,
-            operation=MutationOperationType.update,
-            before_state=before_state,
-            after_state=entity.model_dump(mode="json"),
-            changed_fields=["curation_state"],
-            created_by=actor,
-        )
-    )
-
-
 def merge_entities_impl(
     db: Database, request: EntityMergeRequest, actor: str = "human"
 ) -> tuple[EntityMergeAudit, list[str], list[str]]:
@@ -468,8 +440,7 @@ def merge_entities_impl(
         # "human", which was a lie whenever a workflow tool drove the merge
         # (merge_dedup_only calls this path with actor="workflow"). Anything
         # asking "did a person curate this row?" — the incremental catalogue
-        # check, undo attribution — read that lie as a yes. e85d7b5bd fixed
-        # the same defect in MutationLog; the merge audits were missed.
+        # check, undo attribution — read that lie as a yes.
         operation_type=EntityMergeOperationType.merge,
         source_entity_ids=[e.id for e in absorbed],
         target_entity_id=absorber.id,
@@ -503,12 +474,11 @@ async def merge_entities(
 
 
 def batch_set_entity_curation_state_impl(
-    db: Database, request: "BatchEntityCurationRequest", actor: str
+    db: Database, request: "BatchEntityCurationRequest"
 ) -> BatchEntityCurationResponse:
     """Extracted verbatim from the former bare `PATCH /batch-curation`
     route (#4831) -- same 404-on-missing, same skip-if-unchanged, same
-    `MutationLog` per changed entity via `_log_entity_curation_mutation`
-    (which already requires a real `actor`, #4415). Mirrors the shape
+    one `ActionAudit` row from the `entity.batch_curation` action. Mirrors the shape
     `batch_set_claim_curation_state_impl` (claim.batch_curation) already
     has -- same naming, same `undoable=False` action below.
     """
@@ -526,13 +496,9 @@ def batch_set_entity_curation_state_impl(
     for entity in entities:
         if entity.curation_state == request.curation_state:
             continue
-        before_state = entity.model_dump(mode="json")
         entity.curation_state = request.curation_state
         entity.updated_at = now
         db.save(entity)
-        _log_entity_curation_mutation(
-            db=db, entity=entity, before_state=before_state, actor=actor
-        )
         updated_ids.append(entity.id)
 
     return BatchEntityCurationResponse(updated=len(updated_ids), entity_ids=updated_ids)
@@ -1750,11 +1716,7 @@ from fichero_server.actions.registry import action, ActionContext, ChangeSpec, r
     # one claim). Building that batch-delete/inverse pair is new capability,
     # not this route's minimal registry-wrapping -- so this stays
     # undoable=False, same honest gap `entity.batch_curation`/
-    # `claim.batch_curation` already have for the same reason. The
-    # already-existing `POST /api/kg/mutations/{id}/undo` per-claim path
-    # still restores nothing here either, correctly: `enrich_import_impl`
-    # writes NO MutationLog row at all (`create_claim_impl` doesn't), so
-    # there's nothing left over for that older route to even find.
+    # `claim.batch_curation` already have for the same reason.
     undoable=False,
 )
 def _action_enrich_import(
@@ -1941,7 +1903,7 @@ def _action_link_authority(
 def _action_batch_entity_curation(
     db: Database, params: "BatchEntityCurationRequest", ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
-    response = batch_set_entity_curation_state_impl(db, params, ctx.actor)
+    response = batch_set_entity_curation_state_impl(db, params)
     spec = ChangeSpec(
         domains=["entity"],
         target_ids=response.entity_ids,

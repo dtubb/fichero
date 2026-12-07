@@ -7277,34 +7277,6 @@
       },
       {
         "method": "GET",
-        "path": "/kg/mutations",
-        "operation_id": "list_mutations_api_kg_mutations_get",
-        "summary": "List recent KG mutations (newest first)",
-        "path_params": [],
-        "query_params": [
-          {
-            "name": "limit",
-            "required": false,
-            "type": "integer"
-          }
-        ],
-        "request_model": null,
-        "response_model": "MutationListResponse"
-      },
-      {
-        "method": "POST",
-        "path": "/kg/mutations/{mutation_id}/undo",
-        "operation_id": "undo_mutation_api_kg_mutations__mutation_id__undo_post",
-        "summary": "Reverse a previous KG mutation",
-        "path_params": [
-          "mutation_id"
-        ],
-        "query_params": [],
-        "request_model": null,
-        "response_model": "UndoResponse"
-      },
-      {
-        "method": "GET",
         "path": "/kg/predictions",
         "operation_id": "list_prediction_runs_api_kg_predictions_get",
         "summary": "List Prediction Runs",

@@ -4997,22 +4997,6 @@ def fichero_knowledge_graph_upsert_inclusion(
     return _rt.call("POST", "/api/kg/inclusion", json=_rt.body({"included": included, "reason": reason, "scope_type": scope_type, "target_id": target_id, "updated_by": updated_by}))
 
 
-def fichero_knowledge_graph_list_mutations(
-    *,
-    limit: Annotated[Optional[int], Field(description='Limit')] = None,
-) -> Any:
-    'List recent KG mutations (newest first)\n\nRecent entity/claim edits + deletes for undo. (#901)\n\nRoute: GET /api/kg/mutations (toolset `knowledge-graph`; reads).'
-    return _rt.call("GET", "/api/kg/mutations", params={"limit": limit})
-
-
-def fichero_knowledge_graph_undo_mutation(
-    *,
-    mutation_id: Annotated[str, Field(description='Mutation Id')],
-) -> Any:
-    'Reverse a previous KG mutation\n\nRestores the before-state of a previously-logged mutation. Writes a new ``restore``-type MutationLog row pointing back at the original via reversal_id, so the undo itself is auditable. (#901)\n\nRoute: POST /api/kg/mutations/{mutation_id}/undo (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/kg/mutations/{mutation_id}/undo")
-
-
 def fichero_knowledge_graph_list_prediction_runs(
     *,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
@@ -5782,7 +5766,7 @@ def fichero_migrations_rollback(
     *,
     run_id: Annotated[str, Field(description='Migration run ID to rollback.')],
 ) -> Any:
-    'Rollback Migration\n\nRollback a migration using its audit ID.\n\nRestores all entities modified by the migration to their\npre-migration state. This is only possible if the mutation\nlogs are still present.\n\nRoute: POST /api/migrations/rollback (toolset `migrations`; changes data, as the agent account when one exists).'
+    'Rollback Migration\n\nRollback a migration using its run id, as the `migration.rollback` action.\n\nRestores all rows modified by the migration to their pre-migration\nstate, from the `migration.run` audit row that holds them.\n\nRoute: POST /api/migrations/rollback (toolset `migrations`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/migrations/rollback", json=_rt.body({"run_id": run_id}))
 
 
@@ -5793,7 +5777,7 @@ def fichero_migrations_run(
     dry_run: Annotated[Optional[bool], Field(description='Validate without making changes. Default: false.')] = None,
     limit: Annotated[Optional[int], Field(description='Maximum items to process.')] = None,
 ) -> Any:
-    'Run Migration\n\nRun a migration with optional dry-run mode.\n\nDry-run mode validates the migration and returns counts without\nmaking any changes to the database. The audit_id can be used\nto rollback the migration if needed.\n\nRoute: POST /api/migrations/run (toolset `migrations`; changes data, as the agent account when one exists).'
+    'Run Migration\n\nRun a migration with optional dry-run mode, as the `migration.run` action.\n\nDry-run mode validates the migration and returns counts without\nmaking any changes to the database. The run id (`audit_id`) can be\nused to rollback the migration if needed.\n\nRoute: POST /api/migrations/run (toolset `migrations`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/migrations/run", json=_rt.body({"batch_size": batch_size, "command": command, "dry_run": dry_run, "limit": limit}))
 
 
@@ -10458,8 +10442,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_knowledge_graph_triangles", "knowledge-graph", "GET", "/api/kg/graph/triangles/{entity_id}", fichero_knowledge_graph_triangles),
     GeneratedTool("fichero_knowledge_graph_list_inclusion", "knowledge-graph", "GET", "/api/kg/inclusion", fichero_knowledge_graph_list_inclusion),
     GeneratedTool("fichero_knowledge_graph_upsert_inclusion", "knowledge-graph", "POST", "/api/kg/inclusion", fichero_knowledge_graph_upsert_inclusion),
-    GeneratedTool("fichero_knowledge_graph_list_mutations", "knowledge-graph", "GET", "/api/kg/mutations", fichero_knowledge_graph_list_mutations),
-    GeneratedTool("fichero_knowledge_graph_undo_mutation", "knowledge-graph", "POST", "/api/kg/mutations/{mutation_id}/undo", fichero_knowledge_graph_undo_mutation),
     GeneratedTool("fichero_knowledge_graph_list_prediction_runs", "knowledge-graph", "GET", "/api/kg/predictions", fichero_knowledge_graph_list_prediction_runs),
     GeneratedTool("fichero_knowledge_graph_generate_heuristic_predictions", "knowledge-graph", "POST", "/api/kg/predictions/heuristic", fichero_knowledge_graph_generate_heuristic_predictions),
     GeneratedTool("fichero_knowledge_graph_apply_prediction_run", "knowledge-graph", "POST", "/api/kg/predictions/{run_id}/apply", fichero_knowledge_graph_apply_prediction_run),

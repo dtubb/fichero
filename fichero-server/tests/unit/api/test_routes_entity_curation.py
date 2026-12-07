@@ -302,14 +302,14 @@ class TestBatchEntityCuration:
         assert db.get(KnowledgeEntity, left.id).curation_state.value == "verified"
         assert db.get(KnowledgeEntity, right.id).curation_state.value == "verified"
 
-        logs = [m for m in db.all(MutationLog) if m.entity_type == "KnowledgeEntity"]
-        assert len(logs) == 2
-        assert {m.entity_id for m in logs} == {left.id, right.id}
-        for log in logs:
-            assert log.operation.value == "update"
-            assert log.changed_fields == ["curation_state"]
-            assert log.before_state["curation_state"] == "unreviewed"
-            assert log.after_state["curation_state"] == "verified"
+        # One audit row, no MutationLog row (#7228).
+        [audit] = db.query(ActionAudit, action_name="entity.batch_curation")
+        assert audit.after == {"curation_state": "verified", "updated_ids": [left.id, right.id]}
+        assert audit.actor, "the audit row records no actor"
+        assert audit.target_ids == [left.id, right.id]
+        assert audit.after["updated_ids"] == [left.id, right.id]
+        assert len(db.query(ActionAudit, action_name="entity.batch_curation")) == 1
+        assert db.all(MutationLog) == []
 
     def test_batch_skips_unchanged_entities(self, client, db):
         entity = _make_entity(db, "Alice")
@@ -524,7 +524,7 @@ class TestSplitEntityAction:
         assert len(undo_split_audits) == 1
         assert undo_split_audits[0].created_by == "mcp-agent"
 
-    def test_a_split_entity_survives_the_nlp_draft_purge(self, db):
+    def test_a_split_entity_survives_the_nlp_draft_purge(self, db, monkeypatch):
         """Closing the loop with entity.purge_nlp_draft, same shape as the
         entity.link_authority test (#4829)."""
         import fichero_server.api.routes.kg.nlp_draft_purge  # noqa: F401
@@ -546,7 +546,9 @@ class TestSplitEntityAction:
         def _stub_svo(text, language=None):
             return [ProposedTriple(subject="Alice", verb="firmó", object="la escritura", sentence=text, char_start=0, char_end=len(text))]
 
-        run_nlp_draft(db, doc, ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
+        # The stubs stand in for spaCy; the model gate and the language guess do not depend on this machine.
+        monkeypatch.setattr("fichero_server.knowledge.spacy_ner.is_pipeline_available", lambda lang: True)
+        run_nlp_draft(db, doc, language="es", ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
         entity = db.query(KnowledgeEntity, canonical_name="Alice")[0]
         other = _make_entity(db, "A. Perez")
 
@@ -605,7 +607,7 @@ class TestBatchCurationAction:
         assert result.ok is True
         assert db.get(KnowledgeEntity, entity.id).curation_state.value == "verified"
 
-    def test_a_curated_entity_survives_the_nlp_draft_purge(self, db):
+    def test_a_curated_entity_survives_the_nlp_draft_purge(self, db, monkeypatch):
         """Unlike `entity.split`/`entity.link_authority`, `entity.batch_
         curation` changes `curation_state` itself -- so a curated entity
         is excluded by `entity.purge_nlp_draft`'s BASE candidate rule
@@ -634,7 +636,9 @@ class TestBatchCurationAction:
         def _stub_svo(text, language=None):
             return [ProposedTriple(subject="Alice", verb="firmó", object="la escritura", sentence=text, char_start=0, char_end=len(text))]
 
-        run_nlp_draft(db, doc, ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
+        # The stubs stand in for spaCy; the model gate and the language guess do not depend on this machine.
+        monkeypatch.setattr("fichero_server.knowledge.spacy_ner.is_pipeline_available", lambda lang: True)
+        run_nlp_draft(db, doc, language="es", ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
         entity = db.query(KnowledgeEntity, canonical_name="Alice")[0]
 
         ctx = ActionContext(actor="human", library_path="/lib/test.fichero")
@@ -888,7 +892,7 @@ class TestLinkAuthorityAction:
         entry = registry._actions["entity.link_authority"]
         assert entry.undoable is False
 
-    def test_a_linked_entity_survives_the_nlp_draft_purge(self, db):
+    def test_a_linked_entity_survives_the_nlp_draft_purge(self, db, monkeypatch):
         """Closing the loop with #4823's purge: an entity linked through
         the ACTION now shows up via the ActionAudit protection check, not
         just the EntityMergeAudit/metadata fallbacks."""
@@ -911,7 +915,9 @@ class TestLinkAuthorityAction:
         def _stub_svo(text, language=None):
             return [ProposedTriple(subject="Alice", verb="firmó", object="la escritura", sentence=text, char_start=0, char_end=len(text))]
 
-        run_nlp_draft(db, doc, ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
+        # The stubs stand in for spaCy; the model gate and the language guess do not depend on this machine.
+        monkeypatch.setattr("fichero_server.knowledge.spacy_ner.is_pipeline_available", lambda lang: True)
+        run_nlp_draft(db, doc, language="es", ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
         entity = db.query(KnowledgeEntity, canonical_name="Alice")[0]
         _make_authority_snapshot(db)
 

@@ -1470,9 +1470,10 @@ class TestRestoreAndPurgeDocument:
         assert db.get(Document, doc.id) is None
         assert db.get(KnowledgeClaim, claim.id) is None
         assert db.get(KnowledgeEntity, entity.id) is None
-        logs = {(m.entity_type, m.entity_id): m for m in db.query(MutationLog)}
-        assert logs[("KnowledgeClaim", claim.id)].operation.value == "delete"
-        assert logs[("KnowledgeEntity", entity.id)].operation.value == "delete"
+        assert db.query(MutationLog) == [], "#7228: the purge's one trail is its ActionAudit"
+        from fichero_server.models import ActionAudit
+
+        assert len(db.query(ActionAudit, action_name="document.purge")) == 1
 
     def test_purge_writes_an_audit_row_naming_the_actor(self, client, db):
         """Purge is the one IRREVERSIBLE write, and it was the one with no

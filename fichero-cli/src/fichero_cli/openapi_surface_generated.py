@@ -10531,34 +10531,6 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
-    @target_app.command("list-recent-mutations-newest-first", hidden=True)
-    @target_app.command("list-mutations")
-    def kg_list_mutations_get(
-        ctx: typer.Context,
-        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
-    ) -> None:
-        """List recent KG mutations (newest first) (GET /api/kg/mutations)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = "/api/kg/mutations"
-            params = {
-                "limit": limit,
-            }
-            return client.request("GET", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
-    @target_app.command("reverse-a-previous-mutation", hidden=True)
-    @target_app.command("undo-mutation")
-    def kg_undo_mutation_post(
-        ctx: typer.Context,
-        mutation_id: str = typer.Argument(..., help='Mutation Id'),
-    ) -> None:
-        """Reverse a previous KG mutation (POST /api/kg/mutations/{mutation_id}/undo)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = f"/api/kg/mutations/{mutation_id}/undo"
-            params = None
-            return client.request("POST", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
     @target_app.command("list-prediction-runs")
     def kg_list_prediction_runs_get(
         ctx: typer.Context,

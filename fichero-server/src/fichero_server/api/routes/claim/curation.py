@@ -31,8 +31,6 @@ from fichero_server.models.knowledge import (
     KnowledgeClaim,
     KnowledgeClaimLink,
     KnowledgeEntity,
-    MutationLog,
-    MutationOperationType,
 )
 from fichero_server.models import DocType, Document
 
@@ -252,32 +250,6 @@ def _build_queue_item(claim: KnowledgeClaim, db: Database) -> QueueClaimItem:
         if isinstance(claim.created_at, datetime)
         else str(claim.created_at),
         review_history=review_history,
-    )
-
-
-def _log_claim_curation_mutation(
-    *,
-    db: Database,
-    claim: KnowledgeClaim,
-    before_state: dict[str, Any],
-    actor: str,
-) -> None:
-        # #4415: the actor is REQUIRED, never defaulted. `created_by`
-        # defaults to "human", so a site that omits it records a human
-        # edit whoever made it — and the incremental runner treats a
-        # mutation-log entry as "a person curated this, do not
-        # regenerate". A wrong actor there does not mislead a reader, it
-        # decides whether the user's work is overwritten.
-    db.save(
-        MutationLog(
-            entity_type="KnowledgeClaim",
-            entity_id=claim.id,
-            operation=MutationOperationType.update,
-            before_state=before_state,
-            after_state=claim.model_dump(mode="json"),
-            changed_fields=["curation_state"],
-            created_by=actor,
-        )
     )
 
 
@@ -691,7 +663,7 @@ def batch_transition_claims_impl(
 
 
 def batch_set_claim_curation_state_impl(
-    db: Database, request: "BatchClaimCurationRequest", actor: str
+    db: Database, request: "BatchClaimCurationRequest"
 ) -> tuple[BatchClaimCurationResponse, list[str]]:
     """Batch-set claim curation_state (404 if any id is unknown).
 
@@ -710,13 +682,9 @@ def batch_set_claim_curation_state_impl(
     for claim in claims:
         if claim.curation_state == request.curation_state:
             continue
-        before_state = claim.model_dump(mode="json")
         claim.curation_state = request.curation_state
         claim.updated_at = now
         db.save(claim)
-        _log_claim_curation_mutation(
-            db=db, claim=claim, before_state=before_state, actor=actor
-        )
         updated_ids.append(claim.id)
 
     logger.info(
@@ -867,7 +835,7 @@ def unmerge_claims_impl(
 
 
 def prune_trivial_claims_impl(
-    db: Database, request: "PruneTrivialClaimsRequest", actor: str
+    db: Database, request: "PruneTrivialClaimsRequest"
 ) -> PruneTrivialClaimsResponse:
     """Suppress trivially-true (is-a copula) claims in scope. Returns the report."""
     scope_type, scoped_doc_ids = _scope_doc_ids(db, request)
@@ -884,13 +852,9 @@ def prune_trivial_claims_impl(
     for claim in identified:
         if claim.curation_state == ClaimCurationState.rejected:
             continue
-        before_state = claim.model_dump(mode="json")
         claim.curation_state = ClaimCurationState.rejected
         claim.updated_at = now
         db.save(claim)
-        _log_claim_curation_mutation(
-            db=db, claim=claim, before_state=before_state, actor=actor
-        )
         suppressed_ids.append(claim.id)
 
     rules_written = 0
@@ -1507,7 +1471,7 @@ def _action_batch_transition(
 def _action_batch_curation(
     db: Database, params: BatchClaimCurationRequest, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
-    response, updated_ids = batch_set_claim_curation_state_impl(db, params, ctx.actor)
+    response, updated_ids = batch_set_claim_curation_state_impl(db, params)
     spec = ChangeSpec(
         domains=["claim"],
         target_ids=updated_ids,
@@ -1582,7 +1546,7 @@ def _action_unmerge_claims(
 def _action_prune_trivial(
     db: Database, params: PruneTrivialClaimsRequest, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
-    response = prune_trivial_claims_impl(db, params, ctx.actor)
+    response = prune_trivial_claims_impl(db, params)
     spec = ChangeSpec(
         domains=["claim"],
         target_ids=response.suppressed_claim_ids,
