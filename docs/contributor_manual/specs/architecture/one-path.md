@@ -430,7 +430,7 @@ reset a test calls) stays with a one-line waiver; everything else goes with the 
 - `one-path.engine.one-undo-log` [GAP] (#7174) — Question 9. Undo is the action registry's
   (`POST /api/actions/audit/{id}/undo`). Goes by an existing ruling (`harness/audited-action-layer.md`:
   "`mutations.py::undo_mutation` is ruled to retire (2026-10-04)"): `MutationLog` (`models/knowledge.py:1721`) with
-  its undo route (`api/routes/kg/mutations.py:139`) and its 7 write sites. Waits for the answer: the entity-curation
+  its undo route (`POST /api/kg/mutations/{id}/undo`) and its 7 write sites. Waits for the answer: the entity-curation
   audit undo (`api/routes/kg/entity_curation.py:669`, `:812`). About 400 lines.
   Test: gone; unchanged: `tests/unit/api/test_action_undo.py`.
 - `one-path.engine.one-url-guard` [GAP] (#7174) — Question 13. A URL the engine fetches is judged by
