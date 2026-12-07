@@ -14,7 +14,11 @@ HEALTH_PATH="/api/health"
 PROBE_LAN=false
 # Only the dev engine on the app's container socket: other lanes' source engines on their own sockets stay up.
 DEV_ENGINE_PIDFILE="$HOME/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock.pid"  # written by start_dev_local_engine.sh
-dev_engine_pids() { local p; p=$(cat "$DEV_ENGINE_PIDFILE" 2>/dev/null); [ -n "$p" ] && kill -0 "$p" 2>/dev/null && echo "$p"; return 0; }
+dev_engine_pids() {  # the pid file's number counts only while that process is a fichero_server engine
+  local p; p=$(cat "$DEV_ENGINE_PIDFILE" 2>/dev/null)
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null && ps -o command= -p "$p" | grep -qF -- "-m fichero_server" && echo "$p"
+  return 0
+}
 
 usage() {
   cat <<'EOF'
@@ -60,6 +64,7 @@ kill_fichero() {
     for _ in {1..15}; do [ -n "$(dev_engine_pids)" ] || break; sleep 1; done
     pids="$(dev_engine_pids)"
     if [ -n "$pids" ]; then kill -9 $pids 2>/dev/null || true; fi
+    rm -f "$DEV_ENGINE_PIDFILE"
   fi
 }
 

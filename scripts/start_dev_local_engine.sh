@@ -6,6 +6,7 @@
 #
 #   scripts/start_dev_local_engine.sh                 # restart on the current checkout's code
 #   scripts/start_dev_local_engine.sh --print-python  # print the Python it would use, start nothing
+#   scripts/start_dev_local_engine.sh --stop          # stop the engine this script started, start nothing
 #   scripts/start_dev_local_engine.sh --print-roots   # print the library roots it would allow, start nothing
 #   curl -s --unix-socket "$SOCK" http://localhost/api/health
 #
@@ -43,10 +44,13 @@ ROOTS_FILE="$HOME/Fichero Dev Test/allowed_library_roots"
 [ "${1:-}" = "--print-roots" ] && { print -r -- "$ROOTS"; exit 0; }
 PIDFILE="$SOCK.pid"  # the engine this script started on this socket, not other lanes' engines
 old=$(cat "$PIDFILE" 2>/dev/null)
-if [ -n "$old" ] && kill -0 "$old" 2>/dev/null; then
+# Only a process whose command line is a fichero_server engine is signalled: a stale pid file's number may belong to anything.
+if [ -n "$old" ] && kill -0 "$old" 2>/dev/null && ps -o command= -p "$old" | grep -qF -- "-m fichero_server"; then
   kill "$old"; for i in {1..15}; do kill -0 "$old" 2>/dev/null || break; sleep 1; done
   kill -0 "$old" 2>/dev/null && { kill -9 "$old"; sleep 2; }   # SIGTERM can be ignored while it drains
 fi
+rm -f "$PIDFILE"
+[ "${1:-}" = "--stop" ] && exit 0
 rm -f "$SOCK"; mkdir -p "${SOCK:h}"  # the container tmp exists only once a sandboxed build has run on this Mac
 PYTHONPATH="$ROOT/fichero-server/src" "$PY" -m fichero_server.security.real_data_guard "$BASE" || exit 1  # never real data
 cd "$ROOT" && env OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES FICHERO_APP_BUNDLE_ID=app.fichero.fichero FICHERO_DEBUG_APP_BUNDLE_ID=app.fichero.fichero \

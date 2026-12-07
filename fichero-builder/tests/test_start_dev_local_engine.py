@@ -58,6 +58,37 @@ def test_no_script_starts_the_engine_through_uvicorn():
     assert not offenders, offenders
 
 
+def _stop(tmp_path, process_args):
+    """Run `--stop` with a pid file naming a live process started with `process_args`; return (process, pid file)."""
+    py = tmp_path / "python"
+    py.write_text("#!/bin/sh\nexit 0\n")
+    py.chmod(0o755)
+    run_dir = tmp_path / "Library/Containers/app.fichero.fichero/Data/tmp"
+    run_dir.mkdir(parents=True)
+    pidfile = run_dir / "fichero.sock.pid"
+    process = subprocess.Popen(process_args)
+    pidfile.write_text(str(process.pid))
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "FICHERO_PYTHON_BIN": str(py)}
+    subprocess.run(["/bin/zsh", str(SCRIPT), "--stop"], capture_output=True, text=True, env=env, timeout=60)
+    return process, pidfile
+
+
+def test_stop_ends_a_fichero_server_engine_and_removes_the_pid_file(tmp_path):
+    process, pidfile = _stop(tmp_path, ["/bin/sh", "-c", "sleep 60; true", "x", "-m", "fichero_server"])
+    try:
+        assert process.wait(timeout=20) != 0 and not pidfile.exists()
+    finally:
+        process.kill()
+
+
+def test_stop_leaves_an_unrelated_process_that_holds_a_stale_pid(tmp_path):
+    process, pidfile = _stop(tmp_path, ["/bin/sleep", "60"])
+    try:
+        assert process.poll() is None and not pidfile.exists()
+    finally:
+        process.kill()
+
+
 def test_the_launcher_starts_main_and_appends_to_its_log():
     text = SCRIPT.read_text()
     assert '"$PY" -m fichero_server' in text
