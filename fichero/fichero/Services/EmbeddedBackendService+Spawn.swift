@@ -184,6 +184,7 @@ extension EmbeddedBackendService {
         let launchNonce = Self.generateSecret()
         expectedLaunchNonce = launchNonce
 
+        try EngineConfig.prepareUDSDirectory()
         process.environment = buildChildEnvironment(
             bootstrapToken: bootstrapToken,
             launchNonce: launchNonce,

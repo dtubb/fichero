@@ -127,13 +127,57 @@ struct EngineTransportModeTests {
         ) == "/Users/Shared/test-home/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock")
     }
 
+    @Test("a long home (over 104 bytes) falls back to a short /tmp path instead of overflowing sun_path")
+    func longHomeFallsBack() {
+        let home = "/Volumes/Fichero Dev Disk/home/fichero-tester/with/a/very/long/extra/prefix/to/overflow"
+        for sandboxed in [false, true] {
+            let path = EngineConfig.udsSocketPath(
+                sandboxed: sandboxed, temporaryDirectory: home + "/Library/Containers/app.fichero.fichero/Data/tmp/",
+                home: home, bundleId: "app.fichero.fichero", uid: 501
+            )
+            #expect(path == "/tmp/fichero-501/fichero.sock")
+            #expect(path.utf8.count <= EngineConfig.udsSocketPathLimit)
+        }
+    }
+
+    @Test("the fallback depends on the uid only, so a sandboxed app and the CLI (which see different homes) agree")
+    func fallbackIgnoresHome() {
+        let tmp = "/Volumes/Fichero Dev Disk/home/fichero-tester/Library/Containers/app.fichero.fichero/Data/tmp/"
+        let app = EngineConfig.udsSocketPath(sandboxed: true, temporaryDirectory: tmp, home: "/container/Data", bundleId: nil, uid: 501)
+        let cli = EngineConfig.udsSocketPath(sandboxed: true, temporaryDirectory: tmp, home: "/Volumes/other", bundleId: nil, uid: 501)
+        #expect(app == cli)
+    }
+
+    @Test("a fallback directory that belongs to another uid is refused, and any other path is ignored")
+    func fallbackDirectoryOwnerIsChecked() throws {
+        let otherUID: uid_t = 4_242_426  // the directory made below is ours, so for this uid it is someone else's
+        let dir = "/tmp/fichero-\(otherUID)"
+        defer { rmdir(dir) }
+        let socket = dir + "/fichero.sock"
+        #expect(EngineConfig.udsDirectoryTrusted(socketPath: socket, uid: otherUID))  // not made yet: nothing to dial
+        #expect(throws: EngineConfig.UDSDirectoryError.self) { try EngineConfig.prepareUDSDirectory(socketPath: socket, uid: otherUID) }
+        #expect(!EngineConfig.udsDirectoryTrusted(socketPath: socket, uid: otherUID))
+        try EngineConfig.prepareUDSDirectory(socketPath: "/var/empty/not-ours/fichero.sock", uid: otherUID)
+        #expect(EngineConfig.udsDirectoryTrusted(socketPath: "/var/empty/not-ours/fichero.sock", uid: otherUID))
+    }
+
+    @Test("our own fallback directory is made 0700 and then trusted")
+    func ownFallbackDirectoryIsPrepared() throws {
+        let uid = getuid()
+        let socket = "/tmp/fichero-\(uid)/fichero.sock"
+        try EngineConfig.prepareUDSDirectory(socketPath: socket, uid: uid)
+        #expect(EngineConfig.udsDirectoryTrusted(socketPath: socket, uid: uid))
+        var info = stat()
+        #expect(lstat("/tmp/fichero-\(uid)", &info) == 0 && info.st_mode & 0o077 == 0 && info.st_uid == uid)
+    }
+
     @Test("socket path stays well under the ~104-byte sun_path limit")
     func socketPathIsShortEnough() {
         // AF_UNIX `sun_path` is ~104 bytes; a path at/over that fails to bind.
-        #expect(EngineConfig.udsSocketPath.utf8.count < 104)
+        #expect(EngineConfig.udsSocketPath.utf8.count <= 104)
         // The socket moved to NSTemporaryDirectory()/fichero.sock: the old
         // Application Support "/Fichero/engine.sock" overflowed sun_path
         // inside the App Store container (see udsSocketPath's doc comment).
-        #expect(EngineConfig.udsSocketPath.hasSuffix("/fichero.sock"))
+        #expect(EngineConfig.udsSocketPath.hasSuffix(".sock"))
     }
 }

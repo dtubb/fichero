@@ -27,6 +27,7 @@ import ipaddress
 import os
 import secrets
 import socket
+import stat
 import re
 import ssl
 from pathlib import Path
@@ -488,15 +489,16 @@ def _app_socket_to_dial(base_url: str, *, base_url_was_explicit: bool) -> str | 
         return forced
     if base_url_was_explicit or os.environ.get("FICHERO_API_URL"):
         return None
-    candidate = (
-        Path.home()
-        / "Library"
-        / "Containers"
-        / "app.fichero.fichero"
-        / "Data"
-        / "tmp"
-        / "fichero.sock"
-    )
+    candidate = Path.home() / "Library" / "Containers" / "app.fichero.fichero" / "Data" / "tmp" / "fichero.sock"
+    if len(str(candidate).encode()) > 104:  # same rule as EngineConfig.udsSocketPath
+        fallback_dir = Path(f"/tmp/fichero-{os.getuid()}")
+        try:
+            info = fallback_dir.lstat()
+        except OSError:
+            return None
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            return None  # not our private 0700 directory: never dial a socket another user could have made
+        candidate = fallback_dir / "fichero.sock"
     if not candidate.is_socket():
         return None
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
