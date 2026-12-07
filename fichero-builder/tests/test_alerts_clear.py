@@ -123,8 +123,9 @@ def test_ask_owner_on_an_alert_with_issues_and_no_queue_step_comments_on_those_i
     assert queue.answer(bare, "ask-owner", gh=str(gh))[0] == 1, "no issues and no step: still refused"
 
 
-def test_dismissing_an_alert_leaves_its_blocked_step_where_it_is(state):
-    """2026-12-07 (run.loop-dismiss-parks): Dismiss on a WAITING alert parked the step and moved it to the end. Only park parks."""
+def test_dismissing_a_blocked_steps_alert_parks_the_step_and_the_lane_goes_on(state):
+    """2026-12-07 (run.loop-dismiss-parks), reverses #6466: Dismiss on a WAITING alert parked the step and moved it to the end.
+    A dismissed alert closes the alert and leaves its BLOCKED step where it is; only a park parks."""
     queue.add("ext", "/w/ext", "batch-1", str(state / "b"), [7], kind="external")
     queue.add("ext", "/w/ext", "batch-2", str(state / "b"), [8])
     lanes = queue.load()
@@ -133,11 +134,20 @@ def test_dismissing_an_alert_leaves_its_blocked_step_where_it_is(state):
     aid = queue.alert("ext", "batch-1", "asked", "/e", ["retry", "park"])
     assert cli.main(["alert", aid, "dismiss", "--state", str(journal.STATE)]) == 0
     assert [(s["step"], s["state"]) for s in queue.load()[0]["steps"]] == [("batch-1", "blocked"), ("batch-2", "queued")]
-    queue.alert("ext", "batch-1", "again", "/e", ["retry", "park"])
-    assert cli.main(["alert", "all", "dismiss", "--state", str(journal.STATE)]) == 0
-    assert [s["state"] for s in queue.load()[0]["steps"]] == ["blocked", "queued"]
     assert queue.reorder("ext", "batch-1", "park") == ""  # only a park parks
     assert [(s["step"], s["state"]) for s in queue.load()[0]["steps"]] == [("batch-2", "queued"), ("batch-1", "parked")]
+
+
+def test_dismiss_all_parks_every_blocked_step_behind_its_alerts(state):
+    """Reverses the old rule: dismiss-all closes every alert and parks none."""
+    queue.add("a", "/w/a", "s1", str(state / "b"), [7], kind="external")
+    queue.add("b", "/w/b", "s1", str(state / "b"), [8], kind="external")
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="blocked")
+    queue.save(lanes)
+    queue.alert("a", "s1", "red", "/e", ["retry"]), queue.alert("b", "s1", "a note", "/e", [])
+    assert cli.main(["alert", "all", "dismiss", "--state", str(journal.STATE)]) == 0
+    assert [x["steps"][0]["state"] for x in queue.load()] == ["blocked", "queued"]
 
 
 def test_a_parked_step_keeps_its_place_ahead_of_the_steps_that_wait_for_it(state):
