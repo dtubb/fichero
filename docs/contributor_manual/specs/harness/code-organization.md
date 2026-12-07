@@ -636,13 +636,13 @@ one step at a time, and no step of it may hold a feature lane up:
 
 ### Stage 0 — the Swift core module: the ground (first; owner 2026-12-06)
 
-#### Step 0.1 — the host-less rung, on the package that exists
+#### Step 0.1 — the host-less rung, on the package that exists (#7318)
 - Behaviours: `code-org.core.rung`
 - Tests: the Builder pytest `test_swift_core_rung`; the 132 tests of fichero/fichero-api-client/Tests run by the rung on a runner with no screen session
 - Size: M
 Tests: <fichero-builder/tests/test_swift_core_rung.py>
 
-#### Step 0.2 — the package, the move tool and the first cluster
+#### Step 0.2 — the package, the move tool and the first cluster (#7319)
 - Behaviours: `code-org.core.package`, `code-org.core.settings-match-the-target`, `code-org.core.one-import-line`, `code-org.core.tests-run-hostless`, `code-org.core.cluster-first-leaves`
 - Tests: the suite `PackageShapeTests` in the package's test target; the pytest `test_move_to_core` (the engine's `tests/unit/scripts/`); the thirteen moved test files, green under `swift test` in the rung of 0.1; the app build and the hosted tests green without them
 - Two batches: the empty package wired into the project, then the thirteen moves.
@@ -650,14 +650,14 @@ Tests: <fichero-builder/tests/test_swift_core_rung.py>
 - Size: M
 Tests: <fichero/fichero-core/Tests/FicheroCoreTests/PackageShapeTests.swift>, <fichero-server/tests/unit/scripts/test_move_to_core.py>
 
-#### Step 0.3 — the boundary guard
+#### Step 0.3 — the boundary guard (#7320)
 - Behaviours: `code-org.core.no-ui-imports`, `code-org.core.move-is-only-a-move`, `code-org.core.closed-once-moved`, `code-org.core.guards-scan-the-package`
 - Tests: (to write) `check_swift_core_boundary --self-test`; the placement guard's own pytest; the pytest `test_swift_guards_scan_the_core_package` (the engine's `tests/unit/scripts/`)
 - Depends on: 0.2
 - Size: M
 Tests: <fichero-server/tests/unit/scripts/test_check_swift_core_boundary.py>, <fichero-server/tests/unit/scripts/test_swift_guards_scan_the_core_package.py>
 
-#### Step 0.4 — the measure and the two direction ratchets
+#### Step 0.4 — the measure and the two direction ratchets (#7321)
 - Behaviours: `code-org.core.hostless-share`, `code-org.core.no-upward-names`, `code-org.core.models-services-import-no-ui`
 - Tests: (to write) `check_swift_hostless_share --self-test`, `check_swift_layer_direction --self-test`; both baselined on the day's tree
 - Depends on: 0.2
