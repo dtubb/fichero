@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Observer-pattern guardrail for SwiftUI Views.
 
-Rule (see docs/contributor_manual/architecture/fichero/observable_data_layer.md §1):
+Rule (see docs/contributor_manual/specs/harness/observable-data-layer.md):
 
     A view observes an @Observable store via @Environment(Type.self).
     It does not use legacy @EnvironmentObject / @StateObject service wiring,
@@ -33,7 +33,7 @@ from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
 VIEWS_DIR = ROOT / "fichero" / "fichero" / "Views"
-RULE_DOC = "docs/contributor_manual/architecture/fichero/observable_data_layer.md"
+RULE_DOC = "docs/contributor_manual/specs/harness/observable-data-layer.md"
 
 _BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 _LINE_COMMENT = re.compile(r"(?<!:)//.*")
@@ -259,7 +259,7 @@ def main() -> int:
         print(
             "\nFix: bind an @Observable store with @Environment(Type.self) instead of "
             "using legacy environment-object wiring or direct endpoint/service access.\n"
-            f"Rule: {RULE_DOC} §1. If this is a legitimately new offender staged for "
+            f"Rule: {RULE_DOC}. If this is a legitimately new offender staged for "
             "migration, add its file path to KNOWN_VIOLATIONS with the issue #."
         )
         return 1

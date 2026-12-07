@@ -36,9 +36,8 @@ The stores are the `@Observable` classes under `fichero/fichero/Models/` (78 at 
 - Apple's Observation framework (`@Observable`, `@Environment(Type.self)`), one store per domain injected through
   the environment; the contributor guide page named in the Manual line is the rule in prose for a contributor.
 - Server-sent events for the change stream, the pattern the workflow-run stream already used.
-- `docs/contributor_manual/architecture/fichero/observable_data_layer.md` (2026-06-08) is the original design of the
-  stores and the stream. Two guardrail scripts still name it as the rule, so it goes in Step 1.4 with them; this
-  spec is the rule and the only list of what is still owed.
+- The original architecture document for the stores and the stream is deleted; this spec is the rule and the only
+  list of what is still owed.
 - No plan or status note on this subject is left in `agent-work/`. `agent-work/source-model/recon-slice-2.md`
   (deleted earlier) is where the one-tuple id-list design came from; it is built (`CHANGE_ID_LISTS`).
 - Closed issues counted as built here, after reading the code: #6309 (the hub's key), #4825 and #4906 (the two view
@@ -113,10 +112,13 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `requestData(path:)` remains in `fichero/fichero`.
   *Tests:*
   `fichero-server/tests/unit/api/test_bundled_fonts.py::test_the_font_file_route_declares_a_binary_reply_so_the_generated_client_can_decode_it`.
-- `observable.one-rule-document` — **[BROKEN]** (#7233) the rule is written in one place, this spec. Today
+- `observable.one-rule-document` — **[OK]** (#7233) the rule is written in one place, this spec. Today
   `scripts/check_view_endpoint_access.py` and `scripts/check_observer_pattern.py` name
-  `docs/contributor_manual/architecture/fichero/observable_data_layer.md` as the rule. Kept: this spec. Deleted:
+  the removed architecture document as the rule. Kept: this spec. Deleted:
   the architecture document, once both scans name the spec.
+  *Built:* both scans' `RULE_DOC` is this spec and the document is deleted.
+  *Tests:* `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py::test_the_view_scans_name_the_spec_as_the_rule`,
+  `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py::test_no_file_names_the_removed_architecture_document`.
 
 ### A change names its rows
 

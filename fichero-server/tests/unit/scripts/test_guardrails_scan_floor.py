@@ -360,3 +360,28 @@ def test_floored_check_exits_blind_on_an_empty_tree(name, tmp_path):
         f"stdout: {proc.stdout[-400:]}\nstderr: {proc.stderr[-400:]}"
     )
     assert "BLIND" in proc.stderr, "the refusal must say it is blindness, not a violation"
+
+
+_SPEC = "docs/contributor_manual/specs/harness/observable-data-layer.md"
+_REMOVED = "architecture/fichero/" + "observable_data_layer.md"
+
+
+@pytest.mark.parametrize("name", ["check_view_endpoint_access.py", "check_observer_pattern.py"])
+def test_the_view_scans_name_the_spec_as_the_rule(name):
+    """#7233: both scans' RULE_DOC is the spec, and the spec exists."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("rule_doc_probe", SCRIPTS_DIR / name)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.RULE_DOC == _SPEC
+    assert (REPO_ROOT / _SPEC).is_file()
+
+
+def test_no_file_names_the_removed_architecture_document():
+    """#7233: the document is deleted and no tracked file points at it."""
+    assert not (REPO_ROOT / "docs/contributor_manual" / _REMOVED).exists()
+    hits = subprocess.run(
+        ["git", "grep", "-l", "-F", _REMOVED], cwd=REPO_ROOT, capture_output=True, text=True
+    ).stdout.split()
+    assert hits == []
