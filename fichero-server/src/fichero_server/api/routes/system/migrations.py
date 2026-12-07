@@ -9,8 +9,10 @@ Provides endpoints for:
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -18,9 +20,12 @@ from pydantic import BaseModel, Field
 from fichero_server.db import Database
 
 from fichero_server.api.library_header import require_library_path
+from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
+from fichero_server.api.auth import action_context
 from fichero_server.api.main import get_library_database, get_library_database_for_write, owner_check
-from fichero_server.db.migrations.runner import MigrationRunner, MigrationStatus
+from fichero_server.db.migrations.runner import MigrationResult, MigrationRunner, MigrationStatus
 from fichero_server.core.off_loop import off_loop
+from fichero_server.core.timeutil import utc_now
 
 # No own prefix: main.py already mounts this router at /api/migrations — the
 # doubled /api/migrations/migrations segment was a mount+prefix stutter
@@ -180,39 +185,101 @@ AVAILABLE_MIGRATIONS = [
 
 
 # =============================================================================
-# Helper Functions
+# Actions: a migration run and its rollback are each ONE audited action (#7228)
 # =============================================================================
 
 
-def _migration_result_to_response(result) -> MigrationStatusResponse:
-    """Convert MigrationResult to API response."""
-    return MigrationStatusResponse(
-        migration_name=result.migration_name,
-        status=result.status.value,
-        migrated=result.migrated,
-        skipped=result.skipped,
-        failed=result.failed,
-        dry_run=result.dry_run,
-        audit_id=result.audit_id,
-        error_message=result.error_message,
-        started_at=result.started_at,
-        completed_at=result.completed_at,
-        duration_ms=result.duration_ms,
-        details=result.details,
+class MigrationRunParams(BaseModel):
+    """Params of `migration.run`: a route command, or `move_catalogue_narratives_to_descriptions` (run on open)."""
+
+    command: Literal[
+        "migrate_claims_to_multi_source",
+        "backfill_claim_source_metadata",
+        "repair_orphaned_claim_links",
+        "repair_kg_svo_repr_leak",
+        "repair_rtf_escapes",
+        "move_catalogue_narratives_to_descriptions",
+    ]
+    dry_run: bool = False
+    batch_size: int | None = Field(default=None, ge=1)
+    limit: int | None = Field(default=None, ge=1)
+
+
+class MigrationRollbackParams(BaseModel):
+    """Params of `migration.rollback`."""
+
+    run_id: str = Field(description="Migration run ID to rollback")
+
+
+def _invert_migration_run(before: dict | None, after: dict | None, ctx: ActionContext) -> tuple[str, dict] | None:
+    """A run that changed rows is undone by rolling its run id back; a dry run or a no-op has nothing to undo."""
+    if not before or not before.get("mutations"):
+        return None
+    return "migration.rollback", {"run_id": before["run_id"]}
+
+
+# `atomic=False`: a run commits in batches of its own (`with db.transaction()` per batch).
+@action(
+    "migration.run",
+    MigrationRunParams,
+    domains=["migration"],
+    undoable=True,
+    invert=_invert_migration_run,
+    atomic=False,
+    owner_only=True,
+)
+def _action_migration_run(db: Database, params: MigrationRunParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    runner = MigrationRunner(db)
+    try:
+        result = runner.run_command(params.command, params.dry_run, params.batch_size, params.limit)
+    except Exception as exc:
+        # A command that raised after changing rows still records them, so `migration.rollback` can restore them.
+        if not runner.mutations:
+            raise
+        result = MigrationResult(
+            migration_name=params.command,
+            status=MigrationStatus.failed,
+            failed=1,
+            dry_run=params.dry_run,
+            error_message=f"{type(exc).__name__}: {exc}",
+            completed_at=utc_now(),
+            details={"run_id": runner.mutations[0]["run_id"]},
+        )
+    # A run that changed no rows has nothing to roll back and may have no run id (it failed before its first row):
+    # it records no run result, and its audit row is the record.
+    run_id = runner.save_run_result(result) if runner.mutations else None
+    # `before` holds every row's before-state, which is what `migration.rollback` restores from.
+    # ponytail: one payload; a run too large for it would keep a content-addressed blob and point to it (#5057).
+    # Rollback reads `before_state` only, so `after_state` stays out of the stored payload.
+    kept = [{k: v for k, v in m.items() if k != "after_state"} for m in runner.mutations]
+    before = json.loads(json.dumps({"run_id": run_id, "mutations": kept}, default=str))
+    return result.to_dict(), ChangeSpec(
+        domains=["migration"], target_ids=[run_id] if run_id else [], before=before, after=result.to_dict()
     )
 
 
-def _rollback_result_to_response(result) -> RollbackResponse:
-    """Convert RollbackResult to API response."""
-    return RollbackResponse(
-        audit_id=result.audit_id,
-        status=result.status.value,
-        restored=result.restored,
-        failed=result.failed,
-        error_message=result.error_message,
-        started_at=result.started_at,
-        completed_at=result.completed_at,
-    )
+@action(
+    "migration.rollback",
+    MigrationRollbackParams,
+    domains=["migration"],
+    undoable=False,
+    atomic=False,
+    owner_only=True,
+)
+def _action_migration_rollback(
+    db: Database, params: MigrationRollbackParams, ctx: ActionContext
+) -> tuple[dict, ChangeSpec]:
+    result = MigrationRunner(db).rollback(params.run_id)
+    response = {
+        "audit_id": result.audit_id,
+        "status": result.status.value,
+        "restored": result.restored,
+        "failed": result.failed,
+        "error_message": result.error_message,
+        "started_at": result.started_at.isoformat(),
+        "completed_at": result.completed_at.isoformat() if result.completed_at else None,
+    }
+    return response, ChangeSpec(domains=["migration"], target_ids=[params.run_id], after=response)
 
 
 # =============================================================================
@@ -237,67 +304,37 @@ async def list_migrations(
 async def run_migration(
     request: MigrationRunRequest,
     db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context),
     _owner: None = Depends(_owner_only),
 ) -> MigrationStatusResponse:
-    """Run a migration with optional dry-run mode.
+    """Run a migration with optional dry-run mode, as the `migration.run` action.
 
     Dry-run mode validates the migration and returns counts without
-    making any changes to the database. The audit_id can be used
-    to rollback the migration if needed.
+    making any changes to the database. The run id (`audit_id`) can be
+    used to rollback the migration if needed.
     """
-    runner = MigrationRunner(db)
-
     try:
-        if request.command == MigrationCommand.migrate_claims_to_multi_source:
-            result = runner.migrate_claims_to_multi_source(
-                dry_run=request.dry_run,
-                batch_size=request.batch_size,
-                limit=request.limit,
-            )
-        elif request.command == MigrationCommand.backfill_claim_source_metadata:
-            result = runner.backfill_claim_source_metadata(
-                dry_run=request.dry_run,
-                batch_size=request.batch_size,
-            )
-        elif request.command == MigrationCommand.repair_orphaned_claim_links:
-            result = runner.repair_orphaned_claim_links(
-                dry_run=request.dry_run,
-            )
-        elif request.command == MigrationCommand.repair_kg_svo_repr_leak:
-            result = runner.repair_kg_svo_repr_leak(
-                dry_run=request.dry_run,
-            )
-        elif request.command == MigrationCommand.repair_rtf_escapes:
-            result = runner.repair_rtf_escapes(
-                dry_run=request.dry_run,
-                limit=request.limit,
-            )
-        else:
-            raise HTTPException(
-                status_code=400, detail=f"Unknown command: {request.command}"
-            )
-
-        runner.save_run_result(result)
-        # #4983 item 5: two of MigrationRunner's boundary excepts
-        # (`migrate_legacy_notes_to_annotations`, `repair_rtf_escapes`) set
-        # `result.status = failed` WITHOUT raising — before this, this
-        # route answered 200 either way, so a failure was only visible to
-        # a caller that checks the JSON body's `status` field, never one
-        # that checks the HTTP status code. Checked callers first: nothing
-        # hand-written in the app, fichero-cli's client, or fichero-mcp
-        # calls this route today (only the generated CLI surface
-        # references it) — no caller's expectations to break.
-        if result.status == MigrationStatus.failed:
-            raise HTTPException(
-                status_code=500,
-                detail=result.error_message or "Migration failed",
-            )
-        return _migration_result_to_response(result)
-
-    except HTTPException:
-        raise
+        invoked = registry.invoke(
+            db,
+            "migration.run",
+            {
+                "command": request.command.value,
+                "dry_run": request.dry_run,
+                "batch_size": request.batch_size,
+                "limit": request.limit,
+            },
+            ctx,
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Migration failed: {str(e)}")
+
+    # #4983 item 5: two of MigrationRunner's boundary excepts set `result.status = failed`
+    # WITHOUT raising; the audit exists either way, and a caller that checks the HTTP
+    # status code still sees the failure.
+    result = invoked.result
+    if result["status"] == MigrationStatus.failed.value:
+        raise HTTPException(status_code=500, detail=result["error_message"] or "Migration failed")
+    return MigrationStatusResponse(**result)
 
 
 @router.post("/validate", response_model=MigrationValidationResponse)
@@ -365,20 +402,17 @@ async def get_migration_status(
 async def rollback_migration(
     request: RollbackRequest,
     db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context),
     _owner: None = Depends(_owner_only),
 ) -> RollbackResponse:
-    """Rollback a migration using its audit ID.
+    """Rollback a migration using its run id, as the `migration.rollback` action.
 
-    Restores all entities modified by the migration to their
-    pre-migration state. This is only possible if the mutation
-    logs are still present.
+    Restores all rows modified by the migration to their pre-migration
+    state, from the `migration.run` audit row that holds them.
     """
-    runner = MigrationRunner(db)
-
     try:
-        result = runner.rollback(request.run_id)
-        return _rollback_result_to_response(result)
-
+        invoked = registry.invoke(db, "migration.rollback", {"run_id": request.run_id}, ctx)
+        return RollbackResponse(**invoked.result)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Rollback failed: {str(e)}")
 

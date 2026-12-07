@@ -23,6 +23,8 @@ import pytest
 
 from tests.integration._seedlib import seed
 
+from fichero_server.actions.registry import ActionContext, registry
+from fichero_server.api.routes.system import migrations as _registers_migration_actions  # noqa: F401
 from fichero_server.db import db_manager
 from fichero_server.db.migrations.runner import MigrationRunner, MigrationStatus
 from fichero_server.models import Artifact, DocType, Document
@@ -81,35 +83,89 @@ class TestYouCanSeeWhatItWouldDo:
 
 class TestItRecordsWhatItChanged:
     def test_every_change_is_logged_with_its_before_state(self, library):
-        from fichero_server.models.knowledge import MutationLog
-
-        result = MigrationRunner(library).repair_rtf_escapes()
+        runner = MigrationRunner(library)
+        result = runner.repair_rtf_escapes()
         assert _corrupt_claims(library) == 0
 
-        logs = [
-            m
-            for m in library.all(MutationLog)
-            if m.run_id == result.details["run_id"]
-        ]
+        logs = [m for m in runner.mutations if m["run_id"] == result.details["run_id"]]
         assert logs, "a repair with no audit trail cannot be undone"
         for entry in logs:
-            assert entry.before_state and entry.after_state
-            assert entry.changed_fields
+            assert entry["before_state"] and entry["after_state"]
+            assert entry["changed_fields"]
 
 
 class TestYouCanPutItBack:
     def test_rollback_restores_the_rows_exactly(self, library):
-        runner = MigrationRunner(library)
+        ctx = ActionContext(actor="system", library_path=str(library.path.parent), is_bootstrap=True)
         before = _corrupt_claims(library)
 
-        applied = runner.repair_rtf_escapes()
-        runner.save_run_result(applied)
+        applied = registry.invoke(library, "migration.run", {"command": "repair_rtf_escapes"}, ctx).result
         assert _corrupt_claims(library) == 0
 
-        rolled = runner.rollback(applied.details["run_id"])
-        assert rolled.status is MigrationStatus.rolled_back
-        assert rolled.failed == 0
+        rolled = registry.invoke(library, "migration.rollback", {"run_id": applied["details"]["run_id"]}, ctx).result
+        assert rolled["status"] == MigrationStatus.rolled_back.value
+        assert rolled["failed"] == 0
         assert _corrupt_claims(library) == before, "undo did not put the rows back"
+
+
+class TestAFailedRunCanStillBePutBack:
+    def test_a_command_that_raises_after_one_row_leaves_an_audit_that_rolls_back(self, library, monkeypatch):
+        from fichero_server.db.migrations.runner import MutationOperationType
+
+        original = library.get(KnowledgeClaim, "c1").text
+
+        def _changes_one_row_then_raises(self, dry_run=False, limit=None):
+            claim = self.db.get(KnowledgeClaim, "c1")
+            self._log_mutation(
+                "KnowledgeClaim", "c1", MutationOperationType.update,
+                before_state={"text": claim.text}, after_state={"text": "changed"},
+                changed_fields=["text"], run_id="migration_failing",
+            )
+            claim.text = "changed"
+            self.db.save(claim)
+            raise RuntimeError("boom after one row")
+
+        monkeypatch.setattr(MigrationRunner, "repair_rtf_escapes", _changes_one_row_then_raises)
+        ctx = ActionContext(actor="system", library_path=str(library.path.parent), is_bootstrap=True)
+
+        applied = registry.invoke(library, "migration.run", {"command": "repair_rtf_escapes"}, ctx).result
+        assert applied["status"] == MigrationStatus.failed.value
+        assert "boom after one row" in applied["error_message"]
+        assert library.get(KnowledgeClaim, "c1").text == "changed"
+
+        rolled = registry.invoke(library, "migration.rollback", {"run_id": applied["details"]["run_id"]}, ctx).result
+        assert rolled["restored"] == 1
+        assert library.get(KnowledgeClaim, "c1").text == original
+
+    def test_a_command_that_raises_before_any_row_still_raises(self, library, monkeypatch):
+        def _raises(self, dry_run=False, limit=None):
+            raise RuntimeError("nothing changed")
+
+        monkeypatch.setattr(MigrationRunner, "repair_rtf_escapes", _raises)
+        ctx = ActionContext(actor="system", library_path=str(library.path.parent), is_bootstrap=True)
+        with pytest.raises(RuntimeError, match="nothing changed"):
+            registry.invoke(library, "migration.run", {"command": "repair_rtf_escapes"}, ctx)
+
+    def test_a_run_that_fails_before_its_first_row_records_no_run_result(self, library, monkeypatch):
+        from fichero_server.db.migrations.runner import MigrationResult, MigrationRunRecord
+        from fichero_server.models import ActionAudit
+
+        def _fails_early(self, dry_run=False, limit=None):
+            # What the runner's own error boundary returns: failed, no run id, no row changed.
+            return MigrationResult(
+                migration_name="repair_rtf_escapes", status=MigrationStatus.failed, failed=1, error_message="early"
+            )
+
+        monkeypatch.setattr(MigrationRunner, "repair_rtf_escapes", _fails_early)
+        ctx = ActionContext(actor="system", library_path=str(library.path.parent), is_bootstrap=True)
+
+        applied = registry.invoke(library, "migration.run", {"command": "repair_rtf_escapes"}, ctx).result
+
+        assert applied["status"] == MigrationStatus.failed.value
+        assert library.all(MigrationRunRecord) == []
+        audits = library.query(ActionAudit, action_name="migration.run")
+        assert len(audits) == 1
+        assert audits[0].after["status"] == MigrationStatus.failed.value
 
 
 class TestItDoesNotBreakWhatItTouches:
