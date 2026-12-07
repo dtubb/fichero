@@ -5742,6 +5742,13 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   Tests: `fichero-builder/tests/test_worker_test_cap.py`, `fichero-builder/tests/test_load_profile.py`,
   `fichero-builder/tests/test_machines.py`.
   Serves: reliable.
+- `local.flow.trailer-order-fixed` [GAP] (#7313) — a worker's commits end with `Written-By:` as the last line and a
+  `Spec-change:` line, when there is one, directly above it. `lane_ready_check.sh` refuses any other order, and the
+  worker's done prediction (`run.predict_red`) first rewrites the commits of its range with only those trailer lines
+  moved (`autofix.fix_trailer_order`): trees, authors, dates and every other message line stay, and one `trailer-order`
+  journal row names the commits. The reviewer's checklist leaves the order to this step. Tests:
+  `fichero-builder/tests/test_autofix.py`. Serves: fast.
+
 - `local.flow.idle-sessions-close` [GAP] (#6887, #7312; the train case is always on, the rest is behind
   `[loop].close_idle_sessions`, off) — a step waiting in a train has no live session: it closes at once, with no flag and
   no handoff needed, and a step sent back from the train starts a new session on its brief, the findings and the branch
