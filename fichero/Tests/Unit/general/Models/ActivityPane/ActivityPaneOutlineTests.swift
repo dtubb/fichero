@@ -145,8 +145,8 @@ struct ActivityPaneStepOutlineRunTests {
         let shown = try #require(step.children)
         #expect(shown.map(\.name) == ["1 done", "Page b", "Page c"])
         #expect(shown[0].isFoldOfDone && shown[0].children?.map(\.documentId) == ["a"])
-        #expect(ActivityPane.currentRowId(in: rows) == "run|file:b")
-        #expect(ActivityPane.ancestors(of: "run|file:b", in: rows) == ["run", "read"])
+        #expect(ActivityPane.currentRowId(in: rows) == "read|file:b")
+        #expect(ActivityPane.ancestors(of: "read|file:b", in: rows) == ["run", "read"])
     }
 
     @Test("at the end: 1 of 1 steps, the three files listed with nothing folded, nothing current")
