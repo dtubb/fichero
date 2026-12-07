@@ -1051,13 +1051,13 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     if (STACK_DEPTH[0] or s.get("stacked_on") or s.get("stack_held")) and lane.get("kind") != "external":
         if (stk := _stack(lane, s, procs, handles, chains, out)) is not None:
             return stk
-    while lane["cursor"] < len(lane["steps"]) - 1 and s["state"] in ("parked", "landed") and any(x["state"] == "queued" for x in lane["steps"][lane["cursor"] + 1:]):
+    while lane["cursor"] < len(lane["steps"]) - 1 and s["state"] in ("parked", "landed") and (deps := _dependents(lane, s) if s["state"] == "parked" else []) is not None and any(
+            x["state"] == "queued" and x not in deps for x in lane["steps"][lane["cursor"] + 1:]):
         # #6589 reliab-1: the cursor sat on a parked step (or one already landed) with a queued step behind it, and the lane idled for hours
         if s["state"] == "landed":
             lane["cursor"] += 1
         else:
-            lane["steps"].remove(s)  # to the end of the lane, still parked: `unpark` and `retry` find it there
-            lane["steps"].append(s)
+            _to_end(lane, s)  # to the end of the lane, still parked, its dependents behind it: `unpark` and `retry` find it there
         journal.append("queue", lane=lane["id"], step=s["step"], state="cursor-advanced", detail=f"the cursor stood on a {s['state']} step with a queued one behind it")
         store(lane)
         s = lane["steps"][lane["cursor"]]
@@ -1715,11 +1715,26 @@ def same_blocker(old: str, new: str) -> bool:
     return bool(set(BLOCKER.findall(old)) & set(BLOCKER.findall(new)))
 
 
+def _dependents(lane: dict, s: dict) -> list[dict]:
+    """The steps of the lane that wait for `s`, and those that wait for them (`waits`), in lane order; a landed step is not one."""
+    names, out = {s["step"]}, []
+    for x in lane["steps"]:  # a step waits only for earlier ones, so one pass in lane order finds the whole chain
+        if x is not s and x["state"] != "landed" and names & set(x.get("waits") or ()):
+            names.add(x["step"])
+            out.append(x)
+    return out
+
+
+def _to_end(lane: dict, s: dict) -> None:
+    """`s` to the end of its lane, its dependents behind it in their order: a step never ends up behind one that waits for it."""
+    moved = [s, *_dependents(lane, s)]
+    lane["steps"][:] = [x for x in lane["steps"] if x not in moved] + moved
+
+
 def _park(lane: dict, s: dict, why: str) -> None:
     """The step to the end of its lane as `parked` (#6466): the lane's cursor then names the batch behind it, so nothing freezes.
     One `queue` row; the caller saves."""
-    lane["steps"].remove(s)
-    lane["steps"].append(s)
+    _to_end(lane, s)
     s["state"], s["why"], s["entered_at"] = "parked", why[-500:], _now()
     for k in ("blocked_at", "settling"):
         s.pop(k, None)
@@ -1813,21 +1828,6 @@ def reorder(lane_id: str, step: str, action: str, to: int | None = None, why: st
             journal.append("queue", lane=lane_id, step=step, state="unparked", detail="")
         save(lanes)
     return ""
-
-
-def park_blocked(pairs: set, why: str) -> list[str]:
-    """Every (lane, step) named that is still `blocked` is parked (run.loop-dismiss-parks): a Dismiss never orphans a step."""
-    out = []
-    with journal.Lock("queue"):
-        lanes = load()
-        for x in lanes:
-            for s in list(x["steps"]):
-                if (x["id"], s["step"]) in pairs and s["state"] == "blocked":
-                    _park(x, s, why)
-                    out.append(f"{x['id']} {s['step']}")
-        if out:
-            save(lanes)
-    return out
 
 
 ACTIONS = ("retry", "park", "ask-owner")
@@ -2208,10 +2208,9 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
         ids = list(dict.fromkeys(r["id"] for r in rows if r.get("event") == "alert" and r.get("id") not in answered))
         for i in ids:
             journal.append("alert-answer", id=i, action="dismiss", ok=True, detail="dismissed with all, from the console")
-        parked = park_blocked({(r.get("lane"), r.get("step")) for r in rows if r.get("event") == "alert" and r.get("id") in ids}, "dismissed from the console: parked")
-        return 0, f"dismissed {len(ids)} open alert(s)" + (f"; parked {', '.join(parked)}" if parked else "")
+        return 0, f"dismissed {len(ids)} open alert(s)"
     a = next((r for r in reversed(rows) if r.get("event") == "alert" and r.get("id") == alert_id), None)
-    if a is not None and action == "dismiss":  # owner 2026-11-04: an alert never hangs around; dismiss answers it and changes nothing else
+    if a is not None and action == "dismiss":  # owner 2026-11-04: an alert never hangs around; dismiss answers it and changes nothing else (2026-12-07: not the step either)
         # owner 2026-11-05: Dismiss "did nothing": 75 identical runner alerts were open, and each click only showed the next one. It
         # answers every open alert of the same kind (lane, step, and the text before its first `;` with the numbers masked)
         answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
@@ -2220,8 +2219,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
         journal.append("alert-answer", id=alert_id, action="dismiss", ok=True, detail="dismissed from the console")
         for other in dict.fromkeys(same):
             journal.append("alert-answer", id=other, action="dismiss", ok=True, detail=f"dismissed with {alert_id}: the same alert")
-        parked = park_blocked({(a.get("lane"), a.get("step"))}, f"dismissed from the console ({alert_id}): parked")
-        return 0, f"{alert_id}: dismissed" + (f", with {len(set(same))} open alert(s) of the same kind" if same else "") + (f"; parked {parked[0]}" if parked else "")
+        return 0, f"{alert_id}: dismissed" + (f", with {len(set(same))} open alert(s) of the same kind" if same else "")
     if a is None or (action not in a.get("actions", []) and not (action == "park" and not a.get("actions"))):  # a no-action alert may be parked
         why = f"no alert {alert_id!r}" if a is None else f"{action!r} is not one of {a['actions']}"
         journal.append("alert-answer", id=alert_id, action=action, ok=False, detail=why)

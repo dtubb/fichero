@@ -98,32 +98,6 @@ def test_a_dead_waiters_lock_row_is_not_shown_as_a_wait(state):
     assert [w["what"] for w in st["lock_waits"]] == ["alive"]
 
 
-def test_dismissing_a_blocked_steps_alert_parks_the_step_and_the_lane_goes_on(state):
-    """#6466 (run.loop-dismiss-parks): Dismiss left lane-ie batch-46 blocked with no open alert, nothing ever touching it again.
-    A dismissed alert of a BLOCKED step parks that step at the end of its lane (state parked), so the next batch is the cursor's."""
-    queue.add("ext", "/w/ext", "batch-1", str(state / "b"), [7], kind="external")
-    queue.add("ext", "/w/ext", "batch-2", str(state / "b"), [8])
-    lanes = queue.load()
-    lanes[0]["steps"][0].update(state="blocked", why="red")
-    queue.save(lanes)
-    aid = queue.alert("ext", "batch-1", "red at pytest", "/e", ["retry", "park"])
-    assert cli.main(["alert", aid, "dismiss", "--state", str(journal.STATE)]) == 0
-    x = queue.load()[0]
-    assert [(s["step"], s["state"]) for s in x["steps"]] == [("batch-2", "queued"), ("batch-1", "parked")] and x["cursor"] == 0
-    assert [r["state"] for r in journal.read() if r.get("event") == "queue" and r.get("step") == "batch-1"][-1] == "parked"
-
-
-def test_dismiss_all_parks_every_blocked_step_behind_its_alerts(state):
-    queue.add("a", "/w/a", "s1", str(state / "b"), [7], kind="external")
-    queue.add("b", "/w/b", "s1", str(state / "b"), [8], kind="external")
-    lanes = queue.load()
-    lanes[0]["steps"][0].update(state="blocked")  # a: blocked -> parked
-    queue.save(lanes)  # b: queued -> untouched
-    queue.alert("a", "s1", "red", "/e", ["retry"]), queue.alert("b", "s1", "a note", "/e", [])
-    assert cli.main(["alert", "all", "dismiss", "--state", str(journal.STATE)]) == 0
-    assert [x["steps"][0]["state"] for x in queue.load()] == ["parked", "queued"]
-
-
 def test_a_rung_alert_has_an_id_says_itself_once_and_dismisses(state):
     """#6589: the perf and security rungs journalled id-less alerts; 69 sat on the console and no answer could reach them."""
     from fichero_builder import check_tool
@@ -147,3 +121,45 @@ def test_ask_owner_on_an_alert_with_issues_and_no_queue_step_comments_on_those_i
     assert "issue edit 5 --add-label needs-your-decision" in calls.read_text() and "Which unit?" in calls.read_text()
     bare = queue.alert("review-x", "question-2", "q", "/r", ["ask-owner"])
     assert queue.answer(bare, "ask-owner", gh=str(gh))[0] == 1, "no issues and no step: still refused"
+
+
+def test_dismissing_a_blocked_steps_alert_parks_the_step_and_the_lane_goes_on(state):
+    """2026-12-07 (run.loop-dismiss-parks), reverses #6466: Dismiss on a WAITING alert parked the step and moved it to the end.
+    A dismissed alert closes the alert and leaves its BLOCKED step where it is; only a park parks."""
+    queue.add("ext", "/w/ext", "batch-1", str(state / "b"), [7], kind="external")
+    queue.add("ext", "/w/ext", "batch-2", str(state / "b"), [8])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="blocked", why="WAITING: a question")
+    queue.save(lanes)
+    aid = queue.alert("ext", "batch-1", "asked", "/e", ["retry", "park"])
+    assert cli.main(["alert", aid, "dismiss", "--state", str(journal.STATE)]) == 0
+    assert [(s["step"], s["state"]) for s in queue.load()[0]["steps"]] == [("batch-1", "blocked"), ("batch-2", "queued")]
+    assert queue.reorder("ext", "batch-1", "park") == ""  # only a park parks
+    assert [(s["step"], s["state"]) for s in queue.load()[0]["steps"]] == [("batch-2", "queued"), ("batch-1", "parked")]
+
+
+def test_dismiss_all_parks_every_blocked_step_behind_its_alerts(state):
+    """Reverses the old rule: dismiss-all closes every alert and parks none."""
+    queue.add("a", "/w/a", "s1", str(state / "b"), [7], kind="external")
+    queue.add("b", "/w/b", "s1", str(state / "b"), [8], kind="external")
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="blocked")
+    queue.save(lanes)
+    queue.alert("a", "s1", "red", "/e", ["retry"]), queue.alert("b", "s1", "a note", "/e", [])
+    assert cli.main(["alert", "all", "dismiss", "--state", str(journal.STATE)]) == 0
+    assert [x["steps"][0]["state"] for x in queue.load()] == ["blocked", "queued"]
+
+
+def test_a_parked_step_keeps_its_place_ahead_of_the_steps_that_wait_for_it(state):
+    """2026-12-07: engine-startup-lifecycle 1.2 was parked to the end; 1.3 and 1.4 waited for it and waited forever. Its dependents (and theirs) go with it, behind it."""
+    queue.add("m1", "/w/m1", "1.1", str(state / "b"), [1], alone=True)
+    queue.add("m1", "/w/m1", "1.2", str(state / "b"), [2], alone=True)
+    queue.add("m1", "/w/m1", "1.3", str(state / "b"), [3], waits=["1.2"], alone=True)
+    queue.add("m1", "/w/m1", "1.4", str(state / "b"), [4], waits=["1.3"], alone=True)
+    queue.add("m1", "/w/m1", "2.1", str(state / "b"), [5], alone=True)
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "landed"
+    lanes[0]["cursor"] = 1
+    queue.save(lanes)
+    assert queue.reorder("m1", "1.2", "park") == ""
+    assert [(s["step"], s["state"]) for s in queue.load()[0]["steps"]] == [("1.1", "landed"), ("2.1", "queued"), ("1.2", "parked"), ("1.3", "queued"), ("1.4", "queued")]

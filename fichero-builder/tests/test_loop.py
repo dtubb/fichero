@@ -1226,6 +1226,9 @@ def test_a_step_blocked_longer_than_the_limit_is_retried_once_in_a_fresh_session
     fresh session on its brief plus the question; blocked again that long, it is parked at the end of the lane with one alert,
     and the batch queued behind it runs."""
     lane(state)
+    ls = queue.load()
+    ls[0]["steps"][1]["waits"] = []  # the batch behind it is independent: one that waits for 1.1 goes with it (test_alerts_clear)
+    queue.save(ls)
     clock = [1_000_000.0]
     monkeypatch.setattr(queue, "_now", lambda: clock[0])
     monkeypatch.setattr(queue, "BLOCKED_H", [4.0])
