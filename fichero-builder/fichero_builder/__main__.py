@@ -362,7 +362,6 @@ def main(argv=None) -> int:
         rules_doc = tomllib.loads((Path(a.repo_dir) / "harness.toml").read_text())
         base = a.base or resolve(a.repo_dir, "origin/" + rules_doc.get("land", {}).get("branch", ""))
         rules = rules_doc.get("brief", {}).get("rules", "")
-        journal.STATE = Path(a.state) if a.state else journal.STATE  # the queued siblings are read from this state's queue.json
         try:
             written = milestone.write_briefs(planned, out=a.out, repo_dir=a.repo_dir, base=base, rules=rules,
                                              fetch=lambda n: brief_tool.fetch_issue(n, gh=a.gh), cluster=brief_tool.cluster_for(a.repo_dir, need_tests="check" in rules_doc),
