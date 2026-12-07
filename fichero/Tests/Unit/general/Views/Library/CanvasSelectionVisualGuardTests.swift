@@ -19,6 +19,7 @@
 //  see it; only the source can.
 //
 
+@testable import Fichero
 import Foundation
 import Testing
 
