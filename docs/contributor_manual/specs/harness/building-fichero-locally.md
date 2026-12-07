@@ -1318,6 +1318,18 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   have ended. A red ladder and a NOT READY at one head make one fix round whose text holds both, each under its own
   heading, counted as one round of `[loop].rounds`. A green ladder with a NOT READY, and a red ladder with a READY,
   go back as today. A step moves to `train` only with a green ladder and a READY at the same head. Tests: `fichero-builder/tests/test_work_verb.py::test_a_review_runs_beside_the_ladder_and_a_red_with_a_not_ready_is_one_fix_round`, `fichero-builder/tests/test_work_verb.py::test_a_ready_red_no_review_is_started`, `fichero-builder/tests/test_work_verb.py::test_a_step_enters_the_train_only_green_and_ready_at_one_head`. Serves: reliable, fast.
+- `local.review.issues-fetched-and-applied-by-the-builder` [OK] (#6589) — the worker's jail has no gh token, so the builder does the issue work on each
+  side of a spec review. Before a session starts, a brief or `review start --milestone M|--spec F` that names a milestone
+  (`--milestone`, or a `Spec:` line or `--spec` whose spec has a `> Milestone:` line) gets the milestone's open issues
+  (number, title, labels, the first 300 characters of the body), its closed issue titles and the open issues elsewhere
+  whose title holds the milestone's name appended under `## Issues of milestone`, once; the preflight does not scan that block.
+  The worker writes its issue changes to `docs/contributor_manual/specs/_issue-actions/<spec>.txt`, one per line:
+  `map #N Step N.M`, `close #N done|obsolete|duplicate #M : reason`, `move #N to-milestone <name>`,
+  `file "<title>" Step N.M : body`, `milestone-description : <text>`. After the commit lands the builder applies the file with
+  gh (a filed issue carries the `filed-by-claude` label; a close never touches an awaiting-owner issue), runs `builder steps` for an
+  APPROVED spec, deletes the file in a follow-up commit on the lane's branch (kept when a gh call failed), and journals one
+  `issue-action` row per line; a line already applied is not applied twice, and a line that is none of the five kinds is
+  refused with a row, never guessed. Tests: `fichero-builder/tests/test_issue_actions.py`. Serves: reliable, fast.
 - `local.review.fix-round-reads-the-fix` [OK] (#6589; built 2026-11-26) — a review of a head that descends from a head already
   reviewed for the same step is given that review's findings and the diff between the two heads, and answers each
   earlier finding as fixed or not fixed and names any new fault in that diff; READY needs every earlier finding fixed
