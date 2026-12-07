@@ -686,8 +686,7 @@ def test_new_cases_red_alone_green_but_red_again_on_the_candidate_stay_unresolve
         return (not bad), ("RED: 1 case(s)\nfailing: NavTests.testBack()\n" if bad else "ok")
     r = train.run_train([{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,
                         rungs_for=lambda hs: ["swift-tests"], tid="t2", touches_swift=lambda h: True)
-    assert r.result == "red" and set(r.back) == {"l/b"} and r.landed == ["l/a"], "red twice on the candidate, green on the prefix: the step that turns it red goes back"
-    assert not [x for x in journal.read() if x.get("event") == "flaky"]
+    assert r.result == "unresolved" and not r.landed and not [x for x in journal.read() if x.get("event") == "flaky"]
 
 
 def test_base_reds_are_named_kept_with_their_first_seen_time_alerted_once_after_two_hours_and_cleared_when_they_pass(tmp_path, monkeypatch):
