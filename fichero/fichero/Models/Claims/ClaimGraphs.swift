@@ -2,21 +2,6 @@ import FicheroAPIClient
 import Foundation
 import Observation
 
-/// What one grouped read is of: a document, with or without its children (#3186).
-struct ClaimGraphKey: Hashable {
-    let documentId: String
-    let includeChildren: Bool
-}
-
-/// One grouped document read (`/api/documents/{id}/knowledge-graph`): the claims plus the entity
-/// groups the KG section buckets by kind.
-struct ClaimGraph {
-    var claims: [Components.Schemas.KnowledgeClaim] = []
-    var groups: [Components.Schemas.KGEntityGroup] = []
-    var isLoading = false
-    var loadError: String?
-}
-
 /// The grouped reads `ClaimStore` holds, one per `ClaimGraphKey`, so two sections showing different
 /// documents (the Inspector and the Reader) never overwrite each other. Only `ClaimStore` calls the
 /// methods that change it; a view reads `graph(for:)`.
@@ -27,24 +12,41 @@ final class ClaimGraphs {
 
     func graph(for key: ClaimGraphKey) -> ClaimGraph { byKey[key] ?? ClaimGraph() }
 
-    func begin(_ key: ClaimGraphKey) {
+    /// Read `documentId`'s grouped graph through `service`, replacing that key's held graph wholesale:
+    /// a new scope or an explicit resync, never a row edit.
+    func load(documentId: String, includeChildren: Bool, service: EntityService) async {
+        let key = ClaimGraphKey(documentId: documentId, includeChildren: includeChildren)
+        begin(key)
+        do {
+            let response = try await service.documentKnowledgeGraph(documentId: documentId, includeChildren: includeChildren)
+            finish(key, claims: response.claims, groups: response.groups)
+        } catch {
+            if error.isCancellationError {
+                cancel(key)
+            } else {
+                fail(key, message: "Couldn't load: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private func begin(_ key: ClaimGraphKey) {
         var graph = byKey[key] ?? ClaimGraph()
         graph.isLoading = true
         graph.loadError = nil
         byKey[key] = graph
     }
 
-    func finish(_ key: ClaimGraphKey, claims: [Components.Schemas.KnowledgeClaim], groups: [Components.Schemas.KGEntityGroup]) {
+    private func finish(_ key: ClaimGraphKey, claims: [Components.Schemas.KnowledgeClaim], groups: [Components.Schemas.KGEntityGroup]) {
         byKey[key] = ClaimGraph(claims: claims, groups: groups)
     }
 
     /// A read that failed empties that key's rows and says why.
-    func fail(_ key: ClaimGraphKey, message: String) {
+    private func fail(_ key: ClaimGraphKey, message: String) {
         byKey[key] = ClaimGraph(loadError: message)
     }
 
     /// A read superseded by a newer one keeps the rows it had.
-    func cancel(_ key: ClaimGraphKey) {
+    private func cancel(_ key: ClaimGraphKey) {
         byKey[key]?.isLoading = false
     }
 

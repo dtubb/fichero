@@ -104,6 +104,10 @@ final class ClaimStoreGraphTests: XCTestCase {
         ] as [String: Any])
     }
 
+    private static func graph(_ store: ClaimStore, _ documentId: String = "doc-1", children: Bool = false) -> ClaimGraph {
+        store.graphs.graph(for: ClaimGraphKey(documentId: documentId, includeChildren: children))
+    }
+
     private static func storeWithGraph(_ ids: [String]) async throws -> ClaimStore {
         MockTransportURLProtocol.reset([
             Stub(pathContains: "/knowledge-graph", method: "GET", status: 200, body: try graphJSON(claimIds: ids))
@@ -117,9 +121,9 @@ final class ClaimStoreGraphTests: XCTestCase {
     func testLoadDocumentGraphHoldsTheGroupedRead() async throws {
         let store = try await Self.storeWithGraph(["c1", "c2"])
 
-        XCTAssertEqual(store.graphs.graph(for: ClaimGraphKey(documentId: "doc-1", includeChildren: false)).claims.compactMap(\.id), ["c1", "c2"])
-        XCTAssertNil(store.graphs.graph(for: ClaimGraphKey(documentId: "doc-1", includeChildren: false)).loadError)
-        XCTAssertFalse(store.graphs.graph(for: ClaimGraphKey(documentId: "doc-1", includeChildren: false)).isLoading)
+        XCTAssertEqual(Self.graph(store).claims.compactMap(\.id), ["c1", "c2"])
+        XCTAssertNil(Self.graph(store).loadError)
+        XCTAssertFalse(Self.graph(store).isLoading)
     }
 
     func testLoadDocumentGraphFailureClearsTheGraphAndReportsTheError() async throws {
@@ -130,8 +134,8 @@ final class ClaimStoreGraphTests: XCTestCase {
 
         await store.loadDocumentGraph(documentId: "doc-1", includeDescendants: false)
 
-        XCTAssertTrue(store.graphs.graph(for: ClaimGraphKey(documentId: "doc-1", includeChildren: false)).claims.isEmpty)
-        XCTAssertNotNil(store.graphs.graph(for: ClaimGraphKey(documentId: "doc-1", includeChildren: false)).loadError)
+        XCTAssertTrue(Self.graph(store).claims.isEmpty)
+        XCTAssertNotNil(Self.graph(store).loadError)
     }
 
     func testTwoDocumentsKeepTheirOwnGraphs() async throws {
@@ -142,8 +146,8 @@ final class ClaimStoreGraphTests: XCTestCase {
 
         await store.loadDocumentGraph(documentId: "doc-2", includeDescendants: false)
 
-        XCTAssertEqual(store.graphs.graph(for: ClaimGraphKey(documentId: "doc-1", includeChildren: false)).claims.compactMap(\.id), ["c1", "c2"])
-        XCTAssertEqual(store.graphs.graph(for: ClaimGraphKey(documentId: "doc-2", includeChildren: false)).claims.compactMap(\.id), ["d1"])
+        XCTAssertEqual(Self.graph(store).claims.compactMap(\.id), ["c1", "c2"])
+        XCTAssertEqual(Self.graph(store, "doc-2", children: false).claims.compactMap(\.id), ["d1"])
     }
 
     func testDeleteRemovesTheRowFromEveryHeldGraph() async throws {
@@ -158,8 +162,8 @@ final class ClaimStoreGraphTests: XCTestCase {
 
         try await store.delete(claimIds: ["c1"])
 
-        XCTAssertEqual(store.graphs.graph(for: ClaimGraphKey(documentId: "doc-1", includeChildren: false)).claims.compactMap(\.id), ["c2"])
-        XCTAssertEqual(store.graphs.graph(for: ClaimGraphKey(documentId: "doc-2", includeChildren: true)).claims.compactMap(\.id), ["d1"])
+        XCTAssertEqual(Self.graph(store).claims.compactMap(\.id), ["c2"])
+        XCTAssertEqual(Self.graph(store, "doc-2", children: true).claims.compactMap(\.id), ["d1"])
     }
 
     func testSetCurationPatchesTheGroupedReadInPlace() async throws {
@@ -173,8 +177,8 @@ final class ClaimStoreGraphTests: XCTestCase {
 
         try await store.setCuration(claimIds: ["c1"], to: .shortlisted)
 
-        XCTAssertEqual(store.graphs.graph(for: ClaimGraphKey(documentId: "doc-1", includeChildren: false)).claims.first { $0.id == "c1" }?.curationState, .shortlisted)
-        XCTAssertNotEqual(store.graphs.graph(for: ClaimGraphKey(documentId: "doc-1", includeChildren: false)).claims.first { $0.id == "c2" }?.curationState, .shortlisted)
+        XCTAssertEqual(Self.graph(store).claims.first { $0.id == "c1" }?.curationState, .shortlisted)
+        XCTAssertNotEqual(Self.graph(store).claims.first { $0.id == "c2" }?.curationState, .shortlisted)
         XCTAssertEqual(MockTransportURLProtocol.recordedCount(), 1, "only the PATCH — no graph re-fetch")
     }
 
@@ -186,7 +190,7 @@ final class ClaimStoreGraphTests: XCTestCase {
 
         try await store.delete(claimIds: ["c1"])
 
-        XCTAssertEqual(store.graphs.graph(for: ClaimGraphKey(documentId: "doc-1", includeChildren: false)).claims.compactMap(\.id), ["c2"])
+        XCTAssertEqual(Self.graph(store).claims.compactMap(\.id), ["c2"])
         XCTAssertEqual(MockTransportURLProtocol.recordedCount(), 1, "only the DELETE — no graph re-fetch")
     }
 

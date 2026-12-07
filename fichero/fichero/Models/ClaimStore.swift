@@ -354,30 +354,12 @@ final class ClaimStore: ObservableDomainStore {
         }
     }
 
-    // MARK: - The grouped document read and the library-wide prune (#3186)
-
-    /// Load the grouped claims + entity groups for a document. Replaces that key's held graph
-    /// wholesale: it is a new scope or an explicit resync, never a row edit.
+    /// Load the grouped claims + entity groups for a document into that key's held graph.
     func loadDocumentGraph(documentId: String, includeDescendants: Bool) async {
-        let key = ClaimGraphKey(documentId: documentId, includeChildren: includeDescendants)
-        graphs.begin(key)
-        do {
-            let response = try await entityService.documentKnowledgeGraph(
-                documentId: documentId,
-                includeChildren: includeDescendants
-            )
-            graphs.finish(key, claims: response.claims, groups: response.groups)
-        } catch {
-            if error.isCancellationError {
-                graphs.cancel(key)
-            } else {
-                graphs.fail(key, message: "Couldn't load: \(error.localizedDescription)")
-            }
-        }
+        await graphs.load(documentId: documentId, includeChildren: includeDescendants, service: entityService)
     }
 
-    /// Suppress the trivially-true claims in `scope`. A prune can touch rows outside any loaded
-    /// scope, so `changeToken` bumps and every surface that keeps its own read resyncs.
+    /// Suppress the trivially-true claims in `scope`; `changeToken` bumps so every surface resyncs (#3186).
     func pruneTrivialClaims(
         scope pruneScope: KGCurationService.PruneTrivialScope
     ) async throws -> Components.Schemas.PruneTrivialClaimsResponse {
