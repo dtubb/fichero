@@ -241,6 +241,17 @@ def audited_row_ids(db, row_ids: set[str]) -> frozenset[str]:
             if target_id in row_ids:
                 audited.add(target_id)
 
+    # Merge, split and authority-link rows written before those actions wrote only ActionAudit
+    # live in EntityMergeAudit alone; merge_records reads them with the action rows.
+    from fichero_server.knowledge.merge_history import merge_records
+
+    for record in merge_records(db):
+        if record["created_by"] in MACHINE_ACTORS:
+            continue
+        for target_id in [record["target_entity_id"], *record["source_entity_ids"]]:
+            if target_id in row_ids:
+                audited.add(target_id)
+
     return frozenset(audited)
 
 
