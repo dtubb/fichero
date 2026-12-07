@@ -1,34 +1,23 @@
 import FicheroAPIClient
 import Foundation
-import OpenAPIRuntime
 
 extension ImportService {
-    /// Build the multipart body for the generated `POST /api/documents/import` upload.
-    /// ponytail: exposed static helper so tests can verify filename/content
-    ///          without a real network call or security-scoped URL.
-    static func makeImportUploadBody(
-        data: Data,
-        filename: String
-    ) -> Operations.ImportFileApiDocumentsImportPost.Input.Body {
-        let part = OpenAPIRuntime.MultipartPart(
-            payload: Components.Schemas.BodyImportFileApiDocumentsImportPost.FilePayload(
-                body: OpenAPIRuntime.HTTPBody(data)
-            ),
-            filename: filename
-        )
-        return .multipartForm([.file(part)])
-    }
-
-    /// Build the full generated input for a single-file upload.
-    static func makeImportUploadInput(
-        data: Data,
-        filename: String,
-        parentId: String?
-    ) -> Operations.ImportFileApiDocumentsImportPost.Input {
-        .init(
-            query: .init(parentId: parentId),
-            body: makeImportUploadBody(data: data, filename: filename)
-        )
+    /// The `POST /api/ingest/files` body for files dropped together: their paths, one set, in the drop's mode.
+    /// Exposed static so a test can verify the request without a network call.
+    static func makeSetIngestBody(
+        urls: [URL],
+        mode: IngestMode,
+        parentId: String?,
+        extractText: Bool?,
+        autoEmbed: Bool?
+    ) -> Operations.IngestFilesApiIngestFilesPost.Input.Body {
+        .json(.init(
+            paths: urls.map(\.path),
+            parentId: parentId,
+            mode: mode == .copy ? .copy : (mode == .move ? .move : .link),
+            extractText: extractText,
+            autoEmbed: autoEmbed
+        ))
     }
 
     /// Build the error thrown when EVERY file in a batch import failed —

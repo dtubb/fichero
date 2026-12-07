@@ -409,12 +409,12 @@ def test_document_import_route_writes_action_audit_and_emit_change(
 
     with upload_path.open("rb") as handle:
         response = client.post(
-            "/api/documents/import",
-            files={"file": ("audit-import.txt", handle, "text/plain")},
+            "/api/documents/import-batch",
+            files=[("files", ("audit-import.txt", handle, "text/plain"))],
         )
 
     assert response.status_code == 200
-    document_id = response.json()["id"]
+    document_id = response.json()["documents"][0]["id"]
 
     audits = _audits_for_target(db, document_id, action_name="import.upload_file")
     assert len(audits) == 1

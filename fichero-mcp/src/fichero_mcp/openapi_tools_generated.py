@@ -2414,23 +2414,13 @@ def fichero_documents_ungroup(
     return _rt.call("POST", f"/api/documents/groups/{group_id}/ungroup")
 
 
-def fichero_documents_import_file(
-    *,
-    parent_id: Annotated[Optional[str], Field(description='Parent Id')] = None,
-    fields: Annotated[Optional[dict[str, str]], Field(description='Multipart text fields, name to value.')] = None,
-    uploads: Annotated[Optional[dict[str, str]], Field(description='Multipart files: form field name to a file path on the machine this MCP server runs on.')] = None,
-) -> Any:
-    'Import File\n\nImport a file and create a document.\n\nRoute: POST /api/documents/import (toolset `documents`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/documents/import", params={"parent_id": parent_id}, files=_rt.multipart(fields, uploads))
-
-
 def fichero_documents_import_files_together(
     *,
     parent_id: Annotated[Optional[str], Field(description='Parent Id')] = None,
     fields: Annotated[Optional[dict[str, str]], Field(description='Multipart text fields, name to value.')] = None,
     uploads: Annotated[Optional[dict[str, str]], Field(description='Multipart files: form field name to a file path on the machine this MCP server runs on.')] = None,
 ) -> Any:
-    'Import Files Together\n\nImport files dropped together (multipart, one `files` part each): images and their\nPAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent\nalone cannot pair -- its layout file is not in the request -- so a drop of several files\ncomes here, not to `POST /import` once per file.\n\nRoute: POST /api/documents/import-batch (toolset `documents`; changes data, as the agent account when one exists).'
+    'Import Files Together\n\nImport files dropped together (multipart, one `files` part each): images and their\nPAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent\nalone cannot pair -- its layout file is not in the request -- so a drop of several files\ncomes here, one file or many.\n\nRoute: POST /api/documents/import-batch (toolset `documents`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/documents/import-batch", params={"parent_id": parent_id}, files=_rt.multipart(fields, uploads))
 
 
@@ -10192,7 +10182,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_documents_dataset_query", "documents", "POST", "/api/documents/dataset/query", fichero_documents_dataset_query),
     GeneratedTool("fichero_documents_create_group", "documents", "POST", "/api/documents/groups", fichero_documents_create_group),
     GeneratedTool("fichero_documents_ungroup", "documents", "POST", "/api/documents/groups/{group_id}/ungroup", fichero_documents_ungroup),
-    GeneratedTool("fichero_documents_import_file", "documents", "POST", "/api/documents/import", fichero_documents_import_file),
     GeneratedTool("fichero_documents_import_files_together", "documents", "POST", "/api/documents/import-batch", fichero_documents_import_files_together),
     GeneratedTool("fichero_documents_pages_in_icloud", "documents", "GET", "/api/documents/in-icloud", fichero_documents_pages_in_icloud),
     GeneratedTool("fichero_documents_missing_originals", "documents", "GET", "/api/documents/missing-originals", fichero_documents_missing_originals),

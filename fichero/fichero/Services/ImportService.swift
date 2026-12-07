@@ -92,9 +92,9 @@ class ImportService {
         // #5220: loose files dropped TOGETHER go to the engine as ONE set, so a layout file (ALTO, PAGE,
         // hOCR, TEI, .box, a .txt beside its image) pairs with its image and becomes its pass -- one at a
         // time the engine never saw them together and every .xml landed as a document beside its image.
-        // Link/move only: a copy drop still uploads per file (the batch upload route is not wired yet).
+        // Every mode goes by path, so the same drop pairs the same way in copy, link and move.
         var perItem = urls
-        let looseFiles = mode == .copy ? [] : urls.filter { !Self.isDirectory($0) }
+        let looseFiles = urls.filter { !Self.isDirectory($0) }
         if looseFiles.count >= 2 {
             do {
                 let batch = try await ingestFilesTogether(
@@ -195,13 +195,9 @@ class ImportService {
         // `longRunningAPI`: an online-only Box or iCloud file comes down first, within the engine's own bound
         // (#6248); the 60-second request deadline failed it while it downloaded.
         let response = try await client.longRunningAPI.ingestFilesApiIngestFilesPost(
-            body: .json(.init(
-                paths: urls.map(\.path),
-                parentId: parentId,
-                mode: mode == .move ? .move : .link,
-                extractText: extractText,
-                autoEmbed: autoEmbed
-            ))
+            body: Self.makeSetIngestBody(
+                urls: urls, mode: mode, parentId: parentId, extractText: extractText, autoEmbed: autoEmbed
+            )
         )
         switch response {
         case .ok(let okResponse):
@@ -277,8 +273,7 @@ class ImportService {
     }
 
     /// Import a single file (synchronous - returns document immediately).
-    /// `POST /api/ingest/file` for link/move; `POST /api/documents/import`
-    /// for copy, which uploads the bytes instead of pointing at a path.
+    /// `POST /api/ingest/file`: the engine reads the path, in every mode.
     private func importFile(
         _ url: URL,
         mode: IngestMode,
@@ -293,11 +288,7 @@ class ImportService {
             if didStartAccess { url.stopAccessingSecurityScopedResource() }
         }
 
-        if mode == .copy {
-            return try convertToDocument(try await uploadFileContents(url, parentId: parentId))
-        }
-
-        // LINK/MOVE: the ENGINE reads this path server-side, so it needs a
+        // The ENGINE reads this path server-side (copy mode copies it in), so it needs a
         // grant exactly like a folder does (2026-08-27: 92 link imports
         // 403'd "outside every allowed root" with no grant ever attempted —
         // only directories were granted). try?: a failed grant already logs
@@ -311,37 +302,6 @@ class ImportService {
             autoEmbed: autoEmbed
         )
     }
-
-    /// `.copy`: the app reads the file data and uploads it via multipart — the
-    /// engine never reads `url.path`, so no engine security-scoped grant is
-    /// needed (the caller's app-side `startAccessing` is enough).
-    private func uploadFileContents(
-        _ url: URL,
-        parentId: String?
-    ) async throws -> Components.Schemas.Document {
-        let fileData = try Data(contentsOf: url)
-        // `longRunningAPI`, not `api`: an ingest's duration scales with the
-        // document, not with server health, so the 60-second whole-request
-        // deadline on `api` is the wrong bound for it. A 50-page scan took 61s
-        // and the app reported "All 1 import(s) failed" for an import the engine
-        // then completed (2026-08-04).
-        let response = try await client.longRunningAPI.importFileApiDocumentsImportPost(
-            Self.makeImportUploadInput(
-                data: fileData,
-                filename: url.lastPathComponent,
-                parentId: parentId
-            )
-        )
-        switch response {
-        case .ok(let okResponse):
-            return try okResponse.body.json
-        case .unprocessableContent(let error):
-            let detail = try? error.body.json
-            throw ImportServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ImportServiceError.unexpectedResponse(statusCode)
-        }
-    }
 }
 
 // MARK: - Ingesting a file in place
@@ -354,8 +314,8 @@ class ImportService {
         extractText: Bool?,
         autoEmbed: Bool?
     ) async throws -> Document {
-        // .link / .move: the engine reads (and for .move, deletes) the file
-        // at `url.path`. The sandboxed engine (App Store build) cannot read
+        // The engine reads (copy, link) or moves (.move) the file at `url.path`.
+        // The sandboxed engine (App Store build) cannot read
         // a path the Powerbox granted to the APP — that grant is
         // process-local and not inherited by the child engine. Mint a
         // security-scoped bookmark for the file's PARENT directory and hand

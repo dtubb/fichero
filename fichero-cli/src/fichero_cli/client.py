@@ -1150,16 +1150,18 @@ class FicheroClient:
         )
 
     def import_file(self, path: str | Path, parent_id: str | None = None) -> Document:
-        """Upload a single file to the library (multipart/form-data)."""
+        """Upload one file to the library: `POST /api/documents/import-batch` with a single `files` part."""
         file_path = Path(path).expanduser()
         with file_path.open("rb") as handle:
             raw = self.request(
                 "POST",
-                "/api/documents/import",
+                "/api/documents/import-batch",
                 params={"parent_id": parent_id},
-                files={"file": (file_path.name, handle)},
+                files=[("files", (file_path.name, handle, "application/octet-stream"))],
             )
-            return Document.model_validate(raw)
+        if raw.get("failed"):
+            raise FicheroError(f"{file_path.name}: {next(iter(raw['failed'].values()))}")
+        return Document.model_validate(raw["documents"][0])
 
     # -- workflows ---------------------------------------------------------
     def list_workflows(self) -> list[WorkflowResponse]:
@@ -1933,15 +1935,6 @@ class FicheroClient:
             json={"vectors": vectors, "triples": triples},
         )
         return RebuildResponse.model_validate(raw)
-
-    def import_document(self, path: Path, parent_id: str | None = None) -> Document:
-        with open(path, "rb") as fh:
-            files = {"file": (path.name, fh, "application/octet-stream")}
-            params = {}
-            if parent_id:
-                params["parent_id"] = parent_id
-            raw = self.request("POST", "/api/documents/import", files=files, params=params)
-            return Document.model_validate(raw)
 
     def entity_neighborhood(
         self,

@@ -363,7 +363,7 @@ class TestImportXlsxAction:
 
 
 # ===========================================================================
-# import.upload_file  (POST /api/documents/import)  — undoable -> document.delete
+# import.upload_file  (POST /api/documents/import-batch)  — undoable -> document.delete
 # ===========================================================================
 
 

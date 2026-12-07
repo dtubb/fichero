@@ -2559,60 +2559,6 @@ async def reorder_documents(
     return ReorderResponse.model_validate(result.result)
 
 
-@router.post("/import")
-async def import_file(
-    request: Request,
-    file: UploadFile,
-    parent_id: Optional[str] = None,
-    db: Database = Depends(get_library_database_for_write),
-    ctx: "ActionContext" = Depends(action_context),
-) -> Document:
-    """Import a file and create a document."""
-    from fichero_server.db.storage import UploadTooLargeError, save_uploaded_file
-
-    temp_path: Path | None = None
-
-    try:
-        # Save the uploaded file to temp location
-        temp_path = await save_uploaded_file(
-            file,
-            content_length=request.headers.get("content-length"),
-        )
-        # A zero-byte upload is a failed read at the SOURCE — a drag whose
-        # provider promised data and delivered none (the "Document" node of
-        # 2026-08-23: AppKit names an unnamed empty representation literally
-        # "Document", and accepting it minted a permanent hollow node the
-        # thumbnail pipeline re-fails on forever). Refuse loudly; never
-        # ingest nothing.
-        if temp_path.stat().st_size == 0:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Empty upload refused: {file.filename!r} contained no data",
-            )
-        result = await asyncio.to_thread(
-            registry.invoke,
-            db,
-            "import.upload_file",
-            {
-                "path": str(temp_path),
-                "original_filename": file.filename,
-                "parent_id": parent_id,
-            },
-            ctx,
-        )
-        return Document.model_validate(result.result)
-    except UploadTooLargeError as exc:
-        raise HTTPException(status_code=413, detail=str(exc)) from exc
-
-    finally:
-        # Clean up temp file
-        if temp_path is not None:
-            try:
-                temp_path.unlink()
-            except Exception as e:
-                logger.warning(f"Failed to clean up temp file {temp_path}: {e}")
-
-
 class ImportBatchResponse(BaseModel):
     """What a dropped set became: its documents, and what happened to each layout file."""
 
@@ -2687,7 +2633,7 @@ async def import_files_together(
     """Import files dropped together (multipart, one `files` part each): images and their
     PAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent
     alone cannot pair -- its layout file is not in the request -- so a drop of several files
-    comes here, not to `POST /import` once per file."""
+    comes here, one file or many."""
     from fichero_server.db.storage import UploadTooLargeError, save_uploaded_file
 
     names = [Path(f.filename or "").name for f in files]

@@ -3476,22 +3476,6 @@
       },
       {
         "method": "POST",
-        "path": "/documents/import",
-        "operation_id": "import_file_api_documents_import_post",
-        "summary": "Import File",
-        "path_params": [],
-        "query_params": [
-          {
-            "name": "parent_id",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "request_model": null,
-        "response_model": "Document"
-      },
-      {
-        "method": "POST",
         "path": "/documents/import-batch",
         "operation_id": "import_files_together_api_documents_import_batch_post",
         "summary": "Import Files Together",

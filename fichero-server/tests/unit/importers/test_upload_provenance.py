@@ -109,7 +109,7 @@ def test_pdf_pages_inherit_the_real_name(tmp_path):
 
 
 def test_upload_route_makes_its_page_through_the_one_file_body(client, db, monkeypatch):
-    """`POST /api/documents/import` calls `import_file_impl` on the staged bytes: the import-root check
+    """`POST /api/documents/import-batch` calls `import_file_impl` on the staged bytes: the import-root check
     runs on the staged path and one audit row is written."""
     from fichero_server.api.routes.ingest import core
     from fichero_server.models import ActionAudit, Document
@@ -127,12 +127,13 @@ def test_upload_route_makes_its_page_through_the_one_file_body(client, db, monke
     monkeypatch.setattr(core, "_validate_ingest_path", lambda raw: (checked.append(raw), real_check(raw))[1])
     before = len(db.query(ActionAudit))
 
-    r = client.post("/api/documents/import", files={"file": ("Diario 1893.txt", b"hello diary", "text/plain")})
+    r = client.post("/api/documents/import-batch", files=[("files", ("Diario 1893.txt", b"hello diary", "text/plain"))])
 
     assert r.status_code == 200, r.text
-    assert r.json()["name"] == "Diario 1893.txt"
+    [made] = r.json()["documents"]
+    assert made["name"] == "Diario 1893.txt"
     assert len(checked) == 1 and "fichero_upload" in checked[0]
-    assert db.get(Document, r.json()["id"]) is not None
+    assert db.get(Document, made["id"]) is not None
     assert len(db.query(ActionAudit)) == before + 1
 
 
@@ -140,3 +141,11 @@ def test_the_second_file_import_body_is_gone():
     from fichero_server.api.routes.document import documents
 
     assert not hasattr(documents, "import_uploaded_file_impl")
+
+
+def test_the_one_file_upload_route_is_gone_from_the_contract(client):
+    paths = client.get("/openapi.json").json()["paths"]
+
+    assert "/api/documents/import" not in paths
+    assert "/api/documents/import-batch" in paths
+    assert client.post("/api/documents/import", files={"file": ("a.txt", b"x", "text/plain")}).status_code in (404, 405)
