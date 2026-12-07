@@ -69,9 +69,9 @@ def body_of(step: dict, spec: str, numbers: dict[str, int]) -> str:
     return "\n".join(out) + "\n"
 
 
-def _gh(gh: str, *args) -> str:
+def _gh(gh: str, *args, cwd=None) -> str:
     try:
-        r = subprocess.run([gh, *args], capture_output=True, text=True, timeout=120)
+        r = subprocess.run([gh, *args], capture_output=True, text=True, timeout=120, cwd=cwd)
     except subprocess.TimeoutExpired:
         raise Refused(f"gh {' '.join(args[:2])} timed out after 120 s") from None
     if r.returncode:
@@ -79,31 +79,32 @@ def _gh(gh: str, *args) -> str:
     return r.stdout
 
 
-def find(gh: str, slug: str, title: str) -> int | None:
+def find(gh: str, slug: str, title: str, cwd=None) -> int | None:
     rows = json.loads(_gh(gh, "issue", "list", "--milestone", slug, "--state", "all",
-                          "--json", "number,title", "--limit", "1000") or "[]")
+                          "--json", "number,title", "--limit", "1000", cwd=cwd) or "[]")
     return next((r["number"] for r in rows if r["title"] == title), None)
 
 
-def ensure_labels(gh: str, names: list[str]) -> list[str]:
+def ensure_labels(gh: str, names: list[str], cwd=None) -> list[str]:
     """`gh label create` for each name the repo lacks (one `gh label list` first; an existing label is never re-created).
     Returns the names created. The step key is (milestone, `step:N.M`); no spec label (owner 2026-11-01: the milestone is the spec)."""
-    have = {r["name"] for r in json.loads(_gh(gh, "label", "list", "--json", "name", "--limit", "1000") or "[]")}
+    have = {r["name"] for r in json.loads(_gh(gh, "label", "list", "--json", "name", "--limit", "1000", cwd=cwd) or "[]")}
     made = [n for n in names if n not in have]
     for n in made:
-        _gh(gh, "label", "create", n)
+        _gh(gh, "label", "create", n, cwd=cwd)
     return made
 
 
-def run(spec_path, *, gh: str = "gh", dry_run: bool = False, say=print) -> None:
+def run(spec_path, *, gh: str = "gh", dry_run: bool = False, say=print, cwd=None, text: str | None = None) -> None:
+    """`text` is the spec's content when it is not the file at spec_path (the landed head's, read from git); `cwd` is the repo gh resolves."""
     spec = Path(spec_path)
-    slug, steps = parse(spec.read_text())
+    slug, steps = parse(spec.read_text() if text is None else text)
     numbers: dict[str, int] = {}
     if not dry_run:
-        ensure_labels(gh, ["type:feature", *(f"step:{s['id']}" for s in steps)])
+        ensure_labels(gh, ["type:feature", *(f"step:{s['id']}" for s in steps)], cwd=cwd)
     for s in steps:
         title = title_of(slug, s)
-        n = find(gh, slug, title)
+        n = find(gh, slug, title, cwd=cwd)
         body = body_of(s, spec.as_posix(), numbers)
         labels = f"type:feature,step:{s['id']}"
         if dry_run:
@@ -112,10 +113,10 @@ def run(spec_path, *, gh: str = "gh", dry_run: bool = False, say=print) -> None:
                 numbers[s["id"]] = n
             continue
         if n:
-            _gh(gh, "issue", "edit", str(n), "--body", body, "--add-label", labels)
+            _gh(gh, "issue", "edit", str(n), "--body", body, "--add-label", labels, cwd=cwd)
             action = "update"
         else:
-            url = _gh(gh, "issue", "create", "--milestone", slug, "--title", title, "--body", body, "--label", labels).strip()
+            url = _gh(gh, "issue", "create", "--milestone", slug, "--title", title, "--body", body, "--label", labels, cwd=cwd).strip()
             n = int(url.rstrip("/").rsplit("/", 1)[-1])
             action = "create"
         numbers[s["id"]] = n
