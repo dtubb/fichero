@@ -630,7 +630,7 @@ final class SegmentStoreTests: XCTestCase {
     func testTheStoreConsumesSegmentPassAndRepresentationEventsOnly() {
         let store = Self.storeWithMockTransport()
 
-        XCTAssertEqual(store.changeDomains, ["segment", "pass", "representation"])
+        XCTAssertEqual(store.changeDomains, ["segment", "pass", "representation", "source_setting"])
     }
 
     /// `source.inspector.shows-a-correction-at-once`: a reading written for a line moves THAT line's

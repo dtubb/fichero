@@ -1152,7 +1152,7 @@ final class KnowledgeGraphInspectorSectionTests: XCTestCase {
         )
         // Bounded by the function's own closing brace, a structural marker.
         let scope = try XCTUnwrap(body.components(separatedBy: "\n    }").first)
-        XCTAssertTrue(scope.contains("claimStore.spliceGraphClaim(updated)"))
+        XCTAssertTrue(scope.contains("claimStore.graphs.splice(updated)"))
         XCTAssertFalse(scope.contains("await reload()"), "a patched claim splices — it never triggers a network reload")
     }
 

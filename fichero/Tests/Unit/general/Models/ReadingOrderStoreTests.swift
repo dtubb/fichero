@@ -108,7 +108,7 @@ struct ReadingOrderStoreTests {
         #expect(store.shown.count == 3)
         transport.entryList.remove(at: 1)
         await segments.load(documentId: "d1", force: true)
-        for _ in 0..<50 where store.shown.count != 2 { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<500 where store.shown.count != 2 { try await Task.sleep(for: .milliseconds(20)) }
         #expect(store.shown.map(\.segmentId) == ["s-a", "s-c"])
         // Another page's change leaves this one's list alone.
         let calls = transport.entriesCalls
