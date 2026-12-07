@@ -11,11 +11,12 @@ import re
 import subprocess
 from pathlib import Path
 
-from fichero_builder import burn, journal, milestone, steps
+from fichero_builder import burn, journal, milestone, review, steps, work_store
 
 SPECS = "docs/contributor_manual/specs/"
 DIR = f"{SPECS}_issue-actions/"
 MARK = "## Issues of milestone"
+END = "<!-- end of the issues block -->"
 LABEL = "filed-by-claude"
 BODY_CHARS = 300
 ELSEWHERE = 50  # ponytail: one search page of same-titled open issues elsewhere; a constant until a run shows a milestone with more
@@ -77,8 +78,13 @@ def fetch_text(name: str, subject: str = "", *, gh: str = "gh", cwd=None) -> str
         out.append(f"- #{i['number']} {i['title']}" + (f" [{labels}]" if labels else "") + (f": {body}" if body else ""))
     out += ["", f"Closed ({len(closed)}):", *(f"- #{i['number']} {i['title']}" for i in closed)]
     out += ["", f"Open elsewhere with `{subject}` in the title ({len(near)}):",
-            *(f"- #{i['number']} {i['title']} ({(i.get('milestone') or {}).get('title') or 'no milestone'})" for i in near), "", FORMAT, ""]
+            *(f"- #{i['number']} {i['title']} ({(i.get('milestone') or {}).get('title') or 'no milestone'})" for i in near), "", FORMAT, END, ""]
     return "\n".join(out)
+
+
+def without_block(text: str) -> str:
+    """The brief without the builder's issue block (MARK to END): what the preflight scans. Text after the block, a fix round's or a manager's note, stays."""
+    return re.sub(rf"^{re.escape(MARK)}.*?^{re.escape(END)}$", "", text, flags=re.M | re.S)
 
 
 def brief_block(text: str, root, *, gh: str = "gh") -> str:
@@ -111,10 +117,9 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
 
 
 def _milestone_number(gh: str, cwd, name: str) -> int:
-    rows = json.loads(burn._gh(gh, cwd, "api", "repos/{owner}/{repo}/milestones?state=all&per_page=100") or "[]")
-    for r in rows:
-        if r.get("title") == name:
-            return r["number"]
+    for m in work_store.GithubStore(gh=gh, cwd=cwd).milestones():  # paginated
+        if m["title"] == name:
+            return m["number"]
     raise RuntimeError(f"milestone {name!r} not found on GitHub")
 
 
@@ -142,30 +147,30 @@ def apply_one(a: dict, ms: str, *, gh: str, cwd, head: str = "") -> tuple[bool, 
 
 
 def _show(wt, ref: str, path: str) -> str:
-    r = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(wt), "show", f"{ref}:{path}"], capture_output=True, text=True)
+    r = review._git(wt, "show", f"{ref}:{path}")
     return r.stdout if r.returncode == 0 else ""
 
 
 def _files(wt, head: str) -> list[str]:
-    r = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(wt), "ls-tree", "-r", "--name-only", head, "--", DIR], capture_output=True, text=True)
+    r = review._git(wt, "ls-tree", "-r", "--name-only", head, "--", DIR)
     return [x for x in r.stdout.splitlines() if x.endswith(".txt")]
 
 
 def _spec_of(wt, head: str, stem: str) -> tuple[str, str]:
-    r = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(wt), "ls-tree", "-r", "--name-only", head, "--", SPECS], capture_output=True, text=True)
+    r = review._git(wt, "ls-tree", "-r", "--name-only", head, "--", SPECS)
     path = next((x for x in r.stdout.splitlines() if x.endswith(f"/{stem}.md") and "/_issue-actions/" not in x), "")
     return path, _show(wt, head, path) if path else ""
 
 
-def _applied(spec: str, line: str) -> bool:
-    return any(r.get("event") == "issue-action" and r.get("spec") == spec and r.get("line") == line and r.get("applied") for r in journal.read())
+def _applied() -> set[tuple[str, str]]:
+    return {(r["spec"], r["line"]) for r in journal.read() if r.get("event") == "issue-action" and r.get("applied")}
 
 
 def apply_landed(lane: dict, head: str, *, gh: str = "gh", root=None) -> list[str]:
     """The landed head's `_issue-actions/*.txt` applied (see the module text). Returns the files deleted. A failed gh call leaves the file
     for the next landing; a line already journaled as applied is not applied twice."""
     wt = lane["worktree"]
-    done = []
+    done, applied = [], _applied()
     for f in _files(wt, head):
         stem = Path(f).stem
         spec_rel, spec_text = _spec_of(wt, head, stem)
@@ -175,7 +180,7 @@ def apply_landed(lane: dict, head: str, *, gh: str = "gh", root=None) -> list[st
             journal.append("issue-action", lane=lane["id"], spec=stem, line=ln, kind="refused", applied=False, detail="not one of the five action kinds")
         failed = not ms and any(a["kind"] in ("file", "milestone-description") for a in acts)
         for a in acts:
-            if _applied(stem, a["line"]):
+            if (stem, a["line"]) in applied:
                 continue
             try:
                 if not ms and a["kind"] in ("file", "milestone-description"):
@@ -198,17 +203,15 @@ def apply_landed(lane: dict, head: str, *, gh: str = "gh", root=None) -> list[st
 
 
 def _delete(wt, path: str, lane_id: str) -> bool:
-    g = ["git", "-c", "safe.directory=*", "-C", str(wt)]
+    """`git rm` and a commit of that path alone, in the lane's tree: the caller runs it before the lane's next step is claimed."""
     if not (Path(wt) / path).exists():
         return True
-    msg = journal.STATE / "issue-actions-commit.txt"
-    r = subprocess.run([*g, "rm", "-q", "--", path], capture_output=True, text=True)
+    r = review._git(wt, "rm", "-q", "--", path)
     if r.returncode == 0:
         # ponytail: the deletion rides the lane's branch and lands with its next landing; a lane with no step left leaves it for the manager
-        msg.parent.mkdir(parents=True, exist_ok=True)
-        msg.write_text(f"chore(spec): the applied issue actions of {Path(path).stem} are deleted\n\nThe builder applied every line with gh.\n\nWritten-By: Claude\n")
-        r = subprocess.run([*g, "-c", "user.name=Claude", "-c", "user.email=noreply@anthropic.com", "commit", "-q", "-F", str(msg)], capture_output=True, text=True)
-        msg.unlink(missing_ok=True)
+        r = review._git(wt, "-c", "user.name=Claude", "-c", "user.email=noreply@anthropic.com", "commit", "-q", "-m",
+                        f"chore(spec): the applied issue actions of {Path(path).stem} are deleted\n\nThe builder applied every line with gh.\n\nWritten-By: Claude",
+                        "--", path)
     if r.returncode:
         journal.append("issue-action", lane=lane_id, spec=Path(path).stem, line="delete", kind="delete", applied=False, detail=r.stderr.strip()[-300:])
     return r.returncode == 0

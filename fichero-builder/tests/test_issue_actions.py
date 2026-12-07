@@ -55,8 +55,8 @@ if a[:2] == ["issue", "list"]:
         print("[]")
 elif a[:2] == ["label", "list"]:
     print("[]")
-elif a[0] == "api" and a[-1].startswith("repos/{{owner}}/{{repo}}/milestones?"):
-    print(json.dumps([{{"number": 9, "title": "widgets"}}]))
+elif a[0] == "api" and a[1].startswith("repos/{{owner}}/{{repo}}/milestones?") and "--paginate" in a:
+    print(json.dumps([{{"number": 9, "title": "widgets", "open_issues": 1, "closed_issues": 0}}]))
 elif a[:2] == ["issue", "view"]:
     print(json.dumps({{"state": "OPEN", "labels": [], "title": "t"}}))
 elif a[:2] == ["issue", "create"]:
@@ -90,10 +90,11 @@ def test_a_milestone_flag_names_the_milestone_too(tmp_path):
     assert "`widgets`" in issue_actions.brief_block("run `builder milestone --milestone widgets`", tmp_path, gh=gh)
 
 
-def test_the_brief_block_is_not_scanned_by_the_preflight(tmp_path):
-    body = "Run gh issue list yourself\n\n## Issues of milestone `m`\n- #1 x: gh issue close 4"
-    assert queue.brief_preflight(body.split("\n\n##")[0], "lane")  # the ask above the block is still scanned
-    assert queue.brief_preflight("Do it.\n\n## Issues of milestone `m`\n- #1 x: gh issue close 4\n", "lane") == []
+def test_the_brief_block_is_not_scanned_but_text_after_it_still_is():
+    block = f"## Issues of milestone `m`\n- #1 x: gh issue close 4\n{issue_actions.END}\n"
+    assert queue.brief_preflight("Do it.\n\n" + block, "lane") == []
+    assert queue.brief_preflight("Run gh issue list yourself.\n\n" + block, "lane")  # the ask above is scanned
+    assert queue.brief_preflight("Do it.\n\n" + block + "\nNote: run gh issue close 5\n", "lane")  # a note after it is scanned
 
 
 def test_each_line_kind_parses_and_a_bad_line_is_refused():
@@ -169,3 +170,14 @@ def test_a_gh_failure_keeps_the_file_and_a_second_landing_skips_the_applied_line
     journal.append("issue-action", lane="L", spec="widgets", line="map #5 Step 1.1", kind="map", applied=True, detail="")
     issue_actions.apply_landed({"id": "L", "worktree": str(wt)}, head, gh=gh, root=wt)
     assert not any(x[:2] == ["issue", "edit"] and "5" in x for x in calls(log))  # already applied: not again
+
+
+def test_the_deletion_commits_only_its_own_path(state):
+    gh, _ = fake_gh(state)
+    wt, head = landed_repo(state, "map #5 Step 1.1\n")
+    (wt / "other.txt").write_text("staged by someone else")
+    subprocess.run(["git", "-C", str(wt), "add", "other.txt"], check=True)
+    issue_actions.apply_landed({"id": "L", "worktree": str(wt)}, head, gh=gh, root=wt)
+    shown = subprocess.run(["git", "-C", str(wt), "show", "--name-only", "--format=", "HEAD"], capture_output=True, text=True).stdout.split()
+    assert shown == [issue_actions.DIR + "widgets.txt"]
+    assert "other.txt" in subprocess.run(["git", "-C", str(wt), "diff", "--cached", "--name-only"], capture_output=True, text=True).stdout
