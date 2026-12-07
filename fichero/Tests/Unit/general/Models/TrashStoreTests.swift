@@ -43,11 +43,11 @@ private enum TrashJSON {
         """
         {"id": "\(id)", "name": "\(name)", "doc_type": "\(docType)",
          "deleted_at": "2026-10-10T14:02:00Z", "deleted_by": "ana", "item_count": \(itemCount),
-         "from_folder_id": "box-3", "from_folder_path": "Box 3", "from_folder_state": "live",
+         "from_folder_path": "Box 3", "from_folder_state": "live",
          "from_where": "\(fromWhere)", "reason": "\(reason)",
          "moved_to_project": \(reason == "moved" ? "\"Istmina\"" : "null"), "moved_on": null,
          "transfer_id": null, "why": "\(why)",
-         "document": {"id": "\(id)", "name": "\(name)", "expected_thumbnail_path": "t", "expected_display_path": "d"}}
+         "expected_thumbnail_path": "t", "expected_display_path": "d"}
         """
     }
 
