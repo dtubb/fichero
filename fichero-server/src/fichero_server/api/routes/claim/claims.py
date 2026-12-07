@@ -31,8 +31,6 @@ from fichero_server.models.knowledge import (
     KnowledgeClaim,
     KnowledgeClaimLink,
     KnowledgeEntity,
-    MutationLog,
-    MutationOperationType,
     PredictionMetadata,
     ProvenanceKind,
     ProvenanceLayer,
@@ -734,14 +732,12 @@ def record_claim_delete_rule(db: Database, claim: KnowledgeClaim, actor: str) ->
 
 
 def delete_claim_impl(
-    db: Database, claim_id: str, actor: str, *, write_mutation_log: bool = True
+    db: Database, claim_id: str
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
     """Hard-delete a claim + its orphaning links.
 
-    ``write_mutation_log``: #4864 (audit.one-operation-has-one-undo) -- the
-    registered ``claim.delete`` action passes False (its ActionAudit is the
-    one trail, ``claim.restore`` the one undo); the NLP-draft purge, with no
-    undoable action behind it, keeps the older ``MutationLog`` row.
+    Writes no log of its own: the registered action that calls it records the
+    ``ActionAudit`` row (``claim.delete``, with ``claim.restore`` as its undo).
 
     Returns ``(claim_before, deleted_link_snapshots, affected_entity_ids)`` so
     the caller can emit + so the audited action can invert to ``claim.restore``.
@@ -754,28 +750,6 @@ def delete_claim_impl(
     deleted_links = _delete_claim_links_for_claim(db, claim_id)
     db.delete(claim)
 
-    if not write_mutation_log:
-        return before_state, deleted_links, affected_entity_ids
-
-    # Mutation log row for undo. (#901)
-    try:
-        db.save(
-            MutationLog(
-                entity_type="KnowledgeClaim",
-                entity_id=claim_id,
-                operation=MutationOperationType.delete,
-                before_state={**before_state, "deleted_claim_links": deleted_links},
-                after_state=None,
-                # #4415: name the actor; never let it default.
-                created_by=actor,
-            )
-        )
-    except Exception as exc:
-        import logging
-
-        logging.getLogger(__name__).warning(
-            "delete_claim: mutation log write failed: %s", exc
-        )
     return before_state, deleted_links, affected_entity_ids
 
 
@@ -1518,7 +1492,7 @@ def _action_delete_claim(
         if existing is not None:
             rule_ids = record_claim_delete_rule(db, existing, ctx.actor)
     before_state, deleted_links, affected_entity_ids = delete_claim_impl(
-        db, params.claim_id, ctx.actor, write_mutation_log=False
+        db, params.claim_id
     )
     spec = ChangeSpec(
         domains=["claim"],

@@ -541,7 +541,6 @@
  "POST /api/kg/curation-rules/entity-rules",
  "POST /api/kg/curation-rules/entity-rules/batch",
  "POST /api/kg/entities/{entity_id}/bio",
- "POST /api/kg/entity-curation/audit/{audit_id}/undo",
  "POST /api/kg/entity-curation/authority/link",
  "POST /api/kg/entity-curation/enrich/import",
  "POST /api/kg/entity-curation/enrich/preview",

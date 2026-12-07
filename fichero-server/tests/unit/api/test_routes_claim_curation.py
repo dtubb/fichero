@@ -194,14 +194,14 @@ class TestBatchClaimCuration:
         assert db.get(KnowledgeClaim, "c-1").curation_state == ClaimCurationState.curated
         assert db.get(KnowledgeClaim, "c-2").curation_state == ClaimCurationState.curated
 
-        logs = [m for m in db.all(MutationLog) if m.entity_type == "KnowledgeClaim"]
-        assert len(logs) == 2
-        assert {m.entity_id for m in logs} == {"c-1", "c-2"}
-        for log in logs:
-            assert log.operation.value == "update"
-            assert log.changed_fields == ["curation_state"]
-            assert log.before_state["curation_state"] == "unreviewed"
-            assert log.after_state["curation_state"] == "curated"
+        # One audit row, no MutationLog row (#7228).
+        [audit] = db.query(ActionAudit, action_name="claim.batch_curation")
+        assert audit.after == {"curation_state": "curated", "updated_ids": ["c-1", "c-2"]}
+        assert audit.actor, "the audit row records no actor"
+        assert audit.target_ids == ["c-1", "c-2"]
+        assert audit.after["updated_ids"] == ["c-1", "c-2"]
+        assert len(db.query(ActionAudit, action_name="claim.batch_curation")) == 1
+        assert db.all(MutationLog) == []
 
     def test_batch_skips_unchanged_claims(self, client, db):
         claim = _make_claim("c-1", curation_state=ClaimCurationState.shortlisted)

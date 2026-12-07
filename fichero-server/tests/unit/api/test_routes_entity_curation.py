@@ -302,14 +302,14 @@ class TestBatchEntityCuration:
         assert db.get(KnowledgeEntity, left.id).curation_state.value == "verified"
         assert db.get(KnowledgeEntity, right.id).curation_state.value == "verified"
 
-        logs = [m for m in db.all(MutationLog) if m.entity_type == "KnowledgeEntity"]
-        assert len(logs) == 2
-        assert {m.entity_id for m in logs} == {left.id, right.id}
-        for log in logs:
-            assert log.operation.value == "update"
-            assert log.changed_fields == ["curation_state"]
-            assert log.before_state["curation_state"] == "unreviewed"
-            assert log.after_state["curation_state"] == "verified"
+        # One audit row, no MutationLog row (#7228).
+        [audit] = db.query(ActionAudit, action_name="entity.batch_curation")
+        assert audit.after == {"curation_state": "verified", "updated_ids": [left.id, right.id]}
+        assert audit.actor, "the audit row records no actor"
+        assert audit.target_ids == [left.id, right.id]
+        assert audit.after["updated_ids"] == [left.id, right.id]
+        assert len(db.query(ActionAudit, action_name="entity.batch_curation")) == 1
+        assert db.all(MutationLog) == []
 
     def test_batch_skips_unchanged_entities(self, client, db):
         entity = _make_entity(db, "Alice")
@@ -416,7 +416,7 @@ class TestSplitEntityAction:
         -- the #4415-class lie #4831 found and this fixes. A workflow-
         driven split must record the REAL actor."""
         from fichero_server.actions.registry import ActionContext, registry
-        from fichero_server.models.knowledge import EntityMergeAudit
+        from fichero_server.models import ActionAudit
 
         absorber = _make_entity(db, "Alice")
         absorbed = _make_entity(db, "Alicia")
@@ -430,8 +430,8 @@ class TestSplitEntityAction:
             ctx,
         )
 
-        audit = db.get(EntityMergeAudit, result.result["id"])
-        assert audit.created_by == "workflow"
+        audit = db.get(ActionAudit, result.audit_id)
+        assert audit.actor == "workflow"
 
     def test_action_is_invokable_directly(self, db):
         from fichero_server.actions.registry import ActionContext, registry
@@ -457,7 +457,7 @@ class TestSplitEntityAction:
         Verified at the code (not assumed): undo-of-split restores the
         aliases the split moved away, it does NOT re-merge the split-off
         entities (`merged_into_id` is never touched in that branch)."""
-        from fichero_server.models.knowledge import EntityMergeAudit
+        from fichero_server.knowledge.merge_history import merge_records
 
         absorber = _make_entity(db, "Alice")
         absorber.aliases = ["alice", "moved-alias"]
@@ -477,10 +477,10 @@ class TestSplitEntityAction:
         )
         assert "moved-alias" not in db.get(KnowledgeEntity, absorber.id).aliases
 
-        r = client.post(f"/api/kg/entity-curation/audit/{split.json()['id']}/undo")
+        r = client.post(f"/api/actions/audit/{split.json()['id']}/undo")
 
         assert r.status_code == 200
-        undo_audits = [row for row in db.all(EntityMergeAudit) if row.operation_type.value == "undo_split"]
+        undo_audits = [rec for rec in merge_records(db) if rec["operation_type"] == "undo_split"]
         assert len(undo_audits) == 1
         assert "moved-alias" in db.get(KnowledgeEntity, absorber.id).aliases
         # Split-off status is untouched by undo (verified real behavior).
@@ -490,7 +490,7 @@ class TestSplitEntityAction:
         """#4843: `undo_entity_operation_impl`'s `undo_split` EntityMergeAudit
         used to hardcode `created_by="human"` regardless of who undid it."""
         from fichero_server.actions.registry import ActionContext, registry
-        from fichero_server.models.knowledge import EntityMergeAudit, EntityMergeOperationType
+        from fichero_server.knowledge.merge_history import merge_records
 
         absorber = _make_entity(db, "Alice")
         absorber.aliases = ["alice", "moved-alias"]
@@ -517,14 +517,11 @@ class TestSplitEntityAction:
             db, "entity.unmerge", {"audit_id": split.result["id"]}, undo_ctx,
         )
 
-        undo_split_audits = [
-            row for row in db.all(EntityMergeAudit)
-            if row.operation_type == EntityMergeOperationType.undo_split
-        ]
+        undo_split_audits = [rec for rec in merge_records(db) if rec["operation_type"] == "undo_split"]
         assert len(undo_split_audits) == 1
-        assert undo_split_audits[0].created_by == "mcp-agent"
+        assert undo_split_audits[0]["created_by"] == "mcp-agent"
 
-    def test_a_split_entity_survives_the_nlp_draft_purge(self, db):
+    def test_a_split_entity_survives_the_nlp_draft_purge(self, db, monkeypatch):
         """Closing the loop with entity.purge_nlp_draft, same shape as the
         entity.link_authority test (#4829)."""
         import fichero_server.api.routes.kg.nlp_draft_purge  # noqa: F401
@@ -546,7 +543,9 @@ class TestSplitEntityAction:
         def _stub_svo(text, language=None):
             return [ProposedTriple(subject="Alice", verb="firmó", object="la escritura", sentence=text, char_start=0, char_end=len(text))]
 
-        run_nlp_draft(db, doc, ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
+        # The stubs stand in for spaCy; the model gate and the language guess do not depend on this machine.
+        monkeypatch.setattr("fichero_server.knowledge.spacy_ner.is_pipeline_available", lambda lang: True)
+        run_nlp_draft(db, doc, language="es", ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
         entity = db.query(KnowledgeEntity, canonical_name="Alice")[0]
         other = _make_entity(db, "A. Perez")
 
@@ -605,7 +604,7 @@ class TestBatchCurationAction:
         assert result.ok is True
         assert db.get(KnowledgeEntity, entity.id).curation_state.value == "verified"
 
-    def test_a_curated_entity_survives_the_nlp_draft_purge(self, db):
+    def test_a_curated_entity_survives_the_nlp_draft_purge(self, db, monkeypatch):
         """Unlike `entity.split`/`entity.link_authority`, `entity.batch_
         curation` changes `curation_state` itself -- so a curated entity
         is excluded by `entity.purge_nlp_draft`'s BASE candidate rule
@@ -634,7 +633,9 @@ class TestBatchCurationAction:
         def _stub_svo(text, language=None):
             return [ProposedTriple(subject="Alice", verb="firmó", object="la escritura", sentence=text, char_start=0, char_end=len(text))]
 
-        run_nlp_draft(db, doc, ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
+        # The stubs stand in for spaCy; the model gate and the language guess do not depend on this machine.
+        monkeypatch.setattr("fichero_server.knowledge.spacy_ner.is_pipeline_available", lambda lang: True)
+        run_nlp_draft(db, doc, language="es", ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
         entity = db.query(KnowledgeEntity, canonical_name="Alice")[0]
 
         ctx = ActionContext(actor="human", library_path="/lib/test.fichero")
@@ -717,7 +718,7 @@ class TestUndoEntityOperation:
             lambda *a, **k: calls.append((a, k)),
         )
 
-        r = client.post(f"/api/kg/entity-curation/audit/{merge.json()['id']}/undo")
+        r = client.post(f"/api/actions/audit/{merge.json()['id']}/undo")
 
         assert r.status_code == 200
         audits = [row for row in db.all(ActionAudit) if row.action_name == "entity.unmerge"]
@@ -780,9 +781,8 @@ class TestLinkAuthorityAction:
         assert audits[0].target_ids == [entity.id]
 
     def test_route_still_writes_the_entity_merge_audit(self, client, db):
-        """The inspector's curation history reads EntityMergeAudit -- must
-        keep existing, unchanged in shape, regardless of the action wrapper."""
-        from fichero_server.models.knowledge import EntityMergeAudit, EntityMergeOperationType
+        """The curation history lists the authority link from its action row."""
+        from fichero_server.knowledge.merge_history import merge_records
 
         entity = _make_entity(db, "Alice")
         _make_authority_snapshot(db)
@@ -792,13 +792,10 @@ class TestLinkAuthorityAction:
             json={"entity_id": entity.id, "authority": "wikidata", "authority_id": "Q1"},
         )
 
-        merge_audits = [
-            row for row in db.all(EntityMergeAudit)
-            if row.operation_type == EntityMergeOperationType.authority_link
-        ]
+        merge_audits = [rec for rec in merge_records(db) if rec["operation_type"] == "authority_link"]
         assert len(merge_audits) == 1
-        assert merge_audits[0].target_entity_id == entity.id
-        assert merge_audits[0].created_by == "human"
+        assert merge_audits[0]["target_entity_id"] == entity.id
+        assert merge_audits[0]["created_by"] == "human"
 
     def test_route_writes_a_same_as_link_not_metadata(self, client, db):
         entity = _make_entity(db, "Alice")
@@ -859,7 +856,7 @@ class TestLinkAuthorityAction:
         regardless of who confirmed the match. An agent-driven confirmation
         must record the agent, not a false "human" claim."""
         from fichero_server.actions.registry import ActionContext, registry
-        from fichero_server.models.knowledge import EntityMergeAudit, EntityMergeOperationType
+        from fichero_server.knowledge.merge_history import merge_records
 
         entity = _make_entity(db, "Alice")
         _make_authority_snapshot(db)
@@ -871,12 +868,9 @@ class TestLinkAuthorityAction:
             ctx,
         )
 
-        merge_audits = [
-            row for row in db.all(EntityMergeAudit)
-            if row.operation_type == EntityMergeOperationType.authority_link
-        ]
+        merge_audits = [rec for rec in merge_records(db) if rec["operation_type"] == "authority_link"]
         assert len(merge_audits) == 1
-        assert merge_audits[0].created_by == "mcp-agent"
+        assert merge_audits[0]["created_by"] == "mcp-agent"
 
     def test_not_undoable_no_regression_from_bare_route(self, db):
         """No undo-* machinery exists for authority_link -- confirmed at
@@ -888,7 +882,7 @@ class TestLinkAuthorityAction:
         entry = registry._actions["entity.link_authority"]
         assert entry.undoable is False
 
-    def test_a_linked_entity_survives_the_nlp_draft_purge(self, db):
+    def test_a_linked_entity_survives_the_nlp_draft_purge(self, db, monkeypatch):
         """Closing the loop with #4823's purge: an entity linked through
         the ACTION now shows up via the ActionAudit protection check, not
         just the EntityMergeAudit/metadata fallbacks."""
@@ -911,7 +905,9 @@ class TestLinkAuthorityAction:
         def _stub_svo(text, language=None):
             return [ProposedTriple(subject="Alice", verb="firmó", object="la escritura", sentence=text, char_start=0, char_end=len(text))]
 
-        run_nlp_draft(db, doc, ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
+        # The stubs stand in for spaCy; the model gate and the language guess do not depend on this machine.
+        monkeypatch.setattr("fichero_server.knowledge.spacy_ner.is_pipeline_available", lambda lang: True)
+        run_nlp_draft(db, doc, language="es", ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=lambda p, t: (p, []))
         entity = db.query(KnowledgeEntity, canonical_name="Alice")[0]
         _make_authority_snapshot(db)
 

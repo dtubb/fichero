@@ -186,6 +186,9 @@ class MigrationRunner:
         self.db = db
         self.agent_id = agent_id
         self._progress_callback: Callable[[str, int, int], None] | None = None
+        # What this runner changed, row by row. The `migration.run` action records it as the
+        # ActionAudit's `before`; nothing here is saved on its own (#7228).
+        self.mutations: list[dict] = []
 
     def set_progress_callback(
         self, callback: Callable[[str, int, int], None] | None
@@ -232,21 +235,20 @@ class MigrationRunner:
         changed_fields: list[str] | None = None,
         run_id: str | None = None,
     ) -> str:
-        """Log a mutation for audit trail and potential rollback."""
-        mutation = MutationLog(
-            id=uuid4().hex,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            operation=operation,
-            before_state=before_state,
-            after_state=after_state,
-            changed_fields=changed_fields,
-            run_id=run_id or f"migration_{uuid4().hex[:8]}",
-            agent_id=self.agent_id,
-            created_by="migration_runner",
-        )
-        self.db.save(mutation)
-        return mutation.id
+        """Remember one row change in `self.mutations`, for the run's audit and for rollback."""
+        mutation = {
+            "id": uuid4().hex,
+            "entity_type": entity_type,
+            "entity_id": entity_id,
+            "operation": operation.value,
+            "before_state": before_state,
+            "after_state": after_state,
+            "changed_fields": changed_fields,
+            "run_id": run_id or f"migration_{uuid4().hex[:8]}",
+            "created_at": utc_now().isoformat(),
+        }
+        self.mutations.append(mutation)
+        return mutation["id"]
 
     def migrate_claims_to_multi_source(
         self,
@@ -949,112 +951,114 @@ class MigrationRunner:
         )
         return ["description"]
 
+    def run_command(
+        self,
+        command: str,
+        dry_run: bool = False,
+        batch_size: int | None = None,
+        limit: int | None = None,
+    ) -> MigrationResult:
+        """Run one named migration; the one place a command name becomes a call."""
+        if command == "migrate_claims_to_multi_source":
+            return self.migrate_claims_to_multi_source(dry_run=dry_run, batch_size=batch_size, limit=limit)
+        if command == "backfill_claim_source_metadata":
+            return self.backfill_claim_source_metadata(dry_run=dry_run, batch_size=batch_size)
+        if command == "repair_orphaned_claim_links":
+            return self.repair_orphaned_claim_links(dry_run=dry_run)
+        if command == "repair_kg_svo_repr_leak":
+            return self.repair_kg_svo_repr_leak(dry_run=dry_run)
+        if command == "repair_rtf_escapes":
+            return self.repair_rtf_escapes(dry_run=dry_run, limit=limit)
+        if command == "move_catalogue_narratives_to_descriptions":
+            return self.move_catalogue_narratives_to_descriptions(dry_run=dry_run, **({"batch_size": batch_size} if batch_size else {}))
+        raise ValueError(f"Unknown migration command: {command}")
+
+    def _run_mutations(self, run_id: str) -> list[dict]:
+        """The row changes of a run: the `migration.run` audit's `before`, else rows an older build kept in MutationLog."""
+        from fichero_server.models import ActionAudit
+
+        for audit in self.db.query_json_list_intersects(ActionAudit, "target_ids", [run_id]):
+            if audit.action_name == "migration.run" and audit.before:
+                return list(audit.before.get("mutations", []))
+        return [m.model_dump(mode="json") for m in self.db.query(MutationLog, run_id=run_id)]
+
+    def _was_rolled_back(self, run_id: str) -> bool:
+        from fichero_server.models import ActionAudit
+
+        return any(
+            a.action_name == "migration.rollback"
+            for a in self.db.query_json_list_intersects(ActionAudit, "target_ids", [run_id])
+        )
+
     def rollback(self, run_id: str) -> RollbackResult:
-        """Rollback mutations from a migration run.
+        """Rollback the mutations of a migration run, newest first, restoring each row to its before_state.
 
-        Reverts all mutations logged with the given run_id, restoring
-        entities to their before_state.
-
-        Args:
-            run_id: The migration run ID to rollback
-
-        Returns:
-            RollbackResult with counts of restored entities
+        Does not record that it ran: the `migration.rollback` action's audit is that record.
         """
         result = RollbackResult(audit_id=run_id, status=MigrationStatus.running)
 
-        try:
-            # Find all mutations for this run
-            mutations = self.db.query(MutationLog, run_id=run_id)
-
-            if not mutations:
-                result.status = MigrationStatus.failed
-                result.error_message = f"No mutations found for run_id: {run_id}"
-                return result
-
-            # Sort by created_at descending to undo in reverse order
-            mutations.sort(key=lambda m: m.created_at, reverse=True)
-
-            for mutation in mutations:
-                try:
-                    if mutation.operation == MutationOperationType.create:
-                        # Delete the created entity
-                        self._rollback_create(mutation)
-                    elif mutation.operation == MutationOperationType.update:
-                        # Restore to before_state
-                        self._rollback_update(mutation)
-                    elif mutation.operation == MutationOperationType.delete:
-                        # Recreate from before_state
-                        self._rollback_delete(mutation)
-
-                    result.restored += 1
-
-                except Exception as e:
-                    logger.error(f"Failed to rollback mutation {mutation.id}: {e}")
-                    result.failed += 1
-
-            # Mark mutations as rolled back
-            for mutation in mutations:
-                mutation.reversal_id = f"rollback_{uuid4().hex[:8]}"
-                self.db.save(mutation)
-
-            result.status = MigrationStatus.rolled_back
-            result.completed_at = utc_now()
-
-            logger.info(
-                f"Rollback complete: {result.restored} restored, {result.failed} failed"
-            )
-
-        except Exception as e:
+        mutations = self._run_mutations(run_id)
+        if not mutations:
             result.status = MigrationStatus.failed
-            result.error_message = str(e)
-            result.completed_at = utc_now()
-            logger.error(f"Rollback failed: {e}")
-            raise
+            result.error_message = f"No mutations found for run_id: {run_id}"
+            return result
 
+        mutations.sort(key=lambda m: m["created_at"], reverse=True)
+        for mutation in mutations:
+            try:
+                if mutation["operation"] == MutationOperationType.create.value:
+                    self._rollback_create(mutation)
+                elif mutation["operation"] == MutationOperationType.update.value:
+                    self._rollback_update(mutation)
+                elif mutation["operation"] == MutationOperationType.delete.value:
+                    self._rollback_delete(mutation)
+                result.restored += 1
+            except Exception as e:
+                logger.error(f"Failed to rollback mutation {mutation['id']}: {e}")
+                result.failed += 1
+
+        result.status = MigrationStatus.rolled_back
+        result.completed_at = utc_now()
+        logger.info(f"Rollback complete: {result.restored} restored, {result.failed} failed")
         return result
 
-    def _rollback_create(self, mutation: MutationLog) -> None:
+    def _rollback_create(self, mutation: dict) -> None:
         """Rollback a create operation by deleting the entity."""
-        # Get the model class from entity_type
-        model_cls = self._get_model_class(mutation.entity_type)
+        model_cls = self._get_model_class(mutation["entity_type"])
         if model_cls:
-            entity = self.db.get(model_cls, mutation.entity_id)
+            entity = self.db.get(model_cls, mutation["entity_id"])
             if entity:
                 self.db.delete(entity)
 
-    def _rollback_update(self, mutation: MutationLog) -> None:
+    def _rollback_update(self, mutation: dict) -> None:
         """Rollback an update operation by restoring before_state."""
-        if not mutation.before_state:
+        if not mutation["before_state"]:
             return
 
-        model_cls = self._get_model_class(mutation.entity_type)
+        model_cls = self._get_model_class(mutation["entity_type"])
         if not model_cls:
             return
 
-        entity = self.db.get(model_cls, mutation.entity_id)
+        entity = self.db.get(model_cls, mutation["entity_id"])
         if not entity:
             return
 
-        # Restore fields from before_state
-        for field_name, value in mutation.before_state.items():
+        for field_name, value in mutation["before_state"].items():
             if hasattr(entity, field_name):
                 setattr(entity, field_name, value)
 
         self.db.save(entity)
 
-    def _rollback_delete(self, mutation: MutationLog) -> None:
+    def _rollback_delete(self, mutation: dict) -> None:
         """Rollback a delete operation by recreating the entity."""
-        if not mutation.before_state:
+        if not mutation["before_state"]:
             return
 
-        model_cls = self._get_model_class(mutation.entity_type)
+        model_cls = self._get_model_class(mutation["entity_type"])
         if not model_cls:
             return
 
-        # Recreate entity from before_state
-        entity = model_cls(**mutation.before_state)
-        self.db.save(entity)
+        self.db.save(model_cls(**mutation["before_state"]))
 
     def _get_model_class(self, entity_type: str) -> type | None:
         """Get model class from entity type name."""
@@ -1064,7 +1068,6 @@ class MigrationRunner:
             "KnowledgeClaimLink": KnowledgeClaimLink,
             "Document": Document,
             "ContentRepresentation": ContentRepresentation,
-            "MutationLog": MutationLog,
         }
         return model_map.get(entity_type)
 
@@ -1091,7 +1094,7 @@ class MigrationRunner:
         Idempotent: a cleared folder no longer matches, and a left file already has its reading,
         so a second run changes nothing. One SQL pass over the narrative artifacts (one per
         catalogued target, never the whole document table), written in batches, one transaction
-        per batch; every change is in the mutation log under one run id, so ``rollback`` reverts it.
+        per batch; every change is in the run's ``migration.run`` audit under one run id, so ``rollback`` reverts it.
         """
         result = MigrationResult(
             migration_name="move_catalogue_narratives_to_descriptions",
@@ -1209,6 +1212,17 @@ class MigrationRunner:
     def _is_container(doc_type: str | None) -> bool:
         return doc_type in ("folder", "group")
 
+    @staticmethod
+    def _narrative_needs_reading(c: dict, existing: dict[str, set[str]]) -> bool:
+        """A narrative text no live description reading of its document holds yet."""
+        return c["text"] not in existing.get(c["document_id"], set())
+
+    def _narrative_needs_work(self, c: dict, existing: dict[str, set[str]]) -> bool:
+        """The migration changes something for this candidate: a folder's text moves, or a reading is made."""
+        return not c["person_edited"] and (
+            self._is_container(c["doc_type"]) or self._narrative_needs_reading(c, existing)
+        )
+
     def _classify_narrative_candidate(
         self, c: dict, moved: list[str], files_left: list[str], edited_left: list[str]
     ) -> str:
@@ -1235,7 +1249,7 @@ class MigrationRunner:
         if outcome == "edited":
             return
         doc_id = c["document_id"]
-        if c["text"] not in existing.get(doc_id, set()):
+        if self._narrative_needs_reading(c, existing):
             reading = ContentRepresentation(
                 document_id=doc_id,
                 kind="description",
@@ -1286,22 +1300,25 @@ class MigrationRunner:
         records = self.db.query(MigrationRunRecord, run_id=run_id)
         run_records = [record for record in records if isinstance(record, MigrationRunRecord)]
         if run_records:
-            return run_records[0].model_dump()
+            summary = run_records[0].model_dump()
+            if self._was_rolled_back(run_id):
+                summary["status"] = MigrationStatus.rolled_back.value
+            return summary
 
-        mutations = self.db.query(MutationLog, run_id=run_id)
+        mutations = self._run_mutations(run_id)
         if not mutations:
             return None
 
-        all_reversed = all(bool(m.reversal_id) for m in mutations)
-        status = MigrationStatus.rolled_back.value if all_reversed else MigrationStatus.completed.value
-
+        reversed_ = self._was_rolled_back(run_id) or all(m.get("reversal_id") for m in mutations)
+        status = MigrationStatus.rolled_back.value if reversed_ else MigrationStatus.completed.value
+        created = [m["created_at"] for m in mutations]
         return {
             "run_id": run_id,
             "status": status,
             "total_mutations": len(mutations),
-            "entity_types": list(set(m.entity_type for m in mutations)),
-            "created_at": min(m.created_at for m in mutations).isoformat(),
-            "last_mutation": max(m.created_at for m in mutations).isoformat(),
+            "entity_types": list({m["entity_type"] for m in mutations}),
+            "created_at": min(created),
+            "last_mutation": max(created),
         }
 
     def validate_migration_safety(
@@ -1629,24 +1646,39 @@ def migrate_claims_to_multi_source(
     return result.migrated, result.skipped
 
 
-def move_catalogue_narratives_on_open(db: Database) -> MigrationResult:
-    """Run `move_catalogue_narratives_to_descriptions` when a project opens, and say in the engine
-    log what it did: how many texts it moved, and how many it left and why. Quiet when there is
-    nothing to report. A failure is logged and the project still opens."""
-    result = MigrationRunner(db).move_catalogue_narratives_to_descriptions()
-    details = result.details
-    if result.status is MigrationStatus.failed:
-        logger.error("Catalogue narrative migration failed: %s", result.error_message)
+def move_catalogue_narratives_on_open(db: Database) -> dict | None:
+    """Run `move_catalogue_narratives_to_descriptions` when a project opens, as the `migration.run`
+    action (one audit row), and say in the engine log what it did: how many texts it moved, and
+    how many it left and why. Quiet when there is nothing to report. A failure is logged and the
+    project still opens. Returns the run's result dict, or None when no text would be moved or read (no run, no audit)."""
+    from pathlib import Path
+
+    from fichero_server.actions.registry import ActionContext, registry
+    from fichero_server.api.routes.system import migrations as _registers_migration_actions  # noqa: F401
+
+    runner = MigrationRunner(db)
+    candidates = runner._catalogue_narrative_candidates()
+    existing = runner._live_description_texts([c["document_id"] for c in candidates])
+    # A text a person saved, and a file whose description reading exists, are left: no run.
+    if not any(runner._narrative_needs_work(c, existing) for c in candidates):
+        return None
+    ctx = ActionContext(actor="system", library_path=str(Path(db.path).parent), is_bootstrap=True)
+    result = registry.invoke(
+        db, "migration.run", {"command": "move_catalogue_narratives_to_descriptions"}, ctx
+    ).result
+    details = result["details"]
+    if result["status"] == MigrationStatus.failed.value:
+        logger.error("Catalogue narrative migration failed: %s", result["error_message"])
         return result
     files_left = details.get("left_file_document_ids", [])
     edited_left = details.get("left_person_edited_document_ids", [])
-    if result.migrated or details.get("readings_made") or files_left or edited_left:
+    if result["migrated"] or details.get("readings_made") or files_left or edited_left:
         logger.info(
             "Catalogue narrative migration (#5599, run %s): moved %d folder text(s) into a "
             "description reading and cleared them; made %d description reading(s); left %d "
             "file(s) whose text is the narrative (a file's text is its own transcription and "
             "what it held before cannot be recovered): %s; left %d text(s) a person saved: %s",
-            details.get("run_id"), result.migrated, details.get("readings_made", 0),
+            details.get("run_id"), result["migrated"], details.get("readings_made", 0),
             len(files_left), files_left[:20], len(edited_left), edited_left[:20],
         )
     return result

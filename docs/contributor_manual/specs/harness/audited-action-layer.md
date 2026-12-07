@@ -309,7 +309,7 @@ Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.m
 
 #### Step 1.2 — MutationLog and its undo route retire; ActionAudit is the one log (#7228)
 - Behaviours: `audit.one-log-not-two`
-- Tests: fichero-server/tests/unit/kg/test_mutations.py (new cases in that file): no source constructs a MutationLog; the document-delete cascade and the NLP-draft purge write one ActionAudit row each
+- Tests: fichero-server/tests/unit/api/test_mutation_log_names_its_actor.py (no source constructs a MutationLog), fichero-server/tests/unit/kg/test_mutations.py (an entity, claim or document delete writes one ActionAudit row and no MutationLog row), fichero-server/tests/unit/api/test_routes_documents.py (the NLP-draft purge writes no MutationLog row)
 - Size: M
 
 #### Step 1.3 — merge, split and authority link write one trail; the entity-curation audit routes go (#7229)

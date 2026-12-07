@@ -401,7 +401,7 @@ def test_n5_the_entity_and_kg_routes_hide_what_rests_on_a_denied_page_and_aggreg
 #: walks or rewrites the whole library's knowledge rows, because it cannot be filtered after the fact.
 _WHOLE_LIBRARY_FAMILIES = [
     ("GET", "/api/kg/predictions", None), ("GET", "/api/kg/pykeen/stored", None), ("GET", "/api/kg/review/summary", None),
-    ("GET", "/api/kg/mutations", None), ("GET", "/api/kg/inclusion", None), ("GET", "/api/kg/entities/x/readable", None),
+    ("GET", "/api/kg/inclusion", None), ("GET", "/api/kg/entities/x/readable", None),
     ("GET", "/api/kg/curation-rules/claim-rules", None), ("GET", "/api/kg/entity-curation/audit", None),
     ("GET", "/api/kg/export/rdf", None), ("GET", "/api/kg/triangulation", None), ("GET", "/api/claims/x/links", None),
     ("GET", "/api/entities/x/inspector", None), ("GET", "/api/claims/queues/unreviewed", None),

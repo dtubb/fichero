@@ -2,7 +2,8 @@
 (`record.check.is-read-from-decisions`). No table of its own.
 
 Built so far: the two pair kinds, `pair_within` (both names in one archive) and `pair_across` (names in two).
-Their rows come from `EntityMatchCandidate` (accepted, rejected) and `EntityMergeAudit` (merge, split).
+Their rows come from `EntityMatchCandidate` (accepted, rejected) and the merge and split action rows
+(`knowledge.merge_history`).
 The name, statement, event and document date-and-place kinds have no person-decision rows yet and are refused
 by name, never returned empty.
 """
@@ -68,8 +69,6 @@ def check_set(db, kind: str) -> list[CheckPair]:
         )
     from fichero_server.models.knowledge import (
         EntityMatchCandidate,
-        EntityMergeAudit,
-        EntityMergeOperationType,
         KnowledgeEntity,
         PendingMatchState,
     )
@@ -99,18 +98,17 @@ def check_set(db, kind: str) -> list[CheckPair]:
             add(cand.survivor_entity_id, cand.candidate_entity_id, truth, cand.decided_by,
                 cand.decided_at or cand.created_at, "match_candidate", cand.id)
 
-    for audit in db.query(EntityMergeAudit):
-        if audit.reversal_id != audit.id:  # undone, or an undo's own row
+    from fichero_server.knowledge.merge_history import merge_records
+
+    for record in merge_records(db):
+        if record["undone"]:
             continue
-        if audit.operation_type == EntityMergeOperationType.merge:
-            truth = "same"
-        elif audit.operation_type == EntityMergeOperationType.split:
-            truth = "different"
-        else:
+        truth = {"merge": "same", "split": "different"}.get(record["operation_type"])
+        if truth is None:  # an undo's own row, an authority link
             continue
-        for source_id in audit.source_entity_ids:
-            add(audit.target_entity_id, source_id, truth, audit.created_by, audit.created_at,
-                "entity_merge_audit", audit.id)
+        for source_id in record["source_entity_ids"]:
+            add(record["target_entity_id"], source_id, truth, record["created_by"], record["created_at"],
+                "entity_merge_audit", record["id"])
 
     out = []
     for pair in rows.values():

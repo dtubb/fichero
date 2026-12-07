@@ -4730,14 +4730,6 @@ def fichero_knowledge_graph_list_entity_audits(
     return _rt.call("GET", "/api/kg/entity-curation/audit", params={"entity_id": entity_id, "limit": limit})
 
 
-def fichero_knowledge_graph_undo_entity_operation(
-    *,
-    audit_id: Annotated[str, Field(description='Audit Id')],
-) -> Any:
-    'Undo Entity Operation\n\nRoute: POST /api/kg/entity-curation/audit/{audit_id}/undo (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/kg/entity-curation/audit/{audit_id}/undo")
-
-
 def fichero_knowledge_graph_link_external_authority(
     *,
     authority: Annotated[str, Field(description='Authority. One of: wikidata, viaf, loc, pleiades, tgn, geonames, whg.')],
@@ -4793,7 +4785,7 @@ def fichero_knowledge_graph_dedupe_entities(
     propose: Annotated[Optional[bool], Field(description='Put each planned pair into the entity review queue (/api/kg/review/pairs) for a person to accept or reject, instead of merging. A pair already queued, accepted or rejected is skipped. Default: false.')] = None,
     spelling_variants: Annotated[Optional[bool], Field(description='Also group same-type entities whose names are the same name written differently (old spelling, accents, the usual abbreviations, titles; kg.entity.variant-spellings-proposed). These are proposed for review, never merged: with apply this is refused. Default: false.')] = None,
 ) -> Any:
-    'Plan (dry-run) or apply batch entity dedupe via audited merges\n\nGroups same-type entities by normalized canonical name and alias collision (plus an opt-in similarity tier) and either returns the merge plan (default) or executes it — every merge going through the audited, undoable entity.merge action, one EntityMergeAudit per group. Cross-type merges are structurally impossible; rejected and already-merged entities never participate; only unreviewed entities are absorbed unless include_reviewed is set. (#4508)\n\nRoute: POST /api/kg/entity-curation/dedupe (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
+    'Plan (dry-run) or apply batch entity dedupe via audited merges\n\nGroups same-type entities by normalized canonical name and alias collision (plus an opt-in similarity tier) and either returns the merge plan (default) or executes it — every merge going through the audited, undoable entity.merge action, one action row per group. Cross-type merges are structurally impossible; rejected and already-merged entities never participate; only unreviewed entities are absorbed unless include_reviewed is set. (#4508)\n\nRoute: POST /api/kg/entity-curation/dedupe (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/kg/entity-curation/dedupe", json=_rt.body({"apply": apply, "include_reviewed": include_reviewed, "min_similarity": min_similarity, "propose": propose, "spelling_variants": spelling_variants}))
 
 
@@ -4985,22 +4977,6 @@ def fichero_knowledge_graph_upsert_inclusion(
 ) -> Any:
     'Upsert Inclusion\n\nUpsert an inclusion rule. Most-recent row wins per (scope, target).\n\nRoute: POST /api/kg/inclusion (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/kg/inclusion", json=_rt.body({"included": included, "reason": reason, "scope_type": scope_type, "target_id": target_id, "updated_by": updated_by}))
-
-
-def fichero_knowledge_graph_list_mutations(
-    *,
-    limit: Annotated[Optional[int], Field(description='Limit')] = None,
-) -> Any:
-    'List recent KG mutations (newest first)\n\nRecent entity/claim edits + deletes for undo. (#901)\n\nRoute: GET /api/kg/mutations (toolset `knowledge-graph`; reads).'
-    return _rt.call("GET", "/api/kg/mutations", params={"limit": limit})
-
-
-def fichero_knowledge_graph_undo_mutation(
-    *,
-    mutation_id: Annotated[str, Field(description='Mutation Id')],
-) -> Any:
-    'Reverse a previous KG mutation\n\nRestores the before-state of a previously-logged mutation. Writes a new ``restore``-type MutationLog row pointing back at the original via reversal_id, so the undo itself is auditable. (#901)\n\nRoute: POST /api/kg/mutations/{mutation_id}/undo (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/kg/mutations/{mutation_id}/undo")
 
 
 def fichero_knowledge_graph_list_prediction_runs(
@@ -5217,7 +5193,7 @@ def fichero_knowledge_graph_accept_pair(
     *,
     pair_id: Annotated[str, Field(description='Pair Id')],
 ) -> Any:
-    "Merge candidate into survivor — accept the suggested match\n\nReassigns every claim that referenced the candidate to the survivor instead, folds candidate.canonical_name + aliases into survivor.aliases, soft-deletes the candidate via merged_into_id, drops the candidate's LanceDB vector, and refreshes the survivor's vector. Writes an EntityMergeAudit for reversibility. (#899 Phase D / #377)\n\nRoute: POST /api/kg/review/pairs/{pair_id}/accept (toolset `knowledge-graph`; changes data, as the agent account when one exists)."
+    "Merge candidate into survivor — accept the suggested match\n\nReassigns every claim that referenced the candidate to the survivor instead, folds candidate.canonical_name + aliases into survivor.aliases, soft-deletes the candidate via merged_into_id, drops the candidate's LanceDB vector, and refreshes the survivor's vector. Writes one action row for reversibility. (#899 Phase D / #377)\n\nRoute: POST /api/kg/review/pairs/{pair_id}/accept (toolset `knowledge-graph`; changes data, as the agent account when one exists)."
     return _rt.call("POST", f"/api/kg/review/pairs/{pair_id}/accept")
 
 
@@ -5772,7 +5748,7 @@ def fichero_migrations_rollback(
     *,
     run_id: Annotated[str, Field(description='Migration run ID to rollback.')],
 ) -> Any:
-    'Rollback Migration\n\nRollback a migration using its audit ID.\n\nRestores all entities modified by the migration to their\npre-migration state. This is only possible if the mutation\nlogs are still present.\n\nRoute: POST /api/migrations/rollback (toolset `migrations`; changes data, as the agent account when one exists).'
+    'Rollback Migration\n\nRollback a migration using its run id, as the `migration.rollback` action.\n\nRestores all rows modified by the migration to their pre-migration\nstate, from the `migration.run` audit row that holds them.\n\nRoute: POST /api/migrations/rollback (toolset `migrations`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/migrations/rollback", json=_rt.body({"run_id": run_id}))
 
 
@@ -5783,7 +5759,7 @@ def fichero_migrations_run(
     dry_run: Annotated[Optional[bool], Field(description='Validate without making changes. Default: false.')] = None,
     limit: Annotated[Optional[int], Field(description='Maximum items to process.')] = None,
 ) -> Any:
-    'Run Migration\n\nRun a migration with optional dry-run mode.\n\nDry-run mode validates the migration and returns counts without\nmaking any changes to the database. The audit_id can be used\nto rollback the migration if needed.\n\nRoute: POST /api/migrations/run (toolset `migrations`; changes data, as the agent account when one exists).'
+    'Run Migration\n\nRun a migration with optional dry-run mode, as the `migration.run` action.\n\nDry-run mode validates the migration and returns counts without\nmaking any changes to the database. The run id (`audit_id`) can be\nused to rollback the migration if needed.\n\nRoute: POST /api/migrations/run (toolset `migrations`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/migrations/run", json=_rt.body({"batch_size": batch_size, "command": command, "dry_run": dry_run, "limit": limit}))
 
 
@@ -10421,7 +10397,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_knowledge_graph_generate_entity_bio", "knowledge-graph", "POST", "/api/kg/entities/{entity_id}/bio", fichero_knowledge_graph_generate_entity_bio),
     GeneratedTool("fichero_knowledge_graph_get_entity_readable", "knowledge-graph", "GET", "/api/kg/entities/{entity_id}/readable", fichero_knowledge_graph_get_entity_readable),
     GeneratedTool("fichero_knowledge_graph_list_entity_audits", "knowledge-graph", "GET", "/api/kg/entity-curation/audit", fichero_knowledge_graph_list_entity_audits),
-    GeneratedTool("fichero_knowledge_graph_undo_entity_operation", "knowledge-graph", "POST", "/api/kg/entity-curation/audit/{audit_id}/undo", fichero_knowledge_graph_undo_entity_operation),
     GeneratedTool("fichero_knowledge_graph_link_external_authority", "knowledge-graph", "POST", "/api/kg/entity-curation/authority/link", fichero_knowledge_graph_link_external_authority),
     GeneratedTool("fichero_knowledge_graph_refresh_external_authority", "knowledge-graph", "POST", "/api/kg/entity-curation/authority/refresh", fichero_knowledge_graph_refresh_external_authority),
     GeneratedTool("fichero_knowledge_graph_get_external_authority_settings", "knowledge-graph", "GET", "/api/kg/entity-curation/authority/settings", fichero_knowledge_graph_get_external_authority_settings),
@@ -10449,8 +10424,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_knowledge_graph_triangles", "knowledge-graph", "GET", "/api/kg/graph/triangles/{entity_id}", fichero_knowledge_graph_triangles),
     GeneratedTool("fichero_knowledge_graph_list_inclusion", "knowledge-graph", "GET", "/api/kg/inclusion", fichero_knowledge_graph_list_inclusion),
     GeneratedTool("fichero_knowledge_graph_upsert_inclusion", "knowledge-graph", "POST", "/api/kg/inclusion", fichero_knowledge_graph_upsert_inclusion),
-    GeneratedTool("fichero_knowledge_graph_list_mutations", "knowledge-graph", "GET", "/api/kg/mutations", fichero_knowledge_graph_list_mutations),
-    GeneratedTool("fichero_knowledge_graph_undo_mutation", "knowledge-graph", "POST", "/api/kg/mutations/{mutation_id}/undo", fichero_knowledge_graph_undo_mutation),
     GeneratedTool("fichero_knowledge_graph_list_prediction_runs", "knowledge-graph", "GET", "/api/kg/predictions", fichero_knowledge_graph_list_prediction_runs),
     GeneratedTool("fichero_knowledge_graph_generate_heuristic_predictions", "knowledge-graph", "POST", "/api/kg/predictions/heuristic", fichero_knowledge_graph_generate_heuristic_predictions),
     GeneratedTool("fichero_knowledge_graph_apply_prediction_run", "knowledge-graph", "POST", "/api/kg/predictions/{run_id}/apply", fichero_knowledge_graph_apply_prediction_run),

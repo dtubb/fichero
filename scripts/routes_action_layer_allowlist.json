@@ -7,13 +7,6 @@
     "issue": 4831
   },
   {
-    "file": "fichero-server/src/fichero_server/api/routes/kg/mutations.py",
-    "function": "undo_mutation",
-    "class": "violation",
-    "reason": "#4831, not mechanical: ruled 2026-10-04 to retire in favour of the registry's undo; it now serves only MutationLog rows with no undoable action behind them (#4864). Wrapping an undo route in its own action would add a third trail; it goes when those rows have actions.",
-    "issue": 4831
-  },
-  {
     "file": "fichero-server/src/fichero_server/api/routes/kg/predictions.py",
     "function": "generate_heuristic_predictions",
     "class": "by-design",

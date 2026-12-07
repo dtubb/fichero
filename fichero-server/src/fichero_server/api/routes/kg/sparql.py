@@ -173,8 +173,8 @@ async def sparql_query(
             detail=(
                 "Mutating SPARQL verbs (INSERT / DELETE / DROP / CLEAR / "
                 "LOAD / CREATE / COPY / MOVE / ADD) are not permitted on "
-                "this endpoint. Use the typed mutation routes "
-                "(/api/kg/mutations) or rebuild via /api/kg/rebuild."
+                "this endpoint. Use the typed KG routes "
+                "or rebuild via /api/kg/rebuild."
             ),
         )
 
