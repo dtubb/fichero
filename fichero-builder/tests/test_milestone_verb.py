@@ -437,4 +437,18 @@ def test_the_context_lists_at_most_ten_landed_commits_and_the_queued_siblings(tm
     (tmp_path / "s.md").write_text("x")
     out = milestone.context_lines(tmp_path / "s.md", "2.1", str(tmp_path), {"clusters": []}, [5], queued=[("2.2", "train"), ("2.1", "queued")])
     assert len([x for x in out if x.startswith("landed already")]) == 10
-    assert any(x.startswith("sibling step 2.2 (train)") for x in out) and not any("sibling step 2.1" in x for x in out)
+    assert any(x.startswith("sibling step 2.2 (train in the queue)") for x in out) and not any("sibling step 2.1" in x for x in out)
+
+
+def test_enqueue_with_state_reads_the_queued_siblings_from_that_states_queue(tmp_path, monkeypatch):
+    """The siblings in a brief come from the queue.json of --state, not of the default state."""
+    from fichero_builder import journal, queue
+
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    queue.add("m1", "/wr/wt-m1", "9.9", str(tmp_path / "b.txt"), [99])
+    monkeypatch.setattr(journal, "STATE", tmp_path / "default")
+    (tmp_path / "spec.md").write_text(SPEC)
+    (tmp_path / "harness.toml").write_text('[brief]\nrules = "Rule one."\n[jail]\nworkroot = "/wr"\n')
+    cli.main(["milestone", "m1", "--spec", str(tmp_path / "spec.md"), "--repo-dir", str(tmp_path), "--out", str(tmp_path / "out"),
+              "--base", "abc1234", "--gh", _fake_gh(tmp_path), "--enqueue", "--state", str(tmp_path / "s")])
+    assert "sibling step 9.9 (queued in the queue)" in (tmp_path / "out" / "brief-step-1.1.txt").read_text()

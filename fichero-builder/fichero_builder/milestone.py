@@ -219,7 +219,7 @@ def landed_commits(repo: str, numbers: list[int], limit: int = LANDED_MAX) -> li
         return []
     r = subprocess.run(["git", "-C", repo, "log", f"-{limit}", "--format=%h %s", "-E", "--grep", "#(" + "|".join(str(n) for n in numbers) + r")([^0-9]|$)"],
                        capture_output=True, text=True)
-    return r.stdout.splitlines()[:limit]
+    return r.stdout.splitlines()
 
 
 def context_lines(spec_path, step: str, repo: str, planned: dict, numbers: list[int], queued=()) -> list[str]:
@@ -239,11 +239,11 @@ def context_lines(spec_path, step: str, repo: str, planned: dict, numbers: list[
     landed = landed_commits(repo, numbers)
     out += [f"landed already for this milestone: {c}" for c in landed]
     mine = {step, step.split(".p")[0]}
-    sib = {c["step"]: c["title"] for c in planned["clusters"] if c.get("of", c["step"]) not in mine and c["step"] not in mine}
+    sib = {c["step"]: "planned beside you: " + c["title"] for c in planned["clusters"] if c.get("of", c["step"]) not in mine and c["step"] not in mine}
     for s_, st in queued:
         if s_ not in mine and s_.split(".p")[0] not in mine:
-            sib.setdefault(s_, st)
-    out += [f"sibling step {s_} ({t}): queued or in a train; do not touch its files" for s_, t in sib.items()]
+            sib.setdefault(s_, f"{st} in the queue")
+    out += [f"sibling step {s_} ({t}); do not touch its files" for s_, t in sib.items()]
     return out
 
 
