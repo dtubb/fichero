@@ -2828,7 +2828,6 @@ def milestone_review(procs: Procs, lane: dict, step: dict, r: dict) -> None:
     mark = journal.STATE / f"milestone-review-{area}"
     if mark.exists():
         return
-    mark.write_text(r["head"])
     try:
         rc, msg = review.start(root, area, written_by=review.written_by_of(root, review.MILESTONE_ROLE), role=review.MILESTONE_ROLE, milestone=ms,
                                scope=f"milestone {ms}: the code its steps changed, its spec, its open issues")
@@ -2837,6 +2836,8 @@ def milestone_review(procs: Procs, lane: dict, step: dict, r: dict) -> None:
     journal.append("queue", lane=f"review-{area}", step="review", state="milestone-review" if rc == 0 else "milestone-review-failed", detail=msg[:300])
     if rc:
         alert(lane["id"], step["step"], f"the review of milestone {ms} was not queued: {msg}"[:300], "", [])
+    else:
+        mark.write_text(r["head"])  # only a queued review stops the next landing from queueing another
 
 
 def milestone_review_landed(procs: Procs, lane: dict, step: dict, r: dict, gh: str = "gh") -> None:

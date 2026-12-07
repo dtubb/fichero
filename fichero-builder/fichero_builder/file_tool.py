@@ -42,7 +42,7 @@ def run(*, milestone: str, title: str, body: str, labels: list[str], gh: str = "
 
 
 NOTE = re.compile(r"^\s*(?:[-*]\s*)?[`*]*Simplify - ([^:`*\n]+?)[`*]*\s*(?::\s*(.*))?$")
-SIMPLIFY_LABEL = "filed-by-claude"
+FILED_LABEL = "filed-by-claude"
 
 
 def simplify_notes(text: str) -> list[tuple[str, str]]:
@@ -68,19 +68,20 @@ def file_simplify(text: str, *, milestone: str, step: str, sha: str, gh: str = "
     if notes and not milestone:
         journal.append("file", what="simplify-no-milestone", step=step, count=len(notes))
     try:
+        rows = json.loads(steps._gh(gh, "issue", "list", "--state", "open", *(["--milestone", milestone] if milestone else []),
+                                    "--json", "number,title", "--limit", "1000") or "[]") if notes else []
         for area, finding in notes:
             title = f"Simplify - {area}"
             body = f"{finding or '(the reviewer gave no detail)'}\n\nStep: {step}\nLanded: {sha}\n"
-            rows = json.loads(steps._gh(gh, "issue", "list", "--state", "open", *(["--milestone", milestone] if milestone else []),
-                                        "--json", "number,title", "--limit", "1000") or "[]")
             n = next((r["number"] for r in rows if r["title"] == title), None)
             if n:
                 steps._gh(gh, "issue", "comment", str(n), "--body", body)
             else:
-                steps.ensure_labels(gh, [SIMPLIFY_LABEL])
-                url = steps._gh(gh, "issue", "create", "--title", title, "--body", body, "--label", SIMPLIFY_LABEL,
+                steps.ensure_labels(gh, [FILED_LABEL])
+                url = steps._gh(gh, "issue", "create", "--title", title, "--body", body, "--label", FILED_LABEL,
                                 *(["--milestone", milestone] if milestone else [])).strip()
                 n = int(url.rstrip("/").rsplit("/", 1)[-1])
+            rows.append({"number": n, "title": title})  # a repeated area in one text comments on the issue just filed
             journal.append("file", what="simplify", step=step, title=title, issue=n, milestone=milestone)
             done.append(n)
     except (steps.Refused, ValueError) as e:
@@ -124,10 +125,10 @@ def file_milestone_review(text: str, *, milestone: str, sha: str, gh: str = "gh"
     bugs, updates = milestone_findings(text)
     filed = []
     if bugs:
-        steps.ensure_labels(gh, [SIMPLIFY_LABEL])
+        steps.ensure_labels(gh, [FILED_LABEL])
     for b in bugs:
         body = f"{b['title']}\n\nWhere: {b['where']}\nEvidence: {b['evidence']}\nSpec behaviour: `{b['behaviour']}`\n\nFound by the review of milestone {milestone} at {sha}.\n"
-        url = steps._gh(gh, "issue", "create", "--title", b["title"], "--body", body, "--label", SIMPLIFY_LABEL, "--milestone", milestone).strip()
+        url = steps._gh(gh, "issue", "create", "--title", b["title"], "--body", body, "--label", FILED_LABEL, "--milestone", milestone).strip()
         n = int(url.rstrip("/").rsplit("/", 1)[-1])
         journal.append("file", what="milestone-bug", milestone=milestone, title=b["title"], issue=n, behaviour=b["behaviour"])
         filed.append(n)
