@@ -3601,7 +3601,7 @@ def swift_probe_train_due(minutes: float, boardable: int, held: int, now: float 
     can board; that path once answered at once, and probe trains ran back to back."""
     now = time.time() if now is None else now
     d = swift_down() or {}
-    if not d or held <= 0 or swift_held_lately(now):
+    if not d or held <= 0 or swift_held_lately(now, max(SWIFT_PROBE_S, minutes * 60)):  # a hold waits the whole swift_probe_min, not 20 min
         return ""
     last = max(_swift_down_since(d, now), _state_json_read(SWIFT_PROBE, {}).get("at", 0.0))
     if now - last < minutes * 60:
@@ -3612,9 +3612,9 @@ def swift_probe_train_due(minutes: float, boardable: int, held: int, now: float 
 SWIFT_HELD = ("no build runner fits", "every Swift runner is benched", "no Swift runner passed its canary")  # swift_tests' holds before any build
 
 
-def swift_held_lately(now: float | None = None) -> str:
+def swift_held_lately(now: float | None = None, within: float = SWIFT_PROBE_S) -> str:
     """local.train.swift-down-probe-train: the reason when the last swift-tests row was held before any build (SWIFT_HELD) less than
-    SWIFT_PROBE_S ago, "" otherwise. 2026-12-06 08:21-12:47: eight probe trains ran their Python rungs for 20-30 min each only to hold
+    `within` seconds (SWIFT_PROBE_S by default) ago, "" otherwise. 2026-12-06 08:21-12:47: eight probe trains ran their Python rungs for 20-30 min each only to hold
     there; the base probe asks the same question in seconds and ends the down fact when a case runs."""
     now = time.time() if now is None else now
     r = next((r for r in reversed(journal.read()) if r.get("event") == "check" and r.get("rung") == "swift-tests"), {})
@@ -3624,7 +3624,7 @@ def swift_held_lately(now: float | None = None) -> str:
         at = time.mktime(time.strptime(r.get("ts", "")[:19], "%Y-%m-%dT%H:%M:%S"))
     except ValueError:
         return ""
-    return r["reason"] if now - at < SWIFT_PROBE_S else ""
+    return r["reason"] if now - at < within else ""
 
 
 def swift_probe_train_boarded(tid: str, key: str, why: str) -> None:
