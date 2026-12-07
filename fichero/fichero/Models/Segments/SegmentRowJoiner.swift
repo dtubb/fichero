@@ -36,7 +36,7 @@ struct SegmentRowJoiner {
                 )
             }
             try await SegmentEditRunner(actionsService: actionsService, store: store).run(
-                call, actionName: Self.actionName, steps: steps, afterChange: reselect
+                call, documentId: documentId, actionName: Self.actionName, steps: steps, afterChange: reselect
             )
             note(SegmentEdit.joinRowsDone(rows: rows, leftAlone: leftAlone))
         } catch {

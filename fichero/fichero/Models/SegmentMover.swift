@@ -67,7 +67,7 @@ enum SegmentMover {
         case .success(let call):
             do {
                 try await SegmentEditRunner(actionsService: actionsService, store: store).run(
-                    call, actionName: actionName, steps: steps
+                    call, documentId: documentId, actionName: actionName, steps: steps
                 )
                 return nil
             } catch {

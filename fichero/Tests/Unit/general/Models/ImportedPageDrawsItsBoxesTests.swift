@@ -892,7 +892,7 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         let runner = SegmentEditRunner(actionsService: ActionsService(client: try XCTUnwrap(storeClient)), store: store)
         manager.beginUndoGrouping()
         let auditId = try await runner.run(
-            try SegmentEdit.join(picked).get(), actionName: "Join Segments", steps: steps
+            try SegmentEdit.join(picked).get(), documentId: "doc-0001", actionName: "Join Segments", steps: steps
         )
         manager.endUndoGrouping()
 
@@ -1099,7 +1099,7 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         manager.beginUndoGrouping()
         let runner = SegmentEditRunner(actionsService: ActionsService(client: try XCTUnwrap(storeClient)), store: store)
         _ = try await runner.run(
-            try SegmentEdit.set(.direction("rtl"), on: picked).get(),
+            try SegmentEdit.set(.direction("rtl"), on: picked).get(), documentId: "doc-0001",
             actionName: "Set Segment", steps: steps
         )
         manager.endUndoGrouping()
@@ -1138,7 +1138,7 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         manager.groupsByEvent = false
         manager.beginUndoGrouping()
         _ = try await SegmentEditRunner(actionsService: ActionsService(client: try XCTUnwrap(storeClient)), store: store).run(
-            try SegmentEdit.set(.direction("ltr"), on: picked).get(),
+            try SegmentEdit.set(.direction("ltr"), on: picked).get(), documentId: "doc-0001",
             actionName: "Set Segment", steps: steps
         )
         manager.endUndoGrouping()
@@ -1328,7 +1328,7 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
             "kind": "lineJoin", "pageId": "doc-0001", "segmentId": second.id, "intoSegmentId": first.id
         ]))
         try await SegmentEditRunner(actionsService: actions, store: store)
-            .run(try ReaderTextEdit.join(join, segments: lines).get(), actionName: "Join Lines", steps: nil)
+            .run(try ReaderTextEdit.join(join, segments: lines).get(), documentId: "doc-0001", actionName: "Join Lines", steps: nil)
 
         let sent = try RecordedEngine.invoked.map { try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any]) }
         XCTAssertEqual(sent.compactMap { $0["name"] as? String }, ["representation.create", "segment.split", "segment.merge"])
@@ -2093,7 +2093,7 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         manager.groupsByEvent = false
         manager.beginUndoGrouping()
         try await SegmentEditRunner(actionsService: ActionsService(client: try XCTUnwrap(storeClient)), store: store).run(
-            call, actionName: "Reshape Segment", steps: steps
+            call, documentId: "doc-0001", actionName: "Reshape Segment", steps: steps
         )
         manager.endUndoGrouping()
         let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(RecordedEngine.invoked.first)) as? [String: Any])
@@ -2284,7 +2284,7 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         let runner = SegmentEditRunner(actionsService: ActionsService(client: try XCTUnwrap(storeClient)), store: store)
         for drawing in drawings {
             manager.beginUndoGrouping()
-            try await runner.run(drawing.call, actionName: drawing.name, steps: steps)
+            try await runner.run(drawing.call, documentId: "doc-0001", actionName: drawing.name, steps: steps)
             manager.endUndoGrouping()
         }
         let sent = try RecordedEngine.invoked.map { try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any]) }
@@ -2343,7 +2343,7 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         let call = try SegmentShapes.reshape(line, .shape(0, .path), to: movedPath).get()
         RecordedEngine.invoked = []
         try await SegmentEditRunner(actionsService: ActionsService(client: try XCTUnwrap(storeClient)), store: store).run(
-            call, actionName: "Reshape Segment", steps: nil
+            call, documentId: "doc-0001", actionName: "Reshape Segment", steps: nil
         )
         let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(RecordedEngine.invoked.first)) as? [String: Any])
         let params = try XCTUnwrap(sent["params"] as? [String: Any])
@@ -2612,7 +2612,7 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         manager.groupsByEvent = false
         manager.beginUndoGrouping()
         _ = try await SegmentEditRunner(actionsService: ActionsService(client: try XCTUnwrap(storeClient)), store: store).run(
-            try SegmentShapes.reshape(line, done.target, to: done.points).get(),
+            try SegmentShapes.reshape(line, done.target, to: done.points).get(), documentId: "doc-0001",
             actionName: "Reshape Baseline", steps: steps
         )
         manager.endUndoGrouping()

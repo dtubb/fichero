@@ -69,7 +69,7 @@ struct ReaderTextEditRunner {
                 // No afterChange: the change stream reaches `SegmentStore`, which the Reader follows
                 // (`followSegmentStore`); refreshing here too would read the page twice.
                 try await SegmentEditRunner(actionsService: actionsService, store: store).run(
-                    call, actionName: "Join Lines", steps: steps
+                    call, documentId: pageId, actionName: "Join Lines", steps: steps
                 )
             }
         } catch let error where ReaderTextEdit.unreachableReason(error) != nil {

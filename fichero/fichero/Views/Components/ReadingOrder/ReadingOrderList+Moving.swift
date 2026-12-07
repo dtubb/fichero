@@ -93,7 +93,7 @@ extension ReadingOrderList {
         Task {
             do {
                 try await SegmentEditRunner(actionsService: actionsService, store: documentStore).run(
-                    call, actionName: "Move in Reading Order", steps: steps
+                    call, documentId: documentId, actionName: "Move in Reading Order", steps: steps
                 )
                 createNote = nil
             } catch {

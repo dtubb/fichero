@@ -47,7 +47,7 @@ struct InspectorDrawVerbsView: View {
             case .success(let call):
                 do {
                     _ = try await SegmentEditRunner(actionsService: actionsService, store: store).run(
-                        call, actionName: "Change Kind", steps: steps
+                        call, documentId: documentId, actionName: "Change Kind", steps: steps
                     )
                     note(nil)
                 } catch { note("That did not happen: \(error.localizedDescription)") }

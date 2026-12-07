@@ -239,7 +239,7 @@ struct SegmentInspectorView: View {
         let runner = SegmentEditRunner(actionsService: actionsService, store: store)
         let windowSteps = windowSteps
         Task {
-            _ = try? await runner.run(call, actionName: "Set Segment", steps: windowSteps)
+            _ = try? await runner.run(call, documentId: documentId, actionName: "Set Segment", steps: windowSteps)
             formRevision += 1
             await reloadText()
         }

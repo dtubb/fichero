@@ -123,7 +123,7 @@ extension SegmentCutter {
         case .send(let call):
             do {
                 let result = try await SegmentEditRunner(actionsService: actionsService, store: store).runAnswering(
-                    call, actionName: level.title, steps: page.steps, afterChange: afterChange
+                    call, documentId: documentId, actionName: level.title, steps: page.steps, afterChange: afterChange
                 )
                 return notice(
                     made: result.resultListCounts["segment_ids"] ?? 0, leftAlone: result.resultListCounts["left_alone"] ?? 0,
