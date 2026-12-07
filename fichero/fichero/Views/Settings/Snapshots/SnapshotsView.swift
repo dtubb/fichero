@@ -74,7 +74,7 @@ struct SnapshotsView: View {
             }
             .disabled(store.isCreating)
             Spacer()
-            Text(nextDailyText)
+            nextDailyText
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
