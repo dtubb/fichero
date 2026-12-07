@@ -57,4 +57,44 @@ struct RedoScopeTests {
     func menuTitle() {
         #expect(RunStepAgainOnSelectionMenu.title == "Run Step")
     }
+
+    private func isFolder(_ id: String) -> Bool { documents.first { $0.id == id }?.docType == .folder }
+
+    /// #7223: Run Recipe and Run Step are offered for every selection kind on every surface, never hidden by kind.
+    struct Case: CustomTestStringConvertible {
+        let selection: [String]
+        let pages: Int
+        let title: String
+        var testDescription: String { title }
+    }
+
+    @Test("selection kind x surface: every cell has a scope with pages, and the one label by what it acts on",
+          arguments: [
+            Case(selection: ["p1"], pages: 1, title: "Run the Recipe on This Item…"),
+            Case(selection: ["p1", "p2"], pages: 2, title: "Run the Recipe on These 2 Items…"),
+            Case(selection: ["f1"], pages: 1, title: "Run the Recipe on This Folder…"),
+            Case(selection: ["top"], pages: 1, title: "Run the Recipe on This Folder…"),
+            Case(selection: ["f1", "f2"], pages: 2, title: "Run the Recipe on These 2 Items…")
+          ])
+    func everyKindEverySurface(_ testCase: Case) {
+        let set = Set(testCase.selection)
+        let clicked = testCase.selection[0]
+        let surfaces = [
+            RecipeFolderScope.forClick(on: clicked, selection: set, in: documents),  // sidebar, item list, canvas rows
+            RecipeFolderScope.lightScope(selection: set, shownFolderId: nil, isFolder: isFolder)  // the menu bar
+                .resolved(in: documents)
+        ]
+        for scope in surfaces {
+            #expect(!scope.isEmpty)
+            #expect(String(localized: scope.recipeTitle) == testCase.title)
+            #expect(scope.pages.count >= testCase.pages)
+        }
+        #expect(surfaces[0] == surfaces[1], "one table: the menu bar and the context menu agree")
+    }
+
+    @Test("a folder of folders is its pages at any depth")
+    func folderOfFolders() {
+        #expect(RecipeFolderScope.forSelection(["top"], shownFolderId: nil, in: documents).pages.sorted()
+            == ["deep", "loose", "p1", "p2"])
+    }
 }

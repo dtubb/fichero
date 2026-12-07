@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// "Run a Step Again on the Selection" (#6744): the saved recipe's step run again as one run on the pages under
-/// the selected folders and items (`RecipeFolderScope.redoPages`). Shown when the selection is not the one folder
-/// "Run a Step Again on This Folder" already covers.
+/// the selected folders and items (`RecipeFolderScope.redoPages`). Offered on every selection and surface (#7223).
 struct RunStepAgainOnSelectionMenu: View {
     let pages: [String]
     let library: LibraryManager.LibraryReference?
@@ -17,7 +16,8 @@ struct RunStepAgainOnSelectionMenu: View {
     }
 
     var body: some View {
-        if let library, !pages.isEmpty, !library.recipeSetupStore.redoSteps.isEmpty {
+        // Always offered (#7223); off only when there is nothing to run on or no step to run.
+        if let library {
             Menu(Self.title) {
                 ForEach(library.recipeSetupStore.redoSteps, id: \.steps) { step in
                     Button(Self.itemTitle(step: step.name, count: pages.count)) { Task { await run(step.steps, library: library) } }
@@ -25,6 +25,7 @@ struct RunStepAgainOnSelectionMenu: View {
                 Divider()
                 Button("Run Step…") { RunSheetPresenter.shared.present(RunSheetScope.selectedPages(pages), libraryId: library.id) }
             }
+            .disabled(pages.isEmpty)
         }
     }
 

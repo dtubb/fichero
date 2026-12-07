@@ -1361,6 +1361,11 @@ def _resident_locked(kind: str, key: str, load: Callable[[], object]) -> object:
     return model
 
 
+#: How long a Kraken load waits for an embed that holds the search model before the page is deferred, and how often it looks.
+EMBED_FINISH_WAIT_SECONDS = 5.0
+EMBED_FINISH_POLL_SECONDS = 0.05
+
+
 def _release_the_embedder() -> None:
     """The embedder and Kraken are never loaded together (owner rule 2026-11-19): free the embedder before a Kraken
     model loads; while an embed holds it, wait (a `MemoryShortError`, so the lane runs the page again later)."""
@@ -1368,6 +1373,12 @@ def _release_the_embedder() -> None:
     if embeddings is None:
         return
     embeddings.release_idle_embedders(idle_seconds=0, reason="Kraken loads")
+    # An embed holds the model for a page's worth of text: wait for it here, and take the model the moment it lets go,
+    # not on the lane's next look five seconds later (#7208). Past the wait the page is deferred as before.
+    give_up = time.monotonic() + EMBED_FINISH_WAIT_SECONDS
+    while embeddings._EMBEDDER_CACHE and time.monotonic() < give_up:
+        time.sleep(EMBED_FINISH_POLL_SECONDS)
+        embeddings.release_idle_embedders(idle_seconds=0, reason="Kraken loads")
     if embeddings._EMBEDDER_CACHE:
         raise KrakenMemoryUnavailableError("An embed is using the search model; Kraken waits for it to finish.")
 

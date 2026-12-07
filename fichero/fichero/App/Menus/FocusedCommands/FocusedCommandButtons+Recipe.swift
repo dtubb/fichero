@@ -34,14 +34,14 @@ struct ProjectMenuTarget: Equatable {
     let library: LibraryManager.LibraryReference?
     /// The folders, or the pages, Find the Documents would look through; empty when nothing fits.
     let findDocumentsScope: [String]
-    /// The one folder Run the Recipe on This Folder… would run on; nil when there is none.
-    var recipeFolderId: String?
+    /// What Run the Recipe and Run Step act on: the selection, else the folder the window shows (#7223).
+    var recipeScope: RecipeFolderScope.Scope = .init(folderId: nil, pages: [], count: 0)
     /// The trained model selected in this project's Models node, for Project › Train; nil when none is.
     var trainedModel: TrainedModelMenuTarget?
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.projectId == rhs.projectId && lhs.findDocumentsScope == rhs.findDocumentsScope
-            && lhs.recipeFolderId == rhs.recipeFolderId && lhs.trainedModel == rhs.trainedModel
+            && lhs.recipeScope == rhs.recipeScope && lhs.trainedModel == rhs.trainedModel
     }
 }
 
@@ -164,7 +164,7 @@ struct FocusedStartRecipeButton: View {
 /// when the plan can start, starts the run on that folder and opens it in Activity, as Start does; when it
 /// cannot, Set Up… opens so the steps say why, as Start does.
 struct RunRecipeOnFolderMenuItem: View {
-    let folderId: String?
+    let scope: RecipeFolderScope.Scope
     let library: LibraryManager.LibraryReference?
     @FocusedValue(\.setUpProjectAction) private var setUpProjectAction
     @Environment(LibraryManager.self) private var libraryManager: LibraryManager?
@@ -172,16 +172,17 @@ struct RunRecipeOnFolderMenuItem: View {
 
     var body: some View {
         Button {
-            guard let folderId, let library else { return }
-            Task { await run(folderId: folderId, library: library) }
+            guard let library else { return }
+            Task { await run(scope, library: library) }
         } label: {
-            Label("Run the Recipe on This Folder…", systemImage: "play.rectangle")
+            Label(scope.recipeTitle, systemImage: "play.rectangle")
         }
-        .disabled(folderId == nil || library == nil)
+        // Never off for the kind of selection (#7223): only with nothing selected or no project.
+        .disabled(scope.isEmpty || library == nil)
         // One step run again on this folder (#6170, `source.recipe.step-rerun-on-folder`): Start on the folder with that
         // step to redo, as a new pass; the other steps skip what is done. The steps are the engine's `redo_steps`, read
         // with the project's setup at open, so no Start plan is read first.
-        if let folderId, let library, !library.recipeSetupStore.redoSteps.isEmpty {
+        if let folderId = scope.folderId, let library, !library.recipeSetupStore.redoSteps.isEmpty {
             Menu("Run a Step Again on This Folder") {
                 ForEach(library.recipeSetupStore.redoSteps, id: \.steps) { step in
                     Button(step.name) {
@@ -192,7 +193,22 @@ struct RunRecipeOnFolderMenuItem: View {
         }
     }
 
-    private func run(folderId: String, library: LibraryManager.LibraryReference, redo: [String] = []) async {
+    private func run(_ scope: RecipeFolderScope.Scope, library: LibraryManager.LibraryReference) async {
+        if let folderId = scope.folderId {
+            await run(folderId: folderId, documents: nil, library: library)
+        } else if scope.pages.isEmpty {
+            RunRefusalAlert.show("The selection has no pages to run the recipe on.")
+        } else {
+            await run(folderId: nil, documents: scope.pages, library: library)
+        }
+    }
+
+    private func run(folderId: String, library: LibraryManager.LibraryReference, redo: [String]) async {
+        await run(folderId: folderId, documents: nil, library: library, redo: redo)
+    }
+
+    /// One folder through the folder-scoped start; any other selection as the pages under it.
+    private func run(folderId: String?, documents: [String]?, library: LibraryManager.LibraryReference, redo: [String] = []) async {
         let store = library.recipeSetupStore
         await store.loadStartPlan(folderId: folderId)
         guard store.canStart else {
@@ -200,7 +216,7 @@ struct RunRecipeOnFolderMenuItem: View {
             setUp(library)
             return
         }
-        guard await store.start(folderId: folderId, redo: redo) else {
+        guard await store.start(folderId: folderId, redo: redo, documents: documents) else {
             RunRefusalAlert.show(RunRefusalAlert.words(startError: store.errorMessage, planRefusals: []))
             setUp(library)
             return
@@ -228,16 +244,22 @@ struct FocusedRunRecipeOnFolderButton: View {
     @FocusedValue(\.projectMenu) private var target
 
     var body: some View {
-        RunRecipeOnFolderMenuItem(folderId: target?.recipeFolderId, library: target?.library)
-        if let reason = Self.disabledReason(hasProject: target != nil, folderId: target?.recipeFolderId) {
+        // The pages are read here, in the item, from the sidebar's documents; the main window does not walk them.
+        let scope = (target?.recipeScope ?? .init(folderId: nil, pages: [], count: 0))
+            .resolved(in: target?.library?.documentStore.sidebarDocuments ?? [])
+        RunRecipeOnFolderMenuItem(scope: scope, library: target?.library)
+        RunStepAgainOnSelectionMenu(pages: scope.pages, library: target?.library)
+        if let reason = Self.disabledReason(hasProject: target != nil, hasSelection: !scope.isEmpty) {
             Text(reason)
         }
     }
 
     /// Why Run the Recipe on This Folder… cannot act, or nil when it can.
-    static func disabledReason(hasProject: Bool, folderId: String?) -> String? {
-        guard hasProject else { return "Open a project to run its recipe" }
-        return folderId == nil ? RecipeFolderScope.noFolderReason : nil
+    static func disabledReason(hasProject: Bool, hasSelection: Bool) -> LocalizedStringResource? {
+        guard hasProject else {
+            return LocalizedStringResource("Open a project to run its recipe", comment: "Why Run the Recipe is off: no project is open")
+        }
+        return hasSelection ? nil : RecipeFolderScope.noFolderReason
     }
 }
 
@@ -332,9 +354,8 @@ extension ContentView {
             projectId: windowState.libraryId,
             library: libraryManager.getLibrary(id: windowState.libraryId),
             findDocumentsScope: scope,
-            recipeFolderId: RecipeFolderScope.forSelection(
-                browserSelection, shownFolderId: shownFolderId, isFolder: isFolder
-            ),
+            recipeScope: RecipeFolderScope.lightScope(
+                selection: browserSelection, shownFolderId: shownFolderId, isFolder: isFolder),
             trainedModel: selectedTrainedModelTarget
         )
     }

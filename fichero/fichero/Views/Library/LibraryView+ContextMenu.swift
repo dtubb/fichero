@@ -276,25 +276,15 @@ extension LibraryView {
         if !findScope.isEmpty {
             FindDocumentsMenuItem(scopeIds: findScope, library: activeLibraryReference)
         }
-        // Run the Recipe on This Folder… (#5540) on the clicked folder: the Project menu's own item.
-        if let recipeFolder = RecipeFolderScope.forClick(
-            on: document.id, isFolder: document.docType == .folder, selection: selection
-        ) {
-            RunRecipeOnFolderMenuItem(folderId: recipeFolder, library: activeLibraryReference)
-        }
-        // A step run again on several folders, a parent folder, or selected items, as one run (#6744).
-        let redoSelection = RecipeFolderScope.runStepTargets(clicked: document.id, selection: selection)
-        if redoSelection.count > 1 || document.docType != .folder {
-            RunStepAgainOnSelectionMenu(
-                pages: RecipeFolderScope.redoPages(
-                    selection: redoSelection,
-                    in: RecipeFolderScope.knownDocuments(
-                        filteredDocuments,
-                        outlineModel?.childDocumentsByParentId.values.flatMap { $0 } ?? [],
-                        documentStore.sidebarDocuments)),
-                library: activeLibraryReference
-            )
-        }
+        // Run the Recipe and Run Step on the clicked row or the selection it is in, any kind (#7223).
+        let runScope = RecipeFolderScope.forClick(
+            on: document.id, selection: selection,
+            in: RecipeFolderScope.knownDocuments(
+                filteredDocuments,
+                outlineModel?.childDocumentsByParentId.values.flatMap { $0 } ?? [],
+                documentStore.sidebarDocuments))
+        RunRecipeOnFolderMenuItem(scope: runScope, library: activeLibraryReference)
+        RunStepAgainOnSelectionMenu(pages: runScope.pages, library: activeLibraryReference)
     }
 
     // Image stack/group (#3535): combine 2+ selected images into ONE
