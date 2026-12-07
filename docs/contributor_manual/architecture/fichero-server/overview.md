@@ -82,7 +82,6 @@ were ported into focused single-purpose modules below.
 | `/api/kg/predictions` | `kg_predictions` | Heuristic predictions + run management |
 | `/api/kg/pykeen` | `kg_pykeen` | PyKEEN train + predict (KGE) |
 | `/api/kg/review` | `kg_review` | Entity-pair review queue |
-| `/api/kg/mutations` | `kg_mutations` | Undo individual mutations |
 | `/api/kg/inclusion` | `kg_inclusion` | Declarative scope rules |
 | `/api/kg/interpretations` | `kg_interpretations` | Interpretation CRUD + frameworks + taxonomy |
 | `/api/kg/rebuild` | `kg_rebuild` | Rebuild kg.nt materialization |

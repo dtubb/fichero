@@ -32,7 +32,6 @@ api/routes/ingest/core.py::_apply_sidecar_renditions 1
 api/routes/ingest/core.py::_import_manifest_folder 1
 api/routes/ingest/core.py::_upsert_sidecar_entities 1
 api/routes/ingest/core.py::ingest_folder.do_background_ingest.on_document 2
-api/routes/kg/mutations.py::undo_mutation 1
 api/routes/kg/nlp_draft_purge.py::_action_purge_nlp_draft 2
 api/routes/kg/nlp_draft_purge.py::_emit_purge_changes 2
 api/routes/kg/predictions.py::apply_prediction_run 1

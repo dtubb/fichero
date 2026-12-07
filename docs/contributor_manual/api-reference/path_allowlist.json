@@ -279,8 +279,6 @@
     "/api/kg/graph/traverse/{entity_id}": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/kg/graph/triangles/{entity_id}": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/kg/inclusion": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
-    "/api/kg/mutations": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
-    "/api/kg/mutations/{mutation_id}/undo": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/kg/predictions": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/kg/predictions/heuristic": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/kg/predictions/{run_id}/apply": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",

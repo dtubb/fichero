@@ -206,11 +206,11 @@ Earlier documents, now folded in or kept as the manual:
 ### E. One log, one undo: the duplicates that still run
 
 - `audit.one-log-not-two` — **[BROKEN]** (#7228) `MutationLog` is not written and
-  `POST /api/kg/mutations/{id}/undo` does not exist. Today `MutationLog` rows are still written
-  beside or instead of `ActionAudit` in `api/routes/entity/entities.py`,
-  `api/routes/document/documents.py`, `api/routes/kg/entity_curation.py`,
-  `api/routes/claim/curation.py`, `api/routes/claim/claims.py` and
-  `db/migrations/runner.py`, and `api/routes/kg/mutations.py` serves a second undo for them.
+  `POST /api/kg/mutations/{id}/undo` does not exist. The writes in `entities.py`, `documents.py`,
+  `claim/curation.py`, `claims.py` and `db/migrations/runner.py` and the route module
+  `api/routes/kg/mutations.py` are deleted, and the Mac client has no call to the route. Still open: the merge, split and
+  authority-link writes in `api/routes/kg/entity_curation.py` write `EntityMergeAudit` rows
+  (#7229), and the tests that read them are not yet converted.
   Keep `ActionAudit` and the registry undo: each remaining writer runs through a registered
   action (undoable, or not undoable with its reason), then the writes, the route and its client
   calls are deleted; old rows stay readable. Tests to write: no source file constructs a
