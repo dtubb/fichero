@@ -123,3 +123,13 @@ def test_the_swift_run_never_goes_to_a_check_runner_build_remotes_left_out(monke
     monkeypatch.setattr(check_tool, "_owned", lambda cfg: ())
     out = check_tool.routed(cfg, ("xcodebuild",), "swift-tests")
     assert out.build_remote != "m4:~/fichero-gate"
+
+
+def test_the_one_retry_stays_on_the_one_listed_build_runner():
+    """2026-12-07 00:49: with build_remotes the iMac alone, the train's retry went to the Pro tester (a check runner) and held."""
+    from dataclasses import replace
+    from fichero_builder import check_tool
+    cfg = replace(check_tool.Config(), build_remote="imac:~/fichero-gate", build_remotes=("imac:~/fichero-gate",),
+                  remote=("imac:~/fichero-gate", "pro-tester:~/fichero-gate"))
+    assert check_tool.other_runner(cfg) == "imac:~/fichero-gate"
+    assert check_tool.other_runner(cfg, skip={"imac:~/fichero-gate"}) == ""

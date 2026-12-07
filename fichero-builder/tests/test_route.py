@@ -144,7 +144,8 @@ def test_the_build_rung_and_the_trains_swift_tests_go_where_the_router_picks(tmp
     monkeypatch.setattr(journal, "STATE", tmp_path)
     for n, load in (("air:~/g", 6.0), ("imac:~/g", 5.0), ("m4:~/g", 0.5)):
         journal.append("runner", **_row(n, load=load, at=time.time()))
-    cfg = replace(THREE, build=("xcode" + "build", "build"), build_paths=("Fichero/",), build_remote="air:~/g", swift_tests=("xcode" + "build",))
+    cfg = replace(THREE, build=("xcode" + "build", "build"), build_paths=("Fichero/",), build_remote="air:~/g", swift_tests=("xcode" + "build",),
+                  build_remotes=("air:~/g", "imac:~/g", "m4:~/g"))  # 2026-12-07: the router picks only among build_remotes (owner: Swift where they say)
     on = []
     monkeypatch.setattr(check_tool, "_remote_build", lambda root, c, *a, **k: on.append(c.build_remote) or {"ok": True, "skipped": False, "results": []})
     assert check_tool.build(tmp_path, ["Fichero/a.swift"], cfg)["ok"] and on == ["m4:~/g"]

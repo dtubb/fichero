@@ -3137,3 +3137,27 @@ def test_a_red_again_at_the_head_a_retry_judged_goes_to_the_worker_with_a_row_an
     assert len(_alerts()) == 1 and steps()["1.1"]["state"] == "landed"
     (row,) = [r for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "repeat-red-to-worker"]
     assert row["step"] == "1.1" and head[:9] in row["detail"]
+
+
+def test_the_land_gate_reads_the_range_its_review_read_when_the_local_land_branch_lags_origin(tmp_path):
+    """2026-12-07: a step reviewed READY from origin's tip (#7322) was refused at the land gate, which took the lagging local branch as
+    its base ("no READY verdict for this exact range of 26 commit(s)")."""
+    import subprocess as sp
+    from fichero_builder import land_tool
+    r = tmp_path / "r"
+    r.mkdir()
+
+    def g(*a):
+        return sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()
+    g("init", "-q", "-b", "landbr")
+    (r / "a").write_text("a\n"), g("add", "."), g("commit", "-q", "-m", "base")
+    (r / "b").write_text("b\n"), g("add", "."), g("commit", "-q", "-m", "landed since")
+    g("update-ref", "refs/remotes/origin/landbr", "HEAD")
+    g("reset", "-q", "--hard", "HEAD~1")  # the local land branch lags origin's
+    g("checkout", "-q", "-b", "step", "origin/landbr")
+    (r / "c").write_text("c\n"), g("add", "."), g("commit", "-q", "-m", "own")
+    head = g("rev-parse", "HEAD")
+    store = tmp_path / "verdicts.json"
+    store.write_text("{}")
+    land_tool.write_verdict(store, r, land_tool.review_base(r, "landbr", head), head)
+    assert land_tool.unreviewed(r, "landbr", head, store) == []

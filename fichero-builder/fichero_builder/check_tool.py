@@ -3316,6 +3316,8 @@ def other_runner(cfg: Config, skip: frozenset | set = frozenset()) -> str:
     hosts = _build_hosts(cfg)
     if len(hosts) > 1:  # [check].build_remotes: the first runner of the list that is not build_remote (a routed one may be second)
         return next((h for h in hosts if h != cfg.build_remote and h not in skip), "")
+    if cfg.build_remotes or cfg.night_build_remotes:  # 2026-12-07: a listed runner retries where it is, never on a check runner the list left out
+        return "" if cfg.build_remote in skip else cfg.build_remote
     return next((r for r in _runners(cfg) if r != cfg.build_remote and r not in skip), "" if skip else cfg.build_remote)
 
 
