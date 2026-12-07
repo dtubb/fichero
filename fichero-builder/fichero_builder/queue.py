@@ -1760,7 +1760,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             move(s, "sent", f"conflict fix round: {r['why']}")
             return True
         fix = journal.STATE / f"fix-{lane['id']}-{s['step']}-conflict.txt"  # no session: a new one on the brief plus the conflict
-        fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text)
+        fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text + (f"\n\nThe step's branch head is {s['head']}." if s.get("head") else ""))
         s["resume_brief"], lane["feed"] = str(fix), ""
         move(s, "queued", f"conflict fix round, in a new session: {r['why']}")
         return True
