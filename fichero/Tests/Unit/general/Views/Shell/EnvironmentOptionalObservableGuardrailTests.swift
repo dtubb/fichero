@@ -241,7 +241,7 @@ struct EnvironmentOptionalObservableGuardrailTests {
         // #4703 follow-up
         "Views/Shell/Toolbar/ActivityStatusToolbarItem.swift:24 ActivityStore->activityStore",
         // #4703 follow-up
-        "Views/Shell/Toolbar/EngineStatusToolbarItem.swift:37 AppState->appState",
+        "Views/Shell/Toolbar/EngineStatusToolbarItem.swift:55 AppState->appState",
         // #4703 follow-up
         "Views/Shell/Toolbar/ModelChipToolbarItem.swift:25 AppState->appState",
         // #4703 follow-up
