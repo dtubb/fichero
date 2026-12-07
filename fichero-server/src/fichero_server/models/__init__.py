@@ -1846,6 +1846,7 @@ class SavedSearch(BaseModel):
 
     id: str = Field(default_factory=_new_id)
     query: str  # The search query text
+    name: str | None = None  # Sidebar name; the row shows the query when None
     is_smart_search: bool = True  # Whether to use semantic search
     filters: dict[str, Any] | None = None  # Optional filter parameters
     search_type: str = "hybrid"  # Type of search: semantic, fulltext, hybrid

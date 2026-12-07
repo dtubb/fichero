@@ -8090,6 +8090,7 @@ def fichero_search_save(
     filters: Annotated[Optional[dict[str, Any]], Field(description='Filters.')] = None,
     folder_path: Annotated[Optional[str], Field(description='Folder Path. Default: "/".')] = None,
     is_smart_search: Annotated[Optional[bool], Field(description='Is Smart Search. Default: true.')] = None,
+    name: Annotated[Optional[str], Field(description='Name.')] = None,
     query: Annotated[str, Field(description='Query.')],
     search_type: Annotated[Optional[str], Field(description='Search Type. Default: "hybrid".')] = None,
     sort_by: Annotated[Optional[str], Field(description='Sort By. Default: "relevance".')] = None,
@@ -8097,7 +8098,7 @@ def fichero_search_save(
     sort_order: Annotated[Optional[int], Field(description='Sort Order. Default: 0.')] = None,
 ) -> Any:
     'Save Search\n\nSave a search for later.\n\nRoute: POST /api/search/saved (toolset `search`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/search/saved", json=_rt.body({"filters": filters, "folder_path": folder_path, "is_smart_search": is_smart_search, "query": query, "search_type": search_type, "sort_by": sort_by, "sort_direction": sort_direction, "sort_order": sort_order}))
+    return _rt.call("POST", "/api/search/saved", json=_rt.body({"filters": filters, "folder_path": folder_path, "is_smart_search": is_smart_search, "name": name, "query": query, "search_type": search_type, "sort_by": sort_by, "sort_direction": sort_direction, "sort_order": sort_order}))
 
 
 def fichero_search_reorder_saved_searches(
@@ -8123,13 +8124,14 @@ def fichero_search_update_saved(
     filters: Annotated[Optional[dict[str, Any]], Field(description='Filters.')] = None,
     folder_path: Annotated[Optional[str], Field(description='Folder Path.')] = None,
     is_smart_search: Annotated[Optional[bool], Field(description='Is Smart Search.')] = None,
+    name: Annotated[Optional[str], Field(description='Name.')] = None,
     query: Annotated[Optional[str], Field(description='Query.')] = None,
     search_type: Annotated[Optional[str], Field(description='Search Type.')] = None,
     sort_by: Annotated[Optional[str], Field(description='Sort By.')] = None,
     sort_direction: Annotated[Optional[str], Field(description='Sort Direction.')] = None,
 ) -> Any:
     'Update Saved Search\n\nUpdate a saved search.\n\nRoute: PUT /api/search/saved/{search_id} (toolset `search`; changes data, as the agent account when one exists).'
-    return _rt.call("PUT", f"/api/search/saved/{search_id}", json=_rt.body({"filters": filters, "folder_path": folder_path, "is_smart_search": is_smart_search, "query": query, "search_type": search_type, "sort_by": sort_by, "sort_direction": sort_direction}))
+    return _rt.call("PUT", f"/api/search/saved/{search_id}", json=_rt.body({"filters": filters, "folder_path": folder_path, "is_smart_search": is_smart_search, "name": name, "query": query, "search_type": search_type, "sort_by": sort_by, "sort_direction": sort_direction}))
 
 
 def fichero_search_duplicate_saved(
