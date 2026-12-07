@@ -1685,6 +1685,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         elif left:
             journal.append("queue", lane=lane["id"], step=s["step"], state="issue-open", detail=", ".join(left))
         file_simplify_notes(lane, s, r)
+        milestone_review(procs, lane, s, r)
+        milestone_review_landed(procs, lane, s, r)
         burn_landed(procs, lane, s, r["head"], chains)
         issue_actions_landed(procs, lane, r["head"])
         return True
@@ -2697,7 +2699,7 @@ def feed(procs: Procs, lanes_n: int, out=print) -> bool:
             return took
         lane_id, worktree, steps = nxt
         for st in steps:
-            add(lane_id, worktree, st["step"], st["brief"], st["issues"], waits=st.get("waits"))
+            add(lane_id, worktree, st["step"], st["brief"], st["issues"], waits=st.get("waits"), milestone=st.get("milestone", ""))
         if not any(x["id"] == lane_id and x["cursor"] < len(x["steps"]) for x in load()):  # every step it has already ran: never again this run
             _SKIPPED.add(lane_id)
             journal.append("queue", lane=lane_id, step="-", state="question", detail="the milestone's open issues brief only steps this lane already ran")
@@ -2798,6 +2800,49 @@ def file_simplify_notes(lane: dict, step: dict, r: dict) -> None:
                                 alert=lambda why: alert(lane["id"], step["step"], why, "", []))
     except Exception as e:  # noqa: BLE001 - the step has landed; a broken filing is a row
         journal.append("queue", lane=lane["id"], step=step["step"], state="simplify-failed", detail=str(e)[:300])
+
+
+def milestone_review(procs: Procs, lane: dict, step: dict, r: dict) -> None:
+    """local.review.milestone-review (#7311): when a milestone's last step lands, ONE review of the milestone is queued on the
+    reviewer-fable role (the `review` step kind); the mark file keeps a fix step landing on the same lane later from queueing a second.
+    A failure is a row and an alert, never a block: the step has landed."""
+    from fichero_builder import review
+
+    root, ms = getattr(procs, "root", ""), lane.get("milestone") or ""
+    if not root or not ms or lane.get("kind") == "external" or lane["id"].startswith(("review-", "burn-")) or lane["cursor"] < len(lane["steps"]):
+        return
+    area = slug(ms)
+    mark = journal.STATE / f"milestone-review-{area}"
+    if mark.exists():
+        return
+    mark.write_text(r["head"])
+    try:
+        rc, msg = review.start(root, area, written_by=review.written_by_of(root, review.MILESTONE_ROLE), role=review.MILESTONE_ROLE, milestone=ms,
+                               scope=f"milestone {ms}: the code its steps changed, its spec, its open issues")
+    except Exception as e:  # noqa: BLE001
+        rc, msg = 1, f"{type(e).__name__}: {e}"
+    journal.append("queue", lane=f"review-{area}", step="review", state="milestone-review" if rc == 0 else "milestone-review-failed", detail=msg[:300])
+    if rc:
+        alert(lane["id"], step["step"], f"the review of milestone {ms} was not queued: {msg}"[:300], "", [])
+
+
+def milestone_review_landed(procs: Procs, lane: dict, step: dict, r: dict, gh: str = "gh") -> None:
+    """local.review.milestone-review: the milestone review landed: the builder files its report's bugs and comments on the milestone's issues
+    (the worker has no GitHub login), then queues the bugs as fix steps on the milestone's own lane. A failure is a row and an alert."""
+    from fichero_builder import file_tool, review
+
+    root, ms = getattr(procs, "root", ""), lane.get("milestone") or ""
+    area = lane["id"].removeprefix("review-")
+    if not root or not ms or not lane["id"].startswith("review-") or not (journal.STATE / f"milestone-review-{area}").exists() or slug(ms) != area:
+        return
+    try:
+        filed = file_tool.file_milestone_review(review.report_of(root, area).read_text(), milestone=ms, sha=r["head"][:9], gh=gh)
+        if filed:
+            rc, msg = lane_from_issues(root, area, filed, gh=gh)
+            journal.append("queue", lane=area, step="-", state="milestone-fixes" if rc == 0 else "milestone-fixes-failed", detail=msg[:300])
+    except Exception as e:  # noqa: BLE001 - the review has landed; a broken filing is a row and an alert
+        journal.append("queue", lane=lane["id"], step=step["step"], state="milestone-review-filing-failed", detail=f"{type(e).__name__}: {e}"[:300])
+        alert(lane["id"], step["step"], f"the report of the review of milestone {ms} was not filed: {e}"[:300], "", [])
 
 
 def burn_landed(procs: Procs, lane: dict, step: dict, head: str, chains: dict | None) -> None:
@@ -6130,7 +6175,7 @@ def next_in_order(root, taken: set, gh: str = "gh") -> tuple | None:
             alert(lane, "plan", f"{lane}: the brief is refused: {e}"[:300], str(spec_path), ["park"])
             continue
         worktree = str(Path(rules["jail"]["workroot"]) / f"wt-{lane}")
-        return lane, worktree, [{"step": c["step"], "brief": str(b), "issues": [i["number"] for i in c["issues"]], "waits": c["waits"]}
+        return lane, worktree, [{"step": c["step"], "brief": str(b), "issues": [i["number"] for i in c["issues"]], "waits": c["waits"], "milestone": title}
                                 for c, b in zip(planned["clusters"], written)]
     return None
 

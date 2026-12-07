@@ -271,6 +271,7 @@ def test_the_queue_takes_the_first_ordered_milestone_no_lane_holds_with_its_step
     lane, worktree, steps = queue.next_in_order(tmp_path, {"m0"}, gh=gh)
     assert (lane, worktree) == ("m1", "/wr/wt-m1")
     assert [(s["step"], s["issues"], s["waits"]) for s in steps] == [("1.1", [7], []), ("1.2", [8], ["1.1"])]
+    assert {s["milestone"] for s in steps} == {"m1"}, "the lane learns its milestone (the milestone review names it)"
     assert all(Path(s["brief"]).is_file() and "Rule one." in Path(s["brief"]).read_text() for s in steps)
     assert queue.next_in_order(tmp_path, {"m0", "m1"}, gh=gh) is None, "the order is done"
 
