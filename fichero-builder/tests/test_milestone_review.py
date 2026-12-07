@@ -155,3 +155,28 @@ def test_the_landed_review_files_its_bugs_and_queues_them_as_fix_steps_on_the_mi
     seen.clear()
     queue.milestone_review_landed(types.SimpleNamespace(root="/repo"), {**lane, "id": "other"}, {"step": "review"}, {"head": "a"})
     assert seen == {}, "only a milestone review's landing files"
+
+
+def test_a_none_list_item_under_bugs_found_is_no_bug_and_the_updates_are_still_read():
+    text = REPORT.replace(REPORT.split("## Bugs found\n")[1].split("\n\n")[0], "- none")
+    bugs, updates = file_tool.milestone_findings(text)
+    assert bugs == [] and [(u["number"], u["done"]) for u in updates] == [(42, False), (43, True)]
+
+
+def test_with_chains_the_milestone_review_start_runs_in_a_thread_off_the_loop(spy, monkeypatch):
+    import threading
+    gate, started = threading.Event(), threading.Event()
+    queue.BUILDS.clear()
+
+    def slow(*a, **k):
+        started.set()
+        gate.wait(5)
+        return spy(*a, **k)
+    monkeypatch.setattr(review, "start", slow)
+    queue.milestone_review(types.SimpleNamespace(root="/repo"), _lane(), {"step": "1.1"}, {"head": "abc"}, chains={})
+    t = next(t for t in queue.BUILDS if t.name == "milestone-review-widgets")
+    assert t.is_alive()  # the call returned while review.start still waits
+    queue.milestone_review(types.SimpleNamespace(root="/repo"), _lane(), {"step": "1.1"}, {"head": "abc"}, chains={})  # a second landing meanwhile queues none
+    gate.set()
+    t.join(5)
+    assert len([x for x in queue.BUILDS if x.name == "milestone-review-widgets"]) == 1

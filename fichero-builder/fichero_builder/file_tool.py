@@ -104,7 +104,7 @@ def milestone_findings(text: str) -> tuple[list[dict], list[dict]]:
     for ln in (text or "").splitlines():
         if ln.startswith("## "):
             mode = "bugs" if BUGS_HEAD.match(ln) else "updates" if UPDATES_HEAD.match(ln) else ""
-        elif mode == "bugs" and re.match(r"^\s*[-*]\s+\S", ln):
+        elif mode == "bugs" and re.match(r"^\s*[-*]\s+\S", ln) and not re.fullmatch(r"\s*[-*]\s+`?none`?\W*", ln, re.I):  # "no bug" written as a list item
             cells = [c.strip() for c in re.sub(r"^\s*[-*]\s+", "", ln).split("|")]
             cells += [""] * (4 - len(cells))
             title, where, evidence, behaviour = cells[:4]

@@ -1697,9 +1697,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             reconcile_landed(procs, lane, s, r["head"], chains)  # owner 2026-11-14: an issue closes when it is done
         elif left:
             journal.append("queue", lane=lane["id"], step=s["step"], state="issue-open", detail=", ".join(left))
-        file_simplify_notes(lane, s, r)
-        milestone_review(procs, lane, s, r)
-        milestone_review_landed(procs, lane, s, r)
+        file_simplify_notes(lane, s, r, chains)
+        milestone_review(procs, lane, s, r, chains)
+        milestone_review_landed(procs, lane, s, r, chains)
         burn_landed(procs, lane, s, r["head"], chains)
         issue_actions_landed(procs, lane, r["head"])
         return True
@@ -2805,17 +2805,30 @@ def reconcile_landed(procs: Procs, lane: dict, step: dict, head: str, chains: di
         t.start()
 
 
-def file_simplify_notes(lane: dict, step: dict, r: dict) -> None:
+def _off_loop(name: str, run_it, chains: dict | None) -> None:
+    """The gh and git calls a landing starts run in a thread beside the queue's loop (inline only when `chains` is None, as in tests)."""
+    if chains is None:
+        run_it()
+    else:
+        t = threading.Thread(target=run_it, name=name, daemon=True)
+        BUILDS.append(t)
+        t.start()
+
+
+def file_simplify_notes(lane: dict, step: dict, r: dict, chains: dict | None = None) -> None:
     """A reviewer's `Simplify - <area>` notes become issues on the step's (else the lane's) milestone; a failure is an alert, never a block."""
     from fichero_builder import file_tool
-    try:
-        file_tool.file_simplify(r.get("review") or "", milestone=step.get("milestone") or lane.get("milestone") or "", step=step["step"], sha=r["head"][:9],
-                                alert=lambda why: alert(lane["id"], step["step"], why, "", []))
-    except Exception as e:  # noqa: BLE001 - the step has landed; a broken filing is a row
-        journal.append("queue", lane=lane["id"], step=step["step"], state="simplify-failed", detail=str(e)[:300])
+
+    def run_it():
+        try:
+            file_tool.file_simplify(r.get("review") or "", milestone=step.get("milestone") or lane.get("milestone") or "", step=step["step"], sha=r["head"][:9],
+                                    alert=lambda why: alert(lane["id"], step["step"], why, "", []))
+        except Exception as e:  # noqa: BLE001 - the step has landed; a broken filing is a row
+            journal.append("queue", lane=lane["id"], step=step["step"], state="simplify-failed", detail=str(e)[:300])
+    _off_loop("simplify-notes", run_it, chains)
 
 
-def milestone_review(procs: Procs, lane: dict, step: dict, r: dict) -> None:
+def milestone_review(procs: Procs, lane: dict, step: dict, r: dict, chains: dict | None = None) -> None:
     """local.review.milestone-review (#7311): when a milestone's last step lands, ONE review of the milestone is queued on the
     reviewer-fable role (the `review` step kind); the mark file keeps a fix step landing on the same lane later from queueing a second.
     A failure is a row and an alert, never a block: the step has landed."""
@@ -2826,21 +2839,25 @@ def milestone_review(procs: Procs, lane: dict, step: dict, r: dict) -> None:
         return
     area = slug(ms)
     mark = journal.STATE / f"milestone-review-{area}"
-    if mark.exists():
+    tname = f"milestone-review-{area}"
+    if mark.exists() or any(t.name == tname and t.is_alive() for t in BUILDS):
         return
-    try:
-        rc, msg = review.start(root, area, written_by=review.written_by_of(root, review.MILESTONE_ROLE), role=review.MILESTONE_ROLE, milestone=ms,
-                               scope=f"milestone {ms}: the code its steps changed, its spec, its open issues")
-    except Exception as e:  # noqa: BLE001
-        rc, msg = 1, f"{type(e).__name__}: {e}"
-    journal.append("queue", lane=f"review-{area}", step="review", state="milestone-review" if rc == 0 else "milestone-review-failed", detail=msg[:300])
-    if rc:
-        alert(lane["id"], step["step"], f"the review of milestone {ms} was not queued: {msg}"[:300], "", [])
-    else:
-        mark.write_text(r["head"])  # only a queued review stops the next landing from queueing another
+
+    def run_it():
+        try:
+            rc, msg = review.start(root, area, written_by=review.written_by_of(root, review.MILESTONE_ROLE), role=review.MILESTONE_ROLE, milestone=ms,
+                                   scope=f"milestone {ms}: the code its steps changed, its spec, its open issues")
+        except Exception as e:  # noqa: BLE001
+            rc, msg = 1, f"{type(e).__name__}: {e}"
+        journal.append("queue", lane=f"review-{area}", step="review", state="milestone-review" if rc == 0 else "milestone-review-failed", detail=msg[:300])
+        if rc:
+            alert(lane["id"], step["step"], f"the review of milestone {ms} was not queued: {msg}"[:300], "", [])
+        else:
+            mark.write_text(r["head"])  # only a queued review stops the next landing from queueing another
+    _off_loop(tname, run_it, chains)
 
 
-def milestone_review_landed(procs: Procs, lane: dict, step: dict, r: dict, gh: str = "gh") -> None:
+def milestone_review_landed(procs: Procs, lane: dict, step: dict, r: dict, chains: dict | None = None, gh: str = "gh") -> None:
     """local.review.milestone-review: the milestone review landed: the builder files its report's bugs and comments on the milestone's issues
     (the worker has no GitHub login), then queues the bugs as fix steps on the milestone's own lane. A failure is a row and an alert."""
     from fichero_builder import file_tool, review
@@ -2849,14 +2866,17 @@ def milestone_review_landed(procs: Procs, lane: dict, step: dict, r: dict, gh: s
     area = lane["id"].removeprefix("review-")
     if not root or not ms or not lane["id"].startswith("review-") or not (journal.STATE / f"milestone-review-{area}").exists() or slug(ms) != area:
         return
-    try:
-        filed = file_tool.file_milestone_review(review.report_of(root, area).read_text(), milestone=ms, sha=r["head"][:9], gh=gh)
-        if filed:
-            rc, msg = lane_from_issues(root, area, filed, gh=gh)
-            journal.append("queue", lane=area, step="-", state="milestone-fixes" if rc == 0 else "milestone-fixes-failed", detail=msg[:300])
-    except Exception as e:  # noqa: BLE001 - the review has landed; a broken filing is a row and an alert
-        journal.append("queue", lane=lane["id"], step=step["step"], state="milestone-review-filing-failed", detail=f"{type(e).__name__}: {e}"[:300])
-        alert(lane["id"], step["step"], f"the report of the review of milestone {ms} was not filed: {e}"[:300], "", [])
+
+    def run_it():
+        try:
+            filed = file_tool.file_milestone_review(review.report_of(root, area).read_text(), milestone=ms, sha=r["head"][:9], gh=gh)
+            if filed:
+                rc, msg = lane_from_issues(root, area, filed, gh=gh)
+                journal.append("queue", lane=area, step="-", state="milestone-fixes" if rc == 0 else "milestone-fixes-failed", detail=msg[:300])
+        except Exception as e:  # noqa: BLE001 - the review has landed; a broken filing is a row and an alert
+            journal.append("queue", lane=lane["id"], step=step["step"], state="milestone-review-filing-failed", detail=f"{type(e).__name__}: {e}"[:300])
+            alert(lane["id"], step["step"], f"the report of the review of milestone {ms} was not filed: {e}"[:300], "", [])
+    _off_loop(f"milestone-review-landed-{area}", run_it, chains)
 
 
 def burn_landed(procs: Procs, lane: dict, step: dict, head: str, chains: dict | None) -> None:
