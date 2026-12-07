@@ -60,7 +60,7 @@ def _text(app: Path, rel: str) -> str:
 
 def code_only(source: str) -> str:
     """AppSource.codeOnly: drop lines whose trimmed text starts with `//`."""
-    return "\n".join(l for l in source.split("\n") if not l.strip().startswith("//"))
+    return "\n".join(ln for ln in source.split("\n") if not ln.strip().startswith("//"))
 
 
 def _code(app: Path, rel: str) -> str:
@@ -168,7 +168,7 @@ def check_ios_target(app: Path) -> list[Finding]:
         for i, line in enumerate(lines):
             if "backendProcess" not in line:
                 continue
-            prev = next((l.strip() for l in reversed(lines[:i]) if l.strip()), None)
+            prev = next((ln.strip() for ln in reversed(lines[:i]) if ln.strip()), None)
             if prev != "#if os(macOS)":
                 out.append((r, i + 1, "uses backendProcess (a macOS-only Process) outside #if os(macOS) (#5322)"))
     return out
