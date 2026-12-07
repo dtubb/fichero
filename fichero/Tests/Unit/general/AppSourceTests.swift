@@ -42,7 +42,7 @@ final class AppSourceTests: XCTestCase {
         let checkout = FileManager.default.temporaryDirectory
             .appendingPathComponent("appsource-ci-\(UUID().uuidString)")
         try FileManager.default.createDirectory(
-            at: checkout.appendingPathComponent("fichero/Models"),
+            at: checkout.appendingPathComponent("fichero/fichero/Models"),
             withIntermediateDirectories: true
         )
         defer { try? FileManager.default.removeItem(at: checkout) }
@@ -54,7 +54,7 @@ final class AppSourceTests: XCTestCase {
 
         XCTAssertEqual(
             root.resolvingSymlinksInPath().path,
-            checkout.appendingPathComponent("fichero").resolvingSymlinksInPath().path
+            checkout.appendingPathComponent("fichero/fichero").resolvingSymlinksInPath().path
         )
     }
 
