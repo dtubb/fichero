@@ -3830,12 +3830,18 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         ran_failing = sorted({x.strip('"') for x in re.findall(r"✘ Test (?!run with )(.+?) failed after", full + "\n" + out)}
                              | set(re.findall(r"Test [Cc]ase '([^']+)' failed", full + "\n" + out)))
         ran_failed = len(ran_failing)
-        never_ran = max(0, len(names) - ran_failed)
+        # train-20261207-111304: Swift Testing's run line counts no XCTest class and no XCTest failure, and xcodebuild lists an XCTest
+        # case that ran as `Suite.test()` beside its `-[Target.Suite test]` line. Neither count says the run was cut: only a listed
+        # case with no ran-and-failed line of its own does (an XCTest case by its name, the rest by their number)
+        xc = {m.group(1) + "." + m.group(2) + "()" for n in names if (m := re.match(r"-\[(?:\w+\.)?(\w+) (\w+)\]$", n))}
+        listed = {n for n in names if not n.startswith("-[")} - xc
+        never_ran = max(0, len(listed) - (ran_failed - len(xc)))
         if never_ran > count:
             return not_run(f"the run ended early: {never_ran} of the named cases never ran, {count} test(s) executed", out[-300:])
-        failed = ran_failed
-        early = {"early": True, "selected": len(only) if only else "whole", "ran": ran_suites, "cut_at_s": cut_at, "never_ran": never_ran,
-                 "ran_failing": ran_failing}
+        if never_ran:
+            failed = ran_failed
+            early = {"early": True, "selected": len(only) if only else "whole", "ran": ran_suites, "cut_at_s": cut_at, "never_ran": never_ran,
+                     "ran_failing": ran_failing}
     journal.append("check", state="swift-tests", rung="swift-tests", ok=t["ok"], seconds=secs, tests=count, failures=failed, runner=host,
                    suites=len(only) if only else "whole", build_reused=bool(xctestrun))  # the selection's size beside its time: SWIFT_SELECT_MAX is set from these
     swift_down_ran(bool(t["ok"]), host)  # it executed cases: Swift is up

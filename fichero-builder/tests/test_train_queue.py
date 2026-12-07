@@ -1353,3 +1353,28 @@ def test_after_a_probe_train_ends_not_run_no_second_probe_boards_before_swift_pr
     got = queue._pick_train("", t.fake.procs)
     assert got is not None and [x["key"] for x in got[1]] == ["l1/1"], "21 min on: the oldest boards alone as the probe"
     assert [r["why"] for r in journal.read() if r["event"] == "swift-probe"] == ["nothing else can board"]
+
+
+def test_steps_left_unresolved_together_board_alone_next_and_a_step_red_alone_goes_back(world):
+    """2026-12-07, train-20261207-102650 and -111304: the same three steps were unresolved together, train after train. A step an
+    unresolved train left unjudged boards alone next; unresolved again alone, on a base that judged, it goes back to its lane; when the
+    base is what could not judge (base_red), it waits again and is never sent back."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=3))
+    base_red = {"l2/2"}
+
+    def run_train(spec, tid):
+        keys = [x["key"] for x in spec]
+        t.trains.append(keys)
+        return train.Result(id=tid, candidate="c", steps=keys, again=keys, result="unresolved", bisect=["no step alone fails it"],
+                            base_red=bool(set(keys) & base_red), rungs=[{"name": "swift-tests", "ok": False, "tail": "3 issues"}])
+    t.fake.procs.train_run = run_train
+    hs: dict = {}
+    for _ in range(3):
+        queue.tick(t.fake.procs, hs, workers_n=3, push=True, out=lambda s: None)
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    for _ in range(8):
+        queue.tick(t.fake.procs, hs, workers_n=3, push=True, out=lambda s: None)
+    assert t.trains[0] == ["l1/1", "l2/2", "l3/3"] and all(len(tr) == 1 for tr in t.trains[1:]), f"together once, then alone: {t.trains}"
+    assert {tr[0] for tr in t.trains[1:4]} == {"l1/1", "l2/2", "l3/3"}
+    sent = [r for r in journal.read() if r.get("state") == "train-sent-back"]
+    assert {r["lane"] for r in sent} == {"l1", "l3"} and "alone in it" in sent[0]["detail"], "the base-red one is never sent back"

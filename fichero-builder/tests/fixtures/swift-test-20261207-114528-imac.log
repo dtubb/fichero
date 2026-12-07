@@ -1,0 +1,20 @@
+Test Case '-[FicheroTests.ActivityWindowSelectionStateTests testActivityIsOneWindowThePanePlusTheInspector]' failed (0.580 seconds).
+Test Case '-[FicheroTests.KnowledgeGraphInspectorSectionTests testDigestAndRowEditsSpliceRatherThanReload]' failed (0.003 seconds).
+Test Case '-[FicheroTests.SegmentStoreTests testTheStoreConsumesSegmentPassAndRepresentationEventsOnly]' failed (0.003 seconds).
+	 Executed 613 tests, with 1 test skipped and 4 failures (0 unexpected) in 59.589 (59.746) seconds
+✘ Test "the #4703 allowlist only shrinks — every entry must still be a real violation" recorded an issue at EnvironmentOptionalObservableGuardrailTests.swift:289:9: Expectation failed: stale.isEmpty
+✘ Test "no NEW non-optional @Environment(<Observable>.self) reads land under toolbar/inspector" recorded an issue at EnvironmentOptionalObservableGuardrailTests.swift:274:9: Expectation failed: unexpected.isEmpty
+✘ Test "the #4703 allowlist only shrinks — every entry must still be a real violation" failed after 1.547 seconds with 1 issue.
+✘ Test "no NEW non-optional @Environment(<Observable>.self) reads land under toolbar/inspector" failed after 1.547 seconds with 1 issue.
+✘ Test "the page's segment revision moving re-reads the level shown, so a deleted segment leaves the list" recorded an issue at ReadingOrderStoreTests.swift:112:9: Expectation failed: store.shown.map(\.segmentId) == ["s-a", "s-c"]
+✘ Test "the page's segment revision moving re-reads the level shown, so a deleted segment leaves the list" failed after 2.871 seconds with 1 issue.
+✘ Test run with 410 tests in 56 suites failed after 27.339 seconds with 3 issues.
+Failing tests:
+	ActivityWindowSelectionStateTests.testActivityIsOneWindowThePanePlusTheInspector()
+	ActivityWindowSelectionStateTests.testActivityIsOneWindowThePanePlusTheInspector()
+	KnowledgeGraphInspectorSectionTests.testDigestAndRowEditsSpliceRatherThanReload()
+	SegmentStoreTests.testTheStoreConsumesSegmentPassAndRepresentationEventsOnly()
+	EnvironmentOptionalObservableGuardrailTests.noNewViolationsBeyondTheAllowlist()
+	EnvironmentOptionalObservableGuardrailTests.allowlistEntriesStillViolate()
+	ReadingOrderStoreTests.aDeletedSegmentLeavesTheList()
+** TEST EXECUTE FAILED **

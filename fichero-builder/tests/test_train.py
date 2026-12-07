@@ -384,6 +384,8 @@ def test_the_base_runs_only_the_suites_of_the_failing_cases():
     assert train.suites_of(["-[FicheroTests.SegmentToolTests testDraw]", "FicheroTests/CanvasTests/lasso()", "Other/x()"], "FicheroTests") == [
         "FicheroTests/CanvasTests", "FicheroTests/Other", "FicheroTests/SegmentToolTests"]
     assert train.suites_of(["a failure with no name"], "FicheroTests") is None
+    assert train.suites_of(["a failure with no name", "CanvasTests.lasso()"], "FicheroTests") == ["FicheroTests/CanvasTests"], \
+        "train-20261207-111304: one display name among readable names no longer leaves the base not run"
 
 
 def test_the_train_runs_the_owed_whole_dirs_once_and_is_red_only_for_cases_green_on_its_base(tmp_path, monkeypatch):
@@ -957,7 +959,8 @@ def test_a_check_that_did_not_run_is_held_not_red_for_every_rung(monkeypatch, tm
 def test_a_base_run_that_was_itself_cut_early_is_not_kept_as_covering_the_selection(tmp_path, monkeypatch):
     """Review of #6589: a base run cut early was kept as having run all 126 suites, so a later narrow batch on that base never ran the
     base (a base red in a suite that never ran was blamed on a step) and base-reds.json lost the cases that never ran. An early base
-    judges nothing: no kept run, no pruning, the candidate's red stands."""
+    is never kept and prunes nothing; train-20261207-111304: it still judges by the cases that ran and failed there (a 386 s base run
+    read as not run, train after train), and only one that failed no case judges nothing."""
     import json
 
     from fichero_builder import journal
@@ -969,9 +972,32 @@ def test_a_base_run_that_was_itself_cut_early_is_not_kept_as_covering_the_select
     ok, said, facts = train.swift_judge(r, "tail", "b7", "FicheroTests",
                                         lambda s: {"ok": False, "early": True, "failing": ["case 1 works"], "ran_failing": ["case 1 works"]},
                                         selection=sel, time_left=1000)
-    assert ok is None and "the base could not run" in said and facts["base_not_run"] and not facts.get("base_red")
+    assert ok is None and facts.get("base_red") and not facts.get("base_not_run"), "the one case fails on the early base too: a base red"
     assert not list(tmp_path.glob("swift-base-b7-*.json")), "an early base run is never kept as covering the selection"
     assert "S100Tests/kept()" in json.loads((tmp_path / train.BASE_REDS).read_text()), "a case in a suite that never ran keeps its entry"
+    ok, said, facts = train.swift_judge({**r, "ran_failing": ["case 1 works", "case 2 works"]}, "tail", "b7", "FicheroTests",
+                                        lambda s: {"ok": False, "early": True, "failing": ["case 1 works"], "ran_failing": ["case 1 works"]},
+                                        selection=sel, time_left=1000)
+    assert ok is False and "RED: 1 case(s) fail on the candidate and pass on the base" in said and "failing: case 2 works" in said
+    assert not facts.get("base_not_run") and not list(tmp_path.glob("swift-base-b7-*.json"))
+    ok, said, facts = train.swift_judge(r, "tail", "b8", "FicheroTests", lambda s: {"ok": False, "early": True, "failing": ["x"], "ran_failing": []},
+                                        selection=sel, time_left=1000)
+    assert ok is None and "the base could not run" in said and facts["base_not_run"], "an early base that failed no case judges nothing"
+
+
+def test_a_base_swift_run_that_ran_no_suite_is_never_called_green():
+    """train-20261207-111304: a Swift red naming no case was tried on the base, whose own diff is empty: no suite ran in 1.6 s and the
+    row said `green: the red is the steps'`. It judges nothing and says so; the search goes on."""
+    def rung(name, cand, only=()):
+        if cand == "base":
+            rung.last = {"selection": "no suite affected"}
+            return True, "swift-tests: no Swift test suite the train's Swift diff can affect"
+        return (name != "swift-tests"), "swift-tests red, no case named"
+    rung.last = {}
+    res = train.run_train([{"key": "a/1", "head": "h1"}, {"key": "b/1", "head": "h2"}], merge=lambda hs: ("+".join(hs) or "base", {}), rung=rung,
+                          rungs_for=lambda hs: ["swift-tests"], tid="t", touches_swift=lambda h: True)
+    assert "swift-tests on the base: no suite ran there, it judges nothing: the search goes on" in res.bisect
+    assert not any("green: the red is the steps'" in b for b in res.bisect) and res.back, "the search went on and named a step"
 
 
 def test_an_empty_swift_selection_is_labelled_no_suite_affected():

@@ -477,6 +477,10 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
         t0 = clock()
         ok, out = (None, "the base does not merge") if bad else rung(name, b)
         res.rungs.append(row := _row(rung, name, ok, out, round(clock() - t0, 1), "base", b))
+        if ok and row.get("selection") == "no suite affected":  # train-20261207-111304: the base's own diff is empty, so no suite ran
+            base_ok[name] = False
+            res.bisect.append(f"{name} on the base: no suite ran there, it judges nothing: the search goes on")
+            return
         if ok and not row.get("infra"):
             base_ok[name] = True
             res.bisect.append(f"{name} on the base: green: the red is the steps'")
@@ -601,16 +605,16 @@ def _row(rung, name: str, ok, out: str, seconds: float, phase: str, on: str) -> 
 
 def suites_of(failing: list[str], target: str) -> list[str] | None:
     """The `<target>/<suite>` ids of failing cases (`-[Target.Suite test]`, `Target/Suite/test()`, `Suite/test()`), so the base runs
-    only those suites; None when a name cannot be read (the base then runs the candidate's selection)."""
+    only those suites; a name that cannot be read is left out, None when none can (the base then runs the candidate's selection)."""
     out = set()
     for f in failing:
         # train-20261126-192626: xcodebuild's `Failing tests:` list says `Suite.case()`, which no pattern read, so the base never ran
         m = (re.match(r"-\[(?:[\w]+\.)?(\w+) \w+\]$", f) or re.match(r"(?:([\w]+)/)?(\w+)/\w+", f)
              or re.match(r"(?:([\w]+)\.)?(\w+)\.\w+\(", f))
-        if not m:
-            return None
+        if not m:  # train-20261207-111304: one Swift Testing display name among readable names left the base not run at all
+            continue
         out.add(f"{target}/{m.group(1) if f.startswith('-[') else m.group(2)}")
-    return sorted(out)
+    return sorted(out) or None
 
 
 BASE_REDS = "base-reds.json"  # {case: {"first_seen": t, "line": last failure line, "base": sha}}; "_alerted": [cases alerted on]
@@ -772,8 +776,10 @@ def swift_judge(r: dict, out: str, base: str, target: str, run_base: Callable[[l
         t0 = time.time()
         try:
             b = run_base(run)
-            if b.get("early"):  # a base cut early never ran some of `run`: kept as covering it, it would hide base reds (review of #6589)
+            if b.get("early") and not b.get("ran_failing"):  # cut before any case failed: it judges nothing
                 return {"ok": False}
+            # a base cut early judges by the cases that ran and failed there (train-20261207-111304: a 386 s base run read as not run);
+            # against_base never keeps it as covering `run`, which would hide base reds (review of #6589)
             return {**b, "failing": b["ran_failing"]} if "ran_failing" in b else b
         finally:
             facts.update(base_seconds=round(time.time() - t0, 1), base_selection=f"{len(run)} suite(s)")
@@ -825,6 +831,7 @@ def against_base(failing: list[str], out: str, base: str, run_base: Callable[[],
     sel = hashlib.sha256("\n".join(sorted(only)).encode()).hexdigest()[:12] if only else "all"  # the base runs the same selection
     f = journal.STATE / f"{'swift' if label == 'swift-tests' else label}-base-{base}-{sel}.json"
     flaky = flaky_seen(failing)  # local.train.flaky-cases: counted like the base's own reds
+    early = False
     try:
         known = json.loads(f.read_text())["failing"]
     except (OSError, ValueError, KeyError):
@@ -835,9 +842,11 @@ def against_base(failing: list[str], out: str, base: str, run_base: Callable[[],
                 journal.append("train", state="base-not-run", base=base, detail=f"{label}: the base run did not run: {len(failing)} red case(s) not judged")
                 return None, f"{label}: the base {base[:9]} did not run: it judges nothing, the rung is held and no step is sent back\n{out[-2700:]}"
             known = [] if b.get("ok") else b["failing"]
-            journal.STATE.mkdir(parents=True, exist_ok=True)
-            f.write_text(json.dumps({"failing": known, "suites": sorted(only)}))
-    if label == "swift-tests":
+            early = bool(b.get("early"))  # judged this once, never kept: it did not run every suite of `only`
+            if not early:
+                journal.STATE.mkdir(parents=True, exist_ok=True)
+                f.write_text(json.dumps({"failing": known, "suites": sorted(only)}))
+    if label == "swift-tests" and not early:
         base_reds_seen(known, only, out, base)
     on_base = sorted(set(failing) & set(known))
     known = sorted(set(known) | flaky)

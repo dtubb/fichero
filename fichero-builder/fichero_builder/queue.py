@@ -3635,7 +3635,16 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     if app and not held:  # Swift is back, recovering: the first app step boards first, the other app steps wait for the next trains
         first = next((p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in app), None)
         waiting = ([first] if first else []) + [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" not in app]
-    waiting, left = waiting[:size], len(waiting) - min(size, len(waiting))  # the rest wait for the next train
+    # local.train.unresolved-rides-alone (2026-12-07: the same three steps were unresolved together in train after train): a step left
+    # unjudged by an unresolved train boards alone next, and no train of others takes it (or a step stacked on it) meanwhile
+    n, out = len(waiting), set()
+    for x, st in waiting:
+        if st.get("train_unresolved_head") == st.get("head") or (st.get("stacked_on") and (x["id"], st["stacked_on"]) in out):
+            out.add((x["id"], st["step"]))
+    if out:
+        waiting = waiting[:1] if (waiting[0][0]["id"], waiting[0][1]["step"]) in out else [p for p in waiting if (p[0]["id"], p[1]["step"]) not in out]
+    waiting = waiting[:size]
+    left = n - len(waiting)  # the rest wait for the next train
     tid, spec = _board(waiting, base_tid)
     return tid, spec, size, left, area
 
@@ -3886,8 +3895,19 @@ def apply_train(res: train.Result, spec: list) -> None:
                 elif key in res.back:
                     st["train_back"] = {"ok": False, **res.back[key]}
                     st["train_red_head"] = st["head"]  # named in a train red: the size floor leaves it out until its head changes
+                elif res.result == "unresolved" and not res.base_red and len(spec) == 1 and st.get("train_unresolved_head") == st["head"]:
+                    # local.train.unresolved-rides-alone: unresolved with others, then alone, on a base that judged: the red is its own
+                    red = next((r for r in reversed(res.rungs) if not r.get("ok") and r.get("tail")), {})
+                    why = f"the merge train {res.id} is red with this step alone in it, after a train that left it unjudged"
+                    st["train_back"] = {"ok": False, "kind": "red", "why": why,
+                                        "findings": f"{why}.\n" + "\n".join(res.bisect) + (f"\n{red['name']} on the train candidate:\n{red['tail']}" if red else "")}
+                    st["train_red_head"] = st["head"]
+                    journal.append("queue", lane=lane["id"], step=st["step"], state="train-sent-back", detail=f"{res.id}: {why}"[:260])
+                    continue
                 else:
                     st.pop("train_id", None)
+                    if res.result == "unresolved":  # local.train.unresolved-rides-alone: it boards alone next
+                        st["train_unresolved_head"] = st["head"]
                     if res.result == "cancelled":  # its base did not land: it boards the next train at once (speed idea 4)
                         st["train_due"] = res.id
                     elif res.result == "swift-held":  # no runner fits: it waits for one, never at once (local.reliable.swift-held-is-its-own-result)
