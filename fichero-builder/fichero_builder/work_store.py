@@ -41,7 +41,7 @@ class GithubStore:
 
     def milestones(self) -> list[dict]:
         rows = json.loads(self.run("api", "repos/{owner}/{repo}/milestones?state=all&per_page=100", "--paginate") or "[]")
-        return [{"title": r["title"], "open": r["open_issues"], "closed": r["closed_issues"]} for r in rows]
+        return [{"number": r["number"], "title": r["title"], "open": r["open_issues"], "closed": r["closed_issues"]} for r in rows]
 
     def issues(self, milestone: str) -> list[dict]:
         rows = json.loads(self.run("issue", "list", "--milestone", milestone, "--state", "open", "--limit", "200",

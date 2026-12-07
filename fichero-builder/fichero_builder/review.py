@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -364,11 +365,11 @@ def _git(cwd, *args) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-c", "safe.directory=*", "-C", str(cwd), *args], capture_output=True, text=True)
 
 
-def start(repo_dir, area: str, base: str = "", scope: str = "", written_by: str = "") -> tuple[int, str]:
+def start(repo_dir, area: str, base: str = "", scope: str = "", written_by: str = "", milestone: str = "", spec: str = "", gh: str = "gh") -> tuple[int, str]:
     """local.review.start-queues-a-session: the review worktree and branch from the base, the brief, one queued step."""
     import tomllib
 
-    from fichero_builder import journal, queue
+    from fichero_builder import issue_actions, journal, queue
 
     if not AREA.fullmatch(area):
         return 1, f"REFUSED: area {area!r} is not a word of lowercase letters, digits and dashes"
@@ -391,10 +392,12 @@ def start(repo_dir, area: str, base: str = "", scope: str = "", written_by: str 
         f.write(f"review-{area}.md\n")
     brief = journal.STATE / f"review-{area}-brief.md"
     brief.parent.mkdir(parents=True, exist_ok=True)
-    brief.write_text(f"# Review: {area}\n\nArea: {area}\nScope: {scope or 'the area named, its code, its specs and its issues'}\n"
-                     f"Worktree: {wt} (branch {branch}, base {sha[:10]})\nReport: review-{area}.md in the worktree root (not committed)\n"
-                     f"Trailers: `Written-By: {written_by}` and `{SPEC_CHANGE}`\n\n"
-                     + COMMON.read_text())
+    text = (f"# Review: {area}\n\nArea: {area}\nScope: {scope or 'the area named, its code, its specs and its issues'}\n"
+            f"Worktree: {wt} (branch {branch}, base {sha[:10]})\nReport: review-{area}.md in the worktree root (not committed)\n"
+            f"Trailers: `Written-By: {written_by}` and `{SPEC_CHANGE}`\n\n" + COMMON.read_text())
+    if milestone or spec:  # the worker has no gh: the milestone's issues are fetched here and ride in the brief
+        text += issue_actions.brief_block(f"--milestone {shlex.quote(milestone)}" if milestone else f"--spec {spec}", wt, gh=gh)
+    brief.write_text(text)
     queue.add(f"review-{area}", str(wt), "review", str(brief), [])
     return 0, f"review {area}: worktree {wt}, branch {branch} at {sha[:10]}, step `review` queued on lane review-{area} (brief {brief})"
 
@@ -405,7 +408,7 @@ def main(a) -> int:
         return 1
     if a.action == "start":
         try:
-            rc, msg = start(a.repo_dir, a.area, a.base, a.scope, a.written_by)
+            rc, msg = start(a.repo_dir, a.area, a.base, a.scope, a.written_by, a.milestone or "", a.spec or "", a.gh)
         except (OSError, ValueError) as e:
             rc, msg = 1, f"REFUSED: {e}"
         print(msg)

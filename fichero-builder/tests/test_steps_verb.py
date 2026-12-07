@@ -146,7 +146,7 @@ def test_find_lists_the_milestone_and_compares_exact_titles_and_a_hung_gh_is_ref
     from fichero_builder import steps
 
     seen = []
-    monkeypatch.setattr(steps, "_gh", lambda gh, *args: (seen.append(args), json.dumps([{"number": 5, "title": "m Step 1.1: a b"}]))[1])
+    monkeypatch.setattr(steps, "_gh", lambda gh, *args, **kw: (seen.append(args), json.dumps([{"number": 5, "title": "m Step 1.1: a b"}]))[1])
     assert steps.find("gh", "m", "m Step 1.1: a b") == 5 and steps.find("gh", "m", "m Step 1.1: a") is None
     assert "--search" not in seen[0] and seen[0][seen[0].index("--limit") + 1] == "1000"
 

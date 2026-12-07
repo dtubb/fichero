@@ -118,7 +118,7 @@ def main(argv=None) -> int:
     rv.add_argument("--changed-since", help="list: only items whose verdict was set after this ts (2026-11-24T10:00:00)")
     rv.add_argument("--repo-dir", default=str(Path.cwd())), rv.add_argument("--report", help="check: the report file (default review-<area>.md in the review worktree)")
     rv.add_argument("--base", help="start: the commit the review worktree is made from (default origin/<[land].branch>)"), rv.add_argument("--scope", default="", help="start: what the review covers, in the brief")
-    rv.add_argument("--milestone", help="approve: the milestone the issues are filed in"), rv.add_argument("--spec", help="approve: the review's spec, relative to the worktree")
+    rv.add_argument("--milestone", help="start: fetch this milestone's issues into the brief; approve: the milestone the issues are filed in"), rv.add_argument("--spec", help="start: fetch the issues of this spec's milestone into the brief; approve: the review's spec, relative to the worktree")
     rv.add_argument("--after", default="", help="approve: the build-order line the milestone goes after (default last)"), rv.add_argument("--desc", default="", help="approve: the build-order line's text")
     rv.add_argument("--written-by", default="", help="start, approve: the Written-By trailer's text (the model and harness, from the brief)")
     rv.add_argument("--gh", default="gh"), rv.add_argument("--enqueue", action="store_true", help="approve: after the spec commit has landed, queue the milestone's steps (builder milestone M --enqueue)")

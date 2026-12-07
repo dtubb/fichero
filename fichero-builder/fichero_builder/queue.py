@@ -1259,6 +1259,14 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 journal.append("queue", lane=lane["id"], step=s["step"], state="brief-inlined", detail="; ".join(notes)[:300])
             if bad := brief_preflight(fixed, lane["id"], procs.jail_gh):  # #6495: before a session is spent
                 return block(s, "the brief asks for what a managed worker cannot do; " + " / ".join(bad), actions=("retry", "park"))
+            if not s.get("resume_brief") and procs.root:  # the worker has no gh: its milestone's issues ride in the brief (after the preflight, which scans the brief's own asks)
+                try:
+                    from fichero_builder import issue_actions
+                    if more := issue_actions.brief_block(fixed, procs.root):
+                        bp.write_text(fixed.rstrip("\n") + "\n" + more)
+                        journal.append("queue", lane=lane["id"], step=s["step"], state="brief-issues", detail="the milestone's issues appended to the brief")
+                except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+                    return block(s, f"the milestone's issues could not be fetched for the brief: {e}"[:300], actions=("retry", "park"))
             if h is None:
                 lane["seq"] += 1
                 handles[lane["id"]] = procs.start(lane, s)
@@ -1572,6 +1580,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         elif left:
             journal.append("queue", lane=lane["id"], step=s["step"], state="issue-open", detail=", ".join(left))
         burn_landed(procs, lane, s, r["head"], chains)
+        issue_actions_landed(procs, lane, r["head"])
         return True
     if r.get("kind") == "already-landed" and lane.get("kind") == "external":  # #6466 (run.loop-already-landed): every commit is on origin already; the step IS landed
         # a worker lane's step with no commits over origin is never landed (#6589 2026-11-20: catalogue-1): it falls to the block below
@@ -1852,7 +1861,8 @@ def brief_preflight(text: str, lane_id: str, gh_ok: bool = False) -> list[str]:
     A line that quotes an alert (the retry note, a send-back, a QUESTION) is not scanned: gains-auto item 15, masterplan-1 alerts
     2878/2879, the retry note quoted `gh (gh issue list)` and every retry was refused on its own quote. The owner's brief and the
     manager's new text (`Note:`, `Answer:`) still are."""
-    text = "\n".join(ln for ln in text.splitlines() if not ln.startswith(QUOTED_ALERT))
+    from fichero_builder import issue_actions
+    text = "\n".join(ln for ln in issue_actions.without_block(text).splitlines() if not ln.startswith(QUOTED_ALERT))  # the builder's own issue block quotes issue text, not an ask; text after it is scanned
     out = []
     if m := OWNER_PATH.findall(text):
         out.append(f"owner paths ({', '.join(dict.fromkeys(x.rstrip('.') for x in m))}): paste their text in")
@@ -2692,6 +2702,20 @@ def burn_landed(procs: Procs, lane: dict, step: dict, head: str, chains: dict | 
         t = threading.Thread(target=run_it, name="burn-landed", daemon=True)
         BUILDS.append(t)
         t.start()
+
+
+def issue_actions_landed(procs: Procs, lane: dict, head: str) -> None:
+    """local.review.issues-fetched-and-applied-by-the-builder: the landed head's `_issue-actions/*.txt` applied with the builder's gh and the
+    files deleted in the lane's tree, synchronously: the lane's next step is not claimed until this returns. A failure is a row."""
+    from fichero_builder import issue_actions
+    root = getattr(procs, "root", "")
+    if not root or lane.get("kind") == "external":
+        return
+
+    try:
+        issue_actions.apply_landed(lane, head, root=root)
+    except Exception as e:  # noqa: BLE001 - the step has landed; a broken follow-up is a row, never a crash
+        journal.append("issue-action", lane=lane["id"], spec="-", line="-", kind="failed", applied=False, detail=str(e)[:300])
 
 
 RECONCILE = "issue-reconcile.last"  # when the nightly issue reconcile last started (epoch seconds)
