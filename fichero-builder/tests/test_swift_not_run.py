@@ -242,6 +242,7 @@ CANARY_CFG = replace(CFG, swift_tests=("xb", "-destination", "d", "test"), swift
 def _canary_run(monkeypatch, tail: str, timed_out: bool = False, code: int = 0, during=None):
     """A fake `_remote_build` (the one path every Swift run takes, under the build lock and the runner's heavy lock)."""
     calls = []
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b"no runner in a test"))  # no real ssh
 
     def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
         calls.append((cfg.build_remote, name, reuse, timeout_s, " ".join(cmd), lock_wait_s))
@@ -624,8 +625,8 @@ def _crash_world(monkeypatch, canary_tails: list, crash_names: list):
     """A fake runner: `_remote_build` answers the canary with the next tail (build-for-testing records fresh products), `_ssh` lists the crash reports."""
     runs, ssh = [], []
 
-    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
-        runs.append(" ".join(cmd))
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None, clean=False):
+        runs.append(" ".join(cmd) + (" CLEAN" if clean else ""))
         if cmd[-1] == "build-for-testing":
             check_tool._built_set(cfg.build_remote, {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
             return {"ok": True, "skipped": False, "results": [{"ok": True}]}
@@ -650,7 +651,8 @@ def test_a_crash_of_the_test_host_gets_one_clean_build_and_a_green_canary_means_
     runs, ssh = _crash_world(monkeypatch, [NO_CASE, GREEN], [[], ["Fichero-2026-12-07.ips"]])
     out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
     assert out["fit"] is True and check_tool.swift_canary_unfit() == {}
-    assert any("rm -rf /d" in x for x in ssh) and "build-for-testing" in runs[1] and "-derivedDataPath derived" in runs[1]
+    assert not any("rm -rf" in x for x in ssh), "no delete outside the locked script"
+    assert runs[1].endswith("build-for-testing CLEAN") and "-derivedDataPath derived" in runs[1]
     (row,) = [x for x in journal.read() if x.get("state") == "swift-canary-clean"]
     assert row["runner"] == "m4:~/g" and row["crash"] == "Fichero-2026-12-07.ips" and row["fit"] is True
 
@@ -670,3 +672,20 @@ def test_no_new_crash_report_means_no_clean_build(state, monkeypatch):
     runs, _ = _crash_world(monkeypatch, [NO_CASE], [["Fichero-old.ips"], ["Fichero-old.ips"]])
     assert check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")["fit"] is False
     assert len(runs) == 1 and not [x for x in journal.read() if x.get("state") == "swift-canary-clean"]
+
+
+def test_a_crash_lookup_that_fails_before_the_run_skips_the_clean_rebuild(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+    runs, _ = _crash_world(monkeypatch, [NO_CASE], [])
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b""))
+    assert check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")["fit"] is False
+    assert len(runs) == 1
+
+
+def test_remote_build_clean_empties_the_derived_dir_inside_the_locked_script(state, monkeypatch):
+    scripts = []
+    monkeypatch.setattr(check_tool, "run_command", lambda name, argv, *a, **k: scripts.append(argv[-1]) or {"ok": True, "exit_code": 0, "timed_out": False, "stdout_tail": "", "stderr_tail": ""})
+    monkeypatch.setattr(check_tool, "_ssh", lambda h, s, t, **k: subprocess.CompletedProcess([], 0, b"/r\n", b""))
+    check_tool._remote_build(state, replace(CANARY_CFG, build_remote="m4:~/g"), ("xb", "build-for-testing"), "test", reuse=False, clean=True)
+    (script,) = [x for x in scripts if "build-for-testing" in x]
+    assert "rm -rf /r/derived/*" in script and script.index("rm -rf /r/derived/*") < script.index("build-for-testing")
