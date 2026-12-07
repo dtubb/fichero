@@ -92,11 +92,11 @@ def test_each_bug_is_filed_on_the_milestone_with_its_label_and_evidence_and_each
 
 class StartSpy:
     def __init__(self):
-        self.calls = []
+        self.calls, self.fail = [], False
 
     def __call__(self, repo_dir, area, **kw):
         self.calls.append((area, kw))
-        return 0, f"review {area} queued"
+        return (1, "no slot") if self.fail else (0, f"review {area} queued")
 
 
 def _lane(steps_landed=2, steps=2, lid="widgets", milestone="widgets", kind="worker"):
@@ -120,6 +120,16 @@ def test_the_last_step_landing_queues_one_fable_review_and_a_second_landing_queu
     assert len(spy.calls) == 1
     area, kw = spy.calls[0]
     assert area == "widgets" and kw["role"] == "reviewer-fable" and kw["milestone"] == "widgets" and kw["written_by"].startswith("Claude Fable 5.2")
+
+
+def test_a_failed_start_leaves_no_mark_and_the_next_landing_queues_the_review_again(spy, tmp_path):
+    procs = types.SimpleNamespace(root="/repo")
+    spy.fail = True
+    queue.milestone_review(procs, _lane(), {"step": "1.1"}, {"head": "abc"})
+    assert not (tmp_path / "s" / "milestone-review-widgets").exists()
+    spy.fail = False
+    queue.milestone_review(procs, _lane(), {"step": "1.1"}, {"head": "abc"})
+    assert len(spy.calls) == 2 and (tmp_path / "s" / "milestone-review-widgets").exists()
 
 
 def test_a_step_that_is_not_the_last_or_not_a_milestone_s_queues_nothing(spy):

@@ -75,6 +75,13 @@ def test_files_one_issue_per_note_and_a_repeat_comments(env):
     assert len(d["issues"]) == 2 and len(d["comments"]) == 2 and "def456" in d["comments"][0][1]
 
 
+def test_an_area_repeated_in_one_text_is_one_issue_and_one_comment(env):
+    gh, db, _ = env
+    assert file_tool.file_simplify("Simplify - parser: first.\nSimplify - parser: second.\nREADY", milestone="M", step="1.2", sha="abc", gh=gh) == [7, 7]
+    d = db()
+    assert len(d["issues"]) == 1 and len(d["comments"]) == 1
+
+
 def test_no_milestone_files_without_one_and_logs_a_row(env):
     gh, db, _ = env
     assert file_tool.file_simplify("Simplify - x: y.", milestone="", step="1.2", sha="abc", gh=gh) == [7]
