@@ -83,15 +83,30 @@ def test_a_reopened_step_s_first_prompt_holds_its_handoff(world):
     assert "brief 1" in first[0] and "HANDOFF of l1: item 2 is next" in first[0] and "pytest: test_x failed" in first[0]
 
 
-def test_a_session_with_no_handoff_is_not_closed_and_one_row_says_why(world):
+def test_a_step_in_a_train_has_no_session_even_with_no_handoff(world):
     make(world, ["1"])
     fake = Fake()
     handles = {"l1": "proc-1"}
     tick_all(fake, handles)
+    assert handles == {} and fake.stops == ["l1"]
+
+
+def test_a_step_sent_back_from_the_train_starts_a_session_with_the_findings_and_the_head(world):
+    make(world, ["1"])
+    fake = Fake()
+    first = []
+    fake.procs.start = lambda lane, step: (first.append(Path(queue.brief_of(step)).read_text()), "proc-new")[1]
+    handles = {"l1": "proc-1"}
     tick_all(fake, handles)
-    assert handles == {"l1": "proc-1"} and fake.stops == []
-    kept = rows("idle-kept")
-    assert len(kept) == 1 and "handoff" in kept[0]["detail"]
+    assert handles == {} and fake.stops == ["l1"]
+    lanes = queue.load()
+    lanes[0]["steps"][0]["train_back"] = {"ok": False, "kind": "red", "why": "the train is red", "findings": "pytest: test_x failed"}
+    queue.save(lanes)
+    for _ in range(3):
+        tick_all(fake, handles)
+        if first:
+            break
+    assert len(first) == 1 and "brief 1" in first[0] and "pytest: test_x failed" in first[0] and "h1" in first[0]
 
 
 def test_a_step_blocked_over_30_minutes_closes_its_session_and_a_younger_one_does_not(world, monkeypatch):
@@ -108,14 +123,14 @@ def test_a_step_blocked_over_30_minutes_closes_its_session_and_a_younger_one_doe
     assert handles == {"l2": "proc-2"} and fake.stops == ["l1"]
 
 
-def test_with_the_flag_off_nothing_changes(world, monkeypatch):
+def test_with_the_flag_off_a_cleared_step_keeps_its_session(world, monkeypatch):
     monkeypatch.setattr(queue, "CLOSE_IDLE", [False])
-    make(world, ["1", "2"])
+    make(world, ["1"], state="done", train_cleared=True)
     fake = Fake()
-    with_handoffs(world, fake, ["l1", "l2"])
-    handles = {"l1": "proc-1", "l2": "proc-2"}
+    with_handoffs(world, fake, ["l1"])
+    handles = {"l1": "proc-1"}
     tick_all(fake, handles)
-    assert handles == {"l1": "proc-1", "l2": "proc-2"} and fake.stops == [] and not rows("idle-kept")
+    assert handles == {"l1": "proc-1"} and fake.stops == []
 
 
 def test_the_flag_reads_from_loop_rules(monkeypatch):

@@ -911,6 +911,19 @@ def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str)
     return True
 
 
+def _close_in_train(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
+    """local.flow.idle-sessions-close: a step waiting in a train has no session. It closes with no flag and no handoff needed (a handoff
+    the tree holds is kept for the next session); a send-back starts a new session on the brief, the findings and the branch head."""
+    if lane["id"] not in handles or lane.get("kind") == "external":
+        return
+    if text := procs.handoff_of(lane):
+        keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"
+        keep.write_text(text)
+        s["handoff"] = str(keep)
+    _close_idle(lane, s, handles, procs, "its step waits in a train")
+    store(lane)
+
+
 def _reopen_brief(lane: dict, s: dict) -> None:
     """A step whose session was closed idle: its next session's first prompt is its brief, then the handoff that session left."""
     f = journal.STATE / f"reopen-{lane['id']}-{s['step']}.txt"
@@ -961,7 +974,7 @@ def send_fix(lane: dict, s: dict, text: str, findings: str, why: str, procs: Pro
         move(s, "sent", f"fix brief, round {s['rounds']}: {why}")
         return
     fix = journal.STATE / f"fix-{lane['id']}-{s['step']}-{s['rounds']}.txt"  # gone: a new session on the brief plus the findings
-    fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text)
+    fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text + (f"\n\nThe step's branch head is {s['head']}." if s.get("head") else ""))
     s["resume_brief"], lane["feed"] = str(fix), ""
     move(s, "queued", f"fix brief, round {s['rounds']}, in a new session: {why}")
 
@@ -1212,7 +1225,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     back = s.pop("train_back", None) if s["state"] == "train" else None  # the train's verdict on this step: sent back (a red, a conflict)
     if s["state"] == "train" and back is None:
         if h is not None:
-            _close_when_idle(lane, s, handles, procs, "its step waits in a train")
+            _close_in_train(lane, s, handles, procs)
         return True  # waits for a train (train_when_due)
     if s["state"] == "done" and s.get("train_cleared") and train_waits(lane, s):
         if h is not None:
