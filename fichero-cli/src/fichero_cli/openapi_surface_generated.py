@@ -10008,18 +10008,6 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
-    @target_app.command("undo-entity-operation")
-    def kg_undo_entity_operation_post(
-        ctx: typer.Context,
-        audit_id: str = typer.Argument(..., help='Audit Id'),
-    ) -> None:
-        """Undo Entity Operation (POST /api/kg/entity-curation/audit/{audit_id}/undo)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = f"/api/kg/entity-curation/audit/{audit_id}/undo"
-            params = None
-            return client.request("POST", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
     @target_app.command("confirm-and-persist-an-entity-to-authority-link", hidden=True)
     @target_app.command("link-external-authority")
     def kg_link_external_authority_post(

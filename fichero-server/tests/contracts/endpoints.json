@@ -6833,18 +6833,6 @@
       },
       {
         "method": "POST",
-        "path": "/kg/entity-curation/audit/{audit_id}/undo",
-        "operation_id": "undo_entity_operation_api_kg_entity_curation_audit__audit_id__undo_post",
-        "summary": "Undo Entity Operation",
-        "path_params": [
-          "audit_id"
-        ],
-        "query_params": [],
-        "request_model": null,
-        "response_model": "EntityAuditResponse"
-      },
-      {
-        "method": "POST",
         "path": "/kg/entity-curation/authority/link",
         "operation_id": "link_external_authority_api_kg_entity_curation_authority_link_post",
         "summary": "Confirm and persist an entity-to-authority link",

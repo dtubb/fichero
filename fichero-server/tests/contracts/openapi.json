@@ -42884,7 +42884,7 @@
           "knowledge-graph"
         ],
         "summary": "Merge candidate into survivor \u2014 accept the suggested match",
-        "description": "Reassigns every claim that referenced the candidate to the survivor instead, folds candidate.canonical_name + aliases into survivor.aliases, soft-deletes the candidate via merged_into_id, drops the candidate's LanceDB vector, and refreshes the survivor's vector. Writes an EntityMergeAudit for reversibility. (#899 Phase D / #377)",
+        "description": "Reassigns every claim that referenced the candidate to the survivor instead, folds candidate.canonical_name + aliases into survivor.aliases, soft-deletes the candidate via merged_into_id, drops the candidate's LanceDB vector, and refreshes the survivor's vector. Writes one action row for reversibility. (#899 Phase D / #377)",
         "operationId": "accept_pair_api_kg_review_pairs__pair_id__accept_post",
         "parameters": [
           {
@@ -44012,68 +44012,6 @@
         }
       }
     },
-    "/api/kg/entity-curation/audit/{audit_id}/undo": {
-      "post": {
-        "tags": [
-          "knowledge-graph"
-        ],
-        "summary": "Undo Entity Operation",
-        "operationId": "undo_entity_operation_api_kg_entity_curation_audit__audit_id__undo_post",
-        "parameters": [
-          {
-            "name": "audit_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Audit Id"
-            }
-          },
-          {
-            "name": "X-Fichero-Origin-Window",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "nullable": true,
-              "title": "X-Fichero-Origin-Window"
-            }
-          },
-          {
-            "name": "X-Fichero-Client",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "nullable": true,
-              "title": "X-Fichero-Client"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EntityAuditResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/kg/entity-curation/audit": {
       "get": {
         "tags": [
@@ -44350,7 +44288,7 @@
           "knowledge-graph"
         ],
         "summary": "Plan (dry-run) or apply batch entity dedupe via audited merges",
-        "description": "Groups same-type entities by normalized canonical name and alias collision (plus an opt-in similarity tier) and either returns the merge plan (default) or executes it \u2014 every merge going through the audited, undoable entity.merge action, one EntityMergeAudit per group. Cross-type merges are structurally impossible; rejected and already-merged entities never participate; only unreviewed entities are absorbed unless include_reviewed is set. (#4508)",
+        "description": "Groups same-type entities by normalized canonical name and alias collision (plus an opt-in similarity tier) and either returns the merge plan (default) or executes it \u2014 every merge going through the audited, undoable entity.merge action, one action row per group. Cross-type merges are structurally impossible; rejected and already-merged entities never participate; only unreviewed entities are absorbed unless include_reviewed is set. (#4508)",
         "operationId": "dedupe_entities_api_kg_entity_curation_dedupe_post",
         "parameters": [
           {
@@ -72430,7 +72368,7 @@
             "type": "string",
             "nullable": true,
             "title": "Audit Id",
-            "description": "EntityMergeAudit id once applied; null on dry-run."
+            "description": "Id of the merge's action row once applied; null on dry-run."
           }
         },
         "type": "object",

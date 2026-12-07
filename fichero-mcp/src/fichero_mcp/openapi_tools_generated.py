@@ -4740,14 +4740,6 @@ def fichero_knowledge_graph_list_entity_audits(
     return _rt.call("GET", "/api/kg/entity-curation/audit", params={"entity_id": entity_id, "limit": limit})
 
 
-def fichero_knowledge_graph_undo_entity_operation(
-    *,
-    audit_id: Annotated[str, Field(description='Audit Id')],
-) -> Any:
-    'Undo Entity Operation\n\nRoute: POST /api/kg/entity-curation/audit/{audit_id}/undo (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/kg/entity-curation/audit/{audit_id}/undo")
-
-
 def fichero_knowledge_graph_link_external_authority(
     *,
     authority: Annotated[str, Field(description='Authority. One of: wikidata, viaf, loc, pleiades, tgn, geonames, whg.')],
@@ -4803,7 +4795,7 @@ def fichero_knowledge_graph_dedupe_entities(
     propose: Annotated[Optional[bool], Field(description='Put each planned pair into the entity review queue (/api/kg/review/pairs) for a person to accept or reject, instead of merging. A pair already queued, accepted or rejected is skipped. Default: false.')] = None,
     spelling_variants: Annotated[Optional[bool], Field(description='Also group same-type entities whose names are the same name written differently (old spelling, accents, the usual abbreviations, titles; kg.entity.variant-spellings-proposed). These are proposed for review, never merged: with apply this is refused. Default: false.')] = None,
 ) -> Any:
-    'Plan (dry-run) or apply batch entity dedupe via audited merges\n\nGroups same-type entities by normalized canonical name and alias collision (plus an opt-in similarity tier) and either returns the merge plan (default) or executes it — every merge going through the audited, undoable entity.merge action, one EntityMergeAudit per group. Cross-type merges are structurally impossible; rejected and already-merged entities never participate; only unreviewed entities are absorbed unless include_reviewed is set. (#4508)\n\nRoute: POST /api/kg/entity-curation/dedupe (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
+    'Plan (dry-run) or apply batch entity dedupe via audited merges\n\nGroups same-type entities by normalized canonical name and alias collision (plus an opt-in similarity tier) and either returns the merge plan (default) or executes it — every merge going through the audited, undoable entity.merge action, one action row per group. Cross-type merges are structurally impossible; rejected and already-merged entities never participate; only unreviewed entities are absorbed unless include_reviewed is set. (#4508)\n\nRoute: POST /api/kg/entity-curation/dedupe (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/kg/entity-curation/dedupe", json=_rt.body({"apply": apply, "include_reviewed": include_reviewed, "min_similarity": min_similarity, "propose": propose, "spelling_variants": spelling_variants}))
 
 
@@ -5211,7 +5203,7 @@ def fichero_knowledge_graph_accept_pair(
     *,
     pair_id: Annotated[str, Field(description='Pair Id')],
 ) -> Any:
-    "Merge candidate into survivor — accept the suggested match\n\nReassigns every claim that referenced the candidate to the survivor instead, folds candidate.canonical_name + aliases into survivor.aliases, soft-deletes the candidate via merged_into_id, drops the candidate's LanceDB vector, and refreshes the survivor's vector. Writes an EntityMergeAudit for reversibility. (#899 Phase D / #377)\n\nRoute: POST /api/kg/review/pairs/{pair_id}/accept (toolset `knowledge-graph`; changes data, as the agent account when one exists)."
+    "Merge candidate into survivor — accept the suggested match\n\nReassigns every claim that referenced the candidate to the survivor instead, folds candidate.canonical_name + aliases into survivor.aliases, soft-deletes the candidate via merged_into_id, drops the candidate's LanceDB vector, and refreshes the survivor's vector. Writes one action row for reversibility. (#899 Phase D / #377)\n\nRoute: POST /api/kg/review/pairs/{pair_id}/accept (toolset `knowledge-graph`; changes data, as the agent account when one exists)."
     return _rt.call("POST", f"/api/kg/review/pairs/{pair_id}/accept")
 
 
@@ -10414,7 +10406,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_knowledge_graph_generate_entity_bio", "knowledge-graph", "POST", "/api/kg/entities/{entity_id}/bio", fichero_knowledge_graph_generate_entity_bio),
     GeneratedTool("fichero_knowledge_graph_get_entity_readable", "knowledge-graph", "GET", "/api/kg/entities/{entity_id}/readable", fichero_knowledge_graph_get_entity_readable),
     GeneratedTool("fichero_knowledge_graph_list_entity_audits", "knowledge-graph", "GET", "/api/kg/entity-curation/audit", fichero_knowledge_graph_list_entity_audits),
-    GeneratedTool("fichero_knowledge_graph_undo_entity_operation", "knowledge-graph", "POST", "/api/kg/entity-curation/audit/{audit_id}/undo", fichero_knowledge_graph_undo_entity_operation),
     GeneratedTool("fichero_knowledge_graph_link_external_authority", "knowledge-graph", "POST", "/api/kg/entity-curation/authority/link", fichero_knowledge_graph_link_external_authority),
     GeneratedTool("fichero_knowledge_graph_refresh_external_authority", "knowledge-graph", "POST", "/api/kg/entity-curation/authority/refresh", fichero_knowledge_graph_refresh_external_authority),
     GeneratedTool("fichero_knowledge_graph_get_external_authority_settings", "knowledge-graph", "GET", "/api/kg/entity-curation/authority/settings", fichero_knowledge_graph_get_external_authority_settings),

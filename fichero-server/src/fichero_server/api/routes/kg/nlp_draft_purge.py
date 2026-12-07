@@ -43,11 +43,8 @@ functions, bypassing `registry.invoke` entirely -- so an `ActionAudit` row
 naming this id is proof positive of a REAL action, never the draft stage):
   * an `ActionAudit` row (any registered action -- update/merge/unmerge/
     batch_curation/assign_time_period/create_link/...) naming this id;
-  * an `EntityMergeAudit` row (merge/split/authority-link/undo-*,
-    including the authority-link route above, which bypasses ActionAudit
-    but still writes here) naming this id as target or source;
   * `entity.metadata["authority_links"]` non-empty (belt-and-suspenders
-    alongside the EntityMergeAudit check);
+    alongside the ActionAudit check);
   * a `Note` or `Annotation` whose `linked_entity_ids`/`linked_claim_ids`
     names this id;
   * a `KnowledgeClaimLink` (claim<->claim) or `LibraryItemLink` (general
@@ -90,7 +87,6 @@ from fichero_server.models.knowledge import (
     Annotation,
     ClaimCurationState,
     EntityCurationState,
-    EntityMergeAudit,
     KnowledgeClaim,
     KnowledgeClaimLink,
     KnowledgeEntity,
@@ -151,13 +147,6 @@ def _protected_ids(
         for target_id in audit.target_ids or []:
             if target_id in candidates and target_id not in protected:
                 protected[target_id] = f"acted on by {audit.action_name}"
-
-    for audit in db.query(EntityMergeAudit):
-        touched = {audit.target_entity_id, *(audit.source_entity_ids or [])}
-        for target_id in touched & entity_ids:
-            protected.setdefault(
-                target_id, "entity curation history (merge/split/authority-link)"
-            )
 
     for note in db.query(Note):
         for target_id in set(note.linked_entity_ids or []) & entity_ids:
