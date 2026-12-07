@@ -1260,6 +1260,17 @@ and optionally **Existing issues that gained evidence** (a list: `#N text`). Spe
   directory and a fake `gh` that records its calls and numbers its issues; no test reads the real git config, the
   real journal or the real issues. Test: `fichero-builder/tests/test_review_verb.py` sets `GIT_CONFIG_GLOBAL` and `HOME` to the scratch
   directory and asserts the fake `gh` is the only issue client called. Serves: reliable.
+- `local.review.milestone-review` [OK] (#7311, owner 2026-12-06) — when the last build-order step of a milestone lands
+  (its lane has no step left), the queue starts ONE `review` step for the milestone on the `reviewer-fable` role
+  (`queue.milestone_review`; a `milestone-review-<area>` mark in the state dir keeps a fix step landing on the same lane
+  from queueing a second). The review reads the code the milestone's steps changed for bugs and error paths, checks each spec
+  behaviour against the code and its named tests (`[OK]` needs a passing test; a `[GAP]` or `[BROKEN]` the code now meets is
+  retagged in a spec commit that lands through the normal check), and writes `## Bugs found` (`title | file:line | evidence |
+  behaviour id`) and `## Milestone issues` (`#N: what landed; left: what is left`). When the review lands the builder, which
+  holds the GitHub token, files each bug on the milestone with the label `filed-by-claude`, comments on each listed issue and
+  closes one only when `left: nothing` (`file_tool.file_milestone_review`), then queues the bugs as fix steps on the milestone's
+  lane. A bug with no location, evidence or behaviour id is refused. Tests: `fichero-builder/tests/test_milestone_review.py`
+  (queued once and never twice; report to issues with `gh` stubbed). Serves: reliable.
 
 
 ### Check flow: what runs per step, per train and per night (owner 2026-11-26, #6589)
