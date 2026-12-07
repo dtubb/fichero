@@ -337,12 +337,7 @@ def check_since(a, repo: str, branch: str, head: str = "") -> str:
     took b6b0fb447b's own test file as the step's, and red-on-base said "NOT RED ON BASE" for it on seg-tools and console."""
     if base := getattr(a, "stack_base", ""):
         return base
-    tip = land_tool.resolve_branch(repo, branch)
-    if head and tip:
-        o = _git(repo, "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}^{{commit}}").stdout.strip()
-        if o and o != tip and all(_git(repo, "merge-base", "--is-ancestor", x, y).returncode == 0 for x, y in ((tip, o), (o, head))):
-            return o
-    return tip
+    return land_tool.review_base(repo, branch, head)
 
 
 def regen(a, branch: str, before: str) -> str:

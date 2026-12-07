@@ -135,6 +135,19 @@ def resolve_branch(root, branch: str) -> str:
     return _git(root, "rev-parse", "--verify", "--end-of-options", f"refs/heads/{branch}^{{commit}}").strip()
 
 
+def review_base(root, branch: str, head: str = "") -> str:
+    """The sha a review (and a ladder) starts from: the local land branch's tip, or origin's tip of it when the local branch lags it
+    and `head` holds it. A step rebased onto a newer origin tip is judged without the commits that landed since it started
+    (#7322: a commit already on origin/integration with a wrong trailer failed every step whose recorded base predated it)."""
+    tip = resolve_branch(root, branch)
+    if head and tip:
+        r = subprocess.run([GIT, "-C", str(root), "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}^{{commit}}"], capture_output=True, text=True)
+        o = r.stdout.strip()
+        if o and o != tip and all(_gitb_ok(root, "merge-base", "--is-ancestor", x, y) for x, y in ((tip, o), (o, head))):
+            return o
+    return tip
+
+
 def write_verdict(store, root, base: str, head: str, allow_shadow=()) -> str:
     """Record READY for the exact range base..head in `store` (an owner-owned file); returns the range key."""
     base = _git(root, "rev-parse", "--verify", f"{base}^{{commit}}").strip()

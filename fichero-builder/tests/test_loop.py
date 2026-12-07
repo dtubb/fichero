@@ -2507,6 +2507,26 @@ def test_a_rebased_head_is_reviewed_whole_with_a_row(tmp_path):
     assert [x["state"] for x in rows if x.get("event") == "review"] == ["whole-again"]
 
 
+def test_a_review_after_a_rebase_judges_only_the_steps_commits_not_what_landed_on_origin_since(tmp_path):
+    """#7322: a commit with a wrong trailer landed on origin/<land branch> after the step started; the engine repo's local branch lags it.
+    The step, rebased onto origin's tip, is reviewed without that commit; its own bad trailer is still in what the reviewer reads."""
+    g, review, _state = _review_world(tmp_path, ["READY"])
+    g("checkout", "-q", "-b", "other", "landbr")
+    (tmp_path / "r" / "landed.txt").write_text("l\n")
+    g("add", "."), g("commit", "-q", "-m", "chore: landed since\n\nWritten-By: WRONG-LANDED-TRAILER")
+    g("update-ref", "refs/remotes/origin/landbr", "HEAD")
+    g("checkout", "-q", "main")
+    g("rebase", "-q", "--onto", "origin/landbr", "landbr")
+    (tmp_path / "r" / "own.txt").write_text("o\n")
+    g("add", "."), g("commit", "-q", "-m", "fix: own\n\nWritten-By: WRONG-OWN-TRAILER")
+    r = review()
+    assert r.returncode == 0, r.stdout + r.stderr
+    p = (tmp_path / "prompt1").read_text()
+    log = p.split("LOG:", 1)[1].split("DIFF:", 1)[0]
+    assert "WRONG-LANDED-TRAILER" not in p and "landed since" not in log
+    assert "WRONG-OWN-TRAILER" in log and "change" in log
+
+
 def test_a_red_with_a_class_fix_is_checked_again_with_no_message_to_the_worker_and_the_same_red_at_that_head_goes_to_the_worker(state):
     """local.autofix.loop-applies-the-printed-fix: the loop's fix is a commit, the step goes back to the check, nothing is sent; a class
     is tried once for a head (the head it made counts), an external lane is never committed to."""
