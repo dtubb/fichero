@@ -272,6 +272,11 @@ final class EngineLifecycleController {
             await finishSuccessfulConnect(backendStart: backendStart)
         } catch BackendError.portConflict(let pid) {
             handlePortConflict(pid: pid)
+        } catch BackendError.portHeldByOtherContract(let pid, let version, let owner) {
+            logger.info("Port 8765 held by an engine on another contract — portConflict phase")
+            appState.engine.markPortOtherContract(pid: pid, version: version, owner: owner)
+            backendService.status = .failed
+            appState.startBackendHeartbeat()
         } catch BackendError.socketInUse(_, let pid, let version, let owner, let contractDiffers) {
             logger.info("Another engine answers on the container socket — portConflict phase (socket)")
             appState.engine.markSocketConflict(pid: pid, version: version, owner: owner, contractDiffers: contractDiffers)

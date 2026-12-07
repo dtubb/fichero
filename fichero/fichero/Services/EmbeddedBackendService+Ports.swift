@@ -87,15 +87,18 @@ extension EmbeddedBackendService {
     /// The impure `resolvePortConflict` wraps this with the orphan sweep + kill.
     /// No silent adoption and no silent kill — a foreign holder always needs an
     /// explicit choice (#2863).
+    /// `contractDiffers`: the holder's health names another contract or cannot be read (#6262), so Use
+    /// it keeps the conflict up.
     static func portConflictAction(
         holderPID: Int?,
-        pendingChoice: PortConflictResolution?
+        pendingChoice: PortConflictResolution?,
+        contractDiffers: Bool = false
     ) -> PortConflictAction {
         guard let pid = holderPID else { return .spawn }
         guard let choice = pendingChoice else { return .surfacePhase(pid: pid) }
         switch choice {
         case .stopIt: return .spawn
-        case .useIt: return .adopt
+        case .useIt: return contractDiffers ? .surfacePhase(pid: pid) : .adopt
         }
     }
 
@@ -395,7 +398,10 @@ extension EmbeddedBackendService {
             await EmbeddedBackendService.awaitedOrphanSweep()
             #endif
         },
-        transportMode: TransportMode = EngineConfig.transportMode
+        transportMode: TransportMode = EngineConfig.transportMode,
+        holderHealth: () async -> EngineSocketConflict.LiveEngine = {
+            await EngineSocketConflict.liveEngine(over: .https)
+        }
     ) async throws -> PortResolution {
         #if FICHERO_APP_STORE
         // App Sandbox (#3749): we manage ONLY our own child. There is no orphan
@@ -422,10 +428,15 @@ extension EmbeddedBackendService {
         guard Self.portIsAcceptingConnections(8765) else { return .spawnOurs }
 
         if pendingPortConflictResolution == .useIt {
+            // Use it is refused for a holder on another contract or with unreadable health (#6262).
+            let other = await holderHealth()
+            pendingPortConflictResolution = nil
+            if other.contractDiffers {
+                throw BackendError.portHeldByOtherContract(pid: nil, version: other.version, owner: other.owner)
+            }
             // Adoption is still gated on the authenticated readiness probe
             // downstream — an auth-rejecting squatter lands in authRejected,
             // never ready (#2864/#3111).
-            pendingPortConflictResolution = nil
             return .adoptExisting
         }
         // pid is genuinely unknowable here, so it is reported as nil rather than
@@ -457,8 +468,17 @@ extension EmbeddedBackendService {
             Self.pidOnPort(8765).map(Int.init)
         }.value
 
-        switch Self.portConflictAction(holderPID: holder, pendingChoice: pendingPortConflictResolution) {
+        let other: EngineSocketConflict.LiveEngine? = pendingPortConflictResolution == .useIt && holder != nil
+            ? await holderHealth() : nil
+        switch Self.portConflictAction(
+            holderPID: holder, pendingChoice: pendingPortConflictResolution,
+            contractDiffers: other?.contractDiffers ?? false
+        ) {
         case .surfacePhase(let pid):
+            if let other, other.contractDiffers {
+                pendingPortConflictResolution = nil
+                throw BackendError.portHeldByOtherContract(pid: pid, version: other.version, owner: other.owner)
+            }
             // No decision yet → surface the in-window portConflict phase (#3111);
             // pendingPortConflictResolution stays nil for the user to set.
             throw BackendError.portConflict(pid: pid)
