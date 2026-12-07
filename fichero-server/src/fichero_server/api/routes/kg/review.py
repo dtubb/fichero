@@ -265,18 +265,15 @@ class AcceptPairParams(BaseModel):
     pair_id: str
 
 
-def accept_pair_impl(
-    db: Database, pair_id: str, actor: str, audit_id: str
-) -> tuple[AcceptResponse, dict]:
-    """Merge candidate into survivor and close the review row. `audit_id` is the id of the
-    calling action's row; returns the response and the merge's record for that row.
+def accept_pair_impl(db: Database, pair_id: str, actor: str) -> AcceptResponse:
+    """Merge candidate into survivor and close the review row.
 
     Extracted verbatim from the former bare route body (#4831), with one
     real fix: the merge itself now goes through `merge_entities_impl` --
     the SAME proven algorithm `entity.merge` already uses (reassign claims,
-    fold aliases) -- instead of a second,
+    fold aliases, write the `EntityMergeAudit`) -- instead of a second,
     hand-rolled copy of that logic. This also means `review.accept`
-    inherits a REAL actor on its record for free, where the old code
+    inherits a REAL actor on the audit row for free, where the old code
     hardcoded `created_by="human"` regardless of who or what decided the
     pair (#4843). `pair.decided_by` is `actor` for the same reason.
     """
@@ -302,7 +299,7 @@ def accept_pair_impl(
         merge_entities_impl,
     )
 
-    record, _entity_ids, repointed_claim_ids = merge_entities_impl(
+    audit, _entity_ids, repointed_claim_ids = merge_entities_impl(
         db,
         EntityMergeRequest(
             absorbing_entity_id=survivor.id,
@@ -342,8 +339,8 @@ def accept_pair_impl(
         survivor_entity_id=survivor.id,
         absorbed_entity_id=candidate.id,
         claims_reassigned=len(repointed_claim_ids),
-        audit_id=audit_id,
-    ), record
+        audit_id=audit.id,
+    )
 
 
 def _invert_accept_pair(
@@ -357,7 +354,7 @@ def _invert_accept_pair(
     inverse of what actually changed the graph."""
     if not after:
         return None
-    merge_audit_id = after.get("audit_id") or after.get("entity_merge_audit_id")
+    merge_audit_id = after.get("entity_merge_audit_id")
     if not merge_audit_id:
         return None
     return ("entity.unmerge", {"audit_id": merge_audit_id})
@@ -377,20 +374,15 @@ def _action_accept_pair(
     pair_before_snapshot = (
         pair_before.model_dump(mode="json") if pair_before is not None else None
     )
-    from fichero_server.api.routes.kg.entity_curation import _new_audit_id
-
-    audit_id = _new_audit_id()
-    result, record = accept_pair_impl(db, params.pair_id, ctx.actor, audit_id)
+    result = accept_pair_impl(db, params.pair_id, ctx.actor)
     spec = ChangeSpec(
         domains=["entity", "claim"],
         target_ids=[result.survivor_entity_id, result.absorbed_entity_id],
         before={"pair": pair_before_snapshot},
         after={
-            "audit_id": audit_id,
-            "record": record,
+            "entity_merge_audit_id": result.audit_id,
             "pair_id": params.pair_id,
         },
-        audit_id=audit_id,
         emit_type="entity.merged",
         entity_ids=[result.survivor_entity_id, result.absorbed_entity_id],
     )
@@ -406,7 +398,7 @@ def _action_accept_pair(
         "survivor instead, folds candidate.canonical_name + aliases "
         "into survivor.aliases, soft-deletes the candidate via "
         "merged_into_id, drops the candidate's LanceDB vector, and "
-        "refreshes the survivor's vector. Writes one action row "
+        "refreshes the survivor's vector. Writes an EntityMergeAudit "
         "for reversibility. (#899 Phase D / #377)"
     ),
 )

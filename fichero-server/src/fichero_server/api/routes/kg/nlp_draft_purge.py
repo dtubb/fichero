@@ -43,8 +43,11 @@ functions, bypassing `registry.invoke` entirely -- so an `ActionAudit` row
 naming this id is proof positive of a REAL action, never the draft stage):
   * an `ActionAudit` row (any registered action -- update/merge/unmerge/
     batch_curation/assign_time_period/create_link/...) naming this id;
+  * an `EntityMergeAudit` row (merge/split/authority-link/undo-*,
+    including the authority-link route above, which bypasses ActionAudit
+    but still writes here) naming this id as target or source;
   * `entity.metadata["authority_links"]` non-empty (belt-and-suspenders
-    alongside the ActionAudit check);
+    alongside the EntityMergeAudit check);
   * a `Note` or `Annotation` whose `linked_entity_ids`/`linked_claim_ids`
     names this id;
   * a `KnowledgeClaimLink` (claim<->claim) or `LibraryItemLink` (general
@@ -58,7 +61,7 @@ Delete mechanics (team-lead review, confirm-b): goes through the SAME
 low-level delete the single-row audited actions use --
 `entity.delete`'s `delete_entity_impl` and `claim.delete`'s
 `delete_claim_impl` -- not a raw `db.delete`, so vector-index cleanup
-(`entity_vectors.remove`) still happens.
+(`entity_vectors.remove`) and the `MutationLog` row both still happen.
 Claims are deleted BEFORE their entities: by the time an entity is
 deleted, every draft claim referencing it is already gone (an entity is
 only draft-only when ALL its claims are), so `delete_entity_impl`'s own
@@ -70,7 +73,8 @@ library-wide purge can touch thousands of rows, and dumping all of them
 into one audit-log row is the wrong tradeoff for a bulk action. `dry_run`
 (default True) is the safety net instead -- always run it first, review
 the counts, then purge for real. (Each individual delete still goes
-through `delete_entity_impl`/`delete_claim_impl`; the action's one `ActionAudit` row is the trail.)
+through `delete_entity_impl`/`delete_claim_impl`, which write their own
+`MutationLog` rows -- so a per-row trail exists, just not one-call undo.)
 """
 
 from __future__ import annotations
@@ -87,6 +91,7 @@ from fichero_server.models.knowledge import (
     Annotation,
     ClaimCurationState,
     EntityCurationState,
+    EntityMergeAudit,
     KnowledgeClaim,
     KnowledgeClaimLink,
     KnowledgeEntity,
@@ -148,12 +153,12 @@ def _protected_ids(
             if target_id in candidates and target_id not in protected:
                 protected[target_id] = f"acted on by {audit.action_name}"
 
-    from fichero_server.knowledge.merge_history import merge_records
-
-    for record in merge_records(db):
-        for target_id in [record["target_entity_id"], *record["source_entity_ids"]]:
-            if target_id in candidates and target_id not in protected:
-                protected[target_id] = f"acted on by {record['operation_type']}"
+    for audit in db.query(EntityMergeAudit):
+        touched = {audit.target_entity_id, *(audit.source_entity_ids or [])}
+        for target_id in touched & entity_ids:
+            protected.setdefault(
+                target_id, "entity curation history (merge/split/authority-link)"
+            )
 
     for note in db.query(Note):
         for target_id in set(note.linked_entity_ids or []) & entity_ids:
@@ -319,14 +324,14 @@ def _action_purge_nlp_draft(
 
     if not params.dry_run:
         # Same low-level delete the single-row audited actions use, so
-        # vector-index cleanup still happens. Claims
+        # vector-index cleanup + MutationLog both still happen. Claims
         # first -- see module docstring.
         from fichero_server.api.routes.claim.claims import delete_claim_impl
         from fichero_server.api.routes.entity.entities import delete_entity_impl
 
         for claim_id in claim_ids:
             try:
-                delete_claim_impl(db, claim_id)
+                delete_claim_impl(db, claim_id, ctx.actor)
             except Exception as exc:  # pragma: no cover - defensive
                 logger.warning(
                     "purge_nlp_draft: claim delete failed for %s: %s",
@@ -334,7 +339,9 @@ def _action_purge_nlp_draft(
                 )
         for entity_id in entity_ids:
             try:
-                delete_entity_impl(db, entity_id, cascade_claims=False)
+                delete_entity_impl(
+                    db, entity_id, cascade_claims=False, actor=ctx.actor,
+                )
             except Exception as exc:  # pragma: no cover - defensive
                 logger.warning(
                     "purge_nlp_draft: entity delete failed for %s: %s",
@@ -429,7 +436,7 @@ def _action_take_back_run(
         from fichero_server.core.timeutil import utc_now
 
         for entity_id in entity_ids:
-            delete_entity_impl(db, entity_id, cascade_claims=False)
+            delete_entity_impl(db, entity_id, cascade_claims=False, actor=ctx.actor)
         # A pair waiting on a removed entity is withdrawn by the system, never rejected: a rejection is a
         # person's decision and a training label.
         for pair in waiting:

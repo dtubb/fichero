@@ -78,9 +78,11 @@ class TestReviewAcceptAction:
         audit = db.get(ActionAudit, result.audit_id)
         assert audit.action_name == "review.accept"
         assert audit.actor == "alice"
-        merge_audit_id = audit.after["audit_id"]
-        assert audit.after["record"]["operation_type"] == "merge"
-        assert audit.actor == "alice"  # the actual actor-forgery fix
+        merge_audit_id = audit.after["entity_merge_audit_id"]
+        from fichero_server.models.knowledge import EntityMergeAudit
+
+        merge_audit = db.get(EntityMergeAudit, merge_audit_id)
+        assert merge_audit.created_by == "alice"  # the actual actor-forgery fix
 
         # (b) undo -> entity.unmerge reverses the entity side
         reg = registry.get("review.accept")

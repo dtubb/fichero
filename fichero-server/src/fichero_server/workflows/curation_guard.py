@@ -34,7 +34,7 @@ user work — it would refuse to refresh generated rows and happily destroy
 curated ones the moment the two shapes coincide.
 
 Provenance that predates this marker is recovered from the audit tables, which
-workflow tools never write (``MutationLog`` and
+workflow tools never write (``MutationLog``, ``EntityMergeAudit``,
 ``ClaimMergeAudit`` are written by API routes only) — so an audit row against
 an id means a human-facing route touched it. Since #4415's audit fixes
 (e85d7b5bd) every such record names its actor, and agent curation is audited
@@ -205,6 +205,7 @@ def audited_row_ids(db, row_ids: set[str]) -> frozenset[str]:
     # without the model/db graph (mirrors the layering note in merge_dedup_only).
     from fichero_server.models.knowledge import (
         ClaimMergeAudit,
+        EntityMergeAudit,
         MutationLog,
     )
 
@@ -216,6 +217,15 @@ def audited_row_ids(db, row_ids: set[str]) -> frozenset[str]:
     for log in db.query(MutationLog):
         if log.entity_id in row_ids and _curated_by_someone(log):
             audited.add(log.entity_id)
+
+    for audit in db.query(EntityMergeAudit):
+        if not _curated_by_someone(audit):
+            continue
+        if audit.target_entity_id in row_ids:
+            audited.add(audit.target_entity_id)
+        for source_id in audit.source_entity_ids or []:
+            if source_id in row_ids:
+                audited.add(source_id)
 
     for audit in db.query(ClaimMergeAudit):
         if not _curated_by_someone(audit):
@@ -238,17 +248,6 @@ def audited_row_ids(db, row_ids: set[str]) -> frozenset[str]:
         if (getattr(audit, "actor", None) or "human") in MACHINE_ACTORS:
             continue
         for target_id in audit.target_ids or []:
-            if target_id in row_ids:
-                audited.add(target_id)
-
-    # Merge, split and authority-link rows written before those actions wrote only ActionAudit
-    # live in EntityMergeAudit alone; merge_records reads them with the action rows.
-    from fichero_server.knowledge.merge_history import merge_records
-
-    for record in merge_records(db):
-        if record["created_by"] in MACHINE_ACTORS:
-            continue
-        for target_id in [record["target_entity_id"], *record["source_entity_ids"]]:
             if target_id in row_ids:
                 audited.add(target_id)
 

@@ -2308,10 +2308,12 @@ class FicheroClient:
         ]
 
     def undo_audit(self, audit_id: str) -> EntityAuditResponse:
-        """Reverse a merge or split operation by audit ID (the action row's id); the answer is the undo's history row."""
-        undone = self.request("POST", f"/api/actions/audit/{audit_id}/undo")
-        result = undone["result"] if isinstance(undone, dict) else None
-        return EntityAuditResponse.model_validate(result)
+        """Reverse a merge or split operation by audit ID."""
+        return EntityAuditResponse.model_validate(
+            self.request(
+                "POST", f"/api/kg/entity-curation/audit/{audit_id}/undo"
+            )
+        )
 
     # -- workflow threads (extended) ----------------------------------------
     def list_threads(self, *, limit: int = 100) -> ThreadListResponse:
