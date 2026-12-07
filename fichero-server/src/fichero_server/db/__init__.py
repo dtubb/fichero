@@ -5769,11 +5769,16 @@ class Database(DatabaseEmbeddingMixin):
             ).fetchall()
         except Exception:
             return  # no entity table yet: nothing to migrate
+        history = None
         for (entity_id,) in rows:
             entity = self.get(KnowledgeEntity, entity_id)
             if entity is None or not (entity.metadata or {}).get("authority_links"):
                 continue
-            for refused in migrate_authority_links(self, entity):
+            if history is None:
+                from fichero_server.knowledge.merge_history import merge_records
+
+                history = merge_records(self)
+            for refused in migrate_authority_links(self, entity, history):
                 logger.warning("authority link on entity %s refused in migration: %s", entity_id, refused)
 
     def _backfill_claim_links_to_library_links(self) -> None:

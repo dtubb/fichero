@@ -148,6 +148,13 @@ def _protected_ids(
             if target_id in candidates and target_id not in protected:
                 protected[target_id] = f"acted on by {audit.action_name}"
 
+    from fichero_server.knowledge.merge_history import merge_records
+
+    for record in merge_records(db):
+        for target_id in [record["target_entity_id"], *record["source_entity_ids"]]:
+            if target_id in candidates and target_id not in protected:
+                protected[target_id] = f"acted on by {record['operation_type']}"
+
     for note in db.query(Note):
         for target_id in set(note.linked_entity_ids or []) & entity_ids:
             protected.setdefault(target_id, "linked from a note")
