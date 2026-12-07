@@ -150,7 +150,8 @@ final class MenuTerminologyBoundaryTests: XCTestCase {
                 if trimmed.contains("start(folderId:") && !trimmed.hasPrefix("func ") { startSites.append(relative) }
             }
         }
-        XCTAssertEqual(labelSites, ["App/Menus/FocusedCommands/FocusedCommandButtons+Recipe.swift"])
+        // The label is written once, in `RecipeFolderScope.Scope.recipeTitle` (#7223), which the item renders.
+        XCTAssertEqual(labelSites, ["App/Menus/FocusedCommands/RecipeFolderScope.swift"])
         XCTAssertEqual(
             Set(componentSites),
             [
