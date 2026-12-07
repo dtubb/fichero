@@ -6187,6 +6187,12 @@ def next_in_order(root, taken: set, gh: str = "gh") -> tuple | None:
             _SKIPPED.add(lane)
             alert(lane, "plan", f"{lane}: the brief is refused: {e}"[:300], str(spec_path), ["park"])
             continue
+        except (RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as e:  # local.flow.brief-carries-the-issue (#7314): an issue that cannot be read makes no brief
+            _SKIPPED.add(lane)
+            what = f"{lane}: an issue of the milestone could not be read, so no brief is queued: {type(e).__name__}: {e}"[:300]
+            journal.append("queue", lane=lane, step="-", state="brief-refused", detail=what)
+            alert(lane, "plan", what, str(spec_path), ["park"])
+            continue
         worktree = str(Path(rules["jail"]["workroot"]) / f"wt-{lane}")
         return lane, worktree, [{"step": c["step"], "brief": str(b), "issues": [i["number"] for i in c["issues"]], "waits": c["waits"], "milestone": title}
                                 for c, b in zip(planned["clusters"], written)]

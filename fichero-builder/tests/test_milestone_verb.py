@@ -453,3 +453,48 @@ def test_enqueue_with_state_reads_the_queued_siblings_from_that_states_queue(tmp
     cli.main(["milestone", "m1", "--spec", str(tmp_path / "spec.md"), "--repo-dir", str(tmp_path), "--out", str(tmp_path / "out"),
               "--base", "abc1234", "--gh", _fake_gh(tmp_path), "--enqueue", "--state", str(tmp_path / "s")])
     assert "sibling step 9.9 (queued in the queue)" in (tmp_path / "out" / "brief-step-1.1.txt").read_text()
+
+
+def _queue_world(tmp_path, monkeypatch):
+    from fichero_builder import journal, queue
+
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(queue, "_SKIPPED", set())
+    specs = tmp_path / "docs" / "contributor_manual" / "specs" / "h"
+    specs.mkdir(parents=True)
+    (specs / "m1.md").write_text(SPEC)
+    (tmp_path / "harness.toml").write_text('[jail]\nworkroot = "/wr"\n[brief]\nrules = "Rule one."\n')
+    (specs.parent / "build-order.md").write_text("## In order\n\n1. `m1` — next. Spec: h/m1.md\n")
+    return queue
+
+
+def test_a_brief_carries_the_issue_body_and_its_trusted_comments_and_is_refreshed_on_the_next_write(tmp_path, monkeypatch):
+    """local.flow.brief-carries-the-issue (#7314): the issue's text and a trusted comment are in the brief; an edited issue is in the next write."""
+    queue = _queue_world(tmp_path, monkeypatch)
+    gh = _fake_gh(tmp_path)
+    text = lambda: Path(queue.next_in_order(tmp_path, set(), gh=gh)[2][0]["brief"]).read_text()  # noqa: E731
+    assert "do the base" in text()
+    sh = Path(gh).read_text().replace('echo "[]" ;;', 'echo \'[{"user": {"login": "u"}, "author_association": "OWNER", "body": "a ruling comment"}]\' ;;').replace("do the base", "the base, edited")
+    Path(gh).write_text(sh)
+    again = text()
+    assert "the base, edited" in again and "a ruling comment" in again and "do the base" not in again
+
+
+def test_an_issue_that_cannot_be_read_refuses_its_brief_with_a_row_and_an_alert(tmp_path, monkeypatch):
+    from fichero_builder import journal
+
+    queue = _queue_world(tmp_path, monkeypatch)
+    gh = _fake_gh(tmp_path)
+    Path(gh).write_text(Path(gh).read_text().replace("*issues/7*)", "*issues/7*) echo 'HTTP 502' >&2; exit 1 ;;\n  *issues/70*)"))
+    assert queue.next_in_order(tmp_path, set(), gh=gh) is None
+    assert [r for r in journal.read() if r.get("event") == "queue" and r.get("state") == "brief-refused" and "502" in r["detail"]]
+    assert [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "plan"]
+
+
+def test_the_jail_passes_a_worker_no_github_token(tmp_path, monkeypatch):
+    from fichero_builder.jail import Jail
+
+    monkeypatch.setenv("GH_TOKEN", "t0ken")
+    monkeypatch.setenv("GITHUB_TOKEN", "t0ken")
+    argv = Jail(user="u", workroot=str(tmp_path), sudo="sudo").argv(["true"], env={"PATH": "/usr/bin"})
+    assert not any("TOKEN" in a or "t0ken" in a for a in argv), argv
