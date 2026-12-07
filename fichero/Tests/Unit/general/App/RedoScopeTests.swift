@@ -58,6 +58,8 @@ struct RedoScopeTests {
         #expect(RunStepAgainOnSelectionMenu.title == "Run Step")
     }
 
+    private func isFolder(_ id: String) -> Bool { documents.first { $0.id == id }?.docType == .folder }
+
     /// #7223: Run Recipe and Run Step are offered for every selection kind on every surface, never hidden by kind.
     struct Case: CustomTestStringConvertible {
         let selection: [String]
@@ -79,11 +81,12 @@ struct RedoScopeTests {
         let clicked = testCase.selection[0]
         let surfaces = [
             RecipeFolderScope.forClick(on: clicked, selection: set, in: documents),  // sidebar, item list, canvas rows
-            RecipeFolderScope.forSelection(set, shownFolderId: nil, in: documents)  // the menu bar
+            RecipeFolderScope.lightScope(selection: set, shownFolderId: nil, isFolder: isFolder)  // the menu bar
+                .resolved(in: documents)
         ]
         for scope in surfaces {
             #expect(!scope.isEmpty)
-            #expect(scope.recipeTitle == testCase.title)
+            #expect(String(localized: scope.recipeTitle) == testCase.title)
             #expect(scope.pages.count >= testCase.pages)
         }
         #expect(surfaces[0] == surfaces[1], "one table: the menu bar and the context menu agree")

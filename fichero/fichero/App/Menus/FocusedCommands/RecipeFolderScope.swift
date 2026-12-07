@@ -4,7 +4,9 @@ import Foundation
 /// Pure, so every surface agrees.
 enum RecipeFolderScope {
     /// Why the item cannot act: nothing is selected and the window shows no folder.
-    static let noFolderReason = "Select an item or a folder to run the recipe on"
+    static let noFolderReason = LocalizedStringResource(
+        "Select an item or a folder to run the recipe on",
+        comment: "Why Run the Recipe is off: nothing is selected and the window shows no folder")
 
     /// What Run the Recipe and Run Step act on (#7223): any selection, whatever its kind. `folderId` is set when the
     /// selection is exactly one folder (the engine's folder-scoped start); `pages` is every page under the selection,
@@ -13,13 +15,38 @@ enum RecipeFolderScope {
         var folderId: String?
         var pages: [String]
         var count: Int
+        /// The chosen documents; the menu bar's scope carries these and no `pages`, which `resolved(in:)` reads late.
+        var selection: Set<String> = []
         var isEmpty: Bool { count < 1 }
 
-        /// The one Run the Recipe label, by what it acts on.
-        var recipeTitle: String {
-            if folderId != nil { return "Run the Recipe on This Folder…" }
-            return count == 1 ? "Run the Recipe on This Item…" : "Run the Recipe on These \(count) Items…"
+        /// The one Run the Recipe label, by what it acts on. The count is a plural entry in the String Catalog.
+        var recipeTitle: LocalizedStringResource {
+            if folderId != nil {
+                return LocalizedStringResource("Run the Recipe on This Folder…", comment: "Menu item: run the recipe on one folder")
+            }
+            if count == 1 {
+                return LocalizedStringResource("Run the Recipe on This Item…", comment: "Menu item: run the recipe on one selected item")
+            }
+            return LocalizedStringResource(
+                "Run the Recipe on These \(count) Items…",
+                comment: "Menu item: run the recipe on several selected items; the number is how many")
         }
+
+        /// This scope with its pages read from `documents`, for the action or the menu that needs them.
+        func resolved(in documents: [Document]) -> Scope {
+            var scope = self
+            scope.pages = RecipeFolderScope.redoPages(selection: selection, in: documents)
+            return scope
+        }
+    }
+
+    /// The menu bar's scope: the selection, else the folder the window shows, with the folder id and the count and
+    /// no page walk (the main window redraws on every change; the pages are read by the item, `Scope.resolved`).
+    static func lightScope(selection: Set<String>, shownFolderId: String?, isFolder: (String) -> Bool) -> Scope {
+        let picked = selection.isEmpty ? Set([shownFolderId].compactMap { $0 }) : selection
+        let chosen = Set(picked.map { LibraryOutlineNode.parse(nodeId: $0).documentId })
+        let folder = chosen.count == 1 ? chosen.first.flatMap { isFolder($0) ? $0 : nil } : nil
+        return Scope(folderId: folder, pages: [], count: chosen.count, selection: chosen)
     }
 
     /// The scope of a selection of document or outline-node ids, over the documents known.
@@ -27,7 +54,7 @@ enum RecipeFolderScope {
         let chosen = Set(selection.map { LibraryOutlineNode.parse(nodeId: $0).documentId })
         let folder = chosen.count == 1
             ? documents.first { $0.id == chosen.first && $0.docType == .folder }?.id : nil
-        return Scope(folderId: folder, pages: redoPages(selection: chosen, in: documents), count: chosen.count)
+        return Scope(folderId: folder, pages: redoPages(selection: chosen, in: documents), count: chosen.count, selection: chosen)
     }
 
     /// A context menu: the whole selection when the clicked row is in it (Finder semantics), else the clicked row.

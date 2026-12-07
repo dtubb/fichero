@@ -244,7 +244,9 @@ struct FocusedRunRecipeOnFolderButton: View {
     @FocusedValue(\.projectMenu) private var target
 
     var body: some View {
-        let scope = target?.recipeScope ?? .init(folderId: nil, pages: [], count: 0)
+        // The pages are read here, in the item, from the sidebar's documents; the main window does not walk them.
+        let scope = (target?.recipeScope ?? .init(folderId: nil, pages: [], count: 0))
+            .resolved(in: target?.library?.documentStore.sidebarDocuments ?? [])
         RunRecipeOnFolderMenuItem(scope: scope, library: target?.library)
         RunStepAgainOnSelectionMenu(pages: scope.pages, library: target?.library)
         if let reason = Self.disabledReason(hasProject: target != nil, hasSelection: !scope.isEmpty) {
@@ -253,8 +255,10 @@ struct FocusedRunRecipeOnFolderButton: View {
     }
 
     /// Why Run the Recipe on This Folder… cannot act, or nil when it can.
-    static func disabledReason(hasProject: Bool, hasSelection: Bool) -> String? {
-        guard hasProject else { return "Open a project to run its recipe" }
+    static func disabledReason(hasProject: Bool, hasSelection: Bool) -> LocalizedStringResource? {
+        guard hasProject else {
+            return LocalizedStringResource("Open a project to run its recipe", comment: "Why Run the Recipe is off: no project is open")
+        }
         return hasSelection ? nil : RecipeFolderScope.noFolderReason
     }
 }
@@ -345,14 +349,13 @@ extension ContentView {
                 ?? store.childrenCache.values.lazy.flatMap({ $0 }).first { $0.id == id }
             return document?.docType == .folder
         }
-        let known = RecipeFolderScope.knownDocuments(
-            store.currentDocuments, store.childrenCache.values.flatMap { $0 }, store.sidebarDocuments)
         let scope = FindDocumentsScope.forSelection(browserSelection, shownFolderId: shownFolderId, isFolder: isFolder)
         return ProjectMenuTarget(
             projectId: windowState.libraryId,
             library: libraryManager.getLibrary(id: windowState.libraryId),
             findDocumentsScope: scope,
-            recipeScope: RecipeFolderScope.forSelection(browserSelection, shownFolderId: shownFolderId, in: known),
+            recipeScope: RecipeFolderScope.lightScope(
+                selection: browserSelection, shownFolderId: shownFolderId, isFolder: isFolder),
             trainedModel: selectedTrainedModelTarget
         )
     }

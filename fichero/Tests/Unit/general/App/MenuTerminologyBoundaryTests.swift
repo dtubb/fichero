@@ -183,15 +183,23 @@ final class MenuTerminologyBoundaryTests: XCTestCase {
         let several = RecipeFolderScope.forClick(on: "f", selection: ["f", "g"], in: documents)
         XCTAssertNil(several.folderId)
         XCTAssertEqual(several.pages, ["p", "q"])
-        XCTAssertEqual(several.recipeTitle, "Run the Recipe on These 2 Items…")
+        XCTAssertEqual(String(localized: several.recipeTitle), "Run the Recipe on These 2 Items…")
         let page = RecipeFolderScope.forClick(on: "p", selection: [], in: documents)
         XCTAssertEqual(page.pages, ["p"])
-        XCTAssertEqual(page.recipeTitle, "Run the Recipe on This Item…")
+        XCTAssertEqual(String(localized: page.recipeTitle), "Run the Recipe on This Item…")
         // The menu bar: the selection; with nothing selected, the folder the window shows.
         XCTAssertEqual(RecipeFolderScope.forSelection(["p"], shownFolderId: "g", in: documents).pages, ["p"])
         XCTAssertEqual(RecipeFolderScope.forSelection([], shownFolderId: "g", in: documents).folderId, "g")
         XCTAssertTrue(RecipeFolderScope.forSelection([], shownFolderId: nil, in: documents).isEmpty)
-        XCTAssertEqual(RecipeFolderScope.noFolderReason, "Select an item or a folder to run the recipe on")
+        // The menu bar's published scope walks no pages: the folder id and the count, with pages read by the item.
+        let light = RecipeFolderScope.lightScope(selection: [], shownFolderId: "g") { id in
+            documents.first { $0.id == id }?.docType == .folder
+        }
+        XCTAssertEqual(light.folderId, "g")
+        XCTAssertEqual(light.count, 1)
+        XCTAssertTrue(light.pages.isEmpty)
+        XCTAssertEqual(light.resolved(in: documents).pages, ["q"])
+        XCTAssertEqual(String(localized: RecipeFolderScope.noFolderReason), "Select an item or a folder to run the recipe on")
     }
 
     /// What Find the Documents looks through, from a context menu and from the menu bar.

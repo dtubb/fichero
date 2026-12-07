@@ -22,9 +22,9 @@ struct PageMenuTests {
 
     @Test("Reading ▸ › Run the Recipe says why it cannot act")
     func readingSaysWhy() {
-        #expect(FocusedRunRecipeOnFolderButton.disabledReason(hasProject: false, hasSelection: false)
+        #expect(FocusedRunRecipeOnFolderButton.disabledReason(hasProject: false, hasSelection: false).map { String(localized: $0) }
             == "Open a project to run its recipe")
-        #expect(FocusedRunRecipeOnFolderButton.disabledReason(hasProject: true, hasSelection: false)
+        #expect(FocusedRunRecipeOnFolderButton.disabledReason(hasProject: true, hasSelection: false).map { String(localized: $0) }
             == "Select an item or a folder to run the recipe on")
         #expect(FocusedRunRecipeOnFolderButton.disabledReason(hasProject: true, hasSelection: true) == nil)
     }
