@@ -891,6 +891,8 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False, rows_only: bool = Fa
     if not cfg.build_remote:
         return cfg
     pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote, gui=gui)
+    if pick and pick not in (_build_hosts(cfg) or (cfg.build_remote,)):  # 2026-12-06: the least-loaded check runner took the Swift run on the M4,
+        pick = ""  # which [check].build_remotes had dropped (4694 failures, then it went off the network): Swift goes only where build_remotes says
     if not (gui or rows_only):
         return replace(cfg, build_remote=pick) if pick else cfg
     rows = runner_rows()

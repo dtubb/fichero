@@ -111,3 +111,15 @@ def test_the_not_run_retry_uses_the_other_runner_of_build_remotes_and_a_held_sea
     res.landed = ["a"]
     out = train.search(res, [{"key": "a", "head": "h1"}], ["A.b()"], lambda heads: ("c", {}), rung, lambda *a: True)
     assert out.result == "cancelled" and out.again == ["a"] and not out.back and out.rungs[-1]["held"]
+
+
+def test_the_swift_run_never_goes_to_a_check_runner_build_remotes_left_out(monkeypatch):
+    """2026-12-06 22:54: the least-loaded check runner (the M4, not in [check].build_remotes) took the train's Swift tests."""
+    from dataclasses import replace
+    from fichero_builder import check_tool
+    cfg = replace(check_tool.Config(), build_remote="imac:~/fichero-gate", build_remotes=("imac:~/fichero-gate",),
+                  remote=("imac:~/fichero-gate", "m4:~/fichero-gate"))
+    monkeypatch.setattr(check_tool, "route", lambda *a, **k: "m4:~/fichero-gate")
+    monkeypatch.setattr(check_tool, "_owned", lambda cfg: ())
+    out = check_tool.routed(cfg, ("xcodebuild",), "swift-tests")
+    assert out.build_remote != "m4:~/fichero-gate"
