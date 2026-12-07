@@ -492,17 +492,21 @@ extension EmbeddedBackendService {
             // Stop it: SIGTERM (then SIGKILL) the foreign holder before binding.
             // Skipped when the port was already free (no pending choice).
             if pendingPortConflictResolution == .stopIt, let pid = holder.map({ pid_t($0) }) {
-                kill(pid, SIGTERM)
-                await Self.waitForPortToClear(8765, timeout: 5.0)
-                if await Task.detached(priority: .userInitiated, operation: { Self.portInUse(8765) }).value {
-                    kill(pid, SIGKILL)
-                    await Self.waitForPortToClear(8765, timeout: 2.0)
-                }
+                await Self.terminatePortHolder(pid)
             }
             pendingPortConflictResolution = nil
             return .spawnOurs
         }
         #endif
+    }
+    /// SIGTERM, then SIGKILL if the port stays taken, the foreign process holding 8765.
+    private static func terminatePortHolder(_ pid: pid_t) async {
+        kill(pid, SIGTERM)
+        await waitForPortToClear(8765, timeout: 5.0)
+        if await Task.detached(priority: .userInitiated, operation: { portInUse(8765) }).value {
+            kill(pid, SIGKILL)
+            await waitForPortToClear(8765, timeout: 2.0)
+        }
     }
     #endif
 }
