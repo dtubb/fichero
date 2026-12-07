@@ -983,6 +983,36 @@ class TestImportDocument:
         )
         assert not data["name"].startswith("fichero_upload_")
 
+    def test_import_offloads_sync_ingest_work_to_thread(self, db, tmp_path, monkeypatch):
+        class FakeUpload:
+            filename = "analysis-mining-terms.md"
+
+        temp_path = tmp_path / "fichero_upload_tmp.md"
+        temp_path.write_text("# Analysis\n", encoding="utf-8")
+        batch = documents_routes.ImportBatchResponse(documents=[], **{})
+        to_thread = AsyncMock(return_value=batch)
+
+        async def fake_save_uploaded_file(file, *, content_length=None):
+            assert file.filename == "analysis-mining-terms.md"
+            return temp_path
+
+        monkeypatch.setattr(storage_module, "save_uploaded_file", fake_save_uploaded_file)
+        monkeypatch.setattr(documents_routes.asyncio, "to_thread", to_thread)
+        result = asyncio.run(
+            documents_routes.import_files_together(files=[FakeUpload()], parent_id="parent-1", db=db, ctx=_ctx())
+        )
+
+        to_thread.assert_awaited_once()
+        assert to_thread.await_args.args == (
+            documents_routes._import_uploaded_set,
+            db,
+            [(temp_path, "analysis-mining-terms.md")],
+            "parent-1",
+            _ctx(),
+        )
+        assert result is batch
+        assert not temp_path.exists()
+
     def test_import_rejects_empty_upload_with_422(self, client):
         """A zero-byte upload is a failed read at the source (the 2026-08-23
         "Document" node: a drag provider promised data, wrote nothing, and the
@@ -1394,6 +1424,9 @@ class TestRestoreAndPurgeDocument:
         assert refreshed.deleted_by is None
         assert client.get(f"/api/documents/{doc.id}").status_code == 200
 
+    # Known failure (manager's OK, 2026-10-19): 503 'no snapshot could be taken', since CHECKPOINT meets an open write
+    # transaction; pre-existing on 1aae82b45. #5858, bugs lane.
+    @pytest.mark.xfail(reason="#5858: purge's snapshot CHECKPOINT meets an open write transaction (503)", strict=False)
     def test_purge_hard_deletes_document_and_kg_rows(self, client, db):
         from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity, MutationLog
 
