@@ -138,6 +138,8 @@ def test_contrast_run_matches_the_clahe_function_it_wraps_and_the_old_factor_sti
 # --- the doors ---------------------------------------------------------------------------------------------------------
 
 def test_editor_rotate_route_reaches_the_rotate_step(client, db, monkeypatch):
+    """Read red on the base when TMPDIR was outside the engine's library roots and the rotate write hit a shared /tmp
+    folder; the two autouse fixtures above hold it (#7316)."""
     calls = _spy(monkeypatch, "rotate")
     doc = _doc(db)
     r = client.post(f"/api/images/{doc.id}/operations/rotate", json={"angle": 90, "expand": True, "page": 1})
