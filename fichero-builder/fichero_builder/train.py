@@ -448,6 +448,10 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
                     journal.append("flaky", train=tid, rung=name, cases=sorted(new), detail=f"{len(new)} case(s) of {name} red on {tid}'s candidate, "
                                    f"green alone and on a rerun: {', '.join(sorted(new))}"[:600])
                 return "flaky", {}, None, True
+        if culprit is None and name not in ("swift-tests", "ui-smoke") and not touching and len(remaining) > 1:
+            # no step alone fails it and none touches it: the rest is split like the candidate (halves, then single steps), never left unresolved
+            res.bisect.append(f"no step alone fails the new {'cases' if name != 'guards' else 'guard reds'}: the rest is bisected over prefixes")
+            return bisect(name, tail)
         if culprit is None and (name in ("swift-tests", "ui-smoke") or not touching):
             res.bisect.append(f"no {'Swift ' if name in ('swift-tests', 'ui-smoke') else ''}step alone fails the new {'cases' if name != 'guards' else 'guard reds'}: "
                               "they come from the steps together; none is sent back")
@@ -527,9 +531,9 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
         res.extra_runs += 1
         pending = reds_of(rest_names, c, "bisect")
         res.bisect.append(f"rest without {', '.join(backs)}: {'red on ' + ', '.join(r[0] for r in pending) if pending else 'green'}")
-        if same and pending and pending[0][0] == name and (now := pending[0][2]) and now == same:
+        if same and before[0]["key"] in backs and pending and pending[0][0] == name and (now := pending[0][2]) and now == same:
             # 2026-11-26, train-20261126-120639: every prefix and the rest were red on the same cases, the land branch's own reds, and the
-            # first step was sent back for them. Red with and without the "culprit" alike: no step is to blame, none goes back
+            # first step was sent back for them (a culprit after a green prefix is proven, so only the first step is doubted). Red with and without the "culprit" alike: no step is to blame, none goes back
             for k in backs:
                 del res.back[k]
             res.bisect.append(f"the rest is red on the same cases as the prefix: the red is not {', '.join(backs)}'s; no step is sent back")

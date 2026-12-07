@@ -686,7 +686,8 @@ def test_new_cases_red_alone_green_but_red_again_on_the_candidate_stay_unresolve
         return (not bad), ("RED: 1 case(s)\nfailing: NavTests.testBack()\n" if bad else "ok")
     r = train.run_train([{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,
                         rungs_for=lambda hs: ["swift-tests"], tid="t2", touches_swift=lambda h: True)
-    assert r.result == "unresolved" and not r.landed and not [x for x in journal.read() if x.get("event") == "flaky"]
+    assert r.result == "red" and set(r.back) == {"l/b"} and r.landed == ["l/a"], "red twice on the candidate, green on the prefix: the step that turns it red goes back"
+    assert not [x for x in journal.read() if x.get("event") == "flaky"]
 
 
 def test_base_reds_are_named_kept_with_their_first_seen_time_alerted_once_after_two_hours_and_cleared_when_they_pass(tmp_path, monkeypatch):
@@ -1388,7 +1389,8 @@ def test_a_whole_tests_red_that_fails_twice_is_not_flaky(tmp_path, monkeypatch):
     from fichero_builder import journal
     monkeypatch.setattr(journal, "STATE", tmp_path)
     r = _run_whole(_whole_tests_world(2), touching=False)
-    assert r.result == "unresolved" and not r.landed and not [x for x in journal.read() if x.get("event") == "flaky"]
+    assert r.result == "red" and set(r.back) == {"l/b"} and r.landed == ["l/a"], "red twice on the candidate, green on the prefix: the step that turns it red goes back"
+    assert not [x for x in journal.read() if x.get("event") == "flaky"]
 
 
 def test_a_red_row_tail_lists_every_failed_case_capped_at_twenty():
@@ -1482,3 +1484,12 @@ def test_overlap_min_green_out_of_range_refuses():
     from fichero_builder import train
     with pytest.raises(ValueError, match="overlap_min_green"):
         train.load({"train": {"overlap_min_green": 6}})
+
+
+def test_two_steps_that_each_fail_the_same_case_alone_both_go_back_and_the_green_rest_lands():
+    """A red rest is bisected like the candidate (halves, then single steps); it does not end unresolved while it can still be split."""
+    red = "RED: 1 case(s) fail on the candidate and pass on the base b\nfailing: pkg/tests/test_seam.py::test_no_new\n"
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "abcd"], merge=lambda heads: ("+".join(heads), {}),
+                        rung=lambda name, cand, only=(): (not (name == "whole-tests" and {"b", "d"} & set(cand.split("+"))), red),
+                        rungs_for=lambda heads: ["whole-tests"], tid="t", touches=lambda n, h, names: False)
+    assert set(r.back) == {"l/b", "l/d"} and r.landed == ["l/a", "l/c"] and r.result == "red", r.bisect
