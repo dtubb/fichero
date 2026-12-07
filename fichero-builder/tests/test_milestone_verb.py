@@ -194,7 +194,7 @@ for line in sys.stdin:
     server.chmod(0o755)
     issues = [{"body": "Where: pkg/other.py, gone/stale.py\nTests: tests_here/test_x.py, pkg/readers/runner.py"}]
     where = milestone.where_map(repo / "docs" / "spec.md", "1.1", str(repo), str(server), issues)
-    assert where[2:] == ["pkg/other.py: helper (3)", "tests_here/test_x.py: test_x (1)", "pkg/readers/runner.py: run_enhancement (1)"], \
+    assert where[1:] == ["pkg/other.py: helper (3)", "tests_here/test_x.py: test_x (1)", "pkg/readers/runner.py: run_enhancement (1)"], \
         "the outlines come from the code map, in the order named; a named file the tree lacks is dropped"
 
 
