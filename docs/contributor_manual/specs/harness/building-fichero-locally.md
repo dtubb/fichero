@@ -1260,6 +1260,12 @@ and optionally **Existing issues that gained evidence** (a list: `#N text`). Spe
   directory and a fake `gh` that records its calls and numbers its issues; no test reads the real git config, the
   real journal or the real issues. Test: `fichero-builder/tests/test_review_verb.py` sets `GIT_CONFIG_GLOBAL` and `HOME` to the scratch
   directory and asserts the fake `gh` is the only issue client called. Serves: reliable.
+- `local.review.simplify-note-filed` [OK] (#7310) — a `Simplify - <area>` note in a step's review text is filed by the
+  builder as a GitHub issue of that name on the step's milestone, labelled `filed-by-claude` (`file_tool.file_simplify`,
+  called from `queue.file_simplify_notes` when the step lands); an open issue with that title gets a comment instead, a
+  step with no milestone writes one row, and a `gh` failure is an alert, never a held landing. Tests:
+  `fichero-builder/tests/test_simplify_notes.py`. Serves: fast.
+
 - `local.review.milestone-review` [OK] (#7311, owner 2026-12-06) — when the last build-order step of a milestone lands
   (its lane has no step left), the queue starts ONE `review` step for the milestone on the `reviewer-fable` role
   (`queue.milestone_review`; a `milestone-review-<area>` mark in the state dir keeps a fix step landing on the same lane
@@ -5751,7 +5757,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
 
 - `local.flow.trailer-order-fixed` [GAP] (#7313) — a worker's commits end with `Written-By:` as the last line and a
   `Spec-change:` line, when there is one, directly above it. `lane_ready_check.sh` refuses any other order, and the
-  worker's done prediction (`run.predict_red`) first rewrites the commits of its range with only those trailer lines
+  worker's done prediction (`run._predict_red`) first rewrites the commits of its range with only those trailer lines
   moved (`autofix.fix_trailer_order`): trees, authors, dates and every other message line stay, and one `trailer-order`
   journal row names the commits. The reviewer's checklist leaves the order to this step. Tests:
   `fichero-builder/tests/test_autofix.py`. Serves: fast.
