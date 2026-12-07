@@ -404,3 +404,37 @@ def test_a_missing_spec_is_refused_in_a_line(tmp_path, capsys):
     (tmp_path / "harness.toml").write_text("")
     rc = cli.main(["milestone", "m1", "--spec", "nope.md", "--repo-dir", str(tmp_path), "--out", str(tmp_path / "out")])
     assert rc == 1 and "REFUSED:" in capsys.readouterr().out
+
+
+def test_a_milestone_brief_names_its_context_as_paths_and_stays_under_the_cap_with_a_long_spec(tmp_path, capsys):
+    """local.builder.milestone-brief-names-context-by-path: a long spec is read by the worker, never pasted; the brief lists the spec,
+    the master plan, the architecture rules, the landed commits and the sibling steps."""
+    gh = _thirty(tmp_path, 3)
+    (tmp_path / "spec.md").write_text(SPEC + "\n## Design\n" + "\n".join(f"design line {i}" for i in range(400)) + "\n")
+    for d in ("docs/contributor_manual/roadmap", "docs/contributor_manual/architecture"):
+        (tmp_path / d).mkdir(parents=True)
+    (tmp_path / "docs/contributor_manual/roadmap/master-plan-2026-11-28.md").write_text("# plan\n")
+    import subprocess
+    for c in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "feat: earlier piece (#4)"]):
+        subprocess.run(["git", "-C", str(tmp_path), *c], check=True, capture_output=True)
+    issues = [{"number": 1, "title": "a", "body": "Step: 1.1\n"}, {"number": 2, "title": "b", "body": "Step: 1.2\n"}]
+    (tmp_path / "issues.json").write_text(json.dumps(issues))
+    rc = cli.main(["milestone", "m1", "--spec", "spec.md", "--repo-dir", str(tmp_path), "--out", str(tmp_path / "out"), "--base", "abc1234", "--gh", gh])
+    assert rc == 2 and "REFUSED" not in capsys.readouterr().out
+    text = (tmp_path / "out" / "brief-step-1.1.txt").read_text()
+    assert len(text.splitlines()) <= 120 and "design line 399" not in text
+    for want in ("spec.md: the milestone spec", "docs/contributor_manual/roadmap/master-plan-2026-11-28.md", "docs/contributor_manual/architecture/",
+                 "sibling step 1.2 ", "Context to read yourself"):
+        assert want in text, want
+
+
+def test_the_context_lists_at_most_ten_landed_commits_and_the_queued_siblings(tmp_path):
+    import subprocess
+    subprocess.run(["git", "-C", str(tmp_path), "init", "-q"], check=True, capture_output=True)
+    for n in range(14):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", f"fix: piece {n} (#5)"],
+                       check=True, capture_output=True)
+    (tmp_path / "s.md").write_text("x")
+    out = milestone.context_lines(tmp_path / "s.md", "2.1", str(tmp_path), {"clusters": []}, [5], queued=[("2.2", "train"), ("2.1", "queued")])
+    assert len([x for x in out if x.startswith("landed already")]) == 10
+    assert any(x.startswith("sibling step 2.2 (train)") for x in out) and not any("sibling step 2.1" in x for x in out)

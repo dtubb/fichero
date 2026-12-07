@@ -5446,6 +5446,16 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   text. Test: fichero-builder/tests/test_milestone_verb.py (eleven issues give parts of 4, 4 and 3 in a chain; four
   12,000-byte issues give two parts), fichero-builder/tests/test_loop.py (a line-bound red gets the split brief in
   lines). (#6589)
+- `local.builder.milestone-brief-names-context-by-path` [OK] (#6589; built 2026-12-07; `builder milestone` refused tier 1 milestone 1:
+  "the brief is 182 lines; the cap is 120", so no tier 1 step could be queued) — a milestone step's brief names its context as
+  paths with one line each under "Context to read yourself", never pasted text, and the worker opens the files itself: the
+  milestone spec and the step's Build order entry, the master plan's section 7 (`roadmap/master-plan-2026-11-28.md`), the architecture
+  rules (`docs/contributor_manual/architecture/`), the commits on the repo's HEAD that name the step's issues (at most 10, `#N`), and the
+  sibling steps of the milestone planned in the same batch or in `queue.json` queued or in a train, so workers do not collide. A path
+  the checkout lacks is left out. The 120-line cap stays for the brief text; a cluster still over it is split by issue as before, and
+  one issue too big is refused as before. Test: fichero-builder/tests/test_milestone_verb.py
+  (`test_a_milestone_brief_names_its_context_as_paths_and_stays_under_the_cap_with_a_long_spec`,
+  `test_the_context_lists_at_most_ten_landed_commits_and_the_queued_siblings`, and the existing split and refuse tests).
 - `local.speed.briefs-carry-only-what-the-prompt-does-not` [OK] — the code brief's preamble no longer repeats the standing
   prompt's one-commit and list-every-reader rules; it keeps the `Fixes #N` line, the `Already built` line and
   the DONE line. The preamble is 636 bytes, 732 before; the `reading` row's `tokens_before_first_commit` is the yardstick
