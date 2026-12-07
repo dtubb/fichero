@@ -54,7 +54,7 @@ extension KnowledgeGraphInspectorSection {
             documentId: documentId,
             includeDescendants: includeChildren
         )
-        if claimStore.graphLoadError == nil {
+        if loadError == nil {
             syncSelectionToLoadedClaims()
         } else {
             claimSelection = []
@@ -255,8 +255,8 @@ extension KnowledgeGraphInspectorSection {
         }
 
         do {
+            // The prune bumps `claimStore.changeToken`; the section's `.onChange` re-reads.
             let response = try await claimStore.pruneTrivialClaims(scope: scope)
-            await loadStatements()
             claimSelection = []
             claimSelectionAnchor = nil
 

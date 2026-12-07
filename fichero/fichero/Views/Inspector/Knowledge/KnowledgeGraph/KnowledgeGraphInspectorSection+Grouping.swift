@@ -18,10 +18,10 @@ extension KnowledgeGraphInspectorSection {
     /// Splice a `ClaimStore.patch`-returned claim into the store's grouped read —
     /// never a reload (#4833). `ClaimStore.patch` already splices it; this covers
     /// a caller holding a claim it did not patch through the store. The change to
-    /// `claimStore.graphClaims` re-triggers `.onChange(of: claims) { recomputeGrouped() }`,
+    /// `claimStore.graphs` re-triggers `.onChange(of: claims) { recomputeGrouped() }`,
     /// a local recomputation, not a fetch.
     func spliceUpdatedClaim(_ updated: Components.Schemas.KnowledgeClaim) {
-        claimStore.spliceGraphClaim(updated)
+        claimStore.graphs.splice(updated)
     }
 
     // Promoted `private` → internal: called from `body` in the core file.

@@ -73,10 +73,13 @@ struct KnowledgeGraphInspectorSection: View {
     @State var pendingPruneConfirmation: PendingPruneConfirmation?
     // Read-only views of the store's grouped document read (#3186); the store
     // owns the fetch and every write.
-    var claims: [Components.Schemas.KnowledgeClaim] { claimStore.graphClaims }
-    var canonicalGroups: [Components.Schemas.KGEntityGroup] { claimStore.graphGroups }
-    var isLoading: Bool { claimStore.graphIsLoading }
-    var loadError: String? { claimStore.graphLoadError }
+    var graph: ClaimGraph {
+        claimStore.graphs.graph(for: ClaimGraphKey(documentId: documentId, includeChildren: includeChildren))
+    }
+    var claims: [Components.Schemas.KnowledgeClaim] { graph.claims }
+    var canonicalGroups: [Components.Schemas.KGEntityGroup] { graph.groups }
+    var isLoading: Bool { graph.isLoading }
+    var loadError: String? { graph.loadError }
     // Promoted `private` → internal: setHidden (+Grouping) / kgFilterMenu (+Toolbar).
     /// Comma-joined raw values of EntityKinds the user has hidden from the
     /// KG list. Persisted across launches so the filter survives restarts.

@@ -100,6 +100,11 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   section reads and writes claims through `ClaimStore` alone. Today `KnowledgeGraphInspectorSection` observes
   `ClaimStore.changeToken` and also takes `entityService`, `artifactService` and `kgCurationService` and runs its
   own claim fetch and grouping. Kept: the store. Deleted: the three forwarded services and the section's own fetch.
+  *Tests:* `KnowledgeGraphInspectorSectionTests.testInspectorSectionTakesNoServiceAndReadsTheStoreGraph`,
+  `ClaimStoreGraphTests`, `ClaimStoreRoutingTests.testInspectorPruneRoutesThroughTheStore`.
+  **Built 2026-12-07 (#3186), tag to change at landing:** the section takes no service and reads
+  `ClaimStore.graphs.graph(for:)`, one grouped read per document and scope, so the Inspector and the Reader
+  do not overwrite each other; curation, delete, merge and the change-stream delete patch every held graph in place.
 - `observable.fonts-fetched-through-the-generated-client` — **[BROKEN]** (#5263) `BundledFonts` lists and fetches
   the bundled faces through the generated operations alone. Today the list goes through `listFontsApiFontsGet` and
   each file through `requestData(path:)` on the url the list names; the engine already declares the font-file reply

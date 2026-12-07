@@ -50,14 +50,9 @@ final class ClaimStore: ObservableDomainStore {
     private(set) var loadError: String?
     private(set) var scope: Scope = .none
 
-    // ─── The Inspector's grouped document read (`/api/documents/{id}/knowledge-graph`) ───
-    // Written only by `Claims/ClaimStore+DocumentGraph.swift` and the mutators here (cross-file, so not
-    // `private(set)`). Separate from `claims`: that list is the flat `/api/claims` scope; this one is the
-    // claims plus the entity groups the KG section buckets by kind (#3186).
-    var graphClaims: [Components.Schemas.KnowledgeClaim] = []
-    var graphGroups: [Components.Schemas.KGEntityGroup] = []
-    var graphIsLoading = false
-    var graphLoadError: String?
+    /// The Inspector's and the Reader's grouped document reads, one per document and scope (#3186).
+    /// Separate from `claims`: that list is the flat `/api/claims` scope.
+    let graphs = ClaimGraphs()
 
     /// Monotonic counter bumped on every applied `claim.*` change event,
     /// regardless of scope. Views that keep their own (differently-scoped) claim
@@ -66,11 +61,11 @@ final class ClaimStore: ObservableDomainStore {
     /// own list when it changes. This is how those not-yet-store-backed surfaces
     /// retire their `.ficheroClaim*` NotificationCenter receivers (#1862) while
     /// keeping their bespoke load logic (iterate, never replace).
-    var changeToken: Int = 0  // internal(set) only for ClaimStore+DocumentGraph.swift
+    private(set) var changeToken: Int = 0
 
     // ─── Transport: the EXISTING generated wrappers, unchanged ───
-    let entityService: EntityService
-    let kgCurationService: KGCurationService
+    private let entityService: EntityService
+    private let kgCurationService: KGCurationService
     private let libraryPath: String
     private let log = Logger(subsystem: "app.fichero.fichero", category: "ClaimStore")
 
@@ -190,10 +185,7 @@ final class ClaimStore: ObservableDomainStore {
                     guard let id = claims[index].id, confirmedIds.contains(id) else { continue }
                     claims[index].curationState = state
                 }
-                for index in graphClaims.indices {
-                    guard let id = graphClaims[index].id, confirmedIds.contains(id) else { continue }
-                    graphClaims[index].curationState = state
-                }
+                graphs.setCuration(ids: confirmedIds, to: state)
             }
         }
         if !suppressRules.isEmpty {
@@ -266,7 +258,7 @@ final class ClaimStore: ObservableDomainStore {
             timeEnd: timeEnd,
             timePrecision: timePrecision
         )
-        spliceGraphClaim(updated)
+        graphs.splice(updated)
         if let index = claims.firstIndex(where: { $0.id == claimId }) {
             claims[index] = updated
         } else {
@@ -304,17 +296,14 @@ final class ClaimStore: ObservableDomainStore {
             guard let id = claim.id else { return false }
             return absorbed.contains(id)
         }
-        graphClaims.removeAll { claim in
-            guard let id = claim.id else { return false }
-            return absorbed.contains(id)
-        }
+        graphs.remove(ids: absorbed)
         let inScope = claims.contains { $0.id == response.targetClaimId }
-        let inGraph = graphClaims.contains { $0.id == response.targetClaimId }
+        let inGraph = graphs.contains(claimId: response.targetClaimId)
         if inScope || inGraph, let fresh = try? await entityService.getClaim(response.targetClaimId) {
             if let index = claims.firstIndex(where: { $0.id == response.targetClaimId }) {
                 claims[index] = fresh
             }
-            spliceGraphClaim(fresh)
+            graphs.splice(fresh)
         }
         return response
     }
@@ -361,8 +350,40 @@ final class ClaimStore: ObservableDomainStore {
         for claimId in claimIds {
             try await entityService.deleteClaim(claimId)
             claims.removeAll { $0.id == claimId }
-            graphClaims.removeAll { $0.id == claimId }
+            graphs.remove(ids: [claimId])
         }
+    }
+
+    // MARK: - The grouped document read and the library-wide prune (#3186)
+
+    /// Load the grouped claims + entity groups for a document. Replaces that key's held graph
+    /// wholesale: it is a new scope or an explicit resync, never a row edit.
+    func loadDocumentGraph(documentId: String, includeDescendants: Bool) async {
+        let key = ClaimGraphKey(documentId: documentId, includeChildren: includeDescendants)
+        graphs.begin(key)
+        do {
+            let response = try await entityService.documentKnowledgeGraph(
+                documentId: documentId,
+                includeChildren: includeDescendants
+            )
+            graphs.finish(key, claims: response.claims, groups: response.groups)
+        } catch {
+            if error.isCancellationError {
+                graphs.cancel(key)
+            } else {
+                graphs.fail(key, message: "Couldn't load: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// Suppress the trivially-true claims in `scope`. A prune can touch rows outside any loaded
+    /// scope, so `changeToken` bumps and every surface that keeps its own read resyncs.
+    func pruneTrivialClaims(
+        scope pruneScope: KGCurationService.PruneTrivialScope
+    ) async throws -> Components.Schemas.PruneTrivialClaimsResponse {
+        let response = try await kgCurationService.pruneTrivialClaims(scope: pruneScope)
+        changeToken &+= 1
+        return response
     }
 
     // MARK: - ChangeEventConsumer (called by LibraryChangeStream, NOT by views)
@@ -383,10 +404,7 @@ final class ClaimStore: ObservableDomainStore {
                 guard let id = claim.id else { return false }
                 return deleted.contains(id)
             }
-            graphClaims.removeAll { claim in
-                guard let id = claim.id else { return false }
-                return deleted.contains(id)
-            }
+            graphs.remove(ids: deleted)
         default:
             break
         }
