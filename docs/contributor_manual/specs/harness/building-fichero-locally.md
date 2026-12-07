@@ -5742,6 +5742,13 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   Tests: `fichero-builder/tests/test_worker_test_cap.py`, `fichero-builder/tests/test_load_profile.py`,
   `fichero-builder/tests/test_machines.py`.
   Serves: reliable.
+- `local.flow.brief-carries-the-issue` [GAP] (#7314) — a step's brief holds the text of each issue it names, its body and
+  its trusted comments, under `# Issue #N`; every write of the briefs (`builder milestone`, the queue's feed) reads the
+  issues again, so an edited issue is in the next brief. An issue `gh` cannot read makes no brief: the queue writes one
+  `brief-refused` row and one alert and skips the milestone, and `builder milestone` prints REFUSED. The worker's jail
+  passes it no GitHub token (`jail.argv` starts from an empty environment). Tests:
+  `fichero-builder/tests/test_milestone_verb.py`. Serves: fast.
+
 - `local.flow.trailer-order-fixed` [GAP] (#7313) — a worker's commits end with `Written-By:` as the last line and a
   `Spec-change:` line, when there is one, directly above it. `lane_ready_check.sh` refuses any other order, and the
   worker's done prediction (`run.predict_red`) first rewrites the commits of its range with only those trailer lines
