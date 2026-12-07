@@ -994,6 +994,7 @@ class TestImportDocument:
 
         async def fake_save_uploaded_file(file, *, content_length=None):
             assert file.filename == "analysis-mining-terms.md"
+            assert content_length is None  # the batch route has no single header to forward; the byte cap is per file
             return temp_path
 
         monkeypatch.setattr(storage_module, "save_uploaded_file", fake_save_uploaded_file)
