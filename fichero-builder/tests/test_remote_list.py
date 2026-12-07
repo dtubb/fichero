@@ -228,3 +228,13 @@ def test_a_red_on_the_first_runner_that_names_no_test_and_no_source_error_reruns
     rows = [r for r in journal.read() if r["event"] == "runner-retry"]
     assert len(rows) == 1 and rows[0]["first"] == "imac:~/g" and rows[0]["retried"] == "air:~/g" and rows[0]["ok"] is True
     check_tool._KEY[0] = ""
+
+
+def test_the_committed_harness_gives_the_imac_two_python_slots_and_the_other_runners_theirs():
+    """2026-12-07: the iMac, the only Swift runner, reached load 108 with swap full while the M4 sat under 30% busy; its gate3..gate6
+    slots are out of [check].remote. The router (`where`) takes the least loaded runner that fits, not the first one listed."""
+    import tomllib
+    from pathlib import Path
+    remote = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())["check"]["remote"]
+    assert [r for r in remote if r.startswith("imac:")] == ["imac:~/fichero-gate", "imac:~/fichero-gate2"]
+    assert sorted(r for r in remote if not r.startswith("imac:")) == ["m4:~/fichero-gate", "m4:~/fichero-gate2", "pro-tester:~/fichero-gate"]
