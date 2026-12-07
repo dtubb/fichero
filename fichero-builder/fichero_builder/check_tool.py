@@ -1808,7 +1808,22 @@ def _mac_build_cmd(cfg: Config) -> tuple:
     runs the built tests with `-xctestrun` and builds nothing again; every other build is `[check].build`."""
     if not cfg.swift_tests or not cfg.swift_test_target or not str(_KEY[0]).startswith("train "):
         return tuple(cfg.build)
+    return _build_for_testing_cmd(cfg)
+
+
+def _build_for_testing_cmd(cfg: Config) -> tuple:
     return (*cfg.swift_tests, *(() if "-derivedDataPath" in cfg.swift_tests else ("-derivedDataPath", "derived")), "build-for-testing")
+
+
+def compile_rung(root, changed: list[str], cfg: Config) -> dict:
+    """local.train.compile-before-train: with the train on (the ladder skips `build`), a step whose diff has a `[check].build_paths` file is
+    compiled once before it boards: build-for-testing, no tests, the runner's shared derived data, under the same build lock and slots as
+    every build, so one runs at a time. A compile error is this rung's red and sends the step back to its worker; the row carries the seconds."""
+    if "build" not in SKIP_RUNGS[0] or not cfg.build or not cfg.swift_tests or not cfg.swift_test_target or not any(f.startswith(cfg.build_paths) for f in changed):
+        return {"ok": True, "skipped": True, "results": []}
+    t0 = time.time()
+    r = _build_one(root, changed, replace(cfg, parallel_builds=False), _build_for_testing_cmd(cfg), "compile", tuple(cfg.build))
+    return {**r, "seconds": round(time.time() - t0, 1)}
 
 
 def _side_by_side(cfg: Config) -> bool:
@@ -4535,7 +4550,7 @@ def _no_red_row(tree, whole: tuple, cfg: Config) -> dict:
     return {**_skipped("red-on-base"), "stdout_tail": "not required: no changed path is under [check].red_paths"}
 
 
-RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "ui", "perf")  # the ladder below, in order
+RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "compile", "ui", "perf")  # the ladder below, in order
 
 
 def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
@@ -4671,6 +4686,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("contract-current", lambda: contract_current(tree, names, cfg)),
             ("since-guards", lambda: since_guards(tree, since, names, cfg)),
             ("build", lambda: build(tree, build_names(root, since, head), cfg)),
+            ("compile", lambda: compile_rung(tree, build_names(root, since, head), cfg)),
             ("ui", lambda: ui(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("perf", lambda: perf(tree, since, [f for _s, _m, f in _changes(root, since, head)], cfg)),
         ], cfg, lambda: tree)], together=("red-on-base", "guards") if cfg.machines else ())  # declared machines: on different slots at once (#6887)

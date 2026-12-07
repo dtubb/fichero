@@ -638,7 +638,7 @@ def test_the_early_review_is_told_which_rungs_still_run_beside_it(chain, monkeyp
     file names the rungs still to come, in the ladder's order."""
     _early_chain(chain, monkeypatch, later_red=False)
     assert chain() == 0
-    assert chain.pending == ["build", "ui", "perf"], "only the build, the ui rung and the perf measurement run beside the review"
+    assert chain.pending == ["build", "compile", "ui", "perf"], "only the build, the compile, the ui rung and the perf measurement run beside the review"
     assert chain.guard_results == [2], "the reviewer reads every guard's result (the partial is written after since-guards)"
 
 
@@ -738,9 +738,9 @@ def test_keep_green_for_a_base_delta_that_shares_no_file_test_check_file_or_guar
     words, rungs = keep(move("docs/x.md"))
     assert words.startswith("kept across rebase onto") and "base delta disjoint (1 file(s))" in words and rungs == ("guards",)
     assert keep(move("pkg/NOTES.md"))[1] == ("guards",), "a delta in the batch's own top dir, outside its tests, is disjoint now"
-    assert keep(move("fichero/F.swift"))[1] == ("build",)
+    assert keep(move("fichero/F.swift"))[1] == ("build", "compile")
     assert keep(move("fichero-server/src/s.py"))[1] == ("red-on-base", "guards", "unit")
-    assert keep(move("docs/x.md", "fichero/F.swift", "fichero-server/src/s.py"))[1] == ("red-on-base", "guards", "unit", "build"), "a mixed delta runs the union, in ladder order"
+    assert keep(move("docs/x.md", "fichero/F.swift", "fichero-server/src/s.py"))[1] == ("red-on-base", "guards", "unit", "build", "compile"), "a mixed delta runs the union, in ladder order"
     new = move("docs/x.md")
     assert work.keep_green(str(tmp_path), old, batch, new, batch, cfg) == ("", ()), "no heads: the patch cannot be compared"
     assert keep(new, ["pkg/a.py", "pkg/c.py"]) == ("", ()), "a different batch"
