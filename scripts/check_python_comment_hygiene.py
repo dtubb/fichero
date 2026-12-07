@@ -41,7 +41,6 @@ RULE_DOC = "AGENTS.md"
 # Baseline violations filed as #1915 backlog.
 # Keys are `relative/path.py#content-hash` — stable across line-number changes.
 KNOWN_VIOLATIONS: dict[str, str] = {
-    "knowledge/probabilistic_scorer.py#c2da862492": "TODO without issue ref (#1915 baseline)",
 }
 
 # Patterns

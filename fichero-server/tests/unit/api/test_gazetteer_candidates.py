@@ -179,3 +179,14 @@ def test_a_geocoder_hit_is_a_labelled_guess_and_never_a_gazetteer_link(db, paris
     rows = curation._external_authority_candidates(db, paris.id)
     assert {row["state"] for row in rows} == {"proposed"}
     assert {row["authority"] for row in rows} == {"wikidata", "pleiades"}
+
+
+def test_a_person_is_never_offered_a_place_record(client, db, paris):
+    person = KnowledgeEntity(canonical_name="Paris", entity_type=EntityType.person)
+    db.save(person)
+    db.save(AuthoritySnapshot(authority="viaf", authority_id="1", label="Paris", type="personal",
+                              source_url="https://viaf.org/viaf/1"))
+    offered = _offered(client, person.id)
+    assert LUTETIA not in offered                                        # Pleiades holds places only
+    assert "https://viaf.org/viaf/1" in offered                          # a personal-name record fits a person
+    assert LUTETIA in _offered(client, paris.id)                         # the place entity still gets it
