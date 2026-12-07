@@ -98,9 +98,9 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.dead-fe-surface-cleanup` — **[OK]** (#3288) the Mac client has one import service and one mode
   type. `IngestMode` is declared once (`fichero/fichero/Services/ImportServiceTypes.swift`); `Document.ingestMode`
   reads the engine's lower-case metadata through it. `DocumentService` has no `ingestFolder`; the AppleScript
-  import command calls `ImportService.importFiles`
+  import command calls `ImportService.importFiles` and refuses a mode other than link, copy or move
   (`fichero/Tests/Unit/general/Services/ImportServiceTests.swift`, `oneIngestModeAndNoSecondFolderIngest`;
-  `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift`, `importCommandGoesThroughImportService`).
+  `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift`, `importRefusesAnUnknownMode`).
 - `importer.language-detection-says-not-reliable` — **[BROKEN]** (#7242) one detector answers what language a
   text is in, and says when it cannot tell. *Built:* the detector in
   `fichero-server/src/fichero_server/llm/multilingual.py` says so
