@@ -45,6 +45,17 @@ def test_a_cursor_on_a_parked_step_with_a_queued_step_behind_it_starts_the_queue
     assert [r["state"] for r in journal.read() if r.get("state") == "cursor-advanced"] == ["cursor-advanced"]
 
 
+def test_a_cursor_on_a_landed_step_whose_only_queued_step_waits_for_it_moves_on(state):
+    """The dependents guard is for a parked step only: a landed step's waiting steps are no reason to leave the cursor on it."""
+    queue.add("m1", "/w/m1", "1.1", str(state / "b1.1"), [7])
+    queue.add("m1", "/w/m1", "1.2", str(state / "b1.2"), [8], waits=["1.1"], alone=True)
+    _set("m1", **{"1.1": "landed"})
+    fake = Fake()
+    _tick(fake)
+    assert [s[1] for s in fake.starts] == ["1.2"], "the step that waited for the landed one starts"
+    assert [x["step"] for x in queue.load()[0]["steps"]] == ["1.1", "1.2"] and queue.load()[0]["cursor"] == 1
+
+
 def test_seven_idle_windows_hold_no_slot_so_five_queued_steps_all_start(state):
     handles = {}
     for i in range(7):  # a session idle at a prompt: its step landed
