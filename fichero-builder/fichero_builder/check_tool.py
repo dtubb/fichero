@@ -2029,14 +2029,14 @@ def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> No
 
 
 def _remote_build(root, cfg: Config, cmd: tuple = (), name: str = "build", reuse: bool = True, timeout_s: float | None = None,
-                  lock_wait_s: float | None = None) -> dict | None:
+                  lock_wait_s: float | None = None, clean: bool = False) -> dict | None:
     """The build rung on `[check].build_remote` (manager 2026-11-06 t88: the M1 Air, so the Pro stays the owner's; the first step of
     the machine pool, #6356): the stable build tree rsynced (mtimes kept, removed files removed, no .git) to <dir>/build-tree there,
     xcodebuild there with <dir>/derived as its derived data, under that Mac's own one-heavy-job lock. Everything lives under the
     one registered root <dir>. A green key is reused as here. None when that Mac cannot be reached (ssh failed): the build runs here.
     A stale-cache red (module not found, PCM mismatch) there clears that derived dir and builds once more, saying so. With `lock_wait_s`
     (#7274) each lock is waited for at most that long, apart from `timeout_s`: the build lock here (a TimeoutError) and the heavy lock
-    there (`lock_busy`, the command never ran)."""
+    there (`lock_busy`, the command never ran). `clean`: the derived dir is emptied inside the locked script, before the command."""
     host, _, base = cfg.build_remote.partition(":")
     where = _remote_arg(base or ".")
     home = _ssh(host, f"mkdir -p {where} && cd {where} && pwd -P", 30)  # -P: the physical path; Xcode sees one derived-data path, not a symlink's two
@@ -2048,7 +2048,7 @@ def _remote_build(root, cfg: Config, cmd: tuple = (), name: str = "build", reuse
         return None
     # one build at a time over the stable tree here and the one there: a second ladder's rsync must never rewrite a tree mid-build
     with build_lock(cfg, wait_s=lock_wait_s):
-        return _remote_build_locked(root, cfg, host, rbase, cmd, name, reuse, timeout_s, lock_wait_s)
+        return _remote_build_locked(root, cfg, host, rbase, cmd, name, reuse, timeout_s, lock_wait_s, clean)
 
 
 def _security_push(root, host: str, rbase: str) -> bool:
@@ -2069,15 +2069,15 @@ def _security_push(root, host: str, rbase: str) -> bool:
 
 
 def _remote_build_locked(root, cfg: Config, host: str, rbase: str, cmd: tuple = (), name: str = "build", reuse: bool = True, timeout_s: float | None = None,
-                        lock_wait_s: float | None = None) -> dict | None:
+                        lock_wait_s: float | None = None, clean: bool = False) -> dict | None:
     if name == "security":  # a worktree of this run's own head commit (pushed under `scan`) in its own folder there (the build rung's tree is untouched); history comes with it
-        return _remote_build_synced(root, cfg, host, rbase, cmd, name, reuse, str(root), True, timeout_s, lock_wait_s)
+        return _remote_build_synced(root, cfg, host, rbase, cmd, name, reuse, str(root), True, timeout_s, lock_wait_s, clean)
     return _remote_build_synced(root, cfg, host, rbase, cmd, name, reuse, _stable_build_tree(root, cfg) if cfg.build_tree else str(root), False, timeout_s,
-                                lock_wait_s)
+                                lock_wait_s, clean)
 
 
 def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, name: str, reuse: bool, src: str, keep_git: bool, timeout_s: float | None = None,
-                        lock_wait_s: float | None = None) -> dict | None:
+                        lock_wait_s: float | None = None, clean: bool = False) -> dict | None:
     key = _build_key(src, cfg, cmd) if reuse else ""  # a measurement is never reused: the same tree on another night is another figure
     if key and (hit := _build_results().get(key)):
         journal.append("check", state="build-reused", rung=name, detail=f"green at {hit.get('head', '?')[:9]} {hit.get('ts', '')}: {key[:12]}")
@@ -2103,6 +2103,8 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     bundle = f"{rbase}/results/{name}.xcresult"  # a build only: Xcode refuses a bundle path that exists, so it is removed first
     b = with_result_bundle(b, bundle)
     pre = f"rm -rf {shlex.quote(bundle)} && mkdir -p {shlex.quote(rbase + '/results')} && " if "-resultBundlePath" in b else ""
+    if clean:
+        pre = f"(rm -rf {shlex.quote(derived)}/* {shlex.quote(derived)}/.[!.]* 2>/dev/null; true) && {pre}"
     shared = name in SHARED_DERIVED and not keep_git
     if shared and (name == "ui" or b[-1] in ("build", "build-for-testing", "test")):  # the products of an earlier build-for-testing change
         _built_set(cfg.build_remote, None)
@@ -3521,7 +3523,41 @@ def swift_canary_due(host: str, cfg: Config, now: float | None = None) -> bool:
     return now - at >= SWIFT_CANARY_DOWN_S and (rec.get("fit") is False or bool((swift_down() or {}).get("down")) or host in swift_faulted_today())
 
 
+CRASH_REPORTS = "cd ~/Library/Logs/DiagnosticReports 2>/dev/null && grep -lE 'EXC_BAD_ACCESS|SIGBUS' Fichero-*.ips 2>/dev/null; true"
+
+
+def _crash_reports(host: str) -> set[str] | None:
+    """Names of the Fichero-*.ips crash reports on the runner that show EXC_BAD_ACCESS or SIGBUS; None when it cannot be asked."""
+    r = _ssh(host.partition(":")[0], CRASH_REPORTS, 60)
+    return set(r.stdout.decode(errors="replace").split()) if r.returncode == 0 else None
+
+
+def _clean_canary(root, cfg: Config, host: str) -> dict:
+    """The runner's derived dir emptied and built once more (build-for-testing under the build and heavy locks, the kept products recorded
+    again), then the canary once more."""
+    base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")
+    lim = int(cfg.swift_canary_limit_s)
+    _remote_build(root, replace(cfg, build_remote=host), (*base, "build-for-testing"), "test", reuse=False, timeout_s=lim * 10, lock_wait_s=lim, clean=True)
+    out = _swift_canary_run(root, cfg, host)
+    if out["fit"] is None:  # the clean build left no products: the runner is unfit, not unknown
+        out.update(fit=False, why="the clean rebuild after a crash of the test host built no products")
+    return out
+
+
 def swift_canary(root, cfg: Config, host: str) -> dict:
+    """local.check.swift-canary: a canary that ends "the test host did not run a case" while a new Fichero-*.ips on the runner shows
+    EXC_BAD_ACCESS or SIGBUS (a stale incremental build) clears the runner's derived dir and runs once more on a clean build; that
+    second result stands, and one `swift-canary-clean` row says the runner, the report and the result."""
+    before = _crash_reports(host) if (_built_read().get(host) or {}).get("xctestrun") else None  # None: no products (nothing runs) or no answer
+    out = _swift_canary_run(root, cfg, host)
+    after = _crash_reports(host) if before is not None and out["fit"] is False and out["why"].startswith("the test host did not run a case") else None
+    if after is not None and (new := sorted(after - before)):
+        out = _clean_canary(root, cfg, host)
+        journal.append("check", state="swift-canary-clean", rung="swift-canary", runner=host, crash=new[-1], fit=out["fit"], why=out["why"])
+    return _swift_canary_record(host, out)
+
+
+def _swift_canary_run(root, cfg: Config, host: str) -> dict:
     """local.check.swift-canary: one small named suite (`[check].swift_canary`) with test-without-building against `host`'s kept products,
     hard-limited to `swift_canary_limit_s`, through `_remote_build` like every Swift run (build lock, the runner's heavy lock). At least one case run = fit, failing cases or not;
     hung, could not launch, ran no case or the limit hit = unfit, with the reason; no kept products = unknown (fit None). The result is
@@ -3556,6 +3592,11 @@ def swift_canary(root, cfg: Config, host: str) -> dict:
         else:
             m = HUNG.search(said) or COULD_NOT_RUN.search(said)
             out.update(fit=False, why=f"the test host did not run a case: {m.group(0) if m else said.strip()[-200:] or 'no output'}")
+    return out
+
+
+def _swift_canary_record(host: str, out: dict) -> dict:
+    """The canary's result kept, journaled and alerted; a fit one while Swift is down ends the down fact."""
     with _CANARY_LOCK:  # the runners' canaries finish in parallel threads: one read-modify-write at a time
         _state_json_write(SWIFT_CANARY, {**swift_canary_read(), host: out})
     journal.append("check", state="swift-canary", rung="swift-canary", runner=host, fit=out["fit"], why=out["why"], cases=out["cases"])

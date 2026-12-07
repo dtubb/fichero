@@ -242,6 +242,7 @@ CANARY_CFG = replace(CFG, swift_tests=("xb", "-destination", "d", "test"), swift
 def _canary_run(monkeypatch, tail: str, timed_out: bool = False, code: int = 0, during=None):
     """A fake `_remote_build` (the one path every Swift run takes, under the build lock and the runner's heavy lock)."""
     calls = []
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b"no runner in a test"))  # no real ssh
 
     def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
         calls.append((cfg.build_remote, name, reuse, timeout_s, " ".join(cmd), lock_wait_s))
@@ -306,6 +307,7 @@ def test_a_build_that_replaced_the_kept_products_meanwhile_leaves_the_runner_unk
 def test_a_canary_that_only_waited_for_the_runners_heavy_lock_is_unknown_never_unfit(state, monkeypatch):
     """Bug review rank 3 (#7274): 26 'hit its 180 s limit' on m4 in two days, most of it the wait for the heavy lock behind a build."""
     check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b""))  # no real ssh
 
     def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
         return {"ok": False, "skipped": False, "lock_busy": True, "remote": "m4:~/g",
@@ -618,3 +620,73 @@ def test_a_failed_gui_proof_is_a_runner_alert_and_sets_no_swift_down(state, monk
     alerts = [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "rung-gui-probe"]
     assert len(alerts) == 1 and "imac:~/g" in alerts[0]["what"]
     assert check_tool.swift_down() is None
+
+
+def _crash_world(monkeypatch, canary_tails: list, crash_names: list):
+    """A fake runner: `_remote_build` answers the canary with the next tail (build-for-testing records fresh products), `_ssh` lists the crash reports."""
+    runs, ssh = [], []
+
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None, clean=False):
+        runs.append(" ".join(cmd) + (" CLEAN" if clean else ""))
+        if cmd[-1] == "build-for-testing":
+            check_tool._built_set(cfg.build_remote, {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+            return {"ok": True, "skipped": False, "results": [{"ok": True}]}
+        tail = canary_tails.pop(0)
+        return {"ok": True, "skipped": False, "results": [{"name": "test", "ok": True, "exit_code": 0, "stdout_tail": tail, "stderr_tail": ""}]}
+
+    def fake_ssh(host, script, timeout_s, stdin=None, probe=False):
+        ssh.append(script)
+        out = "\n".join(crash_names.pop(0) if crash_names else []) if "DiagnosticReports" in script else ""
+        return subprocess.CompletedProcess([], 0, out.encode(), b"")
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    monkeypatch.setattr(check_tool, "_ssh", fake_ssh)
+    return runs, ssh
+
+
+NO_CASE = "Test runner exited before starting test execution"
+GREEN = "Executed 8 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"
+
+
+def test_a_crash_of_the_test_host_gets_one_clean_build_and_a_green_canary_means_no_swift_down(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+    runs, ssh = _crash_world(monkeypatch, [NO_CASE, GREEN], [[], ["Fichero-2026-12-07.ips"]])
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is True and check_tool.swift_canary_unfit() == {}
+    assert not any("rm -rf" in x for x in ssh), "no delete outside the locked script"
+    assert runs[1].endswith("build-for-testing CLEAN") and "-derivedDataPath derived" in runs[1]
+    (row,) = [x for x in journal.read() if x.get("state") == "swift-canary-clean"]
+    assert row["runner"] == "m4:~/g" and row["crash"] == "Fichero-2026-12-07.ips" and row["fit"] is True
+
+
+def test_a_crash_a_clean_build_and_a_second_crash_leaves_the_runner_unfit(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+    _crash_world(monkeypatch, [NO_CASE, NO_CASE], [[], ["Fichero-a.ips"]])
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is False and "did not run a case" in out["why"]
+    assert "m4:~/g" in check_tool.swift_canary_unfit()
+    (row,) = [x for x in journal.read() if x.get("state") == "swift-canary-clean"]
+    assert row["fit"] is False
+
+
+def test_no_new_crash_report_means_no_clean_build(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+    runs, _ = _crash_world(monkeypatch, [NO_CASE], [["Fichero-old.ips"], ["Fichero-old.ips"]])
+    assert check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")["fit"] is False
+    assert len(runs) == 1 and not [x for x in journal.read() if x.get("state") == "swift-canary-clean"]
+
+
+def test_a_crash_lookup_that_fails_before_the_run_skips_the_clean_rebuild(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+    runs, _ = _crash_world(monkeypatch, [NO_CASE], [])
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b""))
+    assert check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")["fit"] is False
+    assert len(runs) == 1
+
+
+def test_remote_build_clean_empties_the_derived_dir_inside_the_locked_script(state, monkeypatch):
+    scripts = []
+    monkeypatch.setattr(check_tool, "run_command", lambda name, argv, *a, **k: scripts.append(argv[-1]) or {"ok": True, "exit_code": 0, "timed_out": False, "stdout_tail": "", "stderr_tail": ""})
+    monkeypatch.setattr(check_tool, "_ssh", lambda h, s, t, **k: subprocess.CompletedProcess([], 0, b"/r\n", b""))
+    check_tool._remote_build(state, replace(CANARY_CFG, build_remote="m4:~/g"), ("xb", "build-for-testing"), "test", reuse=False, clean=True)
+    (script,) = [x for x in scripts if "build-for-testing" in x]
+    assert "rm -rf /r/derived/*" in script and script.index("rm -rf /r/derived/*") < script.index("build-for-testing")

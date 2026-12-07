@@ -2,6 +2,7 @@
 sends the culprit or the conflicting step back. Processes are fakes."""
 from __future__ import annotations
 
+import subprocess
 import json
 import time
 import types
@@ -1221,6 +1222,7 @@ def test_no_probe_train_boards_while_the_last_swift_run_was_held_before_any_buil
     check_tool._built_set("imac:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
     ran = {"ok": True, "skipped": False, "results": [{"name": "test", "ok": True, "exit_code": 0, "stdout_tail": "Executed 8 tests, with 0 failures"}]}
     monkeypatch.setattr(check_tool, "_remote_build", lambda *a, **k: ran)
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b""))  # no real ssh
     cfg = check_tool.Config(swift_tests=("xb", "test"), swift_test_target="T", swift_canary=("A",), build_remotes=("imac:~/g",))
     assert check_tool.swift_canary(world[0], cfg, "imac:~/g")["fit"] is True
     assert check_tool.swift_down()["down"] is True, "a fit canary does not end the down fact while the route held the last run"
