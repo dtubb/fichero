@@ -5299,6 +5299,9 @@ def real_procs(root) -> Procs:
         return r.returncode, (r.stdout + r.stderr)[-1500:]
 
     def stop(lane):
+        if lane.get("feed") and not Path(lane["feed"]).is_dir():  # the folder is gone, so the session is: stopped, never a crash every tick
+            journal.append("queue", lane=lane["id"], step="-", state="stop", detail=f"the feed folder {lane['feed']} is gone: the session is treated as stopped")
+            lane["feed"] = ""
         if lane.get("feed"):
             (Path(lane["feed"]) / "stop").write_text("")
         j = jail.load(root)
