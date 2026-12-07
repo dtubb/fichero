@@ -1703,11 +1703,9 @@ from fichero_server.actions.registry import action, ActionContext, ChangeSpec, r
     # one claim). Building that batch-delete/inverse pair is new capability,
     # not this route's minimal registry-wrapping -- so this stays
     # undoable=False, same honest gap `entity.batch_curation`/
-    # `claim.batch_curation` already have for the same reason. The
-    # already-existing `POST /api/kg/mutations/{id}/undo` per-claim path
-    # still restores nothing here either, correctly: `enrich_import_impl`
-    # writes NO MutationLog row at all (`create_claim_impl` doesn't), so
-    # there's nothing left over for that older route to even find.
+    # `claim.batch_curation` already have for the same reason.
+    # `enrich_import_impl` writes NO MutationLog row at all
+    # (`create_claim_impl` doesn't).
     undoable=False,
 )
 def _action_enrich_import(

@@ -70,9 +70,10 @@ def test_batch_crop_creates_one_child_per_image_and_undo_restores_all(
     assert [db.get(Document, source.id).model_dump(mode="json") for source in sources] == source_rows
     assert [_hash(source) for source in sources] == source_hashes
 
-    undone = client.post(f"/api/images/batch-apply/{payload['batch_id']}/undo")
-    assert undone.status_code == 200
-    assert set(undone.json()["deleted_child_ids"]) == set(child_ids)
+    # The batch is taken back by the one undo, over the rows its own answer names; its old route is gone.
+    assert client.post(f"/api/images/batch-apply/{payload['batch_id']}/undo").status_code in (404, 405)
+    undone = client.post("/api/actions/audit/undo", json={"audit_ids": applied.headers["X-Fichero-Audit-Ids"].split(",")})
+    assert undone.status_code == 200, undone.text
     assert all(db.get(Document, child_id).deleted_at is not None for child_id in child_ids)
 
 
