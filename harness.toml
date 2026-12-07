@@ -543,6 +543,7 @@ max_wait_min = 45    # or when the oldest has waited this long
 whole_tests = true   # manager 2026-12-01: a step runs only its changed tests on base and head; the train runs the whole suite once (speed review 2026-11-30, sink 3)
 side_by_side = true  # manager 2026-12-01: the train's Python rungs run beside the build and Swift tests (sink 3)
 security_perf = true # owner 2026-11-27: the security scanners and perf run once per train
+swift_probe_min = 120 # 2026-12-05: with no GUI runner, probe trains held the slot ~20 min each all evening; a probe train waits this long
 
 [review]
 beside_ladder = true  # manager 2026-12-01: the review starts beside the cheap rungs, not after them (sink 3)

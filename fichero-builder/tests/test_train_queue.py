@@ -1231,6 +1231,25 @@ def test_no_probe_train_boards_while_the_last_swift_run_was_held_before_any_buil
     assert t.trains == [["l1/1"]], "held 25 minutes ago: the oldest app step probes"
 
 
+def test_a_probe_train_held_for_no_build_runner_is_not_sent_again_before_swift_probe_min(world):
+    """2026-12-05 evening: with no GUI runner each probe train was cancelled at "no build runner fits" and the next boarded 20 min later;
+    with swift_probe_min = 120 the hold keeps the next probe off for 120 min."""
+    t = _app_world(world, ["1", "2", "3"], {"1", "2", "3"}, train.Cfg(min_steps=1, swift_probe_min=120))
+    check_tool.swift_down_set("", "no build runner fits the Swift tests", "train-0")
+    held = {"event": "check", "state": "not-run", "rung": "swift-tests", "runner": "",
+            "reason": "no build runner fits the Swift tests (no runner row with a usable GUI session, see the route row); never this Mac"}
+    def _held(minutes):
+        with journal.path().open("a") as f:
+            f.write(json.dumps({**held, "ts": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - minutes * 60))}) + "\n")
+    _down_since(200)
+    _held(30)
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [] and not [r for r in journal.read() if r["event"] == "swift-probe"], "held 30 minutes ago: no probe inside 120"
+    _held(125)
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1"]], "the last hold is 125 minutes old: the oldest app step probes"
+
+
 def test_swift_down_with_a_step_that_can_board_probes_only_after_swift_probe_min(world):
     """The same probe on a timer: the steps that can board keep their trains until [train].swift_probe_min minutes have passed since the
     down time or the last probe; then the oldest app step goes alone."""
