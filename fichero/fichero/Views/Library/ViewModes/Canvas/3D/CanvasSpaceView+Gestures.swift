@@ -151,9 +151,6 @@ extension CanvasSpaceView {
                 let target = dropTarget(near: world, dragged: id)
                 let modifiers: CanvasDropModifiers = optionHeld ? .forceLink : []
                 controller?.dispatch(.dragEnded(id: id, position: world, dropTarget: target, modifiers: modifiers))
-                if target == nil {
-                    controller?.registerMoveUndo(id: id, origin: start, destination: world, undoManager: undoManager)
-                }
                 draggingNodeId = nil
                 dragStartWorld = nil
             }

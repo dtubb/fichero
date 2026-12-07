@@ -531,7 +531,7 @@ extension LibraryManager {
         /// across this library's windows and both the 2D and future 3D renderers,
         /// so moving an item in one window moves it in the others. Scope-keyed by
         /// folder id; reacts to `canvas.*` change events for cross-device sync.
-        @ObservationIgnored lazy var canvasLayoutStore: CanvasLayoutStore = CanvasLayoutStore(client: ficheroClient)
+        @ObservationIgnored lazy var canvasLayoutStore: CanvasLayoutStore = CanvasLayoutStore(client: ficheroClient, actions: actionsService)
 
         /// Per-library canvas item store (#2294 / #3082) — sibling to
         /// `canvasLayoutStore` owning the standalone item CONTENT. Shared instance,

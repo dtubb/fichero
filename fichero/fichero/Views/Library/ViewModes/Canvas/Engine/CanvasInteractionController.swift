@@ -40,7 +40,17 @@ enum CanvasIntent {
 protocol CanvasLayoutPersisting: AnyObject {
     func layout(for scopeId: String) -> [CanvasItemLayout]
     @discardableResult func saveLayout(folderId: String, items: [CanvasItemLayout]) async -> Bool
+    /// The same save, registered as one step on the window's stack (`CanvasLayoutStep`).
+    @discardableResult func saveLayout(folderId: String, items: [CanvasItemLayout], step: CanvasLayoutStep) async -> Bool
     var loadError: String? { get }
+}
+
+extension CanvasLayoutPersisting {
+    /// A persister with no actions door saves without a step.
+    @discardableResult
+    func saveLayout(folderId: String, items: [CanvasItemLayout], step: CanvasLayoutStep) async -> Bool {
+        await saveLayout(folderId: folderId, items: items)
+    }
 }
 
 /// The item-CRUD surface the controller needs. `CanvasItemStore` conforms as-is.
@@ -91,6 +101,10 @@ final class CanvasInteractionController {
     /// A failed optimistic persist routes here so the renderer snaps the entity
     /// back to `position` — rollback is surfaced, never silently dropped.
     var onRollback: ((_ id: String, _ position: SIMD3<Double>) -> Void)?
+
+    /// The window's undo stack: a move or a resize this controller saves is registered on it as one step.
+    /// Nil on a surface outside a window, where the save runs and no step is registered.
+    var windowSteps: WindowSteps?
 
     // Drag state machine — the "don't fight the gesture" rule.
     private(set) var draggingId: String?
@@ -299,9 +313,9 @@ final class CanvasInteractionController {
             onMoveInto?(id, containerId)
         case .link(let targetId):
             await connect(sourceId: id, targetId: targetId)
-            await persistSingleRow(id: id, to: snapped, rollbackTo: origin)
+            await persistSingleRow(id: id, to: snapped, rollbackTo: origin, stepName: Self.moveStep(from: origin, to: snapped))
         case .place(let dropped):
-            await persistSingleRow(id: id, to: dropped, rollbackTo: origin)
+            await persistSingleRow(id: id, to: dropped, rollbackTo: origin, stepName: Self.moveStep(from: origin, to: dropped))
         }
     }
 
@@ -313,7 +327,13 @@ final class CanvasInteractionController {
         let (origin, position) = (dragOriginPosition, dragCurrentPosition)
         (draggingId, dragOriginPosition, dragCurrentPosition) = (nil, nil, nil)
         guard let position else { return }
-        await persistSingleRow(id: id, to: snap(position), rollbackTo: origin)
+        let dropped = snap(position)
+        await persistSingleRow(id: id, to: dropped, rollbackTo: origin, stepName: Self.moveStep(from: origin, to: dropped))
+    }
+
+    /// "Move" when the card ended somewhere other than where it started; nil (no step) when it did not.
+    private static func moveStep(from origin: SIMD3<Double>?, to destination: SIMD3<Double>) -> String? {
+        origin == destination ? nil : CanvasLayoutStep.moveName(cards: 1)
     }
 
     // MARK: CRUD
@@ -365,7 +385,8 @@ final class CanvasInteractionController {
         id: String,
         to position: SIMD3<Double>,
         size: CGSize? = nil,
-        rollbackTo origin: SIMD3<Double>?
+        rollbackTo origin: SIMD3<Double>?,
+        stepName: String? = nil
     ) async -> Bool {
         var rows = layoutStore.layout(for: scopeId)
         if let index = rows.firstIndex(where: { $0.itemId == id }) {
@@ -383,7 +404,14 @@ final class CanvasInteractionController {
                 w: size.map { Double($0.width) }, h: size.map { Double($0.height) }
             ))
         }
-        let succeeded = await layoutStore.saveLayout(folderId: scopeId, items: rows)
+        let succeeded: Bool
+        if let stepName {
+            succeeded = await layoutStore.saveLayout(
+                folderId: scopeId, items: rows, step: CanvasLayoutStep(name: stepName, steps: windowSteps)
+            )
+        } else {
+            succeeded = await layoutStore.saveLayout(folderId: scopeId, items: rows)
+        }
         if !succeeded, let origin {
             onRollback?(id, origin)
         }

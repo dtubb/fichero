@@ -126,10 +126,14 @@ final class CanvasLayoutStore {
 
     // ─── Transport: the EXISTING generated client, unchanged ───
     let client: FicheroClient
+    /// The actions door a step's save goes through (`saveLayout(folderId:items:step:)`); nil where no
+    /// window can undo (previews, tests of the plain save).
+    let actions: ActionsService?
     private let log = Logger(subsystem: "app.fichero.fichero", category: "CanvasLayoutStore")
 
-    init(client: FicheroClient) {
+    init(client: FicheroClient, actions: ActionsService? = nil) {
         self.client = client
+        self.actions = actions
     }
 
     /// The saved layout rows for `scopeId` (empty until loaded). The one read
@@ -280,6 +284,47 @@ final class CanvasLayoutStore {
         }
     }
 
+    /// The same save as `saveLayout(folderId:items:)`, sent as the audited `canvas.layout.save` and registered
+    /// as ONE step on the window's stack named `step.name` (`undo.one-path.no-local-closures`, #7254). Undo and
+    /// Redo take the audit row back through the engine and read the board's rows again. Publishes optimistically
+    /// and rolls back on a failure, as the plain save does.
+    @discardableResult
+    func saveLayout(folderId: String, items: [CanvasItemLayout], step: CanvasLayoutStep) async -> Bool {
+        guard let actions else {
+            loadError = "This board cannot record a step: no actions service."
+            return false
+        }
+        isSaving = true
+        loadError = nil
+        defer { isSaving = false }
+
+        let sequence = (saveSequence[folderId] ?? 0) + 1
+        saveSequence[folderId] = sequence
+        let previous = layouts[folderId]
+        layouts[folderId] = items
+        do {
+            let result = try await UndoableChange.invoke(
+                CanvasLayoutSaveAction.name,
+                params: CanvasLayoutSaveAction(folderId: folderId, items: items.map(\.asSaveItem)),
+                named: step.name, service: actions, steps: step.steps,
+                afterEach: { [weak self] in await self?.loadLayout(folderId: folderId) }
+            )
+            if let skipped = result.resultListCounts["skipped"], skipped > 0 {
+                loadError = skipped == 1 ? "A card could not be placed." : "\(skipped) cards could not be placed."
+                log.error("Canvas layout skipped \(skipped, privacy: .public) card(s)")
+                await loadLayout(folderId: folderId)
+                return false
+            }
+            return true
+        } catch {
+            if error.isCancellationError { return false }
+            rollBack(folderId: folderId, to: previous, sequence: sequence)
+            loadError = error.localizedDescription
+            log.error("Canvas layout step save failed: \(error.localizedDescription)")
+            return false
+        }
+    }
+
     /// Undo an optimistic publish that did not persist (#4410).
     ///
     /// LOUD by construction: every caller sets `loadError` alongside, so the
@@ -311,3 +356,12 @@ final class CanvasLayoutStore {
 /// conformance implies it. The class's `@MainActor` isolation is what makes it
 /// true — nothing is unchecked here.
 extension CanvasLayoutStore: Sendable {}
+
+/// How a board's save is named on the window's undo stack: "Move", "Move 3 Cards", "Resize".
+struct CanvasLayoutStep {
+    let name: String
+    let steps: WindowSteps?
+
+    /// A move of one card is "Move"; of several, "Move 3 Cards".
+    static func moveName(cards: Int) -> String { cards == 1 ? "Move" : "Move \(cards) Cards" }
+}

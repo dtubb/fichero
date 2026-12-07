@@ -56,7 +56,7 @@ extension CanvasSceneView {
                 renderer.liveResize(id: itemId, toSize: updated)
     }
 
-    /// The end of a handle drag: persist the size and register its undo.
+    /// The end of a handle drag: persist the size, as one "Resize" step.
     func resizeEnded() {
                 defer {
                     resizeHandle = nil
@@ -69,13 +69,6 @@ extension CanvasSceneView {
                       final != origin,
                       let world = renderer.worldPosition(of: handle.itemId) else { return }
                 controller?.dispatch(.resize(id: handle.itemId, size: final, position: world))
-                controller?.registerResizeUndo(
-                    id: handle.itemId,
-                    at: world,
-                    origin: origin,
-                    destination: final,
-                    undoManager: undoManager
-                )
     }
 
     /// Resize the selected cards a step (`factor`) or back to their normal size (nil), without handles
@@ -93,8 +86,6 @@ extension CanvasSceneView {
             guard target != origin else { continue }
             renderer.liveResize(id: id, toSize: target)
             controller?.dispatch(.resize(id: id, size: target, position: world))
-            controller?.registerResizeUndo(id: id, at: world, origin: origin, destination: target,
-                                           undoManager: undoManager)
         }
     }
 }
