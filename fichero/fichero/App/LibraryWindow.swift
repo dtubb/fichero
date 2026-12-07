@@ -13,7 +13,7 @@ import SwiftUI
 ///
 /// Two things must both be true, and the first is the one that matters:
 ///
-/// 1. **The library is LOADED** — `loadedLibraryIds` is only written after a
+/// 1. **The library is LOADED** — `LibraryLoadState.loaded` is only set after a
 ///    verified successful load; a failed load is deliberately left unloaded so
 ///    it retries (#3986-B). So "loaded" means confirmed, never "we have not
 ///    looked yet". Presenting onboarding during load would be the same bug
@@ -376,7 +376,7 @@ struct LibraryWindow: View {
 
     private var windowLibraryIsLoadedAndEmpty: Bool {
         firstLaunchDue || libraryIsLoadedAndEmpty(
-            isLoaded: libraryManager.loadedLibraryIds.contains(windowState.libraryId),
+            isLoaded: libraryManager.isLoaded(windowState.libraryId),
             rootCollections: windowState.library?.documentStore.collections ?? []
         )
     }

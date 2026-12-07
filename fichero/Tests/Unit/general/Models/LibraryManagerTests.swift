@@ -15,9 +15,8 @@ final class LibraryManagerTests: XCTestCase {
         libraryManager.currentLibraryId = nil
         libraryManager.untitledCounter = 1
         libraryManager.backendIsReady = false
-        libraryManager.loadedLibraryIds = []
-        libraryManager.loadingLibraryIds = []
-        libraryManager.libraryIdsAwaitingGrant = []
+        libraryManager.libraryLoadStates = [:]
+
         libraryManager.librariesLoadVersion = 0
 
         // Create a temporary test directory
@@ -33,9 +32,8 @@ final class LibraryManagerTests: XCTestCase {
         libraryManager.currentLibraryId = nil
         libraryManager.untitledCounter = 1
         libraryManager.backendIsReady = false
-        libraryManager.loadedLibraryIds = []
-        libraryManager.loadingLibraryIds = []
-        libraryManager.libraryIdsAwaitingGrant = []
+        libraryManager.libraryLoadStates = [:]
+
         libraryManager.librariesLoadVersion = 0
 
         // Clean up temporary test directory
@@ -184,16 +182,16 @@ final class LibraryManagerTests: XCTestCase {
         // backend-ready path can't beat the grant's network round-trip (#3773).
         let library = libraryManager.createNewLibrary()
         libraryManager.backendIsReady = true
-        libraryManager.libraryIdsAwaitingGrant.insert(library.id)
+        libraryManager.setLoadState(.awaitingGrant, for: library.id)
 
         await libraryManager.loadLibraryDataIfNeeded(for: library)
 
         XCTAssertFalse(
-            libraryManager.loadedLibraryIds.contains(library.id),
+            libraryManager.isLoaded(library.id),
             "a grant-pending library must not be marked loaded"
         )
         XCTAssertFalse(
-            libraryManager.loadingLibraryIds.contains(library.id),
+            libraryManager.loadState(for: library.id) == .loading,
             "a grant-pending library must not even start loading"
         )
     }
@@ -246,11 +244,11 @@ final class LibraryManagerTests: XCTestCase {
         // Then
         XCTAssertFalse(libraryManager.backendIsReady, "Backend should not be marked ready during plain library creation")
         XCTAssertFalse(
-            libraryManager.loadedLibraryIds.contains(library.id),
+            libraryManager.isLoaded(library.id),
             "Library data should not be marked loaded before backend readiness"
         )
         XCTAssertFalse(
-            libraryManager.loadingLibraryIds.contains(library.id),
+            libraryManager.loadState(for: library.id) == .loading,
             "Library data load should not start before backend readiness"
         )
     }
@@ -287,7 +285,7 @@ final class LibraryManagerTests: XCTestCase {
         )
         let restoredId = try XCTUnwrap(libraryManager.openLibraries.first?.id)
         XCTAssertFalse(
-            libraryManager.loadedLibraryIds.contains(restoredId),
+            libraryManager.isLoaded(restoredId),
             "Per-library data must not load before the backend is ready"
         )
 
@@ -649,7 +647,7 @@ final class LibraryManagerTests: XCTestCase {
     /// must not bump librariesLoadVersion a second time (prevents double-rebuild).
     func testLibrariesLoadVersionNotIncrementedForAlreadyLoadedLibrary() async {
         let library = libraryManager.createNewLibrary()
-        libraryManager.loadedLibraryIds.insert(library.id)
+        libraryManager.setLoadState(.loaded, for: library.id)
 
         await libraryManager.loadLibraryDataIfNeeded(for: library)
 
@@ -659,12 +657,12 @@ final class LibraryManagerTests: XCTestCase {
         )
     }
 
-    /// After adoptPairedRemoteLibrary resets loadedLibraryIds, librariesLoadVersion
+    /// After adoptPairedRemoteLibrary clears the load states, librariesLoadVersion
     /// is still 0 — confirming the sidebar's onChange will fire when loading completes.
     func testAdoptPairedRemoteLibraryDoesNotIncrementLoadVersion() {
         // adoptPairedRemoteLibrary only runs on iOS (requiresExternalBackendConnection),
-        // so we simulate its effect: clear loadedLibraryIds without bumping the version.
-        libraryManager.loadedLibraryIds = []
+        // so we simulate its effect: clear the load states without bumping the version.
+        libraryManager.libraryLoadStates = [:]
 
         XCTAssertEqual(
             libraryManager.librariesLoadVersion, 0,

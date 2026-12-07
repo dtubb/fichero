@@ -168,7 +168,7 @@ extension LibraryManager {
         // reading this package until the grant lands (#3986-A). Set SYNCHRONOUSLY,
         // before the Task, so a tight backend-ready loop can't slip a load in
         // between here and the grant scheduling.
-        libraryIdsAwaitingGrant.insert(library.id)
+        setLoadState(.awaitingGrant, for: library.id)
         Task { @MainActor in
             // A denied grant is already surfaced via engineAccessFailure and must stop the load/registry
             // (grantThenEngineWork skips engineWork on a grant throw) without crashing the open. It also
@@ -179,7 +179,7 @@ extension LibraryManager {
                     engineWork: {
                         // Grant completed — clear the gate BEFORE scheduling the load so
                         // this path's own load is the first read of the package.
-                        libraryIdsAwaitingGrant.remove(library.id)
+                        clearLoadState(.awaitingGrant, for: library.id)
                         scheduleLoadWhenBackendReady(for: library)
                         await KnownLibraryRegistryStore.shared.noteOpenedLibrary(url: url, displayName: displayName)
                     }
@@ -251,7 +251,7 @@ extension LibraryManager {
     /// A shared library that would not open goes again (when `id` is given) and the saved list says so, so it is not reopened
     /// at the next launch (`restorePinnedLibraries`); the library that was on screen is on screen again.
     func dropPinnedLibrary(_ id: UUID?, backTo previous: UUID?) {
-        if let id { openLibraries.removeAll { $0.id == id } }
+        if let id { removeOpenLibraries([id]) }
         currentLibraryId = previous
         saveOpenLibraryPaths()
     }
@@ -260,7 +260,7 @@ extension LibraryManager {
     func disconnectRemoteMac(_ hostRoot: URL) {
         let leaving = openLibraries.filter { $0.pinnedToHost && $0.host.url == hostRoot }.map(\.id)
         guard !leaving.isEmpty else { return }
-        openLibraries.removeAll { leaving.contains($0.id) }
+        removeOpenLibraries(Set(leaving))
         if let current = currentLibraryId, leaving.contains(current) { currentLibraryId = Self.globalLibraryId }
         saveOpenLibraryPaths()
     }
@@ -388,19 +388,16 @@ extension LibraryManager {
             return
         }
 
-        guard let index = openLibraries.firstIndex(where: { $0.id == id }) else {
+        guard let library = openLibraries.first(where: { $0.id == id }) else {
             return
         }
 
-        let library = openLibraries[index]
         libraryManagerLogger.info("Closing library: \(library.url.lastPathComponent)")
 
-        // Stop accessing security-scoped resource before removing
-        library.stopAccessingSecurityScope()
         // Its steps end in every window; they stay in its history list (`undo.steps-end`, #5658).
         WindowSteps.endSteps(forProject: library.url.path)
 
-        openLibraries.remove(at: index)
+        removeOpenLibraries([id])
 
         // Update saved libraries
         saveOpenLibraryPaths()
@@ -551,7 +548,7 @@ extension LibraryManager {
                 try? await FolderAccessManager.grantThenEngineWork(
                     grant: { try await FolderAccessManager.shared.saveBookmarkIfDirectory(url) },
                     engineWork: {
-                        loadedLibraryIds.remove(library.id)
+                        setLoadState(.notLoaded, for: library.id)
                         scheduleLoadWhenBackendReady(for: library)
                         // Defect C of the new-library cluster (2026-08-25):
                         // workflows on a fresh library didn't run until

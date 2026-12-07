@@ -82,7 +82,7 @@ extension SidebarView {
         do {
             // Before any library has loaded there is nothing to ask and nothing to show (#5822).
             let ready = librariesReadyToLoad(open: libraryManager.openLibraries.map(\.id),
-                                             loaded: libraryManager.loadedLibraryIds)
+                                             loaded: libraryManager.loadedIds)
             guard let library = libraryManager.openLibraries.first(where: { $0.id == ready.first }) else {
                 return
             }
@@ -119,7 +119,7 @@ extension SidebarView {
 
         // Load activity from each open library
         let ready = librariesReadyToLoad(open: libraryManager.openLibraries.map(\.id),
-                                         loaded: libraryManager.loadedLibraryIds)
+                                         loaded: libraryManager.loadedIds)
         for library in libraryManager.openLibraries where ready.contains(library.id) {
             guard !Task.isCancelled else { return }
 
