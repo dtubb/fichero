@@ -1551,7 +1551,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s.pop("train_cleared", None)  # blocked, it no longer holds the train's later steps (train_waits)
             return block(s, f"cleared by {tid}; the landing refused: {output}")
         else:
-            r = {"ok": True, "head": s["head"], "landed_by_train": tid}
+            r = {"ok": True, "head": s["head"], "landed_by_train": tid, "review": s.get("review") or ""}
     if back is not None:
         r = back
     elif s["state"] == "done" and s.get("train_cleared") and fut is None:
@@ -1645,6 +1645,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if train_on(procs) and not s.get("train_cleared"):  # green on the cheap rungs: the expensive ones run once, for every waiting step (local.train.*)
             s.pop("train_id", None)
             s["train_since"] = _now()
+            s["review"] = r.get("review") or ""  # the reviewer's text: the train's landing files its Simplify notes (#7311)
             s["owed"] = list(r.get("owed") or [])  # the whole-tests dirs its ladder left to the train (local.train.whole-tests-against-base)
             move(s, "train", f"green on the cheap rungs at {r['head'][:9]}; waits for a merge train")
             return True
@@ -2821,7 +2822,7 @@ def file_simplify_notes(lane: dict, step: dict, r: dict, chains: dict | None = N
 
     def run_it():
         try:
-            file_tool.file_simplify(r.get("review") or "", milestone=step.get("milestone") or lane.get("milestone") or "", step=step["step"], sha=r["head"][:9],
+            file_tool.file_simplify(r.get("review") or "", milestone=lane.get("milestone") or "", step=step["step"], sha=r["head"][:9],
                                     alert=lambda why: alert(lane["id"], step["step"], why, "", []))
         except Exception as e:  # noqa: BLE001 - the step has landed; a broken filing is a row
             journal.append("queue", lane=lane["id"], step=step["step"], state="simplify-failed", detail=str(e)[:300])

@@ -95,3 +95,19 @@ def test_a_gh_failure_is_an_alert_not_an_exception(env):
     seen = []
     assert file_tool.file_simplify(TEXT, milestone="M", step="1.2", sha="abc", gh=gh, alert=seen.append) == []
     assert len(seen) == 1 and "boom" in seen[0]
+
+
+def test_a_step_landed_through_a_train_files_its_simplify_note(tmp_path, monkeypatch):
+    """[train] enabled: the review text saved when the step entered the train reaches the landing that files the note."""
+    from fichero_builder import queue
+    from test_queue_verb import Fake
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "b1").write_text("brief 1")
+    queue.add("l1", "/w/l1", "1", str(tmp_path / "b1"), [1])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="done", head="h1abcdefghi", train_cleared="train-1", review=TEXT)
+    queue.save(lanes)
+    seen = []
+    monkeypatch.setattr(file_tool, "file_simplify", lambda text, **kw: seen.append((text, kw["sha"])) or [])
+    queue.tick_lane(queue.load()[0], Fake().procs, {}, workers_n=8, push=False, out=lambda s: None)
+    assert seen and "Simplify - parser" in seen[0][0] and seen[0][1] == "h1abcdefg"
