@@ -167,7 +167,6 @@
   "Preview/PDFViewer/PDFPageWithToolbar.swift": "declares a View, no #Preview",
   "Preview/PDFViewer/PDFReadingView.swift": "declares a View, no #Preview",
   "Preview/PDFViewer/PDFThumbnailView.swift": "declares a View, no #Preview",
-  "Preview/PDFViewer/PageImageGrid.swift": "declares a View, no #Preview",
   "Preview/QuickLookViewer/QuickLookComponents.swift": "declares a View, no #Preview",
   "Preview/QuickLookViewer/QuickLookPreviewViews.swift": "declares a View, no #Preview",
   "Prototypes/PrototypeEditorSheet.swift": "declares a View, no #Preview",

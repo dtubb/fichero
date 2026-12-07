@@ -61,8 +61,6 @@ KNOWN_VIOLATIONS: dict[str, str] = {
     "Views/Preview/ImageViewer/ScrollWheelZoom.swift": "#1945 — candidate dead file: scroll-wheel zoom bridge types",
     "Views/Workflow/Editor/SimpleWorkflowView.swift": "#1945 — candidate dead file: SimpleWorkflowView, SimpleWorkflow",
     "Views/Workflow/Execution/WorkflowExecutionView.swift": "#1945 — candidate dead file: workflow execution helper types",
-    "Views/Preview/PDFViewer/PageImageGrid.swift": "#1945 — candidate dead file: page image grid helper types",
-    "Models/DragDropModel.swift": "#1945 — candidate dead file: DragDropModel",
     "Intents/FicheroShortcuts.swift": "#2017 — App Intents/Shortcuts entry point helper",
     "Views/Settings/AI/AISettingsView+Tabs.swift": (
         "#6022 — false positive, NOT dead: this file's only own type, CloudAccessSection, is used "

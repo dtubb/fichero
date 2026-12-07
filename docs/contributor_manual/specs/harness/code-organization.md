@@ -223,8 +223,8 @@ ratchet of Step 1.3 is the oldest unbuilt guard that would have stopped a measur
   `MCPServersSheet`, `IntegrationsPlaceholderSheet`, `PageImageGrid`, `FicheroShortcuts`) go with their tests (ruled by the
   owner 2026-11-14; review batch S5). Test (to
   write): `check_dead_files` counts a reference from `fichero/Tests` separately and reports "test-only" (#1945).
-  Built: S5 deleted `CacheModel`, `MCPServersSheet` and `IntegrationsPlaceholderSheet` with their tests; `DragDropModel` and
-  `PageImageGrid` wait for a later batch (diff bound); `FicheroShortcuts` stays, as the Shortcuts and Siri phrases are a
+  Built: S5 deleted `CacheModel`, `MCPServersSheet`, `IntegrationsPlaceholderSheet`, `DragDropModel` and `PageImageGrid` with
+  their tests (`DragDropTests.swift` keeps its URL, ID-prefix and drop-target tests); `FicheroShortcuts` stays, as the Shortcuts and Siri phrases are a
   product feature. `ScrollWheelZoom`, `SimpleWorkflowView`, `WorkflowExecutionView` and `WorkflowChainListView` (with its
   parts) are outside ruling 3 and stay, with their `KNOWN_VIOLATIONS` waivers, until the owner rules on them. Guard: `scripts/check_dead_files.py`; test: `fichero-server/tests/unit/scripts/test_check_dead_files.py`.
 - `code-org.dead.no-commented-out-code` [OK] — No commented-out code blocks; a `TODO`/`FIXME` cites an issue. Test:
