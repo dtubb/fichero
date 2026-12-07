@@ -83,6 +83,20 @@ def test_a_reopened_step_s_first_prompt_holds_its_handoff(world):
     assert "brief 1" in first[0] and "HANDOFF of l1: item 2 is next" in first[0] and "pytest: test_x failed" in first[0]
 
 
+def test_a_session_with_no_handoff_is_not_closed_and_one_row_says_why(world):
+    make(world, ["1"], state="blocked")
+    lanes = queue.load()
+    lanes[0]["steps"][0]["blocked_at"] = queue._now() - 31 * 60
+    queue.save(lanes)
+    fake = Fake()
+    handles = {"l1": "proc-1"}
+    tick_all(fake, handles)
+    tick_all(fake, handles)
+    assert handles == {"l1": "proc-1"} and fake.stops == []
+    kept = rows("idle-kept")
+    assert len(kept) == 1 and "handoff" in kept[0]["detail"]
+
+
 def test_a_step_in_a_train_has_no_session_even_with_no_handoff(world):
     make(world, ["1"])
     fake = Fake()
@@ -123,7 +137,7 @@ def test_a_step_blocked_over_30_minutes_closes_its_session_and_a_younger_one_doe
     assert handles == {"l2": "proc-2"} and fake.stops == ["l1"]
 
 
-def test_with_the_flag_off_a_cleared_step_keeps_its_session(world, monkeypatch):
+def test_with_the_flag_off_nothing_changes(world, monkeypatch):
     monkeypatch.setattr(queue, "CLOSE_IDLE", [False])
     make(world, ["1"], state="done", train_cleared=True)
     fake = Fake()
