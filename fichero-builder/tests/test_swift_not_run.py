@@ -618,3 +618,55 @@ def test_a_failed_gui_proof_is_a_runner_alert_and_sets_no_swift_down(state, monk
     alerts = [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "rung-gui-probe"]
     assert len(alerts) == 1 and "imac:~/g" in alerts[0]["what"]
     assert check_tool.swift_down() is None
+
+
+def _crash_world(monkeypatch, canary_tails: list, crash_names: list):
+    """A fake runner: `_remote_build` answers the canary with the next tail (build-for-testing records fresh products), `_ssh` lists the crash reports."""
+    runs, ssh = [], []
+
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
+        runs.append(" ".join(cmd))
+        if cmd[-1] == "build-for-testing":
+            check_tool._built_set(cfg.build_remote, {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+            return {"ok": True, "skipped": False, "results": [{"ok": True}]}
+        tail = canary_tails.pop(0)
+        return {"ok": True, "skipped": False, "results": [{"name": "test", "ok": True, "exit_code": 0, "stdout_tail": tail, "stderr_tail": ""}]}
+
+    def fake_ssh(host, script, timeout_s, stdin=None, probe=False):
+        ssh.append(script)
+        out = "\n".join(crash_names.pop(0) if crash_names else []) if "DiagnosticReports" in script else ""
+        return subprocess.CompletedProcess([], 0, out.encode(), b"")
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    monkeypatch.setattr(check_tool, "_ssh", fake_ssh)
+    return runs, ssh
+
+
+NO_CASE = "Test runner exited before starting test execution"
+GREEN = "Executed 8 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"
+
+
+def test_a_crash_of_the_test_host_gets_one_clean_build_and_a_green_canary_means_no_swift_down(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+    runs, ssh = _crash_world(monkeypatch, [NO_CASE, GREEN], [[], ["Fichero-2026-12-07.ips"]])
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is True and check_tool.swift_canary_unfit() == {}
+    assert any("rm -rf /d" in x for x in ssh) and "build-for-testing" in runs[1] and "-derivedDataPath derived" in runs[1]
+    (row,) = [x for x in journal.read() if x.get("state") == "swift-canary-clean"]
+    assert row["runner"] == "m4:~/g" and row["crash"] == "Fichero-2026-12-07.ips" and row["fit"] is True
+
+
+def test_a_crash_a_clean_build_and_a_second_crash_leaves_the_runner_unfit(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+    _crash_world(monkeypatch, [NO_CASE, NO_CASE], [[], ["Fichero-a.ips"]])
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is False and "did not run a case" in out["why"]
+    assert "m4:~/g" in check_tool.swift_canary_unfit()
+    (row,) = [x for x in journal.read() if x.get("state") == "swift-canary-clean"]
+    assert row["fit"] is False
+
+
+def test_no_new_crash_report_means_no_clean_build(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+    runs, _ = _crash_world(monkeypatch, [NO_CASE], [["Fichero-old.ips"], ["Fichero-old.ips"]])
+    assert check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")["fit"] is False
+    assert len(runs) == 1 and not [x for x in journal.read() if x.get("state") == "swift-canary-clean"]

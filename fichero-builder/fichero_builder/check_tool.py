@@ -3521,7 +3521,43 @@ def swift_canary_due(host: str, cfg: Config, now: float | None = None) -> bool:
     return now - at >= SWIFT_CANARY_DOWN_S and (rec.get("fit") is False or bool((swift_down() or {}).get("down")) or host in swift_faulted_today())
 
 
+CRASH_REPORTS = "cd ~/Library/Logs/DiagnosticReports 2>/dev/null && grep -lE 'EXC_BAD_ACCESS|SIGBUS' Fichero-*.ips 2>/dev/null; true"
+
+
+def _crash_reports(host: str) -> set[str]:
+    """Names of the Fichero-*.ips crash reports on the runner that show EXC_BAD_ACCESS or SIGBUS; empty when it cannot be asked."""
+    r = _ssh(host.partition(":")[0], CRASH_REPORTS, 60)
+    return set(r.stdout.decode(errors="replace").split()) if r.returncode == 0 else set()
+
+
+def _clean_canary(root, cfg: Config, host: str, kept: dict) -> dict:
+    """The runner's derived dir removed, built once more (build-for-testing, the kept products recorded again), then the canary once more."""
+    derived = kept["xctestrun"].partition("/Build/Products/")[0]
+    _built_set(host, None)
+    _ssh(host.partition(":")[0], f"rm -rf {shlex.quote(derived)}", 600)
+    base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")
+    lim = int(cfg.swift_canary_limit_s)
+    _remote_build(root, replace(cfg, build_remote=host), (*base, "build-for-testing"), "test", reuse=False, timeout_s=lim * 10, lock_wait_s=lim)
+    out = _swift_canary_run(root, cfg, host)
+    if out["fit"] is None:  # the clean build left no products: the runner is unfit, not unknown
+        out.update(fit=False, why="the clean rebuild after a crash of the test host built no products")
+    return out
+
+
 def swift_canary(root, cfg: Config, host: str) -> dict:
+    """local.check.swift-canary: a canary that ends "the test host did not run a case" while a new Fichero-*.ips on the runner shows
+    EXC_BAD_ACCESS or SIGBUS (a stale incremental build) clears the runner's derived dir and runs once more on a clean build; that
+    second result stands, and one `swift-canary-clean` row says the runner, the report and the result."""
+    kept = dict(_built_read().get(host) or {})
+    before = _crash_reports(host) if kept.get("xctestrun") else set()
+    out = _swift_canary_run(root, cfg, host)
+    if out["fit"] is False and out["why"].startswith("the test host did not run a case") and (new := sorted(_crash_reports(host) - before)):
+        out = _clean_canary(root, cfg, host, kept)
+        journal.append("check", state="swift-canary-clean", rung="swift-canary", runner=host, crash=new[-1], fit=out["fit"], why=out["why"])
+    return _swift_canary_record(host, out)
+
+
+def _swift_canary_run(root, cfg: Config, host: str) -> dict:
     """local.check.swift-canary: one small named suite (`[check].swift_canary`) with test-without-building against `host`'s kept products,
     hard-limited to `swift_canary_limit_s`, through `_remote_build` like every Swift run (build lock, the runner's heavy lock). At least one case run = fit, failing cases or not;
     hung, could not launch, ran no case or the limit hit = unfit, with the reason; no kept products = unknown (fit None). The result is
@@ -3556,6 +3592,11 @@ def swift_canary(root, cfg: Config, host: str) -> dict:
         else:
             m = HUNG.search(said) or COULD_NOT_RUN.search(said)
             out.update(fit=False, why=f"the test host did not run a case: {m.group(0) if m else said.strip()[-200:] or 'no output'}")
+    return out
+
+
+def _swift_canary_record(host: str, out: dict) -> dict:
+    """The canary's result kept, journaled and alerted; a fit one while Swift is down ends the down fact."""
     with _CANARY_LOCK:  # the runners' canaries finish in parallel threads: one read-modify-write at a time
         _state_json_write(SWIFT_CANARY, {**swift_canary_read(), host: out})
     journal.append("check", state="swift-canary", rung="swift-canary", runner=host, fit=out["fit"], why=out["why"], cases=out["cases"])
