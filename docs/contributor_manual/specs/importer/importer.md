@@ -77,19 +77,24 @@ the other deleted; Stage 1 does that before anything else is built on the import
   with the staged files and the count of uploads that share each image's name; `import_dropped_set` is deleted.
   Tests: `fichero-server/tests/unit/importers/test_same_named_uploads_import.py`,
   `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`.
-- `importer.one-path.local-client-sends-paths` — **[BROKEN]** (#5220) the Mac client sends paths in every mode and
-  uses the set route for files and the folder route for folders. Today copy mode alone goes up as a multipart
-  upload, one file at a time (`uploadFileContents` in `fichero/fichero/Services/ImportService.swift`), while link
-  and move go by path (`ingestFileInPlace`, `ingestFilesTogether`, same file), so the same drop is paired in one
-  mode and not in another. Kept: by path. The one-file upload route `POST /api/documents/import` goes; the
-  batch upload route takes one file or many and is for clients on another machine only.
-- `importer.copy-mode-drop-pairs-layout-with-image` — **[PARTIAL]** (#5220) a layout file (ALTO, PAGE, hOCR)
-  dropped with its image becomes that page's layout in every mode, whatever the case of the names. *Built:*
-  the pairing plan, by path and by upload, case ignored
+- `importer.one-path.local-client-sends-paths` — **[OK]** (#5220) the Mac client sends paths in every mode and
+  uses the set route for files and the folder route for folders. `importFiles` in
+  `fichero/fichero/Services/ImportService.swift` sends two or more loose files as one `POST /api/ingest/files`
+  request in copy, link or move mode (`makeSetIngestBody`), and one file through `POST /api/ingest/file`; the
+  multipart upload of one file (`uploadFileContents`) is deleted. The one-file upload route
+  `POST /api/documents/import` is deleted; the batch upload route (`POST /api/documents/import-batch`) takes one
+  file or many and is for clients on another machine, including the command line.
+  Tests: `fichero/Tests/Unit/general/Services/ImportServiceTests.swift`,
+  `fichero-server/tests/unit/importers/test_upload_provenance.py`
+  (`test_the_one_file_upload_route_is_gone_from_the_contract`).
+- `importer.copy-mode-drop-pairs-layout-with-image` — **[OK]** (#5220) a layout file (ALTO, PAGE, hOCR)
+  dropped with its image becomes that page's layout in every mode, whatever the case of the names. The pairing
+  plan is by path and by upload, case ignored
   (`fichero-server/tests/unit/importers/test_pairing_ignores_case.py`,
   `fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py`,
-  `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`). *Not built:* the Mac client's
-  copy-mode drop never reaches it; it does once `importer.one-path.local-client-sends-paths` lands.
+  `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`), and the Mac client's copy-mode drop
+  sends its files as one by-path set request
+  (`fichero/Tests/Unit/general/Services/ImportServiceTests.swift`, `copyModeDropSendsOneByPathSetRequest`).
 - `importer.dead-fe-surface-cleanup` — **[BROKEN]** (#3288) the Mac client has one import service and one mode
   type. Today `ingestFolder` in `fichero/fichero/Services/DocumentService.swift` has no caller outside a test and
   repeats `startFolderImport` (`fichero/fichero/Services/ImportService+Ingest.swift`); `IngestMode` is declared
