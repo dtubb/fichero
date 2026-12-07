@@ -548,7 +548,7 @@ extension LibraryManager {
                 try? await FolderAccessManager.grantThenEngineWork(
                     grant: { try await FolderAccessManager.shared.saveBookmarkIfDirectory(url) },
                     engineWork: {
-                        setLoadState(.notLoaded, for: library.id)
+                        clearLoadState(.loaded, for: library.id)
                         scheduleLoadWhenBackendReady(for: library)
                         // Defect C of the new-library cluster (2026-08-25):
                         // workflows on a fresh library didn't run until

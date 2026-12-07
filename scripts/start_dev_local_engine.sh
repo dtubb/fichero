@@ -55,7 +55,7 @@ rm -f "$SOCK"; mkdir -p "${SOCK:h}"  # the container tmp exists only once a sand
 PYTHONPATH="$ROOT/fichero-server/src" "$PY" -m fichero_server.security.real_data_guard "$BASE" || exit 1  # never real data
 cd "$ROOT" && env OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES FICHERO_APP_BUNDLE_ID=app.fichero.fichero FICHERO_DEBUG_APP_BUNDLE_ID=app.fichero.fichero \
   FICHERO_FEATURE_TIER=dev FICHERO_MULTIUSER=0 FICHERO_PYTHON_BIN="$PY" \
-  FICHERO_BASE_PATH="$BASE" FICHERO_UDS_PATH="$SOCK" \
+  FICHERO_BASE_PATH="$BASE" FICHERO_UDS_PATH="$SOCK" FICHERO_ENGINE_LOG_PATH="$LOG" \
   FICHERO_LIBRARY_ALLOWED_ROOTS="$ROOTS" \
   FICHERO_MODEL_STORE_ROOT="$HOME/Library/Application Support/Fichero" PYTHONPATH="$ROOT/fichero-server/src" \
   "$PY" -c 'import subprocess,sys; open(sys.argv[2], "w").write(str(subprocess.Popen(sys.argv[3:], stdout=open(sys.argv[1], "a"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True).pid))' \

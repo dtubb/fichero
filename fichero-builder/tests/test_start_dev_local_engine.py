@@ -50,10 +50,10 @@ def test_no_script_starts_the_engine_through_uvicorn():
     """engine.one-start-route: a script under scripts/ starts the engine with `python -m fichero_server` (so main() runs)."""
     offenders = []
     for path in sorted(SCRIPT.parent.rglob("*")):
-        if path.suffix not in {".sh", ".py"} or path == Path(__file__):
+        if path.suffix not in {".sh", ".py"}:
             continue
         for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
-            if "uvicorn fichero_server" in line or "-m uvicorn fichero_server" in line:
+            if "uvicorn fichero_server" in line:
                 offenders.append(f"{path.name}:{number}")
     assert not offenders, offenders
 
