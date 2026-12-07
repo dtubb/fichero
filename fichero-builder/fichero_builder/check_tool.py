@@ -1967,7 +1967,6 @@ def _built_set(runner: str, rec: dict | None) -> None:
 SSH_RUN = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"]  # a runner that stops answering ends the run in ~45 s (255), not at max_run_min
 IDLE_CPU_PCT, IDLE_KILL_S, IDLE_POLL_S, RUNNER_WAIT_S = 5.0, 600.0, 60.0, 120.0  # local.reliable.stuck-run: a Swift run's tree under 5% CPU for 10 min is killed
 RUNNER_IDLE: dict = {}  # thread id -> when its Swift run's tree on the runner went idle; see runner_waiting
-TREE_TOOLS = frozenset({"xcodebuild", "swift-frontend", "swift-build", "swift-test", "swiftc", "xctest", "clang", "ld", "testmanagerd", "XCTRunner"})
 NOT_TREE = re.compile(r"^(?:python[\d.]*|bash|sh|zsh|ssh|sshd|ps|flock)$")
 
 
@@ -1979,18 +1978,20 @@ def runner_waiting(now: float | None = None) -> bool:
 
 
 def tree_cpu(host: str, derived: str) -> tuple[float, list[int]] | None:
-    """(summed %CPU, pids) of the Swift run's processes on `host`: a build tool by name, or any process under its derived-data dir (the
-    test host). None when the runner did not answer. ponytail: macOS %CPU is a decaying average; the upgrade is two `top -l 2` samples."""
+    """(summed %CPU, pids) of the Swift run's processes on `host`: those whose command line names its derived-data dir (the build
+    driver, its compiler and linker children, the test host); never a process matched by name, which could belong to another run,
+    another job or a launchd daemon. None when the runner did not answer. ponytail: macOS %CPU is a decaying average; the upgrade is two `top -l 2` samples."""
     r = _ssh(host, "ps -axo pid=,pcpu=,command=", 30, probe=True)
     if r.returncode:
         return None
     cpu, pids = 0.0, []
+    mine = re.compile(re.escape(derived) + r"(?![\w.-])")  # "<gate>/derived" is not "<gate>/derived-build-ios"
     for ln in r.stdout.decode(errors="replace").splitlines():
         f = ln.split(None, 2)
         if len(f) < 3 or not f[0].isdigit():
             continue
         exe = os.path.basename(f[2].split()[0])
-        if NOT_TREE.match(exe) or not (exe in TREE_TOOLS or derived in f[2]):
+        if NOT_TREE.match(exe) or not mine.search(f[2]):
             continue
         try:
             cpu += float(f[1])
@@ -2017,7 +2018,8 @@ def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> No
             since = since or time.time()
             RUNNER_IDLE[tid] = since
             if pids and time.time() - since >= IDLE_KILL_S:
-                _ssh(host, "kill -9 " + " ".join(map(str, pids)), 30, probe=True)
+                if _ssh(host, "kill -9 " + " ".join(map(str, pids)), 30, probe=True).returncode:
+                    continue  # nothing was killed: no stuck report; the next look tries again
                 hit["why"] = f"its process tree on {host} stayed under {IDLE_CPU_PCT:g}% CPU for {IDLE_KILL_S / 60:g} min ({len(pids)} process(es) killed)"
                 return
     finally:

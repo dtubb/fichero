@@ -3,9 +3,9 @@ runner in the same tick; a run whose process tree sits idle is killed; a train t
 from __future__ import annotations
 
 import subprocess
-from dataclasses import replace
 import threading
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -108,19 +108,42 @@ def test_a_swift_rung_marked_infra_final_ends_the_train_infra_with_no_second_ret
 
 
 def test_an_idle_process_tree_is_killed(state, monkeypatch):
-    hit, sent = _watch(monkeypatch, ["  101   0.3 /usr/bin/xcodebuild test", "  102   1.0 /x/swift-frontend -c", "  103   0.0 /g/derived/Build/Products/App.app/Host",
-                                     "  104   0.0 python -c xcodebuild /g/derived"], 0.05)
+    hit, sent = _watch(monkeypatch, ["  101   0.3 /usr/bin/xcodebuild test -derivedDataPath /g/derived", "  102   1.0 /x/swift-frontend -c -o /g/derived/x.o",
+                                     "  103   0.0 /g/derived/Build/Products/App.app/Host", "  104   0.0 python -c xcodebuild /g/derived",
+                                     "  105   0.0 /usr/libexec/testmanagerd", "  106   0.0 /x/clang -o /g/derived-build-ios/y.o", "  107   0.0 /usr/bin/ld -o /other/z"], 0.05)
     assert "under 5% CPU" in hit["why"] and sent == ["kill -9 101 102 103"], "the wrapper python is not part of the tree"
 
 
 def test_a_busy_build_is_never_killed(state, monkeypatch):
-    hit, sent = _watch(monkeypatch, ["  101  310.0 /usr/bin/xcodebuild test", "  102  250.5 /x/swift-frontend -c", "  103   0.0 /x/clang"], 0.02)
+    hit, sent = _watch(monkeypatch, ["  101  310.0 /usr/bin/xcodebuild test -derivedDataPath /g/derived", "  102  250.5 /x/swift-frontend -c /g/derived/a", "  103   0.0 /x/clang /g/derived/b"], 0.02)
     assert hit == {} and sent == []
 
 
 def test_a_lock_wait_with_no_process_is_waiting_but_never_killed(state, monkeypatch):
     hit, sent = _watch(monkeypatch, [], 0.02)
     assert hit == {} and sent == []
+
+
+def test_an_idle_testmanagerd_and_another_jobs_tools_during_a_lock_wait_are_never_killed(state, monkeypatch):
+    hit, sent = _watch(monkeypatch, ["  201   0.0 /usr/libexec/testmanagerd", "  202   0.0 /usr/bin/ld -o /other/z", "  203   0.0 /x/clang -c /g/derived-test/q.o"], 0.02)
+    assert hit == {} and sent == []
+
+
+def test_a_kill_that_failed_is_not_a_stuck_report(state, monkeypatch):
+    monkeypatch.setattr(check_tool, "IDLE_POLL_S", 0.01)
+    monkeypatch.setattr(check_tool, "IDLE_KILL_S", 0.02)
+    ps = b"  101   0.0 /usr/bin/xcodebuild -derivedDataPath /g/derived"
+
+    def ssh(host, script, timeout_s, stdin=None, probe=False):
+        return subprocess.CompletedProcess([], 1 if script.startswith("kill") else 0, ps, b"")
+    monkeypatch.setattr(check_tool, "_ssh", ssh)
+    stop, hit = threading.Event(), {}
+    t = threading.Thread(target=check_tool._watch_idle, args=("imac", "/g/derived", stop, hit))
+    t.start()
+    t.join(0.3)
+    stop.set()
+    t.join(5)
+    assert hit == {}
 
 
 def test_a_train_that_only_waits_for_its_runner_does_not_block_the_reexec(state, monkeypatch):
