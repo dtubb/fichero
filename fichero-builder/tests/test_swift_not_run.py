@@ -307,6 +307,7 @@ def test_a_build_that_replaced_the_kept_products_meanwhile_leaves_the_runner_unk
 def test_a_canary_that_only_waited_for_the_runners_heavy_lock_is_unknown_never_unfit(state, monkeypatch):
     """Bug review rank 3 (#7274): 26 'hit its 180 s limit' on m4 in two days, most of it the wait for the heavy lock behind a build."""
     check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b""))  # no real ssh
 
     def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
         return {"ok": False, "skipped": False, "lock_busy": True, "remote": "m4:~/g",
