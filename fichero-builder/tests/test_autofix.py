@@ -485,3 +485,21 @@ def test_a_known_gap_row_for_an_endpoint_base_already_has_is_not_kept_in_the_tra
 def test_a_known_gap_row_for_a_new_endpoint_is_kept(world):
     lane, since, head, cfg, pinned, f = _gap_step(world, {"/new": {"post": {}}}, {"POST /new": "#2 new"})
     assert check_tool.new_route_gap_files(lane, since, head, cfg, pinned) == (f,)
+
+
+def test_trailer_order_is_judged_and_fixed_by_moving_only_trailer_lines(world):
+    """local.flow.trailer-order-fixed (#7313): a commit whose Written-By is not last, or whose Spec-change is not directly above it, is
+    rewritten with only those lines moved; trees, authors and bodies stay."""
+    lane = world / "lane"
+    bad = "feat: x (#1)\n\nbody line one\n\nWritten-By: M using H using Fichero Builder\nSpec-change: why, ruled by the owner\n"
+    assert not autofix.trailers_in_order(bad) and autofix.trailers_in_order(autofix.with_trailers_in_order(bad))
+    assert autofix.with_trailers_in_order(bad) == "feat: x (#1)\n\nbody line one\n\nSpec-change: why, ruled by the owner\nWritten-By: M using H using Fichero Builder\n"
+    (lane / "t.txt").write_text("1")
+    _g(lane, "add", "."), _g(lane, "commit", "-qm", bad)
+    tree, before = _g(lane, "rev-parse", "HEAD^{tree}"), _g(lane, "log", "-1", "--format=%an %ae %aI")
+    new = autofix.fix_trailer_order(lane, "origin/integration")
+    assert new and _g(lane, "rev-parse", "HEAD") == new and _g(lane, "rev-parse", "HEAD^{tree}") == tree
+    assert _g(lane, "log", "-1", "--format=%an %ae %aI") == before
+    assert autofix.trailers_in_order(_g(lane, "log", "-1", "--format=%B")) and "body line one" in _g(lane, "log", "-1", "--format=%B")
+    assert [r for r in journal.read() if r.get("event") == "trailer-order"]
+    assert autofix.fix_trailer_order(lane, "origin/integration") == "", "already in order: nothing rewritten"

@@ -202,3 +202,56 @@ def plan(classes, text: str, brief: str, read, regen: tuple = (), contract_guard
             line = next((ln.strip() for ln in (brief or "").splitlines() if ln.strip().startswith("Spec-change:")), "")
             out.append({"class": "spec-change-trailer", "rung": script, "cmds": [], "amend": line, "ask": not line})
     return out
+
+
+def trailers_in_order(msg: str) -> bool:
+    """local.flow.trailer-order-fixed (#7313): `Written-By:` is the last line, and a `Spec-change:` line is directly above it."""
+    lines = msg.rstrip("\n").split("\n")
+    sc = [i for i, x in enumerate(lines) if x.startswith("Spec-change: ")]
+    wb = [i for i, x in enumerate(lines) if x.startswith("Written-By: ")]
+    return len(wb) == 1 and wb[0] == len(lines) - 1 and all(i == wb[0] - 1 for i in sc) and len(sc) <= 1
+
+
+def with_trailers_in_order(msg: str) -> str:
+    """`msg` with only its `Spec-change:` and `Written-By:` lines moved: the body keeps every other line as it was."""
+    lines = msg.rstrip("\n").split("\n")
+    trail = [x for x in lines if x.startswith("Spec-change: ")] + [x for x in lines if x.startswith("Written-By: ")]
+    body = [x for x in lines if not x.startswith(("Spec-change: ", "Written-By: "))]
+    while body and not body[-1].strip():
+        body.pop()
+    return "\n".join(body + [""] + trail) + "\n"
+
+
+def fix_trailer_order(worktree, base: str, head: str = "HEAD") -> str:
+    """Rewrite the commits of base..head whose trailers are out of order, moving only trailer lines: every tree, author and date stays,
+    so the tree hash of every commit is unchanged. A merge in the range is left alone. Returns the new head, or "" when nothing was
+    wrong or nothing could be done; one `trailer-order` journal row names the commits when it rewrote. ponytail: the commits are rebuilt
+    with `commit-tree`, not a rebase, since only messages change."""
+    import subprocess
+    from fichero_builder import journal
+
+    def git(*a, env=None, inp=None):
+        return subprocess.run(["git", "-c", "safe.directory=*", "-C", str(worktree), *a], capture_output=True, text=True, input=inp, env=env)
+    if git("rev-list", "--merges", f"{base}..{head}").stdout.strip():
+        return ""
+    shas = git("rev-list", "--reverse", f"{base}..{head}").stdout.split()
+    msgs = {s: git("log", "-1", "--format=%B", s).stdout for s in shas}
+    if all(trailers_in_order(m) for m in msgs.values()) or not shas:
+        return ""
+    import os
+    parent, moved = base, []
+    for s in shas:
+        fmt = git("log", "-1", "--format=%an%n%ae%n%aI%n%cn%n%ce%n%cI", s).stdout.split("\n")
+        env = {**os.environ, "GIT_AUTHOR_NAME": fmt[0], "GIT_AUTHOR_EMAIL": fmt[1], "GIT_AUTHOR_DATE": fmt[2],
+               "GIT_COMMITTER_NAME": fmt[3], "GIT_COMMITTER_EMAIL": fmt[4], "GIT_COMMITTER_DATE": fmt[5]}
+        text = msgs[s] if trailers_in_order(msgs[s]) else with_trailers_in_order(msgs[s])
+        if text != msgs[s]:
+            moved.append(s[:12])
+        r = git("commit-tree", f"{s}^{{tree}}", "-p", parent, env=env, inp=text)
+        if r.returncode:
+            return ""
+        parent = r.stdout.strip()
+    if head == "HEAD" and git("symbolic-ref", "-q", "HEAD").returncode == 0 and git("reset", "--soft", parent).returncode:
+        return ""
+    journal.append("trailer-order", worktree=str(worktree), commits=moved, head=parent, detail="Spec-change and Written-By moved to the end of the message; trees unchanged")
+    return parent

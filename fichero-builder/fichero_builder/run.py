@@ -143,11 +143,13 @@ def _predict_red(root, worktree, head: str, pinned) -> str:
     contract-current, since-guards) and ruff on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
     the ladder still runs every rung. The precheck also runs `ready` and the since-guards (SwiftLint --since); with those green, the
     changed test files run as the unit rung runs them."""
-    from fichero_builder import check_tool, queue
+    from fichero_builder import autofix, check_tool, queue
     if merge := merge_refusal(worktree, pinned, head):
         return merge
     cfg = check_tool.load(pinned)
     want, base, names = queue.changed_files(worktree, head, cfg)
+    if want and base and head == "HEAD" and (fixed := autofix.fix_trailer_order(worktree, base)):  # #7313: trailer order is fixed, not refused
+        want = fixed
     if want and base:  # local.perf.cheap-rungs-at-done (#6874): pinned-checks and diff-bound, told in the worker's own turn
         if bad := check_tool.pinned_checks(worktree, base, want, cfg, pinned, rows=False)[0]:
             return ("pinned-checks:\n" + "\n".join(bad))[-3000:]

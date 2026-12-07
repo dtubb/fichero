@@ -82,6 +82,8 @@ check() {  # check <rev> -> prints FAIL lines, returns count
       model=$(printf '%s\n' "$msg" | sed -n 's/^Written-By: //p' | sed 's/ using .*//')
       ! printf '%s\n' "$aliases" | grep -qxF -- "$model" || { echo "FAIL: $sha Written-By names the alias '$model': use its [models.display] name: $subj"; fails=$((fails+1)); }
     fi
+    printf '%s\n' "$msg" | awk '{l[NR]=$0} NF{n=NR} END{ if (l[n] !~ /^Written-By: /) exit 1; for (i=1;i<n;i++) if (l[i] ~ /^Spec-change: / && i != n-1) exit 1 }' \
+      || { echo "FAIL: $sha trailers out of order: Written-By is the last line, Spec-change directly above it: $subj"; fails=$((fails+1)); }
     [ "$sc" -le 1 ] || { echo "FAIL: $sha has more than one Spec-change trailer: $subj"; fails=$((fails+1)); }
     [ -n "$(git diff-tree -m --no-commit-id --name-only -r "$sha")" ] || { echo "FAIL: $sha is an empty commit: $subj"; fails=$((fails+1)); }
   done < <(git log --format=$'%h\t%ae\t%s' "$base..$rev")
@@ -115,7 +117,7 @@ if [ "${1:-}" = "--self-test" ]; then
   tmp=$(echo "no issue here" | GIT_AUTHOR_EMAIL=someone@example.com GIT_COMMITTER_EMAIL=someone@example.com \
         git commit-tree "$(git rev-parse origin/integration^{tree})" -p origin/integration)
   out=$(check "$tmp")
-  for want in "not the agent" "cites no issue" "Written-By: <model>" "empty commit"; do
+  for want in "not the agent" "cites no issue" "Written-By: <model>" "trailers out of order" "empty commit"; do
     echo "$out" | grep -q "$want" || { echo "self-test FAIL: '$want' not caught"; exit 1; }; done
   # a scratch commit that breaks check_folder_organization (a new Swift dumping-ground folder) must be NOT READY
   wt=$(mktemp -d); git worktree add -q --detach "$wt" origin/integration || { echo "self-test FAIL: no scratch tree"; exit 1; }
