@@ -93,6 +93,9 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `SegmentChangeObserver` and `ReadingOrderStore` re-read on the post, while the stream carries the same change
   with its segment ids and `SegmentStore.apply` patches the named rows. Kept: the stream. Deleted: the two
   notification names, `SegmentChangeObserver`, and the forced reload; the surfaces that listened observe the store.
+  **Built 2026-12-06 (#7232), tag to change at landing:** the two names, `SegmentChangeObserver` and the forced
+  reload are deleted; the Reader and `ReadingOrderStore` follow `SegmentStore`'s revision for their page, and a
+  `source_setting` event for a folder now names every page below it (`test_source_setting_event_names_the_pages_below.py`).
 - `observable.inspector-kg-section-reads-claim-store` — **[BROKEN]** (#3186) the Inspector's knowledge-graph
   section reads and writes claims through `ClaimStore` alone. Today `KnowledgeGraphInspectorSection` observes
   `ClaimStore.changeToken` and also takes `entityService`, `artifactService` and `kgCurationService` and runs its
