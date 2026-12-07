@@ -20,7 +20,7 @@ start() {
   zsh "$LAUNCH"
   alive || { echo "dev-engine: no health on $SOCK; see ~/code/fichero-worktrees/.devlogs/dev_engine.log" >&2; return 1; }
 }
-stop() { local p; p=$(pid); [ -n "$p" ] && kill "$p"; rm -f "$PIDFILE"; echo "dev-engine: stopped"; }
+stop() { zsh "$LAUNCH" --stop; echo "dev-engine: stopped"; }   # the launcher signals only a `-m fichero_server` process
 
 case "${1:-status}" in
   start) start ;;
