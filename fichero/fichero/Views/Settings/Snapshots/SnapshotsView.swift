@@ -169,13 +169,13 @@ struct SnapshotsView: View {
         )
     }
 
-    private var nextDailyText: String {
+    private var nextDailyText: Text {
         guard let due = BackupStore.nextDailyDue(newestSnapshot: store.snapshots.first?.createdAt) else {
-            return "Next daily snapshot: when the project next changes"
+            return Text("Next daily snapshot: when the project next changes")
         }
         return due <= Date()
-            ? "Next daily snapshot: due now, if the project changed"
-            : "Next daily snapshot: \(due.formatted(date: .abbreviated, time: .shortened))"
+            ? Text("Next daily snapshot: due now, if the project changed")
+            : Text("Next daily snapshot: \(due.formatted(date: .abbreviated, time: .shortened))")
     }
 
     private func title(_ snapshot: Components.Schemas.LibrarySnapshot) -> String {

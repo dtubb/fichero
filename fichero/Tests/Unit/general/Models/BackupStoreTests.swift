@@ -21,7 +21,9 @@ struct BackupStoreTests {
     @Test("a snapshot's reason says why it was taken")
     func originNamesTheReason() {
         #expect(BackupStore.origin(ofReason: "scheduled periodic snapshot") == "Daily")
-        #expect(BackupStore.origin(ofReason: "Before emptying the Trash") == "Before Empty Trash")
+        #expect(BackupStore.origin(ofReason: "Before emptying the Trash") == "Before a destructive step")
+        #expect(BackupStore.origin(ofReason: "Before deleting document subtree x") == "Before a destructive step")
+        #expect(BackupStore.origin(ofReason: "Before cleanup of 3 orphan document(s)") == "Before a destructive step")
         #expect(BackupStore.origin(ofReason: "") == "By hand")
         #expect(BackupStore.origin(ofReason: "before migration") == "By hand")
     }

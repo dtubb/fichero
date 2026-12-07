@@ -47,12 +47,13 @@ final class BackupStore {
 
     // MARK: - Why and when
 
-    /// The engine's reason text for the daily task and for Empty Trash
-    /// (`run_due_scheduled_snapshots`, the Empty Trash route); anything else
-    /// was taken by hand.
-    static func origin(ofReason reason: String) -> String {
+    /// Why a snapshot was taken. The engine sends prose, not a kind: the daily task's
+    /// "scheduled periodic snapshot" is daily; any reason starting "Before " (Empty Trash,
+    /// a permanent delete, an orphan cleanup, a migration) is taken ahead of a destructive
+    /// step; anything else was taken by hand.
+    static func origin(ofReason reason: String) -> LocalizedStringResource {
         if reason == "scheduled periodic snapshot" { return "Daily" }
-        if reason == "Before emptying the Trash" { return "Before Empty Trash" }
+        if reason.hasPrefix("Before ") { return "Before a destructive step" }
         return "By hand"
     }
 
