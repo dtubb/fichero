@@ -5742,11 +5742,13 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   Tests: `fichero-builder/tests/test_worker_test_cap.py`, `fichero-builder/tests/test_load_profile.py`,
   `fichero-builder/tests/test_machines.py`.
   Serves: reliable.
-- `local.flow.idle-sessions-close` [GAP] (#6887; built behind `[loop].close_idle_sessions`, off) — a worker session with
-  no step being written (its step in a train, cleared and waiting to land, parked, or blocked 30 min or more) is closed
-  once the tree's HANDOFF.md is newer than the session's last write, and the step's next session starts with its brief
-  then that handoff; with no newer handoff it stays open with one `idle-kept` row. The tick row counts the live sessions
-  and the console shows them. Gap: off until the manager turns it on and reads the count. Tests:
+- `local.flow.idle-sessions-close` [GAP] (#6887, #7312; the train case is always on, the rest is behind
+  `[loop].close_idle_sessions`, off) — a step waiting in a train has no live session: it closes at once, with no flag and
+  no handoff needed, and a step sent back from the train starts a new session on its brief, the findings and the branch
+  head. A session whose step is cleared and waiting to land, parked, or blocked 30 min or more is closed once the tree's
+  HANDOFF.md is newer than the session's last write, and the step's next session starts with its brief then that
+  handoff; with no newer handoff it stays open with one `idle-kept` row. The tick row counts the live sessions and the
+  console shows them. Gap: the flag is off until the manager turns it on and reads the count. Tests:
   `fichero-builder/tests/test_idle_sessions.py`. Serves: fast.
 
 ## Builder self-tests (owner 2026-12-03)
