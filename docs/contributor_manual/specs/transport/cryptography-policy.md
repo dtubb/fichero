@@ -135,7 +135,7 @@ Every open line names its test, and none of the test files exists yet unless the
 
 ### The sharing certificate
 
-- `crypto.cert.new-hosts-p384` [OK] (#7214) — a sharing certificate made for a host that has none is P-384, signed
+- `crypto.cert.new-hosts-p384` [OK] (#7213) — a sharing certificate made for a host that has none is P-384, signed
   with SHA-384. A host that already has P-256 material keeps working unchanged until it is rotated
   (`crypto.cert.rotation-with-pin-rollover`); nothing is regenerated on upgrade, because that would break every
   recorded pin (`sharing.certificate-pinned`, `source/sharing-two-macs.md`). Tests:
@@ -345,7 +345,7 @@ lines name, in the spec given.
 
 #### Step 1.4 — the sharing report says which exchange each device used (#7214)
 - Behaviours: `crypto.tls.sharing-reports-key-exchange`
-- Tests: fichero-server/tests/unit/security/ test_sharing_report_key_exchange
+- Tests: fichero-server/tests/unit/security/ test_sharing_report_key_exchange (engine fields, built); the Settings › Sharing row (to write)
 - Depends on: 1.2
 - Size: M
 
