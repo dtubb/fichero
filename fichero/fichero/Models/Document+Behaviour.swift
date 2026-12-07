@@ -8,19 +8,14 @@ import Foundation
 // MARK: - Ingest Mode
 
 extension Document {
-    enum IngestMode: String {
-        case link
-        case copy
-        case move
-    }
-
     /// Resolved ingest mode for this document. Backend now writes the
     /// explicit `metadata.ingest_mode` ("link"/"copy"/"move") since #603
     /// Part 2; for older docs without that key we fall back to the legacy
     /// heuristic: bookmark presence → LINK, otherwise COPY.
     var ingestMode: IngestMode {
+        // The engine writes "link"/"copy"/"move"; the one `IngestMode` type is read by its upper-case raw value.
         if let raw = metadata["ingest_mode"]?.value as? String,
-           let mode = IngestMode(rawValue: raw) {
+           let mode = IngestMode(rawValue: raw.uppercased()), mode != .index {
             return mode
         }
         return metadata["bookmark"]?.value != nil ? .link : .copy

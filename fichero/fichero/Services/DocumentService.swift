@@ -477,45 +477,6 @@ extension DocumentService {
         }
     }
 
-    /// Recursively ingest a folder via the generated `ingest_folder` op (#3030).
-    /// Returns the async task descriptor; throws on non-`.ok`.
-    ///
-    /// `extractText`/`autoEmbed` are omitted when nil so the engine's
-    /// documented defaults decide (#3276). This path hard-coded them ON while
-    /// `ImportService` hard-coded them OFF, for the same two fields of the same
-    /// endpoint: two app-side copies of a decision that belongs to the engine,
-    /// disagreeing with each other.
-    func ingestFolder(
-        path: String,
-        parentId: String? = nil,
-        copyMode: Bool = true,
-        recursive: Bool = true,
-        extractText: Bool? = nil,
-        autoEmbed: Bool? = nil
-    ) async throws -> Components.Schemas.IngestTaskResponse {
-        logger.info("Ingesting folder: \(path)")
-
-        let request = Components.Schemas.IngestFolderRequest(
-            path: path,
-            parentId: parentId,
-            copyMode: copyMode,
-            recursive: recursive,
-            extractText: extractText,
-            autoEmbed: autoEmbed
-        )
-        let response = try await client.api.ingestFolderApiIngestFolderPost(.init(body: .json(request)))
-
-        switch response {
-        case .ok(let okResponse):
-            return try okResponse.body.json
-        case .unprocessableContent(let error):
-            let detail = try? error.body.json
-            throw DocumentServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        default:
-            throw DocumentServiceError.unexpectedResponse
-        }
-    }
-
     /// Get resolved curated items for a workspace folder in the active library.
     /// - Parameter folderId: Workspace folder document ID
     /// - Returns: Workspace items response

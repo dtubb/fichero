@@ -186,23 +186,6 @@ struct DocumentListMigrationTests {
         try await service.markAsWorkspace(folderId: "f1")
     }
 
-    @Test("ingestFolder POSTs to /api/ingest/folder and returns the task descriptor")
-    func ingestFolderContract() async throws {
-        defer { DocumentListMockURLProtocol.requestHandler = nil }
-        let service = makeService { request in
-            #expect(request.httpMethod == "POST")
-            #expect(request.url?.path == "/api/ingest/folder")
-            let response = HTTPURLResponse(
-                url: request.url!, statusCode: 200, httpVersion: nil,
-                headerFields: ["Content-Type": "application/json"]
-            )!
-            return (response, Data("{\"task_id\":\"t1\",\"status\":\"queued\",\"path\":\"/x\"}".utf8))
-        }
-
-        let task = try await service.ingestFolder(path: "/x")
-        #expect(task.taskId == "t1")
-    }
-
     @Test("deleteDocument DELETEs /api/documents/{id} (DocumentStore delete path)")
     func deleteDocumentContract() async throws {
         defer { DocumentListMockURLProtocol.requestHandler = nil }

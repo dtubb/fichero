@@ -19,6 +19,15 @@ struct AppleScriptBridgeTests {
         #expect(result == "hello")
     }
 
+    @Test("the AppleScript import command goes through ImportService, not the one-file route (#3288)")
+    func importCommandGoesThroughImportService() throws {
+        let source = try String(
+            contentsOf: AppSource.root().appendingPathComponent("Services/AppleScriptSupport.swift"), encoding: .utf8
+        )
+        #expect(!source.contains("ingestFileApiIngestFilePost"))
+        #expect(source.contains("importService.importFiles("))
+    }
+
     @Test("AppleScript inputs round-trip through OpenAPI object container")
     func inputsContainerRoundTrip() throws {
         let inputs: [String: any Sendable] = [
