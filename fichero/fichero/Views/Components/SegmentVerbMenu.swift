@@ -104,7 +104,7 @@ struct SegmentVerbMenu: View {
             do {
                 for (call, name) in calls {
                     let answer = try await SegmentEditRunner(actionsService: actionsService, store: store).runAnswering(
-                        call, documentId: documentId, actionName: name, steps: steps
+                        call, actionName: name, steps: steps
                     )
                     let region = SegmentEdit.selectionAfterGroup(regionId: answer.resultStrings["region_id"])
                     if verb == .makeRegion, !region.isEmpty, let windowState {
@@ -173,7 +173,7 @@ struct SegmentVerbMenu: View {
             case .success(let call):
                 do {
                     try await SegmentEditRunner(actionsService: actionsService, store: store).run(
-                        call, documentId: documentId, actionName: actionName, steps: steps, afterChange: reselect
+                        call, actionName: actionName, steps: steps, afterChange: reselect
                     )
                     note(nil)
                 } catch { note("That did not happen: \(error.localizedDescription)") }

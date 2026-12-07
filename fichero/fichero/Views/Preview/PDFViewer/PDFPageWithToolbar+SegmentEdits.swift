@@ -49,7 +49,7 @@ extension PDFPageWithToolbar {
         Task {
             do {
                 try await SegmentEditRunner(actionsService: actionsService, store: store).run(
-                    call, documentId: documentId, actionName: name, steps: windowSteps,
+                    call, actionName: name, steps: windowSteps,
                     afterChange: { await loadOCRGeometry() }
                 )
             } catch {

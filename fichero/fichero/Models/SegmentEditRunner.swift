@@ -10,16 +10,16 @@ struct SegmentEditRunner {
     /// Answers the audit id the edit wrote.
     @discardableResult
     func run(
-        _ call: SegmentEdit.Call, documentId: String, actionName: String, steps: WindowSteps?,
+        _ call: SegmentEdit.Call, actionName: String, steps: WindowSteps?,
         afterChange: @escaping @MainActor () async -> Void = {}
     ) async throws -> String {
-        try await runAnswering(call, documentId: documentId, actionName: actionName, steps: steps, afterChange: afterChange)
+        try await runAnswering(call, actionName: actionName, steps: steps, afterChange: afterChange)
             .auditId
     }
 
     /// `run`, answering the engine's whole result (the Knife says how many lines it cut and left alone).
     func runAnswering(
-        _ call: SegmentEdit.Call, documentId: String, actionName: String, steps: WindowSteps?,
+        _ call: SegmentEdit.Call, actionName: String, steps: WindowSteps?,
         afterChange: @escaping @MainActor () async -> Void = {}
     ) async throws -> ActionInvokeResult {
         let result = try await AuditedAction.run(

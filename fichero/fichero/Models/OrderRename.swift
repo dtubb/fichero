@@ -62,7 +62,7 @@ enum OrderRename {
             guard let call = try rename(typed, of: row) else { return nil }
             guard let actions else { return "This window cannot edit." }
             try await SegmentEditRunner(actionsService: actions, store: SegmentStore.shared(for: segmentService))
-                .run(call, documentId: row.documentId, actionName: "Rename", steps: steps)
+                .run(call, actionName: "Rename", steps: steps)
             return nil
         } catch let refusal as SegmentEdit.Refusal {
             return SegmentEdit.notSentWords("Rename", refusal)

@@ -361,7 +361,7 @@ extension ZoomableImagePreview {
         Task {
             do {
                 let result = try await runner.runAnswering(
-                    call, documentId: documentId, actionName: name, steps: windowSteps,
+                    call, actionName: name, steps: windowSteps,
                     afterChange: { await loadOCRGeometry(); afterReread() }
                 )
                 answered(result)
