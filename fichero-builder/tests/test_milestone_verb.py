@@ -160,10 +160,10 @@ def test_the_where_list_is_the_spec_the_designs_directory_and_the_files_found_by
     """Defect 3 made concrete: no index, so grep; the worker gets a map, each file with its outline, and reads less."""
     repo = _repo(tmp_path)
     where = milestone.where_map(repo / "docs" / "spec.md", "1.1", str(repo), "", [{"body": "Where: pkg/readers/runner.py"}])
-    assert where == ["docs/spec.md (the spec)", "pkg/readers/ (the directory the spec's design names)",
+    assert where == ["pkg/readers/ (the directory the spec's design names)",
                      "pkg/readers/runner.py: run_enhancement (1), Other (4)"]
     text = brief_tool.cluster([{"number": 7, "title": "t", "body": "b", "authorAssociation": "OWNER"}], repo=str(repo), branch="b", base="abc", where=where)
-    assert "## Where to start (found by the tool; your code tools find the rest)\n- docs/spec.md (the spec)\n" in text
+    assert "## Where to start (found by the tool; your code tools find the rest)\n- pkg/readers/ (the directory" in text
 
 
 def test_the_where_list_uses_the_code_map_when_the_repo_is_indexed_and_drops_what_the_tree_lacks(tmp_path):
@@ -249,8 +249,8 @@ def test_the_where_list_names_only_what_the_step_its_behaviours_and_its_issues_n
     subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
     issues = [{"number": 7, "body": "Where: pkg/named_by_issue.py and agent-work/draft.py\nOther prose naming pkg/other.py\nTest: t/test_new.py"}]
     where = milestone.where_map(spec, "1.1", str(repo), "", issues)
-    files = [w.split(":")[0] for w in where[1:] if " (the directory" not in w and " goes;" not in w]
-    assert where[0] == "docs/spec.md (the spec)"
+    files = [w.split(":")[0] for w in where if " (the directory" not in w and " goes;" not in w]
+    assert not any("(the spec)" in w for w in where), "the spec is named once, under Context"
     assert set(files) == {"t/test_one.py", "pkg/readers/runner.py", "pkg/named_by_issue.py", "pkg/uses.py"}, files
     assert "pkg/readers/runner.py: run_enhancement (1), Other (4)" in where, "each file with its outline"
     assert "t/ (where t/test_new.py goes; it does not exist yet)" in where, "a test the step writes: its directory"

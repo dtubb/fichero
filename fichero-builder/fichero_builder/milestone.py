@@ -173,17 +173,22 @@ def _step_text(text: str, step: str) -> str:
     return "\n".join([section, *bullets])
 
 
+def _spec_rel(spec_path, repo: str) -> str:
+    """The spec's path relative to the repo (its file name when it lies outside)."""
+    spec = Path(spec_path)
+    try:
+        return spec.resolve().relative_to(Path(repo).resolve()).as_posix()
+    except ValueError:
+        return spec.name
+
+
 def where_map(spec_path, step: str, repo: str, binary: str, issues=()) -> list[str]:
-    """A step's map, so its worker reads less: the spec, the directories its design section names, and only the files that
+    """A step's map, so its worker reads less (the spec is named under Context, not here): the directories its design section names, and only the files that
     the step's section, its behaviour lines and its issues' Where/Test lines name, plus the Python files importing them, each
     with its outline (the code map when the repo is indexed, else by regex). Never agent-work/ or LICENSE (real use 2026-11-02:
     a search by the step's words listed both)."""
-    spec = Path(spec_path)
-    text = spec.read_text()
-    try:
-        rel = spec.resolve().relative_to(Path(repo).resolve()).as_posix()
-    except ValueError:
-        rel = spec.name
+    text = Path(spec_path).read_text()
+    rel = _spec_rel(spec_path, repo)
     m = re.search(r"^## (?:The )?[Dd]esign\b.*?$(.*?)(?=^## |\Z)", text, re.M | re.S)
     dirs = []
     for p in _PATH.findall(m.group(1) if m else ""):
@@ -197,7 +202,7 @@ def where_map(spec_path, step: str, repo: str, binary: str, issues=()) -> list[s
                 and (Path(repo) / f).parent.is_dir()]  # a file the step writes: its directory exists already
     files = named + _importers(repo, named)
     found = (codemap.outlines(binary, repo, files) if files else None) or {f: _outline(repo, f) for f in files}
-    return [f"{rel} (the spec)", *(f"{d} (the directory the spec's design names)" for d in dirs),
+    return [*(f"{d} (the directory the spec's design names)" for d in dirs),
             *(f"{d} (where {f} goes; it does not exist yet)" for d, f in to_write),
             *(f"{f}: {', '.join(syms) or '(no symbols)'}" for f, syms in found.items())]
 
@@ -226,11 +231,7 @@ def context_lines(spec_path, step: str, repo: str, planned: dict, numbers: list[
     """What a worker reads itself, as paths with one line each, never pasted text (local.builder.milestone-brief-names-context-by-path):
     the milestone spec and the step's Build order entry, the master plan's section 7, the architecture rules, the commits already landed
     for the milestone's issues (at most LANDED_MAX) and the sibling steps queued, in a train or planned in this batch."""
-    spec = Path(spec_path)
-    try:
-        rel = spec.resolve().relative_to(Path(repo).resolve()).as_posix()
-    except ValueError:
-        rel = spec.name
+    rel = _spec_rel(spec_path, repo)
     out = [f"{rel}: the milestone spec; its Build order, Step {step}, is yours, read it whole"]
     if (Path(repo) / MASTER_PLAN).is_file():
         out.append(f"{MASTER_PLAN}: the master plan, read section 7")
