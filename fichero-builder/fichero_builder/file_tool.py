@@ -86,3 +86,54 @@ def file_simplify(text: str, *, milestone: str, step: str, sha: str, gh: str = "
     except (steps.Refused, ValueError) as e:
         alert(f"a Simplify note of {step} was not filed: {e}")
     return done
+
+
+BUGS_HEAD = re.compile(r"^##\s+(?:\d+[.)]?\s+)?bugs found\b", re.I)
+UPDATES_HEAD = re.compile(r"^##\s+(?:\d+[.)]?\s+)?milestone issues\b", re.I)
+UPDATE_LINE = re.compile(r"^\s*[-*]\s+#(\d+)\s*[:\-–—]?\s*(.*?)\s*$")
+
+
+def milestone_findings(text: str) -> tuple[list[dict], list[dict]]:
+    """A milestone review report's `## Bugs found` items (`title | file:line | evidence | behaviour id`) and `## Milestone issues` items
+    (`#N: what landed; left: what is left`, done when what is left is `nothing`). A bug with no location, evidence or behaviour id is
+    steps.Refused: an issue without them is not filed."""
+    bugs: list[dict] = []
+    updates: list[dict] = []
+    mode = ""
+    for ln in (text or "").splitlines():
+        if ln.startswith("## "):
+            mode = "bugs" if BUGS_HEAD.match(ln) else "updates" if UPDATES_HEAD.match(ln) else ""
+        elif mode == "bugs" and re.match(r"^\s*[-*]\s+\S", ln):
+            cells = [c.strip() for c in re.sub(r"^\s*[-*]\s+", "", ln).split("|")]
+            cells += [""] * (4 - len(cells))
+            title, where, evidence, behaviour = cells[:4]
+            for name, val in (("a file:line", where), ("evidence (a failing test name or a reproduction)", evidence), ("a spec behaviour id", behaviour)):
+                if not val:
+                    raise steps.Refused(f"the bug {title!r} names no {name}")
+            bugs.append({"title": title, "where": where, "evidence": evidence, "behaviour": behaviour})
+        elif mode == "updates" and (m := UPDATE_LINE.match(ln)):
+            left = re.search(r"\bleft:\s*(.*)$", m.group(2), re.I)
+            updates.append({"number": int(m.group(1)), "text": m.group(2), "done": bool(left and re.fullmatch(r"\W*nothing\W*", left.group(1), re.I))})
+    return bugs, updates
+
+
+def file_milestone_review(text: str, *, milestone: str, sha: str, gh: str = "gh") -> list[int]:
+    """The builder files what a milestone review found (the worker has no GitHub login): each bug one issue on `milestone` with the label
+    filed-by-claude, its evidence and its spec behaviour id; each open issue the report lists a comment of what landed and what is left,
+    closed only when `left: nothing`. Returns the filed numbers. Raises steps.Refused (a malformed bug, a gh failure)."""
+    bugs, updates = milestone_findings(text)
+    filed = []
+    if bugs:
+        steps.ensure_labels(gh, [SIMPLIFY_LABEL])
+    for b in bugs:
+        body = f"{b['title']}\n\nWhere: {b['where']}\nEvidence: {b['evidence']}\nSpec behaviour: `{b['behaviour']}`\n\nFound by the review of milestone {milestone} at {sha}.\n"
+        url = steps._gh(gh, "issue", "create", "--title", b["title"], "--body", body, "--label", SIMPLIFY_LABEL, "--milestone", milestone).strip()
+        n = int(url.rstrip("/").rsplit("/", 1)[-1])
+        journal.append("file", what="milestone-bug", milestone=milestone, title=b["title"], issue=n, behaviour=b["behaviour"])
+        filed.append(n)
+    for u in updates:
+        steps._gh(gh, "issue", "comment", str(u["number"]), "--body", f"Milestone review at {sha}: {u['text']}")
+        if u["done"]:
+            steps._gh(gh, "issue", "close", str(u["number"]))
+        journal.append("file", what="milestone-update", milestone=milestone, issue=u["number"], closed=u["done"])
+    return filed
