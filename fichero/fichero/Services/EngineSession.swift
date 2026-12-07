@@ -92,7 +92,7 @@ final class EngineSession {
         case .authRejected(let message), .unreachable(let message), .failed(let message):
             return message
         case .portConflict(let pid):
-            if case .socket = conflict { return conflict.sentence }
+            if conflict != .port8765 { return conflict.sentence }
             let who = pid.map(String.init) ?? "unknown"
             return "Port 8765 is held by another process (PID \(who))."
         case .setupNeeded, .starting, .ready:
@@ -113,6 +113,12 @@ final class EngineSession {
     /// in-window decision as a held port, worded for what it is.
     func markSocketConflict(pid: Int?, version: String?, owner: String? = nil, contractDiffers: Bool = false) {
         conflict = .socket(pid: pid, version: version, owner: owner, contractDiffers: contractDiffers)
+        phase = .portConflict(pid: pid)
+    }
+
+    /// An engine on another contract holds port 8765 (#6262): the window words it as `EngineConflict` does.
+    func markPortOtherContract(pid: Int?, version: String?, owner: String?) {
+        conflict = .port8765OtherContract(pid: pid, version: version, owner: owner)
         phase = .portConflict(pid: pid)
     }
 

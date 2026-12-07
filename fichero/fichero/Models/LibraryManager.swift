@@ -6,6 +6,16 @@ import SwiftUI
 
 let libraryManagerLogger = Logger(subsystem: "app.fichero.fichero", category: "LibraryManager")
 
+/// Where a project is between open and loaded (`engine.library-load-state-is-one-machine`).
+enum LibraryLoadState: Equatable {
+    case notLoaded
+    case awaitingGrant
+    case loading
+    case loaded
+    /// The last load did not succeed; it is tried again by the next trigger. The reason is the engine's own sentence.
+    case failed(String)
+}
+
 /// Manages multiple open .fichero libraries
 /// Allows multiple windows and tabs to reference the same library instance
 @MainActor
@@ -52,8 +62,9 @@ class LibraryManager {
     /// Saved library paths whose volume had not answered when restore went on without them (#7105). They stay in the
     /// saved list, and each opens (or is reported missing) when its answer arrives.
     var unansweredSavedLibraryPaths: [String] = []
-    var loadedLibraryIds: Set<UUID> = []
-    var loadingLibraryIds: Set<UUID> = []
+    /// Each project's load state: the one place it is held. Only open, load, grant and removal move it
+    /// (`engine.library-load-state-is-one-machine`). A project with no entry is `.notLoaded`.
+    var libraryLoadStates: [UUID: LibraryLoadState] = [:]
     /// The order the open libraries load at launch, the front one first (`LibraryOpeningProgress`, #6430).
     var launchOpenOrder: [UUID] = []
 
@@ -62,15 +73,27 @@ class LibraryManager {
     /// library only opened on the user's second attempt (2026-08-12).
     var libraryLoadRetryAttempts: [UUID: Int] = [:]
 
-    /// Security-scoped libraries whose sandbox grant is still in flight (#3986-A).
-    /// A user-picked package on the MAS/sandbox build must NOT be loaded until its
-    /// grant's network round-trip completes — otherwise the restore / backend-ready
-    /// path races the grant and the engine reads the package before it has access
-    /// (#3773). `loadAndRegister` adds the id when it issues the grant and the
-    /// grant's own engineWork removes it, so only that path fires the first load.
-    /// Non-sandbox builds and temporary/remote/global libraries never enter this
-    /// set (their grant is a no-op) and so are never deferred.
-    var libraryIdsAwaitingGrant: Set<UUID> = []
+    /// A security-scoped library is `.awaitingGrant` while its sandbox grant is in flight (#3986-A): it must NOT be
+    /// loaded until the grant's network round-trip completes, or the restore / backend-ready path races the grant and
+    /// the engine reads the package before it has access (#3773). `loadAndRegister` sets the state when it issues the
+    /// grant and the grant's own engineWork clears it, so only that path fires the first load. Non-sandbox builds and
+    /// temporary/remote/global libraries never enter it (their grant is a no-op).
+    func loadState(for id: UUID) -> LibraryLoadState { libraryLoadStates[id] ?? .notLoaded }
+
+    func setLoadState(_ state: LibraryLoadState, for id: UUID) {
+        if state == .notLoaded { libraryLoadStates.removeValue(forKey: id) } else { libraryLoadStates[id] = state }
+    }
+
+    func isLoaded(_ id: UUID) -> Bool { loadState(for: id) == .loaded }
+
+    /// The ids whose state is `.loaded`, for the callers that take a set of them.
+    var loadedIds: Set<UUID> { Set(libraryLoadStates.filter { $0.value == .loaded }.keys) }
+
+    /// A state back to `.notLoaded` only while it is still `expected`: a grant that lands (or fails) after the
+    /// library was loaded or closed must not undo that.
+    func clearLoadState(_ expected: LibraryLoadState, for id: UUID) {
+        if loadState(for: id) == expected { setLoadState(.notLoaded, for: id) }
+    }
 
     /// Bumped each time a library's data finishes loading. SidebarView observes
     /// this via @State to trigger rebuildCaches() — ensures the sidebar

@@ -38,6 +38,7 @@ struct ShareLibrarySheet: View {
     @Environment(EmbeddedBackendService.self) var backendService: EmbeddedBackendService?
     @Environment(AppState.self) var appState: AppState?
     @Environment(LibraryManager.self) var libraryManager: LibraryManager?
+    @Environment(\.engineRestart) var engineRestart
 
     // Share form
     @State var personChoice: String = ""

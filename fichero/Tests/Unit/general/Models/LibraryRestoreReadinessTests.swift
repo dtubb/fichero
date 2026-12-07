@@ -55,7 +55,7 @@ final class LibraryRestoreReadinessTests: XCTestCase {
         )
         let restoredId = try XCTUnwrap(libraryManager.openLibraries.first?.id)
         XCTAssertFalse(
-            libraryManager.loadedLibraryIds.contains(restoredId),
+            libraryManager.isLoaded(restoredId),
             "Per-library data must not load before the backend is ready"
         )
 

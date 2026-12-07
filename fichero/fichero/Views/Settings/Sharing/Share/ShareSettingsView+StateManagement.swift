@@ -96,14 +96,9 @@ extension ShareSettingsView {
             return
         }
 
-        backendService.stop()
         do {
-            try await backendService.start()
-            // A start that was already in flight is waited for, and a stop() of ours may have killed its engine: end with one (#5909).
-            if EmbeddedBackendService.needsAnotherStart(status: backendService.status) { try await backendService.start() }
-            await appState.checkBackendHealth()
-            appState.reconfigureGeneratedClientsForCurrentHost()
-            libraryManager.reconfigureGeneratedClientsForCurrentHost()
+            guard let engineRestart else { throw EngineHostSwitchError.restartUnavailable }
+            try await engineRestart("Sharing was turned \(hostingEnabled ? "on" : "off")") {}
             // Load the SPKI pin AFTER the health handshake. Turning sharing on mints
             // and persists the certificate as part of THIS action, so by the time the
             // pairing card evaluates its blocker the pin is ready and the QR appears —

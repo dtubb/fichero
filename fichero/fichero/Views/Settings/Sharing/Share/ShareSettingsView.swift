@@ -23,6 +23,7 @@ struct ShareSettingsView: View {
     @Environment(AppState.self) var appState
     @Environment(EmbeddedBackendService.self) var backendService
     @Environment(LibraryManager.self) var libraryManager
+    @Environment(\.engineRestart) var engineRestart
     @AppStorage(EngineConfig.userDefaultsKey) var engineHost = EngineConfig.defaultHostString
     // Multi-user status is read from the backend (IdentityStore) via
     // `backendMultiuser`, not a local flag, so this tab agrees with Users +

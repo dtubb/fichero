@@ -7,6 +7,7 @@ struct MacRemoteClientPairingSection: View {
     @Bindable private var backendService: EmbeddedBackendService
     @Bindable private var libraryManager: LibraryManager
     @AppStorage(EngineConfig.userDefaultsKey) private var engineHost = EngineConfig.defaultHostString
+    @Environment(\.engineRestart) private var engineRestart
 
     @State private var clientInvite = ""
     // The Macs nearby (#5892): Bonjour browsing, this Mac left out; picking one starts pairing with it.
@@ -280,7 +281,7 @@ struct MacRemoteClientPairingSection: View {
 
     private func engineHostSwitch() -> EngineHostSwitch {
         .standard(appState: appState, backendService: backendService, libraryManager: libraryManager,
-                  setHost: { engineHost = $0 })
+                  restart: engineRestart, setHost: { engineHost = $0 })
     }
 }
 

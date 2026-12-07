@@ -36,6 +36,9 @@ final class EngineLifecycleController {
     /// engine. One per app.
     let backendService = EmbeddedBackendService()
 
+    /// What `restart(reason:whileStopped:)` stops and starts. The app's engine process; a test swaps in a counting fake.
+    var restartProcess: any EngineProcessControl
+
     /// The connection half — readiness probe, auth, heartbeat, and the observable
     /// `EngineSession` phase the window gate renders.
     let appState = AppState()
@@ -51,6 +54,7 @@ final class EngineLifecycleController {
     private var isConnecting = false
 
     init() {
+        restartProcess = backendService
         // Fetch the readiness probe through the app-wide generated client so it
         // rides the same transport (UDS / in-memory / HTTPS) and auth middleware
         // the app uses — a UDS-only engine never answered the old raw-URLSession
@@ -81,6 +85,22 @@ final class EngineLifecycleController {
     /// `start()`.
     func retry() async {
         await connect(restart: true)
+    }
+
+    /// The one restart (`engine.one-restart-path`, #7244): stop the engine, run `whileStopped`, start it, end with one
+    /// running engine when a start already in flight was waited for and our stop killed it (#5909), read health and
+    /// point the generated clients at the host. Every screen that restarts the engine calls this and no other
+    /// `backendService.stop()` / `start()` exists outside this file and the service. `reason` is logged. Throws what
+    /// `start()` throws; the caller words the failure.
+    func restart(reason: String, whileStopped: () -> Void = {}) async throws {
+        logger.info("Engine restart asked: \(reason, privacy: .public)")
+        restartProcess.stopForRestart(askedBy: reason)
+        whileStopped()
+        try await restartProcess.start()
+        if EmbeddedBackendService.needsAnotherStart(status: restartProcess.status) { try await restartProcess.start() }
+        await appState.checkBackendHealth()
+        appState.reconfigureGeneratedClientsForCurrentHost()
+        libraryManager.reconfigureGeneratedClientsForCurrentHost()
     }
 
     /// Auto-restart the supervised embedded backend after a mid-session drop
@@ -252,6 +272,11 @@ final class EngineLifecycleController {
             await finishSuccessfulConnect(backendStart: backendStart)
         } catch BackendError.portConflict(let pid) {
             handlePortConflict(pid: pid)
+        } catch BackendError.portHeldByOtherContract(let pid, let version, let owner) {
+            logger.info("Port 8765 held by an engine on another contract — portConflict phase")
+            appState.engine.markPortOtherContract(pid: pid, version: version, owner: owner)
+            backendService.status = .failed
+            appState.startBackendHeartbeat()
         } catch BackendError.socketInUse(_, let pid, let version, let owner, let contractDiffers) {
             logger.info("Another engine answers on the container socket — portConflict phase (socket)")
             appState.engine.markSocketConflict(pid: pid, version: version, owner: owner, contractDiffers: contractDiffers)

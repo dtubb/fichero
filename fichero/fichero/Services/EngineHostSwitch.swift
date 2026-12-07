@@ -6,12 +6,12 @@ import Foundation
 /// cannot drift into two procedures for one setting.
 @MainActor
 struct EngineHostSwitch {
-    var stop: () -> Void
     /// The only place the stored host is written.
     var setHost: (String) -> Void
     /// Point the generated clients (and the library) at the host just written.
     var repoint: () -> Void
-    var start: () async throws -> Void
+    /// Stop the engine, run the closure it is given, start the engine (`EngineLifecycleController.restart`).
+    var restart: @MainActor (_ whileStopped: () -> Void) async throws -> Void
     /// Read the engine's health after a start; true when it answers.
     var reconnect: () async -> Bool
     /// Even the previous host would not start again.
@@ -27,19 +27,13 @@ struct EngineHostSwitch {
             guard await reconnect() else { throw EngineHostSwitchError.notResponding(notResponding) }
             return
         }
-        stop()
-        setHost(attempted)
-        repoint()
         do {
-            try await start()
+            try await restart { setHost(attempted); repoint() }
             guard await reconnect() else { throw EngineHostSwitchError.notResponding(notResponding) }
         } catch {
             onFailure(attempted)
-            stop()
-            setHost(previous)
-            repoint()
             do {
-                try await start()
+                try await restart { setHost(previous); repoint() }
                 _ = await reconnect()
             } catch {
                 onRestoreFailure(error)
@@ -55,17 +49,19 @@ extension EngineHostSwitch {
     /// storage for the host (the screens' @AppStorage), written only from here.
     static func standard(
         appState: AppState, backendService: EmbeddedBackendService, libraryManager: LibraryManager,
-        setHost: @escaping (String) -> Void
+        restart: EngineRestart?, setHost: @escaping (String) -> Void
     ) -> EngineHostSwitch {
         EngineHostSwitch(
-            stop: { backendService.stop() },
             setHost: setHost,
             repoint: {
                 libraryManager.adoptPairedRemoteLibrary()
                 appState.reconfigureGeneratedClientsForCurrentHost()
                 libraryManager.reconfigureGeneratedClientsForCurrentHost()
             },
-            start: { try await backendService.start() },
+            restart: { whileStopped in
+                guard let restart else { throw EngineHostSwitchError.restartUnavailable }
+                try await restart("the engine host changed", whileStopped)
+            },
             reconnect: {
                 await appState.checkBackendHealth()
                 guard appState.isBackendRunning else {
@@ -91,10 +87,13 @@ extension EngineHostSwitch {
 
 enum EngineHostSwitchError: LocalizedError {
     case notResponding(String)
+    /// A screen without the `engineRestart` environment value; it never stops and starts the engine itself.
+    case restartUnavailable
 
     var errorDescription: String? {
         switch self {
         case .notResponding(let message): message
+        case .restartUnavailable: "The engine can't be restarted from here."
         }
     }
 }

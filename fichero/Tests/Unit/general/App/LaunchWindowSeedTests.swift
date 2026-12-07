@@ -145,7 +145,7 @@ final class LaunchWindowSeedTests: XCTestCase {
 
         XCTAssertTrue(window.contains("libraryIsLoadedAndEmpty("))
         XCTAssertTrue(
-            window.contains("loadedLibraryIds.contains(windowState.libraryId)"),
+            window.contains("isLoaded(windowState.libraryId)"),
             "loaded-ness must come from the verified set, not be inferred"
         )
     }

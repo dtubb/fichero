@@ -14,8 +14,7 @@ final class LibraryWorkspaceRootTests: XCTestCase {
         libraryManager.currentLibraryId = nil
         libraryManager.untitledCounter = 1
         libraryManager.backendIsReady = false
-        libraryManager.loadedLibraryIds = []
-        libraryManager.loadingLibraryIds = []
+        libraryManager.libraryLoadStates = [:]
 
         tempDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("LibraryWorkspaceRootTests")
@@ -29,8 +28,7 @@ final class LibraryWorkspaceRootTests: XCTestCase {
         libraryManager.currentLibraryId = nil
         libraryManager.untitledCounter = 1
         libraryManager.backendIsReady = false
-        libraryManager.loadedLibraryIds = []
-        libraryManager.loadingLibraryIds = []
+        libraryManager.libraryLoadStates = [:]
 
         if FileManager.default.fileExists(atPath: tempDirectory.path) {
             try? FileManager.default.removeItem(at: tempDirectory)

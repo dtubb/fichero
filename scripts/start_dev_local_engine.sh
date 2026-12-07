@@ -6,6 +6,7 @@
 #
 #   scripts/start_dev_local_engine.sh                 # restart on the current checkout's code
 #   scripts/start_dev_local_engine.sh --print-python  # print the Python it would use, start nothing
+#   scripts/start_dev_local_engine.sh --stop          # stop the engine this script started, start nothing
 #   scripts/start_dev_local_engine.sh --print-roots   # print the library roots it would allow, start nothing
 #   curl -s --unix-socket "$SOCK" http://localhost/api/health
 #
@@ -14,6 +15,7 @@
 # the real libraries; plus any FICHERO_LIBRARY_ALLOWED_ROOTS the caller has (a scheme or xcconfig widens, never
 # narrows); plus each line of ROOTS_FILE, which the app's "Allow" on a refused library adds to. Every start (the app, dev_engine.sh, by hand) comes here,
 # so all get the same roots. Model store is the shared ~/Library/Application Support/Fichero.
+# The engine starts through `python -m fichero_server` (main()); its output is appended to the log, never truncated.
 # Log: ~/code/fichero-worktrees/.devlogs/dev_engine.log
 set -u
 ROOT=${0:A:h:h}
@@ -40,20 +42,24 @@ ROOTS="$ROOTS${FICHERO_LIBRARY_ALLOWED_ROOTS:+:$FICHERO_LIBRARY_ALLOWED_ROOTS}"
 ROOTS_FILE="$HOME/Fichero Dev Test/allowed_library_roots"
 [ -f "$ROOTS_FILE" ] && while IFS= read -r extra; do [ -n "$extra" ] && ROOTS="$ROOTS:$extra"; done < "$ROOTS_FILE"
 [ "${1:-}" = "--print-roots" ] && { print -r -- "$ROOTS"; exit 0; }
-old=$(pgrep -f "uvicorn fichero_server.api.uds_transport:app --uds $SOCK" | head -1)  # this socket only, not other lanes' engines
-if [ -n "$old" ]; then
+PIDFILE="$SOCK.pid"  # the engine this script started on this socket, not other lanes' engines
+old=$(cat "$PIDFILE" 2>/dev/null)
+# Only a process whose command line is a fichero_server engine is signalled: a stale pid file's number may belong to anything.
+if [ -n "$old" ] && kill -0 "$old" 2>/dev/null && ps -o command= -p "$old" | grep -qF -- "-m fichero_server"; then
   kill "$old"; for i in {1..15}; do kill -0 "$old" 2>/dev/null || break; sleep 1; done
   kill -0 "$old" 2>/dev/null && { kill -9 "$old"; sleep 2; }   # SIGTERM can be ignored while it drains
 fi
+rm -f "$PIDFILE"
+[ "${1:-}" = "--stop" ] && exit 0
 rm -f "$SOCK"; mkdir -p "${SOCK:h}"  # the container tmp exists only once a sandboxed build has run on this Mac
 PYTHONPATH="$ROOT/fichero-server/src" "$PY" -m fichero_server.security.real_data_guard "$BASE" || exit 1  # never real data
 cd "$ROOT" && env OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES FICHERO_APP_BUNDLE_ID=app.fichero.fichero FICHERO_DEBUG_APP_BUNDLE_ID=app.fichero.fichero \
   FICHERO_FEATURE_TIER=dev FICHERO_MULTIUSER=0 FICHERO_PYTHON_BIN="$PY" \
-  FICHERO_BASE_PATH="$BASE" FICHERO_UDS_PATH="$SOCK" \
+  FICHERO_BASE_PATH="$BASE" FICHERO_UDS_PATH="$SOCK" FICHERO_ENGINE_LOG_PATH="$LOG" \
   FICHERO_LIBRARY_ALLOWED_ROOTS="$ROOTS" \
   FICHERO_MODEL_STORE_ROOT="$HOME/Library/Application Support/Fichero" PYTHONPATH="$ROOT/fichero-server/src" \
-  "$PY" -c 'import subprocess,sys; subprocess.Popen(sys.argv[2:], stdout=open(sys.argv[1], "w"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)' \
-  "$LOG" "$PY" -m uvicorn fichero_server.api.uds_transport:app --uds "$SOCK" --ws websockets-sansio
+  "$PY" -c 'import subprocess,sys; open(sys.argv[2], "w").write(str(subprocess.Popen(sys.argv[3:], stdout=open(sys.argv[1], "a"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True).pid))' \
+  "$LOG" "$PIDFILE" "$PY" -m fichero_server
 # Its own session: it outlives whatever started it (a terminal, or Xcode's Run pre-action via dev_engine.sh).
 for i in {1..60}; do curl -s -o /dev/null --max-time 2 --unix-socket "$SOCK" http://localhost/api/health && break; sleep 1; done
 curl -s --max-time 5 --unix-socket "$SOCK" http://localhost/api/health | cut -c1-160; echo

@@ -8,9 +8,9 @@ PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"   # Xcode runs pre-a
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SOCK="${FICHERO_UDS_PATH:-$HOME/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock}"
 LAUNCH="${DEV_ENGINE_LAUNCH:-$ROOT/scripts/start_dev_local_engine.sh}"   # the test stubs it
-PATTERN="uvicorn fichero_server.api.uds_transport:app --uds $SOCK"
+PIDFILE="$SOCK.pid"   # written by start_dev_local_engine.sh
 
-pid()   { pgrep -f "$PATTERN" | head -1; }
+pid()   { local p; p=$(cat "$PIDFILE" 2>/dev/null); [ -n "$p" ] && kill -0 "$p" 2>/dev/null && echo "$p"; }
 alive() { [ -S "$SOCK" ] && curl -s -o /dev/null --max-time 2 --unix-socket "$SOCK" http://localhost/api/health; }
 ours()  { local p; p=$(pid); [ -n "$p" ] && ps -o command= -p "$p" | grep -qF "$ROOT/"; }
 
@@ -20,7 +20,7 @@ start() {
   zsh "$LAUNCH"
   alive || { echo "dev-engine: no health on $SOCK; see ~/code/fichero-worktrees/.devlogs/dev_engine.log" >&2; return 1; }
 }
-stop() { local p; p=$(pid); [ -n "$p" ] && kill "$p"; echo "dev-engine: stopped"; }
+stop() { zsh "$LAUNCH" --stop; echo "dev-engine: stopped"; }   # the launcher signals only a `-m fichero_server` process
 
 case "${1:-status}" in
   start) start ;;

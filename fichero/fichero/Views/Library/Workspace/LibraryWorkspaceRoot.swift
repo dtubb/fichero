@@ -59,7 +59,7 @@ struct LibraryWorkspaceRoot: View {
 
     /// Restarts the open task when the library, its folder, the engine, or its pending folder grant changes.
     private var workspaceTaskId: String {
-        let awaitingGrant = libraryManager.libraryIdsAwaitingGrant.contains(library.id)
+        let awaitingGrant = libraryManager.loadState(for: library.id) == .awaitingGrant
         return "\(library.id.uuidString)-\(library.url.path)-\(appState.isBackendRunning)-\(awaitingGrant)"
     }
 
@@ -98,7 +98,7 @@ struct LibraryWorkspaceRoot: View {
                 libraryManager.askForLoadOnEngineReadyInBackground(library, engineReady: appState.isBackendRunning)
                 // Grant, then open, then subscribe (#7092): while the folder's security-scoped grant is in flight the
                 // engine refuses the streams as outside every allowed root. This task runs again when the grant lands.
-                guard !libraryManager.libraryIdsAwaitingGrant.contains(library.id) else { return }
+                guard libraryManager.loadState(for: library.id) != .awaitingGrant else { return }
                 library.changeStream.start()
                 if featureManager.isVisible(.activity) {
                     library.activityStore.start()

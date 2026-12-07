@@ -56,9 +56,7 @@ final class LibraryManagerCreateProjectTests: XCTestCase {
         libraryManager.currentLibraryId = nil
         libraryManager.untitledCounter = 1
         libraryManager.backendIsReady = false
-        libraryManager.loadedLibraryIds = []
-        libraryManager.loadingLibraryIds = []
-        libraryManager.libraryIdsAwaitingGrant = []
+        libraryManager.libraryLoadStates = [:]
         libraryManager.librariesLoadVersion = 0
         libraryManager.createdProjectId = nil
         libraryManager.setUpRequestedLibraryId = nil

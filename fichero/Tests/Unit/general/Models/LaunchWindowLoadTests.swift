@@ -23,24 +23,24 @@ final class LaunchWindowLoadTests: XCTestCase {
         let manager = LibraryManager.shared
         let library = manager.createNewLibrary()
         manager.backendIsReady = true
-        manager.libraryIdsAwaitingGrant.insert(library.id)
-        defer { manager.libraryIdsAwaitingGrant.remove(library.id) }
+        manager.setLoadState(.awaitingGrant, for: library.id)
+        defer { manager.clearLoadState(.awaitingGrant, for: library.id) }
 
         await manager.askForLoadOnEngineReady(library, engineReady: true)
 
-        XCTAssertTrue(manager.libraryIdsAwaitingGrant.contains(library.id), "the re-ask released a gate in flight")
-        XCTAssertFalse(manager.loadingLibraryIds.contains(library.id))
-        XCTAssertFalse(manager.loadedLibraryIds.contains(library.id))
+        XCTAssertTrue(manager.loadState(for: library.id) == .awaitingGrant, "the re-ask released a gate in flight")
+        XCTAssertFalse(manager.loadState(for: library.id) == .loading)
+        XCTAssertFalse(manager.isLoaded(library.id))
     }
 
     func testAFailedGrantClearsItsOwnGate() {
         let manager = LibraryManager.shared
         let library = manager.createNewLibrary()
-        manager.libraryIdsAwaitingGrant.insert(library.id)
+        manager.setLoadState(.awaitingGrant, for: library.id)
 
         manager.grantDidFail(for: library)
 
-        XCTAssertFalse(manager.libraryIdsAwaitingGrant.contains(library.id))
+        XCTAssertFalse(manager.loadState(for: library.id) == .awaitingGrant)
     }
 
     func testTheBackgroundReaskReturnsAtOnceAndKeepsAGateThatIsSet() async {
@@ -48,13 +48,51 @@ final class LaunchWindowLoadTests: XCTestCase {
         let manager = LibraryManager.shared
         let library = manager.createNewLibrary()
         manager.backendIsReady = true
-        manager.libraryIdsAwaitingGrant.insert(library.id)
-        defer { manager.libraryIdsAwaitingGrant.remove(library.id) }
+        manager.setLoadState(.awaitingGrant, for: library.id)
+        defer { manager.clearLoadState(.awaitingGrant, for: library.id) }
 
         let task = manager.askForLoadOnEngineReadyInBackground(library, engineReady: true)
         await task.value
 
-        XCTAssertTrue(manager.libraryIdsAwaitingGrant.contains(library.id))
-        XCTAssertFalse(manager.loadingLibraryIds.contains(library.id))
+        XCTAssertTrue(manager.loadState(for: library.id) == .awaitingGrant)
+        XCTAssertFalse(manager.loadState(for: library.id) == .loading)
+    }
+
+    func testAProjectHasOneLoadStateAndAGrantEndsItInPlace() {
+        let manager = LibraryManager.shared
+        let library = manager.createNewLibrary()
+        XCTAssertEqual(manager.loadState(for: library.id), .notLoaded)
+
+        manager.setLoadState(.awaitingGrant, for: library.id)
+        XCTAssertEqual(manager.loadState(for: library.id), .awaitingGrant)
+        XCTAssertFalse(manager.isLoaded(library.id))
+
+        manager.setLoadState(.loaded, for: library.id)
+        manager.grantDidFail(for: library)  // a late grant failure does not undo a load
+        XCTAssertEqual(manager.loadState(for: library.id), .loaded)
+        XCTAssertEqual(manager.loadedIds, [library.id])
+    }
+
+    func testAFailedStateIsAskedAgain() {
+        let manager = LibraryManager.shared
+        let library = manager.createNewLibrary()
+        manager.setLoadState(.failed("refused"), for: library.id)
+        XCTAssertFalse(manager.isLoaded(library.id))
+        XCTAssertTrue(LibraryManager.windowShouldAskForLoad(
+            engineReady: true, loaded: manager.isLoaded(library.id), loading: manager.loadState(for: library.id) == .loading
+        ))
+    }
+
+    func testRemovingAProjectClearsItsLoadStateAndRetryCount() {
+        let manager = LibraryManager.shared
+        let library = manager.createNewLibrary()
+        manager.setLoadState(.loaded, for: library.id)
+        manager.libraryLoadRetryAttempts[library.id] = 2
+
+        manager.removeOpenLibraries([library.id])
+
+        XCTAssertEqual(manager.loadState(for: library.id), .notLoaded)
+        XCTAssertNil(manager.libraryLoadRetryAttempts[library.id])
+        XCTAssertFalse(manager.openLibraries.contains { $0.id == library.id })
     }
 }

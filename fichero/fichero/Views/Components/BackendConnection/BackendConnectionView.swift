@@ -29,6 +29,7 @@ struct BackendConnectionView: View {
     var onRetry: (@MainActor () async -> Void)?
     @Environment(EmbeddedBackendService.self) var backendService
     @Environment(LibraryManager.self) private var libraryManager
+    @Environment(\.engineRestart) var engineRestart
 
     var body: some View {
         content(connectionStatus)
