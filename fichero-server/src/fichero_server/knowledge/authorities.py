@@ -153,20 +153,21 @@ def link_entity(db, entity_id: str, authority: str, identifier: str, *, provenan
 
 def migrate_authority_links(db, entity) -> list[dict[str, str]]:
     """Turn one entity's earlier `metadata["authority_links"]` into `same_as` links. Idempotent.
-    Each entry's maker is who confirmed it (its `EntityMergeAudit` row) when recorded, else the
+    Each entry's maker is who confirmed it (its authority-link action row) when recorded, else the
     library's earlier state (`external_import`, note "earlier authority link"). An entry that fits
     no pattern is REFUSED and kept, named with why, under `REFUSED_KEY` -- never dropped, never
     guessed. Returns the refused entries."""
-    from fichero_server.models.knowledge import EntityMergeAudit, ProvenanceKind
+    from fichero_server.knowledge.merge_history import merge_records
+    from fichero_server.models.knowledge import ProvenanceKind
 
     entries = list((entity.metadata or {}).get("authority_links") or [])
     if not entries:
         return []
     confirmed = {}
-    for audit in db.query(EntityMergeAudit, target_entity_id=entity.id):
-        link = (audit.alias_changes or {}).get("authority_link") if isinstance(audit.alias_changes, dict) else None
+    for record in merge_records(db, entity.id):
+        link = (record["alias_changes"] or {}).get("authority_link") if isinstance(record["alias_changes"], dict) else None
         if isinstance(link, dict):
-            confirmed.setdefault((link.get("authority"), link.get("authority_id")), audit.created_by)
+            confirmed.setdefault((link.get("authority"), link.get("authority_id")), record["created_by"])
     refused = []
     for entry in entries:
         authority, identifier = entry.get("authority"), str(entry.get("authority_id") or "")

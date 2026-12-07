@@ -7,7 +7,7 @@ Snapshot approach (design choice **(a)**): the action's ``execute`` returns
 ``(result, ChangeSpec)`` and the ChangeSpec carries ``before``/``after`` itself.
 ``invoke`` does NOT call a separate ``snapshot(db, params)`` callable. This is
 the cleaner of the two options offered by the plan because ``execute`` can embed
-ids it *produced* (e.g. the ``EntityMergeAudit`` id that the merge undo needs)
+ids it *produced* (e.g. the merge's own audit id, which its undo needs)
 into ``after`` — a blind before/after snapshot taken by ``invoke`` could not.
 
 ``invoke`` contract:
