@@ -88,9 +88,9 @@ extension CanvasItemStore: CanvasItemMutating {}
 /// persist a SINGLE row (not the pin-all-visible batch), optimistic-with-rollback.
 @MainActor
 final class CanvasInteractionController {
-    private let layoutStore: any CanvasLayoutPersisting
+    let layoutStore: any CanvasLayoutPersisting
     private let itemStore: any CanvasItemMutating
-    private let scopeId: String
+    let scopeId: String
     private let selection: Binding<Set<String>>
 
     /// `.moveInto` drops route here — #3086 wires this to the audited
@@ -377,47 +377,6 @@ final class CanvasInteractionController {
     /// `size` is nil for a move, which must NOT clear a `w`/`h` the user set —
     /// a move that silently reset a card's size would be the same class of
     /// silent-loss as the z-clobber `draggedWorldPosition` guards against.
-    /// Internal, not private: `CanvasInteractionController+Undo.swift` persists
-    /// moves and resizes through this same one-row path, and Swift's `private`
-    /// is FILE-scoped. Nothing outside this type may call it.
-    @discardableResult
-    func persistSingleRow(
-        id: String,
-        to position: SIMD3<Double>,
-        size: CGSize? = nil,
-        rollbackTo origin: SIMD3<Double>?,
-        stepName: String? = nil
-    ) async -> Bool {
-        var rows = layoutStore.layout(for: scopeId)
-        if let index = rows.firstIndex(where: { $0.itemId == id }) {
-            rows[index].x = position.x
-            rows[index].y = position.y
-            rows[index].z = position.z
-            if let size {
-                rows[index].w = Double(size.width)
-                rows[index].h = Double(size.height)
-            }
-        } else {
-            rows.append(CanvasItemLayout(
-                itemId: id,
-                x: position.x, y: position.y, z: position.z,
-                w: size.map { Double($0.width) }, h: size.map { Double($0.height) }
-            ))
-        }
-        let succeeded: Bool
-        if let stepName {
-            succeeded = await layoutStore.saveLayout(
-                folderId: scopeId, items: rows, step: CanvasLayoutStep(name: stepName, steps: windowSteps)
-            )
-        } else {
-            succeeded = await layoutStore.saveLayout(folderId: scopeId, items: rows)
-        }
-        if !succeeded, let origin {
-            onRollback?(id, origin)
-        }
-        return succeeded
-    }
-
     func snap(_ point: SIMD3<Double>) -> SIMD3<Double> {
         SIMD3<Double>(SpatialNode.snap(point.x), SpatialNode.snap(point.y), SpatialNode.snap(point.z))
     }

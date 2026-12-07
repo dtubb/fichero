@@ -155,7 +155,7 @@ struct CanvasSelectionVisualGuardTests {
         // slot has NO row yet: writing a size-only row would default x/y/z to
         // the origin and teleport the card there.
         #expect(controller.contains("case resize(id: String, size: CGSize, position: SIMD3<Double>)"))
-        #expect(controller.contains("await persistSingleRow(id: id, to: worldPosition, size: size, rollbackTo: nil)"))
+        #expect(controller.contains("await persistSingleRow(id: id, to: worldPosition, size: size, rollbackTo: nil, stepName: \"Resize\")"))
         // And a plain MOVE must not clear a size the user set.
         #expect(controller.contains("size: CGSize? = nil"))
     }

@@ -312,7 +312,7 @@ final class CanvasLayoutStore {
             if let skipped = result.resultListCounts["skipped"], skipped > 0 {
                 loadError = skipped == 1 ? "A card could not be placed." : "\(skipped) cards could not be placed."
                 log.error("Canvas layout skipped \(skipped, privacy: .public) card(s)")
-                await loadLayout(folderId: folderId)
+                rollBack(folderId: folderId, to: previous, sequence: sequence)
                 return false
             }
             return true
