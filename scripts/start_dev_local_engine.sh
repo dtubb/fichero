@@ -14,6 +14,7 @@
 # the real libraries; plus any FICHERO_LIBRARY_ALLOWED_ROOTS the caller has (a scheme or xcconfig widens, never
 # narrows); plus each line of ROOTS_FILE, which the app's "Allow" on a refused library adds to. Every start (the app, dev_engine.sh, by hand) comes here,
 # so all get the same roots. Model store is the shared ~/Library/Application Support/Fichero.
+# The engine starts through `python -m fichero_server` (main()); its output is appended to the log, never truncated.
 # Log: ~/code/fichero-worktrees/.devlogs/dev_engine.log
 set -u
 ROOT=${0:A:h:h}
@@ -40,8 +41,9 @@ ROOTS="$ROOTS${FICHERO_LIBRARY_ALLOWED_ROOTS:+:$FICHERO_LIBRARY_ALLOWED_ROOTS}"
 ROOTS_FILE="$HOME/Fichero Dev Test/allowed_library_roots"
 [ -f "$ROOTS_FILE" ] && while IFS= read -r extra; do [ -n "$extra" ] && ROOTS="$ROOTS:$extra"; done < "$ROOTS_FILE"
 [ "${1:-}" = "--print-roots" ] && { print -r -- "$ROOTS"; exit 0; }
-old=$(pgrep -f "uvicorn fichero_server.api.uds_transport:app --uds $SOCK" | head -1)  # this socket only, not other lanes' engines
-if [ -n "$old" ]; then
+PIDFILE="$SOCK.pid"  # the engine this script started on this socket, not other lanes' engines
+old=$(cat "$PIDFILE" 2>/dev/null)
+if [ -n "$old" ] && kill -0 "$old" 2>/dev/null; then
   kill "$old"; for i in {1..15}; do kill -0 "$old" 2>/dev/null || break; sleep 1; done
   kill -0 "$old" 2>/dev/null && { kill -9 "$old"; sleep 2; }   # SIGTERM can be ignored while it drains
 fi
@@ -52,8 +54,8 @@ cd "$ROOT" && env OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES FICHERO_APP_BUNDLE_ID=
   FICHERO_BASE_PATH="$BASE" FICHERO_UDS_PATH="$SOCK" \
   FICHERO_LIBRARY_ALLOWED_ROOTS="$ROOTS" \
   FICHERO_MODEL_STORE_ROOT="$HOME/Library/Application Support/Fichero" PYTHONPATH="$ROOT/fichero-server/src" \
-  "$PY" -c 'import subprocess,sys; subprocess.Popen(sys.argv[2:], stdout=open(sys.argv[1], "w"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)' \
-  "$LOG" "$PY" -m uvicorn fichero_server.api.uds_transport:app --uds "$SOCK" --ws websockets-sansio
+  "$PY" -c 'import subprocess,sys; open(sys.argv[2], "w").write(str(subprocess.Popen(sys.argv[3:], stdout=open(sys.argv[1], "a"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True).pid))' \
+  "$LOG" "$PIDFILE" "$PY" -m fichero_server
 # Its own session: it outlives whatever started it (a terminal, or Xcode's Run pre-action via dev_engine.sh).
 for i in {1..60}; do curl -s -o /dev/null --max-time 2 --unix-socket "$SOCK" http://localhost/api/health && break; sleep 1; done
 curl -s --max-time 5 --unix-socket "$SOCK" http://localhost/api/health | cut -c1-160; echo

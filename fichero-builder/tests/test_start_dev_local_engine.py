@@ -44,3 +44,21 @@ def test_the_gate_venv_is_the_last_resort(tmp_path):
 def test_no_python_fails_loudly(tmp_path):
     run, _ = _python(tmp_path)
     assert run.returncode == 1 and "no working python" in run.stderr.lower()
+
+
+def test_no_script_starts_the_engine_through_uvicorn():
+    """engine.one-start-route: a script under scripts/ starts the engine with `python -m fichero_server` (so main() runs)."""
+    offenders = []
+    for path in sorted(SCRIPT.parent.rglob("*")):
+        if path.suffix not in {".sh", ".py"} or path == Path(__file__):
+            continue
+        for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+            if "uvicorn fichero_server" in line or "-m uvicorn fichero_server" in line:
+                offenders.append(f"{path.name}:{number}")
+    assert not offenders, offenders
+
+
+def test_the_launcher_starts_main_and_appends_to_its_log():
+    text = SCRIPT.read_text()
+    assert '"$PY" -m fichero_server' in text
+    assert 'open(sys.argv[1], "a")' in text
