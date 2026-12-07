@@ -343,10 +343,18 @@ lines name, in the spec given.
 - Tests: fichero-server/tests/unit/security/ test_remote_access_tls_p384
 - Size: S
 
-#### Step 1.4 — the sharing report says which exchange each device used (#7214)
-- Behaviours: `crypto.tls.sharing-reports-key-exchange`
-- Tests: fichero-server/tests/unit/security/ test_sharing_report_key_exchange (engine fields, built); the Settings › Sharing row (to write)
+#### Step 1.4 — the sharing report says what the engine can negotiate (#7213)
+- Behaviours: the engine half of `crypto.tls.sharing-reports-key-exchange` (the report fields `engine_openssl` and
+  `engine_hybrid_key_exchange_available`)
+- Tests: fichero-server/tests/unit/security/ test_sharing_report_key_exchange
 - Depends on: 1.2
+- Size: S
+
+#### Step 1.5 — Settings › Sharing shows the exchange per device (#7214)
+- Behaviours: the app half of `crypto.tls.sharing-reports-key-exchange` (the Settings › Sharing row, with its empty and
+  error states, and the per-device sentence)
+- Tests: to write with the Settings › Sharing row (Swift)
+- Depends on: 1.4
 - Size: M
 
 ### Stage 2 — the update path's checks, the policy check, hygiene
@@ -461,7 +469,7 @@ lines name, in the spec given.
 | Leg | This surface? | Pins | File |
 |-----|---------------|------|------|
 | Pure rule (Swift) | y | pin rollover; the key algorithm the app makes | Swift cases beside the pin tests; `SignInKeyAlgorithmTests` (to write) |
-| Availability (Swift) | y | Settings › Sharing shows the exchange per device | to write with Step 1.4 |
+| Availability (Swift) | y | Settings › Sharing shows the exchange per device | to write with Step 1.5 |
 | Backend (pytest) | y | the handshake, the certificate, sign-in algorithms, the cluster key | the files each behaviour names |
 | MCP | n | no new tool | — |
 | CLI | y | the CLI follows an announced pin | `test_pin_rollover` (to write) |
