@@ -160,10 +160,10 @@ def test_the_where_list_is_the_spec_the_designs_directory_and_the_files_found_by
     """Defect 3 made concrete: no index, so grep; the worker gets a map, each file with its outline, and reads less."""
     repo = _repo(tmp_path)
     where = milestone.where_map(repo / "docs" / "spec.md", "1.1", str(repo), "", [{"body": "Where: pkg/readers/runner.py"}])
-    assert where == ["docs/spec.md (the spec)", "pkg/readers/ (the directory the spec's design names)",
+    assert where == ["pkg/readers/ (the directory the spec's design names)",
                      "pkg/readers/runner.py: run_enhancement (1), Other (4)"]
     text = brief_tool.cluster([{"number": 7, "title": "t", "body": "b", "authorAssociation": "OWNER"}], repo=str(repo), branch="b", base="abc", where=where)
-    assert "## Where to start (found by the tool; your code tools find the rest)\n- docs/spec.md (the spec)\n" in text
+    assert "## Where to start (found by the tool; your code tools find the rest)\n- pkg/readers/ (the directory" in text
 
 
 def test_the_where_list_uses_the_code_map_when_the_repo_is_indexed_and_drops_what_the_tree_lacks(tmp_path):
@@ -194,7 +194,7 @@ for line in sys.stdin:
     server.chmod(0o755)
     issues = [{"body": "Where: pkg/other.py, gone/stale.py\nTests: tests_here/test_x.py, pkg/readers/runner.py"}]
     where = milestone.where_map(repo / "docs" / "spec.md", "1.1", str(repo), str(server), issues)
-    assert where[2:] == ["pkg/other.py: helper (3)", "tests_here/test_x.py: test_x (1)", "pkg/readers/runner.py: run_enhancement (1)"], \
+    assert where[1:] == ["pkg/other.py: helper (3)", "tests_here/test_x.py: test_x (1)", "pkg/readers/runner.py: run_enhancement (1)"], \
         "the outlines come from the code map, in the order named; a named file the tree lacks is dropped"
 
 
@@ -249,8 +249,8 @@ def test_the_where_list_names_only_what_the_step_its_behaviours_and_its_issues_n
     subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
     issues = [{"number": 7, "body": "Where: pkg/named_by_issue.py and agent-work/draft.py\nOther prose naming pkg/other.py\nTest: t/test_new.py"}]
     where = milestone.where_map(spec, "1.1", str(repo), "", issues)
-    files = [w.split(":")[0] for w in where[1:] if " (the directory" not in w and " goes;" not in w]
-    assert where[0] == "docs/spec.md (the spec)"
+    files = [w.split(":")[0] for w in where if " (the directory" not in w and " goes;" not in w]
+    assert not any("(the spec)" in w for w in where), "the spec is named once, under Context"
     assert set(files) == {"t/test_one.py", "pkg/readers/runner.py", "pkg/named_by_issue.py", "pkg/uses.py"}, files
     assert "pkg/readers/runner.py: run_enhancement (1), Other (4)" in where, "each file with its outline"
     assert "t/ (where t/test_new.py goes; it does not exist yet)" in where, "a test the step writes: its directory"
@@ -404,3 +404,51 @@ def test_a_missing_spec_is_refused_in_a_line(tmp_path, capsys):
     (tmp_path / "harness.toml").write_text("")
     rc = cli.main(["milestone", "m1", "--spec", "nope.md", "--repo-dir", str(tmp_path), "--out", str(tmp_path / "out")])
     assert rc == 1 and "REFUSED:" in capsys.readouterr().out
+
+
+def test_a_milestone_brief_names_its_context_as_paths_and_stays_under_the_cap_with_a_long_spec(tmp_path, capsys):
+    """local.builder.milestone-brief-names-context-by-path: a long spec is read by the worker, never pasted; the brief lists the spec,
+    the master plan, the architecture rules, the landed commits and the sibling steps."""
+    gh = _thirty(tmp_path, 3)
+    (tmp_path / "spec.md").write_text(SPEC + "\n## Design\n" + "\n".join(f"design line {i}" for i in range(400)) + "\n")
+    for d in ("docs/contributor_manual/roadmap", "docs/contributor_manual/architecture"):
+        (tmp_path / d).mkdir(parents=True)
+    (tmp_path / "docs/contributor_manual/roadmap/master-plan-2026-11-28.md").write_text("# plan\n")
+    import subprocess
+    for c in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "feat: earlier piece (#4)"]):
+        subprocess.run(["git", "-C", str(tmp_path), *c], check=True, capture_output=True)
+    issues = [{"number": 1, "title": "a", "body": "Step: 1.1\n"}, {"number": 2, "title": "b", "body": "Step: 1.2\n"}]
+    (tmp_path / "issues.json").write_text(json.dumps(issues))
+    rc = cli.main(["milestone", "m1", "--spec", "spec.md", "--repo-dir", str(tmp_path), "--out", str(tmp_path / "out"), "--base", "abc1234", "--gh", gh])
+    assert rc == 2 and "REFUSED" not in capsys.readouterr().out
+    text = (tmp_path / "out" / "brief-step-1.1.txt").read_text()
+    assert len(text.splitlines()) <= 120 and "design line 399" not in text
+    for want in ("spec.md: the milestone spec", "docs/contributor_manual/roadmap/master-plan-2026-11-28.md", "docs/contributor_manual/architecture/",
+                 "sibling step 1.2 ", "Context to read yourself"):
+        assert want in text, want
+
+
+def test_the_context_lists_at_most_ten_landed_commits_and_the_queued_siblings(tmp_path):
+    import subprocess
+    subprocess.run(["git", "-C", str(tmp_path), "init", "-q"], check=True, capture_output=True)
+    for n in range(14):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", f"fix: piece {n} (#5)"],
+                       check=True, capture_output=True)
+    (tmp_path / "s.md").write_text("x")
+    out = milestone.context_lines(tmp_path / "s.md", "2.1", str(tmp_path), {"clusters": []}, [5], queued=[("2.2", "train"), ("2.1", "queued")])
+    assert len([x for x in out if x.startswith("landed already")]) == 10
+    assert any(x.startswith("sibling step 2.2 (train in the queue)") for x in out) and not any("sibling step 2.1" in x for x in out)
+
+
+def test_enqueue_with_state_reads_the_queued_siblings_from_that_states_queue(tmp_path, monkeypatch):
+    """The siblings in a brief come from the queue.json of --state, not of the default state."""
+    from fichero_builder import journal, queue
+
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    queue.add("m1", "/wr/wt-m1", "9.9", str(tmp_path / "b.txt"), [99])
+    monkeypatch.setattr(journal, "STATE", tmp_path / "default")
+    (tmp_path / "spec.md").write_text(SPEC)
+    (tmp_path / "harness.toml").write_text('[brief]\nrules = "Rule one."\n[jail]\nworkroot = "/wr"\n')
+    cli.main(["milestone", "m1", "--spec", str(tmp_path / "spec.md"), "--repo-dir", str(tmp_path), "--out", str(tmp_path / "out"),
+              "--base", "abc1234", "--gh", _fake_gh(tmp_path), "--enqueue", "--state", str(tmp_path / "s")])
+    assert "sibling step 9.9 (queued in the queue)" in (tmp_path / "out" / "brief-step-1.1.txt").read_text()

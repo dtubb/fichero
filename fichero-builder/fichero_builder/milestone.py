@@ -173,17 +173,22 @@ def _step_text(text: str, step: str) -> str:
     return "\n".join([section, *bullets])
 
 
+def _spec_rel(spec_path, repo: str) -> str:
+    """The spec's path relative to the repo (its file name when it lies outside)."""
+    spec = Path(spec_path)
+    try:
+        return spec.resolve().relative_to(Path(repo).resolve()).as_posix()
+    except ValueError:
+        return spec.name
+
+
 def where_map(spec_path, step: str, repo: str, binary: str, issues=()) -> list[str]:
-    """A step's map, so its worker reads less: the spec, the directories its design section names, and only the files that
+    """A step's map, so its worker reads less (the spec is named under Context, not here): the directories its design section names, and only the files that
     the step's section, its behaviour lines and its issues' Where/Test lines name, plus the Python files importing them, each
     with its outline (the code map when the repo is indexed, else by regex). Never agent-work/ or LICENSE (real use 2026-11-02:
     a search by the step's words listed both)."""
-    spec = Path(spec_path)
-    text = spec.read_text()
-    try:
-        rel = spec.resolve().relative_to(Path(repo).resolve()).as_posix()
-    except ValueError:
-        rel = spec.name
+    text = Path(spec_path).read_text()
+    rel = _spec_rel(spec_path, repo)
     m = re.search(r"^## (?:The )?[Dd]esign\b.*?$(.*?)(?=^## |\Z)", text, re.M | re.S)
     dirs = []
     for p in _PATH.findall(m.group(1) if m else ""):
@@ -197,12 +202,53 @@ def where_map(spec_path, step: str, repo: str, binary: str, issues=()) -> list[s
                 and (Path(repo) / f).parent.is_dir()]  # a file the step writes: its directory exists already
     files = named + _importers(repo, named)
     found = (codemap.outlines(binary, repo, files) if files else None) or {f: _outline(repo, f) for f in files}
-    return [f"{rel} (the spec)", *(f"{d} (the directory the spec's design names)" for d in dirs),
+    return [*(f"{d} (the directory the spec's design names)" for d in dirs),
             *(f"{d} (where {f} goes; it does not exist yet)" for d, f in to_write),
             *(f"{f}: {', '.join(syms) or '(no symbols)'}" for f, syms in found.items())]
 
 
-def write_briefs(planned: dict, *, out, repo_dir, base: str, rules: str, fetch, cluster, spec_path=None, binary: str = "", lane: str = "") -> list[Path]:
+MASTER_PLAN = "docs/contributor_manual/roadmap/master-plan-2026-11-28.md"
+ARCHITECTURE = "docs/contributor_manual/architecture/"
+LANDED_MAX = 10
+
+
+def queued_steps(lane: str) -> list[tuple[str, str]]:
+    """(step, state) of the lane's steps in queue.json still queued or in a train: the siblings a new brief must not collide with."""
+    from fichero_builder import queue
+    return [(s["step"], s["state"]) for x in queue.load() if x["id"] == lane for s in x["steps"] if s.get("state") in ("queued", "train")]
+
+
+def landed_commits(repo: str, numbers: list[int], limit: int = LANDED_MAX) -> list[str]:
+    """`<sha> <subject>` of at most `limit` commits on the repo's HEAD that name one of the issue numbers (`#N`), newest first."""
+    if not numbers:
+        return []
+    r = subprocess.run(["git", "-C", repo, "log", f"-{limit}", "--format=%h %s", "-E", "--grep", "#(" + "|".join(str(n) for n in numbers) + r")([^0-9]|$)"],
+                       capture_output=True, text=True)
+    return r.stdout.splitlines()
+
+
+def context_lines(spec_path, step: str, repo: str, planned: dict, numbers: list[int], queued=()) -> list[str]:
+    """What a worker reads itself, as paths with one line each, never pasted text (local.builder.milestone-brief-names-context-by-path):
+    the milestone spec and the step's Build order entry, the master plan's section 7, the architecture rules, the commits already landed
+    for the milestone's issues (at most LANDED_MAX) and the sibling steps queued, in a train or planned in this batch."""
+    rel = _spec_rel(spec_path, repo)
+    out = [f"{rel}: the milestone spec; its Build order, Step {step}, is yours, read it whole"]
+    if (Path(repo) / MASTER_PLAN).is_file():
+        out.append(f"{MASTER_PLAN}: the master plan, read section 7")
+    if (Path(repo) / ARCHITECTURE).is_dir():
+        out.append(f"{ARCHITECTURE}: the architecture rules; read the ones for the code you change")
+    landed = landed_commits(repo, numbers)
+    out += [f"landed already for this milestone: {c}" for c in landed]
+    mine = {step, step.split(".p")[0]}
+    sib = {c["step"]: "planned beside you: " + c["title"] for c in planned["clusters"] if c.get("of", c["step"]) not in mine and c["step"] not in mine}
+    for s_, st in queued:
+        if s_ not in mine and s_.split(".p")[0] not in mine:
+            sib.setdefault(s_, f"{st} in the queue")
+    out += [f"sibling step {s_} ({t}); do not touch its files" for s_, t in sib.items()]
+    return out
+
+
+def write_briefs(planned: dict, *, out, repo_dir, base: str, rules: str, fetch, cluster, spec_path=None, binary: str = "", lane: str = "", queued=()) -> list[Path]:
     """One brief file per cluster, through the brief tool (`fetch` reads an issue with its comments, `cluster` builds the text);
     each carries the step's map when the spec is given. A brief over the line cap halves its cluster into chained parts (split_parts),
     each tried again down to one issue; `planned["clusters"]` ends as the clusters written."""
@@ -214,8 +260,9 @@ def write_briefs(planned: dict, *, out, repo_dir, base: str, rules: str, fetch, 
         c = todo.pop(0)
         issues = [issue_text(i["number"]) for i in c["issues"]]
         where = where_map(spec_path, c.get("of", c["step"]), str(repo_dir), binary, issues) if spec_path else []
+        ctx = context_lines(spec_path, c.get("of", c["step"]), str(repo_dir), planned, [i["number"] for i in c["issues"]], queued) if spec_path else []
         try:
-            text = cluster(issues, repo=str(repo_dir), branch=f"lane-{lane}" if lane else f"step-{c['step']}", base="the lane's head" if lane else base, rules=rules, where=where)
+            text = cluster(issues, repo=str(repo_dir), branch=f"lane-{lane}" if lane else f"step-{c['step']}", base="the lane's head" if lane else base, rules=rules, where=where, context=ctx)
         except brief_tool.Refused as e:
             if not e.over_cap or len(c["issues"]) < 2:
                 raise
