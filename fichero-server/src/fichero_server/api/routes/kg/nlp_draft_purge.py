@@ -87,7 +87,6 @@ from fichero_server.models.knowledge import (
     Annotation,
     ClaimCurationState,
     EntityCurationState,
-    EntityMergeAudit,
     KnowledgeClaim,
     KnowledgeClaimLink,
     KnowledgeEntity,
@@ -148,13 +147,6 @@ def _protected_ids(
         for target_id in audit.target_ids or []:
             if target_id in candidates and target_id not in protected:
                 protected[target_id] = f"acted on by {audit.action_name}"
-
-    for audit in db.query(EntityMergeAudit):
-        touched = {audit.target_entity_id, *(audit.source_entity_ids or [])}
-        for target_id in touched & entity_ids:
-            protected.setdefault(
-                target_id, "entity curation history (merge/split/authority-link)"
-            )
 
     for note in db.query(Note):
         for target_id in set(note.linked_entity_ids or []) & entity_ids:
