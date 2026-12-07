@@ -82,7 +82,7 @@ final class DocumentKGWebPaneCoordinatorMacOS: NSObject, WKNavigationDelegate, W
     /// source -- reaches `SegmentStore` by the engine's change stream; a page whose revision moved is re-read
     /// here if it is shown (#5171).
     private var followedStore: SegmentStore?
-    private var seenRevisions: [String: Int] = [:]
+    private let segmentChains = ObserverChains()
 
     init(parent: DocumentKGWebPane) {
         self.parent = parent
@@ -95,23 +95,15 @@ final class DocumentKGWebPaneCoordinatorMacOS: NSObject, WKNavigationDelegate, W
         let store = SegmentStore.shared(for: library.segmentService)
         guard followedStore !== store else { return }
         followedStore = store
-        seenRevisions = store.revisions
-        armSegmentFollow(store)
-    }
-
-    private func armSegmentFollow(_ store: SegmentStore) {
-        withObservationTracking {
-            _ = store.revisions
-        } onChange: { [weak self, weak store] in
-            Task { @MainActor in
-                guard let self, let store, self.followedStore === store else { return }
-                let now = store.revisions
-                let moved = now.filter { self.seenRevisions[$0.key] != $0.value }.keys
-                self.seenRevisions = now
-                self.armSegmentFollow(store)
-                for pageId in moved { await Self.refreshIfShown(pageId, in: self.webView) }
+        segmentChains.reset()
+        segmentChains.observe(
+            signature: { [weak store] in store?.revisions ?? [:] },
+            onChange: { [weak self] old, new in
+                guard let self else { return }
+                let moved = new.filter { old[$0.key] != $0.value }.keys
+                Task { for pageId in moved { await Self.refreshIfShown(pageId, in: self.webView) } }
             }
-        }
+        )
     }
 
     func loadIfNeeded(_ webView: WKWebView) {

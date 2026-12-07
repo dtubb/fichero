@@ -6,9 +6,9 @@ import Testing
 /// have no cancel handle. `SidebarView.setupServiceObservers()` runs once per open-library-count
 /// change, so without a way to supersede the previous set, one store mutation rebuilt a
 /// library's sidebar tree once per call ever made (slowdown review, 2026-09-20). These drive the
-/// real `SidebarObserverChains` against a real `@Observable` model — no view, no source scan.
+/// real `ObserverChains` against a real `@Observable` model — no view, no source scan.
 @MainActor
-struct SidebarObserverChainsTests {
+struct ObserverChainsTests {
     @Observable
     final class Store {
         var rows: [String] = []
@@ -29,7 +29,7 @@ struct SidebarObserverChainsTests {
     }
 
     /// What `setupServiceObservers()` does: supersede, then arm one chain per store.
-    private func setUp(_ chains: SidebarObserverChains, stores: [Store], tally: Tally) {
+    private func setUp(_ chains: ObserverChains, stores: [Store], tally: Tally) {
         chains.reset()
         for (index, store) in stores.enumerated() {
             chains.observe(
@@ -44,7 +44,7 @@ struct SidebarObserverChainsTests {
 
     @Test("armed twice, mutated once: exactly one callback")
     func armedTwiceCallsBackOnce() async {
-        let chains = SidebarObserverChains()
+        let chains = ObserverChains()
         let store = Store()
         let tally = Tally(1)
         setUp(chains, stores: [store], tally: tally)
@@ -58,7 +58,7 @@ struct SidebarObserverChainsTests {
 
     @Test("set up once per arriving library: still one rebuild per change, per library")
     func oneCallbackPerChangeAcrossLibraries() async {
-        let chains = SidebarObserverChains()
+        let chains = ObserverChains()
         let stores = [Store(), Store(), Store(), Store()]
         let tally = Tally(4)
         // Four libraries opening in turn: the observers are set up again at each new count.
@@ -77,7 +77,7 @@ struct SidebarObserverChainsTests {
 
     @Test("a live chain keeps observing after it fires")
     func liveChainRearms() async {
-        let chains = SidebarObserverChains()
+        let chains = ObserverChains()
         let store = Store()
         let tally = Tally(1)
         setUp(chains, stores: [store], tally: tally)
@@ -92,7 +92,7 @@ struct SidebarObserverChainsTests {
 
     @Test("an observed change that leaves the signature alone does not call back, and the chain survives it")
     func unchangedSignatureIsSkipped() async {
-        let chains = SidebarObserverChains()
+        let chains = ObserverChains()
         let store = Store()
         let tally = Tally(1)
         setUp(chains, stores: [store], tally: tally)
@@ -104,5 +104,29 @@ struct SidebarObserverChainsTests {
         store.rows.append("a")
         await settle()
         #expect(tally.counts[0] == 1, "the chain must still be armed after a skipped change")
+    }
+
+    @Test("a chain over an Equatable signature hands the old and the new value to the callback")
+    func callbackGetsOldAndNew() async {
+        let chains = ObserverChains()
+        let store = Store()
+        let log = Log()
+        chains.observe(
+            signature: { store.rows },
+            onChange: { old, new in log.pairs.append((old, new)) }
+        )
+
+        store.rows.append("a")
+        await settle()
+        store.rows.append("b")
+        await settle()
+
+        #expect(log.pairs.count == 2)
+        #expect(log.pairs[0].0 == [] && log.pairs[0].1 == ["a"])
+        #expect(log.pairs[1].0 == ["a"] && log.pairs[1].1 == ["a", "b"])
+    }
+
+    final class Log {
+        var pairs: [([String], [String])] = []
     }
 }

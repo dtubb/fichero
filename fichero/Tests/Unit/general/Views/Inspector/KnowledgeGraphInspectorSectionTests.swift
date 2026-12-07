@@ -481,7 +481,7 @@ final class KnowledgeGraphInspectorSectionTests: XCTestCase {
         for service in ["EntityService", "ArtifactService", "KGCurationService"] {
             XCTAssertFalse(section.contains(": \(service)"), "the section takes no \(service)")
         }
-        XCTAssertTrue(section.contains("claimStore.graphClaims"))
+        XCTAssertTrue(section.contains("claimStore.graphs.graph(for:"))
         XCTAssertTrue(actions.contains("claimStore.loadDocumentGraph("))
         XCTAssertFalse(actions.contains("documentKnowledgeGraph("))
     }

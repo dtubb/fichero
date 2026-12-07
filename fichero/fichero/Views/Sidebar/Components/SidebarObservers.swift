@@ -21,7 +21,7 @@ extension SidebarView {
     /// to subscribe to — each observer is a `withObservationTracking` chain, armed through
     /// `observerChains` so this call can SUPERSEDE the chains a previous call armed. It runs from
     /// the view's `.task` and again on every open-library-count change; before the token, each
-    /// run stacked another immortal set on top (see `SidebarObserverChains`).
+    /// run stacked another immortal set on top (see `ObserverChains`).
     func setupServiceObservers() {
         observerChains.reset()
 
