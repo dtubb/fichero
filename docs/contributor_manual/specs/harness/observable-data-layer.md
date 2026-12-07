@@ -105,10 +105,10 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   **Built 2026-12-07 (#3186), tag to change at landing:** the section takes no service and reads
   `ClaimStore.graphs.graph(for:)`, one grouped read per document and scope, so the Inspector and the Reader
   do not overwrite each other; curation, delete, merge and the change-stream delete patch every held graph in place.
-- `observable.fonts-fetched-through-the-generated-client` — **[BROKEN]** (#5263) `BundledFonts` lists and fetches
-  the bundled faces through the generated operations alone. Today the list goes through `listFontsApiFontsGet` and
-  each file through `requestData(path:)` on the url the list names; the engine already declares the font-file reply
-  as binary so the generated client can decode it. Kept: the generated operation. Deleted: the `requestData` call.
+- `observable.fonts-fetched-through-the-generated-client` — **[OK]** (#5263) `BundledFonts` lists and fetches
+  the bundled faces through the generated operations alone: `listFontsApiFontsGet` for the list and
+  `fontFileApiFontsNameGet` (body `fontOtf`) for each file. The engine declares the font-file reply as binary.
+  *Built:* no `requestData(path:)` remains in `fichero/fichero`.
   *Tests:*
   `fichero-server/tests/unit/api/test_bundled_fonts.py::test_the_font_file_route_declares_a_binary_reply_so_the_generated_client_can_decode_it`.
 - `observable.one-rule-document` — **[BROKEN]** (#7233) the rule is written in one place, this spec. Today
