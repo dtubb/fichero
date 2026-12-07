@@ -192,7 +192,7 @@ function Alerts({ alerts }) {
     <div class="what">${a.what}</div>
     <div class="actions" style="justify-content:flex-start">${(a.actions || []).map(x => html`<button class="btn" onClick=${() => act("alert", { id: a.id, action: x })}>${x}</button>`)}
       ${!(a.actions || []).length && html`<button class="btn" title="leave it: the alert is answered, nothing else changes" onClick=${() => act("alert", { id: a.id, action: "park" })}>park</button>`}
-      <button class="btn" title="answer it without acting: it moves to Resolved; a step still blocked behind it is parked" onClick=${() => act("alert", { id: a.id, action: "dismiss" })}>Dismiss</button></div>
+      <button class="btn" title="answer it without acting: it moves to Resolved; its step stays where it is" onClick=${() => act("alert", { id: a.id, action: "dismiss" })}>Dismiss</button></div>
   </div>`)}</div>`;
 }
 
