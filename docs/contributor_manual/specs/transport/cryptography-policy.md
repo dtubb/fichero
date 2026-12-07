@@ -109,18 +109,25 @@ Every open line names its test, and none of the test files exists yet unless the
 
 ### Transport
 
-- `crypto.tls.engine-openssl-floor` [GAP] (#7213) — the embedded engine's OpenSSL is 3.5 or newer, and the release
+- `crypto.tls.engine-openssl-floor` [PARTIAL] (#7213) — the embedded engine's OpenSSL is 3.5 or newer, and the release
   check refuses a bundle below it, naming the version it found. The floor lives here; `deps.weekly.support-package-and-openssl`
   (`harness/dependencies.md`) watches for a support package that meets it. Open question 2 says what is asked if no
-  Python 3.12 package carries it. Test (to write): `test_check_engine_openssl_floor.py` in
-  `fichero-server/tests/unit/scripts/`.
-- `crypto.tls.engine-negotiates-hybrid` [GAP] (#7213) — the engine, as server and as client, completes a TLS 1.3
+  Python 3.12 package carries it. Built: `scripts/check_engine_openssl_floor.py`, run by the builder's guard loop (no staged bundle: "not run").
+  Still to build: the release preflight runs it against the staged bundle as a warning until one release build passes it
+  (`preflight-embedded-engine.sh` is a pinned check file, so that line is the maintainer's; the support package is still
+  3.0.16, so the floor is not met).
+  Test: `test_check_engine_openssl_floor.py` in `fichero-server/tests/unit/scripts/`.
+- `crypto.tls.engine-negotiates-hybrid` [OK] (#7213) — the engine, as server and as client, completes a TLS 1.3
   handshake when both ends are limited to X25519MLKEM768. On an OpenSSL without it the test fails; it is never
-  skipped. Test (to write): `test_tls_hybrid_key_exchange.py` in `fichero-server/tests/integration/`.
-- `crypto.tls.sharing-reports-key-exchange` [GAP] (#7214) — the sharing report and Settings › Sharing say, for each
+  skipped. Test: `fichero-server/tests/integration/test_tls_hybrid_key_exchange.py` (on the dev venv's OpenSSL 3.5;
+  the shipped bundle is still on 3.0.16 until `crypto.tls.engine-openssl-floor` is met). Its peer is the openssl CLI 3.5 or newer,
+  skipped with a stated reason when absent; the version case in the same file never skips.
+- `crypto.tls.sharing-reports-key-exchange` [PARTIAL] (#7213) — the sharing report and Settings › Sharing say, for each
   connected device, whether its connection used the hybrid exchange, in words ("post-quantum key exchange" or
-  "classical key exchange"), from what the TLS layer negotiated, never from a version guess. Test (to write):
-  `test_sharing_report_key_exchange.py` in `fichero-server/tests/unit/security/`.
+  "classical key exchange"), from what the TLS layer negotiated, never from a version guess. Built: the report's `engine_openssl` and
+  `engine_hybrid_key_exchange_available` (what the engine can do: Python 3.12 cannot read the group of an accepted
+  connection). Still to build: the per-device sentence. Test: `test_sharing_report_key_exchange.py` in
+  `fichero-server/tests/unit/security/`.
 - `crypto.tls.sharing-requires-hybrid` [GAP] (#7214) — staged, after the floor has shipped and the report has shown
   hybrid connections in use: a sharing connection that does not use the hybrid exchange is refused, and the device
   shows why in words and what to update. *needs-your-decision:* the date it turns on (open question 1). Until that
@@ -128,11 +135,12 @@ Every open line names its test, and none of the test files exists yet unless the
 
 ### The sharing certificate
 
-- `crypto.cert.new-hosts-p384` [GAP] (#7214) — a sharing certificate made for a host that has none is P-384, signed
+- `crypto.cert.new-hosts-p384` [OK] (#7213) — a sharing certificate made for a host that has none is P-384, signed
   with SHA-384. A host that already has P-256 material keeps working unchanged until it is rotated
   (`crypto.cert.rotation-with-pin-rollover`); nothing is regenerated on upgrade, because that would break every
-  recorded pin (`sharing.certificate-pinned`, `source/sharing-two-macs.md`). Test (to write):
-  `test_remote_access_tls_p384.py` in `fichero-server/tests/unit/security/`.
+  recorded pin (`sharing.certificate-pinned`, `source/sharing-two-macs.md`). Tests:
+  `fichero-server/tests/unit/security/test_remote_access_tls_p384.py`; the CLI pin path
+  `fichero-cli/tests/test_pairing_pins_a_p384_host.py`; the app pin path `fichero/Tests/Unit/general/Transport/RemoteCertificatePinningP384Tests.swift`.
 - `crypto.cert.rotation-with-pin-rollover` [GAP] (#7214) — the host replaces its certificate key on request. Before
   it does, it announces the next pin over the signed-in connection; for a stated window a device accepts the old pin
   or the next one, and after the window only the new one. A device that was away for the whole window is told to
@@ -321,24 +329,32 @@ lines name, in the spec given.
 
 #### Step 1.1 — the embedded engine's OpenSSL is 3.5 or newer (#7213)
 - Behaviours: `crypto.tls.engine-openssl-floor`
-- Tests: fichero-server/tests/unit/scripts/ test_check_engine_openssl_floor (to write)
+- Tests: fichero-server/tests/unit/scripts/ test_check_engine_openssl_floor
 - Size: M
 
 #### Step 1.2 — the engine completes a handshake limited to the hybrid exchange (#7213)
 - Behaviours: `crypto.tls.engine-negotiates-hybrid`
-- Tests: fichero-server/tests/integration/ test_tls_hybrid_key_exchange (to write)
+- Tests: fichero-server/tests/integration/ test_tls_hybrid_key_exchange
 - Depends on: 1.1
 - Size: S
 
 #### Step 1.3 — a new host's certificate is P-384 (#7214)
 - Behaviours: `crypto.cert.new-hosts-p384`
-- Tests: fichero-server/tests/unit/security/ test_remote_access_tls_p384 (to write)
+- Tests: fichero-server/tests/unit/security/ test_remote_access_tls_p384
 - Size: S
 
-#### Step 1.4 — the sharing report says which exchange each device used (#7214)
-- Behaviours: `crypto.tls.sharing-reports-key-exchange`
-- Tests: fichero-server/tests/unit/security/ test_sharing_report_key_exchange (to write)
+#### Step 1.4 — the sharing report says what the engine can negotiate (#7213)
+- Behaviours: the engine half of `crypto.tls.sharing-reports-key-exchange` (the report fields `engine_openssl` and
+  `engine_hybrid_key_exchange_available`)
+- Tests: fichero-server/tests/unit/security/ test_sharing_report_key_exchange
 - Depends on: 1.2
+- Size: S
+
+#### Step 1.5 — Settings › Sharing shows the exchange per device (#7214)
+- Behaviours: the app half of `crypto.tls.sharing-reports-key-exchange` (the Settings › Sharing row, with its empty and
+  error states, and the per-device sentence)
+- Tests: to write with the Settings › Sharing row (Swift)
+- Depends on: 1.4
 - Size: M
 
 ### Stage 2 — the update path's checks, the policy check, hygiene
@@ -453,7 +469,7 @@ lines name, in the spec given.
 | Leg | This surface? | Pins | File |
 |-----|---------------|------|------|
 | Pure rule (Swift) | y | pin rollover; the key algorithm the app makes | Swift cases beside the pin tests; `SignInKeyAlgorithmTests` (to write) |
-| Availability (Swift) | y | Settings › Sharing shows the exchange per device | to write with Step 1.4 |
+| Availability (Swift) | y | Settings › Sharing shows the exchange per device | to write with Step 1.5 |
 | Backend (pytest) | y | the handshake, the certificate, sign-in algorithms, the cluster key | the files each behaviour names |
 | MCP | n | no new tool | — |
 | CLI | y | the CLI follows an announced pin | `test_pin_rollover` (to write) |

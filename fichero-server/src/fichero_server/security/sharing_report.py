@@ -6,6 +6,7 @@ forward) are kept for `_TTL` seconds. Everything else is an environment or setti
 from __future__ import annotations
 
 import os
+import ssl
 import time
 from urllib.parse import urlparse
 
@@ -143,12 +144,19 @@ def address_changed(lan_host: str) -> str | None:
     return ADDRESS_CHANGED if now and now not in bound else None
 
 
+def engine_key_exchange() -> tuple[str, bool]:
+    """(the engine's OpenSSL version, whether it has ML-KEM). ML-KEM and so X25519MLKEM768 arrive in OpenSSL 3.5."""
+    info = ssl.OPENSSL_VERSION_INFO
+    return f"{info[0]}.{info[1]}.{info[2]}", info[:2] >= (3, 5)
+
+
 def sharing_report(app_db):
     from fichero_server.models import SharingHealth
     from fichero_server.security.multiuser import multiuser_enabled
 
     facts = _facts()
     _, lan_host, on, forward, _, listeners = facts
+    engine_openssl, hybrid = engine_key_exchange()
     return SharingHealth(
         on=on,
         listeners=listeners,
@@ -158,4 +166,6 @@ def sharing_report(app_db):
         tailnet_forward=forward,
         multiuser=multiuser_enabled(),
         paired_devices=sum(1 for d in app_db.list_devices() if not d.revoked),
+        engine_openssl=engine_openssl,
+        engine_hybrid_key_exchange_available=hybrid,
     )

@@ -2102,6 +2102,11 @@ class SharingHealth(BaseModel):
     tailnet_forward: Literal["ours", "foreign", "none", "unknown"]
     multiuser: bool
     paired_devices: int
+    #: The OpenSSL this engine's TLS runs on, e.g. "3.5.7" (`crypto.tls.sharing-reports-key-exchange`).
+    engine_openssl: str
+    #: Whether that OpenSSL can negotiate X25519MLKEM768. Python 3.12 cannot read the negotiated group from an accepted
+    #: connection, so the report says what the engine can do, not what each device used.
+    engine_hybrid_key_exchange_available: bool
 
 
 class HealthResponse(BaseModel):
