@@ -29,6 +29,7 @@ struct KGTimelineView: View {
     /// GLOBAL library's claims and came back empty. Same wrong-scope defect as
     /// the map beside it (#4461 class, 2026-09-04).
     @Environment(EntityService.self) private var entityService: EntityService?
+    @Environment(ClaimSourceNavigationState.self) private var claimSourceNavigationState: ClaimSourceNavigationState?
     var sourceDocumentId: String?
 
     @State private var claims: [Components.Schemas.KnowledgeClaim] = []
@@ -176,21 +177,22 @@ struct KGTimelineView: View {
 
     // MARK: - Selection / cross-filter
 
-    /// Map a tap to the nearest dated claim and select its entity. Selection
+    /// Map a tap to the dated claim under it, select its entity and open its source page. Selection
     /// flows back through `selectedEntityId` to the rest of the browser.
     private func handleTap(at location: CGPoint, proxy: ChartProxy, geo: GeometryProxy) {
         guard let plotFrame = proxy.plotFrame else { return }
         let origin = geo[plotFrame].origin
         let xPosition = location.x - origin.x
-        guard let tappedDate = proxy.value(atX: xPosition, as: Date.self) else { return }
-
-        // Nearest dated claim by absolute time distance — close enough for a
-        // sparse historical timeline; ties break to the earlier claim.
-        let nearest = datedClaims.min { lhs, rhs in
-            abs(lhs.start.timeIntervalSince(tappedDate)) < abs(rhs.start.timeIntervalSince(tappedDate))
-        }
-        if let entityId = nearest?.primaryEntityId {
+        let marks = datedClaims
+        let markXs = marks.map { proxy.position(forX: $0.start) ?? .infinity }
+        // A tap more than 14 points from every mark chooses nothing.
+        guard let index = KGMarkHit.nearestIndex(tapX: xPosition, markXs: markXs, tolerance: 14) else { return }
+        let hit = marks[index]
+        if let entityId = hit.primaryEntityId {
             selectedEntityId = entityId
+        }
+        if let request = ClaimSourceRequest.request(for: hit.claim, destination: .reader) {
+            claimSourceNavigationState?.request(request)
         }
     }
 

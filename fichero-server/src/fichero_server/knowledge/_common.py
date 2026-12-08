@@ -110,6 +110,18 @@ def stated_confidence(confidence: float | None, source: str | None) -> float | N
     return confidence
 
 
+def statement_band(confidence: float | None) -> str | None:
+    """Which band a stated confidence falls in: `low` below 0.4, `medium` below 0.75, else `high`.
+    No figure, no band. Takes the output of `stated_confidence`."""
+    if confidence is None:
+        return None
+    if confidence < 0.4:
+        return "low"
+    if confidence < 0.75:
+        return "medium"
+    return "high"
+
+
 def resolve_claim_provenance_kind(claim: "KnowledgeClaim") -> "ProvenanceKind":
     """The claim's effective provenance for display -- #4869
     (``kg.claim.provenance-kind-is-server-stated``).

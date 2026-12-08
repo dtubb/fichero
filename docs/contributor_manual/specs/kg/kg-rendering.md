@@ -87,6 +87,26 @@ Three rules follow, and most of what is wrong today breaks one of them.
   the only authority-link sheet, the claim review queue, aliases, entity notes and claims
   grouped by source.
 
+## What the person sees
+
+For the graph find bar, the path chain and the graph List toggle.
+
+- **Where it opens.** The find bar sits above the graph in the Reader's knowledge surface
+  (`DocumentKGSurface`). The List toggle is a button at the top right of the force graph.
+- **Empty.** With no entities the find field has no matches and "How Are These Connected" is
+  disabled. A graph with no names says "No graph data" and "Entities need shared claims to form
+  edges", and shows no List toggle. With one name focused and no previous name, the chain button
+  stays disabled.
+- **Loading.** The graph shows "Loading graph…" and no List toggle until it has loaded.
+- **Error.** A graph that cannot load shows the reason under a warning mark and no List toggle. A
+  path query that fails shows "No chain:" and the reason in red under the button; a query that
+  finds no route says "No chain joins these names."
+- **Acceptance.** In a project whose graph has Hindenburg and Papen joined by "appointed": typing
+  "hind" and pressing Return focuses Hindenburg; focusing Papen enables Back, and Back returns to
+  Hindenburg; with Hindenburg previous and Papen current, "How Are These Connected" shows the chain
+  Hindenburg → Papen, and each name in it focuses that name; the List toggle swaps the canvas for
+  three rows (two names, one statement) that each focus their name or statement when pressed.
+
 ## Behaviors
 
 ### A. Dates and places are qualifiers, not nodes
@@ -167,6 +187,10 @@ Three rules follow, and most of what is wrong today breaks one of them.
   medium and high falls, and what counts as inferred, is the engine's answer. Today the app
   holds the thresholds (`ConfidenceBand.band`, 0.4 and 0.75) and the stated-or-inferred rule
   (`KGTemporal.provenance`, `KGSpatial.provenance`), which is logic in the app.
+  Built: the graph edge payload carries `confidence_band` (`statement_band`,
+  `knowledge/_common.py`; none when the figure is unmeasured). Not built: the other statement
+  payloads, and the app still holds the thresholds.
+  Tests: `fichero-server/tests/unit/kg/test_statement_band_comes_from_the_engine.py`.
 - `kg.render.correct-where-you-see-it` — **[PARTIAL]** (#4833) a statement can be corrected from
   the sentence or row it is seen in, without opening another window. Built: the "[Edit]" run in
   the inspector digest and the Claims table's Edit (`InlineClaimEditor`, `EditClaimSheet`).
@@ -212,20 +236,30 @@ Three rules follow, and most of what is wrong today breaks one of them.
 - `kg.render.timeline-and-map-for-a-project` — **[GAP]** (→ #5037; owned by
   `explore.time.timeline-of-any-set`, `explore.place.map-of-any-set`) the Entities and Claims
   collections can be seen as a timeline and as a map.
-- `kg.render.a-mark-opens-its-statement` — **[BROKEN]** (#5037, #6776) choosing a mark on the
+- `kg.render.a-mark-opens-its-statement` — **[PARTIAL]** (#5037, #6776) choosing a mark on the
   timeline or a pin on the map selects that statement and offers its page. Today both only
   select the statement's first entity (`KGTimelineView.handleTap`, `KGMapView` pin tap); the
   timeline picks the nearest mark by date alone, so a tap in an empty stretch still selects
   something.
-- `kg.render.view-names-say-what-they-are` — **[BROKEN]** (#5037, #6776) the Graph view's help text
+  Was: that "Today" sentence describes the code before #6776; the timeline no longer selects on
+  an empty stretch, and both views now also request the statement's page.
+  Built: a timeline tap chooses the nearest mark within 14 points (`KGMarkHit.nearestIndex`) and
+  chooses nothing in an empty stretch, then selects the statement's first entity and requests
+  its source page through `ClaimSourceNavigationState` (`KGTimelineView.handleTap`); the map pin
+  tap requests the page the same way. Not built: a test of the navigation request itself; only
+  the mark choice is tested.
+  Tests: `fichero/Tests/Unit/general/Views/Library/KGTimelineMarkOpensItsStatementTests.swift`.
+- `kg.render.view-names-say-what-they-are` — **[PARTIAL]** (#5037, #6776) the Graph view's help text
   names a web renderer the view no longer uses, and the Map view's help text says "a visual
   canvas" for what is a geographic map (`KGSurfaceTab.helpText`).
+  Built: the Graph help text names no web renderer and the Map help text does not say "canvas".
+  Tests: `fichero/Tests/Unit/general/Views/Library/KGTimelineMarkOpensItsStatementTests.swift`::namesAndHelp.
 - `kg.render.views-are-one-click-in-the-reader` — **[PARTIAL]** (#5037, #6776) Graph, Timeline and
   Map are offered where the Reader's other views are chosen, under the same names everywhere.
   Built: the Reader's view chooser lists them (`ReaderLens`, `ReadingPaneView.readerSelector`),
-  and the View menu's Add View items do too. Not the same names: the chooser says "Node Graph"
-  where the menu says "Graph" (`ReaderLens.title`, `KGSurfaceTab.title`). Not checked on
-  iPhone in a running app.
+  and the View menu's Add View items do too. The chooser says "Graph" and "Map", the same as
+  `KGSurfaceTab.title` for those two. Not checked on iPhone in a running app.
+  Tests: `fichero/Tests/Unit/general/Views/Library/KGTimelineMarkOpensItsStatementTests.swift`::namesAndHelp, `fichero/Tests/Unit/general/Views/Reader/ReaderLensInventoryTests.swift`.
 
 ### E. Searching the graph
 
@@ -238,15 +272,22 @@ Three rules follow, and most of what is wrong today breaks one of them.
   Project" lists every page that mentions it. Built: the card's title and the Entities tab's
   context menu (`EntitySearchState`). Not built: from a lit name in the Reader text, a graph
   node, a table row.
-- `kg.render.show-in-graph-shows-a-graph` — **[BROKEN]** (#5037, #6777) "Show in Graph" opens a
+- `kg.render.show-in-graph-shows-a-graph` — **[OK]** (#5037, #6777) "Show in Graph" opens a
   graph focused on that name. Today it opens the Entities table
   (`ContentView+RootLayout.swift`, `graphRevealRequestToken`).
-- `kg.render.path-between-two-names` — **[GAP]** (#5037, #6777) with two names selected, "How Are
+  Built: the reveal asks the reading pane for its Graph lens (`GraphRevealTarget`); a window with no
+  reading pane opens the Entities table. Tests: `fichero/Tests/Unit/general/Views/Library/ShowInGraphOpensTheGraphTests.swift`::readerGraph.
+- `kg.render.path-between-two-names` — **[OK]** (#5037, #6777) with two names selected, "How Are
   These Connected" draws the shortest chain of statements between them, each link opening its
   page. The engine route exists (`/api/kg/graph/path`); `kgGraphPath` has no caller.
-- `kg.render.graph-has-a-find-field` — **[GAP]** (#5037, #6777) the graph has a find field that
+  Built: `kgGraphPath` sends the route's `source` and `target` parameters; the graph's find bar (`KGGraphFindBar`) joins the previous focus to the current one and lists the chain, each link refocusing the graph.
+  Tests: `fichero/Tests/Unit/general/Views/Library/GraphPathBetweenTwoNamesTests.swift`::queryNamesMatchTheRoute, ::decodesTheRoutePath.
+- `kg.render.graph-has-a-find-field` — **[OK]** (#5037, #6777) the graph has a find field that
   refocuses on a name; a focus history gives Back and Forward. Today refocus is by tapping a
   visible node only, and there is no history (`KGFocusState`).
+  Built: `KGFocusState` keeps a focus history with `goBack` and `goForward`. The find bar above the graph (`KGGraphFindBar`) refocuses on a name and binds Back and Forward to it.
+  Tests: `fichero/Tests/Unit/general/Views/Library/KGFocusHistoryTests.swift`::backAndForward.
+  `fichero/Tests/Unit/general/Views/Library/KGGraphFindFieldTests.swift`::caseAccentsPrefix.
 - `kg.render.structured-query-is-for-experts` — **[OK]** the SPARQL console is its own window
   under the Project menu (`PageAndProjectMenuCommands.swift`, `SPARQLConsoleView.swift`). It is
   the expert's way, not the reader's. Tests: `fichero/Tests/Unit/general/App/MenuTerminologyBoundaryTests.swift`::testProjectMenuDeclaresTheStageSectionsInRecipeOrder.
@@ -275,9 +316,14 @@ Three rules follow, and most of what is wrong today breaks one of them.
   knowledge-graph services send 104 hand-written paths with untyped bodies
   (`EntityService+*.swift`, `KGCurationService.swift`), and views parse metadata dictionaries
   themselves (`EntityTableRow`, `EntityStore+Authority`).
-- `kg.render.graph-is-usable-without-a-pointer` — **[GAP]** (#4464, #6779) the graph's nodes and
+- `kg.render.graph-is-usable-without-a-pointer` — **[PARTIAL]** (#4464, #6779) the graph's nodes and
   edges are reachable by keyboard and by VoiceOver, with a list of the same nodes as the
   fallback. Today it is one drawn canvas with tap targets and nothing else.
+  Built: a List toggle on the force graph swaps the canvas for one row per name and per
+  statement (`GraphAccessibleList`), each a button that focuses the name or the statement; the
+  canvas carries one spoken label. Not built: moving between nodes on the canvas itself with the
+  arrow keys.
+  Tests: `fichero/Tests/Unit/general/Views/Library/GraphAccessibleListTests.swift`.
 
 ## Research flows (where each starts, and how many actions today)
 

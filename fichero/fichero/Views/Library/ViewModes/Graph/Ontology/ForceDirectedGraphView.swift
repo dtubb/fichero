@@ -43,6 +43,8 @@ struct ForceDirectedGraphView: View {
     @State private var graphRevision = 0
     @State private var isLoading = false
     @State private var loadError: String?
+    /// Shows the names and statements as a list instead of the drawn canvas (#6779).
+    @State private var showsList = false
 
     // Viewport state. The simulation runs in fixed centered coordinates;
     // these transforms map sim-space → screen-space. Pinch updates
@@ -98,8 +100,17 @@ struct ForceDirectedGraphView: View {
                     Text("Entities need shared claims to form edges")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+            } else if showsList {
+                accessibleList
             } else {
                 graphCanvas
+            }
+            if !sim.nodes.isEmpty, !isLoading, loadError == nil {
+                Toggle("List", isOn: $showsList)
+                    .toggleStyle(.button)
+                    .padding(8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .accessibilityHint("Shows the graph's names and statements as a list")
             }
         }
         .task(id: entitiesKey) { await load() }
@@ -116,6 +127,8 @@ struct ForceDirectedGraphView: View {
                     }
                 }
                 .contentShape(Rectangle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Graph of \(sim.nodes.count) names. Use the List button to browse them.")
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in

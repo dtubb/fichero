@@ -87412,6 +87412,11 @@
             "nullable": true,
             "title": "Confidence"
           },
+          "confidence_band": {
+            "type": "string",
+            "nullable": true,
+            "title": "Confidence Band"
+          },
           "time_start": {
             "type": "string",
             "nullable": true,

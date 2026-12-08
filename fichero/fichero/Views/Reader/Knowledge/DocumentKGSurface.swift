@@ -212,10 +212,13 @@ struct DocumentKGSurface: View {
             // Native force-directed graph (OntologyBrowser component) over the
             // document's entities — no WebKit (#3503). Nodes are entities, edges
             // their claim co-occurrence; selecting a node drives KG focus.
-            ForceDirectedGraphView(
-                entities: documentEntities,
-                selectedEntityId: selectedEntityBinding
-            )
+            VStack(spacing: 0) {
+                KGGraphFindBar(entities: documentEntities)
+                ForceDirectedGraphView(
+                    entities: documentEntities,
+                    selectedEntityId: selectedEntityBinding
+                )
+            }
         case .timeline:
             // Native timeline (OntologyBrowser component): the document's
             // entities' dated claims on a time axis (#3503).

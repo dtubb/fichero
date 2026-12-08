@@ -80,11 +80,16 @@ extension EntityService {
     func kgGraphPath(from sourceEntityId: String, to targetEntityId: String) async throws -> Data {
         try await endpointData(
             path: "/api/kg/graph/path",
-            queryItems: [
-                URLQueryItem(name: "source_entity_id", value: sourceEntityId),
-                URLQueryItem(name: "target_entity_id", value: targetEntityId)
-            ]
+            queryItems: Self.graphPathQuery(from: sourceEntityId, to: targetEntityId)
         )
+    }
+
+    /// The query `/api/kg/graph/path` reads: `source` and `target`.
+    nonisolated static func graphPathQuery(from sourceEntityId: String, to targetEntityId: String) -> [URLQueryItem] {
+        [
+            URLQueryItem(name: "source", value: sourceEntityId),
+            URLQueryItem(name: "target", value: targetEntityId)
+        ]
     }
 
     func kgGraphSimilar(_ entityId: String, limit: Int = 25) async throws -> Data {
