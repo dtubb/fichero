@@ -70,10 +70,12 @@ def test_one_detect_language_is_defined_under_src():
     import ast
     import pathlib
 
+    from _scan_files import scan_rglob
+
     src = pathlib.Path(multilingual.__file__).resolve().parents[1]
     defs = [
         str(path.relative_to(src))
-        for path in src.rglob("*.py")
+        for path in scan_rglob(src, "*.py")
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "detect_language"
     ]
