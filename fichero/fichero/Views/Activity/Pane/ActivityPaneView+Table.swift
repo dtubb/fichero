@@ -132,7 +132,8 @@ extension ActivityPaneView {
     /// `customization` with the empty columns off (a column empty for every row is hidden, #7330); `restoring` gives back the
     /// visibility those columns had there.
     static func hiding(_ empty: Set<ActivityPane.Column>, in customization: TableColumnCustomization<ActivityMonitorRow>,
-                       restoring kept: TableColumnCustomization<ActivityMonitorRow>? = nil) -> TableColumnCustomization<ActivityMonitorRow> {
+                       restoring kept: TableColumnCustomization<ActivityMonitorRow>? = nil)
+        -> TableColumnCustomization<ActivityMonitorRow> {
         var out = customization
         for column in empty { out[visibility: column.rawValue] = kept.map { $0[visibility: column.rawValue] } ?? .hidden }
         return out

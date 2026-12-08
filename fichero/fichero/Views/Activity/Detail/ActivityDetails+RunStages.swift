@@ -113,7 +113,8 @@ extension ActivityDetails {
             for slot in slots {
                 let stage = slot.map { SetupStages.all[$0] }
                 if let slot { after = slot }
-                let title = (slots.count == 1 ? run.title.flatMap { $0.isEmpty ? nil : $0 } : nil) ?? stage?.title ?? run.steps.joined(separator: ", ")
+                let engineTitle = slots.count == 1 ? run.title.flatMap { $0.isEmpty ? nil : $0 } : nil
+                let title = engineTitle ?? stage?.title ?? run.steps.joined(separator: ", ")
                 entries.append(Entry(order: [slot ?? after, index], card: card(
                     run: run, stage: stage, title: title, summary: summary, id: stage.map { "\($0.id)" } ?? run.id)))
             }

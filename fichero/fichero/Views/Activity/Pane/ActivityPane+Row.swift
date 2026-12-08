@@ -232,7 +232,7 @@ extension ActivityPane {
             (.startedBy, startedByLine), (.started, { $0.started.map { _ in "x" } ?? "" }),
             (.tokens, { $0.tokens > 0 ? "x" : "" }), (.toFinish, toFinishLine), (.runsOn, whereLine), (.lane, { $0.lane ?? "" })
         ]
-        return Set(cells.filter { column, text in !all.contains { !text($0).isEmpty } }.map(\.0))
+        return Set(cells.filter { _, text in !all.contains { !text($0).isEmpty } }.map(\.0))
     }
 
     static let wordBudget = 8
