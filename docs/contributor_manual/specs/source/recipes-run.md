@@ -981,6 +981,10 @@ the owner's library. The one-heavy-model memory rule (section 7) stays: batching
 
 Each behaviour's baseline cell in `recipes-run-speed-baseline.md` is replaced by a measured one in the commit that
 builds it; no step flips to [OK] without the target met on the iMac's 30 fixture pages.
+A speed step lands only when all three hold, and its commit message shows them (owner, 2026-12-08): (1) the same results
+as the serial path on the fixture pages, segments, readings and order identical; (2) `scripts/soak_run.py` on 30 pages with
+no page lost or done twice, no failure, memory flat and no swap; (3) pages a minute at the target. Faster but wrong, or right
+but not faster, is not done.
 
 ## Changes to existing behaviours
 
