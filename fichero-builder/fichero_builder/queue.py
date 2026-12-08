@@ -443,6 +443,7 @@ class Procs:
     # local.run.silent-run-restarts: (lane, silent seconds) -> why its `builder run` is silent ('' = it is not); kill_run ends that run
     silent_run: Callable[[dict, float], str] = lambda lane, silent_s: ""
     kill_run: Callable[[dict], None] = lambda lane: None
+    reap_orphans: Callable[[list, set], None] = lambda lanes, starting: None  # local.run.one-pane-per-lane: each tick closes a lane's stale windows
     session_live: Callable[[dict], Optional[bool]] = lambda lane: True  # lane -> a session at work on its step: a window that runs more than a shell (local.run.sent-needs-a-live-session)
     live_windows: Callable[[dict], list] = lambda lane: []  # #6850: lane -> ids of its tmux windows that run more than an idle shell; the loop never ends one
     end_start: Callable[[object], None] = lambda h: None  # a given-up start's own process group (its index build, its run) is killed
@@ -3970,6 +3971,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
     DISK_HELD.clear()
     PARKED.clear()
     _safe(tip_tick, procs)
+    _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     for lane in sorted(filter(_ours, load()), key=_green_first):
         try:
             if manage(lane, procs):
@@ -4939,6 +4941,64 @@ def handoff_newer(j, lane: dict) -> str:
         return f.read().decode("utf-8", "replace")
 
 
+def process_table() -> str:
+    """`pid ppid` per process on this Mac. The seam the tests replace."""
+    return subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True, timeout=15).stdout
+
+
+def descendants(table: str, roots: list[int]) -> list[int]:
+    """The roots and every process under them in a `pid ppid` table."""
+    kids: dict[int, list[int]] = {}
+    for ln in table.splitlines():
+        a = ln.split()
+        if len(a) == 2 and all(x.isdigit() for x in a):
+            kids.setdefault(int(a[1]), []).append(int(a[0]))
+    out, todo = [], list(roots)
+    while todo:
+        n = todo.pop()
+        if n not in out:
+            out.append(n)
+            todo += kids.get(n, [])
+    return out
+
+
+def kill_pids(j, pids: list[int]) -> None:
+    """KILL these processes as the jail user. The seam the tests replace."""
+    if pids:
+        subprocess.run([j.sudo, "-n", "-u", j.user, "/bin/kill", "-KILL", *map(str, pids)], capture_output=True, timeout=30)
+
+
+def reap_window(j, wid: str) -> None:
+    """local.run.one-pane-per-lane: close a worker window and KILL the process tree of its panes; the window's SIGHUP left the
+    `claude` session (and its children) running with no pane (2026-12-08: 75 of them on the iMac)."""
+    pids = [int(x) for x in tmux_as_worker(j, "list-panes", "-t", wid, "-F", "#{pane_pid}").split() if x.isdigit()]
+    tree = descendants(process_table(), pids) if pids else []  # read before the kill: the children are re-parented after it
+    tmux_as_worker(j, "kill-window", "-t", wid)
+    kill_pids(j, tree)
+
+
+def reap_orphan_panes(j, lanes: list, starting: set) -> None:
+    """local.run.one-pane-per-lane: a managed lane has at most one worker window. Of the windows named for a lane the newest stays
+    when a session is expected there (a feed, or a step in a session state, or a start under way); the older ones, and all of them
+    when none is expected, are reaped. A window named for no managed lane (a person's, an external lane's) is never touched."""
+    if j is None or not j.user:
+        return
+    by: dict[str, list[str]] = {}
+    for ln in tmux_as_worker(j, "list-windows", "-a", "-F", "#{window_id}\t#{window_name}").splitlines():
+        wid, _, name = ln.partition("\t")
+        if wid.startswith("@") and wid[1:].isdigit():
+            by.setdefault(name, []).append(wid)
+    for lane in lanes:
+        wids = sorted(by.get(lane["id"], []), key=lambda w: int(w[1:]))
+        if lane.get("kind") == "external" or lane.get("host") or not wids:
+            continue
+        expected = lane.get("feed") or lane["id"] in starting or any(x.get("state") in ATTACHABLE for x in lane.get("steps", ()))
+        for w in (wids[:-1] if expected else wids):
+            reap_window(j, w)
+            journal.append("queue", lane=lane["id"], step="-", state="window-closed", rule="one-pane-per-lane",
+                           detail=f"window {w} named {lane['id']} had no session to serve ({'a newer window holds it' if expected else 'none is expected'}): closed with its processes")
+
+
 def worker_windows(j, name: str, with_command: bool = False) -> list:
     """#6496: the ids of the windows named `name` on the workers' server (a name is ambiguous to tmux once there are two);
     `with_command`: (id, the pane's current command) pairs, so an idle shell can be told from a live session (alert 540)."""
@@ -5139,21 +5199,21 @@ def real_procs(root) -> Procs:
         j = work._jail(a)
         for wid, cmd in worker_windows(j, lane["id"], with_command=True):  # #6496: a second session of one name is unreachable by name
             if cmd.lstrip("-") in SHELLS or not cmd:  # alert 540: an idle window (a shell, no session) is closed here, never a person's `queue stop`
-                tmux_as_worker(j, "kill-window", "-t", wid)
+                reap_window(j, wid)
                 journal.append("queue", lane=lane["id"], step=step["step"], state="window-closed", detail=f"an idle tmux window named {lane['id']} ({wid}, {cmd or 'no command'}) was closed before the start")
             elif lane.get("session_step") and any(x["step"] == lane["session_step"] and x["state"] == "landed" for x in lane.get("steps", ())):
                 # 2026-11-26 20:24: a landed step's session (its watcher gone, or landed by train or by hand) is done: closed for this one
-                tmux_as_worker(j, "kill-window", "-t", wid)
+                reap_window(j, wid)
                 journal.append("queue", lane=lane["id"], step=step["step"], state="window-closed",
                                detail=f"the landed step {lane['session_step']}'s session ({wid}, {cmd}) was closed: this step starts in a fresh one")
             elif lane.get("session_step") == step["step"]:
                 # 2026-11-25 21:03-21:06 (alerts 1933-1935): a red step's fix round "in a new session" met the step's OWN last session,
                 # still open after its DONE. It is this step's session, which the loop sent: closed for the fresh one, never an alert
-                tmux_as_worker(j, "kill-window", "-t", wid)
+                reap_window(j, wid)
                 journal.append("queue", lane=lane["id"], step=step["step"], state="window-closed",
                                detail=f"this step's own last session ({wid}, {cmd}) was closed: its fix round starts in a fresh one")
             else:  # rule leftover-session: a window whose session's step has not landed is stale; closed, and the start goes on in a fresh one
-                tmux_as_worker(j, "kill-window", "-t", wid)
+                reap_window(j, wid)
                 journal.append("queue", lane=lane["id"], step=step["step"], state="window-closed", rule="leftover-session",
                                detail=f"a leftover session ({wid}, {cmd}) held the tmux window named {lane['id']}: closed by the rule, the start goes on")
         if lane.get("fresh") and not Path(a.worktree).exists() and step.get("head"):  # a retried batch: its head (in the engine repo) travels as a bundle
@@ -5357,7 +5417,7 @@ def real_procs(root) -> Procs:
         if j is None or not j.user:
             return
         for w in worker_windows(j, lane["id"]):  # #6496: the run is gone, so nothing else will end the session
-            tmux_as_worker(j, "kill-window", "-t", w)
+            reap_window(j, w)
 
     loop_cfg = rules.get("loop", {})
     remote_lane.CFG = remote_lane.load(rules, check_tool.load(root))
@@ -5486,7 +5546,7 @@ def real_procs(root) -> Procs:
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),
-                 silent_run=lambda lane, silent_s: silent_run(jail.load(root), lane, silent_s), kill_run=lambda lane: kill_run(jail.load(root), lane),
+                 silent_run=lambda lane, silent_s: silent_run(jail.load(root), lane, silent_s), kill_run=lambda lane: kill_run(jail.load(root), lane), reap_orphans=lambda lanes, starting: reap_orphan_panes(jail.load(root), lanes, starting),
                  landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, area_of=area_of, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
