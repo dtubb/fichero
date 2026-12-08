@@ -81596,7 +81596,7 @@
           "snapshot_interval_seconds": {
             "type": "number",
             "title": "Snapshot Interval Seconds",
-            "default": 0.0
+            "default": 86400.0
           },
           "snapshot_retention_count": {
             "type": "integer",
@@ -110956,12 +110956,259 @@
             "type": "string",
             "title": "Id"
           },
+          "parent_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Parent Id"
+          },
+          "node_kind": {
+            "type": "string",
+            "nullable": true,
+            "title": "Node Kind",
+            "default": "document"
+          },
+          "doc_type": {
+            "$ref": "#/components/schemas/DocType",
+            "default": "file"
+          },
+          "file_type": {
+            "$ref": "#/components/schemas/FileType",
+            "nullable": true
+          },
           "name": {
             "type": "string",
             "title": "Name"
           },
-          "doc_type": {
-            "$ref": "#/components/schemas/DocType"
+          "path": {
+            "type": "string",
+            "nullable": true,
+            "title": "Path"
+          },
+          "sequence": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Sequence"
+          },
+          "page_label": {
+            "type": "string",
+            "nullable": true,
+            "title": "Page Label"
+          },
+          "region_in_parent": {
+            "$ref": "#/components/schemas/NodeRegion",
+            "nullable": true
+          },
+          "bbox": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 4,
+            "nullable": true,
+            "title": "Bbox"
+          },
+          "prototype_key": {
+            "type": "string",
+            "nullable": true,
+            "title": "Prototype Key"
+          },
+          "alias_target_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Alias Target Id"
+          },
+          "page_content": {
+            "type": "string",
+            "nullable": true,
+            "title": "Page Content"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadata"
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Attributes",
+            "description": "Prototype-scoped node attributes. Saved-search nodes use this for their folded query/filter payload (#2591 F1)."
+          },
+          "source_authority": {
+            "$ref": "#/components/schemas/SourceAuthority",
+            "default": "unknown"
+          },
+          "source_metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Source Metadata",
+            "description": "Bibliographic metadata (SourceMetadata shape). See #908."
+          },
+          "date_original": {
+            "type": "string",
+            "nullable": true,
+            "title": "Date Original",
+            "description": "The date string as written on/about the document, verbatim."
+          },
+          "date_jdn": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Date Jdn",
+            "description": "Julian Day Number of the date (range start)."
+          },
+          "date_jdn_end": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Date Jdn End",
+            "description": "Julian Day Number of the range end."
+          },
+          "date_meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Date Meta",
+            "description": "HistoricalDate metadata: status, calendar_system, precision, display, source, confidence."
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "title": "Language",
+            "description": "Canonical name of the language this document is written in (#2092)."
+          },
+          "language_meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Language Meta",
+            "description": "Language provenance: status (known|unknown), source, confidence, basis. None = never determined."
+          },
+          "script": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script",
+            "description": "ISO 15924 script code this document is written in (#4938)."
+          },
+          "script_meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Script Meta",
+            "description": "Script provenance: status (known|unknown), source, confidence, basis, level. None = never determined."
+          },
+          "direction": {
+            "type": "string",
+            "nullable": true,
+            "title": "Direction",
+            "description": "Which way this document's text runs: ltr|rtl|ttb|btt|alternating|follows-baseline (#4938)."
+          },
+          "direction_meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Direction Meta",
+            "description": "Direction provenance: status, source, confidence, basis, level. None = never determined."
+          },
+          "is_workspace": {
+            "type": "boolean",
+            "title": "Is Workspace",
+            "description": "True when a folder document is presented as a workspace.",
+            "default": false
+          },
+          "curated_items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Curated Items",
+            "description": "Workspace-curated sources, annotations, and quotes. Stored as JSON so existing folder documents can opt in without a separate workspace table."
+          },
+          "structure": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Structure",
+            "description": "Programmatic book structure for PDF/file containers: chapters, sections, and subsections with page_range metadata (#1279)."
+          },
+          "provenance_chain": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Provenance Chain",
+            "description": "Chain of custody as a list of ProvenanceStep dicts: 'filed 1933, copied 1965, scanned 2019, accessed 2026'. Lets the inspector render lineage; queries by step.actor / step.date answer 'show me everything this scribe touched'."
+          },
+          "image_provenance": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Image Provenance",
+            "description": "For digitised images: photographer / capture_date / equipment / condition_notes. Separate from the broader provenance_chain because the same physical document can have multiple captures (initial scan + reshoot)."
+          },
+          "workflow_runs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Workflow Runs",
+            "description": "Workflow run provenance entries for this document. Each item records the workflow/model/result plus start and completion timestamps."
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status",
+            "default": "pending"
+          },
+          "is_read": {
+            "type": "boolean",
+            "title": "Is Read",
+            "default": false
+          },
+          "is_starred": {
+            "type": "boolean",
+            "title": "Is Starred",
+            "default": false
+          },
+          "is_flagged": {
+            "type": "boolean",
+            "title": "Is Flagged",
+            "default": false
+          },
+          "exclude_from_processing": {
+            "type": "boolean",
+            "title": "Exclude From Processing",
+            "description": "True when import/workflow processing should skip this document. Used by curation to keep selected rows out of downstream passes.",
+            "default": false
+          },
+          "exclude_from_search": {
+            "type": "boolean",
+            "title": "Exclude From Search",
+            "description": "True when search must not return this document (#4580): filtered from keyword/semantic/hybrid results and skipped by embedding. Curation for structural pages \u2014 covers, front matter \u2014 that are imported for completeness but are not content.",
+            "default": false
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
           },
           "deleted_at": {
             "type": "string",
@@ -110974,16 +111221,59 @@
             "nullable": true,
             "title": "Deleted By"
           },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order",
+            "default": 0
+          },
+          "child_count": {
+            "type": "integer",
+            "title": "Child Count",
+            "default": 0
+          },
+          "read_flag": {
+            "$ref": "#/components/schemas/ReadFlagInfo",
+            "nullable": true
+          },
+          "case_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Case Id"
+          },
+          "position_x": {
+            "type": "number",
+            "nullable": true,
+            "title": "Position X"
+          },
+          "position_y": {
+            "type": "number",
+            "nullable": true,
+            "title": "Position Y"
+          },
+          "position_z": {
+            "type": "number",
+            "nullable": true,
+            "title": "Position Z"
+          },
+          "rotation_z": {
+            "type": "number",
+            "nullable": true,
+            "title": "Rotation Z"
+          },
+          "scale": {
+            "type": "number",
+            "nullable": true,
+            "title": "Scale"
+          },
+          "z_index": {
+            "type": "integer",
+            "title": "Z Index",
+            "default": 0
+          },
           "item_count": {
             "type": "integer",
             "title": "Item Count",
             "description": "How many things inside it were deleted with it"
-          },
-          "from_folder_id": {
-            "type": "string",
-            "nullable": true,
-            "title": "From Folder Id",
-            "description": "The folder it was in"
           },
           "from_folder_path": {
             "type": "string",
@@ -111037,27 +111327,35 @@
             "title": "Why",
             "description": "Why it is in the Trash, in words"
           },
-          "document": {
-            "$ref": "#/components/schemas/Document"
+          "expected_thumbnail_path": {
+            "type": "string",
+            "title": "Expected Thumbnail Path",
+            "description": "Expected thumbnail path relative to package (may not exist yet).\n\nReturns package-relative path for multi-library support:\nstorage/thumbnails/{id[:2]}/{id}.jpg\n\nFor actual file access, use storage.get_thumbnail(doc, package_path).",
+            "readOnly": true
+          },
+          "expected_display_path": {
+            "type": "string",
+            "title": "Expected Display Path",
+            "description": "Expected display-size image path relative to package (may not exist yet).\n\nReturns package-relative path for multi-library support:\nstorage/thumbnails/{id[:2]}/{id}_display.jpg\n\nFor actual file access, use storage.get_display(doc, package_path).",
+            "readOnly": true
           }
         },
+        "additionalProperties": true,
         "type": "object",
         "required": [
           "id",
           "name",
-          "doc_type",
-          "deleted_at",
-          "deleted_by",
           "item_count",
-          "from_folder_id",
           "from_folder_path",
           "from_folder_state",
           "from_where",
           "reason",
           "why",
-          "document"
+          "expected_thumbnail_path",
+          "expected_display_path"
         ],
-        "title": "TrashItem"
+        "title": "TrashItem",
+        "description": "A Trash row: the document as the folder listing returns it (its `deleted_at` and `deleted_by` are the\nwhen and by whom), plus where it was from and why it is here."
       },
       "TrashListResponse": {
         "properties": {
@@ -111070,18 +111368,17 @@
           },
           "count": {
             "type": "integer",
-            "title": "Count",
-            "description": "Items in this page"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total",
-            "description": "Items in the Trash that this caller may see"
+            "title": "Count"
           },
           "withheld": {
             "type": "integer",
             "title": "Withheld",
             "default": 0
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Items in the Trash that this caller may see"
           }
         },
         "type": "object",
@@ -111090,7 +111387,8 @@
           "count",
           "total"
         ],
-        "title": "TrashListResponse"
+        "title": "TrashListResponse",
+        "description": "The folder listing's envelope (`items`, `count`, `withheld`) with the Trash's rows and a total."
       },
       "TraverseEdge": {
         "properties": {

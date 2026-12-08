@@ -20,7 +20,7 @@ from fichero_server.api.routes.document.documents import list_deleted_documents
 from fichero_server.api.routes.entity.entities import list_entities_impl
 from fichero_server.db.manager import db_manager
 from fichero_server.importers.sources_folder import find_sources_folder
-from fichero_server.models import ActionAudit, DocType, Document
+from fichero_server.models import ActionAudit, DocType, Document, DocumentListResponse
 from fichero_server.models.knowledge import EntityCurationState, KnowledgeClaim, KnowledgeEntity
 
 LIB = "/lib/test.fichero"
@@ -111,6 +111,44 @@ class TestTheListing:
         _delete(db, page)
 
         assert _trash(db).items[0].reason == "deleted"
+
+
+class TestTheListingIsTheFolderListingsShape:
+    """`safety.trash.listed-like-a-folder`: the envelope and the rows are the folder listing's, plus four more columns."""
+
+    def test_the_answer_is_the_folder_listings_envelope_of_documents(self, db):
+        folder = _doc(db, "Letters", kind=DocType.folder)
+        _delete(db, _doc(db, "p.jpg", folder), moved_to={"project": "Istmina", "transfer_id": "t-1"})
+
+        listing = _trash(db)
+
+        assert isinstance(listing, DocumentListResponse)
+        assert (listing.count, listing.withheld) == (1, 0)
+        row = listing.items[0]
+        assert isinstance(row, Document)
+        assert row.model_dump(mode="json").keys() >= Document.model_fields.keys() - {"embedding"}
+
+    def test_each_row_has_where_from_when_by_whom_and_why(self, db):
+        folder = _doc(db, "Letters", kind=DocType.folder)
+        _delete(db, _doc(db, "p.jpg", folder))
+
+        row = _trash(db).items[0].model_dump(mode="json")
+
+        assert (row["name"], row["from_where"], row["deleted_by"], row["why"]) == ("p.jpg", "Letters", "ana", "Deleted by ana")
+        assert row["deleted_at"] is not None
+
+    def test_the_route_serialises_the_folder_listings_shape(self, db):
+        from fichero_server.api.routes.document.documents import router
+
+        route = next(r for r in router.routes if getattr(r, "path", "") == "/trash")
+        assert issubclass(route.response_model, DocumentListResponse)
+
+
+    def test_the_contract_requires_the_rows_id(self):
+        """The generated Swift client reads `id` as non-optional only while the schema requires it."""
+        from fichero_server.api.routes.document.trash import TrashItem
+
+        assert "id" in TrashItem.model_json_schema()["required"]
 
 
 class TestPutBack:

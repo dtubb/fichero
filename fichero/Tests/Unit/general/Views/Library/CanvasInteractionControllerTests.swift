@@ -23,6 +23,8 @@ private final class SpyLayoutStore: CanvasLayoutPersisting {
     private(set) var savedItems: [CanvasItemLayout]?
     var saveResult = true
     var loadError: String?
+    /// The step names the controller asked for, one per save made with a step.
+    private(set) var stepNames: [String] = []
 
     func layout(for scopeId: String) -> [CanvasItemLayout] { rows }
 
@@ -30,6 +32,11 @@ private final class SpyLayoutStore: CanvasLayoutPersisting {
         savedItems = items
         if saveResult { rows = items } else { loadError = "save failed" }
         return saveResult
+    }
+
+    func saveLayout(folderId: String, items: [CanvasItemLayout], step: CanvasLayoutStep) async -> Bool {
+        stepNames.append(step.name)
+        return await saveLayout(folderId: folderId, items: items)
     }
 }
 
@@ -143,6 +150,23 @@ struct CanvasInteractionControllerTests {
         #expect(row?.x == 1.25)     // snap(1.13) → 1.25 on the 0.25 grid
         #expect(row?.y == -0.25)
         #expect(row?.z == 0.0)
+    }
+
+    @Test("a drag that ends elsewhere is ONE step named Move (#6552)")
+    func dragIsOneMoveStep() async {
+        let layout = SpyLayoutStore()
+        let controller = makeController(layout: layout, items: SpyItemStore(), selection: Box([]))
+        controller.beginDrag("drag")
+        await controller.endDrag(id: "drag", position: SIMD3<Double>(2, 1, 0), dropTarget: nil, modifiers: [])
+        #expect(layout.stepNames == ["Move"])
+    }
+
+    @Test("resizeItem is ONE step named Resize (#6552)")
+    func resizeIsOneStep() async {
+        let layout = SpyLayoutStore()
+        let controller = makeController(layout: layout, items: SpyItemStore(), selection: Box([]))
+        await controller.resizeItem(id: "x", to: CGSize(width: 2, height: 2), at: SIMD3<Double>(1, 1, 0))
+        #expect(layout.stepNames == ["Resize"])
     }
 
     @Test("a failed persist rolls the entity back to its pre-drag position")

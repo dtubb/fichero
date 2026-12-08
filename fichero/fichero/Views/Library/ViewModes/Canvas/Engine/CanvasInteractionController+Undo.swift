@@ -3,76 +3,67 @@ import Foundation
 import simd
 import SwiftUI
 
-// MARK: - Canvas move/resize, and their undo (#3084 / #4409)
+// MARK: - Canvas move and resize (#3084 / #4409)
 
-/// Split out of `CanvasInteractionController` by cohesion: the two mutations
-/// that register with the window `UndoManager`, plus the resize primitive they
-/// support.
+/// Split out of `CanvasInteractionController` by cohesion: the two one-row saves a move and a resize make.
 ///
-/// They share ONE pattern deliberately — undo applies the inverse and
-/// re-registers, so redo replays the change. #4409 requires a resize to be
-/// undoable "like any other mutation", and the way to guarantee that is to use
-/// the same pattern rather than to write a second one.
+/// Each is saved as the audited `canvas.layout.save` and registered as one step on the window's stack
+/// (`undo.one-path.no-local-closures`, #6552): ⌘Z takes the audit row back through the engine. Nothing here
+/// registers on an `UndoManager` of its own.
 extension CanvasInteractionController {
 
-    // MARK: Move + undo (#3084)
-
-    /// Persist a single item's snapped position — the undo/redo primitive and any
-    /// programmatic move. Reuses the exactly-one-row persist.
+    /// Persist a single item's snapped position, as the step "Move" — a programmatic move such as
+    /// pushing a card along z. Reuses the exactly-one-row persist.
     @discardableResult
     func moveItem(id: String, to worldPosition: SIMD3<Double>) async -> Bool {
-        await persistSingleRow(id: id, to: snap(worldPosition), rollbackTo: nil)
+        await persistSingleRow(
+            id: id, to: snap(worldPosition), rollbackTo: nil, stepName: CanvasLayoutStep.moveName(cards: 1)
+        )
     }
 
-    // MARK: - Resize + undo (#4409)
-
-    /// Persist a card's new size. Goes through the SAME exactly-one-row persist
-    /// as a move, so a resize can never become the pin-all-visible batch that
-    /// #3084 called save-poison.
+    /// Persist a card's new size, as the step "Resize". Goes through the SAME exactly-one-row persist
+    /// as a move, so a resize can never become the pin-all-visible batch that #3084 called save-poison.
     @discardableResult
     func resizeItem(id: String, to size: CGSize, at worldPosition: SIMD3<Double>) async -> Bool {
-        await persistSingleRow(id: id, to: worldPosition, size: size, rollbackTo: nil)
+        await persistSingleRow(id: id, to: worldPosition, size: size, rollbackTo: nil, stepName: "Resize")
     }
 
-    /// Register a resize with the window `UndoManager`, exactly as a move is —
-    /// #4409 requires resizing to be undoable "like any other mutation", and
-    /// the way to guarantee that is to use the same pattern rather than a
-    /// second one. Undo restores `origin` and registers the inverse, so redo
-    /// replays the resize.
-    func registerResizeUndo(
+    /// The one-row save every drag, move and resize goes through; with a `stepName` it registers one window step.
+    @discardableResult
+    func persistSingleRow(
         id: String,
-        at worldPosition: SIMD3<Double>,
-        origin: CGSize,
-        destination: CGSize,
-        undoManager: UndoManager?
-    ) {
-        guard let undoManager, origin != destination else { return }
-        undoManager.registerUndo(withTarget: self) { controller in
-            MainActor.assumeIsolated {
-                Task { await controller.resizeItem(id: id, to: origin, at: worldPosition) }
-                controller.registerResizeUndo(
-                    id: id, at: worldPosition, origin: destination, destination: origin, undoManager: undoManager
-                )
+        to position: SIMD3<Double>,
+        size: CGSize? = nil,
+        rollbackTo origin: SIMD3<Double>?,
+        stepName: String? = nil
+    ) async -> Bool {
+        var rows = layoutStore.layout(for: scopeId)
+        if let index = rows.firstIndex(where: { $0.itemId == id }) {
+            rows[index].x = position.x
+            rows[index].y = position.y
+            rows[index].z = position.z
+            if let size {
+                rows[index].w = Double(size.width)
+                rows[index].h = Double(size.height)
             }
+        } else {
+            rows.append(CanvasItemLayout(
+                itemId: id,
+                x: position.x, y: position.y, z: position.z,
+                w: size.map { Double($0.width) }, h: size.map { Double($0.height) }
+            ))
         }
-        undoManager.setActionName("Resize")
-    }
-
-    /// Register a drag move with the window `UndoManager` (position before/after,
-    /// #3084). The canonical move pattern: undoing moves back to `from` and
-    /// re-registers the inverse, so redo replays the move — repeatable both ways.
-    func registerMoveUndo(id: String, origin: SIMD3<Double>, destination: SIMD3<Double>, undoManager: UndoManager?) {
-        guard let undoManager, origin != destination else { return }
-        undoManager.registerUndo(withTarget: self) { controller in
-            // UndoManager invokes the handler on the thread that called undo()
-            // (main, for UI), so assume main-actor isolation to reach the
-            // @MainActor controller. Undoing moves back to `origin` and registers
-            // the inverse, so redo replays the move — repeatable both directions.
-            MainActor.assumeIsolated {
-                Task { await controller.moveItem(id: id, to: origin) }
-                controller.registerMoveUndo(id: id, origin: destination, destination: origin, undoManager: undoManager)
-            }
+        let succeeded: Bool
+        if let stepName {
+            succeeded = await layoutStore.saveLayout(
+                folderId: scopeId, items: rows, step: CanvasLayoutStep(name: stepName, steps: windowSteps)
+            )
+        } else {
+            succeeded = await layoutStore.saveLayout(folderId: scopeId, items: rows)
         }
-        undoManager.setActionName("Move")
+        if !succeeded, let origin {
+            onRollback?(id, origin)
+        }
+        return succeeded
     }
 }
