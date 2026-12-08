@@ -161,7 +161,7 @@ Every open line names its test, and none of the test files exists yet unless the
 - `crypto.signin.rekey-over-a-session` [OK] (#2403) — a signed-in client registers a new key by proving both: the
   request is signed by the old key and by the new one. The old key is then retired and no longer signs in. Revoking a
   person or a client (`multiuser.revoke-a-person-or-a-client`, `transport/multiuser-always-on.md`) works before,
-  during and after. Route: `POST /api/auth/rekey`. Test: `fichero-server/tests/unit/security/test_sign_in_key_algorithms.py`.
+  during and after. Test: `fichero-server/tests/unit/security/test_sign_in_key_algorithms.py`. Built: `POST /api/auth/rekey`.
 - `crypto.signin.new-keys-are-strongest-common` [GAP] (#2403) — a new owner or client key is ML-DSA-65 when the
   engine it registers with accepts it, else P-384; the app asks the engine which it accepts and never guesses from a
   version. Test (to write): a Swift test `SignInKeyAlgorithmTests.swift` in `fichero/Tests/Unit/general/Services/`.
