@@ -24,7 +24,7 @@ struct SyncedKeySignInTests {
     }
 
     @Test func theSignatureNamesTheKeyAndVerifiesWithIt() async throws {
-        let key = P256.Signing.PrivateKey()
+        let key = MLDSA65.PrivateKey()
         let transport = Transport()
         let token = try await SyncedKeySignIn(transport: transport, key: key)
             .signIn(deviceName: "Daniel's iPhone", host: "air.tail1234.ts.net")
@@ -33,10 +33,9 @@ struct SyncedKeySignInTests {
         #expect(sent.device == "Daniel's iPhone" && sent.host == "air.tail1234.ts.net" && sent.pem == key.publicKey.pemRepresentation)
         let message = KeySignInMessage.bytes(
             engineID: "eng", keyHash: KeySignInMessage.keyHash(publicKeyPEM: sent.pem), nonce: "n1", expiresAt: 1_900_000_000)
-        let der = try #require(Data(base64Encoded: sent.signature))
-        let signature = try P256.Signing.ECDSASignature(derRepresentation: der)
+        let signature = try #require(Data(base64Encoded: sent.signature))
         #expect(key.publicKey.isValidSignature(signature, for: message))
-        #expect((String(bytes: message, encoding: .utf8) ?? "").hasPrefix("fichero-key-sign-in-v1\u{0}eng\u{0}"))
+        #expect((String(bytes: message, encoding: .utf8) ?? "").hasPrefix("fichero-key-sign-in-v2\u{0}ml-dsa-65\u{0}eng\u{0}"))
     }
 
     @Test func thePasswordIsAlwaysLastAndTheKeyFirst() {

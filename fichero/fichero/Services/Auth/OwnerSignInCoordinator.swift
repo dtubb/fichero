@@ -34,6 +34,21 @@ nonisolated struct GeneratedSignInTransport: SignInTransport, @unchecked Sendabl
         }
     }
 
+    func rekey(nonce: String, newPublicKeyPEM: String, oldSignature: String, newSignature: String) async throws {
+        let request = Components.Schemas.RekeyRequest(
+            nonce: nonce, newPublicKeyPem: newPublicKeyPEM, oldSignature: oldSignature, newSignature: newSignature
+        )
+        let response = try await client.api.rekeyApiAuthRekeyPost(body: .json(request))
+        switch response {
+        case .ok:
+            return
+        case .unprocessableContent:
+            throw Failure.refused(statusCode: 422)
+        case .undocumented(let statusCode, _):
+            throw Failure.refused(statusCode: statusCode)
+        }
+    }
+
     func firstRun(
         launchSecret: String, displayName: String, clientName: String, host: String, publicKeyPEM: String
     ) async throws -> String {

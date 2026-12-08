@@ -5,24 +5,32 @@ import Security
 
 /// The owner's sign-in key, in the Keychain and synchronised through iCloud Keychain (multiuser-always-on).
 ///
-/// A P-256 key stored as a synchronizable generic password, NOT a Secure Enclave key: the Enclave cannot sync, and
-/// the person's other devices must answer the same challenge with the same key. `AfterFirstUnlock`, no
-/// user-presence prompt, so the owner's own Mac never asks. The Keychain access group is shared by every bundle id
-/// (Dev, Alpha, Beta, App Store, iOS) so a build reopens the same person.
+/// An ML-DSA-65 key stored as a synchronizable generic password, NOT a Secure Enclave key: the Enclave cannot sync, and
+/// the person's other devices must answer the same challenge with the same key. The item records its algorithm
+/// (`kSecAttrDescription`), so another device loads the right type and a future algorithm is one value
+/// (`crypto.signin.algorithm-per-key`). `AfterFirstUnlock`, no user-presence prompt, so the owner's own Mac never
+/// asks. The Keychain access group is shared by every bundle id (Dev, Alpha, Beta, App Store, iOS) so a build
+/// reopens the same person.
+///
+/// A replacement key is staged in a second item and only moves over the first once the engine has confirmed it
+/// (`crypto.signin.rekey-over-a-session`): a failed re-key leaves the old key where it was.
 nonisolated struct OwnerKeyStore: OwnerKeyProviding {
     private static let logger = Logger(subsystem: "app.fichero.fichero", category: "OwnerKey")
     static let service = "app.fichero.fichero.owner-key"
     static let account = "owner-signing-key"
+    static let stagedAccount = "owner-signing-key-next"
+    static let algorithm = SignInAlgorithm.mlDSA65
 
     /// Test seam: a different service name keeps a test run away from the real key.
     var serviceName: String = OwnerKeyStore.service
+    var account: String = OwnerKeyStore.account
 
     /// The synchronised item, in the shared access group. Needs the `keychain-access-groups` entitlement.
     private var baseQuery: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: serviceName,
-            kSecAttrAccount as String: Self.account,
+            kSecAttrAccount as String: account,
             kSecAttrSynchronizable as String: kCFBooleanTrue as Any
         ]
     }
@@ -34,53 +42,111 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: serviceName,
-            kSecAttrAccount as String: Self.account
+            kSecAttrAccount as String: account
         ]
+    }
+
+    private var staged: OwnerKeyStore {
+        var copy = self
+        copy.account = Self.stagedAccount
+        return copy
     }
 
     /// True for the status a build without the keychain entitlement gets.
     static func needsLocalFallback(_ status: OSStatus) -> Bool { status == errSecMissingEntitlement }
 
     /// The stored key, or nil when this device holds none. Never creates one (`multiuser.second-device-by-synced-key`).
-    func loadExisting() throws -> P256.Signing.PrivateKey? {
+    /// Throws `KeychainError.outdatedAlgorithm` for an item made by an older build (a P-256 key).
+    func loadExisting() throws -> MLDSA65.PrivateKey? {
         try load(baseQuery) ?? load(localQuery)
     }
 
-    func loadOrCreate() throws -> P256.Signing.PrivateKey {
-        if let existing = try loadExisting() { return existing }
-        let key = P256.Signing.PrivateKey()
-        var add = baseQuery
-        add[kSecValueData as String] = key.rawRepresentation
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        var status = SecItemAdd(add as CFDictionary, nil)
-        if status == errSecDuplicateItem, let raced = try load(baseQuery) { return raced }  // another device or process won
+    func loadOrCreate() throws -> MLDSA65.PrivateKey {
+        do {
+            if let existing = try loadExisting() { return existing }
+        } catch KeychainError.outdatedAlgorithm {
+            // The engine no longer accepts that key, so it is worth nothing: replace it in place, never beside it.
+            Self.logger.warning("The stored owner key is not ML-DSA-65: replacing it")
+            let key = MLDSA65.PrivateKey()
+            try overwrite(with: key)
+            return key
+        }
+        let key = MLDSA65.PrivateKey()
+        try add(key)
+        return key
+    }
+
+    /// Makes the replacement key and keeps it in its own item; the current key is untouched.
+    func stageReplacement() throws -> MLDSA65.PrivateKey {
+        discardReplacement()
+        let key = MLDSA65.PrivateKey()
+        try staged.add(key)
+        return key
+    }
+
+    /// The engine confirmed the staged key: it becomes the stored key and the staged item goes. Nothing is deleted first.
+    func confirmReplacement() throws {
+        guard let key = try staged.loadExisting() else { throw KeychainError.nothingStaged }
+        try overwrite(with: key)
+        discardReplacement()
+    }
+
+    /// The engine refused (or the call failed): the staged key is dropped and the stored key stays.
+    func discardReplacement() {
+        for query in [staged.baseQuery, staged.localQuery] { SecItemDelete(query as CFDictionary) }
+    }
+
+    private func attributes(for key: MLDSA65.PrivateKey) -> [String: Any] {
+        [
+            kSecValueData as String: key.integrityCheckedRepresentation,
+            kSecAttrDescription as String: Self.algorithm,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock
+        ]
+    }
+
+    private func add(_ key: MLDSA65.PrivateKey) throws {
+        var status = SecItemAdd(baseQuery.merging(attributes(for: key)) { $1 } as CFDictionary, nil)
+        if status == errSecDuplicateItem { throw KeychainError.status(status) }  // another device or process won: load it
         if Self.needsLocalFallback(status) {
             Self.logger.warning("No keychain entitlement (OSStatus \(status)): the owner key is kept on this Mac only, not synced")
-            add = localQuery
-            add[kSecValueData as String] = key.rawRepresentation
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-            status = SecItemAdd(add as CFDictionary, nil)
-            if status == errSecDuplicateItem, let raced = try load(localQuery) { return raced }
+            status = SecItemAdd(localQuery.merging(attributes(for: key)) { $1 } as CFDictionary, nil)
         }
         guard status == errSecSuccess else {
             Self.logger.error("Could not store the owner key: OSStatus \(status)")
             throw KeychainError.status(status)
         }
-        return key
+    }
+
+    /// Replaces the stored item's key and algorithm in one update.
+    private func overwrite(with key: MLDSA65.PrivateKey) throws {
+        var status = SecItemUpdate(baseQuery as CFDictionary, attributes(for: key) as CFDictionary)
+        if status == errSecItemNotFound || Self.needsLocalFallback(status) {
+            status = SecItemUpdate(localQuery as CFDictionary, attributes(for: key) as CFDictionary)
+        }
+        guard status == errSecSuccess else {
+            Self.logger.error("Could not replace the owner key: OSStatus \(status)")
+            throw KeychainError.status(status)
+        }
     }
 
     /// nil when nothing is stored there, or when this build may not read that item (-34018): the caller tries the
     /// this-Mac-only item next.
-    private func load(_ base: [String: Any]) throws -> P256.Signing.PrivateKey? {
+    private func load(_ base: [String: Any]) throws -> MLDSA65.PrivateKey? {
         var query = base
         query[kSecReturnData as String] = true
+        query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
         switch status {
         case errSecSuccess:
-            guard let data = item as? Data else { throw KeychainError.unreadable }
-            return try P256.Signing.PrivateKey(rawRepresentation: data)
+            guard let found = item as? [String: Any], let data = found[kSecValueData as String] as? Data else {
+                throw KeychainError.unreadable
+            }
+            guard found[kSecAttrDescription as String] as? String == Self.algorithm else {
+                throw KeychainError.outdatedAlgorithm
+            }
+            return try MLDSA65.PrivateKey(integrityCheckedRepresentation: data)
         case errSecItemNotFound:
             return nil
         case _ where Self.needsLocalFallback(status):
@@ -92,9 +158,24 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
         }
     }
 
-    enum KeychainError: Error, Equatable {
+    enum KeychainError: Error, Equatable, LocalizedError {
         case status(OSStatus)
         case unreadable
+        case outdatedAlgorithm
+        case nothingStaged
+
+        var errorDescription: String? {
+            switch self {
+            case .outdatedAlgorithm:
+                return "This device's sign-in key was made by an older version and is no longer accepted. Sign in again on this device to make a new one."
+            case .nothingStaged:
+                return "There is no replacement sign-in key to confirm. The current key is still in use."
+            case .status(let code):
+                return "The sign-in key could not be read or stored (Keychain error \(code)). The current key is still in use."
+            case .unreadable:
+                return "The stored sign-in key could not be read. The current key is still in use."
+            }
+        }
     }
 }
 

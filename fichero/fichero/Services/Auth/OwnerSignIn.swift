@@ -7,13 +7,27 @@ import Foundation
 /// that relays one engine's nonce to this app gets a signature the other engine rejects. The engine rebuilds the
 /// same bytes from its OWN engine id and the stored expiry (`_sign_in_message` in `accounts.py`).
 nonisolated enum SignInMessage {
-    static let signInPurpose = "fichero-sign-in-v1"
+    static let signInPurpose = "fichero-sign-in-v2"
     static let resetPurpose = "fichero-reset-v1"
+    static let rekeyPurpose = "fichero-rekey-v1"
 
+    /// The message names the algorithm, so a signature made for one is never checked as another.
     static func bytes(
         purpose: String = signInPurpose, engineID: String, clientID: String, nonce: String, expiresAt: Int
     ) -> Data {
-        Data([purpose, engineID, clientID, nonce, String(expiresAt)].joined(separator: "\u{0}").utf8)
+        Data([purpose, SignInAlgorithm.mlDSA65, engineID, clientID, nonce, String(expiresAt)]
+            .joined(separator: "\u{0}").utf8)
+    }
+
+    /// What the old and the new key both sign to replace a sign-in key (`_rekey_message` in `accounts.py`).
+    static func rekeyBytes(
+        engineID: String, clientID: String, nonce: String, expiresAt: Int, newPublicKeyPEM: String
+    ) -> Data {
+        let keyHash = KeySignInMessage.keyHash(publicKeyPEM: newPublicKeyPEM)
+        return Data([
+            rekeyPurpose, engineID, clientID, nonce, String(expiresAt),
+            SignInAlgorithm.mlDSA65, SignInAlgorithm.mlDSA65, keyHash
+        ].joined(separator: "\u{0}").utf8)
     }
 }
 
@@ -34,6 +48,8 @@ nonisolated protocol SignInTransport: Sendable {
     func challenge(clientID: String) async throws -> SignInChallenge
     /// Returns the session token.
     func signIn(clientID: String, nonce: String, signature: String) async throws -> String
+    /// Replaces this client's key; the session is the signed-in one. Throws `SignInRefusal` when the engine refuses.
+    func rekey(nonce: String, newPublicKeyPEM: String, oldSignature: String, newSignature: String) async throws
     /// First launch only, over the local socket with the launch secret. Returns the new client's id.
     func firstRun(
         launchSecret: String, displayName: String, clientName: String, host: String, publicKeyPEM: String
@@ -46,8 +62,14 @@ nonisolated protocol SignInTransport: Sendable {
 }
 
 nonisolated protocol OwnerKeyProviding: Sendable {
-    /// The owner's P-256 key, created on first use. The same key on every device of the person (iCloud Keychain).
-    func loadOrCreate() throws -> P256.Signing.PrivateKey
+    /// The owner's ML-DSA-65 key, created on first use. The same key on every device of the person (iCloud Keychain).
+    func loadOrCreate() throws -> MLDSA65.PrivateKey
+    /// A replacement key, kept apart: the current key is untouched until `confirmReplacement`.
+    func stageReplacement() throws -> MLDSA65.PrivateKey
+    /// The engine accepted the staged key: it becomes the stored key.
+    func confirmReplacement() throws
+    /// The engine did not accept it: the staged key is dropped and the stored key stays.
+    func discardReplacement()
 }
 
 nonisolated protocol ClientIDStoring: Sendable {
@@ -88,10 +110,32 @@ actor AppSignInService {
         let message = SignInMessage.bytes(
             engineID: challenge.engineID, clientID: clientID, nonce: challenge.nonce, expiresAt: challenge.expiresAt
         )
-        let signature = try keys.loadOrCreate().signature(for: message)
-        return try await transport.signIn(
-            clientID: clientID, nonce: challenge.nonce, signature: signature.derRepresentation.base64EncodedString()
-        )
+        let signature = try keys.loadOrCreate().signatureBase64(for: message)
+        return try await transport.signIn(clientID: clientID, nonce: challenge.nonce, signature: signature)
+    }
+
+    /// Key rotation: the replacement is staged, the engine is asked to swap it in (signed by the old and the new key),
+    /// and only its acceptance moves the new key over the old. Any refusal leaves the old key stored and rethrows.
+    func rekey() async throws {
+        guard let clientID = clients.clientID() else { throw Failure.notRegistered }
+        let old = try keys.loadOrCreate()
+        let new = try keys.stageReplacement()
+        do {
+            let challenge = try await transport.challenge(clientID: clientID)
+            let newPEM = new.publicKey.pemRepresentation
+            let message = SignInMessage.rekeyBytes(
+                engineID: challenge.engineID, clientID: clientID, nonce: challenge.nonce,
+                expiresAt: challenge.expiresAt, newPublicKeyPEM: newPEM
+            )
+            try await transport.rekey(
+                nonce: challenge.nonce, newPublicKeyPEM: newPEM,
+                oldSignature: try old.signatureBase64(for: message), newSignature: try new.signatureBase64(for: message)
+            )
+        } catch {
+            keys.discardReplacement()
+            throw error
+        }
+        try keys.confirmReplacement()
     }
 
     /// First launch: make the key, register it as this app's client through `first-run`, then sign in.
