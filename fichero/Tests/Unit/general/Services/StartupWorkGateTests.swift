@@ -270,4 +270,16 @@ struct StartupWorkGateTests {
         #expect(!body.contains("Thread.sleep"), "launch port wait must not block a thread (#3928)")
         #expect(body.contains("Task.sleep"), "launch port wait should suspend cooperatively (#3928)")
     }
+
+    @Test("the reused-TLS launch path sweeps orphans inside a detached task")
+    func reusedTLSLaunchSweepIsOffMain() throws {
+        let source = try Self.appSource("Services/EmbeddedBackendService+Spawn.swift")
+        let call = try #require(source.range(of: "Self.sweepOrphanEnginesIfAllowed()"))
+        let preface = source[source.startIndex..<call.lowerBound]
+        let detached = try #require(preface.range(of: "Task.detached", options: .backwards))
+        #expect(
+            !preface[detached.upperBound...].contains("\n    }\n"),
+            "the orphan sweep (pgrep, ps, Thread.sleep) must sit inside the detached task, not on the main actor (#3928)"
+        )
+    }
 }
