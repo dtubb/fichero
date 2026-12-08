@@ -454,7 +454,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   test_soak_run_cloud_columns_7336.
 - `runner.mac.stays-usable-while-fast` — **[GAP]** (#7329; extends `runner.mac.stays-usable`) while the cores are in use by a run the app
   takes under 2% of a core for its Activity window (`recipes-run.speed.activity-window-cheap` owns it) and the person's own throttle
-  (half the performance cores, background QoS) still applies when the Mac is in use. *Test (to write):* the soak's
+  (half the performance cores, background QoS) still applies when the Mac is in use. Swap is allowed; lag is not: the soak's main-thread hitch probe reads under 100 ms while the run uses the machine flat out (`recipes-run.speed.mac-stays-responsive`). *Test (to write):* the soak's
   `runner.speed.activity-cpu` row.
 
 ### E. The hand-run paths (the context menus, the workflow bar, the recipe runner)

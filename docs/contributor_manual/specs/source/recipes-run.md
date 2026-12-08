@@ -943,21 +943,35 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   apply and, when memory allows, several model copies or steps run at once, Kraken, YOLO, MLX and the embedder side by side
   (on an Ultra of 24 to 32 CPU cores, 60 to 80 GPU cores and 96 to 512 GB, the runner uses all of it). The same code scales down: on an 8 GB M1 it runs one
   model with a small batch picked from the measured free memory (likely 2 pages), the GPU still used and the threads still on,
-  never swapping and the Mac staying usable, slower than an Ultra and still faster than today. On 16 GB or less the sizing
+  the app and the desktop staying responsive, slower than an Ultra and still faster than today. On 16 GB or less the sizing
   stays safe and the rule holds. Acceptance also includes a 30-page soak on the 8 GB M1 Air (runner m1air) with pages a minute
-  before and after and zero swap. Baseline: the sizes are constants today (`_PAGE_BYTES`, one page in flight on a 16 GB Mac
+  before and after, with the app and the desktop responsive (the hitch probe of `recipes-run.speed.mac-stays-responsive`). Baseline: the sizes are constants today (`_PAGE_BYTES`, one page in flight on a 16 GB Mac
   with 4.5 GB free); no Ultra measured. Test (to write): test_sizing_scales_with_the_machine_7335 (a fake 32-core, 192 GB machine
   picks more pages, threads and models at once than an 8-core, 16 GB one, and an 8 GB machine stays at one heavy model in
   flight), then the soak on a big Mac.
+- `recipes-run.speed.mac-stays-responsive` — **[GAP]** (#7329; owner, 2026-12-08: swap is allowed, lag is not) while a run uses the
+  machine flat out the app and the desktop stay responsive: a main-thread hitch probe reads under 100 ms, and new heavy work is
+  held only under heavy swap with lag. Baseline: not measured. Test (to write): test_main_thread_hitch_probe_during_a_run_7329 and the
+  soak's probe column on the iMac and the 8 GB M1 Air.
+- `recipes-run.speed.kraken-knobs-measured` — **[GAP]** (#7335) each Kraken knob is measured on the fixture pages, seconds a page and
+  accuracy recorded in `recipes-run-speed-baseline.md`, and set to the fastest value that keeps the readings equal or better: device
+  `mps`; the recognition `batch_size`, with lines bucketed by width; the segmentation input size from the model's `hyper_params`
+  (a big scan is not upscaled first); `no_legacy_polygons` (the faster polygon extractor); `num_line_workers` against the thread pool
+  (`recipes-run.speed.threads-for-cpu-work`). Baseline: device CPU, reader batch size 1, `num_line_workers=0`; not measured per knob.
+  Test (to write): test_kraken_knobs_keep_the_readings_7335.
+- `recipes-run.speed.yolo-knobs-measured` — **[GAP]** (#7335) each YOLO knob is measured the same way and set to the fastest value that
+  keeps accuracy: `device=mps`, `half=True`, `batch=N`, `imgsz` as small as keeps accuracy, the model size, and a Core ML export.
+  Baseline: not measured. Test (to write): test_yolo_knobs_keep_the_detections_7335.
 - `recipes-run.speed.pages-flow-between-stages` — **[GAP]** (#7329) a page starts a step as soon as the step it needs has
-  finished on that page: Find Lines on a page once its regions are done, a cloud review once its local read is done, the
+  finished on that page, and a page with its reading goes to the cloud steps (review, normalise, translate) in batches while Kraken
+  reads the next pages, local and cloud work running at the same time: Find Lines on a page once its regions are done, a cloud review once its local read is done, the
   embedder on a page without waiting for Kraken on the others. The gap between two steps on a run is under 5 seconds
   while any page is ready. Baseline: step-major per batch (section 3), so each step waits for the step before on every
   page; idle gaps between stages not measured. Test (to write):
   test_pages_flow_between_stages_7329 (a page's second step starts before the
   last page's first step ends).
 - `recipes-run.speed.model-loaded-once-per-run` — **[PARTIAL]** (#7329; one load a batch is built, `test_one_mlx_load_per_batch.py`)
-  each heavy model is loaded once for a run and kept for every page and folder, counted at the loader; load time is under
+  each heavy model stays loaded for the whole run, across stages, folders and steps, never loaded or unloaded per page or per step, released only when the run ends or memory truly needs it, and the loads of a run are counted at the loader (target: 1 a model); load time is under
   10% of the step's time. Baseline: 65 s of wall time for 8.7 s of work on one step (the owner's run). Test (to write):
   test_one_model_load_per_run_7329.
 - `recipes-run.speed.cloud-in-flight` — **[GAP]** (#7336) a cloud step has 8 pages in flight per provider by default, adjusted to
@@ -995,7 +1009,7 @@ Each behaviour's baseline cell in `recipes-run-speed-baseline.md` is replaced by
 builds it; no step flips to [OK] without the target met on the iMac's 30 fixture pages.
 A speed step lands only when all three hold, and its commit message shows them (owner, 2026-12-08): (1) the same results
 as the serial path on the fixture pages, segments, readings and order identical; (2) `scripts/soak_run.py` on 30 pages with
-no page lost or done twice, no failure, memory flat and no swap; (3) pages a minute at the target. Faster but wrong, or right
+no page lost or done twice, no failure, memory flat, and the app and the desktop responsive (the main-thread hitch probe under 100 ms); (3) pages a minute at the target. Faster but wrong, or right
 but not faster, is not done.
 
 ## Changes to existing behaviours
