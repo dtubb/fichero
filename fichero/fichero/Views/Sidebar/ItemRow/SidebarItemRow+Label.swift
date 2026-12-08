@@ -235,7 +235,7 @@ extension SidebarItemRow {
             return ("arrowshape.turn.up.right.fill", Color.gray)
         }
         switch doc.ingestMode {
-        case .link:
+        case .link, .index:
             return ("arrow.up.forward.square.fill", Color.accentColor)
         case .move:
             return ("arrow.right.square.fill", Color.orange)

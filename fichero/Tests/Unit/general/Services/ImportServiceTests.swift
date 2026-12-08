@@ -57,6 +57,21 @@ struct ImportServiceTests {
         #expect(!service.contains("importFileApiDocumentsImportPost"))
     }
 
+    @Test("the app declares one IngestMode and DocumentService has no ingestFolder (#3288)")
+    func oneIngestModeAndNoSecondFolderIngest() throws {
+        let root = try AppSource.root()
+        let files = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
+        var declarations: [String] = []
+        for case let url as URL in files where url.pathExtension == "swift" {
+            let source = try String(contentsOf: url, encoding: .utf8)
+            if source.contains("enum IngestMode") { declarations.append(url.lastPathComponent) }
+        }
+        #expect(declarations == ["ImportServiceTypes.swift"])
+
+        let documents = try String(contentsOf: root.appendingPathComponent("Services/DocumentService.swift"), encoding: .utf8)
+        #expect(!documents.contains("func ingestFolder"))
+    }
+
     @Test("link-mode ingest still uses the path-based JSON route")
     func linkModeUsesPathBasedJSONRoute() async throws {
         // Build the same JSON body the service uses for non-copy modes.

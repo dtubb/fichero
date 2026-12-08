@@ -95,12 +95,12 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`), and the Mac client's copy-mode drop
   sends its files as one by-path set request
   (`fichero/Tests/Unit/general/Services/ImportServiceTests.swift`, `copyModeDropSendsOneByPathSetRequest`).
-- `importer.dead-fe-surface-cleanup` — **[BROKEN]** (#3288) the Mac client has one import service and one mode
-  type. Today `ingestFolder` in `fichero/fichero/Services/DocumentService.swift` has no caller outside a test and
-  repeats `startFolderImport` (`fichero/fichero/Services/ImportService+Ingest.swift`); `IngestMode` is declared
-  twice (`fichero/fichero/Models/Document+Behaviour.swift`, `fichero/fichero/Services/ImportServiceTypes.swift`);
-  and the AppleScript import command calls the one-file route itself. Kept: `ImportService` and its
-  `IngestMode`; the rest is deleted or calls it.
+- `importer.dead-fe-surface-cleanup` — **[OK]** (#3288) the Mac client has one import service and one mode
+  type. `IngestMode` is declared once (`fichero/fichero/Services/ImportServiceTypes.swift`); `Document.ingestMode`
+  reads the engine's lower-case metadata through it. `DocumentService` has no `ingestFolder`; the AppleScript
+  import command calls `ImportService.importFiles` and refuses a mode other than link, copy or move
+  (`fichero/Tests/Unit/general/Services/ImportServiceTests.swift`, `oneIngestModeAndNoSecondFolderIngest`;
+  `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift`, `importRefusesAnUnknownMode`).
 - `importer.language-detection-says-not-reliable` — **[BROKEN]** (#7242) one detector answers what language a
   text is in, and says when it cannot tell. *Built:* the detector in
   `fichero-server/src/fichero_server/llm/multilingual.py` says so
