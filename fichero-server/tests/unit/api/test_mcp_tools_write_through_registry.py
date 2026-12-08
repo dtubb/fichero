@@ -110,10 +110,152 @@ def test_the_scan_itself_would_catch_a_real_bypass():
     """Proving the detector fires, rather than trusting a green run with an
     empty ALLOWED_BYPASSES -- a source-scan test that can only ever pass
     trivially would be worthless."""
-    tree = ast.parse(
-        "async def f(db):\n"
-        "    db.delete(x)\n"
-    )
+    tree = ast.parse("async def f(db):\n    db.delete(x)\n")
     fn = tree.body[0]
     assert list(_db_write_calls(fn))
     assert not _calls_registry_invoke(fn)
+
+
+# --- the mutating operations the generated CLI and MCP tools expose, diffed against the registry (#4847) ---
+
+import importlib.util  # noqa: E402
+import json  # noqa: E402
+import re  # noqa: E402
+import sys  # noqa: E402
+
+_REPO = Path(__file__).resolve().parents[4]
+_OPENAPI = _REPO / "fichero-server" / "tests" / "contracts" / "openapi.json"
+_MCP_TOOLS = (
+    _REPO / "fichero-mcp" / "src" / "fichero_mcp" / "openapi_tools_generated.py"
+)
+_CLI_SURFACE = (
+    _REPO / "fichero-cli" / "src" / "fichero_cli" / "openapi_surface_generated.py"
+)
+_ROUTES = _REPO / "fichero-server" / "src" / "fichero_server" / "api" / "routes"
+_BASELINE = (
+    _REPO / "fichero-server" / "scripts" / "routes_outside_action_layer_baseline.json"
+)
+_ALLOWLIST = _REPO / "scripts" / "routes_action_layer_allowlist.json"
+_MUTATING = ("post", "put", "patch", "delete")
+
+
+def _load_route_scan():
+    sys.path.insert(0, str(_REPO / "scripts"))
+    spec = importlib.util.spec_from_file_location(
+        "check_routes_use_action_layer",
+        _REPO / "scripts" / "check_routes_use_action_layer.py",
+    )
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _mutating_operations() -> dict[tuple[str, str], str]:
+    """{(METHOD, path): handler function name} for every mutating operation in the contract."""
+    paths = json.loads(_OPENAPI.read_text(encoding="utf-8"))["paths"]
+    out: dict[tuple[str, str], str] = {}
+    for path, item in paths.items():
+        for method, op in item.items():
+            if method not in _MUTATING:
+                continue
+            suffix = re.sub(r"\W", "_", path) + "_" + method
+            op_id = op["operationId"]
+            out[(method.upper(), path)] = (
+                op_id[: -len(suffix)] if op_id.endswith(suffix) else op_id
+            )
+    return out
+
+
+def _exposed(text: str, pattern: str) -> set[tuple[str, str]]:
+    return {(m.group(1), m.group(2)) for m in re.finditer(pattern, text)}
+
+
+def _mcp_mutating() -> set[tuple[str, str]]:
+    found = _exposed(
+        _MCP_TOOLS.read_text(encoding="utf-8"),
+        r"Route: (POST|PUT|PATCH|DELETE) (/\S+) \(toolset",
+    )
+    return found
+
+
+def _cli_mutating() -> set[tuple[str, str]]:
+    return _exposed(
+        _CLI_SURFACE.read_text(encoding="utf-8"),
+        r"\((POST|PUT|PATCH|DELETE) (/[^)\s]+)\)\.",
+    )
+
+
+def _surface_diff(
+    operations: dict[tuple[str, str], str],
+    exposed: set[tuple[str, str]],
+    bare_names: set[str],
+    route_names: set[str],
+    remainder_names: set[str],
+) -> list[str]:
+    problems: list[str] = []
+    for key in sorted(exposed):
+        method, path = key
+        handler = operations.get(key)
+        if handler is None:
+            problems.append(
+                f"{method} {path}: exposed but not a mutating operation of the contract"
+            )
+        elif handler not in route_names:
+            problems.append(
+                f"{method} {path}: no route function named `{handler}` is found"
+            )
+        elif handler in bare_names and handler not in remainder_names:
+            problems.append(
+                f"{method} {path}: handler `{handler}` writes outside registry.invoke and is not in the remainder"
+            )
+    return problems
+
+
+def _route_inputs() -> tuple[set[str], set[str], set[str]]:
+    scan = _load_route_scan()
+    route_names: set[str] = set()
+    bare_names: set[str] = set()
+    for path in sorted(_ROUTES.rglob("*.py")):
+        _, bare = scan.scan_file(path)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        route_names |= {fn.name for fn in scan.find_route_functions(tree)}
+        bare_names |= {f["function"] for f in bare}
+    remainder = {
+        e["function"] for e in json.loads(_BASELINE.read_text(encoding="utf-8"))
+    }
+    remainder |= {
+        e["function"] for e in json.loads(_ALLOWLIST.read_text(encoding="utf-8"))
+    }
+    return route_names, bare_names, remainder
+
+
+def test_every_mutating_operation_the_mcp_and_cli_expose_is_in_the_contract_and_in_the_registry_or_the_remainder():
+    operations = _mutating_operations()
+    mcp, cli = _mcp_mutating(), _cli_mutating()
+    assert len(mcp) > 100 and len(cli) > 100, "the generated surfaces were not read"
+    route_names, bare_names, remainder = _route_inputs()
+    problems = _surface_diff(operations, mcp, bare_names, route_names, remainder)
+    problems += _surface_diff(operations, cli, bare_names, route_names, remainder)
+    assert problems == [], "\n".join(problems)
+
+
+def test_the_surface_diff_names_a_handler_that_writes_outside_the_registry():
+    operations = {("POST", "/api/x"): "make_x", ("POST", "/api/y"): "make_y"}
+    problems = _surface_diff(
+        operations,
+        {("POST", "/api/x"), ("POST", "/api/y"), ("DELETE", "/api/z")},
+        bare_names={"make_x"},
+        route_names={"make_x"},
+        remainder_names=set(),
+    )
+    assert any("make_x" in p and "not in the remainder" in p for p in problems)
+    assert any("make_y" in p and "no route function" in p for p in problems)
+    assert any("/api/z" in p and "not a mutating operation" in p for p in problems)
+    assert (
+        _surface_diff(
+            operations, {("POST", "/api/x")}, {"make_x"}, {"make_x"}, {"make_x"}
+        )
+        == []
+    )

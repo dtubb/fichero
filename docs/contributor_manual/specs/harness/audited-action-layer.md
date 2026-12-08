@@ -251,14 +251,17 @@ Earlier documents, now folded in or kept as the manual:
 
 ### F. Every door opens onto the one registry
 
-- `audit.only-the-action-surface-reaches-capabilities` — **[PARTIAL]** (#4847, #4866) agents,
-  the CLI and MCP reach a mutating capability only through a registered action. Built: every
+- `audit.only-the-action-surface-reaches-capabilities` — **[OK]** (#4847, #4866) agents,
+  the CLI and MCP reach a mutating capability only through a registered action. Every
   write in `mcp/tools.py` goes through `registry.invoke` and a source scan with an empty bypass
   list holds it (`fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py`); the
-  CLI half is `audit.cli-writes-go-over-http`. Not built: a guard that diffs the mutating
-  operations the generated CLI and MCP tools expose against the registry, so a tool onto a
-  handler that writes outside an action is named. Test to write: that diff, with the list of
-  step 1.5 as its allowed remainder.
+  CLI half is `audit.cli-writes-go-over-http`. A guard diffs the mutating operations the
+  generated CLI surface and the generated MCP tools expose against the contract and the route
+  scan: an exposed operation must be a mutating operation of the contract, have a route function,
+  and either call `registry.invoke` or be in the remainder (the whole-tree baseline of step 1.5
+  and the allowlist), else it is named
+  (`test_every_mutating_operation_the_mcp_and_cli_expose_is_in_the_contract_and_in_the_registry_or_the_remainder`,
+  `test_the_surface_diff_names_a_handler_that_writes_outside_the_registry`).
 - `audit.chat-tools-share-the-registry` — **[PARTIAL]** (#1847, #2016, #5761) the chat reaches
   the engine's capabilities as tools generated from the registry (`actions/chat_tools.py`), each
   call through `registry.invoke` as the signed-in person; the loop is on by default
