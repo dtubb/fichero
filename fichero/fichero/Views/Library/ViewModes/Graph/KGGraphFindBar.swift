@@ -81,14 +81,14 @@ struct KGGraphFindBar: View {
                         ForEach(Array(chain.enumerated()), id: \.offset) { index, id in
                             if index > 0 { Image(systemName: "arrow.right").font(.caption2) }
                             Button(name(of: id)) { kgFocusState.focusEntity(entityId: id) }
-                                .buttonStyle(.link)
+                                .linkStyle()
                         }
                     }
                 }
             }
             if let chainError { Text(chainError).font(.caption).foregroundStyle(.red) }
             ForEach(found, id: \.id) { hit in
-                Button(hit.name) { pick(hit.id) }.buttonStyle(.link)
+                Button(hit.name) { pick(hit.id) }.linkStyle()
             }
         }
         .padding(.horizontal, 8)
@@ -98,6 +98,17 @@ struct KGGraphFindBar: View {
     private func pick(_ entityId: String) {
         kgFocusState.focusEntity(entityId: entityId)
         query = ""
+    }
+}
+
+private extension View {
+    /// `.link` on macOS; iOS has no such style, so it uses `.borderless`.
+    func linkStyle() -> some View {
+        #if os(macOS)
+        buttonStyle(.link)
+        #else
+        buttonStyle(.borderless)
+        #endif
     }
 }
 
