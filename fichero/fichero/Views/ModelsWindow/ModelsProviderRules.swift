@@ -116,6 +116,16 @@ enum ModelsProviderRules {
         return (added.filter { $0.state.needsYou } + added.filter { !$0.state.needsYou }, kept.filter { !$0.isAdded })
     }
 
+    /// What the provider page offers for the key, by the row's state: nothing for a provider that takes none, Replace and
+    /// Remove with a key saved, Save without one.
+    static func keyActions(_ row: Row) -> [String] {
+        guard row.takesKey, row.isAdded else { return [] }
+        return row.state == .needsKey ? ["Save to Keychain"] : ["Replace Key", "Remove Key", "Test"]
+    }
+
+    /// Where the provider runs, in words.
+    static func whereItRuns(_ row: Row) -> String { row.isLocal ? "On this Mac" : "In the cloud, by \(row.name)" }
+
     /// The Add Provider button's words at the sidebar's foot.
     static let addButtonTitle = "Add Provider"
 }

@@ -98,3 +98,30 @@ import Testing
         #expect(!row("apple_vision", local: true, builtin: true).takesKey)
     }
 }
+
+/// `models.providers.detail` (#6588): what the provider page offers for the key, by state.
+@Suite struct ModelsProvidersDetailTests {
+    private func row(local: Bool = false, added: Bool = true, hasKey: Bool) -> ModelsProviderRules.Row {
+        ModelsProviderRules.rows(
+            catalog: [.init(type: "p", name: "Prov", summary: "", isLocal: local, isBuiltin: false, hasKey: hasKey)],
+            added: added ? [.init(type: "p", enabled: true, hasKey: hasKey, error: nil)] : []
+        )[0]
+    }
+
+    @Test func aProviderWithoutAKeyOffersSaveOnly() {
+        #expect(ModelsProviderRules.keyActions(row(hasKey: false)) == ["Save to Keychain"])
+    }
+
+    @Test func aProviderWithAKeyOffersReplaceRemoveAndTest() {
+        #expect(ModelsProviderRules.keyActions(row(hasKey: true)) == ["Replace Key", "Remove Key", "Test"])
+    }
+
+    @Test func aProviderThatTakesNoKeyOffersNone() {
+        #expect(ModelsProviderRules.keyActions(row(local: true, hasKey: false)).isEmpty)
+    }
+
+    @Test func whereItRunsIsInWords() {
+        #expect(ModelsProviderRules.whereItRuns(row(local: true, hasKey: false)) == "On this Mac")
+        #expect(ModelsProviderRules.whereItRuns(row(hasKey: true)) == "In the cloud, by Prov")
+    }
+}

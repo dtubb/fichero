@@ -214,12 +214,11 @@ struct ModelsPaneView: View {
         }
     }
 
-    /// One provider's page: the add page when it is not added (`models.providers.add`), else its words and state until the
-    /// key page replaces them (step 2.4).
+    /// One provider's page: the add page when it is not added (`models.providers.add`), else its own page.
     @ViewBuilder private func providerPage(_ type: String) -> some View {
         if let row = providers?.rows.first(where: { $0.type == type }), let providers {
             if row.isAdded, !addedHere.contains(type) {
-                ContentUnavailableView(row.name, systemImage: "shippingbox", description: Text("\(row.summary)\n\(row.state.words)"))
+                ModelsProviderPage(row: row, store: providers, models: answer.models.filter { $0.provider == row.name }.map(\.name))
             } else {
                 ModelsProviderAddPage(row: row, store: providers) { addedHere.insert(type) }
             }

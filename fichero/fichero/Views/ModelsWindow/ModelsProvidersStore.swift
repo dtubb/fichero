@@ -45,11 +45,34 @@ final class ModelsProvidersStore {
         return failure == nil
     }
 
-    /// The engine's words for a connection test of the provider.
+    /// Replaces the saved key (engine and Keychain), then reads the rows again.
+    func replaceKey(type: String, key: String) async -> Bool {
+        await change { try await self.service.setAPIKey(providerType: type, apiKey: key) }
+    }
+
+    /// Removes the saved key (engine and Keychain), then reads the rows again.
+    func removeKey(type: String) async -> Bool {
+        await change { try await self.service.deleteAPIKey(providerType: type) }
+    }
+
+    private func change(_ work: () async throws -> Void) async -> Bool {
+        do { try await work() } catch {
+            failure = error.localizedDescription
+            return false
+        }
+        await load()
+        return failure == nil
+    }
+
+    /// The engine's words for a connection test of the provider; a round trip that did not verify the key says so (#4816).
     func test(type: String) async -> String {
         do {
             let result = try await service.testConnection(providerType: type)
-            return result.success ? "Works: \(result.message)" : "Did not work: \(result.message)"
+            switch KeyTestOutcome.from(result) {
+            case .verified: return "Works: \(result.message)"
+            case .savedNotVerified: return "Saved, not verified: \(result.message)"
+            case .failed: return "Did not work: \(result.message)"
+            }
         } catch {
             return "Could not test: \(error.localizedDescription)"
         }
