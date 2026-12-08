@@ -484,13 +484,14 @@ A move is a move: no behaviour changes in the batch that moves a file.
   folder per runner outside the checked tree (the first resolve is about 2 GB and a cold build about ten minutes, so a
   fresh folder per run is refused), and its own time budget. A red is a red of the step; "no runner with a screen" is
   never a reason this rung did not run. The hosted rung (`run.swift-tests`, `harness/building-fichero-locally.md`) keeps
-  the tests still in `fichero/Tests` and shrinks as they move. A train whose Swift diff lies wholly under the two packages
-  runs `swift test` and a compile-only `build-for-testing` of `FicheroTests`, not the hosted run; the full hosted run
-  stays on every other train and nightly, so a package change that breaks a hosted test's behaviour surfaces by the next
-  nightly at the latest (manager's ruling 2026-12-06, on the owner's goal of the same safety with less compute) (#1944; issue to file under the Builder milestone for
+  the tests still in `fichero/Tests` and shrinks as they move (#1944; issue to file under the Builder milestone for
   the rung). Test (to write): the Builder pytest `test_swift_core_rung` (the rung is chosen for a diff under either
   package and not for a diff under `Views/`; it is routed to a runner that reports no screen session; a missing kept
   folder is built once and kept).
+- `code-org.core.train-skips-hosted` [GAP] — A train whose Swift diff lies wholly under the two packages
+  runs `swift test` and a compile-only `build-for-testing` of `FicheroTests`, not the hosted run; the full hosted run
+  stays on every other train and nightly, so a package change that breaks a hosted test's behaviour surfaces by the next
+  nightly at the latest (manager's ruling 2026-12-06, on the owner's goal of the same safety with less compute) (#1944). Test (to write): the Builder pytest for the train rule (a train whose Swift diff lies wholly under the two packages gets `swift test` and a compile-only `build-for-testing` and no hosted run; any other train keeps the hosted run).
 - `code-org.core.one-import-line` [GAP] — A move edits the moved files and nothing that calls them. The target sees
   the package through one line, `@_exported import FicheroCore`, in one file (`CoreModule`, under `App/`), and
   `FicheroTests` the same way (it imports the module and does not link the product; its symbols come from the host app,
@@ -663,6 +664,12 @@ Tests: <fichero-server/tests/unit/scripts/test_check_swift_core_boundary.py>, <f
 - Depends on: 0.2
 - Size: S
 Tests: <fichero-server/tests/unit/scripts/test_check_swift_hostless_share.py>, <fichero-server/tests/unit/scripts/test_check_swift_layer_direction.py>
+
+#### Step 0.5 — a package-only train skips the hosted run (issue to file)
+- Behaviours: `code-org.core.train-skips-hosted`
+- Tests: (to write) the Builder pytest for the train rule
+- Depends on: 0.1
+- Size: M
 
 ### Stage 1 — guards first, then the tree
 

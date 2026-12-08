@@ -23,7 +23,7 @@ def _in_train(fn):
 
 
 def test_the_compile_rung_follows_the_build_rung():
-    assert check_tool.RUNGS.index("compile") == check_tool.RUNGS.index("build") + 1
+    assert check_tool.RUNGS.index("compile") > check_tool.RUNGS.index("build")
 
 
 def test_in_a_train_ladder_an_app_step_is_compiled_with_build_for_testing_and_no_tests(monkeypatch, tmp_path):

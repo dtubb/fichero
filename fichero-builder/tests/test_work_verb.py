@@ -638,7 +638,7 @@ def test_the_early_review_is_told_which_rungs_still_run_beside_it(chain, monkeyp
     file names the rungs still to come, in the ladder's order."""
     _early_chain(chain, monkeypatch, later_red=False)
     assert chain() == 0
-    assert chain.pending == ["build", "compile", "ui", "perf"], "only the build, the compile, the ui rung and the perf measurement run beside the review"
+    assert chain.pending == ["build", "swift-core", "compile", "ui", "perf"], "only the build, the host-less Swift rung, the compile, the ui rung and the perf measurement run beside the review"
     assert chain.guard_results == [2], "the reviewer reads every guard's result (the partial is written after since-guards)"
 
 

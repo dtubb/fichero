@@ -69,6 +69,7 @@ class Config:
     build: tuple = ()                   # argv of a build-only compile (never a test run), run in the scratch tree
     build_ios: tuple = ()               # argv of the unsigned generic-iOS compile the build rung runs after the Mac one, same gate and lock (#7183); () = Mac only
     build_timeout_s: float = 1800
+    swift_core_timeout_s: float = 2400  # the host-less Swift rung's own budget (a cold build is about ten minutes); 0 = build_timeout_s
     build_lock: str = ""                # a lock file: one build at a time on the machine ("" = no lock)
     build_tree: str = ""                # a STABLE worktree path the build runs in, so xcodebuild is incremental ("" = the scratch tree)
     daily_tests: tuple = ()  # test files run once a day on the loop's checkout (every tree-scanning guardrail test, 2026-11-08)
@@ -180,7 +181,7 @@ def load(root) -> Config:
         whole_tests=dict(c.get("whole_tests", {})), spec_dir=c.get("spec_dir", d.spec_dir), check_paths=tuple(c.get("check_paths", d.check_paths)), red_paths=tuple(c.get("red_paths", d.red_paths)), test_globs=tuple(c.get("test_globs", d.test_globs)),
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
-        build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s),
+        build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)),
         build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
@@ -2164,7 +2165,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _build_env_red(host, name, (r.get("stderr_tail") or "")[-200:])
         return {"ok": False, "skipped": False, "crashed": True, "remote_env_red": True, "remote": host, "results": [r]}
     if not r["ok"] and name != "perf" and not SOURCE_ERROR.search((r.get("errors") or "") + (r.get("stdout_tail") or "")) \
-            and not (name in ("test", "ui") and TEST_FAILED.search((r.get("stdout_tail") or "") + "\n" + (r.get("stderr_tail") or ""))):
+            and not (name in ("test", "ui", "swift-core") and TEST_FAILED.search((r.get("stdout_tail") or "") + "\n" + (r.get("stderr_tail") or ""))):
         # 2026-12-06: Xcode 27 marks a failed Swift Testing run with an SF Symbol, not ✘, and prints `Failing tests:` on stderr;
         # both were missed, so five real failures read as "the runner could not run the tests" and held every train
         # a red that names no Swift source error is that Mac's (a missing component, a package fetch, a timeout), never the code's
@@ -3152,9 +3153,9 @@ def _ui_greens(ok: bool | None = None) -> int:
     return n
 
 
-def _ui_not_run(reason: str, detail: str = "") -> dict:
-    """A ui rung that could not run: a NOT RUN row with its reason, never a red, enforcing or not."""
-    journal.append("check", state="not-run", rung="ui", reason=reason, detail=detail[-300:])
+def _rung_not_run(rung: str, reason: str, detail: str = "") -> dict:
+    """A rung that could not run: a NOT RUN row with its reason, never a red, enforcing or not."""
+    journal.append("check", state="not-run", rung=rung, reason=reason, detail=detail[-300:])
     return {"ok": True, "skipped": False, "not_run": True, "stdout_tail": f"NOT RUN: {reason}" + (f"\n{detail[-300:]}" if detail else ""), "stderr_tail": "", "results": []}
 
 
@@ -3168,20 +3169,20 @@ def ui(root, changed: list[str], cfg: Config) -> dict:
         return {"ok": True, "skipped": True, "stdout_tail": f"not required: no Swift under {UI_VIEW_PATH} or named Segment changed", "stderr_tail": "", "results": []}
     runner = cfg.ui_runner or cfg.build_remote
     if not runner:
-        return _ui_not_run("no runner: neither [check].ui_runner nor [check].build_remote is set")
+        return _rung_not_run("ui", "no runner: neither [check].ui_runner nor [check].build_remote is set")
     host = runner.partition(":")[0]
     gui = _ssh(host, "launchctl print gui/$(id -u) >/dev/null 2>&1", 30)
     if gui.returncode == 255:
-        return _ui_not_run(f"runner {host} unreachable", gui.stderr.decode(errors="replace"))
+        return _rung_not_run("ui", f"runner {host} unreachable", gui.stderr.decode(errors="replace"))
     if gui.returncode:
-        return _ui_not_run(f"no logged-in GUI session for the ssh user on {host}")
+        return _rung_not_run("ui", f"no logged-in GUI session for the ssh user on {host}")
     argv = (*cfg.build[:-1], *(f"-only-testing:{t}" for t in cfg.ui_tests), "test")
     r = _remote_build(root, replace(cfg, build_remote=runner), argv, "ui", reuse=False)
     if r is None:
-        return _ui_not_run(f"runner {host} unreachable")
+        return _rung_not_run("ui", f"runner {host} unreachable")
     row = r["results"][0]
     if r.get("remote_env_red"):
-        return _ui_not_run(f"the UI tests could not run on {host} (not a test failure)", row.get("stderr_tail") or "")
+        return _rung_not_run("ui", f"the UI tests could not run on {host} (not a test failure)", row.get("stderr_tail") or "")
     greens = _ui_greens(r["ok"])
     enforce = bool(cfg.ui.get("enforce", False))
     names = sorted(set(re.findall(r"Test [Cc]ase '([^']+)' failed", row.get("stdout_tail") or "")))
@@ -3189,6 +3190,52 @@ def ui(root, changed: list[str], cfg: Config) -> dict:
     if not r["ok"] and not enforce:
         _rung_alert("ui", "ui (report-only) would be red: " + lines[0])
     return {"ok": r["ok"] or not enforce, "skipped": False, "enforced": enforce, "stdout_tail": "\n".join(lines), "stderr_tail": "", "results": [row]}
+
+
+SWIFT_CORE_RESOLVED = "fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+
+
+def swift_packages(tree) -> list[str]:
+    """The local Swift packages of the tree: each `fichero/<name>` that holds a Package.swift (the client package today, the core package once it exists)."""
+    return sorted(p.parent.relative_to(tree).as_posix() for p in Path(tree).glob("fichero/*/Package.swift"))
+
+
+def swift_core_required(changed: list[str], packages: list[str]) -> bool:
+    """code-org.core.rung: a diff under a package, or the workspace's Package.resolved, earns `swift test`; a diff under Views/ alone does not."""
+    return any(f == SWIFT_CORE_RESOLVED or f.startswith(tuple(p + "/" for p in packages)) for f in changed)
+
+
+def swift_core_argv(package: str) -> tuple:
+    """`swift test` on one package: the committed pins only (no resolve), one build folder per runner under its gate dir, outside the checked
+    tree and never removed by the rung. No Xcode build tool, no -destination, no TEST_HOST: nothing here needs a screen session."""
+    return ("swift", "test", "--package-path", package, "--build-path", f"{GATE}/swift-build/{Path(package).name}", "--force-resolved-versions")
+
+
+def swift_core(root, changed: list[str], cfg: Config) -> dict:
+    """The host-less Swift rung (code-org.core.rung): `swift test` on every local Swift package when the diff touches one, on a build runner
+    that answers, with or without a screen session (`routed` with `rows_only`, no GUI proof). A red is the step's; no runner is NOT RUN."""
+    packages = swift_packages(root)
+    if not swift_core_required(changed, packages):
+        return {"ok": True, "skipped": True, "stdout_tail": "not required: no change under a Swift package or its pins", "stderr_tail": "", "results": []}
+    if not cfg.build_remote:
+        return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].build_remote", "stderr_tail": "", "results": []}
+    rows = []
+    for pkg in packages:
+        argv = swift_core_argv(pkg)
+        scfg = routed(cfg, argv, "swift-core", rows_only=True)
+        if not scfg.build_remote:
+            return _rung_not_run("swift-core", "no build runner answers")
+        r = _remote_build(root, scfg, argv, "swift-core", reuse=False, timeout_s=cfg.swift_core_timeout_s or cfg.build_timeout_s)
+        if r is None:
+            return _rung_not_run("swift-core", f"runner {scfg.build_remote.partition(':')[0]} unreachable")
+        row = {**r["results"][0], "name": f"swift-core:{pkg}"}
+        if r.get("remote_env_red"):
+            return _rung_not_run("swift-core", f"swift test could not run on {r.get('remote')} (not a test failure)", row.get("stderr_tail") or "")
+        rows.append(row)
+        if not r["ok"]:
+            break
+    return {"ok": all(x["ok"] for x in rows), "skipped": False, "results": rows, "stderr_tail": "",
+            "stdout_tail": "\n".join(f"{x['name']}: {'green' if x['ok'] else 'RED'}\n{x.get('stdout_tail', '')[-800:]}" for x in rows)[-3500:]}
 
 
 def ui_smoke(root, cfg: Config, timeout_s: float | None = None, only: tuple | list = ()) -> dict:
@@ -4550,7 +4597,7 @@ def _no_red_row(tree, whole: tuple, cfg: Config) -> dict:
     return {**_skipped("red-on-base"), "stdout_tail": "not required: no changed path is under [check].red_paths"}
 
 
-RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "compile", "ui", "perf")  # the ladder below, in order
+RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "swift-core", "compile", "ui", "perf")  # the ladder below, in order
 
 
 def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
@@ -4686,6 +4733,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("contract-current", lambda: contract_current(tree, names, cfg)),
             ("since-guards", lambda: since_guards(tree, since, names, cfg)),
             ("build", lambda: build(tree, build_names(root, since, head), cfg)),
+            ("swift-core", lambda: swift_core(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("compile", lambda: compile_rung(tree, build_names(root, since, head), cfg)),
             ("ui", lambda: ui(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("perf", lambda: perf(tree, since, [f for _s, _m, f in _changes(root, since, head)], cfg)),
