@@ -6,6 +6,7 @@ switches (owner, default off), request (Unix socket only, verified peer, switch 
 signed in), register (the same program, once, after Allow). Nothing is on until the owner turns a switch on.
 """
 
+# ruff: noqa: F811  -- pytest fixtures are passed by name; the parameter shadows the imported fixture on purpose
 import os
 
 import pytest

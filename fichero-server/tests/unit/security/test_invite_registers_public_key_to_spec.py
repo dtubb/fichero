@@ -4,6 +4,7 @@
 no usable password; a client row holds the key and they sign in by challenge. Nothing existing changes.
 """
 
+# ruff: noqa: F811  -- pytest fixtures are passed by name; the parameter shadows the imported fixture on purpose
 import pytest
 
 from tests.signed_in import new_key, signature_for

@@ -14,6 +14,7 @@ Contract the tests fix:
 - The session carries the client: `sessions.client_id`; `GET /api/auth/identity` shows `client.id`.
 """
 
+# ruff: noqa: F811  -- pytest fixtures are passed by name; the parameter shadows the imported fixture on purpose
 import base64
 import time
 
