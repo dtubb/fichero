@@ -40,15 +40,16 @@ struct SourceDirectionMenu: View {
 }
 
 /// The Inspector's Direction row for a source: what the engine resolves for it and where that came
-/// from, and the menu to state it. Re-read when `SegmentStore` re-reads the page, which the engine's `source_setting.changed` event causes.
+/// from, and the menu to state it. Re-read when `SegmentStore` counts a `source_setting.*` event naming this source.
 struct SourceDirectionRow: View {
     let documentId: String
     let actionsService: ActionsService?
     let segmentService: SegmentService?
     @State private var resolved: InspectorLanguage.Row?
 
+    /// Moves when the engine reports a setting change on this source, loaded page or not.
     private var revision: Int {
-        segmentService.map { SegmentStore.shared(for: $0).revision(for: documentId) } ?? 0
+        segmentService.map { SegmentStore.shared(for: $0).settingRevision(for: documentId) } ?? 0
     }
 
     var body: some View {

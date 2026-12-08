@@ -645,4 +645,17 @@ final class SegmentStoreTests: XCTestCase {
         XCTAssertEqual(store.readingRevision(for: "seg-1"), 0)
         XCTAssertEqual(store.revision(for: "doc-1"), 0, "no document reload")
     }
+
+    /// A direction set on a folder or a page this store never loaded still moves that source's setting generation,
+    /// which the Info tab's Direction row re-reads on.
+    func testASourceSettingEventMovesTheNamedSourcesGenerationEvenWhenItIsNotLoaded() throws {
+        let store = Self.storeWithMockTransport()
+        let event = try changeEvent(type: "source_setting.changed", documentIds: ["folder-1"], segmentIds: [])
+
+        store.apply(event)
+
+        XCTAssertEqual(store.settingRevision(for: "folder-1"), 1)
+        XCTAssertEqual(store.settingRevision(for: "doc-1"), 0)
+        XCTAssertEqual(store.revision(for: "folder-1"), 0, "nothing was loaded")
+    }
 }

@@ -47,6 +47,9 @@ final class SegmentStore {
     /// Inspector's Text section) re-reads them when THIS line's number moves, and no other line's does
     /// (`source.inspector.shows-a-correction-at-once`).
     private(set) var readingRevisions: [String: Int] = [:]
+    /// Per source (a folder, a document or a page): how many `source_setting.*` events named it, whether or not this
+    /// store holds its segments. The Info tab's Direction row re-reads when its source's number moves.
+    private(set) var settingRevisions: [String: Int] = [:]
 
     private let service: SegmentService
 
@@ -296,6 +299,11 @@ final class SegmentStore {
         readingRevisions[segmentId] ?? 0
     }
 
+    /// This source's setting generation; see `settingRevisions`.
+    func settingRevision(for documentId: String) -> Int {
+        settingRevisions[documentId] ?? 0
+    }
+
     /// This document's generation; see `revisions`.
     func revision(for documentId: String) -> Int {
         revisions[documentId] ?? 0
@@ -314,6 +322,9 @@ extension SegmentStore: ChangeEventConsumer {
     nonisolated var changeDomains: Set<String> { ["segment", "pass", "representation", "source_setting"] }
 
     func apply(_ event: ChangeEvent) {
+        if event.type.hasPrefix("source_setting.") {
+            for documentId in event.documentIds { settingRevisions[documentId, default: 0] += 1 }
+        }
         if event.type.hasPrefix("representation.") {
             // A reading never adds or removes a row, so: bump the named lines' readings generation, and
             // re-read only the rows this store holds that the event names -- never a document reload.
