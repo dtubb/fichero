@@ -183,6 +183,12 @@ GET    /api/kg/review/labels               accumulated decisions
 ```
 Auto-retrains PyKEEN every 10 decisions.
 
+### Mutation log + undo (#901)
+```
+GET    /api/kg/mutations
+POST   /api/kg/mutations/{id}/undo         restores before-state
+```
+
 ### Rebuild derived stores
 ```
 POST   /api/kg/rebuild      body: {vectors?: true, triples?: true}
