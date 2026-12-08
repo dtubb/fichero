@@ -28,7 +28,7 @@ def _review(db, page, *, model, workflow_id):
                      workflow_id=workflow_id))
 
 
-def test_a_review_counts_only_when_the_step_made_it(db, pages):
+def test_a_review_counts_only_when_the_step_made_it(db, pages):  # noqa: F811
     """A step on its workflow's default (no override) counts only its own workflow's reviews; a step with a model
     counts only that model's."""
     mine = Workflow(name="Paleographer Review", model="")
@@ -53,7 +53,7 @@ def test_the_effective_model_is_the_override_else_the_workflows(db):
     assert done.effective_model(db, {"model_override": None, "workflow_id": None}) is None
 
 
-def test_a_step_the_last_run_left_unfinished_says_how_it_ended(client, db, pages):
+def test_a_step_the_last_run_left_unfinished_says_how_it_ended(client, db, pages):  # noqa: F811
     """`last_run`/`last_why` on each step the failed run did not finish, as the plan offers it again."""
     from pathlib import Path
 
