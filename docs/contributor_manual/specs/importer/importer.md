@@ -303,8 +303,10 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.originals.locate-folder-relinks-all` — **[PARTIAL]** (#6828) File ▸ Locate Originals takes a folder and
   relinks every missing original under it, by name and size and then by checksum, and reports how many it
   relinked and how many are still missing. *Built:* the plan and the relink
-  (`fichero-server/tests/unit/importers/test_locate_originals_5672.py`). *Not built:* the sheet's sentence after
-  a relink, "Relinked N. Still missing: M."
+  (`fichero-server/tests/unit/importers/test_locate_originals_5672.py`); the picked folder is granted before the plan
+  is asked for: access started on the panel URL, a read-write security-scoped bookmark minted, the engine granted,
+  and a refused mint stops the pick with the folder and the reason (#7076; `RefusedMintAtLibraryOpenTests`).
+  *Not built:* the sheet's sentence after a relink, "Relinked N. Still missing: M."
 - `importer.originals.one-is-it-there-test` — **[PARTIAL]** (#6828) one test of "is this original there?" serves
   the sheet, the thumbnail and Retry, so they cannot disagree. *Built:* the engine's one test
   (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`). *Not built:* the sheet's counts ("All N
