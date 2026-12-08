@@ -206,11 +206,11 @@ Earlier documents, now folded in or kept as the manual:
 ### E. One log, one undo: the duplicates that still run
 
 - `audit.one-log-not-two` — **[BROKEN]** (#7228) `MutationLog` is not written and
-  `POST /api/kg/mutations/{id}/undo` does not exist. Today `MutationLog` rows are still written
-  beside or instead of `ActionAudit` in `api/routes/entity/entities.py`,
-  `api/routes/document/documents.py`, `api/routes/kg/entity_curation.py`,
-  `api/routes/claim/curation.py`, `api/routes/claim/claims.py` and
-  `db/migrations/runner.py`, and `api/routes/kg/mutations.py` serves a second undo for them.
+  `POST /api/kg/mutations/{id}/undo` does not exist. The writes in `entities.py`, `documents.py`,
+  `claim/curation.py`, `claims.py` and `db/migrations/runner.py` and the mutations route module
+  are deleted, and the Mac client has no call to the route. Still open: the merge, split and
+  authority-link writes in `api/routes/kg/entity_curation.py` write `EntityMergeAudit` rows
+  (#7229), and the tests that read them are not yet converted.
   Keep `ActionAudit` and the registry undo: each remaining writer runs through a registered
   action (undoable, or not undoable with its reason), then the writes, the route and its client
   calls are deleted; old rows stay readable. Tests to write: no source file constructs a
@@ -309,7 +309,7 @@ Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.m
 
 #### Step 1.2 — MutationLog and its undo route retire; ActionAudit is the one log (#7228)
 - Behaviours: `audit.one-log-not-two`
-- Tests: fichero-server/tests/unit/kg/test_mutations.py (new cases in that file): no source constructs a MutationLog; the document-delete cascade and the NLP-draft purge write one ActionAudit row each
+- Tests: fichero-server/tests/unit/api/test_mutation_log_names_its_actor.py (no source constructs a MutationLog), fichero-server/tests/unit/kg/test_mutations.py (an entity, claim or document delete writes one ActionAudit row and no MutationLog row), fichero-server/tests/unit/api/test_routes_documents.py (the NLP-draft purge writes no MutationLog row)
 - Size: M
 
 #### Step 1.3 — merge, split and authority link write one trail; the entity-curation audit routes go (#7229)

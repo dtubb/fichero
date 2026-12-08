@@ -130,7 +130,6 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/curation_rules.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/entity_curation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/graph.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/inclusion.py
-$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/mutations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/nlp_draft_purge.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/predictions.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/pykeen.py

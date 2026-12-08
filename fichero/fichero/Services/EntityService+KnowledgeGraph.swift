@@ -118,17 +118,6 @@ extension EntityService {
         try await endpointData(path: "/api/kg/inclusion")
     }
 
-    func kgMutations(limit: Int = 50) async throws -> Data {
-        try await endpointData(
-            path: "/api/kg/mutations",
-            queryItems: [URLQueryItem(name: "limit", value: "\(limit)")]
-        )
-    }
-
-    func undoKGMutation(_ mutationId: String) async throws -> Data {
-        try await endpointData(path: "/api/kg/mutations/\(mutationId)/undo", method: "POST")
-    }
-
     func applyKGPredictionRun(_ runId: String, body: [String: Any] = [:]) async throws -> Data {
         try await endpointData(path: "/api/kg/predictions/\(runId)/apply", method: "POST", jsonBody: body)
     }

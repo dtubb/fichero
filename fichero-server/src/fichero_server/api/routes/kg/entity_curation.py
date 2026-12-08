@@ -32,8 +32,6 @@ from fichero_server.models.knowledge import (
     LibrarySetting,
     KnowledgeEntity,
     KnowledgeClaim,
-    MutationLog,
-    MutationOperationType,
 )
 from fichero_server.models import EntityAuditListResponse, KGGraphListResponse
 from fichero_server.core.off_loop import off_loop
@@ -306,32 +304,6 @@ def _audit_response(audit: EntityMergeAudit) -> EntityAuditResponse:
     )
 
 
-def _log_entity_curation_mutation(
-    *,
-    db: Database,
-    entity: KnowledgeEntity,
-    before_state: dict[str, Any],
-    actor: str,
-) -> None:
-        # #4415: the actor is REQUIRED, never defaulted. `created_by`
-        # defaults to "human", so a site that omits it records a human
-        # edit whoever made it — and the incremental runner treats a
-        # mutation-log entry as "a person curated this, do not
-        # regenerate". A wrong actor there does not mislead a reader, it
-        # decides whether the user's work is overwritten.
-    db.save(
-        MutationLog(
-            entity_type="KnowledgeEntity",
-            entity_id=entity.id,
-            operation=MutationOperationType.update,
-            before_state=before_state,
-            after_state=entity.model_dump(mode="json"),
-            changed_fields=["curation_state"],
-            created_by=actor,
-        )
-    )
-
-
 def merge_entities_impl(
     db: Database, request: EntityMergeRequest, actor: str = "human"
 ) -> tuple[EntityMergeAudit, list[str], list[str]]:
@@ -506,9 +478,8 @@ def batch_set_entity_curation_state_impl(
     db: Database, request: "BatchEntityCurationRequest", actor: str
 ) -> BatchEntityCurationResponse:
     """Extracted verbatim from the former bare `PATCH /batch-curation`
-    route (#4831) -- same 404-on-missing, same skip-if-unchanged, same
-    `MutationLog` per changed entity via `_log_entity_curation_mutation`
-    (which already requires a real `actor`, #4415). Mirrors the shape
+    route (#4831) -- same 404-on-missing, same skip-if-unchanged, one
+    `ActionAudit` row from the `entity.batch_curation` action. Mirrors the shape
     `batch_set_claim_curation_state_impl` (claim.batch_curation) already
     has -- same naming, same `undoable=False` action below.
     """
@@ -526,13 +497,9 @@ def batch_set_entity_curation_state_impl(
     for entity in entities:
         if entity.curation_state == request.curation_state:
             continue
-        before_state = entity.model_dump(mode="json")
         entity.curation_state = request.curation_state
         entity.updated_at = now
         db.save(entity)
-        _log_entity_curation_mutation(
-            db=db, entity=entity, before_state=before_state, actor=actor
-        )
         updated_ids.append(entity.id)
 
     return BatchEntityCurationResponse(updated=len(updated_ids), entity_ids=updated_ids)

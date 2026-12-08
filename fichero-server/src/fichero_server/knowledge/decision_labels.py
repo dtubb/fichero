@@ -1,7 +1,7 @@
 """Every person's decision as a labelled example (`kg.confidence.decisions-are-labels`), and what the labels measure.
 
 Read from the rows the decisions already leave, no table of its own: an entity pair's `EntityMatchCandidate` state,
-an entity's or a statement's `curation_state` with the `MutationLog` row that set it, and an authority link's
+an entity's or a statement's `curation_state` with the `ActionAudit` row that set it (or the `MutationLog` row an older build wrote), and an authority link's
 `same_as` / `different_from` typed link. A row the system withdrew, or any decision whose actor is a machine, is
 never a label. `maker_priors` is the share of positive labels per kind, maker and category; `fit_calibration` is a
 monotone fit from a maker's score to that share, with its expected calibration error and a ten-bin table.
@@ -31,20 +31,43 @@ class DecisionLabel:
     decided_at: datetime | None
 
 
+#: The audited actions that set `curation_state` in bulk: action name -> (entity type, the state it sets, the ids it changed).
+_CURATION_ACTIONS = {
+    "entity.batch_curation": ("KnowledgeEntity", lambda a: a.get("curation_state"), lambda a: a.get("updated_ids")),
+    "claim.batch_curation": ("KnowledgeClaim", lambda a: a.get("curation_state"), lambda a: a.get("updated_ids")),
+    "claim.prune_trivial": ("KnowledgeClaim", lambda a: "rejected", lambda a: a.get("suppressed_claim_ids")),
+}
+
+
 def _latest_person_decisions(db, entity_type: str, decided: dict[str, str]) -> dict:
-    """For each row id in `decided` (id -> the state it is in now), the newest `MutationLog` row that set
-    `curation_state` to that state, when a person made it. One query for all the ids."""
+    """For each row id in `decided` (id -> the state it is in now), the newest record that set `curation_state` to
+    that state, when a person made it: an `ActionAudit` row of a curation action, or a `MutationLog` row an older
+    build wrote. Each has `created_by` and `created_at`. One query per source for all the ids."""
+    from types import SimpleNamespace
+
+    from fichero_server.models import ActionAudit
     from fichero_server.models.knowledge import MutationLog
 
     if not decided:
         return {}
     newest: dict[str, object] = {}
+
+    def _keep(row_id: str, who: str, when) -> None:
+        if row_id not in newest or str(when) > str(newest[row_id].created_at):
+            newest[row_id] = SimpleNamespace(created_by=who, created_at=when)
+
     for m in db.query_in(MutationLog, "entity_id", list(decided)):
-        if (m.entity_type != entity_type or "curation_state" not in (m.changed_fields or [])
-                or (m.after_state or {}).get("curation_state") != decided.get(m.entity_id)):
+        if (m.entity_type == entity_type and "curation_state" in (m.changed_fields or [])
+                and (m.after_state or {}).get("curation_state") == decided.get(m.entity_id)):
+            _keep(m.entity_id, m.created_by, m.created_at)
+    for audit in db.query_json_list_intersects(ActionAudit, "target_ids", list(decided)):
+        kind = _CURATION_ACTIONS.get(audit.action_name)
+        if kind is None or kind[0] != entity_type:
             continue
-        if m.entity_id not in newest or str(m.created_at) > str(newest[m.entity_id].created_at):
-            newest[m.entity_id] = m
+        after = audit.after or {}
+        for row_id in kind[2](after) or []:
+            if row_id in decided and kind[1](after) == decided[row_id]:
+                _keep(row_id, audit.actor, audit.created_at)
     return {k: m for k, m in newest.items() if is_a_person(m.created_by)}
 
 

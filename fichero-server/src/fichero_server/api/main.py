@@ -2732,7 +2732,6 @@ from fichero_server.api.routes.kg import (  # noqa: E402
     claim_analysis as kg_claim_analysis,
     curation_rules as kg_curation_rules,
     inclusion as kg_inclusion,
-    mutations as kg_mutations,
     nlp_draft_purge as kg_nlp_draft_purge,
     review as kg_review,
     sparql as kg_sparql,
@@ -3060,7 +3059,6 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (kg_pykeen.router, "/api", ["knowledge-graph"]),
     (kg_predictions.router, "/api", ["knowledge-graph"]),
     (kg_review.router, "/api", ["knowledge-graph"]),
-    (kg_mutations.router, "/api", ["knowledge-graph"]),
     # citation_rendering: APA / Chicago / MLA / BibTeX string formatting.
     # Renamed from kg_citations 2026-05-15 — it is a renderer, not the
     # citation graph (that lives in citations.py / DocumentCitation #906).

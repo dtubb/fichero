@@ -166,7 +166,7 @@ class TestClaimDeleteWritesAPruneRule:
         _extract(db)
         (claim,) = _claims(db)
         batch_set_claim_curation_state_impl(
-            db, BatchClaimCurationRequest(claim_ids=[claim.id], curation_state=ClaimCurationState.rejected), "ui"
+            db, BatchClaimCurationRequest(claim_ids=[claim.id], curation_state=ClaimCurationState.rejected)
         )
         _extract(db)
         assert [(c.id, c.curation_state) for c in _claims(db)] == [(claim.id, ClaimCurationState.rejected)]

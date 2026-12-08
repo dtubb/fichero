@@ -2171,17 +2171,14 @@ def _cascade_delete_kg_rows(db: Database, doc_ids: set[str]) -> tuple[int, int]:
     ``KnowledgeClaim`` rows pointing at a ``source_document_id`` that
     404s, and ``KnowledgeEntity`` rows with nothing behind them (#1021).
 
-    Every deletion is recorded as a ``MutationLog`` ``delete`` entry
-    (``before_state`` = the full row), so it's reversible via the
-    existing ``POST /api/kg/mutations/{id}/undo`` path.
+    Writes no log of its own: the registered ``document.purge`` /
+    ``document.delete`` action that calls it records the one ``ActionAudit`` row.
 
     Returns ``(claims_deleted, entities_pruned)``.
     """
     from fichero_server.models.knowledge import (
         KnowledgeClaim,
         KnowledgeEntity,
-        MutationLog,
-        MutationOperationType,
     )
 
     all_claims = db.query(KnowledgeClaim)
@@ -2198,16 +2195,6 @@ def _cascade_delete_kg_rows(db: Database, doc_ids: set[str]) -> tuple[int, int]:
     touched_entity_ids: set[str] = set()
     for claim in orphaned:
         touched_entity_ids.update(claim.entity_ids or [])
-        db.save(
-            MutationLog(
-                entity_type="KnowledgeClaim",
-                entity_id=claim.id,
-                operation=MutationOperationType.delete,
-                before_state=claim.model_dump(mode="json"),
-                after_state=None,
-                created_by="cascade_delete_document",
-            )
-        )
         db.delete(claim)
 
     # Prune entities whose only claims were the ones we just deleted.
@@ -2224,16 +2211,6 @@ def _cascade_delete_kg_rows(db: Database, doc_ids: set[str]) -> tuple[int, int]:
         entity = db.get(KnowledgeEntity, entity_id)
         if entity is None:
             continue
-        db.save(
-            MutationLog(
-                entity_type="KnowledgeEntity",
-                entity_id=entity.id,
-                operation=MutationOperationType.delete,
-                before_state=entity.model_dump(mode="json"),
-                after_state=None,
-                created_by="cascade_delete_document",
-            )
-        )
         db.delete(entity)
         entities_pruned += 1
 
@@ -3260,10 +3237,8 @@ def purge_document_impl(
     Returns ``(to_delete_ids, claims_deleted, entities_pruned, document_snapshots,
     artifact_snapshots)``. The document + artifact snapshots are captured BEFORE
     deletion so the audited action can invert to ``document.restore``. The KG
-    cascade keeps its own ``MutationLog`` reversal (``POST /api/kg/mutations/
-    {id}/undo``) — ``document.restore`` deliberately restores only the document
-    + artifact rows, leaving the (separately-reversible) KG cascade alone so the
-    two undo mechanisms never double-restore.
+    cascade has no undo — ``document.restore`` restores only the document
+    + artifact rows.
     """
     doc = _document_or_404(db, doc_id, include_deleted=True)
     to_delete_ids = _descendant_document_ids(db, doc.id, include_deleted=True)
