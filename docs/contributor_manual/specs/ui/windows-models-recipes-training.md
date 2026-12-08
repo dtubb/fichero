@@ -120,6 +120,41 @@ Activity and never a second job list.
   state: a download, a run and a training are Activity's rows, shown here by reading them. *Test (to write):*
   WindowPatternTests, noWindowOwnsAJobStore (a source check).
 
+### Providers in the Models & Cluster sidebar (owner 2026-12-08, builds on the 2026-11-24 ruling that the Models window replaces Settings › AI)
+
+The Models window no longer hosts the old Settings form. Every provider is a row in its sidebar, and there is one place to
+find and add one.
+
+- `models.providers.in-sidebar` — **[GAP]** (#6588; app) a Providers section lists every provider as its own row: the local
+  runtimes (Apple Vision, Apple Intelligence, Kraken, MLX, spaCy, Whisper, Ollama, LM Studio), the cloud providers, the
+  clusters and Hugging Face. A row carries its state in words and a mark: "Key saved", "Needs a key", "Off", or an error
+  badge. No tabs and no embedded Settings form. *Test (to write):* ModelsProvidersSidebarTests, everyProviderIsARowWithItsState.
+- `models.providers.find` — **[GAP]** (#6588; app) the sidebar's search finds providers too, including ones not added yet
+  (the engine's catalog), in two groups: "Added" and "Available". An empty search says what was searched. *Test (to write):*
+  ModelsProvidersSidebarTests, searchFindsAvailableProvidersGroupedAddedAndAvailable.
+- `models.providers.add-button-at-sidebar-foot` — **[GAP]** (#6588; owner 2026-12-08; app) the sidebar has an "Add Provider"
+  button at its foot (a + with its label, the macOS sidebar footer). It opens the find-and-add page in the detail pane,
+  never a sheet. *Test (to write):* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage.
+- `models.providers.add` — **[GAP]** (#6588; app) picking an available provider, or the foot button, opens the add flow in the
+  detail pane: what the provider is, what it costs, what it reads, then the key (paste, Save to Keychain, Test) on the same
+  page. A provider that needs no key (a local runtime) shows Add only. *Test (to write):* ModelsProvidersAddTests.
+- `models.providers.detail` — **[GAP]** (#6588, #7337; app) a provider's page is native SwiftUI laid out independently of its
+  content: the key (replace, remove, test; states: none saved, saved, error), its models, where it runs, spend. Content
+  of any length lays out in the window's `NSSplitView` without an exception (the #7337 crash). *Test (to write):*
+  ModelsProvidersDetailTests, aLongPageLaysOutInTheSplitView.
+- `models.providers.settings-links-here` — **[GAP]** (#6588; app) Settings › AI keeps one link, "Open Models window". The old
+  `ProvidersView` and `AISettingsView` provider code is deleted once the window covers it: no two homes. *Test (to write):*
+  ModelsProvidersSidebarTests, settingsHasOnlyTheLink (a source check that the provider views are gone).
+
+#### What the person sees (providers)
+
+- **Where it opens:** Window › Models & Cluster, Providers section; the foot button opens Add Provider.
+- **Empty:** no provider added: the section says "No providers yet" and the foot button is the one verb.
+- **Loading:** rows draw from the catalog read; a row says "Checking…" until its state is known.
+- **Error:** a provider whose state could not be read shows an error badge and says why on its page.
+- **Acceptance:** search "anthropic": it lists under Available when not added; the page opens in the detail pane with the key
+  field; pasting a key and choosing Save to Keychain moves it to Added, "Key saved".
+
 ## What it replaces
 
 Three layouts written one at a time: the Models window's source list and table (`models.window.is-activitys-shape`),
@@ -139,6 +174,27 @@ window's panes (`modes-to-panes.md`). The lines stay; the container they are dra
 - Behaviours: `windows.pattern.opens-on-the-row`, `windows.pattern.work-is-activitys`
 - Tests: WindowPatternTests (to write)
 - Size: S
+
+### Stage 2 — Providers in the Models & Cluster sidebar (#6588)
+
+#### Step 2.1 — Spec (this section)
+- Behaviours: the `models.providers.*` lines above
+- Size: S
+
+#### Step 2.2 — Provider rows, search and the foot button (#TBD)
+- Behaviours: `models.providers.in-sidebar`, `models.providers.find`, `models.providers.add-button-at-sidebar-foot`
+- Tests: ModelsProvidersSidebarTests (to write)
+- Size: M
+
+#### Step 2.3 — The add page (#TBD)
+- Behaviours: `models.providers.add`
+- Tests: ModelsProvidersAddTests (to write)
+- Size: M
+
+#### Step 2.4 — The provider page with the key, then the old code goes (#TBD)
+- Behaviours: `models.providers.detail`, `models.providers.settings-links-here`
+- Tests: ModelsProvidersDetailTests (to write)
+- Size: M
 
 Then each window's own steps: `models-and-compute-window.md` Stage 6, `recipes-window.md` Stages 1 to 3,
 `training-window.md` Stage 6.
