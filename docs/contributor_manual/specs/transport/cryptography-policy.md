@@ -147,9 +147,13 @@ Every open line names its test, and none of the test files exists yet unless the
   pair again, in words, and is never connected on an unknown pin. Built: the engine half
   (`POST /api/pair/certificate/next` prepares the next key and returns its pin, `POST /api/pair/certificate/switch` makes it
   current and removes the old key; the engine serves it from its next start), tested by
-  `test_certificate_rotation_pin_rollover.py` in `fichero-server/tests/unit/security/`. Not built, tests to write: Swift cases beside the
-  existing pin tests (`fichero/Tests/Unit/general/Transport/RemoteCertificatePinningTests.swift`); a CLI test
-  `test_pin_rollover.py` in `fichero-cli/tests/`.
+  `test_certificate_rotation_pin_rollover.py` in `fichero-server/tests/unit/security/`. The device half: the app
+  (`RemoteCertificatePinning.persistNextSPKIPin`) and the CLI (`pairing.store_next_pin`) keep the announced pin beside the
+  current one, accept either, and on the first connection on the next pin make it current and drop the old; a key that is
+  neither is refused with "pair this device again". Tests: `fichero/Tests/Unit/general/Transport/RemoteCertificatePinningSessionTests.swift`
+  and `fichero-cli/tests/test_pin_rollover.py`. Not built: nothing yet calls `POST /api/pair/certificate/next` and hands its
+  pin to a paired device, so no device receives an announcement; the stored-pin half is ready for it. The window's end (a
+  device accepts only the new pin) is the engine's `switch` and is not enforced on the device.
 
 ### Sign-in keys
 

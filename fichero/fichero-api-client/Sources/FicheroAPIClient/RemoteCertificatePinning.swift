@@ -29,7 +29,7 @@ public enum RemoteCertificatePinningError: LocalizedError, Equatable {
         case .unsupportedPublicKey:
             return "The host certificate uses an unsupported public key type."
         case .serverIdentityMismatch:
-            return "The host certificate does not match the expected SPKI pin."
+            return "The host certificate does not match the expected SPKI pin. If the host replaced its certificate while this device was away, pair this device again."
         }
     }
 }
@@ -43,6 +43,8 @@ public enum RemoteCertificatePinning {
     public static let legacyAdvertisedSPKIPinUserDefaultsKey = "fichero.remote_access.advertised_spki_pin"
     private static let advertisedSPKIPinUserDefaultsKeyPrefix = "fichero.remote_access.advertised_spki_pin|"
     private static let clientSPKIPinUserDefaultsKeyPrefix = "fichero.remote_access.client_spki_pin|"
+    /// The pin the host announced for its next certificate; accepted beside the current one until the host answers on it.
+    private static let nextSPKIPinUserDefaultsKeyPrefix = "fichero.remote_access.next_spki_pin|"
 
     public static func shouldEnforcePinning(for baseURL: URL) -> Bool {
         guard let host = baseURL.host?.lowercased() else { return false }
@@ -111,6 +113,22 @@ public enum RemoteCertificatePinning {
         let normalized = try validatedSPKIPin(raw)
         let storageKey = clientSPKIPinUserDefaultsKey(hostString: hostString)
         UserDefaults.standard.set(normalized, forKey: storageKey)
+    }
+
+    public static func persistedNextSPKIPin(hostString: String? = nil) -> String? {
+        guard let raw = UserDefaults.standard.string(forKey: nextSPKIPinUserDefaultsKey(hostString: hostString)) else {
+            return nil
+        }
+        return try? validatedSPKIPin(raw)
+    }
+
+    public static func persistNextSPKIPin(_ raw: String, hostString: String? = nil) throws {
+        let normalized = try validatedSPKIPin(raw)
+        UserDefaults.standard.set(normalized, forKey: nextSPKIPinUserDefaultsKey(hostString: hostString))
+    }
+
+    public static func clearNextSPKIPin(hostString: String? = nil) {
+        UserDefaults.standard.removeObject(forKey: nextSPKIPinUserDefaultsKey(hostString: hostString))
     }
 
     public static func clearPersistedSPKIPin(hostString: String? = nil) {
@@ -242,6 +260,14 @@ public enum RemoteCertificatePinning {
             return (.useCredential, URLCredential(trust: trust))
         } catch {
             let host = challenge.protectionSpace.host.lowercased()
+            if let nextPin = persistedNextSPKIPin(hostString: hostString),
+               (try? validateServerTrust(trust, host: host, expectedSPKIPin: nextPin)) != nil {
+                // The host answered on the pin it announced: that pin is now the current one and the old one is dropped.
+                if (try? persistSPKIPin(nextPin, hostString: hostString)) != nil {
+                    clearNextSPKIPin(hostString: hostString)
+                    return (.useCredential, URLCredential(trust: trust))
+                }
+            }
             if isLoopbackChallengeHost(host),
                bootstrapLoopbackSPKIPin(from: trust, hostString: hostString) {
                 return (.useCredential, URLCredential(trust: trust))
@@ -537,6 +563,11 @@ public enum RemoteCertificatePinning {
     private static func clientSPKIPinUserDefaultsKey(hostString: String? = nil) -> String {
         let normalizedHost = AuthTokenMiddleware.normalizedRemoteHostString(hostString: hostString)
         return "\(clientSPKIPinUserDefaultsKeyPrefix)\(normalizedHost)"
+    }
+
+    private static func nextSPKIPinUserDefaultsKey(hostString: String? = nil) -> String {
+        let normalizedHost = AuthTokenMiddleware.normalizedRemoteHostString(hostString: hostString)
+        return "\(nextSPKIPinUserDefaultsKeyPrefix)\(normalizedHost)"
     }
 
     private static func advertisedSPKIPinUserDefaultsKey(hostString: String? = nil) -> String {
