@@ -98,7 +98,7 @@ struct ReadingOrderStoreTests {
     }
 
     /// #6423, observable.one-refresh-route (#7232): a segment deleted on the page (or its ⌘Z) reaches the list through
-    /// `SegmentStore` alone -- the page's revision moves when the change stream's event is applied -- with no
+    /// `SegmentStore` alone -- the page's revision moves (here by `showOrder`, which bumps it without a network read) -- with no
     /// NotificationCenter post. The level shown is read again for THIS page only.
     @Test("the page's segment revision moving re-reads the level shown, so a deleted segment leaves the list")
     func aDeletedSegmentLeavesTheList() async throws {
@@ -107,12 +107,12 @@ struct ReadingOrderStoreTests {
         store.follow(segments)
         #expect(store.shown.count == 3)
         transport.entryList.remove(at: 1)
-        await segments.load(documentId: "d1", force: true)
+        segments.showOrder(["s-a", "s-c"], documentId: "d1")
         for _ in 0..<500 where store.shown.count != 2 { try await Task.sleep(for: .milliseconds(20)) }
         #expect(store.shown.map(\.segmentId) == ["s-a", "s-c"])
         // Another page's change leaves this one's list alone.
         let calls = transport.entriesCalls
-        await segments.load(documentId: "another-page", force: true)
+        segments.showOrder(["s-a"], documentId: "another-page")
         try await Task.sleep(for: .milliseconds(100))
         #expect(transport.entriesCalls == calls)
     }
