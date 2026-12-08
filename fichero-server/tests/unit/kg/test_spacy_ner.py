@@ -42,7 +42,8 @@ class TestDetectLanguage:
         text = "Eugenio Córdoba, alcalde de Popayán, recibió la petición de los herederos."
         assert self._code(text) == "es"
 
-    def test_empty_text_is_undetermined(self):
+    def test_empty_text_defaults_to_en(self):
+        # Not "en": the one detector says undetermined for empty text (#7242).
         assert self._code("") == "und"
 
     def test_mixed_text_picks_majority(self):
