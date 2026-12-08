@@ -70,6 +70,22 @@ def undo_sources(paths) -> list[Path]:
 
 UNDO_SOURCES = undo_sources(scan_rglob(ROOT.joinpath("fichero", "fichero"), "*.swift"))
 KNOWN_GAPS = load_known_gaps(Path(__file__).with_name("check_undo_coverage_known_gaps.json"))
+#: #7231: what the guard says of every gap, so it is no reason; a baseline entry has to say WHY.
+GENERIC_REASON = "no undo registration in current tree"
+#: A reason that begins this way records that the endpoint's class is still owed (#4084).
+UNCLASSED_PREFIX = "unclassed:"
+
+
+def generic_reasons(known: dict[str, str]) -> list[str]:
+    """The baseline entries whose reason is the generic one (alone or as a tail)."""
+    return sorted(endpoint for endpoint, reason in known.items() if reason.strip().endswith(GENERIC_REASON))
+
+
+def unclassed(known: dict[str, str]) -> list[str]:
+    """The baseline entries that record their class as owed."""
+    return sorted(endpoint for endpoint, reason in known.items() if reason.startswith(UNCLASSED_PREFIX))
+
+
 REVERSE_MARKERS = ("undo", "rollback", "restore")
 NON_UNDO_MUTATIONS = {
     "POST /api/sandbox/security-scoped-access": "process-local capability grant; no persisted user state",
@@ -227,6 +243,13 @@ def main() -> int:
     print(f"  scanned {len(rows)} mutating operation(s)")
     print(f"  undo surface files: {len(UNDO_SOURCES)}")
     print(f"  current gaps: {len(found)}; known baseline: {len(known)}")
+    print(f"  unclassed baseline entries (class owed, #4084): {len(unclassed(KNOWN_GAPS))}")
+    generic = generic_reasons(KNOWN_GAPS)
+    if generic:
+        print(f"\n  {len(generic)} baseline entries give the generic reason {GENERIC_REASON!r}; say why:")
+        for endpoint in generic:
+            print(f"      {endpoint}")
+        return 1
 
     if stale:
         print(f"\n  {len(stale)} KNOWN_GAPS entries are now clean; remove them:")

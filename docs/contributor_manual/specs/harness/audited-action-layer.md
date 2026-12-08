@@ -239,11 +239,13 @@ Earlier documents, now folded in or kept as the manual:
   the audit row; the submit, approve and audit routes are gone.
 - `audit.every-mutating-op-has-an-undo-surface-or-says-why-not` — **[PARTIAL]** (#7231, #4907)
   every mutating operation is undoable or records a decided reason why not.
-  `scripts/check_undo_coverage.py` is green against a baseline of 546 gaps
-  (`scripts/check_undo_coverage_known_gaps.json`); the five reviewed in #4907 carry a true
-  reason, most of the rest carry the generic "no undo registration". Pinned (the guard and the
-  reviewed five): `fichero-server/tests/unit/scripts/test_check_undo_coverage.py`. Test to
-  write: the guard refuses a baseline entry with the generic reason.
+  `scripts/check_undo_coverage.py` is green against a baseline of 549 gaps
+  (`scripts/check_undo_coverage_known_gaps.json`) and refuses a baseline reason that is the
+  generic "no undo registration in current tree". Each reason now states a fact read from the
+  handler: undoable in the engine with an inverse (the app registers no undo yet), registered
+  not undoable, or "unclassed" (the handler calls no `registry.invoke(` in its own body; its
+  class is owed, #4084). The guard prints the unclassed count (181); the bullet stays PARTIAL
+  until none remain. Pinned: `fichero-server/tests/unit/scripts/test_check_undo_coverage.py`.
 
 ### F. Every door opens onto the one registry
 

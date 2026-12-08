@@ -198,3 +198,22 @@ def test_enrich_import_is_honestly_not_undoable_in_the_registry():
 
     assert registry.get("entity.enrich_import").undoable is False
     assert registry.get("claim.delete").undoable is True
+
+
+def test_the_guard_refuses_the_generic_reason_a_reader_cannot_act_on():
+    """#7231: "no undo registration in current tree" is what the guard already says of every
+    gap; as a recorded reason it says nothing about WHY the endpoint has no undo."""
+    generic = check_undo_coverage.GENERIC_REASON
+    refused = check_undo_coverage.generic_reasons(
+        {"POST /api/x": generic, "POST /api/y": f"pre-existing drift; {generic}", "POST /api/z": "audited, not undoable"}
+    )
+    assert refused == ["POST /api/x", "POST /api/y"]
+
+
+def test_every_baseline_reason_says_why():
+    assert check_undo_coverage.generic_reasons(check_undo_coverage.KNOWN_GAPS) == []
+
+
+def test_the_unclassed_count_is_the_entries_whose_class_is_owed():
+    known = {"A": f"{check_undo_coverage.UNCLASSED_PREFIX} the handler calls no registry.invoke", "B": "audited"}
+    assert check_undo_coverage.unclassed(known) == ["A"]
