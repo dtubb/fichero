@@ -303,19 +303,12 @@ def _load_source_image(path: Path, page: int = 1) -> Image.Image:
 
     suffix = path.suffix.lower()
     if suffix == ".pdf":
-        try:
-            import fitz  # PyMuPDF
-        except ImportError as exc:
-            raise HTTPException(
-                status_code=500, detail="PyMuPDF is required for PDF preview rendering"
-            ) from exc
-        doc = fitz.open(str(path))
-        if len(doc) == 0 or page < 1 or page > len(doc):
-            raise HTTPException(status_code=400, detail="PDF has no pages")
-        pdf_page = doc[page - 1]
-        pix = pdf_page.get_pixmap(matrix=fitz.Matrix(2, 2))
-        doc.close()
-        return Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+        from fichero_server.media.pdf_render import PdfPages
+
+        with PdfPages(path) as pdf:
+            if pdf.count == 0 or page < 1 or page > pdf.count:
+                raise HTTPException(status_code=400, detail="PDF has no pages")
+            return pdf.render(page - 1, 2)
 
     with Image.open(path) as img:
         # Honour EXIF orientation so the backend render matches what the

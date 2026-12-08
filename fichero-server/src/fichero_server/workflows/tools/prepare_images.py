@@ -123,19 +123,10 @@ def _save_prepared_image(
 def _load_pages(path: Path, *, pdf_dpi: int) -> tuple[list[Any], dict[str, Any]]:
     suffix = path.suffix.lower()
     if suffix == ".pdf":
-        try:
-            import fitz  # type: ignore
-            from PIL import Image
-        except ImportError as exc:  # pragma: no cover - depends on local extras
-            raise RuntimeError("PDF preparation requires PyMuPDF and Pillow") from exc
+        from fichero_server.media.pdf_render import PdfPages
 
-        doc = fitz.open(path)
-        zoom = pdf_dpi / 72
-        matrix = fitz.Matrix(zoom, zoom)
-        pages = []
-        for page in doc:
-            pix = page.get_pixmap(matrix=matrix, alpha=False)
-            pages.append(Image.frombytes("RGB", [pix.width, pix.height], pix.samples))
+        with PdfPages(path) as pdf:
+            pages = [pdf.render(index, pdf_dpi / 72) for index in range(pdf.count)]
         return pages, {"original_format": ".pdf", "total_pages": len(pages)}
 
     if suffix not in _IMAGE_SUFFIXES:

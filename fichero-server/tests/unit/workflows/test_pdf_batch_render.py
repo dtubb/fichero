@@ -176,3 +176,119 @@ def test_pdf_page_to_data_uri_reuses_one_batch_render_for_multiple_pages(tmp_pat
         assert second == "data:cg1"
     finally:
         _batch_render_pdf_pages_to_cgimages.cache_clear()
+
+
+# ---- #7243: a PDF page becomes a picture through pypdfium2, never PyMuPDF ---------------------------------------
+
+
+def _write_pdf(path, *, rotation=0, encrypted=False, pages=2):
+    """A test PDF: page 1 is 200x100 pt (landscape) with a filled box, later pages are 100x200 pt."""
+    fitz = pytest.importorskip("fitz")
+    doc = fitz.open()
+    for index in range(pages):
+        page = doc.new_page(width=200 if index == 0 else 100, height=100 if index == 0 else 200)
+        page.draw_rect(fitz.Rect(10, 10, 60, 40), color=(1, 0, 0), fill=(1, 0, 0))
+        if rotation and index == 0:
+            page.set_rotation(rotation)
+    kwargs = {"encryption": fitz.PDF_ENCRYPT_AES_256, "owner_pw": "owner", "user_pw": ""} if encrypted else {}
+    doc.save(str(path), **kwargs)
+    doc.close()
+    return path
+
+
+def _fitz_size(path, index, scale):
+    import fitz
+
+    with fitz.open(str(path)) as doc:
+        pix = doc[index].get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+        return pix.width, pix.height
+
+
+@pytest.mark.parametrize("rotation,encrypted", [(0, False), (90, False), (270, False), (0, True)])
+def test_a_page_renders_through_pdfium_at_the_size_and_orientation_pymupdf_gave(tmp_path, rotation, encrypted):
+    from fichero_server.media.pdf_render import PdfPages
+
+    pdf = _write_pdf(tmp_path / "doc.pdf", rotation=rotation, encrypted=encrypted)
+    with PdfPages(pdf) as pages:
+        assert pages.count == 2
+        for index in range(2):
+            image = pages.render(index, 2.0)
+            want = _fitz_size(pdf, index, 2.0)
+            assert image.mode == "RGB"
+            assert abs(image.width - want[0]) <= 1 and abs(image.height - want[1]) <= 1
+            assert (image.width > image.height) == (want[0] > want[1])
+    # the red box is drawn: the page is not blank
+    assert min(image.getdata())[1:] != (255, 255)
+
+
+def test_a_rotated_page_reports_its_rotated_size(tmp_path):
+    from fichero_server.media.pdf_render import PdfPages
+
+    pdf = _write_pdf(tmp_path / "doc.pdf", rotation=90)
+    with PdfPages(pdf) as pages:
+        assert pages.size(0) == (100.0, 200.0)
+
+
+def test_a_pdf_that_needs_a_password_fails_loudly(tmp_path):
+    fitz = pytest.importorskip("fitz")
+    from fichero_server.media.pdf_render import PdfPages, PdfRenderError
+
+    doc = fitz.open()
+    doc.new_page()
+    path = tmp_path / "locked.pdf"
+    doc.save(str(path), encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw="owner", user_pw="user")
+    doc.close()
+    with pytest.raises(PdfRenderError):
+        PdfPages(path)
+
+
+def _block_pymupdf(monkeypatch):
+    """Make `import fitz` / `import pymupdf` raise ImportError for the rest of the test."""
+    import sys
+
+    monkeypatch.setitem(sys.modules, "fitz", None)
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+
+
+def test_the_render_sites_work_with_pymupdf_unimportable(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from fichero_server.api.routes.ingest.image_editing import _load_source_image
+    from fichero_server.db.storage import _generate_pdf_image
+    from fichero_server.workflows.tools._annotation_input import crop_pdf_page
+    from fichero_server.workflows.tools.prepare_images import _load_pages
+    from fichero_server.workflows.tools.split_images import _split_pdf_pages
+
+    pdf = _write_pdf(tmp_path / "doc.pdf")
+    _block_pymupdf(monkeypatch)
+
+    pages, info = _load_pages(pdf, pdf_dpi=144)
+    assert info["total_pages"] == 2 and pages[0].size == (400, 200)
+
+    outputs, parts = _split_pdf_pages(pdf, tmp_path, pdf_dpi=144, output_format="png", compression_quality=90)
+    assert len(outputs) == 2 and parts[0]["source_size"] == [400, 200]
+
+    assert _load_source_image(pdf, page=2).size == (200, 400)
+
+    dest = tmp_path / "out" / "page.jpg"
+    assert _generate_pdf_image(pdf, 0, dest, (100, 100)) == dest and dest.exists()
+
+    annotation = SimpleNamespace(page_index=0, page_label=None, anchor=None, id="a")
+    png = crop_pdf_page(pdf, annotation, dpi=72)
+    assert png is not None and png[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_a_clip_of_a_page_is_cut_from_the_rendered_page(tmp_path, monkeypatch):
+    import io
+
+    from PIL import Image
+
+    from fichero_server.models.anchors import AnchorSpace
+    from fichero_server.workflows.tools._annotation_input import crop_pdf_page
+
+    pdf = _write_pdf(tmp_path / "doc.pdf")
+    _block_pymupdf(monkeypatch)
+    anchor = SimpleNamespace(space=AnchorSpace.normalized, rect=[0.0, 0.0, 0.5, 0.5])
+    annotation = SimpleNamespace(page_index=0, page_label=None, anchor=anchor, id="a")
+    png = crop_pdf_page(pdf, annotation, dpi=72)
+    assert Image.open(io.BytesIO(png)).size == (100, 50)
