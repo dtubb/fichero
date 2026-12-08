@@ -20,6 +20,7 @@ _SPEC.loader.exec_module(_mod)  # type: ignore[attr-defined]
 
 _REAL_AUDIT_ROOT = _mod.AUDIT_ROOT
 _REAL_ALLOWLIST = _mod.check.ALLOWLIST_PATH
+_REAL_BASELINE = _mod.BASELINE_PATH
 
 BARE = '''
 from fastapi import APIRouter, Depends
@@ -63,6 +64,7 @@ def routes(tmp_path, monkeypatch):
     (root / "workflow").mkdir(parents=True)
     monkeypatch.setattr(_mod, "AUDIT_ROOT", root)
     monkeypatch.setattr(_mod.check, "ALLOWLIST_PATH", tmp_path / "allowlist.json")
+    monkeypatch.setattr(_mod, "BASELINE_PATH", tmp_path / "baseline.json")
     return root
 
 
@@ -107,3 +109,53 @@ def test_audit_of_the_real_tree_names_every_allowlisted_handler(monkeypatch, cap
 
 def test_an_argument_is_a_usage_error():
     assert _mod.main(["audit_routes_outside_action_layer.py", "--nope"]) == 2
+
+
+def _key(path, function):
+    return {"file": str(path), "function": function}
+
+
+def test_the_ratchet_fails_on_a_handler_that_is_neither_classed_nor_in_the_baseline(routes, capsys):
+    (routes / "workflow" / "bare.py").write_text(BARE, encoding="utf-8")
+    _mod.BASELINE_PATH.write_text("[]", encoding="utf-8")
+
+    assert _mod.main(["audit_routes_outside_action_layer.py", "--check"]) == 1
+    out = capsys.readouterr().out
+    assert "create_thing" in out and "not in the baseline" in out
+
+
+def test_the_ratchet_passes_when_the_baseline_names_the_handler(routes):
+    path = routes / "workflow" / "bare.py"
+    path.write_text(BARE, encoding="utf-8")
+    _mod.BASELINE_PATH.write_text(json.dumps([_key(path, "create_thing")]), encoding="utf-8")
+
+    assert _mod.main(["audit_routes_outside_action_layer.py", "--check"]) == 0
+
+
+def test_the_ratchet_fails_on_a_baseline_entry_whose_handler_now_calls_the_registry(routes, capsys):
+    path = routes / "workflow" / "wrapped.py"
+    path.write_text(WRAPPED, encoding="utf-8")
+    _mod.BASELINE_PATH.write_text(json.dumps([_key(path, "create_wrapped")]), encoding="utf-8")
+
+    assert _mod.main(["audit_routes_outside_action_layer.py", "--check"]) == 1
+    assert "remove it from the baseline" in capsys.readouterr().out
+
+
+def test_the_ratchet_fails_on_a_baseline_entry_the_allowlist_now_classes(routes, capsys):
+    path = routes / "workflow" / "bare.py"
+    path.write_text(BARE, encoding="utf-8")
+    _mod.check.ALLOWLIST_PATH.write_text(json.dumps([{
+        "file": str(path), "function": "create_thing", "class": "by-design", "reason": "read-only probe",
+    }]), encoding="utf-8")
+    _mod.BASELINE_PATH.write_text(json.dumps([_key(path, "create_thing")]), encoding="utf-8")
+
+    assert _mod.main(["audit_routes_outside_action_layer.py", "--check"]) == 1
+    assert "remove it from the baseline" in capsys.readouterr().out
+
+
+def test_the_ratchet_holds_on_the_real_tree(monkeypatch, capsys):
+    monkeypatch.chdir(_REPO)
+    baseline = json.loads((_REPO / _REAL_BASELINE).read_text(encoding="utf-8"))
+    assert baseline, "the real baseline is empty: this case would prove nothing"
+
+    assert _mod.main(["audit_routes_outside_action_layer.py", "--check"]) == 0, capsys.readouterr().out
