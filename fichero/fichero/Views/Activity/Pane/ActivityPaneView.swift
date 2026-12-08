@@ -128,7 +128,7 @@ struct ActivityPaneView: View {
     /// What the table shows: the grouping over the filtered rows.
     var shownRows: [ActivityMonitorRow] {
         let filter = ActivityPaneFilter(prefs.filter)
-        let grouped = prefs.grouping == .file ? ActivityPane.byFile(allRows) : ActivityPane.outline(allRows)
+        let grouped = prefs.grouping == .file ? ActivityPane.byFile(allRows) : ActivityPane.stepOutline(allRows)
         return filter.apply(ActivityPane.sorted(grouped, by: sortOrder))
     }
 
@@ -283,7 +283,7 @@ struct ActivityPaneView: View {
 
     /// A tab: its grouping and its columns; the selected rows listed in both stay selected.
     func show(_ tab: ActivityPane.Tab) {
-        let rows = tab.grouping == .file ? ActivityPane.byFile(allRows) : ActivityPane.outline(allRows)
+        let rows = tab.grouping == .file ? ActivityPane.byFile(allRows) : ActivityPane.stepOutline(allRows)
         let carried = ActivityPane.carry(selection, into: rows)
         update { $0.tab = tab; $0.grouping = tab.grouping }
         selection = carried

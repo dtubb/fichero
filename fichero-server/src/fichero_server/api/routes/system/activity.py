@@ -781,6 +781,11 @@ class JobTree(BaseModel):
     summary_unavailable: Optional[str] = Field(None, description=(
         "why `summary` is null for a recipe run that has ended: the summary could not be built just now (the rest of the tree "
         "is whole, and a later read tries again); null when the summary is there or the run has not ended"))
+    target: Optional[str] = Field(None, description=(
+        "what a run or step works on: its one file by name, else \"N files\"; null when it has no file (#7224, #7118)"))
+    items: int = Field(0, description="the distinct files under a run or step (#7224, #7118)")
+    steps_done: int = Field(0, description="a run's steps that are done (#7224, #7118)")
+    steps_total: int = Field(0, description="a run's steps in all (#7224, #7118)")
     tools: list[TreeTool] = Field(default_factory=list, description=(
         "a page's Tools, the model calls it ran, in order (`activity.run.tree-steps-pages-tools`, #7118); empty on a run and a step"))
     children: list["JobTree"] = Field(default_factory=list)

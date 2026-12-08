@@ -55,6 +55,12 @@ extension ActivityPane {
         row.inView > 0 && row.phase == .waiting
     }
 
+    /// The pages done by the runs the table lists, as their own rows read (80 of 90 reads 80): the footer's figure
+    /// (`activity.run.footer-counts-its-runs`, #7224), never the history's finished-job count, which can read 0 beside them.
+    static func pagesDoneByRuns(_ rows: [ActivityMonitorRow]) -> Int {
+        rows.filter { $0.kind == .run }.reduce(0) { $0 + $1.done }
+    }
+
     /// The status bar's figures for it: "3 for the page in view · 212 more"; nil when nothing is in view.
     static func inViewFigures(_ rows: [ActivityMonitorRow]) -> String? {
         let waiting = rows.filter { $0.phase == .waiting && $0.blockedBy == nil }
@@ -177,6 +183,8 @@ extension ActivityPane {
     /// The Steps cell: the trail of a recipe run, else "12 of 40" while it has counts.
     static func progressLine(_ row: ActivityMonitorRow) -> String {
         if !row.trail.isEmpty { return row.trail }
+        // A run says its progress in Steps (`activity.run.outline-current-row`, #7224, #7118).
+        if row.kind == .run, row.stepsTotal > 0 { return "\(row.stepsDone) of \(row.stepsTotal) steps" }
         // One item counts nothing: "0 of 1" and "1 of 1" only repeat the state glyph (#6588).
         guard row.total > 1, !row.looksWaiting else { return row.ranOnText ?? "" }
         return "\(row.done) of \(row.total)"

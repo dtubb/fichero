@@ -79870,6 +79870,30 @@
             "title": "Summary Unavailable",
             "description": "why `summary` is null for a recipe run that has ended: the summary could not be built just now (the rest of the tree is whole, and a later read tries again); null when the summary is there or the run has not ended"
           },
+          "target": {
+            "type": "string",
+            "nullable": true,
+            "title": "Target",
+            "description": "what a run or step works on: its one file by name, else \"N files\"; null when it has no file (#7224, #7118)"
+          },
+          "items": {
+            "type": "integer",
+            "title": "Items",
+            "description": "the distinct files under a run or step (#7224, #7118)",
+            "default": 0
+          },
+          "steps_done": {
+            "type": "integer",
+            "title": "Steps Done",
+            "description": "a run's steps that are done (#7224, #7118)",
+            "default": 0
+          },
+          "steps_total": {
+            "type": "integer",
+            "title": "Steps Total",
+            "description": "a run's steps in all (#7224, #7118)",
+            "default": 0
+          },
           "tools": {
             "items": {
               "$ref": "#/components/schemas/TreeTool"
