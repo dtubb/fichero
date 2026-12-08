@@ -103,7 +103,7 @@ struct ActivityPaneView: View {
         // The Archived item lists the archived rows and only those (`activity.window.sidebar`).
         if prefs.tab == .archived { return archivedRows }
         // Blocked work is listed under what blocks it (`activity.pane.blocked-under-its-blocker`).
-        return ActivityPane.underBlockers(rows.filter { $0.kind == .run || !runJobs.contains($0.jobId ?? "") })
+        return ActivityPane.underBlockers(ActivityPane.underRecipeRuns(rows.filter { $0.kind == .run || !runJobs.contains($0.jobId ?? "") }))
             + archivedRows
     }
 
