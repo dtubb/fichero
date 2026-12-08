@@ -125,16 +125,16 @@ Activity and never a second job list.
 The Models window no longer hosts the old Settings form. Every provider is a row in its sidebar, and there is one place to
 find and add one.
 
-- `models.providers.in-sidebar` — **[GAP]** (#6588; app) a Providers section lists every provider as its own row: the local
+- `models.providers.in-sidebar` — **[PARTIAL]** (#6588; app) a Providers section lists every provider as its own row: the local
   runtimes (Apple Vision, Apple Intelligence, Kraken, MLX, spaCy, Whisper, Ollama, LM Studio), the cloud providers, the
   clusters and Hugging Face. A row carries its state in words and a mark: "Key saved", "Needs a key", "Off", or an error
-  badge. No tabs and no embedded Settings form. *Test (to write):* ModelsProvidersSidebarTests, everyProviderIsARowWithItsState.
-- `models.providers.find` — **[GAP]** (#6588; app) the sidebar's search finds providers too, including ones not added yet
-  (the engine's catalog), in two groups: "Added" and "Available". An empty search says what was searched. *Test (to write):*
+  badge. No tabs and no embedded Settings form. *Built:* `ModelsProviderRules` and the sidebar's provider rows from the catalog, with each state in words; error states arrive with the provider page (step 2.4). *Test (to write):* ModelsProvidersSidebarTests, everyProviderIsARowWithItsState.
+- `models.providers.find` — **[PARTIAL]** (#6588; app) the sidebar's search finds providers too, including ones not added yet
+  (the engine's catalog), in two groups: "Added" and "Available". An empty search says what was searched. *Built:* the search splits rows into Added and Available, and the Add Provider page lists both. *Test (to write):*
   ModelsProvidersSidebarTests, searchFindsAvailableProvidersGroupedAddedAndAvailable.
-- `models.providers.add-button-at-sidebar-foot` — **[GAP]** (#6588; owner 2026-12-08; app) the sidebar has an "Add Provider"
+- `models.providers.add-button-at-sidebar-foot` — **[PARTIAL]** (#6588; owner 2026-12-08; app) the sidebar has an "Add Provider"
   button at its foot (a + with its label, the macOS sidebar footer). It opens the find-and-add page in the detail pane,
-  never a sheet. *Test (to write):* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage.
+  never a sheet. *Built:* the button in the sidebar's bottom inset selects the find page; it opens the add page with step 2.3. *Test (to write):* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage.
 - `models.providers.add` — **[GAP]** (#6588; app) picking an available provider, or the foot button, opens the add flow in the
   detail pane: what the provider is, what it costs, what it reads, then the key (paste, Save to Keychain, Test) on the same
   page. A provider that needs no key (a local runtime) shows Add only. *Test (to write):* ModelsProvidersAddTests.

@@ -1,0 +1,65 @@
+@testable import Fichero
+import Testing
+
+/// `models.providers.in-sidebar`, `models.providers.find` (#6588): the provider rows, their state and the search groups.
+@Suite struct ModelsProvidersSidebarTests {
+    private static let catalog: [ModelsProviderRules.CatalogLine] = [
+        .init(type: "apple_vision", name: "Apple Vision", summary: "Reads text on this Mac", isLocal: true, isBuiltin: true, hasKey: false),
+        .init(type: "anthropic", name: "Anthropic", summary: "Claude models in the cloud", isLocal: false, isBuiltin: false, hasKey: false),
+        .init(type: "openai", name: "OpenAI", summary: "GPT models in the cloud", isLocal: false, isBuiltin: false, hasKey: true),
+        .init(type: "ollama", name: "Ollama", summary: "Models you run yourself", isLocal: true, isBuiltin: false, hasKey: false)
+    ]
+
+    @Test func everyProviderIsARowWithItsState() {
+        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [
+            .init(type: "apple_vision", enabled: true, hasKey: false, error: nil),
+            .init(type: "anthropic", enabled: true, hasKey: false, error: nil),
+            .init(type: "openai", enabled: true, hasKey: true, error: nil),
+            .init(type: "ollama", enabled: false, hasKey: false, error: nil)
+        ])
+        #expect(rows.map(\.type) == ["apple_vision", "anthropic", "openai", "ollama"])
+        #expect(rows.map(\.state) == [.ready, .needsKey, .keySaved, .off])
+        #expect(rows.map(\.state.words) == ["Ready", "Needs a key", "Key saved", "Off"])
+    }
+
+    @Test func anErrorBeatsEveryOtherState() {
+        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [
+            .init(type: "openai", enabled: false, hasKey: true, error: "the key was refused")
+        ])
+        #expect(rows.first { $0.type == "openai" }?.state == .error("the key was refused"))
+        #expect(rows.first { $0.type == "openai" }?.state.needsYou == true)
+    }
+
+    @Test func aProviderNotAddedIsAvailable() {
+        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [])
+        #expect(rows.allSatisfy { !$0.isAdded && $0.state == .notAdded })
+    }
+
+    @Test func searchFindsAvailableProvidersGroupedAddedAndAvailable() {
+        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [
+            .init(type: "openai", enabled: true, hasKey: true, error: nil)
+        ])
+        let all = ModelsProviderRules.groups(rows, query: "")
+        #expect(all.added.map(\.type) == ["openai"])
+        #expect(all.available.map(\.type) == ["apple_vision", "anthropic", "ollama"])
+
+        let cloud = ModelsProviderRules.groups(rows, query: "CLOUD models")
+        #expect(cloud.added.map(\.type) == ["openai"])
+        #expect(cloud.available.map(\.type) == ["anthropic"])
+
+        let none = ModelsProviderRules.groups(rows, query: "zzz")
+        #expect(none.added.isEmpty && none.available.isEmpty)
+    }
+
+    @Test func addedRowsNeedingYouComeFirst() {
+        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [
+            .init(type: "openai", enabled: true, hasKey: true, error: nil),
+            .init(type: "anthropic", enabled: true, hasKey: false, error: nil)
+        ])
+        #expect(ModelsProviderRules.groups(rows, query: "").added.map(\.type) == ["anthropic", "openai"])
+    }
+
+    @Test func theFootButtonHasItsWords() {
+        #expect(ModelsProviderRules.addButtonTitle == "Add Provider")
+    }
+}

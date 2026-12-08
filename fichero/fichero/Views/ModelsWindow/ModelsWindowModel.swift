@@ -29,6 +29,9 @@ enum ModelsWindowModel {
     enum Item: Hashable, Sendable {
         case allModels, usableNow, bookmarked, found
         case provider(String)
+        /// One provider's page by its catalog type, and the find-and-add page (`models.providers.*`, #6588).
+        case providerPage(String)
+        case addProvider
         /// Settings' AI panes, moved here: every provider's key and switch, the defaults per kind of work, the downloads.
         case aiSettings
         case thisMac
@@ -46,10 +49,19 @@ enum ModelsWindowModel {
             }
         }
 
+        /// The model groupings by provider name and Settings' form, drawn from the models answer; the sidebar's provider rows
+        /// come from the catalog instead (`models.providers.in-sidebar`).
+        var isProviderModelsGroup: Bool {
+            switch self {
+            case .provider: true
+            default: false
+            }
+        }
+
         var section: Section {
             switch self {
             case .allModels, .usableNow, .bookmarked, .found: .models
-            case .provider, .aiSettings: .providers
+            case .provider, .providerPage, .addProvider, .aiSettings: .providers
             case .thisMac: .thisMac
             case .place: .places
             case .runningNow, .failedToday: .work
@@ -60,6 +72,8 @@ enum ModelsWindowModel {
             switch self {
             case .allModels: "All Models"
             case .provider(let name): name
+            case .providerPage(let type): type
+            case .addProvider: ModelsProviderRules.addButtonTitle
             case .aiSettings: "Keys, Defaults & Downloads"
             case .usableNow: "Usable now"
             case .bookmarked: "Bookmarked"
@@ -74,7 +88,8 @@ enum ModelsWindowModel {
         var icon: String {
             switch self {
             case .allModels: "cpu"
-            case .provider: "shippingbox"
+            case .provider, .providerPage: "shippingbox"
+            case .addProvider: "plus"
             case .aiSettings: "gearshape"
             case .usableNow: "checkmark.circle"
             case .bookmarked: "bookmark"
@@ -91,6 +106,8 @@ enum ModelsWindowModel {
             switch self {
             case .allModels: "allModels"
             case .provider(let name): "provider.\(name)"
+            case .providerPage(let type): "providerPage.\(type)"
+            case .addProvider: "addProvider"
             case .aiSettings: "aiSettings"
             case .usableNow: "usableNow"
             case .bookmarked: "bookmarked"
@@ -164,6 +181,7 @@ enum ModelsWindowModel {
         case .usableNow, .bookmarked, .found: rows = []  // drawn from the candidates, not the models answer
         case .allModels: rows = models
         case .provider(let name): rows = models.filter { $0.provider == name }
+        case .providerPage, .addProvider: rows = []  // drawn from the provider catalog, not the models answer
         case .aiSettings: rows = []  // drawn by `AISettingsView`, not from the models answer
         case .thisMac: rows = models.filter { $0.place == .thisMac }
         case .place(let place): rows = models.filter { $0.place == place }
