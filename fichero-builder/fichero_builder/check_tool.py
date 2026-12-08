@@ -1292,7 +1292,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file
     if pkg:
         paths.insert(0, str(pkg))
         plugins = [x for p in cfg.pytest_plugins if importlib.util.find_spec(p) for x in ("-p", p)]
-    args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else [] if package else ["-x"]), *cfgfile, *plugins,
+    args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else [] if package or KEEP_GOING[0] else ["-x"]), *cfgfile, *plugins,
             *(f"--deselect={c}" for c in DESELECT[0]), *files]
     # review 5 N5 + review 6 R1: `python -I` (no PYTHONPATH, no cwd); the tree's folders go in RIGHT AFTER the site-packages
     # directory: after it, so a planted src/pluggy.py shadows no installed package, and before what its .pth files add,
@@ -1387,6 +1387,9 @@ def _by_package(files: list[str]) -> list[list[str]]:
     for f in files:
         groups.setdefault(Path(f).parts[0] if len(Path(f).parts) > 1 else "", []).append(f)
     return list(groups.values())
+
+
+KEEP_GOING = [False]  # a step-search rerun of whole files: no -x, so a selected case after another case's red still runs
 
 
 FILE_RESULT_LINE = re.compile(r"^FILE-RESULTS (\{.*\})\s*$", re.M)

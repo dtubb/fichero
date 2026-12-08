@@ -1068,11 +1068,18 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 stricter += tuple(f for f in check_tool.new_route_gap_files(repo, base, cand, cfg, pinned) if f not in stricter)
             tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")), stricter_from_head=stricter)
             if name == "whole-tests" and only:  # the step search: the whole file of each named case, on one step alone
-                r = check_tool.green_runs(tree, list(dict.fromkeys(i.split("::")[0] for i in only)), (), cfg, 1800)
                 from fichero_builder import ci
+                check_tool.KEEP_GOING[0] = True
+                try:
+                    r = check_tool.green_runs(tree, list(dict.fromkeys(i.split("::")[0] for i in only)), (), cfg, 1800)
+                finally:
+                    check_tool.KEEP_GOING[0] = False
                 said = "\n".join((x.get("stdout_tail") or "") for x in r.get("runs") or [r])[-3000:]
-                if not r.get("ok") and not r.get("timed_out") and INFRA_WORDS.search(said) and not ci.failing(said):  # no case ran: not run, never red
+                named = set(ci.failing(said))
+                if not r.get("ok") and not r.get("timed_out") and INFRA_WORDS.search(said) and not named:  # no case ran: not run, never red
                     return None, f"whole-tests: NOT RUN: the rerun executed no test case\n{said[-600:]}"
+                if not r.get("ok") and named and not named & set(only):  # the whole file ran: only other cases are red, the selected ones passed
+                    return True, said
                 return bool(r.get("ok")), said
             if name == "guards" and only:
                 g = guards_on(cand, list(only))

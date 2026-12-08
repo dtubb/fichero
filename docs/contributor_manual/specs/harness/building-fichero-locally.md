@@ -1356,6 +1356,9 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   owed-not-run waits `[train].max_wait_min` before it boards again, and the second time raises one alert instead of boarding every minute
   (2026-12-05: six one-step trains were green in 1-3 s and boarded again 35 s later). Tests: `fichero-builder/tests/test_train.py::test_the_train_runs_the_owed_whole_dirs_once_and_is_red_only_for_cases_green_on_its_base`, `fichero-builder/tests/test_train_queue.py::test_a_step_never_lands_from_a_train_that_did_not_run_its_owed_dirs`, `::test_a_step_back_from_owed_not_run_waits_max_wait_min_and_the_second_time_raises_one_alert`, `fichero-builder/tests/test_swift_not_run.py::test_a_one_step_train_whose_candidate_checks_nothing_is_not_run_never_green`.
   Serves: reliable.
+  A rerun in the step search runs the whole file of each failing case, not its node id, without `-x`, and is red only when a selected
+  case fails; a rerun that executes no case is NOT RUN (held), never red; a run is finished only when every selected package ran
+  (`green_runs` reports `complete`), so a base that stopped at its first red package judges nothing (#7325).
 - `local.train.guards-on-candidate` [OK] (#6589; built 2026-11-26) — a train runs, once on its candidate, the guards its combined diff
   touches (the `local.check.guards-by-diff` rule over base...candidate); a guard red on the candidate and green on the
   base makes the train red at `guards`. Tests: `fichero-builder/tests/test_train.py::test_two_steps_each_green_alone_that_break_a_guard_together_make_the_train_red_at_guards`. Serves: reliable.

@@ -603,6 +603,28 @@ def test_a_whole_file_rerun_runs_the_files_and_a_run_of_no_case_is_not_run_never
     assert ok is None and "NOT RUN" in said
 
 
+def test_a_whole_file_rerun_does_not_stop_at_the_first_red_and_judges_the_selected_cases_only(tmp_path, monkeypatch):
+    """pytest's -x would stop the file at another case's failure and leave a selected case after it unrun, read as passing."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    cand = _commit_file(r, "a.txt")
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    seen, out = [], {}
+    monkeypatch.setattr(check_tool, "green_runs", lambda tree, files, *a, **k: seen.append(check_tool.KEEP_GOING[0]) or out["row"])
+    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
+    mine = "p/tests/test_a.py::t2"
+    out["row"] = {"ok": False, "runs": [{"stdout_tail": "FAILED p/tests/test_a.py::other - assert\n1 failed, 1 passed in 0.1s"}]}
+    assert rung("whole-tests", cand, only=[mine])[0] is True, "another case's red is not the selected case's"
+    out["row"] = {"ok": False, "runs": [{"stdout_tail": f"FAILED {mine} - assert\n1 failed in 0.1s"}]}
+    assert rung("whole-tests", cand, only=[mine])[0] is False
+    assert seen == [True, True] and check_tool.KEEP_GOING[0] is False, "the run keeps going past a red, and only for the rerun"
+    out["row"] = {"ok": False, "exit_code": 5, "runs": [{"stdout_tail": "no tests ran in 0.01s"}]}
+    assert rung("whole-tests", cand, only=[mine])[0] is None
+
+
 def test_a_runner_fault_benches_every_slot_of_its_machine_for_two_hours_and_a_canary_there_ends_no_down_fact(state, monkeypatch):
     """local.check.swift-runner-benched (2026-12-06 00:10-02:05: the iMac's TCC deny failed gate, gate2, gate3, gate5, gate6 in turn,
     each right after a canary on gate said fit and ended the down fact)."""
