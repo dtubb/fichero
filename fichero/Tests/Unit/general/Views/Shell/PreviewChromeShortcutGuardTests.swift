@@ -278,8 +278,9 @@ struct PreviewMarkupSelectionVerbGuardTests {
 struct PreviewWhatToShowMenuGuardTests {
     /// Five since 2026-09-27 (Q2, ruled: the switches are LAYERS -- the image on or off, the overlays
     /// on or off; af98d696b added Show Image). Seven with Show Bounding Box and Show Order Numbers; eight with Show Lines, one switch per segment level
-    /// (`source.editor.two-switches`, #6674).
-    @Test("the menu offers exactly the eight display switches: the image and the seven overlays")
+    /// (`source.editor.two-switches`, #6674); ten with Show Baselines and Show Selection
+    /// (segment-editor.md, "Source overlay readability").
+    @Test("the menu offers exactly the ten display switches: the image and the nine overlays")
     func fiveSwitchesByName() throws {
         let toolbar = try String(
             contentsOf: AppSource.root().appendingPathComponent(
@@ -288,12 +289,12 @@ struct PreviewWhatToShowMenuGuardTests {
         )
         for title in [
             "Show Image", "Show Annotations", "Show Word Bounding Boxes", "Show Regions", "Show Text Inline",
-            "Show Bounding Box", "Show Order Numbers", "Show Lines"
+            "Show Bounding Box", "Show Order Numbers", "Show Lines", "Show Baselines", "Show Selection"
         ] {
             #expect(toolbar.contains("Toggle(\"\(title)\", isOn:"), "missing \(title)")
         }
         let toggles = toolbar.components(separatedBy: "Toggle(\"Show ").count - 1
-        #expect(toggles == 8, "the what-to-show menu grew or lost a switch (\(toggles))")
+        #expect(toggles == 10, "the what-to-show menu grew or lost a switch (\(toggles))")
     }
 
     @Test("annotation overlays default to ON")

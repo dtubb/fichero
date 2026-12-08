@@ -18,6 +18,9 @@ extension PDFPageView {
         /// on, so the page keeps fitting the pane as the pane resizes; a manual
         /// zoom freezes the scale until a different document loads (#4279).
         var userHasZoomedManually = false
+        /// The zoom the OCR boxes were last drawn at, and whether a redraw for a later zoom is already queued.
+        var boxesDrawnAtScale: CGFloat?
+        private var boxRedrawQueued = false
         private var loadedDocumentId: String?
         private var requestedDocumentId: String?
         private var loadTask: Task<Void, Never>?
@@ -222,8 +225,15 @@ extension PDFPageView {
             // the current update commits. PDFViewScaleChanged is on the
             // main thread already, so Task { @MainActor in … } is fine.
             let newScale = view.scaleFactor
-            Task { @MainActor [weak self] in
+            // The boxes' strokes are in page points, so they are redrawn at the new zoom: once per tick of
+            // the run loop however many notifications a pinch posts, and not at all when the scale is unchanged.
+            let redrawBoxes = !boxRedrawQueued && boxesDrawnAtScale != newScale
+            if redrawBoxes { boxRedrawQueued = true }
+            Task { @MainActor [weak self, weak view] in
                 self?.zoomController?.scale = newScale
+                guard redrawBoxes else { return }
+                self?.boxRedrawQueued = false
+                if let view, view.scaleFactor != self?.boxesDrawnAtScale { self?.applyOCRBoxes(to: view) }
             }
         }
 

@@ -188,7 +188,7 @@ final class DocumentOverlayView: NSView {
         // line, a corner and a handle keep their SCREEN size at any zoom.
         let scale = max(enclosingScrollView?.magnification ?? 1, 0.01)
         let contrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        let line = SelectionStyle.lineWidth(increaseContrast: contrast) / scale
+        let line = SegmentHierarchy.onScreenWidth(SelectionStyle.lineWidth(increaseContrast: contrast), zoom: scale)
         let emphasized = overlay.isFocusedPane && (window?.isKeyWindow ?? false)
 
         drawWashes(in: dirtyRect, imageRect: imageRect, scale: scale, emphasized: emphasized)  // BEHIND the boxes
@@ -208,7 +208,7 @@ final class DocumentOverlayView: NSView {
         for rect in DocumentOverlay.rects(overlay.entryWashes, in: dirtyRect, imageRect: imageRect) {
             NSBezierPath(roundedRect: rect, xRadius: 3 / scale, yRadius: 3 / scale).fill()
         }
-        SelectionStyle.washBase(emphasized: emphasized).withAlphaComponent(0.28).setFill()
+        SelectionStyle.washBase(emphasized: emphasized).withAlphaComponent(SelectionStyle.linkedWashAlpha).setFill()
         for rect in DocumentOverlay.rects(overlay.linkedWashes, in: dirtyRect, imageRect: imageRect) {
             NSBezierPath(roundedRect: rect, xRadius: 2 / scale, yRadius: 2 / scale).fill()
         }
@@ -345,7 +345,7 @@ extension DocumentOverlayView {
             wash.setFill()
             path.fill()
             stroke.setStroke()
-            path.lineWidth = line
+            path.lineWidth = line * SelectionStyle.selectionLineFactor
             if dashed { path.setLineDash([4 / scale, 3 / scale], count: 2, phase: 0) }
             path.stroke()
         }
@@ -366,7 +366,7 @@ extension DocumentOverlayView {
             if !shapes.isEmpty {
                 // Outlined as itself; in Edit Segments, a handle per point and one per side (Reshape).
                 ShapeDrawing.draw(shapes, imageRect: imageRect, scale: scale, look: .init(
-                    line: line * 1.5, stroke: stroke, wash: wash, dashed: false
+                    line: line * SelectionStyle.selectionLineFactor, stroke: stroke, wash: wash, dashed: false
                 ))
                 if handles {
                     ShapeDrawing.drawHandles(shapes, imageRect: imageRect, scale: scale, line: line, stroke: stroke)

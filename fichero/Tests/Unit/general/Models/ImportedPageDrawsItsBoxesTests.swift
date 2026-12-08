@@ -2507,7 +2507,7 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         let page = try XCTUnwrap(pdf.page(at: 0))
         let crop = page.bounds(for: .cropBox)
 
-        let drawn = try XCTUnwrap(PDFShapeAnnotations.make(for: box, on: page, userName: "fichero.ocr-box"))
+        let drawn = try XCTUnwrap(PDFShapeAnnotations.make(for: box, on: page, scale: 1, userName: "fichero.ocr-box"))
         XCTAssertEqual(drawn.count, 2, "the outline and the baseline")
         XCTAssertEqual(drawn.compactMap(\.type), ["Ink", "Ink"])
         let polygon = try XCTUnwrap(line.anchor.polygon)
@@ -2529,11 +2529,11 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
 
         var unread = box
         unread.noReading = true
-        let dashed = try XCTUnwrap(PDFShapeAnnotations.make(for: unread, on: page, userName: "fichero.ocr-box"))
+        let dashed = try XCTUnwrap(PDFShapeAnnotations.make(for: unread, on: page, scale: 1, userName: "fichero.ocr-box"))
         XCTAssertTrue(dashed.allSatisfy { $0.border?.style == .dashed }, "no reading: dashed, never hidden")
         var plain = box
         plain.shapes = []
-        XCTAssertNil(PDFShapeAnnotations.make(for: plain, on: page, userName: "fichero.ocr-box"), "a box stays a square")
+        XCTAssertNil(PDFShapeAnnotations.make(for: plain, on: page, scale: 1, userName: "fichero.ocr-box"), "a box stays a square")
     }
 
     /// Reshape on a PDF page (`source.editor.reshape`), end to end on the recorded Syriac line drawn on the

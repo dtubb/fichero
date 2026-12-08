@@ -321,10 +321,9 @@ starting a new one.
   keeping their start and their end (the page number, `_001`), because the end is what tells
   pages apart (#6743). Verified
   at HEAD: `StatusIslandMessage.budget`/`.declaredMaxWidth`, `.authoredMessages` (the
-  app-authored strings held to budget by test), `.shortForm(_:)` (a named, tested seam
-  that clips an OS/backend string on a word boundary, never a silent SwiftUI clip) and
-  `.itemName(_:)` (the middle cut for item and folder names, which may fall inside a word) all
-  exist (`StatusIslandToolbarItem.swift:156-222`). Pinned:
+  app-authored strings held to budget by test), and `.shortForm(_:)` (a named, tested seam
+  that cuts every island line in the middle, never a silent SwiftUI clip) all
+  exist (`StatusIslandToolbarItem.swift:159-219`). Pinned:
   `StatusIslandMessageBudgetTests`, the middle cut by
   `StatusIslandMessageBudgetTests::aLongItemNameKeepsItsEnd`.
 - `panes.status-island.errors-are-short-and-typed` — **[PARTIAL]** (#4269) the content area

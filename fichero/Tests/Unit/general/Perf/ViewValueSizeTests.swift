@@ -32,7 +32,8 @@ final class ViewValueSizeTests: XCTestCase {
         assertSize(Document.self, atMost: 512)
         assertSize(SidebarView.self, atMost: 1536)
         // 1024 → 1056: the quiet bar's Filter text, one `Binding<String>?` (32 bytes), `panes.chrome.one-filter-pattern` (#6741).
-        assertSize(ReaderToolbar.self, atMost: 1056)
+        // 1056 → 1088: Show Baselines and Show Selection, two `Binding<Bool>?` (16 bytes each) for the Source Show menu (#6741).
+        assertSize(ReaderToolbar.self, atMost: 1088)
         assertSize(DocumentTabView.self, atMost: 1024)
         assertSize(LibraryView.self, atMost: 4096)
         // 5632 → 5760 (workspaces state) → 5824 (2026-08-30 evening: the

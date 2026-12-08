@@ -2,7 +2,6 @@
 import SwiftUI
 
 // MARK: - Region curation verbs (Daniel, 2026-08-29: regions as first-class)
-//
 // Selection lives on THIS pane's `regionSelection` (#5020, ruled 2026-09-27: each pane owns
 // its own; the Inspector follows the focused pane via `WindowState.focusedRegionSelection`); ephemeral
 // marquees on the per-window `WindowState.previewMarquees` seam. Every
@@ -104,6 +103,7 @@ extension ZoomableImagePreview {
         overlay.showsOrderNumbers = showOrderNumbers || windowState?.orderOverlayFlash == true || windowState?.orderArmed == true
         overlay.showsBoundingBoxes = showBoundingBoxes
         overlay.shadeBoxes(byOrder: shadeByOrder)
+        overlay.show(baselines: baselinesEnabled, selection: selectionEnabled)
         return overlay
     }
 
