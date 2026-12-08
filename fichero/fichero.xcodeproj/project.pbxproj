@@ -51,6 +51,7 @@
 		20D4D47230526D19007C5A96 /* fichero-ui-mac.xctestplan in Resources */ = {isa = PBXBuildFile; fileRef = 20D4D44230526D19007C5A96 /* fichero-ui-mac.xctestplan */; };
 		A18ED3AB2F13E313007C2C6E /* FicheroAPIClient in Frameworks */ = {isa = PBXBuildFile; productRef = A18ED3AA2F13E313007C2C6E /* FicheroAPIClient */; };
 		A18ED3F22F141DFE007C2C6E /* FicheroAPIClient in Frameworks */ = {isa = PBXBuildFile; productRef = A18ED3F12F141DFE007C2C6E /* FicheroAPIClient */; };
+		C20000020000000000000001 /* FicheroCore in Frameworks */ = {isa = PBXBuildFile; productRef = C20000310000000000000001 /* FicheroCore */; };
 		C10000020000000000000001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = C10000310000000000000001 /* Sparkle */; settings = {ATTRIBUTES = (Weak, ); }; };
 /* End PBXBuildFile section */
 
@@ -196,6 +197,7 @@
 			files = (
 				A18ED3AB2F13E313007C2C6E /* FicheroAPIClient in Frameworks */,
 				A18ED3F22F141DFE007C2C6E /* FicheroAPIClient in Frameworks */,
+				C20000020000000000000001 /* FicheroCore in Frameworks */,
 				C10000020000000000000001 /* Sparkle in Frameworks */,
 			);
 		};
@@ -390,6 +392,7 @@
 			packageProductDependencies = (
 				A18ED3AA2F13E313007C2C6E /* FicheroAPIClient */,
 				A18ED3F12F141DFE007C2C6E /* FicheroAPIClient */,
+				C20000310000000000000001 /* FicheroCore */,
 				C10000310000000000000001 /* Sparkle */,
 			);
 			productName = Fichero;
@@ -526,6 +529,7 @@
 			mainGroup = 400;
 			packageReferences = (
 				A18ED3F02F141DFE007C2C6E /* XCLocalSwiftPackageReference "fichero-api-client" */,
+				C20000210000000000000001 /* XCLocalSwiftPackageReference "fichero-core" */,
 				C10000210000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 110;
@@ -2635,6 +2639,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = "fichero-api-client";
 		};
+		C20000210000000000000001 /* XCLocalSwiftPackageReference "fichero-core" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "fichero-core";
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -2656,6 +2664,10 @@
 		A18ED3F12F141DFE007C2C6E /* FicheroAPIClient */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FicheroAPIClient;
+		};
+		C20000310000000000000001 /* FicheroCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FicheroCore;
 		};
 		C10000310000000000000001 /* Sparkle */ = {
 			isa = XCSwiftPackageProductDependency;
