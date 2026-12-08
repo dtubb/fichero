@@ -26,21 +26,29 @@ def _reset_pipelines():
 
 
 class TestDetectLanguage:
+    """The language a page's spaCy model is picked from is `multilingual.detect_language` (#7242)."""
+
+    @staticmethod
+    def _code(text):
+        from fichero_server.llm.multilingual import detect_language
+
+        return detect_language(text).language
+
     def test_english_paragraph_picks_en(self):
         text = "The narrator described systemic exclusion of Black men from stable employment."
-        assert spacy_ner.detect_language(text) == "en"
+        assert self._code(text) == "en"
 
     def test_spanish_paragraph_picks_es(self):
         text = "Eugenio Córdoba, alcalde de Popayán, recibió la petición de los herederos."
-        assert spacy_ner.detect_language(text) == "es"
+        assert self._code(text) == "es"
 
     def test_empty_text_defaults_to_en(self):
-        assert spacy_ner.detect_language("") == "en"
+        # Not "en": the one detector says undetermined for empty text (#7242).
+        assert self._code("") == "und"
 
     def test_mixed_text_picks_majority(self):
-        # Mostly English, with one Spanish phrase.
         text = "The mayor of Popayán signed the deed and recorded it in the official ledger."
-        assert spacy_ner.detect_language(text) == "en"
+        assert self._code(text) == "en"
 
 
 class TestExtractEntities:

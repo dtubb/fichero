@@ -675,10 +675,10 @@ def model_language(page_text: str) -> str | None:
     if not (page_text or "").strip():
         return None
     try:
-        from fichero_server.llm.lang_detect import detect_language
+        from fichero_server.llm.lang_detect import detected_language_name
     except Exception:  # noqa: BLE001
         return None
-    name = (detect_language(page_text[:2000], default="") or "").strip().casefold()
+    name = (detected_language_name(page_text[:2000], default="") or "").strip().casefold()
     return {"spanish": "es", "english": "en"}.get(name)
 
 

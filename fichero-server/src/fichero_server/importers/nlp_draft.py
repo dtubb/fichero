@@ -233,7 +233,7 @@ def run_nlp_draft(
     # default overriding it).
     #
     # #4914 (normalization.ner.no-silent-language-fallback): this used to
-    # fall through to `spacy_ner.detect_language(text)` -- a crude EN/ES-only
+    # fall through to the former `spacy_ner.detect_language(text)` -- a crude EN/ES-only
     # heuristic that returns "en" for anything that doesn't look distinctly
     # Spanish -- whenever the resolved language was either genuinely
     # undetermined OR a real, KNOWN language spaCy has no model for (French,

@@ -389,27 +389,6 @@ def _load_pipeline(language: str):
     return None
 
 
-def detect_language(text: str) -> str:
-    """Lightweight language guess for picking the right spaCy model.
-
-    Heuristic — counts Spanish-specific tokens and accents. Good
-    enough for ES vs EN; anything else returns 'en'. For a real
-    detector we'd add ``langdetect`` or ``cld3`` but those are heavy.
-
-    Returns a two-letter ISO code: 'en' or 'es'.
-    """
-    if not text:
-        return "en"
-    lower = text.lower()
-    # Spanish-specific high-frequency markers.
-    es_markers = (" el ", " la ", " los ", " las ", " que ", " de ", " del ", " es ", " un ", " una ", " pero ", " por ", " para ", " años ", " años,")
-    es_chars = "ñáéíóúü¿¡"
-    es_score = sum(lower.count(m) for m in es_markers) + sum(lower.count(c) for c in es_chars)
-    en_markers = (" the ", " and ", " of ", " to ", " in ", " is ", " a ", " on ", " for ", " that ", " with ")
-    en_score = sum(lower.count(m) for m in en_markers)
-    return "es" if es_score > en_score else "en"
-
-
 # A language reaches NER in one of two shapes: an ISO code ("en") or a canonical
 # English NAME ("English"). The shared language-policy resolver and lang_detect
 # emit NAMES; node config and the detect helpers emit CODES. Both must route to
@@ -465,7 +444,15 @@ def extract_entities(text: str, language: str | None = None, model: str | None =
     if not text or not text.strip():
         return []
 
-    lang = language or detect_language(text)
+    if language:
+        lang = language
+    else:
+        from fichero_server.llm.multilingual import detect_language
+
+        found = detect_language(text)
+        if not found.is_reliable:
+            return []
+        lang = found.language
 
     # Serialise load + inference + Doc reads on the shared, non-thread-safe
     # pipeline (see _spacy_lock). Concurrent callers queue here rather than

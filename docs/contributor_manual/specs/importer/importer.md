@@ -101,13 +101,15 @@ the other deleted; Stage 1 does that before anything else is built on the import
   import command calls `ImportService.importFiles` and refuses a mode other than link, copy or move
   (`fichero/Tests/Unit/general/Services/ImportServiceTests.swift`, `oneIngestModeAndNoSecondFolderIngest`;
   `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift`, `importRefusesAnUnknownMode`).
-- `importer.language-detection-says-not-reliable` — **[BROKEN]** (#7242) one detector answers what language a
-  text is in, and says when it cannot tell. *Built:* the detector in
-  `fichero-server/src/fichero_server/llm/multilingual.py` says so
-  (`fichero-server/tests/unit/llm/test_language_detection_not_reliable_5572.py`). *Broken:* two more
-  `detect_language` functions answer on their own and never say they are unsure
-  (`fichero-server/src/fichero_server/llm/lang_detect.py`,
-  `fichero-server/src/fichero_server/knowledge/spacy_ner.py`). Kept: the first; the other two call it or go.
+- `importer.language-detection-says-not-reliable` — **[OK]** (#7242) one detector answers what language a
+  text is in, and says when it cannot tell. *Built:* `detect_language` in
+  `fichero-server/src/fichero_server/llm/multilingual.py` is the only one; it tells a script by its character
+  range and Latin-script prose by function words (English or Spanish), and otherwise answers `und` with
+  `is_reliable` False. `fichero-server/src/fichero_server/llm/lang_detect.py` keeps no detector of its own:
+  `detected_language_name` returns the name of a reliable answer (any language it names, such as Russian) or the
+  caller's default. `fichero-server/src/fichero_server/knowledge/spacy_ner.py` has none: `extract_entities` with
+  no language given returns no entities when the detector says it is not reliable
+  (`fichero-server/tests/unit/llm/test_language_detection_not_reliable_5572.py`).
 
 ### What a file becomes
 
