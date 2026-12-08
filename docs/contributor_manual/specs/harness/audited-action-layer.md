@@ -193,12 +193,13 @@ Earlier documents, now folded in or kept as the manual:
   only fall. Not built: a class (action, read-only, setting, job, owner question) for each of
   the 330. Moving a package's handlers onto actions is a step in the spec that owns that
   package. Pinned: `fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py`.
-- `audit.research-source-actions` — **[PARTIAL]** (#4435) creating a research source is the
-  undoable action `research.source.create`
+- `audit.research-source-actions` — **[OK]** (#4435) the research writes are audited and
+  undoable. Creating a research source is the action `research.source.create`
   (`fichero-server/tests/unit/models/test_research_notes_actions.py`, `test_create_source_is_undoable`).
-  Not built: `POST /api/research/tools/browser-save` (`api/routes/research/tools.py`) still
-  imports the page without an action, so the save has no audit row and no undo. Test to write:
-  a browser save writes one audit row and is taken back through its inverse.
+  `POST /api/research/tools/browser-save` (`api/routes/research/tools.py`) fetches the page
+  outside the action and imports it through `research.browser_save`: one audit row, taken back
+  through the inverse `document.delete`
+  (`test_a_browser_save_writes_one_audit_row_and_its_inverse_takes_the_document_back`).
 - `audit.cli-writes-go-over-http` — **[OK]** (#2888, #4847) the CLI reaches no capability in
   process: no import of the database, the registry or a route function, only types, HTTP
   importers and a short reasoned allowlist of modules that cannot write a library. Pinned:

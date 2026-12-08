@@ -45,6 +45,10 @@ if TYPE_CHECKING:
     # helper's "httpx.AsyncClient"/"httpx.Response" annotations still need it.
     import httpx
 
+from pydantic import BaseModel, Field
+
+from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
+from fichero_server.api.auth import action_context
 from fichero_server.api.library_header import require_library_path
 from fichero_server.api.main import editor_or_owner_only, get_library_database_for_write, write_check
 from fichero_server.db import Database
@@ -563,6 +567,84 @@ def _ext_from_content_type(content_type: str | None, url: str) -> str:
     return suffix if suffix else ".bin"
 
 
+_BROWSER_SAVE_TEMP_PREFIX = "fichero_browser_save_"
+
+
+class ResearchBrowserSaveParams(BaseModel):
+    """Params for research.browser_save: a fetched page, already staged as a file, becomes a library document."""
+
+    path: str = Field(description="The staged file: inside the library package or a fichero_browser_save_ temp file")
+    url: str
+    project_id: str
+    display_name: str
+    parent_folder_id: str | None = None
+    content_type: str = "application/octet-stream"
+    metadata: dict = Field(default_factory=dict)
+
+
+def _invert_browser_save_to_delete(before, after, ctx: ActionContext):
+    if not after or not after.get("document_id"):
+        return None
+    return ("document.delete", {"doc_id": after["document_id"]})
+
+
+@action(
+    "research.browser_save",
+    ResearchBrowserSaveParams,
+    domains=["document"],
+    undoable=True,
+    invert=_invert_browser_save_to_delete,
+)
+def _action_research_browser_save(
+    db: Database, params: ResearchBrowserSaveParams, ctx: ActionContext
+) -> tuple[Document, ChangeSpec]:
+    import tempfile
+    from pathlib import Path as _Path
+
+    from fichero_server.api.routes.ingest.core import IngestFileRequest, import_file_impl
+    from fichero_server.importers.derivatives import queue_derivatives
+
+    package_path = _Path(db.path).parent
+    staged = _Path(params.path).resolve()
+    in_package = staged.is_relative_to(package_path.resolve())
+    is_staged_temp = staged.parent == _Path(tempfile.gettempdir()).resolve() and staged.name.startswith(
+        _BROWSER_SAVE_TEMP_PREFIX
+    )
+    if not staged.is_file() or not (in_package or is_staged_temp):
+        raise HTTPException(status_code=400, detail="The saved page must be a staged file")
+    doc = import_file_impl(
+        db,
+        IngestFileRequest(
+            path=str(staged),
+            # Where the save names, else the project's Sources folder (#5413): the body resolves it.
+            parent_id=params.parent_folder_id,
+            mode="copy",
+        ),
+        package_path,
+        original_filename=params.display_name,
+    )
+    queue_derivatives([doc], library_path=package_path, db=db)
+
+    # Tag with research context
+    doc.metadata = {
+        **(doc.metadata or {}),
+        "source_url": params.url,
+        "research_project_id": params.project_id,
+        "content_type": params.content_type,
+        "saved_at": utc_now().isoformat(),
+        **params.metadata,
+    }
+    db.save(doc)
+    spec = ChangeSpec(
+        domains=["document"],
+        target_ids=[doc.id],
+        after={"document_id": doc.id},
+        emit_type="document.created",
+        document_ids=[doc.id],
+    )
+    return doc, spec
+
+
 @router.post("/tools/browser-save", response_model=BrowserSaveResponse)
 async def browser_save(
     request: BrowserSaveRequest,
@@ -578,9 +660,6 @@ async def browser_save(
     import httpx  # lazy (#3985): keep off the engine boot path
     import tempfile
     from pathlib import Path as _Path
-    from fichero_server.api.routes.ingest.core import IngestFileRequest, import_file_impl
-    from fichero_server.importers.derivatives import queue_derivatives
-
     if await _is_sandbox_violation(request.url):
         raise HTTPException(status_code=400, detail="URL scheme not allowed in sandboxed fetch")
 
@@ -619,37 +698,31 @@ async def browser_save(
         url_basename = _Path(urlparse(request.url).path).name
         display_name = url_basename if url_basename else f"download{ext}"
 
-    fd, temp_path_str = tempfile.mkstemp(suffix=ext, prefix="fichero_browser_save_")
+    fd, temp_path_str = tempfile.mkstemp(suffix=ext, prefix=_BROWSER_SAVE_TEMP_PREFIX)
     temp_path = _Path(temp_path_str)
     try:
         import os
         with os.fdopen(fd, "wb") as f:
             f.write(raw_bytes)
 
-        package_path = _Path(db.path).parent
-        doc = import_file_impl(
+        # The import is the audited action `research.browser_save`; the fetch above stays outside it.
+        # The context is built here, not by `Depends`, so the operation's parameters are unchanged.
+        ctx = action_context(http, library_path, None, None)
+        result = registry.invoke(
             db,
-            IngestFileRequest(
-                path=str(temp_path),
-                # Where the save names, else the project's Sources folder (#5413): the body resolves it.
-                parent_id=request.parent_folder_id,
-                mode="copy",
-            ),
-            package_path,
-            original_filename=display_name,
+            "research.browser_save",
+            {
+                "path": str(temp_path),
+                "url": request.url,
+                "project_id": request.project_id,
+                "display_name": display_name,
+                "parent_folder_id": request.parent_folder_id,
+                "content_type": content_type,
+                "metadata": request.metadata,
+            },
+            ctx,
         )
-        queue_derivatives([doc], library_path=package_path, db=db)
-
-        # Tag with research context
-        doc.metadata = {
-            **(doc.metadata or {}),
-            "source_url": request.url,
-            "research_project_id": request.project_id,
-            "content_type": content_type,
-            "saved_at": utc_now().isoformat(),
-            **request.metadata,
-        }
-        db.save(doc)
+        doc = result.result
 
         return BrowserSaveResponse(
             url=request.url,
