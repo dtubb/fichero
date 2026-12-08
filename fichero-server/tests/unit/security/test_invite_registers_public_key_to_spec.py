@@ -81,7 +81,7 @@ def test_neither_password_nor_key_is_refused_and_keeps_the_invite(harness, monke
     assert _redeem(harness, invite, new_password="long enough password").status_code == 200
 
 
-def test_a_key_that_is_not_ml_dsa_65_is_refused_in_words(harness, monkeypatch):
+def test_a_key_that_is_not_p256_is_refused(harness, monkeypatch):
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec
 

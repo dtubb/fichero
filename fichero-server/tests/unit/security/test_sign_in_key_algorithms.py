@@ -56,25 +56,26 @@ def owner(harness, monkeypatch):  # noqa: F811
     return _multiuser_on(harness, monkeypatch)["owner"]
 
 
-def test_ml_dsa_65_signs_in(harness, owner):  # noqa: F811
+def test_each_algorithm_signs_in(harness, owner):  # noqa: F811
     client, key = _register(harness, owner)
     assert harness.app_db.get_client(client.id).key_algorithm == MLDSA
     assert _sign_in(harness, client.id, key).status_code == 200
 
 
-def test_the_challenge_lists_only_ml_dsa_65(harness, owner):  # noqa: F811
+def test_the_challenge_lists_the_accepted_algorithms(harness, owner):  # noqa: F811
     client, _ = _register(harness, owner)
     issued = harness.client().post("/api/auth/challenge", json={"client_id": client.id}).json()
     assert issued["algorithms"] == [MLDSA]
 
 
-def test_a_signature_that_names_another_algorithm_fails(harness, owner):  # noqa: F811
+def test_a_p384_signature_offered_as_p256_fails(harness, owner):  # noqa: F811
     client, key = _register(harness, owner)
     assert _sign_in(harness, client.id, key, signed_as=P256).status_code == 401
 
 
 @pytest.mark.parametrize("name", sorted(REFUSED_KEYS))
-def test_each_other_algorithm_is_refused_at_registration_in_words(name):
+def test_an_rsa_or_ed25519_key_is_refused_at_registration(name):
+    """Every key that is not ML-DSA-65 (P-256, P-384, RSA, Ed25519) is refused in words."""
     pem = _pem(REFUSED_KEYS[name]())
     assert routes._key_algorithm(pem) is None
     with pytest.raises(routes.HTTPException) as refused:
@@ -95,7 +96,7 @@ def test_an_existing_p256_client_is_refused_in_words_that_say_to_sign_in_again(h
     assert sign_in.status_code == 401 and "sign in again" in sign_in.json()["detail"]
 
 
-def test_a_row_without_an_algorithm_reads_as_p256_and_is_refused(harness, owner):  # noqa: F811
+def test_an_existing_row_without_an_algorithm_reads_as_p256(harness, owner):  # noqa: F811
     client, _ = _register(harness, owner)
     harness.app_db.conn.execute("UPDATE clients SET key_algorithm = NULL WHERE id = ?", [client.id])
     assert harness.app_db.get_client(client.id).key_algorithm == P256
@@ -106,6 +107,28 @@ def test_a_row_without_an_algorithm_reads_as_p256_and_is_refused(harness, owner)
 def test_a_p256_key_at_the_key_challenge_is_refused_in_words(harness, owner):  # noqa: F811
     pem = _pem(ec.generate_private_key(ec.SECP256R1()))
     refused = harness.client().post("/api/auth/key-challenge", json={"public_key_pem": pem})
+    assert refused.status_code == 401 and "sign in again" in refused.json()["detail"]
+
+
+def test_a_v1_message_with_a_non_p256_key_fails(harness, owner):  # noqa: F811
+    """The v1 message (no algorithm in it) signs nothing any more: an ML-DSA key's signature over it is refused."""
+    client, key = _register(harness, owner)
+    http = harness.client()
+    issued = http.post("/api/auth/challenge", json={"client_id": client.id}).json()
+    v1 = f"{issued['engine_id']}|{client.id}|{issued['nonce']}|{issued['expires_at']}".encode()
+    bad = http.post(
+        "/api/auth/sign-in", json={"client_id": client.id, "nonce": issued["nonce"], "signature": _sign(key, v1)}
+    )
+    assert bad.status_code == 401
+
+
+def test_a_v1_message_still_signs_in_a_p256_key(harness, owner):  # noqa: F811
+    """Not any more: a P-256 client is refused at the challenge in words that say to sign in again."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    client = harness.app_db.create_client(
+        user_id=owner.id, kind="device", name="old", public_key_pem=_pem(key), key_algorithm=P256
+    )
+    refused = harness.client().post("/api/auth/challenge", json={"client_id": client.id})
     assert refused.status_code == 401 and "sign in again" in refused.json()["detail"]
 
 
