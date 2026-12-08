@@ -125,6 +125,14 @@ struct PortConflictDecisionTests {
         #expect(EngineSocketConflict.LiveEngine.unreadable.contractDiffers)
     }
 
+    @Test("a differing contract with no choice made still surfaces the conflict (#6262)")
+    func otherContractWithoutChoiceSurfaces() {
+        #expect(
+            EmbeddedBackendService.portConflictAction(holderPID: 4242, pendingChoice: nil, contractDiffers: true)
+                == .surfacePhase(pid: 4242)
+        )
+    }
+
     @Test("a port holder on another contract is worded as the socket's is, and Use it is not offered (#6262)")
     func portHolderOtherContractIsWorded() {
         let socket = EngineConflict.socket(pid: 71, version: "2026.10.26", owner: "dev external", contractDiffers: true)
