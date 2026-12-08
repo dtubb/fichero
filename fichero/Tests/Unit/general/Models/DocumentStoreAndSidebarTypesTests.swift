@@ -10,8 +10,19 @@ import XCTest
 // swiftlint:disable:next type_body_length
 final class DocumentStoreAndSidebarTypesTests: XCTestCase {
 
+    /// Runner note (base reds since 2026-12-04 18:14, when the Swift tests moved to the
+    /// M4 Air's test account): every source-reading test here went red while every
+    /// assertion held against the source. This file therefore finds the app source
+    /// ONLY by walking up from its own `#filePath` to the directory holding
+    /// `fichero/Models`: no environment variable, bundle, home directory or working
+    /// directory. When the tree is absent, `AppSource.NotFound` names the path the
+    /// walk started from; a missing file fails with the read error naming its path.
+    private static func sourceRoot() throws -> URL {
+        try AppSource.root(from: #filePath, environment: [:])
+    }
+
     private static func appSource(_ relativePath: String) throws -> String {
-        let url = try AppSource.root()
+        let url = try sourceRoot()
             .appendingPathComponent(relativePath)
         return try String(contentsOf: url, encoding: .utf8)
     }
@@ -26,7 +37,7 @@ final class DocumentStoreAndSidebarTypesTests: XCTestCase {
 
     /// DocumentHierarchy was never used in production, only by its own tests; the file is deleted.
     func testDeadDocumentHierarchyStaysDeleted() throws {
-        let url = try AppSource.root().appendingPathComponent("Models/DocumentStoreTypes.swift")
+        let url = try Self.sourceRoot().appendingPathComponent("Models/DocumentStoreTypes.swift")
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
 
@@ -243,7 +254,7 @@ final class DocumentStoreAndSidebarTypesTests: XCTestCase {
     func testEntityLibrarySelectionRoutesBrowserSelectionIntoKGFocus() throws {
         // file_length: ContentView+State split into ContentView+State*; read them all concatenated.
         // Every ContentView+*.swift: the handlers keep being split (StateEvents -> SelectionAndDetailEvents).
-        let stateSource = try AppSource.swiftFiles(under: "Views/Shell/ContentView").map(\.code).joined(separator: "\n")
+        let stateSource = try AppSource.swiftFiles(under: "Views/Shell/ContentView", environment: [:]).map(\.code).joined(separator: "\n")
         let navigationSource = try Self.appSource("Views/Shell/ContentView/ContentView+Navigation.swift")
 
         XCTAssertTrue(stateSource.contains("if isEntityLibrarySelection {"))
@@ -259,7 +270,7 @@ final class DocumentStoreAndSidebarTypesTests: XCTestCase {
         // Typed SidebarDestination routing (SidebarView+SelectionHandling.swift);
         // the `case .browser(...)` mappings themselves live in SidebarStateManagers.swift.
         // The whole sidebar: the routing moved out of SidebarView+SelectionHandling.swift.
-        let source = try AppSource.swiftFiles(under: "Views/Sidebar").map(\.code).joined(separator: "\n")
+        let source = try AppSource.swiftFiles(under: "Views/Sidebar", environment: [:]).map(\.code).joined(separator: "\n")
 
         XCTAssertTrue(source.contains("case .browser(.comparison):"))
         XCTAssertTrue(source.contains("viewMode = .comparison(nil)"))
@@ -624,7 +635,7 @@ final class DocumentStoreAndSidebarTypesTests: XCTestCase {
     /// once. A THIRD surface fabricating a local file URL would have passed
     /// silently. Verified zero occurrences app-wide before landing.
     func testNoViewAnywhereInventsALocalFileURL() throws {
-        let root = try AppSource.root().appendingPathComponent("Views")
+        let root = try Self.sourceRoot().appendingPathComponent("Views")
 
         let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL }
