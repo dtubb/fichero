@@ -266,15 +266,19 @@ Earlier documents, now folded in or kept as the manual:
   the engine's capabilities as tools generated from the registry (`actions/chat_tools.py`), each
   call through `registry.invoke` as the signed-in person; the loop is on by default
   (`FICHERO_CHAT_TOOLS=0` turns it off); an external MCP server's read-only tools go through the
-  audited action `mcp.call_tool` (`actions/mcp_chat.py`). Today every read-only action and four
-  allowlisted writes (`workflow.run`, `entity.create`, `entity.update`, `claim.create`) run with
-  no confirm, and every other change is refused. Ruled (roadmap question 37): the chat may
-  change data, with a confirm. Not built: a mutating call is held, shown in the transcript with
-  what it will change, and runs only after the person confirms it; the allowlist then becomes
-  "any action the person's role may run", owner-only and destructive ones included only after
-  the confirm. Pinned (what is built): `fichero-server/tests/unit/actions/test_chat_tools_loop.py`,
+  audited action `mcp.call_tool` (`actions/mcp_chat.py`). Every registered action but
+  `mcp.call_tool` is offered. A read runs when the model calls it; a call to any other action is
+  returned as a `pending` tool call with its params and does not run. The next `POST /api/chat`
+  turn of the conversation names the ids to run in `confirm_tool_calls` (run once, as the
+  signed-in person, with one audit row; `registry.invoke` refuses it when their role may not) or
+  to drop in `decline_tool_calls` (never run); an id that is not held does nothing. Pinned:
+  `fichero-server/tests/unit/actions/test_chat_tools_loop.py`
+  (`test_a_mutating_tool_call_is_held_and_not_run`,
+  `test_a_confirmed_call_runs_once_as_the_person_and_has_an_audit_row`,
+  `test_a_declined_call_never_runs`, `test_confirming_an_id_that_was_never_held_runs_nothing`),
   `fichero-server/tests/unit/api/test_action_chat_tools.py`,
-  `fichero-server/tests/unit/mcp/test_mcp_tools_reach_the_chat_5761.py`.
+  `fichero-server/tests/unit/mcp/test_mcp_tools_reach_the_chat_5761.py`. Not built: the Mac chat
+  shows a `pending` call with Confirm and Decline buttons that send these fields.
 - `actions.drop-resolves-to-typed-action` — **[GAP]** (#3707) every drop (associate, merge,
   move or copy, export) runs a typed, undoable action. `document.move` exists; an artifact, an
   annotation and a page have no move action, so a drop of one has nothing audited to call.
