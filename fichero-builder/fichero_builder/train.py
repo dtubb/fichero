@@ -1139,8 +1139,10 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             return None, r.get("held") or "no build runner reachable"
         if r.get("not_run") and not r.get("ok"):  # train-20261202: a 16 s row that never ran counted as red and a step was blamed; held, never red
             return None, (r.get("stdout_tail") or "the check did not run")[-3000:]
-        row = (r.get("results") or [{}])[0]
+        row = next((x for x in r.get("results") or [] if not x.get("ok")), (r.get("results") or [{}])[0])  # the row that failed, not the first
         out = (r.get("stdout_tail") or row.get("errors") or row.get("stdout_tail") or "")[-3000:]
+        if name == "build" and not r.get("ok") and row.get("errors"):  # the compiler errors first, then the failed row's own tail
+            out = f"{row.get('name') or name} red\n{row['errors']}\n--- tail ---\n{row.get('stdout_tail') or ''}"[:3000]
         if name == "swift-tests" and not r.get("ok") and not r.get("not_run"):
             ok, said, said_facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: run_on_base(base, "swift-tests", lambda t: check_tool.swift_tests(t, cfg, suites, left())), selection=sel, time_left=left())
             facts.last = {**getattr(facts, "last", {}), **{k: r[k] for k in ("selected", "ran", "cut_at_s", "never_ran") if k in r}, **said_facts}

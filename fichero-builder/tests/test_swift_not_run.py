@@ -634,6 +634,27 @@ def test_concurrent_reruns_share_no_flag(tmp_path):
     assert "-x" not in argv[-1] and "'-rp'" in argv[-1]
 
 
+def test_a_red_build_rung_names_the_row_that_failed_and_puts_the_compiler_errors_before_any_tail(tmp_path, monkeypatch):
+    """train-20261208-042637: build-ios was red on KGGraphFindBar.swift:83 and :90, the findings carried the Mac build's
+    "** TEST BUILD SUCCEEDED **" tail, and the worker was told it was red with no error in sight."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    cand = _commit_file(r, "a.txt")
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    err = "fichero/KGGraphFindBar.swift:83:20: error: 'link' is unavailable in iOS\nfichero/KGGraphFindBar.swift:90:20: error: 'link' is unavailable in iOS"
+    rows = [{"name": "build", "ok": True, "stdout_tail": "noise\n** TEST BUILD SUCCEEDED **", "stderr_tail": ""},
+            {"name": "build-ios", "ok": False, "errors": err, "stdout_tail": "CompileSwift ...\n** BUILD FAILED **", "stderr_tail": ""}]
+    monkeypatch.setattr(check_tool, "build", lambda *a, **k: {"ok": False, "stdout_tail": rows[0]["stdout_tail"], "results": rows})
+    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
+    ok, said = rung("build", cand)
+    assert ok is False and said.startswith("build-ios red"), "the rung that failed is named"
+    assert said.index("KGGraphFindBar.swift:83") < said.index("BUILD FAILED") and "KGGraphFindBar.swift:90" in said
+    assert "TEST BUILD SUCCEEDED" not in said, "the green Mac row's tail is not the findings"
+
+
 def test_a_runner_fault_benches_every_slot_of_its_machine_for_two_hours_and_a_canary_there_ends_no_down_fact(state, monkeypatch):
     """local.check.swift-runner-benched (2026-12-06 00:10-02:05: the iMac's TCC deny failed gate, gate2, gate3, gate5, gate6 in turn,
     each right after a canary on gate said fit and ended the down fact)."""
