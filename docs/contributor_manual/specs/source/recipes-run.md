@@ -1007,6 +1007,12 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
 
 Each behaviour's baseline cell in `recipes-run-speed-baseline.md` is replaced by a measured one in the commit that
 builds it; no step flips to [OK] without the target met on the iMac's 30 fixture pages.
+The order for all runner speed work is spec, diagnose, test, fix (owner, 2026-12-08): the behaviours are written here and in
+`runner-reliability.md` D first; where the cause is not known it is diagnosed with measurements (`scripts/soak_run.py`,
+`scripts/runtime_matrix.py`, py-spy or the torch profiler on a real run) and the evidence is recorded in the behaviour's line; each
+later step writes the behaviour's test first and shows it failing at the base, then fixes until it passes, and its commit names the
+behaviour id it closes. No fix lands without its spec line and its test.
+
 A speed step lands only when all three hold, and its commit message shows them (owner, 2026-12-08): (1) the same results
 as the serial path on the fixture pages, segments, readings and order identical; (2) `scripts/soak_run.py` on 30 pages with
 no page lost or done twice, no failure, memory flat, and the app and the desktop responsive (the main-thread hitch probe under 100 ms); (3) pages a minute at the target. Faster but wrong, or right
