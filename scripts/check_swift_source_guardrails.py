@@ -11,7 +11,7 @@ tests stay as they are.
 The twinned suites, each told apart by reading nothing but `AppSource` text
 (no app type, no `@MainActor`, no host):
 
-  EnvironmentOptionalObservableGuardrailTests   (allowlist read from the Swift file)
+  EnvironmentOptionalObservableGuardrailTests   (allowlist and fixed readers read from the Swift file)
   IOSTargetMacOnlyTypesGuardrailTests
   KGFilterBarGuardrailTests
   KGFooterCollapseGuardrailTests
@@ -21,8 +21,8 @@ The twinned suites, each told apart by reading nothing but `AppSource` text
   WorkspaceOneSystemGuardrailTests
   WorkspacesMenuNoSecondDefinitionGuardrailTests
 
-The one allowlist (EnvironmentOptionalObservableGuardrailTests.allowlist) is
-parsed out of the Swift test, so there is one copy. Every violation prints as
+The one allowlist and the fixed readers (EnvironmentOptionalObservableGuardrailTests.allowlist
+and .fixedOptionalReaders) are parsed out of the Swift test, so there is one copy. Every violation prints as
 `file:line message`.
 
 Exit codes: 0 clean, 1 a violation (or a stale allowlist entry), 2 BLIND.
@@ -44,14 +44,6 @@ ENV_TEST = TESTS / "Views" / "Shell" / "EnvironmentOptionalObservableGuardrailTe
 Finding = tuple[str, int, str]  # (relative path, 1-based line, message)
 
 SCANNED_DIRS = ["Views/Shell/Toolbar", "Views/Inspector", "Views/Workflow/Inspector"]
-FIXED_READERS = [
-    ("Views/Shell/Toolbar/StatusIslandToolbarItem.swift", 23),
-    ("Views/Shell/Toolbar/ActivityStatusToolbarItem.swift", 23),
-    ("Views/Inspector/Artifacts/ArtifactsInspectorPane.swift", 84),
-    ("Views/Inspector/Artifacts/ArtifactEntityViews.swift", 31),
-    ("Views/Inspector/Artifacts/ArtifactEntityViews.swift", 206),
-    ("Views/Workflow/Inspector/WorkflowInspector.swift", 93),
-]
 
 
 def _text(app: Path, rel: str) -> str:
@@ -134,6 +126,16 @@ def swift_allowlist(env_test: Path) -> set[str]:
     return set(re.findall(r'^\s*"([^"]+)",?\s*$', src[start:end], re.M))
 
 
+def swift_fixed_readers(env_test: Path) -> list[tuple[str, int]]:
+    src = env_test.read_text(encoding="utf-8")
+    start = src.index("private static let fixedOptionalReaders: [FixedReader] = [")
+    end = src.index("\n    ]", start)
+    readers = [(f, int(n)) for f, n in re.findall(r'FixedReader\(file: "([^"]+)", line: (\d+)\)', src[start:end])]
+    if not readers:
+        raise ValueError("no FixedReader found in fixedOptionalReaders")  # loud: a changed shape must not read as clean
+    return readers
+
+
 def check_environment_optional(app: Path, env_test: Path) -> list[Finding]:
     found = non_optional_reads(app, observable_classes(app))
     allow = swift_allowlist(env_test)
@@ -143,7 +145,7 @@ def check_environment_optional(app: Path, env_test: Path) -> list[Finding]:
         out.append((m.group(1), int(m.group(2)),
                     f"stale allowlist entry '{k}': it no longer violates; remove it from "
                     "EnvironmentOptionalObservableGuardrailTests.allowlist"))
-    for r, line in FIXED_READERS:
+    for r, line in swift_fixed_readers(env_test):
         lines = _text(app, r).split("\n")
         if line > len(lines):
             out.append((r, line, "pinned reader line is gone; update the pin"))

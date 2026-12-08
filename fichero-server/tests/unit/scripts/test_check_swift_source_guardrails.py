@@ -92,3 +92,14 @@ def test_an_empty_tree_is_blind_not_clean(tmp_path):
     p = subprocess.run([sys.executable, str(tmp_path / "scripts/check_swift_source_guardrails.py")],
                        capture_output=True, text=True, cwd=tmp_path)
     assert p.returncode == 2 and "BLIND" in p.stderr
+
+
+def test_the_fixed_readers_are_read_from_the_swift_test_not_copied():
+    sys.path.insert(0, str(SCRIPTS))
+    try:
+        import check_swift_source_guardrails as g
+    finally:
+        sys.path.remove(str(SCRIPTS))
+    readers = g.swift_fixed_readers(REPO / ENV_TEST)
+    assert len(readers) == 6 and ("Views/Workflow/Inspector/WorkflowInspector.swift", 93) in readers
+    assert not hasattr(g, "FIXED_READERS"), "one copy: the Swift test's"
