@@ -1,5 +1,6 @@
 import FicheroAPIClient
 import Foundation
+import OpenAPIRuntime
 
 // Generated-schema → domain conversions, split out of ImportService.swift so the
 // class body stays inside `type_body_length` (#4208). These four functions are
@@ -175,12 +176,23 @@ enum ImportServiceError: Error, LocalizedError {
     case serverError(String)
     case taskFailed(String)
     case timeout
+    /// The engine's own sentence for a refusal, shown as written.
+    case engineRefused(String)
     /// The engine refused to read the path: it is outside every folder it may read (#5219), with the
     /// engine's own sentence when it sent one (#5484: it says how to allow the folder).
     case outsideAllowedLocations(path: String, reason: String? = nil)
 
+    /// A refusal the generated client did not document: the engine's own sentence when its body has one,
+    /// else the status alone.
+    static func refused(_ statusCode: Int, _ payload: UndocumentedPayload) async -> ImportServiceError {
+        guard let words = await EngineErrorDetail.message(from: payload) else { return .unexpectedResponse(statusCode) }
+        return .engineRefused(words)
+    }
+
     var errorDescription: String? {
         switch self {
+        case .engineRefused(let words):
+            return words
         case .outsideAllowedLocations(let path, let reason):
             // The engine's words (#5484): picking the folder in Fichero's own panel is the permission,
             // so they say to choose it with Add a Folder… or File › Import…, never "drop it again".
