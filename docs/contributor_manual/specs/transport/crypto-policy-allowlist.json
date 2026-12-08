@@ -120,6 +120,18 @@
     "reason": "a test fixture or a digest the test compares against, not a shipped signature"
   },
   {
+    "file": "fichero-server/tests/unit/security/test_sign_in_key_algorithms.py",
+    "pattern": "SECP256R1",
+    "count": 1,
+    "reason": "a test fixture: keys of refused and accepted types the engine's sign-in key check is tested against"
+  },
+  {
+    "file": "fichero-server/tests/unit/security/test_sign_in_key_algorithms.py",
+    "pattern": "ed25519",
+    "count": 3,
+    "reason": "a test fixture: keys of refused and accepted types the engine's sign-in key check is tested against"
+  },
+  {
     "file": "fichero/Tests/Unit/general/Services/SyncedKeySignInTests.swift",
     "pattern": "P256.",
     "count": 2,

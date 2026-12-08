@@ -651,6 +651,40 @@ class AddressListResponse(BaseModel):
     count: int
 
 
+class CertificatePinResponse(BaseModel):
+    spki_pin: str = Field(description="the pin of this host's certificate key: the next one when announced, the new current one after a switch")
+
+
+def _tls_material_paths() -> tuple[str, str]:
+    certificate, key = os.environ.get("FICHERO_TLS_CERTFILE", ""), os.environ.get("FICHERO_TLS_KEYFILE", "")
+    if not certificate or not key:
+        raise HTTPException(status_code=409, detail="this engine is not serving a sharing certificate, so there is none to replace")
+    return certificate, key
+
+
+@router.post("/certificate/next", response_model=CertificatePinResponse)
+def announce_next_certificate(request: Request, app_db: AppDatabase = Depends(get_app_database)) -> CertificatePinResponse:
+    """`crypto.cert.rotation-with-pin-rollover`: prepare the next certificate key beside the current one and return its
+    pin, to be passed to paired devices before `/pair/certificate/switch`. The current certificate keeps serving."""
+    _owner_only(request, app_db)
+    from fichero_server.security.remote_access_tls import prepare_next_certificate
+
+    return CertificatePinResponse(spki_pin=prepare_next_certificate(*_tls_material_paths()))
+
+
+@router.post("/certificate/switch", response_model=CertificatePinResponse)
+def switch_certificate(request: Request, app_db: AppDatabase = Depends(get_app_database)) -> CertificatePinResponse:
+    """Make the announced next certificate the current one on disk and drop the old key; the engine serves it from its
+    next start."""
+    _owner_only(request, app_db)
+    from fichero_server.security.remote_access_tls import switch_to_next_certificate
+
+    try:
+        return CertificatePinResponse(spki_pin=switch_to_next_certificate(*_tls_material_paths()))
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @router.get("/addresses", response_model=AddressListResponse)
 def pair_addresses(request: Request, app_db: AppDatabase = Depends(get_app_database)) -> AddressListResponse:
     """Every address this Mac can be reached at, in the order to try (`sharing.address-choice`): the Share sheet draws it.

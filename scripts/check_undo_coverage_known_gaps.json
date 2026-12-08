@@ -1,5 +1,7 @@
 {
   "POST /api/documents/transfer": "undoable in the engine (document.transfer, audited with an inverse: document.untransfer, which trashes the copies), undone from the audit row the result names; the app's drag between projects that would register it is not built yet (#5657, build order 5)",
+  "POST /api/pair/certificate/next": "a security action, not undoable by design: the old key or certificate keeps working until the engine confirms the new one (#7214)",
+  "POST /api/pair/certificate/switch": "a security action, not undoable by design: the old key or certificate keeps working until the engine confirms the new one (#7214)",
   "POST /api/sync-folders/duplicates/remove": "undoable in the engine (sync.remove_duplicates, audited with an inverse: document.restore), undone from the audit; the app has no view of the repair yet to register it (#5495)",
   "POST /api/export/kept": "not undoable by design (export.keep, audited): the files it wrote stay; removing it (DELETE) stops it and leaves them, which is the inverse a person wants (#5485)",
   "DELETE /api/export/kept/{export_id}": "not undoable by design (export.unkeep, audited): keeping it again is a new export and rewrites its files (#5485)",
@@ -136,6 +138,7 @@
   "POST /api/artifacts/bulk": "bulk import path - undoable=False by design like entity.bulk_upsert; delete handles regret",
   "POST /api/artifacts/document/{doc_id}/text-regions": "read-only span->rect resolver (#4604 heat map) - nothing to undo",
   "POST /api/artifacts/{artifact_id}/align-transcript": "pre-existing drift found 2026-09-20 when the contract was regenerated; not introduced by that change; no undo registration in current tree",
+  "POST /api/auth/rekey": "a key swap proved by both keys; reversed by another re-key, never by undo (#7214)",
   "POST /api/auth/invites": "no undo registration in current tree",
   "POST /api/auth/invites/redeem": "no undo registration in current tree",
   "POST /api/auth/invites/{invite_id}/revoke": "no undo registration in current tree",
@@ -544,6 +547,6 @@
   "POST /api/organize/orders/{order_id}/place": "ENGINE INVERSE EXISTS where the action is undoable (set.delete excepted); the app's UndoManager wiring is canvas-organize Stage 2 (#4192, `canvas-organize.undo-and-touch`).",
   "POST /api/organize/sets": "ENGINE INVERSE EXISTS where the action is undoable (set.delete excepted); the app's UndoManager wiring is canvas-organize Stage 2 (#4192, `canvas-organize.undo-and-touch`).",
   "POST /api/reading-at-scale/dry-run": "not undoable by design: a dry run builds the package in a scratch folder and discards it; it queues, sends and writes nothing in the library (#5398)",
-  "POST /api/segments/ground-truth": "#4947 - engine undo exists via /api/actions/audit/{id}/undo (segment.ground_truth inverts to the previous marks); the app's Mark as Ground Truth on a region, and its undo wiring, are not built yet",
+  "POST /api/segments/ground-truth":"#4947 - engine undo exists via /api/actions/audit/{id}/undo (segment.ground_truth inverts to the previous marks); the app's Mark as Ground Truth on a region, and its undo wiring, are not built yet",
   "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "#4947 - engine undo exists via /api/actions/audit/{id}/undo (reading.ground_truth inverts to the previous mark); the app's Mark as Ground Truth on a line, and its undo wiring, are not built yet"
 }

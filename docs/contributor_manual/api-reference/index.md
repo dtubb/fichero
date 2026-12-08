@@ -49,6 +49,19 @@ with its own key instead of a password.
   one answers `session_token`, the `user` and the `client`; anything else is 401 "sign-in refused", and more than 10
   failed sign-ins a minute for one client is 429 with `Retry-After: 60`.
 
+### Replacing a sign-in key (#7214)
+
+`POST /api/auth/rekey` — a signed-in client replaces its own sign-in key. It sends the new public key with a signature by
+the old key and one by the new key over a fresh nonce. The swap is audited first; any refusal leaves the old key working,
+and a revoked client is refused.
+
+## Rotating the sharing certificate (#7214)
+
+- `POST /api/pair/certificate/next` — prepares the next certificate key beside the current one and returns its pin, to be
+  passed to paired devices. The current certificate keeps serving.
+- `POST /api/pair/certificate/switch` — makes the announced next certificate the current one and drops the old key; the
+  engine serves it from its next start.
+
 ## W3C annotation export
 
 `GET /api/documents/{doc_id}/annotations.jsonld`

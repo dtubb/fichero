@@ -141,25 +141,27 @@ Every open line names its test, and none of the test files exists yet unless the
   recorded pin (`sharing.certificate-pinned`, `source/sharing-two-macs.md`). Tests:
   `fichero-server/tests/unit/security/test_remote_access_tls_p384.py`; the CLI pin path
   `fichero-cli/tests/test_pairing_pins_a_p384_host.py`; the app pin path `fichero/Tests/Unit/general/Transport/RemoteCertificatePinningP384Tests.swift`.
-- `crypto.cert.rotation-with-pin-rollover` [GAP] (#7214) — the host replaces its certificate key on request. Before
+- `crypto.cert.rotation-with-pin-rollover` [PARTIAL] (#7214) — the host replaces its certificate key on request. Before
   it does, it announces the next pin over the signed-in connection; for a stated window a device accepts the old pin
   or the next one, and after the window only the new one. A device that was away for the whole window is told to
-  pair again, in words, and is never connected on an unknown pin. Tests (to write): an engine unit test
-  `test_certificate_rotation_pin_rollover.py` in `fichero-server/tests/unit/security/`; Swift cases beside the
+  pair again, in words, and is never connected on an unknown pin. Built: the engine half
+  (`POST /api/pair/certificate/next` prepares the next key and returns its pin, `POST /api/pair/certificate/switch` makes it
+  current and removes the old key; the engine serves it from its next start), tested by
+  `test_certificate_rotation_pin_rollover.py` in `fichero-server/tests/unit/security/`. Not built, tests to write: Swift cases beside the
   existing pin tests (`fichero/Tests/Unit/general/Transport/RemoteCertificatePinningTests.swift`); a CLI test
   `test_pin_rollover.py` in `fichero-cli/tests/`.
 
 ### Sign-in keys
 
-- `crypto.signin.algorithm-per-key` [GAP] (#2403) — every registered key records its algorithm. The engine accepts
+- `crypto.signin.algorithm-per-key` [OK] (#2403) — every registered key records its algorithm. The engine accepts
   P-256 (the existing keys), P-384 and ML-DSA-65, and refuses any other with a 422 that names the accepted ones. The
   signed message carries a version that names the algorithm, so a signature made for one algorithm is never checked
-  as another. An existing key with no recorded algorithm is P-256. Test (to write):
-  `test_sign_in_key_algorithms.py` in `fichero-server/tests/unit/security/`.
-- `crypto.signin.rekey-over-a-session` [GAP] (#2403) — a signed-in client registers a new key by proving both: the
+  as another. An existing key with no recorded algorithm is P-256. Test:
+  `fichero-server/tests/unit/security/test_sign_in_key_algorithms.py`.
+- `crypto.signin.rekey-over-a-session` [OK] (#2403) — a signed-in client registers a new key by proving both: the
   request is signed by the old key and by the new one. The old key is then retired and no longer signs in. Revoking a
   person or a client (`multiuser.revoke-a-person-or-a-client`, `transport/multiuser-always-on.md`) works before,
-  during and after. Test (to write): the same `test_sign_in_key_algorithms.py`.
+  during and after. Test: `fichero-server/tests/unit/security/test_sign_in_key_algorithms.py`. Built: `POST /api/auth/rekey`.
 - `crypto.signin.new-keys-are-strongest-common` [GAP] (#2403) — a new owner or client key is ML-DSA-65 when the
   engine it registers with accepts it, else P-384; the app asks the engine which it accepts and never guesses from a
   version. Test (to write): a Swift test `SignInKeyAlgorithmTests.swift` in `fichero/Tests/Unit/general/Services/`.

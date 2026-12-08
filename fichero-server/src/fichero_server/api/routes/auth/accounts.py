@@ -38,6 +38,7 @@ from fichero_server.models import (
     AuthIdentityClient,
     AuthIdentityResponse,
     AuthIdentityUser,
+    P256_ALGORITHM,
 )
 
 logger = logging.getLogger(__name__)
@@ -149,7 +150,7 @@ class InviteRedeemRequest(BaseModel):
 
     invite_token: str = Field(min_length=1)
     new_password: str | None = Field(default=None, min_length=1)
-    public_key_pem: str | None = Field(default=None, min_length=1, max_length=2000)
+    public_key_pem: str | None = Field(default=None, min_length=1, max_length=4000)
     client: InviteRedeemClient | None = None
 
 
@@ -619,8 +620,10 @@ def redeem_invite(
     if body.public_key_pem is None and body.new_password is None:
         raise HTTPException(status_code=422, detail="a password or a public key is required")
     _require_new_password_length(body.new_password)
-    if body.public_key_pem is not None and (body.client is None or not _is_p256_public_key(body.public_key_pem)):
-        raise HTTPException(status_code=422, detail="a P-256 public_key_pem needs a client")
+    if body.public_key_pem is not None:
+        _require_key_algorithm(body.public_key_pem)
+        if body.client is None:
+            raise HTTPException(status_code=422, detail="a public_key_pem needs a client")
 
     now = utc_now()
     _check_invite_rate_limit(_INVITE_REDEEM_ATTEMPTS_BY_IP, request, now)
@@ -659,7 +662,7 @@ def redeem_invite(
     if body.public_key_pem is not None and body.client is not None:
         client = app_db.create_client(
             user_id=user.id, kind=body.client.kind, name=body.client.name, host=body.client.host,
-            public_key_pem=body.public_key_pem,
+            public_key_pem=body.public_key_pem, key_algorithm=_key_algorithm(body.public_key_pem),
         )
     raw_session_token = accounts.new_session_token()
     app_db.create_session(
@@ -909,6 +912,7 @@ def delete_user(
 # same invariant as the login rate limit above.
 
 CHALLENGE_TTL_SECONDS = 60
+SIGN_IN_ALGORITHMS = (P256_ALGORITHM, "ecdsa-p384-sha384", "ml-dsa-65")
 SIGN_IN_FAILURES_PER_MINUTE = 10
 _REFUSED = HTTPException(status_code=401, detail="sign-in refused")
 MAX_OUTSTANDING_CHALLENGES = 5  # per client: a flood of challenges cannot grow memory
@@ -926,11 +930,13 @@ class ChallengeResponse(BaseModel):
     expires_in: int
     expires_at: int
     engine_id: str
+    algorithms: list[str] = list(SIGN_IN_ALGORITHMS)  # the sign-in key algorithms this engine accepts
 
 
 class SignInRequest(BaseModel):
     client_id: str
     nonce: str
+    message_version: Literal[1, 2] = 1  # 2 signs a message that names the key's algorithm; 1 is P-256 keys only
     signature: str  # base64 of the DER ECDSA-P256-SHA256 signature (CryptoKit derRepresentation) over _sign_in_message(...)
 
 
@@ -970,19 +976,56 @@ def _engine_id(app_db: AppDatabase) -> str:
     return engine_id
 
 
-def _sign_in_message(engine_id: str, client_id: str, nonce: str, expires_at: int) -> bytes:
-    """Domain-separated, so a signature for another engine, client, purpose or expiry never verifies."""
-    return "\x00".join(["fichero-sign-in-v1", engine_id, client_id, nonce, str(expires_at)]).encode()
+def _sign_in_message(engine_id: str, client_id: str, nonce: str, expires_at: int, algorithm: str | None = None) -> bytes:
+    """Domain-separated, so a signature for another engine, client, purpose or expiry never verifies.
+
+    v2 (an algorithm given) names the algorithm, so a signature made for one is never checked as another. v1 (None)
+    is the original message and exists for P-256 keys only."""
+    version = ["fichero-sign-in-v1"] if algorithm is None else ["fichero-sign-in-v2", algorithm]
+    return "\x00".join([*version, engine_id, client_id, nonce, str(expires_at)]).encode()
 
 
-def _signature_is_valid(public_key_pem: str, message: bytes, signature: str) -> bool:
+def _key_algorithm(pem: str) -> str | None:
+    """The algorithm of an accepted public key, or None for any other key (another type, not a key at all)."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec, mldsa
+
+    try:
+        key = serialization.load_pem_public_key(pem.encode())
+    except (ValueError, TypeError):
+        return None
+    if isinstance(key, ec.EllipticCurvePublicKey):
+        return {"secp256r1": P256_ALGORITHM, "secp384r1": "ecdsa-p384-sha384"}.get(key.curve.name)
+    return "ml-dsa-65" if isinstance(key, mldsa.MLDSA65PublicKey) else None
+
+
+def _require_key_algorithm(pem: str) -> str:
+    """`_key_algorithm`, refusing in words with a 422 that names the accepted algorithms."""
+    algorithm = _key_algorithm(pem)
+    if algorithm is None:
+        raise HTTPException(
+            status_code=422,
+            detail="public_key_pem must be a public key of an accepted algorithm: " + ", ".join(SIGN_IN_ALGORITHMS),
+        )
+    return algorithm
+
+
+def _signature_is_valid(public_key_pem: str, message: bytes, signature: str, algorithm: str = P256_ALGORITHM) -> bool:
+    """Verifies with the algorithm the key was registered with; a key of another type than `algorithm` fails."""
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives import hashes, serialization
+
     from cryptography.hazmat.primitives.asymmetric import ec
 
     try:
+        if _key_algorithm(public_key_pem) != algorithm:
+            return False
         key = serialization.load_pem_public_key(public_key_pem.encode())
-        key.verify(base64.b64decode(signature, validate=True), message, ec.ECDSA(hashes.SHA256()))
+        raw = base64.b64decode(signature, validate=True)
+        if algorithm == "ml-dsa-65":
+            key.verify(raw, message)
+        else:
+            key.verify(raw, message, ec.ECDSA(hashes.SHA256() if algorithm == P256_ALGORITHM else hashes.SHA384()))
     except (InvalidSignature, ValueError, TypeError):
         return False
     return True
@@ -1007,8 +1050,55 @@ def challenge(body: ChallengeRequest, app_db: AppDatabase = Depends(get_app_data
     )
 
 
+class RekeyRequest(BaseModel):
+    nonce: str = Field(min_length=1, max_length=200)  # from POST /challenge for this client
+    new_public_key_pem: str = Field(min_length=1, max_length=4000)
+    old_signature: str = Field(min_length=1, max_length=8000)
+    new_signature: str = Field(min_length=1, max_length=8000)
+
+
+def _rekey_message(engine_id: str, client_id: str, nonce: str, expires_at: int, old_alg: str, new_pem: str, new_alg: str) -> bytes:
+    """Both keys sign this: it names the client, the nonce, both algorithms and the new key, so neither signature can
+    be reused for a sign-in or for another key."""
+    return "\x00".join(
+        ["fichero-rekey-v1", engine_id, client_id, nonce, str(expires_at), old_alg, new_alg, _key_hash(new_pem)]
+    ).encode()
+
+
+@auth_router.post("/rekey", response_model=StatusResponse)
+def rekey(
+    body: RekeyRequest, request: Request, app_db: AppDatabase = Depends(get_app_database)
+) -> StatusResponse:
+    """`crypto.signin.rekey-over-a-session`: a signed-in client replaces its own sign-in key, proving it holds the old
+    key and the new one over a fresh nonce. The swap is one statement and is audited first; any refusal leaves the old
+    key working. A revoked client has no live session and is refused here too."""
+    session_client = _identity_client(request, app_db)
+    if session_client is None:
+        raise HTTPException(status_code=401, detail="re-keying needs a client signed in with a key")
+    client = _live_client(app_db, session_client.id)
+    if client is None:
+        raise HTTPException(status_code=403, detail="this client is revoked or has no key")
+    new_alg = _require_key_algorithm(body.new_public_key_pem)
+    if body.new_public_key_pem == client.public_key_pem:
+        raise HTTPException(status_code=422, detail="the new key is the key already registered")
+    issued = _challenges.pop(body.nonce, None)  # single use, spent whether or not the signatures are good
+    if issued is None or issued[0] != client.id or issued[1] <= time.time():
+        raise HTTPException(status_code=401, detail="the nonce is unknown, expired or for another client")
+    message = _rekey_message(
+        _engine_id(app_db), client.id, body.nonce, issued[1], client.key_algorithm, body.new_public_key_pem, new_alg
+    )
+    if not _signature_is_valid(client.public_key_pem, message, body.old_signature, client.key_algorithm):
+        raise HTTPException(status_code=401, detail="the old key's signature does not verify; the old key is kept")
+    if not _signature_is_valid(body.new_public_key_pem, message, body.new_signature, new_alg):
+        raise HTTPException(status_code=401, detail="the new key's signature does not verify; the old key is kept")
+    _audit(request, app_db, "client.rekey", client.id, old_algorithm=client.key_algorithm, new_algorithm=new_alg)
+    if not app_db.replace_client_key(client.id, body.new_public_key_pem, new_alg):
+        raise HTTPException(status_code=403, detail="this client is revoked or has no key")
+    return StatusResponse(status="ok")
+
+
 class KeyChallengeRequest(BaseModel):
-    public_key_pem: str = Field(min_length=1, max_length=2000)
+    public_key_pem: str = Field(min_length=1, max_length=4000)
 
 
 class DeviceClientBody(BaseModel):
@@ -1017,10 +1107,11 @@ class DeviceClientBody(BaseModel):
 
 
 class KeySignInRequest(BaseModel):
-    public_key_pem: str = Field(min_length=1, max_length=2000)
+    public_key_pem: str = Field(min_length=1, max_length=4000)
     nonce: str = Field(min_length=1, max_length=200)
-    signature: str = Field(min_length=1, max_length=2000)
+    signature: str = Field(min_length=1, max_length=8000)
     client: DeviceClientBody
+    message_version: Literal[1, 2] = 1
 
 
 _key_challenges: dict[str, tuple[str, int]] = {}  # nonce -> (key hash, expires_at): key sign-in, never a client id
@@ -1045,14 +1136,17 @@ def _key_hash(public_key_pem: str) -> str:
     return hashlib.sha256(public_key_pem.encode()).hexdigest()
 
 
-def _key_sign_in_message(engine_id: str, key_hash: str, nonce: str, expires_at: int) -> bytes:
+def _key_sign_in_message(
+    engine_id: str, key_hash: str, nonce: str, expires_at: int, algorithm: str | None = None
+) -> bytes:
     """Names the key, not a client: a device that has no client here can sign it from what the challenge returned."""
-    return "\x00".join(["fichero-key-sign-in-v1", engine_id, key_hash, nonce, str(expires_at)]).encode()
+    version = ["fichero-key-sign-in-v1"] if algorithm is None else ["fichero-key-sign-in-v2", algorithm]
+    return "\x00".join([*version, engine_id, key_hash, nonce, str(expires_at)]).encode()
 
 
 def _key_holder(app_db: AppDatabase, public_key_pem: str):
     """The oldest live client holding this key: the key is already trusted for that person. None when no one holds it."""
-    if not _is_p256_public_key(public_key_pem) or app_db.public_key_was_revoked(public_key_pem):
+    if _key_algorithm(public_key_pem) is None or app_db.public_key_was_revoked(public_key_pem):
         return None  # a revoked device must not sign straight back in with the shared key: a revoke needs a new key
     holders = app_db.live_clients_by_public_key(public_key_pem)
     return holders[0] if holders else None
@@ -1062,7 +1156,7 @@ def _key_holder(app_db: AppDatabase, public_key_pem: str):
 def key_challenge(body: KeyChallengeRequest, app_db: AppDatabase = Depends(get_app_database)) -> ChallengeResponse:
     """`multiuser.second-device-by-synced-key`: a nonce for any valid P-256 key, whether or not it is registered, so the
     answer does not say who holds a key; the sign-in refuses an unknown one. Counted apart from client sign-ins."""
-    if not _is_p256_public_key(body.public_key_pem):
+    if _key_algorithm(body.public_key_pem) is None:
         raise _REFUSED
     now = time.time()
     # Every challenge has the same TTL, so insertion order is expiry order and the expired ones are at the front. If
@@ -1095,13 +1189,20 @@ def sign_in_by_key(body: KeySignInRequest, app_db: AppDatabase = Depends(get_app
         raise HTTPException(status_code=429, detail="too many failed sign-ins", headers={"Retry-After": "60"})
     issued = _drop_key_challenge(body.nonce)  # single use, spent whether or not the signature is good
     holder = _key_holder(app_db, body.public_key_pem)
+    algorithm = _key_algorithm(body.public_key_pem)
+    # v1 is for P-256 keys only
+    v1_ok = body.message_version == 2 or algorithm == P256_ALGORITHM
     ok = (
-        issued is not None
+        v1_ok
+        and issued is not None
         and issued[0] == key
         and issued[1] > now
         and holder is not None
         and _signature_is_valid(
-            body.public_key_pem, _key_sign_in_message(_engine_id(app_db), key, body.nonce, issued[1]), body.signature
+            body.public_key_pem,
+            _key_sign_in_message(_engine_id(app_db), key, body.nonce, issued[1], algorithm if body.message_version == 2 else None),
+            body.signature,
+            algorithm,
         )
     )
     user = app_db.get_user(holder.user_id) if ok else None
@@ -1120,7 +1221,7 @@ def sign_in_by_key(body: KeySignInRequest, app_db: AppDatabase = Depends(get_app
         None,
     ) or app_db.create_client(
         user_id=holder.user_id, kind="device", name=body.client.name, host=body.client.host,
-        public_key_pem=body.public_key_pem,
+        public_key_pem=body.public_key_pem, key_algorithm=algorithm,
     )
     raw_token = accounts.new_session_token()
     app_db.create_session(
@@ -1141,13 +1242,13 @@ class FirstRunClient(BaseModel):
 class MigrateOwnerRequest(BaseModel):
     """The owner row already has a name; only the key and the client are new."""
 
-    public_key_pem: str = Field(min_length=1, max_length=2000)
+    public_key_pem: str = Field(min_length=1, max_length=4000)
     client: FirstRunClient
 
 
 class FirstRunRequest(BaseModel):
     display_name: str = Field(min_length=1, max_length=120)
-    public_key_pem: str = Field(min_length=1, max_length=2000)
+    public_key_pem: str = Field(min_length=1, max_length=4000)
     client: FirstRunClient
 
 
@@ -1159,25 +1260,13 @@ class FirstRunResponse(BaseModel):
 _first_run_lock = threading.Lock()
 
 
-def _is_p256_public_key(pem: str) -> bool:
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric import ec
-
-    try:
-        key = serialization.load_pem_public_key(pem.encode())
-    except (ValueError, TypeError):
-        return False
-    return isinstance(key, ec.EllipticCurvePublicKey) and key.curve.name == "secp256r1"
-
-
 def _require_local_launch(request: Request, secret: str | None, public_key_pem: str) -> None:
-    """Guards shared by first-run and migrate-owner: Unix socket only, launch secret, a P-256 key."""
+    """Guards shared by first-run and migrate-owner: Unix socket only, launch secret, an accepted key."""
     if request.scope.get("fichero.transport") != "uds":
         raise HTTPException(status_code=403, detail="this route is local only")
     if not launch_secret.matches(secret):
         raise HTTPException(status_code=401, detail="refused")
-    if not _is_p256_public_key(public_key_pem):
-        raise HTTPException(status_code=422, detail="public_key_pem must be a P-256 public key")
+    _require_key_algorithm(public_key_pem)
 
 
 @auth_router.post("/first-run", response_model=FirstRunResponse)
@@ -1205,7 +1294,7 @@ def first_run(
         )
         client = app_db.create_client(
             user_id=user.id, kind=body.client.kind, name=body.client.name, host=body.client.host,
-            public_key_pem=body.public_key_pem,
+            public_key_pem=body.public_key_pem, key_algorithm=_key_algorithm(body.public_key_pem),
         )
     return FirstRunResponse(user=_to_public_user(user), client=SignInClient(id=client.id, kind=client.kind, name=client.name))
 
@@ -1232,7 +1321,7 @@ def migrate_owner(
             raise HTTPException(status_code=409, detail="the owner already has a key")
         client = app_db.create_client(
             user_id=owner.id, kind=body.client.kind, name=body.client.name, host=body.client.host,
-            public_key_pem=body.public_key_pem,
+            public_key_pem=body.public_key_pem, key_algorithm=_key_algorithm(body.public_key_pem),
         )
     return FirstRunResponse(user=_to_public_user(owner), client=SignInClient(id=client.id, kind=client.kind, name=client.name))
 
@@ -1331,7 +1420,7 @@ class LocalClientDecision(BaseModel):
 
 class LocalClientRegisterBody(BaseModel):
     request_id: str = Field(min_length=1, max_length=64)
-    public_key_pem: str = Field(min_length=1, max_length=2000)
+    public_key_pem: str = Field(min_length=1, max_length=4000)
 
 
 def _signed_in_owner(request: Request):
@@ -1450,8 +1539,7 @@ def register_local_client(
 ) -> SignInClient:
     """The allowed client registers its own public key, once, from the same program that asked. No secret crosses."""
     peer = _verified_peer(request)
-    if not _is_p256_public_key(body.public_key_pem):
-        raise HTTPException(status_code=422, detail="public_key_pem must be a P-256 public key")
+    _require_key_algorithm(body.public_key_pem)
     with _client_requests_lock:
         request_id = body.request_id
         entry = _live_requests().get(request_id)
@@ -1464,7 +1552,7 @@ def register_local_client(
             raise HTTPException(status_code=403, detail="not allowed on this Mac")
         client = app_db.create_client(
             user_id=entry["user_id"], kind=entry["kind"], name=entry["name"], host=entry["host"],
-            public_key_pem=body.public_key_pem,
+            public_key_pem=body.public_key_pem, key_algorithm=_key_algorithm(body.public_key_pem),
         )
         del _client_requests[request_id]
     return SignInClient(id=client.id, kind=client.kind, name=client.name)
@@ -1479,15 +1567,22 @@ def sign_in(body: SignInRequest, app_db: AppDatabase = Depends(get_app_database)
     # Single use: the nonce is spent whether or not the signature is good.
     issued = _challenges.pop(body.nonce, None)
     client = _live_client(app_db, body.client_id)
+    # v1 is for P-256 keys only
+    v1_ok = client is not None and (body.message_version == 2 or client.key_algorithm == P256_ALGORITHM)
     ok = (
-        issued is not None
+        v1_ok
+        and issued is not None
         and issued[0] == body.client_id
         and issued[1] > now
         and client is not None
         and _signature_is_valid(
             client.public_key_pem,
-            _sign_in_message(_engine_id(app_db), body.client_id, body.nonce, issued[1]),
+            _sign_in_message(
+                _engine_id(app_db), body.client_id, body.nonce, issued[1],
+                client.key_algorithm if body.message_version == 2 else None,
+            ),
             body.signature,
+            client.key_algorithm,
         )
     )
     if not ok:

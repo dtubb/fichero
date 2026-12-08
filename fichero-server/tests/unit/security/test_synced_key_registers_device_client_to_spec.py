@@ -29,7 +29,7 @@ def _body(key, pem, issued, name="Alice's iPhone", **overrides):
 def _sign_in(harness, key, pem, name="Alice's iPhone"):
     issued = harness.client().post("/api/auth/key-challenge", json={"public_key_pem": pem})
     assert issued.status_code == 200, issued.text
-    assert set(issued.json()) == {"nonce", "expires_in", "expires_at", "engine_id"}  # no client id is revealed
+    assert set(issued.json()) == {"nonce", "expires_in", "expires_at", "engine_id", "algorithms"}  # no client id is revealed
     return harness.client().post("/api/auth/sign-in-by-key", json=_body(key, pem, issued.json(), name))
 
 

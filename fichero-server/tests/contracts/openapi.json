@@ -3394,6 +3394,49 @@
         }
       }
     },
+    "/api/auth/rekey": {
+      "post": {
+        "tags": [
+          "auth",
+          "auth"
+        ],
+        "summary": "Rekey",
+        "description": "`crypto.signin.rekey-over-a-session`: a signed-in client replaces its own sign-in key, proving it holds the old\nkey and the new one over a fresh nonce. The swap is one statement and is audited first; any refusal leaves the old\nkey working. A revoked client has no live session and is refused here too.",
+        "operationId": "rekey_api_auth_rekey_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RekeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/key-challenge": {
       "post": {
         "tags": [
@@ -4070,6 +4113,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SharingStateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pair/certificate/next": {
+      "post": {
+        "tags": [
+          "pairing",
+          "pairing"
+        ],
+        "summary": "Announce Next Certificate",
+        "description": "`crypto.cert.rotation-with-pin-rollover`: prepare the next certificate key beside the current one and return its\npin, to be passed to paired devices before `/pair/certificate/switch`. The current certificate keeps serving.",
+        "operationId": "announce_next_certificate_api_pair_certificate_next_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificatePinResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pair/certificate/switch": {
+      "post": {
+        "tags": [
+          "pairing",
+          "pairing"
+        ],
+        "summary": "Switch Certificate",
+        "description": "Make the announced next certificate the current one on disk and drop the old key; the engine serves it from its\nnext start.",
+        "operationId": "switch_certificate_api_pair_certificate_switch_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificatePinResponse"
                 }
               }
             }
@@ -61443,6 +61532,20 @@
         "title": "CategoryToolsResponse",
         "description": "Tools grouped by category."
       },
+      "CertificatePinResponse": {
+        "properties": {
+          "spki_pin": {
+            "type": "string",
+            "title": "Spki Pin",
+            "description": "the pin of this host's certificate key: the next one when announced, the new current one after a switch"
+          }
+        },
+        "type": "object",
+        "required": [
+          "spki_pin"
+        ],
+        "title": "CertificatePinResponse"
+      },
       "ChainCancelResponse": {
         "properties": {
           "cancelled": {
@@ -62019,6 +62122,18 @@
           "engine_id": {
             "type": "string",
             "title": "Engine Id"
+          },
+          "algorithms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Algorithms",
+            "default": [
+              "ecdsa-p256-sha256",
+              "ecdsa-p384-sha384",
+              "ml-dsa-65"
+            ]
           }
         },
         "type": "object",
@@ -75071,7 +75186,7 @@
           },
           "public_key_pem": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Public Key Pem"
           },
@@ -79168,7 +79283,7 @@
           },
           "public_key_pem": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "nullable": true,
             "title": "Public Key Pem"
@@ -80560,7 +80675,7 @@
         "properties": {
           "public_key_pem": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Public Key Pem"
           }
@@ -80575,7 +80690,7 @@
         "properties": {
           "public_key_pem": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Public Key Pem"
           },
@@ -80587,12 +80702,21 @@
           },
           "signature": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 8000,
             "minLength": 1,
             "title": "Signature"
           },
           "client": {
             "$ref": "#/components/schemas/DeviceClientBody"
+          },
+          "message_version": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Message Version",
+            "default": 1
           }
         },
         "type": "object",
@@ -83344,7 +83468,7 @@
           },
           "public_key_pem": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Public Key Pem"
           }
@@ -85176,7 +85300,7 @@
         "properties": {
           "public_key_pem": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Public Key Pem"
           },
@@ -96054,6 +96178,42 @@
         ],
         "title": "RejectResponse"
       },
+      "RekeyRequest": {
+        "properties": {
+          "nonce": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Nonce"
+          },
+          "new_public_key_pem": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "New Public Key Pem"
+          },
+          "old_signature": {
+            "type": "string",
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Old Signature"
+          },
+          "new_signature": {
+            "type": "string",
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "New Signature"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nonce",
+          "new_public_key_pem",
+          "old_signature",
+          "new_signature"
+        ],
+        "title": "RekeyRequest"
+      },
       "RelatedDocumentListResponse": {
         "properties": {
           "items": {
@@ -103980,6 +104140,15 @@
           "nonce": {
             "type": "string",
             "title": "Nonce"
+          },
+          "message_version": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Message Version",
+            "default": 1
           },
           "signature": {
             "type": "string",

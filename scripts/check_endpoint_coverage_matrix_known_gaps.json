@@ -1,5 +1,7 @@
 {
   "GET /api/sync-folders/duplicates": "the dry run of the duplicate repair (#5495): engine first, reached through the generated CLI and MCP; the app's view of it is not built",
+  "POST /api/pair/certificate/next": "a security action, not undoable by design: the old key or certificate keeps working until the engine confirms the new one (#7214)",
+  "POST /api/pair/certificate/switch": "a security action, not undoable by design: the old key or certificate keeps working until the engine confirms the new one (#7214)",
   "POST /api/sync-folders/duplicates/remove": "the duplicate repair (sync.remove_duplicates, #5495): engine first, reached through the generated CLI and MCP; the app's view of it is not built",
   "GET /api/iiif/iiif/lines/{document_id}": "served to IIIF viewers through a manifest's canvas annotations, not called by the app (#5326)",
   "POST /api/training/kraken/here": "training on this Mac (#5397): engine, CLI and MCP (fichero_train_kraken_here) first; the app's Train a Reader sheet is not built yet",
@@ -138,6 +140,7 @@
   "POST /api/artifacts/bulk": "2026-08-18 bulk artifact create - importer path; store wiring queued with #4118",
   "POST /api/artifacts/document/{doc_id}/text-regions": "2026-08-19 heat-map batch resolver (#4604 Phase 2) - preview overlay wiring queued",
   "POST /api/artifacts/{artifact_id}/align-transcript": "no Swift call for the /api/artifacts/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
+  "POST /api/auth/rekey": "a signed-in client replaces its own sign-in key (crypto.signin.rekey-over-a-session, #7214): engine first; the app's store that calls it is step 2b",
   "POST /api/auth/sessions/{session_id}/revoke": "#2021 multi-user session revoke - backend; SwiftUI account/session-management UI deferred to the multi-user surface (#2869) (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
   "POST /api/bibliography/document/{document_id}/attach": "backend bibliography attach (#1101); SwiftUI BibTeX panel surfaces it via typed client / follow-up (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
   "POST /api/bibliography/import/persist": "#3328 bulk-persist parsed bibliography entries as child documents - backend landed first; SwiftUI bibliography-import caller is a follow-up (reason carried from check_ui_wiring's swiftui allowlist, #5105)",

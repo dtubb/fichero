@@ -1074,6 +1074,17 @@ def fichero_auth_set_owner_password(
     return _rt.call("POST", "/api/auth/owner-password", json=_rt.body({"password": password}))
 
 
+def fichero_auth_rekey(
+    *,
+    new_public_key_pem: Annotated[str, Field(description='New Public Key Pem.')],
+    new_signature: Annotated[str, Field(description='New Signature.')],
+    nonce: Annotated[str, Field(description='Nonce.')],
+    old_signature: Annotated[str, Field(description='Old Signature.')],
+) -> Any:
+    'Rekey\n\n`crypto.signin.rekey-over-a-session`: a signed-in client replaces its own sign-in key, proving it holds the old\nkey and the new one over a fresh nonce. The swap is one statement and is audited first; any refusal leaves the old\nkey working. A revoked client has no live session and is refused here too.\n\nRoute: POST /api/auth/rekey (toolset `auth`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/auth/rekey", json=_rt.body({"new_public_key_pem": new_public_key_pem, "new_signature": new_signature, "nonce": nonce, "old_signature": old_signature}))
+
+
 def fichero_auth_list_sessions(
 ) -> Any:
     'List Sessions\n\nRoute: GET /api/auth/sessions (toolset `auth`; reads).'
@@ -1091,22 +1102,24 @@ def fichero_auth_revoke_session(
 def fichero_auth_sign_in(
     *,
     client_id: Annotated[str, Field(description='Client Id.')],
+    message_version: Annotated[Optional[int], Field(description='Message Version. One of: 1, 2. Default: 1.')] = None,
     nonce: Annotated[str, Field(description='Nonce.')],
     signature: Annotated[str, Field(description='Signature.')],
 ) -> Any:
     'Sign In\n\nRoute: POST /api/auth/sign-in (toolset `auth`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/auth/sign-in", json=_rt.body({"client_id": client_id, "nonce": nonce, "signature": signature}))
+    return _rt.call("POST", "/api/auth/sign-in", json=_rt.body({"client_id": client_id, "message_version": message_version, "nonce": nonce, "signature": signature}))
 
 
 def fichero_auth_sign_in_by_key(
     *,
     client: Annotated[dict[str, Any], Field(description='DeviceClientBody.')],
+    message_version: Annotated[Optional[int], Field(description='Message Version. One of: 1, 2. Default: 1.')] = None,
     nonce: Annotated[str, Field(description='Nonce.')],
     public_key_pem: Annotated[str, Field(description='Public Key Pem.')],
     signature: Annotated[str, Field(description='Signature.')],
 ) -> Any:
     'Sign In By Key\n\nSign in with a trusted key from a device the engine has not seen: on the first success the engine registers a new\n`device` client (named by the device, same key, same person); a repeat from the same device reuses that row.\n\nRoute: POST /api/auth/sign-in-by-key (toolset `auth`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/auth/sign-in-by-key", json=_rt.body({"client": client, "nonce": nonce, "public_key_pem": public_key_pem, "signature": signature}))
+    return _rt.call("POST", "/api/auth/sign-in-by-key", json=_rt.body({"client": client, "message_version": message_version, "nonce": nonce, "public_key_pem": public_key_pem, "signature": signature}))
 
 
 def fichero_authz_access_matrix(
@@ -6265,6 +6278,18 @@ def fichero_pairing_pair_addresses(
     return _rt.call("GET", "/api/pair/addresses")
 
 
+def fichero_pairing_announce_next_certificate(
+) -> Any:
+    'Announce Next Certificate\n\n`crypto.cert.rotation-with-pin-rollover`: prepare the next certificate key beside the current one and return its\npin, to be passed to paired devices before `/pair/certificate/switch`. The current certificate keeps serving.\n\nRoute: POST /api/pair/certificate/next (toolset `pairing`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/pair/certificate/next")
+
+
+def fichero_pairing_switch_certificate(
+) -> Any:
+    'Switch Certificate\n\nMake the announced next certificate the current one on disk and drop the old key; the engine serves it from its\nnext start.\n\nRoute: POST /api/pair/certificate/switch (toolset `pairing`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/pair/certificate/switch")
+
+
 def fichero_pairing_create_code(
     *,
     display_name: Annotated[Optional[str], Field(description='Display Name.')] = None,
@@ -10054,6 +10079,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_auth_me", "auth", "GET", "/api/auth/me", fichero_auth_me),
     GeneratedTool("fichero_auth_migrate_owner", "auth", "POST", "/api/auth/migrate-owner", fichero_auth_migrate_owner),
     GeneratedTool("fichero_auth_set_owner_password", "auth", "POST", "/api/auth/owner-password", fichero_auth_set_owner_password),
+    GeneratedTool("fichero_auth_rekey", "auth", "POST", "/api/auth/rekey", fichero_auth_rekey),
     GeneratedTool("fichero_auth_list_sessions", "auth", "GET", "/api/auth/sessions", fichero_auth_list_sessions),
     GeneratedTool("fichero_auth_revoke_session", "auth", "POST", "/api/auth/sessions/{session_id}/revoke", fichero_auth_revoke_session),
     GeneratedTool("fichero_auth_sign_in", "auth", "POST", "/api/auth/sign-in", fichero_auth_sign_in),
@@ -10586,6 +10612,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_organize_rename_set", "organize", "PATCH", "/api/organize/sets/{set_id}", fichero_organize_rename_set),
     GeneratedTool("fichero_renditions_get_image_chain", "renditions", "GET", "/api/pages/{page_id}/image-chain", fichero_renditions_get_image_chain),
     GeneratedTool("fichero_pairing_pair_addresses", "pairing", "GET", "/api/pair/addresses", fichero_pairing_pair_addresses),
+    GeneratedTool("fichero_pairing_announce_next_certificate", "pairing", "POST", "/api/pair/certificate/next", fichero_pairing_announce_next_certificate),
+    GeneratedTool("fichero_pairing_switch_certificate", "pairing", "POST", "/api/pair/certificate/switch", fichero_pairing_switch_certificate),
     GeneratedTool("fichero_pairing_create_code", "pairing", "POST", "/api/pair/code", fichero_pairing_create_code),
     GeneratedTool("fichero_pairing_list_devices", "pairing", "GET", "/api/pair/devices", fichero_pairing_list_devices),
     GeneratedTool("fichero_pairing_revoke_own_device", "pairing", "POST", "/api/pair/devices/revoke-self", fichero_pairing_revoke_own_device),
