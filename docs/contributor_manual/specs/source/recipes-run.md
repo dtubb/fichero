@@ -941,8 +941,11 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   memory, with no fixed constant: the batch size from the GPU's memory, the thread pool from the performance cores, the pages in
   flight from free memory, and cloud requests in flight at the provider's limit. Above 16 GB the one-heavy-model rule does not
   apply and, when memory allows, several model copies or steps run at once, Kraken, YOLO, MLX and the embedder side by side
-  (on an Ultra of 24 to 32 CPU cores, 60 to 80 GPU cores and 96 to 512 GB, the runner uses all of it). On 16 GB or less the
-  sizing stays safe and the rule holds. Baseline: the sizes are constants today (`_PAGE_BYTES`, one page in flight on a 16 GB Mac
+  (on an Ultra of 24 to 32 CPU cores, 60 to 80 GPU cores and 96 to 512 GB, the runner uses all of it). The same code scales down: on an 8 GB M1 it runs one
+  model with a small batch picked from the measured free memory (likely 2 pages), the GPU still used and the threads still on,
+  never swapping and the Mac staying usable, slower than an Ultra and still faster than today. On 16 GB or less the sizing
+  stays safe and the rule holds. Acceptance also includes a 30-page soak on the 8 GB M1 Air (runner m1air) with pages a minute
+  before and after and zero swap. Baseline: the sizes are constants today (`_PAGE_BYTES`, one page in flight on a 16 GB Mac
   with 4.5 GB free); no Ultra measured. Test (to write): test_sizing_scales_with_the_machine_7335 (a fake 32-core, 192 GB machine
   picks more pages, threads and models at once than an 8-core, 16 GB one, and an 8 GB machine stays at one heavy model in
   flight), then the soak on a big Mac.
