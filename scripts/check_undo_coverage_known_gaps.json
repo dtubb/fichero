@@ -188,7 +188,6 @@
   "POST /api/documents/dataset/query": "2026-08-14 datasets Stage 2 — read-only query (POST for the body); no library mutation to invert",
   "POST /api/documents/groups": "inverse-action design required; tracked in #3740",
   "POST /api/documents/groups/{group_id}/ungroup": "inverse-action design required; tracked in #3740",
-  "POST /api/documents/import": "no undo registration in current tree",
   "POST /api/documents/pdfs/backfill-pages": "no undo registration in current tree",
   "POST /api/documents/reorder": "no undo registration in current tree",
   "POST /api/documents/{doc_id}/duplicate": "undo rides the audited action layer (document.duplicate → document.delete inverse), not the raw route",
@@ -248,8 +247,6 @@
   "POST /api/kg/curation-rules/entity-rules": "no undo registration in current tree",
   "POST /api/kg/curation-rules/entity-rules/batch": "no undo registration in current tree",
   "POST /api/kg/entities/{entity_id}/bio": "no undo registration in current tree",
-  "POST /api/kg/entity-curation/authority/link": "inverse-action design required; tracked in #3740",
-  "POST /api/kg/entity-curation/authority/refresh": "non-invertible external authority refresh; no lossless inverse",
   "POST /api/kg/entity-curation/dedupe": "CLI-first dedupe; merge groups are reviewable before apply, undo wiring with the KG cleanup program",
   "POST /api/kg/entity-curation/enrich/import": "audited but not undoable: runs the registered entity.enrich_import action (undoable=False) because no batch claim-delete inverse exists yet; each imported claim is removed by its own undoable claim.delete (#4907)",
   "POST /api/kg/entity-curation/enrich/preview": "by design, nothing to undo: fetches a linked entity's Wikidata statements for review and writes nothing (#4907)",
@@ -546,7 +543,6 @@
   "POST /api/organize/orders": "ENGINE INVERSE EXISTS where the action is undoable (set.delete excepted); the app's UndoManager wiring is canvas-organize Stage 2 (#4192, `canvas-organize.undo-and-touch`).",
   "POST /api/organize/orders/{order_id}/place": "ENGINE INVERSE EXISTS where the action is undoable (set.delete excepted); the app's UndoManager wiring is canvas-organize Stage 2 (#4192, `canvas-organize.undo-and-touch`).",
   "POST /api/organize/sets": "ENGINE INVERSE EXISTS where the action is undoable (set.delete excepted); the app's UndoManager wiring is canvas-organize Stage 2 (#4192, `canvas-organize.undo-and-touch`).",
-  "POST /api/reading-at-scale/dry-run": "not undoable by design: a dry run builds the package in a scratch folder and discards it; it queues, sends and writes nothing in the library (#5398)",
-  "POST /api/segments/ground-truth":"#4947 - engine undo exists via /api/actions/audit/{id}/undo (segment.ground_truth inverts to the previous marks); the app's Mark as Ground Truth on a region, and its undo wiring, are not built yet",
+  "POST /api/segments/ground-truth": "#4947 - engine undo exists via /api/actions/audit/{id}/undo (segment.ground_truth inverts to the previous marks); the app's Mark as Ground Truth on a region, and its undo wiring, are not built yet",
   "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "#4947 - engine undo exists via /api/actions/audit/{id}/undo (reading.ground_truth inverts to the previous mark); the app's Mark as Ground Truth on a line, and its undo wiring, are not built yet"
 }
