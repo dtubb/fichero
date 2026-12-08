@@ -233,7 +233,10 @@ def test_a_run_the_builder_dispatches_for_a_sha_is_never_cancelled_and_only_push
     assert conc["group"] == "${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/integration') && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}"
     assert conc["cancel-in-progress"] == "${{ github.event_name == 'push' && github.ref != 'refs/heads/integration' }}", (
         "integration: a running pass finishes (pushes come faster than a run ends)")
-    builder_run = next(s["run"] for s in doc["jobs"]["builder"]["steps"] if "run" in s)
+    builder_steps = _steps(doc["jobs"]["builder"])
+    builder_run = builder_steps["Builder tests"]["run"]
+    assert "apt-get install -y zsh" in builder_steps["Install zsh"]["run"], (
+        "the Dev Local engine script test runs /bin/zsh: the Linux runner has none until the job installs it")
     lock = (ROOT / "fichero-server/uv.lock").read_text()
     pinned = re.search(r'name = "ruff"\nversion = "([^"]+)"', lock).group(1)
     assert f"--with ruff=={pinned}" in builder_run, "the builder tests call ruff: pinned to uv.lock's version"

@@ -220,6 +220,10 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: fichero-builder/pyproject.toml
+      - name: Install zsh
+        # tests/test_start_dev_local_engine.py runs scripts/start_dev_local_engine.sh with /bin/zsh, which macOS ships
+        # and ubuntu-latest does not (run 48047470886); /bin is /usr/bin there, so apt's zsh is /bin/zsh.
+        run: sudo apt-get update -q && sudo apt-get install -y zsh
       - name: Builder tests
         working-directory: fichero-builder
         env:

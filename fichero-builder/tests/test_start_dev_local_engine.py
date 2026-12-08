@@ -2,14 +2,7 @@
 fichero-server/.venv, then ../fichero-gate/venv (#7104)."""
 import shutil
 import subprocess
-import sys
 from pathlib import Path
-
-import pytest
-
-# The script is the Dev Local Mac app's engine start (a #!/bin/zsh script that serves the app's container socket under
-# ~/Library/Containers): it runs on macOS only, so the Linux builder job of tests.yml does not run it; the Macs do.
-pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="the Dev Local engine script is macOS-only (/bin/zsh, the app's container socket)")
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "start_dev_local_engine.sh"
 
