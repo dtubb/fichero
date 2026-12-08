@@ -99,6 +99,16 @@ def _select_detection_sample(text: str) -> str:
     return sample[:2000]
 
 
+def _function_word_counts(text: str) -> Counter[str]:
+    """Function-word hits per language name in the detection sample of `text`."""
+    counts: Counter[str] = Counter()
+    for word in (w.lower() for w in _WORD_RE.findall(_select_detection_sample(text))):
+        for lang, hints in _LANG_HINTS.items():
+            if word in hints:
+                counts[lang] += 1
+    return counts
+
+
 @dataclass
 class LanguageDetectionResult:
     """Result of language detection."""
@@ -155,11 +165,7 @@ def detect_language(text: str) -> LanguageDetectionResult:
 
     # Latin script has no character range: count function words, never guess "en".
     sample = _select_detection_sample(text)
-    counts: Counter[str] = Counter()
-    for word in (w.lower() for w in _WORD_RE.findall(sample)):
-        for lang, hints in _LANG_HINTS.items():
-            if word in hints:
-                counts[lang] += 1
+    counts = _function_word_counts(text)
     en_hits, es_hits = counts.get("English", 0), counts.get("Spanish", 0)
     if max(en_hits, es_hits) == 0:
         if len(_SPANISH_MARKERS.findall(sample)) >= 3:

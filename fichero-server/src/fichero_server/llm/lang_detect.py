@@ -1,29 +1,23 @@
 """
 Lightweight language detection for catalogue / extractor / cleanup tools.
 
-Default scope: English vs Spanish (the two languages Fichero ships
-prompts for today). Returns the canonical English name of the language
-that callers can pass straight into the prompt builders. Detection itself is `multilingual.detect_language` (the one detector, #7242);
-this module adapts its answer to the canonical language name the prompt
-builders take, and holds the output-language resolution.
+Detection itself is `multilingual.detect_language` (the one detector, #7242).
+This module adapts its answer to the canonical English language name the
+prompt builders take, and holds the output-language resolution.
 """
 
 from __future__ import annotations
 
-from collections import Counter
-
 from fichero_server.llm.multilingual import (
-    _LANG_HINTS,
-    _WORD_RE,
     SUPPORTED_LANGUAGES,
-    _select_detection_sample,
+    _function_word_counts,
+    detect_language,
 )
+
 
 def detected_language_name(text: str, default: str = "English") -> str:
     """The canonical English name of the language `multilingual.detect_language` finds in `text`, or `default`
     when it says it is not reliable."""
-    from fichero_server.llm.multilingual import detect_language
-
     result = detect_language(text)
     if not result.is_reliable:
         return default
@@ -41,12 +35,7 @@ def confident_language(text: str) -> str | None:
     """The page's language only when its text says so clearly (`CONFIDENT_HITS`, `CONFIDENT_RATIO`), else None."""
     if not text:
         return None
-    words = [w.lower() for w in _WORD_RE.findall(_select_detection_sample(text))]
-    counts: Counter[str] = Counter()
-    for word in words:
-        for lang, hints in _LANG_HINTS.items():
-            if word in hints:
-                counts[lang] += 1
+    counts = _function_word_counts(text)
     if not counts:
         return None
     (top, hits), *rest = counts.most_common() + [("", 0)]
