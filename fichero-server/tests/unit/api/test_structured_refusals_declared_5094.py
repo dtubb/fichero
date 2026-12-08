@@ -12,6 +12,9 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+import inspect
+import json
+import sys
 from pathlib import Path
 
 from fichero_server.api.errors import ErrorDetail
@@ -104,3 +107,122 @@ def test_execute_declares_its_400_refusal_as_error_detail():
 
     body = app.openapi()["paths"]["/api/workflow-execution/execute"]["post"]["responses"]["400"]
     assert body["content"]["application/json"]["schema"]["$ref"].endswith("/ErrorDetail")
+
+
+# --- #7265: an operation the app calls declares the refusal it sends as a sentence ------------------------------
+
+_PARITY = Path(__file__).resolve().parents[4] / "scripts" / "check_openapi_client_parity.py"
+UNDECLARED_BASELINE = Path(__file__).with_name("refusals_undeclared_7265.json")
+
+
+def _load_parity():
+    sys.path.insert(0, str(_PARITY.parent))
+    try:
+        spec = importlib.util.spec_from_file_location("check_openapi_client_parity", _PARITY)
+        assert spec and spec.loader
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module  # its dataclass looks its own module up by name
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(_PARITY.parent))
+    return module
+
+
+def _sentence_statuses(handler) -> set[int]:
+    """4xx statuses `handler` (and the same-module functions it calls by name) raises with a non-object detail."""
+    module = inspect.getmodule(handler)
+    tree = ast.parse(inspect.getsource(module))
+    functions = {
+        node.name: node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    statuses: set[int] = set()
+    seen: set[str] = set()
+    pending = [handler.__name__]
+    while pending:
+        name = pending.pop()
+        if name in seen or name not in functions:
+            continue
+        seen.add(name)
+        for call in ast.walk(functions[name]):
+            if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
+                continue
+            if call.func.id != "HTTPException":
+                pending.append(call.func.id)
+                continue
+            code = next((kw.value for kw in call.keywords if kw.arg == "status_code"), None)
+            detail = next((kw.value for kw in call.keywords if kw.arg == "detail"), None)
+            if code is None and call.args:
+                code = call.args[0]
+            if detail is None and len(call.args) > 1:
+                detail = call.args[1]
+            if not (isinstance(code, ast.Constant) and isinstance(code.value, int) and 400 <= code.value < 500):
+                continue
+            if detail is None or isinstance(detail, ast.Dict):
+                continue
+            if isinstance(detail, ast.Constant) and not isinstance(detail.value, str):
+                continue
+            statuses.add(code.value)
+    return statuses
+
+
+def _handlers(app) -> dict[tuple[str, str], object]:
+    """(path, lowercase method) -> endpoint, through the included routers."""
+    found: dict[tuple[str, str], object] = {}
+    for top in app.routes:
+        if type(top).__name__ == "_IncludedRouter":
+            for context in top.effective_route_contexts():
+                for method in context.original_route.methods:
+                    found[(context.path, method.lower())] = context.endpoint
+        elif hasattr(top, "endpoint") and hasattr(top, "methods"):
+            for method in top.methods:
+                found[(top.path, method.lower())] = top.endpoint
+    return found
+
+
+def _undeclared_app_refusals() -> tuple[set[str], int]:
+    """(operations the app calls that raise a 4xx sentence the contract does not declare, operations inspected)."""
+    from fichero_server.api.main import app
+
+    parity = _load_parity()
+    contract = json.loads(parity.CANONICAL_OPENAPI.read_text(encoding="utf-8"))
+    handlers = _handlers(app)
+    found: set[str] = set()
+    inspected = 0
+    for operation in parity.client_called_operations():
+        handler = handlers.get((operation.path, operation.method.lower()))
+        if handler is None:
+            continue
+        inspected += 1
+        declared = set(contract["paths"][operation.path][operation.method.lower()]["responses"])
+        for status in _sentence_statuses(handler):
+            if str(status) not in declared:
+                found.add(f"{operation.operation_id} {status}")
+    return found, inspected
+
+
+def test_sentence_statuses_reads_a_handler_and_its_helpers():
+    from fastapi import HTTPException
+
+    def _helper():
+        raise HTTPException(status_code=409, detail="a sentence")
+
+    def _handler():
+        _helper()
+        raise HTTPException(404, "also a sentence")
+        raise HTTPException(status_code=403, detail={"code": "x"})  # noqa: B012  an object detail is not a sentence
+
+    assert _sentence_statuses(_handler) == {404, 409}  # the helper's 409 counts; the object detail's 403 does not
+
+
+def test_app_called_operations_declare_the_refusals_they_send_as_sentences():
+    """New offenders fail; the baseline may only shrink (a fixed operation must be removed from it)."""
+    found, inspected = _undeclared_app_refusals()
+    assert inspected > 100, "the scan matched too few app-called operations to mean anything"
+    baseline = set(json.loads(UNDECLARED_BASELINE.read_text(encoding="utf-8")))
+    new = sorted(found - baseline)
+    assert not new, (
+        "an operation the app calls raises a 4xx sentence its contract does not declare; declare it with "
+        f"responses={{<status>: {{'model': ErrorDetail}}}} on the route: {new}"
+    )
+    stale = sorted(baseline - found)
+    assert not stale, f"declared now: remove from {UNDECLARED_BASELINE.name}: {stale}"

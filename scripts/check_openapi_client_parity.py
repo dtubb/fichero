@@ -63,6 +63,26 @@ def _operations(spec: dict[str, Any]) -> list[Operation]:
     return operations
 
 
+SWIFT_APP_SOURCES = ROOT / "fichero" / "fichero"
+_SWIFT_CALL = re.compile(r"\.api\.([a-z][A-Za-z0-9]*)\(")
+
+
+def _swift_name(operation_id: str) -> str:
+    """The generated client's method name for an operationId (snake_case -> lowerCamelCase)."""
+    head, *rest = operation_id.split("_")
+    return head + "".join(word[:1].upper() + word[1:] for word in rest)
+
+
+def client_called_operations(operations: list[Operation] | None = None) -> list[Operation]:
+    """The operations the app's Swift sources call as `client.api.<operation>(`, not every operation the client has."""
+    called: set[str] = set()
+    for path in SWIFT_APP_SOURCES.rglob("*.swift"):
+        called.update(_SWIFT_CALL.findall(path.read_text(encoding="utf-8", errors="ignore")))
+    if operations is None:
+        operations = _operations(_load_json(CANONICAL_OPENAPI))
+    return [operation for operation in operations if _swift_name(operation.operation_id) in called]
+
+
 def _copy_mismatches(canonical: dict[str, Any]) -> list[Path]:
     mismatches: list[Path] = []
     for path in SWIFT_OPENAPI_INPUTS:
