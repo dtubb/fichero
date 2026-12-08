@@ -18,6 +18,21 @@ struct RunStepOnSegmentsTests {
         #expect(RunStepAgainOnSelectionMenu.itemTitle(step: "Read", count: 1) == "Run Read on 1 page")
     }
 
+    @Test("steps with the same name are told apart by their own steps, and a unique name stays bare (#7327)")
+    func duplicateNames() {
+        let steps: [(name: String, steps: [String])] = [
+            (name: "Transcribe", steps: ["htr"]),
+            (name: "Review the Reading", steps: ["review", "verify"]),
+            (name: "Review the Reading", steps: ["review"]),
+            (name: "Modernizacion", steps: ["modernize"]),
+            (name: "Modernizacion", steps: ["modernize"]),
+        ]
+        #expect(RunStepAgainOnSelectionMenu.distinctNames(steps) == [
+            "Transcribe", "Review the Reading (review, verify)", "Review the Reading (review)",
+            "Modernizacion (modernize, 1 of 2)", "Modernizacion (modernize, 2 of 2)",
+        ])
+    }
+
     @Test("the menu is Run Step, as on every surface, and shown only with a selection and steps")
     func offered() {
         #expect(RunStepOnSegmentsMenu.title == RunStepAgainOnSelectionMenu.title)

@@ -184,8 +184,10 @@ struct RunRecipeOnFolderMenuItem: View {
         // with the project's setup at open, so no Start plan is read first.
         if let folderId = scope.folderId, let library, !library.recipeSetupStore.redoSteps.isEmpty {
             Menu("Run a Step Again on This Folder") {
-                ForEach(library.recipeSetupStore.redoSteps, id: \.steps) { step in
-                    Button(step.name) {
+                let steps = library.recipeSetupStore.redoSteps
+                let names = RunStepAgainOnSelectionMenu.distinctNames(steps.map { (name: $0.name, steps: $0.steps) })
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    Button(names[index]) {
                         Task { await run(folderId: folderId, library: library, redo: step.steps) }
                     }
                 }
