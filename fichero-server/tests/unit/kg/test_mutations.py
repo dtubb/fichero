@@ -170,3 +170,23 @@ class TestUndoThroughTheActionLayer:
         assert exc.value.status_code == 409
         assert len(db.all(ActionAudit)) == audits_after_first
         assert db.get(KnowledgeEntity, entity.id) is not None
+
+
+class TestEveryMutationNamesItsActor:
+    """What `test_no_mutation_log_is_written_without_created_by` and the curation-helper actor tests guarded (#4415), against the action layer."""
+
+    def test_the_audit_row_carries_the_actor_the_caller_named(self, db):
+        from fichero_server.actions.registry import ActionContext, registry
+        from fichero_server.models import ActionAudit
+
+        entity = KnowledgeEntity(canonical_name="Named", entity_type=EntityType.person)
+        db.save(entity)
+
+        result = registry.invoke(
+            db,
+            "entity.delete",
+            {"entity_id": entity.id, "cascade_claims": False},
+            ActionContext(actor="ui", library_path="/lib/test.fichero"),
+        )
+
+        assert db.get(ActionAudit, result.audit_id).actor == "ui"
