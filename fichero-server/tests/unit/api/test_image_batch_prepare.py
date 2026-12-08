@@ -155,7 +155,7 @@ def test_preview_three_shows_first_middle_last_before_and_after_and_writes_nothi
     assert all(a.action_name != "batch.create" for a in db.query(ActionAudit)), "and starts no batch"
 
 
-def test_undo_on_the_batch_removes_every_step_it_added_and_only_those(db, client, batch_manager):  # noqa: F811
+def test_the_set_undo_over_a_batchs_rows_removes_every_step_it_added_and_only_those(db, client, batch_manager):  # noqa: F811
     folder, docs = _folder(db, 3)
     registry.invoke(db, "image.rotate", {"document_id": docs[0].id, "angle": 90}, _ctx(db.path.parent))
     kept = list(_ops(db, docs[0].id))

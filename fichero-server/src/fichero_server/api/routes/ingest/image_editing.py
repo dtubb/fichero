@@ -1374,10 +1374,9 @@ def _append_batch_step(
     db: Database, image: Document, request: BatchImageApplyRequest, batch_id: str, ctx: "ActionContext"
 ) -> None:
     """Add the batch's stamped step to a page's chain as the audited `image.set_operations`, so the set undo takes it back."""
-    source_path, page = _resolve_source_and_page(db, image, 1)
-    step = {**_chain_step(request), "page": page, "who": "person", "batch_id": batch_id}
-    step = _render_op(image.id, source_path, step, page)
-    step.pop("derived_path", None)
+    _, page = _resolve_source_and_page(db, image, 1)
+    step = {**_chain_step(request), "page": page, "who": "person", "batch_id": batch_id, "created_at": utc_now().isoformat()}
+    step.setdefault("card", {"method": str((step.get("params") or {}).get("method") or step.get("op")), "model_id": None})
     registry.invoke(
         db, "image.set_operations", {"document_id": image.id, "operations": [*_chain_ops_snapshot(db, image.id), step]}, ctx
     )
