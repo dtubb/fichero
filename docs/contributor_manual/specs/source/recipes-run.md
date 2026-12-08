@@ -921,6 +921,22 @@ the owner's library. The one-heavy-model memory rule (section 7) stays: batching
   reader batch size 1, accelerator CPU. MPS for the segmenter and the reader is measured first and used only if faster.
   Test (to write): test_kraken_pages_at_once_7335 (N pages in flight on one model load,
   outputs equal to one at a time) and the soak's `runner.speed.kraken-cpu` row on the iMac.
+- `recipes-run.speed.gpu-first` — **[GAP]** (#7335, #7329) torch models (Kraken's segmenter and reader, YOLO through ultralytics
+  `device=mps`) run on the GPU (MPS) when the Mac has one, with pages batched so the GPU is worth it; the CPU is only a fallback,
+  and the reason for it is recorded on the run (no MPS, an op MPS lacks, memory). A Core ML export of YOLO for the Neural Engine is
+  measured and used if it is faster. Baseline: MPS 11 s against CPU 13 s a page at batch 1 (measured 2026-10-03), so the batch
+  size is the lever; the engine's Kraken accelerator defaults to CPU. The pages a minute and the GPU and CPU use before and after
+  are in `recipes-run-speed-baseline.md`. Test (to write): test_torch_models_use_mps_when_present_7335 (the device chosen and the
+  fallback reason recorded, with a fake device) and the soak's GPU and CPU columns in the real app, not only the dev engine.
+- `recipes-run.speed.threads-for-cpu-work` — **[GAP]** (#7335, #7329) parallel CPU work (line extraction, post-processing) runs on a
+  thread pool of cores minus one, because torch, numpy, OpenCV and shapely release the GIL; this works inside the sandbox, which
+  refuses multiprocessing. Baseline: `num_line_workers=0`, one core. Test (to write): test_cpu_work_runs_on_a_thread_pool_7335
+  and the soak's CPU column in the real app.
+- `recipes-run.speed.processes-only-if-threads-short` — **[GAP]** (#7335) worker processes are used only where threads measure
+  short. The sandbox refuses multiprocessing because the semaphore names start with `/mp`; an app-group-prefixed `semprefix`
+  (`process.current_process()._config["semprefix"]`, 31 characters at most) or workers that talk over pipes only may pass. In the
+  shipped bundle `sys.executable` is the sandboxed stub and spawned children hang, so any child is the real Python with the
+  inherit entitlement. Each path is tested in the real app. Test (to write): test_worker_processes_run_in_the_sandboxed_app_7335.
 - `recipes-run.speed.pages-flow-between-stages` — **[GAP]** (#7329) a page starts a step as soon as the step it needs has
   finished on that page: Find Lines on a page once its regions are done, a cloud review once its local read is done, the
   embedder on a page without waiting for Kraken on the others. The gap between two steps on a run is under 5 seconds

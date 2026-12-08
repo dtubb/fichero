@@ -437,6 +437,10 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   Baseline: 110% CPU, about 1 page a minute (the owner's M1 Pro). *Test (to write):* the soak (`runner.soak.drives-the-real-engine`)
   records the engine tree's CPU % per minute and fails below 500% on 8 cores; test_soak_run_cpu_7329
   for the recording.
+- `runner.speed.gpu-use` — **[GAP]** (#7335; `recipes-run.speed.gpu-first` owns it) the soak records, per torch step, the device used, the
+  reason when it is the CPU, and the GPU and CPU use of the engine tree over time, in the real app as well as the dev engine; a step
+  that runs on the CPU with no reason recorded fails the soak. Baseline: MPS 11 s against CPU 13 s a page at batch 1. *Test (to
+  write):* test_soak_run_device_columns_7335.
 - `runner.speed.stage-gap` — **[GAP]** (#7329; `recipes-run.speed.pages-flow-between-stages` owns it) the soak records, per step,
   the seconds with no page of the run working between one step and the next, and the report names a gap over 5 seconds while a page was
   ready. Baseline: not measured. *Test (to write):* test_soak_run_stage_gap_7329.
