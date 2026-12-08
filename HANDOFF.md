@@ -1,14 +1,17 @@
-# Handoff: audited-action-layer, generation 3 -> 4
+# Handoff: audited-action-layer, generation 4 -> 5
 
 ## State
-- Branch lane-audited-action-layer, head 9cfad41e8f (train merge) before this commit. No code commits by generation 3.
-- The generation 3 brief pointed at this HANDOFF.md, but it did not exist (the root one was removed in 33d3b86d1a). No work list was available, so no step was started.
-- One staged, uncommitted, unrun change: `fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py` (+115 lines). Its step and whether it passes are unknown. It is NOT in the handoff commit.
-- Scratch notes `/Users/Shared/fichero-worker/audited-action-layer/mine.md` are from step 1.2 (#7228) and are old. Their open item is a ruling that retired MutationLog tests may be deleted.
+- Branch lane-audited-action-layer, head 5586ee6959 (test(actions): drop moves are audited and undoable; artifact.move is not built yet, #3707) before this commit.
+- Generation 4 started no step: the brief again named no step text (a headless worker cannot ask for it). It printed `WAITING` once.
+- Two uncommitted, UNRUN edits sit in the worktree, not in this commit. They look like the start of #3707 (the last commit says artifact.move is not built yet):
+  - `fichero-server/src/fichero_server/api/routes/document/artifacts.py` (+35): adds `ArtifactMoveActionParams` and an `@action("artifact.move", ...)` (`_action_move_artifact`), undoable via `_invert_artifact_to_restore`. Sets `artifact.document_id`, saves, ChangeSpec with both documents. Not verified: whether `_invert_artifact_to_restore` restores `document_id`, and whether the action registry and the CLI/MCP mutating-operation guard (commit 010afc6642) need the new action listed.
+  - `fichero-server/tests/unit/api/test_action_layer_batch3.py` (1 line): `Annotation(document_id=a.id, kind="highlight")` in the annotation.relink drop-move test. Unknown whether `kind` is required by the model.
+- Scratch notes `/Users/Shared/fichero-worker/audited-action-layer/mine.md` are from step 1.2 (#7228) and old. Their open item is a ruling that retired MutationLog tests may be deleted.
 
 ## Next
-1. Ask the builder/manager for the actual step text (the generation 3 brief names none).
-2. Read the staged test file, run it alone, see whether it fails before the change it belongs to; commit or drop it.
+1. If the brief carries step text, follow it. If it is #3707, run `test_action_layer_batch3.py` (class TestDropMovesAreAuditedAndUndoable) alone in the foreground, confirm the artifact.move case failed before the artifact.py edit, then make it pass, and commit the two edits as separate commits (action, then test).
+2. If there is still no step text, write `WAITING: no step text` and stop; do not guess.
+3. Rebase onto the land branch the brief names before any DONE.
 
 ## Do not
-Push, stash, run xcodebuild, delete tests without a ruling, hand-edit generated files.
+Push, stash, run the Xcode build, delete tests without a ruling, hand-edit generated files, commit the two edits above without running their tests.
