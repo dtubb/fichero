@@ -179,7 +179,7 @@ Earlier documents, now folded in or kept as the manual:
   `apply_prediction_run`) become job-shaped actions (the action records the start and the job
   id, the job does the work outside the write transaction); the two PyKEEN model-store routes
   and `refresh_external_authority` write derived stores or a cache, not the library, and are
-  classed by-design with that reason; `undo_mutation` goes in step 1.2. The behaviour is [OK]
+  classed by-design with that reason; `undo_mutation` is deleted (`undo.one-path.one-engine-door`). The behaviour is [OK]
   when the guard reports no violation. Pinned:
   `fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py`.
 - `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
