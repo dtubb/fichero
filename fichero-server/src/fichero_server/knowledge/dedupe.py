@@ -3,7 +3,7 @@
 Pure functions: they read model rows and return a merge *plan*; nothing here
 writes. The apply step lives with the routes, which drive every merge through
 the audited ``entity.merge`` / ``claim.merge`` actions (EPIC #1848) so each
-merge gets an ActionAudit row, an EntityMergeAudit/ClaimMergeAudit, an
+merge gets an ActionAudit row, a ClaimMergeAudit for claims, an
 observable-layer emit, and undo — the same machinery a hand merge uses.
 
 Quality gates, structural not checked:

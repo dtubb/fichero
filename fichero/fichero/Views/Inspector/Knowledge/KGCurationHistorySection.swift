@@ -141,7 +141,7 @@ struct KGCurationHistorySection: View {
         undoingId = auditId
         defer { undoingId = nil }
         do {
-            _ = try await entityService.undoEntityAudit(auditId)
+            try await entityService.undoEntityAudit(auditId)
             statusMessage = "Undo complete"
             loadTrigger += 1
         } catch {

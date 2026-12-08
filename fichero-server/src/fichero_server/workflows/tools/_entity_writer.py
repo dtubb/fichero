@@ -1889,7 +1889,7 @@ def _upsert_entity_matched(
     #
     # We intentionally don't auto-merge in case (b); a false-positive
     # cross-type merge would silently collapse distinct entities and
-    # users would have no audit trail. The warning + an EntityMergeAudit
+    # users would have no audit trail. The warning + a review-queue
     # candidate row (see future work) is the safer path.
     other_type = db.query(KnowledgeEntity, canonical_name=canonical_name)
     if other_type:
