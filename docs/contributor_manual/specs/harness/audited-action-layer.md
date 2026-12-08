@@ -285,13 +285,13 @@ Earlier documents, now folded in or kept as the manual:
   folder); an artifact moves by `artifact.move` (404 and no audit row when the artifact or the
   target document is missing). Each is taken back by `POST /api/actions/audit/{audit_id}/undo`
   (`fichero-server/tests/unit/api/test_action_layer_batch3.py`, `TestDropMovesAreAuditedAndUndoable`).
-- `audit.app-intents-use-typed-entities-not-raw-ids` — **[PARTIAL]** (#3304) every intent in
-  `fichero/fichero/Intents/FicheroActionIntents.swift` already runs through
-  `invokeAuditedAction` onto the registry, and `DeleteDocumentIntent` takes a typed document.
-  Not built: `MergeEntitiesIntent`, `RunWorkflowIntent` and `CreateAnnotationIntent` still take
-  raw string ids, and `DeleteDocumentIntent` deletes with no confirmation. Tests to write
-  (Swift): each intent parameter that names a record is an `AppEntity` with a query; the delete
-  intent asks before it runs.
+- `audit.app-intents-use-typed-entities-not-raw-ids` — **[OK]** (#3304) every intent in
+  `fichero/fichero/Intents/FicheroActionIntents.swift` runs through `invokeAuditedAction` onto
+  the registry. Each parameter that names a record is an `AppEntity` with a query
+  (`DocumentAppEntity`, `EntityAppEntity`, `WorkflowAppEntity`), and `DeleteDocumentIntent`
+  calls `requestConfirmation` before it invokes. Pinned by a source scan in
+  `fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift` (`ActionIntentsTypedEntitiesTests`);
+  not yet built or run on a Mac.
 - `audit.applescript-is-a-door-onto-the-action-layer` — **[GAP]** (#5262) an AppleScript verb
   that changes a library is generated from the registry and runs through
   `POST /api/actions/invoke`, gated and audited like the CLI and MCP; only verbs about windows

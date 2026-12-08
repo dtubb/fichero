@@ -164,4 +164,40 @@ final class AppleScriptSurfaceTests: XCTestCase {
         XCTAssertTrue(message.contains("window"))
     }
 }
+
+/// `audit.app-intents-use-typed-entities-not-raw-ids` (#3304): an intent parameter that names a record is
+/// an AppEntity with a query, never a typed id, and the delete intent asks before it runs. Source scan:
+/// the intents need a running app to execute.
+final class ActionIntentsTypedEntitiesTests: XCTestCase {
+
+    private func intentsSource() throws -> String {
+        let url = try AppSource.root().appendingPathComponent("Intents/FicheroActionIntents.swift")
+        return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    func testNoIntentParameterIsARawRecordId() throws {
+        let source = try intentsSource()
+        let rawId = /@Parameter\(title: "[^"]*\bIDs?"\)/
+        XCTAssertTrue(source.matches(of: rawId).isEmpty, "an intent parameter is titled as a raw id")
+        for entity in ["EntityAppEntity", "DocumentAppEntity", "WorkflowAppEntity"] {
+            XCTAssertTrue(source.contains(entity), "no intent takes a \(entity)")
+        }
+    }
+
+    func testEveryRecordEntityHasAQuery() throws {
+        let url = try AppSource.root().appendingPathComponent("Intents/FicheroAppEntities.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        for entity in ["DocumentAppEntity", "EntityAppEntity", "WorkflowAppEntity"] {
+            XCTAssertTrue(source.contains("struct \(entity): AppEntity"), entity)
+        }
+        XCTAssertGreaterThanOrEqual(source.matches(of: /static let defaultQuery/).count, 3)
+    }
+
+    func testDeleteIntentRequestsConfirmationBeforeInvoking() throws {
+        let source = try intentsSource()
+        let confirm = try XCTUnwrap(source.range(of: "requestConfirmation("))
+        let invoke = try XCTUnwrap(source.range(of: "invokeAuditedAction(\"document.delete\""))
+        XCTAssertLessThan(confirm.lowerBound, invoke.lowerBound)
+    }
+}
 #endif
