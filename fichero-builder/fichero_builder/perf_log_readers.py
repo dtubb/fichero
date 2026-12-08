@@ -73,9 +73,15 @@ LAUNCH_MILESTONES = {
     "will_finish": "applicationWillFinishLaunching — engine connect starts",
     "connect": "connect() entry — main actor reached",
     "first_on_appear": "LibraryWindow first onAppear",
+    "first_frame": "ContentView first-frame — main content visible",
+    "ready": "markReady",
+    "front_library": "front library ready",
+    "all_libraries": "all libraries ready",
 }
-#: ms. The first window within 3 s of process start; `connect()` on the main actor within 1 s of willFinishLaunching.
-LAUNCH_BUDGETS_MS = {"first_on_appear_ms": 3000, "connect_after_will_finish_ms": 1000}
+#: ms. The first window within 3 s of process start; `connect()` on the main actor within 1 s of willFinishLaunching; the first
+#: frame within 1.5 s of process start; the front project within 1.5 s and every project within 3 s of `markReady`.
+LAUNCH_BUDGETS_MS = {"first_on_appear_ms": 3000, "connect_after_will_finish_ms": 1000, "first_frame_ms": 1500,
+                     "front_library_after_ready_ms": 1500, "all_libraries_after_ready_ms": 3000}
 
 
 def launch_budgets(lines) -> dict:
@@ -96,7 +102,10 @@ def launch_budgets(lines) -> dict:
     figures = {}
     if not missing:
         figures = {"first_on_appear_ms": at[LAUNCH_MILESTONES["first_on_appear"]],
-                   "connect_after_will_finish_ms": round(at[LAUNCH_MILESTONES["connect"]] - at[LAUNCH_MILESTONES["will_finish"]], 3)}
+                   "connect_after_will_finish_ms": round(at[LAUNCH_MILESTONES["connect"]] - at[LAUNCH_MILESTONES["will_finish"]], 3),
+                   "first_frame_ms": at[LAUNCH_MILESTONES["first_frame"]],
+                   "front_library_after_ready_ms": round(at[LAUNCH_MILESTONES["front_library"]] - at[LAUNCH_MILESTONES["ready"]], 3),
+                   "all_libraries_after_ready_ms": round(at[LAUNCH_MILESTONES["all_libraries"]] - at[LAUNCH_MILESTONES["ready"]], 3)}
     over = [f"{name} {value} > {LAUNCH_BUDGETS_MS[name]}" for name, value in figures.items() if value > LAUNCH_BUDGETS_MS[name]]
     return {"ok": not missing and not over, "figures": figures, "over": over, "missing": missing}
 
