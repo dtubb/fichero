@@ -64,7 +64,7 @@ enum LaunchProfile {
         logger.info("⏱ \(label, privacy: .public) @ \(elapsedMs, format: .fixed(precision: 1))ms")
         signposter.emitEvent(name, id: .exclusive, "\(detail, privacy: .public)")
         emitToStderrIfProfiling(label)
-        if let line = summaries.withLock({ $0.record(name.description, at: elapsedMs) }) {
+        if let line = summaries.withLock({ $0.record(name.description, atMs: elapsedMs) }) {
             logger.info("⏱ \(line, privacy: .public)")
             emitToStderrIfProfiling(line)
         }
@@ -164,59 +164,5 @@ enum LaunchProfile {
             timeIntervalSince1970: TimeInterval(started.tv_sec)
                 + TimeInterval(started.tv_usec) / 1_000_000
         )
-    }
-}
-
-/// One launch's steps against their starting budgets (#7262), release build, warm disk, three projects. Each step is the time
-/// from the milestone before it in this list; a milestone logged earlier than the one before it shows as a negative step.
-struct LaunchSummary {
-    nonisolated static let steps: [(name: String, milestone: String, budgetMs: Double)] = [
-        ("first frame", "ContentView first-frame — main content visible", 1500),
-        ("engine spawned", "engine spawn returned", 500),
-        ("first health", "engine bound (health + identity answered)", 2000),
-        ("ready", "markReady", 1000),
-    ]
-    /// Measured from `markReady`, not from the step before.
-    nonisolated static let afterReady: [(name: String, milestone: String, budgetMs: Double)] = [
-        ("front project", "front library ready", 1500),
-        ("all projects", "all libraries ready", 3000),
-    ]
-    nonisolated static let lastMilestone = "all libraries ready"
-
-    private var at: [String: Double] = [:]
-
-    /// The summary line when `name` completes the launch; nil before that and on a later repeat of a milestone.
-    nonisolated mutating func record(_ name: String, at ms: Double) -> String? {
-        guard at[name] == nil else { return nil }
-        at[name] = ms
-        return name == Self.lastMilestone ? line() : nil
-    }
-
-    /// `launch summary: <step> <ms>/<budget> ms [OVER], …`, slowest step first; a step not logged reads `not logged`.
-    nonisolated func line() -> String {
-        var rows: [(text: String, ms: Double)] = []
-        var previous = 0.0
-        for step in Self.steps {
-            guard let end = at[step.milestone] else {
-                rows.append(("\(step.name) not logged/\(Int(step.budgetMs)) ms OVER", .infinity))
-                continue
-            }
-            rows.append(Self.row(step.name, end - previous, step.budgetMs))
-            previous = end
-        }
-        let ready = at["markReady"]
-        for step in Self.afterReady {
-            guard let end = at[step.milestone], let ready else {
-                rows.append(("\(step.name) not logged/\(Int(step.budgetMs)) ms OVER", .infinity))
-                continue
-            }
-            rows.append(Self.row(step.name, end - ready, step.budgetMs))
-        }
-        return "launch summary: " + rows.sorted { $0.ms > $1.ms }.map(\.text).joined(separator: ", ")
-    }
-
-    nonisolated private static func row(_ name: String, _ ms: Double, _ budget: Double) -> (text: String, ms: Double) {
-        let over = ms > budget ? " OVER" : ""
-        return ("\(name) \(Int(ms.rounded()))/\(Int(budget)) ms\(over)", ms)
     }
 }
