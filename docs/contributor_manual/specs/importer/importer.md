@@ -59,35 +59,42 @@ job that has one; a step that needs a new way in adds a thin entry that calls th
 Found on 2026-12-06: the same job is done by more than one body of code. Each is broken until one is kept and
 the other deleted; Stage 1 does that before anything else is built on the importer.
 
-- `importer.one-path.one-file-import-body` — **[BROKEN]** (#7240) one body imports one file. Today there are two
-  and a bypass: `import_file_impl` (action `import.file`, `fichero-server/src/fichero_server/api/routes/ingest/core.py`),
-  `import_uploaded_file_impl` (action `import.upload_file`, `fichero-server/src/fichero_server/api/routes/document/documents.py`),
-  and the research browser's save, which calls `ingest_file` itself with no action
-  (`fichero-server/src/fichero_server/api/routes/research/tools.py`). Kept: `import.file`. The upload route
-  saves the bytes and invokes it in copy mode under the file's own name; the research save invokes it; the
-  second body is deleted. Who may import does not change (manager ruling 2026-12-06): the body is one function, and
+- `importer.one-path.one-file-import-body` — **[OK]** (#7240) one body imports one file: `import_file_impl`
+  (action `import.file`, `fichero-server/src/fichero_server/api/routes/ingest/core.py`). The upload action
+  `import.upload_file` (`fichero-server/src/fichero_server/api/routes/document/documents.py`) and the research
+  browser's save (`fichero-server/src/fichero_server/api/routes/research/tools.py`) both call it. The upload action
+  saves the bytes and calls it in copy mode under the file's own name; the research save calls it;
+  `import_uploaded_file_impl` is deleted. Who may import does not change (manager ruling 2026-12-06): the body is one function, and
   each door keeps its own gate. `import.file` stays owner-only because it reads a path on the engine's disk (#6325);
   `import.upload_file` and the research save carry their own bytes, so they keep today's check (write access to
-  the library) and call the shared body, not the `import.file` action. Why: a rule added to one body (the
+  the library) and call the shared body, not the `import.file` action.
+  Tests: `fichero-server/tests/unit/importers/test_upload_provenance.py`,
+  `fichero-server/tests/unit/models/test_research_fetch_save_failure_loud.py`. Why: a rule added to one body (the
   import-root check, the audit row, the folder announcement) is otherwise missing from the other.
-- `importer.one-path.one-set-importer` — **[BROKEN]** (#7241) one body imports a set of files and pairs each
-  layout file with its image. Today `import_file_set` (by path; also what the synced folder uses) and
-  `import_dropped_set` (uploads; `fichero-server/src/fichero_server/api/routes/document/documents.py`) both run
-  the pairing plan. Kept: `import_file_set`. The upload route stages its files, same-named ones kept apart as
-  they are today, and calls it; `import_dropped_set` is deleted.
-- `importer.one-path.local-client-sends-paths` — **[BROKEN]** (#5220) the Mac client sends paths in every mode and
-  uses the set route for files and the folder route for folders. Today copy mode alone goes up as a multipart
-  upload, one file at a time (`uploadFileContents` in `fichero/fichero/Services/ImportService.swift`), while link
-  and move go by path (`ingestFileInPlace`, `ingestFilesTogether`, same file), so the same drop is paired in one
-  mode and not in another. Kept: by path. The one-file upload route `POST /api/documents/import` goes; the
-  batch upload route takes one file or many and is for clients on another machine only.
-- `importer.copy-mode-drop-pairs-layout-with-image` — **[PARTIAL]** (#5220) a layout file (ALTO, PAGE, hOCR)
-  dropped with its image becomes that page's layout in every mode, whatever the case of the names. *Built:*
-  the pairing plan, by path and by upload, case ignored
+- `importer.one-path.one-set-importer` — **[OK]** (#7241) one body imports a set of files and pairs each
+  layout file with its image. `import_file_set` (by path; also what the synced folder uses) is that body. The
+  upload route (`POST /api/documents/import-batch`) stages its files, same-named ones kept apart, and calls it
+  with the staged files and the count of uploads that share each image's name; `import_dropped_set` is deleted.
+  Tests: `fichero-server/tests/unit/importers/test_same_named_uploads_import.py`,
+  `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`.
+- `importer.one-path.local-client-sends-paths` — **[OK]** (#5220) the Mac client sends paths in every mode and
+  uses the set route for files and the folder route for folders. `importFiles` in
+  `fichero/fichero/Services/ImportService.swift` sends two or more loose files as one `POST /api/ingest/files`
+  request in copy, link or move mode (`makeSetIngestBody`), and one file through `POST /api/ingest/file`; the
+  multipart upload of one file (`uploadFileContents`) is deleted. The one-file upload route
+  `POST /api/documents/import` is deleted; the batch upload route (`POST /api/documents/import-batch`) takes one
+  file or many and is for clients on another machine, including the command line.
+  Tests: `fichero/Tests/Unit/general/Services/ImportServiceTests.swift`,
+  `fichero-server/tests/unit/importers/test_upload_provenance.py`
+  (`test_the_one_file_upload_route_is_gone_from_the_contract`).
+- `importer.copy-mode-drop-pairs-layout-with-image` — **[OK]** (#5220) a layout file (ALTO, PAGE, hOCR)
+  dropped with its image becomes that page's layout in every mode, whatever the case of the names. The pairing
+  plan is by path and by upload, case ignored
   (`fichero-server/tests/unit/importers/test_pairing_ignores_case.py`,
   `fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py`,
-  `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`). *Not built:* the Mac client's
-  copy-mode drop never reaches it; it does once `importer.one-path.local-client-sends-paths` lands.
+  `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`), and the Mac client's copy-mode drop
+  sends its files as one by-path set request
+  (`fichero/Tests/Unit/general/Services/ImportServiceTests.swift`, `copyModeDropSendsOneByPathSetRequest`).
 - `importer.dead-fe-surface-cleanup` — **[BROKEN]** (#3288) the Mac client has one import service and one mode
   type. Today `ingestFolder` in `fichero/fichero/Services/DocumentService.swift` has no caller outside a test and
   repeats `startFolderImport` (`fichero/fichero/Services/ImportService+Ingest.swift`); `IngestMode` is declared
@@ -358,7 +365,7 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 
 #### Step 1.1 — one body imports a file (#7240)
 - Behaviours: `importer.one-path.one-file-import-body`
-- Tests: new: the upload route and the research save each make their page through `import.file` (one audit row, the import-root check applied); new: a guard that `import_uploaded_file_impl` is gone; the new tests are cases in `fichero-server/tests/unit/importers/test_upload_provenance.py` and `fichero-server/tests/unit/models/test_research_fetch_save_failure_loud.py`
+- Tests: new: the upload route and the research save each make their page through `import_file_impl` (the import-root check runs on the staged file; the upload writes one audit row); new: a guard that `import_uploaded_file_impl` is gone; the new tests are cases in `fichero-server/tests/unit/importers/test_upload_provenance.py` and `fichero-server/tests/unit/models/test_research_fetch_save_failure_loud.py`
 - Size: M
 
 #### Step 1.2 — one set importer (#7241)

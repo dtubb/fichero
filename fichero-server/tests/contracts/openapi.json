@@ -25925,87 +25925,13 @@
         }
       }
     },
-    "/api/documents/import": {
-      "post": {
-        "tags": [
-          "documents"
-        ],
-        "summary": "Import File",
-        "description": "Import a file and create a document.",
-        "operationId": "import_file_api_documents_import_post",
-        "parameters": [
-          {
-            "name": "parent_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "nullable": true,
-              "title": "Parent Id"
-            }
-          },
-          {
-            "name": "X-Fichero-Origin-Window",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "nullable": true,
-              "title": "X-Fichero-Origin-Window"
-            }
-          },
-          {
-            "name": "X-Fichero-Client",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "nullable": true,
-              "title": "X-Fichero-Client"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_import_file_api_documents_import_post"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Document"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/documents/import-batch": {
       "post": {
         "tags": [
           "documents"
         ],
         "summary": "Import Files Together",
-        "description": "Import files dropped together (multipart, one `files` part each): images and their\nPAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent\nalone cannot pair -- its layout file is not in the request -- so a drop of several files\ncomes here, not to `POST /import` once per file.",
+        "description": "Import files dropped together (multipart, one `files` part each): images and their\nPAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent\nalone cannot pair -- its layout file is not in the request -- so a drop of several files\ncomes here, one file or many.",
         "operationId": "import_files_together_api_documents_import_batch_post",
         "parameters": [
           {
@@ -60200,20 +60126,6 @@
           "file"
         ],
         "title": "Body_import_document_page_api_documents__doc_id__import_post"
-      },
-      "Body_import_file_api_documents_import_post": {
-        "properties": {
-          "file": {
-            "type": "string",
-            "contentMediaType": "application/octet-stream",
-            "title": "File"
-          }
-        },
-        "type": "object",
-        "required": [
-          "file"
-        ],
-        "title": "Body_import_file_api_documents_import_post"
       },
       "Body_import_files_together_api_documents_import_batch_post": {
         "properties": {

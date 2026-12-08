@@ -1,41 +1,60 @@
 @testable import Fichero
 import FicheroAPIClient
 import Foundation
-import OpenAPIRuntime
 import Testing
 
 @Suite("ImportService generated-client request")
 @MainActor
 struct ImportServiceTests {
 
-    @Test("upload input carries filename, content, and parent folder")
-    func uploadInputCarriesFilenameContentAndParent() async throws {
-        let data = Data("hello fichero".utf8)
-        let input = ImportService.makeImportUploadInput(
-            data: data,
-            filename: "report.pdf",
-            parentId: "folder-1"
+    @Test("a copy-mode drop of an image and its ALTO file is one by-path set request (#5220)")
+    func copyModeDropSendsOneByPathSetRequest() throws {
+        let image = URL(fileURLWithPath: "/Drop/ELIT_WAN_00130_003r.jpg")
+        let layout = URL(fileURLWithPath: "/Drop/ELIT_WAN_00130_003r.xml")
+        let body = ImportService.makeSetIngestBody(
+            urls: [image, layout], mode: .copy, parentId: "folder-1", extractText: nil, autoEmbed: nil
         )
 
-        #expect(input.query.parentId == "folder-1")
-
-        guard case .multipartForm(let multipartBody) = input.body else {
-            Issue.record("expected multipart form body")
+        guard case .json(let request) = body else {
+            Issue.record("expected JSON body")
             return
         }
+        #expect(request.paths == [image.path, layout.path])
+        #expect(request.mode == .copy)
+        #expect(request.parentId == "folder-1")
+    }
 
-        var parts: [Components.Schemas.BodyImportFileApiDocumentsImportPost] = []
-        for try await part in multipartBody { parts.append(part) }
-        #expect(parts.count == 1)
-
-        guard case .file(let filePart) = parts.first else {
-            Issue.record("expected single file part")
+    @Test("link and move drops keep their own mode in the set request")
+    func linkAndMoveKeepTheirModeInTheSetRequest() throws {
+        let url = URL(fileURLWithPath: "/Drop/a.jpg")
+        guard case .json(let link) = ImportService.makeSetIngestBody(
+            urls: [url], mode: .link, parentId: nil, extractText: nil, autoEmbed: nil
+        ), case .json(let move) = ImportService.makeSetIngestBody(
+            urls: [url], mode: .move, parentId: nil, extractText: nil, autoEmbed: nil
+        ) else {
+            Issue.record("expected JSON bodies")
             return
         }
+        #expect(link.mode == .link)
+        #expect(move.mode == .move)
+    }
 
-        #expect(filePart.filename == "report.pdf")
-        let collected = try await Data(collecting: filePart.payload.body, upTo: .max)
-        #expect(collected == data)
+    @Test("the one-file upload route is gone from the contract and the client (#5220)")
+    func theOneFileUploadRouteIsGone() throws {
+        let fichero = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let contract = try Data(contentsOf: fichero
+            .appendingPathComponent("fichero-api-client/Sources/FicheroAPIClient/openapi.json"))
+        let paths = try #require(
+            (try JSONSerialization.jsonObject(with: contract) as? [String: Any])?["paths"] as? [String: Any]
+        )
+        #expect(paths["/api/documents/import"] == nil)
+        #expect(paths["/api/documents/import-batch"] != nil)
+
+        let service = try String(contentsOf: AppSource.root().appendingPathComponent("Services/ImportService.swift"))
+        #expect(!service.contains("uploadFileContents"))
+        #expect(!service.contains("importFileApiDocumentsImportPost"))
     }
 
     @Test("link-mode ingest still uses the path-based JSON route")

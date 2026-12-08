@@ -100,15 +100,15 @@ def test_an_import_naming_no_folder_lands_in_sources(client, db, tmp_path):
 
 
 def test_an_uploaded_file_naming_no_folder_lands_in_sources(client, db):
-    """WHY: the app's COPY import is a multipart upload (`POST /api/documents/import`), a different
+    """WHY: the app's COPY import is a multipart upload (`POST /api/documents/import-batch`), a different
     route from `/api/ingest/file`; one rule must cover both or a copy-drop lands at the top."""
     response = client.post(
-        "/api/documents/import",
-        files={"file": ("note.txt", b"a page of notes", "text/plain")},
+        "/api/documents/import-batch",
+        files=[("files", ("note.txt", b"a page of notes", "text/plain"))],
     )
 
     assert response.status_code == 200, response.text
-    assert response.json()["parent_id"] == find_sources_folder(db).id
+    assert response.json()["documents"][0]["parent_id"] == find_sources_folder(db).id
 
 
 def test_a_folder_import_naming_no_folder_lands_in_sources(client, db, tmp_path):

@@ -3480,7 +3480,7 @@ def docs_import(
     if not path.exists():
         typer.secho(f"File not found: {path}", err=True)
         raise typer.Exit(code=1)
-    _invoke(ctx, lambda c: c.import_document(path, parent_id=parent_id))
+    _invoke(ctx, lambda c: c.import_file(path, parent_id=parent_id))
 
 
 @docs_app.command("inspector")

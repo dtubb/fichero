@@ -324,9 +324,7 @@ class TestDeferredEmbedding:
     ):
         """The 'Import…' button path (POST /import) froze on the inline
         embed exactly like drag-in ingest did; it must queue instead."""
-        from fichero_server.api.routes.document.documents import (
-            import_uploaded_file_impl,
-        )
+        from fichero_server.actions import ActionContext, registry
         from fichero_server.importers import derivatives as derivatives_module
 
         queued: list[str] = []
@@ -340,11 +338,19 @@ class TestDeferredEmbedding:
         )
         source = Path(test_package).parent / "upload.md"
         source.write_text("uploaded text", encoding="utf-8")
+        # The import body checks the path against the import roots; a test run's temp dir is not one.
+        monkeypatch.setenv("FICHERO_LIBRARY_ALLOWED_ROOTS", str(source.parent))
 
-        doc = import_uploaded_file_impl(db, source, original_filename="upload.md")
+        result = registry.invoke(
+            db,
+            "import.upload_file",
+            {"path": str(source), "original_filename": "upload.md"},
+            ActionContext(library_path=str(Path(test_package).parent), is_bootstrap=True),
+        )
+        doc_id = result.result["id"]
 
         assert embeds == []  # nothing embedded inline
-        assert queued == [doc.id]
+        assert queued == [doc_id]
 
 
 class TestEmbedStageDoesNotFloodChangeEvents:

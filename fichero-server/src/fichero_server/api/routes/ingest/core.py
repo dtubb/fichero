@@ -216,11 +216,14 @@ def import_file_impl(
     request: IngestFileRequest,
     package_path: Path,
     known_checksum: str | None = None,
+    original_filename: str | None = None,
 ) -> Document:
     """Validate + ingest a single file. Returns the created Document.
 
-    Extracted verbatim from the ``POST /file`` route so the route handler and
-    the ``import.file`` action drive the SAME code.
+    The one body that imports a file: the ``POST /file`` route, the ``import.file`` action, the upload action
+    (``import.upload_file``) and the research browser save all call it. ``original_filename`` is the name the
+    bytes had where they came from, for callers that stage them under a temp name; it is the document's name
+    and the temp path is not recorded as its source.
     """
     from fichero_server.importers.ingest import ingest_file as do_ingest, IngestMode
 
@@ -249,6 +252,7 @@ def import_file_impl(
             package_path=package_path,
             # A link import hashes again: the check that the file did not change while it was read (as a folder's).
             known_checksum=None if mode == IngestMode.LINK else known_checksum,
+            original_filename=original_filename,
         )
         logger.info(f"Ingested file: {path.name} -> {doc.id}")
         # Its thumbnail and embedding are queued by the caller once the document is final (#4225): a TEI,
@@ -926,43 +930,82 @@ async def ingest_files(
     return await asyncio.to_thread(run)
 
 
+def _twin_images_reason(image_name: str, count: int) -> str:
+    return f"{count} images in the drop are named {image_name!r}: imported as an ordinary file, paired with none of them"
+
+
 def import_file_set(
     db: Database, files: list[Path], ctx: "ActionContext", *, parent_id: str | None = None,
     mode: str | None = None, extract_text: bool = True, auto_embed: bool = False,
     parent_of: "dict[Path, str] | None" = None,
+    staged: "dict[Path, Path] | None" = None, same_named: "dict[Path, int] | None" = None,
 ) -> tuple[list[Document], dict]:
     """Import files that arrived TOGETHER as one set (#5220): a layout file that pairs with an image
-    in the set becomes a pass on it, as in a folder import. The one path for a drop of files and
-    for files arriving in a synced folder (#4952, `source.sync.one-import-path`). `parent_of`: a
-    file's own place in the project where it is not `parent_id` (a synced folder's arrivals land in
-    the project folder of the folder they were put in, #5495)."""
+    in the set becomes a pass on it, as in a folder import. The one path for a drop of files, for
+    uploaded files (#7241) and for files arriving in a synced folder (#4952,
+    `source.sync.one-import-path`). `parent_of`: a file's own place in the project where it is not
+    `parent_id` (a synced folder's arrivals land in the project folder of the folder they were put
+    in, #5495).
+
+    `staged` (uploads): a listed path -> the uploaded temp file holding its bytes. Such a file is
+    imported through `import.upload_file` under the listed path's name, and a refused one is
+    reported in `failed` rather than raised; the report then also carries `failed`. `same_named`:
+    a listed image path -> how many uploads carry its name; a layout file that paired with it pairs
+    with none of them."""
     from fichero_server.importers.interchange_pairing import plan_pairs
 
     plan = plan_pairs(files)
+    for layout, image in [(layout, image) for layout, image in plan.pairs.items() if image in (same_named or {})]:
+        del plan.pairs[layout]
+        plan.formats.pop(layout, None)
+        plan.unpaired[layout] = _twin_images_reason(image.name, same_named[image])
+    for layout in [layout for layout, by_image in plan.pages.items() if set(same_named or {}) & set(by_image)]:
+        image = next(iter(set(same_named) & set(plan.pages.pop(layout))))
+        plan.formats.pop(layout, None)
+        plan.unpaired[layout] = _twin_images_reason(image.name, same_named[image])
     paired = set(plan.pairs) | set(plan.pages)
     docs: list[Document] = []
+    by_source: dict[str, Document] = {}
+    failed: dict[str, str] = {}
     for path in files:
         if path in paired:
             continue
-        result = registry.invoke(
-            db,
-            "import.file",
-            {
-                "path": str(path),
-                "parent_id": (parent_of or {}).get(path, parent_id),
-                "copy_mode": mode == "copy",
-                "mode": mode,
-                "extract_text": extract_text,
-                "auto_embed": auto_embed,
-            },
-            ctx,
-        )
+        place = (parent_of or {}).get(path, parent_id)
+        try:
+            if staged is not None:
+                result = registry.invoke(
+                    db, "import.upload_file",
+                    {"path": str(staged[path]), "original_filename": path.name, "parent_id": place}, ctx,
+                )
+            else:
+                result = registry.invoke(
+                    db,
+                    "import.file",
+                    {
+                        "path": str(path),
+                        "parent_id": place,
+                        "copy_mode": mode == "copy",
+                        "mode": mode,
+                        "extract_text": extract_text,
+                        "auto_embed": auto_embed,
+                    },
+                    ctx,
+                )
+        except HTTPException as exc:
+            if staged is None:
+                raise
+            failed[path.name] = str(exc.detail)
+            continue
         document = Document.model_validate(result.result)
-        if "pages_without_image" in (document.metadata or {}):
+        if staged is None and "pages_without_image" in (document.metadata or {}):
             # Not left as an ordinary file: it became a document of its pages (#5143).
             plan.unpaired.pop(path, None)
         docs.append(document)
-    return docs, _import_paired_layout(db, docs, plan, ctx)
+        by_source[str(path)] = document
+    report = _import_paired_layout(db, docs, plan, ctx, by_source=by_source if staged is not None else None)
+    if staged is not None:
+        report["failed"] = failed
+    return docs, report
 
 
 @router.post("/folder")

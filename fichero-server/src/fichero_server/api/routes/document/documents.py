@@ -2559,114 +2559,6 @@ async def reorder_documents(
     return ReorderResponse.model_validate(result.result)
 
 
-def import_uploaded_file_impl(
-    db: Database,
-    file_path: Path,
-    *,
-    original_filename: str | None = None,
-    parent_id: str | None = None,
-) -> Document:
-    """Ingest a file already on disk (COPY mode) and create a Document.
-
-    Extracted from the ``POST /import`` route so the route and the
-    ``import.upload_file`` action share the SAME ingest + filename-preservation
-    logic (iterate-not-replace, EPIC #1848 / #2014). The caller owns the file's
-    lifecycle — the route writes+cleans a multipart temp file; the action is
-    handed a server-side path it does not delete.
-    """
-    from fichero_server.importers.ingest import ingest_file, IngestMode
-    from fichero_server.importers.derivatives import queue_derivatives
-
-    # Get library package path from database path.
-    # db.path is like /path/to/Library.fichero/fichero.duckdb
-    # package_path should be /path/to/Library.fichero
-    package_path = Path(db.path).parent
-
-    # Ingest the file (copies to library storage and saves to database).
-    # original_filename rides INTO ingest (#4471), not as a post-hoc rename:
-    # the old #1104 fixup renamed only the parent AFTER page children were
-    # created, so every page kept "fichero_upload_<random>.pdf - Page N" and
-    # metadata recorded the server temp dir as source_path — provenance loss
-    # on an archival corpus. Inside ingest, the real name lands before pages
-    # are named and the temp path is never recorded as a source.
-    from fichero_server.importers.sources_folder import import_parent_id
-
-    doc = ingest_file(
-        path=file_path,
-        mode=IngestMode.COPY,  # Copy file into library
-        # Where the upload names, else the project's Sources folder (#5413).
-        parent_id=import_parent_id(db, parent_id),
-        extract_metadata=True,  # Extract file metadata
-        extract_text=True,  # Extract text for search
-        # Deferred (2026-08-09): the upload request used to block on the
-        # ~19s embedding-model load plus per-page compute — the frozen
-        # 'Import…' button. The derivative stage embeds after the response.
-        auto_embed=False,
-        save=True,  # Save to database
-        db=db,  # Database instance
-        package_path=package_path,  # Library package path
-        original_filename=original_filename,
-    )
-    queue_derivatives([doc], library_path=package_path, db=db)
-
-    logger.info(f"Imported document: {doc.id} ({doc.name})")
-    return doc
-
-
-@router.post("/import")
-async def import_file(
-    request: Request,
-    file: UploadFile,
-    parent_id: Optional[str] = None,
-    db: Database = Depends(get_library_database_for_write),
-    ctx: "ActionContext" = Depends(action_context),
-) -> Document:
-    """Import a file and create a document."""
-    from fichero_server.db.storage import UploadTooLargeError, save_uploaded_file
-
-    temp_path: Path | None = None
-
-    try:
-        # Save the uploaded file to temp location
-        temp_path = await save_uploaded_file(
-            file,
-            content_length=request.headers.get("content-length"),
-        )
-        # A zero-byte upload is a failed read at the SOURCE — a drag whose
-        # provider promised data and delivered none (the "Document" node of
-        # 2026-08-23: AppKit names an unnamed empty representation literally
-        # "Document", and accepting it minted a permanent hollow node the
-        # thumbnail pipeline re-fails on forever). Refuse loudly; never
-        # ingest nothing.
-        if temp_path.stat().st_size == 0:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Empty upload refused: {file.filename!r} contained no data",
-            )
-        result = await asyncio.to_thread(
-            registry.invoke,
-            db,
-            "import.upload_file",
-            {
-                "path": str(temp_path),
-                "original_filename": file.filename,
-                "parent_id": parent_id,
-            },
-            ctx,
-        )
-        return Document.model_validate(result.result)
-    except UploadTooLargeError as exc:
-        raise HTTPException(status_code=413, detail=str(exc)) from exc
-
-    finally:
-        # Clean up temp file
-        if temp_path is not None:
-            try:
-                temp_path.unlink()
-            except Exception as e:
-                logger.warning(f"Failed to clean up temp file {temp_path}: {e}")
-
-
 class ImportBatchResponse(BaseModel):
     """What a dropped set became: its documents, and what happened to each layout file."""
 
@@ -2681,77 +2573,52 @@ class ImportBatchResponse(BaseModel):
     failed: dict[str, str] = {}
 
 
-def _twin_images_reason(image_name: str, uploads: list[tuple[Path, str]]) -> str:
-    count = sum(name.casefold() == image_name.casefold() for _, name in uploads)
-    return f"{count} images in the drop are named {image_name!r}: imported as an ordinary file, paired with none of them"
+def _stage_uploads(staging: Path, uploads: list[tuple[Path, str]]) -> tuple[list[Path], dict[Path, Path], dict[Path, int]]:
+    """Lay uploads out under `staging` as a folder drop would be, each under the name the person's file had.
 
-
-def import_dropped_set(
-    db: Database, uploads: list[tuple[Path, str]], parent_id: str | None, ctx: "ActionContext"
-) -> ImportBatchResponse:
-    """Import files dropped TOGETHER as a folder import would (`plan_pairs`, #5132).
-
-    `uploads` is (temp file, the name the person's file had). A layout file paired with an image
-    in the set becomes a pass on it (`format.import`, its bytes kept as the source record) and
-    not a document; everything else goes through `import.upload_file`, as a one-file upload.
-    Pairing reads the layout files only, so those are staged under their real names; an image
-    is only LISTED by its name and imported from its upload temp.
+    Returns the listed paths, listed path -> upload temp, and the listed first image of each name
+    carried by more than one upload -> that count. Files of one name (case aside) are each a page
+    of their own: the first stands in `staging`, where pairing looks; the others are staged in a
+    folder each, where they pair with nothing. Pairing reads the layout files only, so those are
+    copied to their listed path; an image is only LISTED and imported from its upload temp.
     """
     import shutil
 
-    from fichero_server.api.routes.ingest.core import _import_paired_layout
-    from fichero_server.importers.interchange_pairing import IMAGE_SUFFIXES, plan_pairs
+    from fichero_server.importers.interchange_pairing import IMAGE_SUFFIXES
+
+    listed: list[Path] = []
+    temp_for: dict[Path, Path] = {}
+    first_of: dict[str, Path] = {}
+    for index, (temp, name) in enumerate(uploads):
+        if name.casefold() in first_of:
+            folder = staging / f"same-name-{index}"
+            folder.mkdir()
+            named = folder / name
+        else:
+            named = staging / name
+            first_of[name.casefold()] = named
+        if named.suffix.lower() not in IMAGE_SUFFIXES:
+            shutil.copyfile(temp, named)
+        listed.append(named)
+        temp_for[named] = temp
+    counts = {key: sum(n.casefold() == key for _, n in uploads) for key in first_of}
+    same_named = {first: counts[key] for key, first in first_of.items() if counts[key] > 1}
+    return sorted(listed), temp_for, same_named
+
+
+def _import_uploaded_set(
+    db: Database, uploads: list[tuple[Path, str]], parent_id: str | None, ctx: "ActionContext"
+) -> ImportBatchResponse:
+    """Stage the uploads and hand them to `import_file_set`, the set importer a folder drop uses."""
+    import shutil
+
+    from fichero_server.api.routes.ingest.core import import_file_set
 
     staging = Path(tempfile.mkdtemp(prefix="fichero_drop_")).resolve()
     try:
-        temp_for: dict[Path, Path] = {}
-        # Files of one name (case aside) are each a page of their own. The first stands in the staging folder, where
-        # pairing looks; the others are staged in a folder each, where they pair with nothing.
-        first_of: dict[str, Path] = {}
-        beside: list[Path] = []  # staged where pairing looks
-        for index, (temp, name) in enumerate(uploads):
-            if name.casefold() in first_of:
-                folder = staging / f"same-name-{index}"
-                folder.mkdir()
-                named = folder / name
-            else:
-                named = staging / name
-                first_of[name.casefold()] = named
-                beside.append(named)
-            if named.suffix.lower() not in IMAGE_SUFFIXES:
-                shutil.copyfile(temp, named)
-            temp_for[named] = temp
-        twins = {first for key, first in first_of.items() if sum(n.casefold() == key for _, n in uploads) > 1}
-        plan = plan_pairs(sorted(beside))
-        # A layout file that paired with one of several images of one name pairs with none of them.
-        for layout, image in [(layout, image) for layout, image in plan.pairs.items() if image in twins]:
-            del plan.pairs[layout]
-            plan.formats.pop(layout, None)
-            plan.unpaired[layout] = _twin_images_reason(image.name, uploads)
-        for layout in [layout for layout, by_image in plan.pages.items() if twins & set(by_image)]:
-            image = next(iter(twins & set(plan.pages.pop(layout))))
-            plan.formats.pop(layout, None)
-            plan.unpaired[layout] = _twin_images_reason(image.name, uploads)
-        paired = set(plan.pairs) | set(plan.pages)
-        documents: list[Document] = []
-        by_source: dict[str, Document] = {}
-        failed: dict[str, str] = {}
-        for named, temp in sorted(temp_for.items()):
-            if named in paired:
-                continue
-            try:
-                result = registry.invoke(
-                    db, "import.upload_file",
-                    {"path": str(temp), "original_filename": named.name, "parent_id": parent_id}, ctx,
-                )
-            except HTTPException as exc:
-                failed[named.name] = str(exc.detail)
-                continue
-            doc = Document.model_validate(result.result)
-            documents.append(doc)
-            by_source[str(named)] = doc
-        report = _import_paired_layout(db, documents, plan, ctx, by_source=by_source)
-        return ImportBatchResponse(documents=documents, failed=failed, **report)
+        listed, staged, same_named = _stage_uploads(staging, uploads)
+        docs, report = import_file_set(db, listed, ctx, parent_id=parent_id, staged=staged, same_named=same_named)
+        return ImportBatchResponse(documents=docs, **report)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 
@@ -2766,7 +2633,7 @@ async def import_files_together(
     """Import files dropped together (multipart, one `files` part each): images and their
     PAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent
     alone cannot pair -- its layout file is not in the request -- so a drop of several files
-    comes here, not to `POST /import` once per file."""
+    comes here, one file or many."""
     from fichero_server.db.storage import UploadTooLargeError, save_uploaded_file
 
     names = [Path(f.filename or "").name for f in files]
@@ -2782,7 +2649,7 @@ async def import_files_together(
             uploads.append((temp, name))
             if temp.stat().st_size == 0:
                 raise HTTPException(status_code=422, detail=f"Empty upload refused: {name!r} contained no data")
-        return await asyncio.to_thread(import_dropped_set, db, uploads, parent_id, ctx)
+        return await asyncio.to_thread(_import_uploaded_set, db, uploads, parent_id, ctx)
     finally:
         for temp, _name in uploads:
             temp.unlink(missing_ok=True)
@@ -4582,8 +4449,8 @@ def _action_list_document_trash(
 # ---------------------------------------------------------------------------
 # import.upload_file (EPIC #1848 / #2014) — the IMPORT-domain action for the
 # multipart ``POST /import`` route. The file/folder/xlsx import actions live in
-# ``api/routes/ingest.py``; this one lives here because it wraps the upload
-# route's ``import_uploaded_file_impl``. Creates ONE document, so — like
+# ``api/routes/ingest.py``; this one lives here because it calls the
+# shared ``import_file_impl``. Creates ONE document, so — like
 # ``document.create`` and ``import.file`` — it inverts to ``document.delete``.
 
 
@@ -4650,12 +4517,17 @@ def _action_import_upload_file(
                 status_code=400,
                 detail="Upload path must stay inside the library package",
             ) from exc
-    doc = import_uploaded_file_impl(
+    from fichero_server.api.routes.ingest.core import IngestFileRequest, import_file_impl
+    from fichero_server.importers.derivatives import queue_derivatives
+
+    package_path = Path(db.path).parent
+    doc = import_file_impl(
         db,
-        file_path,
+        IngestFileRequest(path=str(file_path), parent_id=params.parent_id, mode="copy"),
+        package_path,
         original_filename=params.original_filename,
-        parent_id=params.parent_id,
     )
+    queue_derivatives([doc], library_path=package_path, db=db)
     # A TEI, PAGE or ALTO file on its own is a document of its pages (#5143).
     from fichero_server.api.routes.document.format_import import import_file_as_pages
 

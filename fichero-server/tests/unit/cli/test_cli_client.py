@@ -259,7 +259,7 @@ def test_import_file_sends_multipart(tmp_path):
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(200, json={
+        return httpx.Response(200, json={"documents": [{
             "id": "doc-1",
             "name": "note.txt",
             "path": "/path/to/note.txt",
@@ -267,13 +267,24 @@ def test_import_file_sends_multipart(tmp_path):
             "description": "",
             "created_at": "2024-01-01T00:00:00",
             "updated_at": "2024-01-01T00:00:00",
-        })
+        }], "failed": {}})
 
-    _client(handler).import_file(sample, parent_id="folder-1")
-    assert seen[0].url.path == "/api/documents/import"
+    assert _client(handler).import_file(sample, parent_id="folder-1").id == "doc-1"
+    assert seen[0].url.path == "/api/documents/import-batch"
     assert dict(seen[0].url.params) == {"parent_id": "folder-1"}
     assert "multipart/form-data" in seen[0].headers["content-type"]
     assert b"note.txt" in seen[0].content
+
+
+def test_import_file_raises_when_the_engine_refuses_the_file(tmp_path):
+    sample = tmp_path / "note.txt"
+    sample.write_text("hello")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"documents": [], "failed": {"note.txt": "outside every allowed root"}})
+
+    with pytest.raises(FicheroError, match="outside every allowed root"):
+        _client(handler).import_file(sample)
 
 
 # -- responses & errors ----------------------------------------------------

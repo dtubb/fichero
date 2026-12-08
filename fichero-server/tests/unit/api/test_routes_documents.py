@@ -955,7 +955,7 @@ class TestCreateDocument:
 
 
 # ---------------------------------------------------------------------------
-# POST /api/documents/import
+# POST /api/documents/import-batch
 # ---------------------------------------------------------------------------
 
 
@@ -972,71 +972,47 @@ class TestImportDocument:
         original = "analysis-mining-terms.md"
         body = b"# Analysis\n\nMining terms used in the corpus.\n"
         r = client.post(
-            "/api/documents/import",
-            files={"file": (original, body, "text/markdown")},
+            "/api/documents/import-batch",
+            files=[("files", (original, body, "text/markdown"))],
         )
         assert r.status_code == 200, r.text
-        data = r.json()
+        [data] = r.json()["documents"]
         assert data["name"] == original, (
             f"Document.name = {data['name']!r}, expected {original!r} "
             "(import endpoint must use multipart filename, not temp path)"
         )
         assert not data["name"].startswith("fichero_upload_")
 
-    def test_import_offloads_sync_ingest_work_to_thread(
-        self, db, tmp_path, monkeypatch
-    ):
-        class FakeRequest:
-            headers = {"content-length": "12"}
-
+    def test_import_offloads_sync_ingest_work_to_thread(self, db, tmp_path, monkeypatch):
         class FakeUpload:
             filename = "analysis-mining-terms.md"
 
         temp_path = tmp_path / "fichero_upload_tmp.md"
         temp_path.write_text("# Analysis\n", encoding="utf-8")
-        action_result = ActionResult(
-            ok=True,
-            result=Document(
-                id="imported-doc",
-                name="analysis-mining-terms.md",
-                doc_type=DocType.file,
-            ).model_dump(mode="json"),
-            audit_id="audit-import",
-            changed_domains=["document"],
-        )
-        to_thread = AsyncMock(return_value=action_result)
+        batch = documents_routes.ImportBatchResponse(documents=[], **{})
+        to_thread = AsyncMock(return_value=batch)
 
         async def fake_save_uploaded_file(file, *, content_length=None):
             assert file.filename == "analysis-mining-terms.md"
-            assert content_length == "12"
+            assert content_length is None  # the batch route has no single header to forward; the byte cap is per file
             return temp_path
 
         monkeypatch.setattr(storage_module, "save_uploaded_file", fake_save_uploaded_file)
         monkeypatch.setattr(documents_routes.asyncio, "to_thread", to_thread)
         result = asyncio.run(
-            documents_routes.import_file(
-                request=FakeRequest(),
-                file=FakeUpload(),
-                parent_id="parent-1",
-                db=db,
-                ctx=_ctx(),
-            )
+            documents_routes.import_files_together(files=[FakeUpload()], parent_id="parent-1", db=db, ctx=_ctx())
         )
 
         to_thread.assert_awaited_once()
         assert to_thread.await_args.args == (
-            documents_routes.registry.invoke,
+            documents_routes._import_uploaded_set,
             db,
-            "import.upload_file",
-            {
-                "path": str(temp_path),
-                "original_filename": "analysis-mining-terms.md",
-                "parent_id": "parent-1",
-            },
+            [(temp_path, "analysis-mining-terms.md")],
+            "parent-1",
             _ctx(),
         )
         assert to_thread.await_args.kwargs == {}
-        assert result.id == "imported-doc"
+        assert result is batch
         assert not temp_path.exists()
 
     def test_import_rejects_empty_upload_with_422(self, client):
@@ -1044,8 +1020,8 @@ class TestImportDocument:
         "Document" node: a drag provider promised data, wrote nothing, and the
         import minted a permanent hollow document). Refuse, never ingest."""
         r = client.post(
-            "/api/documents/import",
-            files={"file": ("Document", b"", "application/octet-stream")},
+            "/api/documents/import-batch",
+            files=[("files", ("Document", b"", "application/octet-stream"))],
         )
 
         assert r.status_code == 422, r.text
@@ -1056,8 +1032,8 @@ class TestImportDocument:
         monkeypatch.setattr(storage_module.settings, "max_upload_bytes", 128)
 
         r = client.post(
-            "/api/documents/import",
-            files={"file": ("too-large.bin", b"x" * 512, "application/octet-stream")},
+            "/api/documents/import-batch",
+            files=[("files", ("too-large.bin", b"x" * 512, "application/octet-stream"))],
         )
 
         assert r.status_code == 413, r.text
