@@ -546,6 +546,7 @@
   "POST /api/organize/orders": "ENGINE INVERSE EXISTS where the action is undoable (set.delete excepted); the app's UndoManager wiring is canvas-organize Stage 2 (#4192, `canvas-organize.undo-and-touch`).",
   "POST /api/organize/orders/{order_id}/place": "ENGINE INVERSE EXISTS where the action is undoable (set.delete excepted); the app's UndoManager wiring is canvas-organize Stage 2 (#4192, `canvas-organize.undo-and-touch`).",
   "POST /api/organize/sets": "ENGINE INVERSE EXISTS where the action is undoable (set.delete excepted); the app's UndoManager wiring is canvas-organize Stage 2 (#4192, `canvas-organize.undo-and-touch`).",
-  "POST /api/segments/ground-truth": "#4947 - engine undo exists via /api/actions/audit/{id}/undo (segment.ground_truth inverts to the previous marks); the app's Mark as Ground Truth on a region, and its undo wiring, are not built yet",
+  "POST /api/reading-at-scale/dry-run": "not undoable by design: a dry run builds the package in a scratch folder and discards it; it queues, sends and writes nothing in the library (#5398)",
+  "POST /api/segments/ground-truth":"#4947 - engine undo exists via /api/actions/audit/{id}/undo (segment.ground_truth inverts to the previous marks); the app's Mark as Ground Truth on a region, and its undo wiring, are not built yet",
   "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "#4947 - engine undo exists via /api/actions/audit/{id}/undo (reading.ground_truth inverts to the previous mark); the app's Mark as Ground Truth on a line, and its undo wiring, are not built yet"
 }
