@@ -120,6 +120,9 @@ it. Spec-change: owner 2026-11-20.
   `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes`.
   Was: the runner `macos-26` above; the job now runs on `xcode-27` (the hosted image named for its Xcode) and is report-only on every branch, a `train/` branch
   included: a red Swift build never reaches `train-gate` (`continue-on-error: true`).
+  Built: the build step ends itself at 60 min and the test step at 25 min, inside the job's 90 (`timeout-minutes` on each
+  step; measured on `xcode-27` over twelve integration runs, 2026-12-08: build 20 to 44 min, tests 12 to 15 min, no step
+  hung; each Swift job that read cancelled was a whole run cancelled from outside the workflow).
 
 ## Xcode Cloud
 
