@@ -30,6 +30,7 @@ from fichero_server.core.duckdb_session import checkpoint_tolerating_writers, co
 from pydantic import BaseModel
 from fichero_server.db.storage import settings
 from fichero_server.models import (
+    ML_DSA_65_ALGORITHM,
     P256_ALGORITHM,
     ActionAudit,
     AccountClient,
@@ -1953,7 +1954,7 @@ class AppDatabase:
 
     def create_client(
         self, *, user_id: str, kind: str, name: str, host: str = "", public_key_pem: str,
-        key_algorithm: str = P256_ALGORITHM,
+        key_algorithm: str = ML_DSA_65_ALGORITHM,
     ) -> AccountClient:
         """Register a client's public key for a person (multiuser-always-on)."""
         client = AccountClient(

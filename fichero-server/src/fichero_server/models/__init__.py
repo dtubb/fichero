@@ -1673,7 +1673,8 @@ class Device(BaseModel):
     revoked: bool = False
 
 
-P256_ALGORITHM = "ecdsa-p256-sha256"
+P256_ALGORITHM = "ecdsa-p256-sha256"  # what a row with no recorded algorithm holds: refused at sign-in
+ML_DSA_65_ALGORITHM = "ml-dsa-65"  # the one accepted sign-in algorithm (crypto.signin.algorithm-per-key)
 
 
 class AccountClient(BaseModel):
@@ -1689,7 +1690,7 @@ class AccountClient(BaseModel):
     name: str
     host: str = ""
     public_key_pem: str
-    key_algorithm: str = P256_ALGORITHM  # crypto.signin.algorithm-per-key; an old row has none and is P-256
+    key_algorithm: str = ML_DSA_65_ALGORITHM  # crypto.signin.algorithm-per-key; an old row has none and reads as P-256
     created_at: datetime = Field(default_factory=utc_now)
     revoked_at: datetime | None = None
 

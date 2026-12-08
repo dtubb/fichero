@@ -38,7 +38,7 @@ from fichero_server.models import (
     AuthIdentityClient,
     AuthIdentityResponse,
     AuthIdentityUser,
-    P256_ALGORITHM,
+    ML_DSA_65_ALGORITHM,
 )
 
 logger = logging.getLogger(__name__)
@@ -912,7 +912,12 @@ def delete_user(
 # same invariant as the login rate limit above.
 
 CHALLENGE_TTL_SECONDS = 60
-SIGN_IN_ALGORITHMS = (P256_ALGORITHM, "ecdsa-p384-sha384", "ml-dsa-65")
+ML_DSA_65 = ML_DSA_65_ALGORITHM
+SIGN_IN_ALGORITHMS = (ML_DSA_65,)  # one algorithm: a future change is this value, not a migration (crypto.signin.algorithm-per-key)
+_OLD_KEY = (
+    "this sign-in key uses an algorithm that is no longer accepted (only ML-DSA-65 is); "
+    "sign in again on this device to make a new key"
+)
 SIGN_IN_FAILURES_PER_MINUTE = 10
 _REFUSED = HTTPException(status_code=401, detail="sign-in refused")
 MAX_OUTSTANDING_CHALLENGES = 5  # per client: a flood of challenges cannot grow memory
@@ -936,8 +941,7 @@ class ChallengeResponse(BaseModel):
 class SignInRequest(BaseModel):
     client_id: str
     nonce: str
-    message_version: Literal[1, 2] = 1  # 2 signs a message that names the key's algorithm; 1 is P-256 keys only
-    signature: str  # base64 of the DER ECDSA-P256-SHA256 signature (CryptoKit derRepresentation) over _sign_in_message(...)
+    signature: str  # base64 of the ML-DSA-65 signature (CryptoKit MLDSA65) over _sign_in_message(...)
 
 
 class SignInClient(BaseModel):
@@ -976,27 +980,22 @@ def _engine_id(app_db: AppDatabase) -> str:
     return engine_id
 
 
-def _sign_in_message(engine_id: str, client_id: str, nonce: str, expires_at: int, algorithm: str | None = None) -> bytes:
-    """Domain-separated, so a signature for another engine, client, purpose or expiry never verifies.
-
-    v2 (an algorithm given) names the algorithm, so a signature made for one is never checked as another. v1 (None)
-    is the original message and exists for P-256 keys only."""
-    version = ["fichero-sign-in-v1"] if algorithm is None else ["fichero-sign-in-v2", algorithm]
-    return "\x00".join([*version, engine_id, client_id, nonce, str(expires_at)]).encode()
+def _sign_in_message(engine_id: str, client_id: str, nonce: str, expires_at: int, algorithm: str = ML_DSA_65) -> bytes:
+    """Domain-separated, so a signature for another engine, client, purpose or expiry never verifies. It names the
+    algorithm, so a signature made for one is never checked as another."""
+    return "\x00".join(["fichero-sign-in-v2", algorithm, engine_id, client_id, nonce, str(expires_at)]).encode()
 
 
 def _key_algorithm(pem: str) -> str | None:
     """The algorithm of an accepted public key, or None for any other key (another type, not a key at all)."""
     from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric import ec, mldsa
+    from cryptography.hazmat.primitives.asymmetric import mldsa
 
     try:
         key = serialization.load_pem_public_key(pem.encode())
     except (ValueError, TypeError):
         return None
-    if isinstance(key, ec.EllipticCurvePublicKey):
-        return {"secp256r1": P256_ALGORITHM, "secp384r1": "ecdsa-p384-sha384"}.get(key.curve.name)
-    return "ml-dsa-65" if isinstance(key, mldsa.MLDSA65PublicKey) else None
+    return ML_DSA_65 if isinstance(key, mldsa.MLDSA65PublicKey) else None
 
 
 def _require_key_algorithm(pem: str) -> str:
@@ -1010,22 +1009,16 @@ def _require_key_algorithm(pem: str) -> str:
     return algorithm
 
 
-def _signature_is_valid(public_key_pem: str, message: bytes, signature: str, algorithm: str = P256_ALGORITHM) -> bool:
-    """Verifies with the algorithm the key was registered with; a key of another type than `algorithm` fails."""
+def _signature_is_valid(public_key_pem: str, message: bytes, signature: str, algorithm: str = ML_DSA_65) -> bool:
+    """Verifies an ML-DSA-65 signature; a key of another type, or a stored algorithm other than ML-DSA-65, fails."""
     from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives import hashes, serialization
-
-    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives import serialization
 
     try:
-        if _key_algorithm(public_key_pem) != algorithm:
+        if algorithm != ML_DSA_65 or _key_algorithm(public_key_pem) != ML_DSA_65:
             return False
         key = serialization.load_pem_public_key(public_key_pem.encode())
-        raw = base64.b64decode(signature, validate=True)
-        if algorithm == "ml-dsa-65":
-            key.verify(raw, message)
-        else:
-            key.verify(raw, message, ec.ECDSA(hashes.SHA256() if algorithm == P256_ALGORITHM else hashes.SHA384()))
+        key.verify(base64.b64decode(signature, validate=True), message)
     except (InvalidSignature, ValueError, TypeError):
         return False
     return True
@@ -1034,8 +1027,11 @@ def _signature_is_valid(public_key_pem: str, message: bytes, signature: str, alg
 @auth_router.post("/challenge", response_model=ChallengeResponse)
 def challenge(body: ChallengeRequest, app_db: AppDatabase = Depends(get_app_database)) -> ChallengeResponse:
     # An unknown and a revoked client look the same, so ids cannot be probed.
-    if _live_client(app_db, body.client_id) is None:
+    client = _live_client(app_db, body.client_id)
+    if client is None:
         raise _REFUSED
+    if client.key_algorithm != ML_DSA_65:
+        raise HTTPException(status_code=401, detail=_OLD_KEY)
     now = time.time()
     for stale in [n for n, (_, exp) in _challenges.items() if exp <= now]:
         del _challenges[stale]
@@ -1111,7 +1107,6 @@ class KeySignInRequest(BaseModel):
     nonce: str = Field(min_length=1, max_length=200)
     signature: str = Field(min_length=1, max_length=8000)
     client: DeviceClientBody
-    message_version: Literal[1, 2] = 1
 
 
 _key_challenges: dict[str, tuple[str, int]] = {}  # nonce -> (key hash, expires_at): key sign-in, never a client id
@@ -1136,12 +1131,9 @@ def _key_hash(public_key_pem: str) -> str:
     return hashlib.sha256(public_key_pem.encode()).hexdigest()
 
 
-def _key_sign_in_message(
-    engine_id: str, key_hash: str, nonce: str, expires_at: int, algorithm: str | None = None
-) -> bytes:
+def _key_sign_in_message(engine_id: str, key_hash: str, nonce: str, expires_at: int, algorithm: str = ML_DSA_65) -> bytes:
     """Names the key, not a client: a device that has no client here can sign it from what the challenge returned."""
-    version = ["fichero-key-sign-in-v1"] if algorithm is None else ["fichero-key-sign-in-v2", algorithm]
-    return "\x00".join([*version, engine_id, key_hash, nonce, str(expires_at)]).encode()
+    return "\x00".join(["fichero-key-sign-in-v2", algorithm, engine_id, key_hash, nonce, str(expires_at)]).encode()
 
 
 def _key_holder(app_db: AppDatabase, public_key_pem: str):
@@ -1157,7 +1149,7 @@ def key_challenge(body: KeyChallengeRequest, app_db: AppDatabase = Depends(get_a
     """`multiuser.second-device-by-synced-key`: a nonce for any valid P-256 key, whether or not it is registered, so the
     answer does not say who holds a key; the sign-in refuses an unknown one. Counted apart from client sign-ins."""
     if _key_algorithm(body.public_key_pem) is None:
-        raise _REFUSED
+        raise HTTPException(status_code=401, detail=_OLD_KEY)
     now = time.time()
     # Every challenge has the same TTL, so insertion order is expiry order and the expired ones are at the front. If
     # the clock steps back, an expired one can stay behind a live one; the total cap below still bounds the dict.
@@ -1190,17 +1182,16 @@ def sign_in_by_key(body: KeySignInRequest, app_db: AppDatabase = Depends(get_app
     issued = _drop_key_challenge(body.nonce)  # single use, spent whether or not the signature is good
     holder = _key_holder(app_db, body.public_key_pem)
     algorithm = _key_algorithm(body.public_key_pem)
-    # v1 is for P-256 keys only
-    v1_ok = body.message_version == 2 or algorithm == P256_ALGORITHM
+    if algorithm is None:
+        raise HTTPException(status_code=401, detail=_OLD_KEY)
     ok = (
-        v1_ok
-        and issued is not None
+        issued is not None
         and issued[0] == key
         and issued[1] > now
         and holder is not None
         and _signature_is_valid(
             body.public_key_pem,
-            _key_sign_in_message(_engine_id(app_db), key, body.nonce, issued[1], algorithm if body.message_version == 2 else None),
+            _key_sign_in_message(_engine_id(app_db), key, body.nonce, issued[1], algorithm),
             body.signature,
             algorithm,
         )
@@ -1567,11 +1558,10 @@ def sign_in(body: SignInRequest, app_db: AppDatabase = Depends(get_app_database)
     # Single use: the nonce is spent whether or not the signature is good.
     issued = _challenges.pop(body.nonce, None)
     client = _live_client(app_db, body.client_id)
-    # v1 is for P-256 keys only
-    v1_ok = client is not None and (body.message_version == 2 or client.key_algorithm == P256_ALGORITHM)
+    if client is not None and client.key_algorithm != ML_DSA_65:
+        raise HTTPException(status_code=401, detail=_OLD_KEY)
     ok = (
-        v1_ok
-        and issued is not None
+        issued is not None
         and issued[0] == body.client_id
         and issued[1] > now
         and client is not None
@@ -1579,7 +1569,7 @@ def sign_in(body: SignInRequest, app_db: AppDatabase = Depends(get_app_database)
             client.public_key_pem,
             _sign_in_message(
                 _engine_id(app_db), body.client_id, body.nonce, issued[1],
-                client.key_algorithm if body.message_version == 2 else None,
+                client.key_algorithm,
             ),
             body.signature,
             client.key_algorithm,
