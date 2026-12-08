@@ -109,6 +109,25 @@ def test_nothing_works_until_allow_then_the_client_registers_its_own_key_and_sig
     assert again.status_code == 404
 
 
+def test_a_p256_key_is_refused_at_client_registration_in_words(harness, monkeypatch):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    _, owner = _owner(harness, monkeypatch)
+    _switch_on(harness, owner, cli=True)
+    request_id = _ask(harness).json()["id"]
+    harness.client().post(f"{BASE}/requests/{request_id}/decision", json={"allow": True}, headers=owner.headers)
+    pem = (
+        ec.generate_private_key(ec.SECP256R1())
+        .public_key()
+        .public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+        .decode()
+    )
+    refused = uds_client(harness, PEER).post(BASE + "/register", json={"request_id": request_id, "public_key_pem": pem})
+    assert refused.status_code == 422
+    assert refused.json()["detail"].endswith("accepted algorithm: ml-dsa-65")
+
+
 def test_deny_means_no_client(harness, monkeypatch):
     _users, owner = _owner(harness, monkeypatch)
     _switch_on(harness, owner, cli=True)

@@ -81,11 +81,22 @@ def test_neither_password_nor_key_is_refused_and_keeps_the_invite(harness, monke
     assert _redeem(harness, invite, new_password="long enough password").status_code == 200
 
 
-def test_a_key_that_is_not_p256_is_refused(harness, monkeypatch):
+def test_a_key_that_is_not_ml_dsa_65_is_refused_in_words(harness, monkeypatch):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
     _multiuser_on(harness, monkeypatch)
     invite = _invite(harness)
-    bad = _redeem(harness, invite, public_key_pem="not a key", client={"kind": "app", "name": "m"})
-    assert bad.status_code == 422
+    p256 = (
+        ec.generate_private_key(ec.SECP256R1())
+        .public_key()
+        .public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+        .decode()
+    )
+    for pem in ("not a key", p256):
+        bad = _redeem(harness, invite, public_key_pem=pem, client={"kind": "app", "name": "m"})
+        assert bad.status_code == 422
+        assert bad.json()["detail"].endswith("accepted algorithm: ml-dsa-65")
     assert _redeem(harness, invite, new_password="long enough password").status_code == 200
 
 
