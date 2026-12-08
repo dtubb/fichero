@@ -63,7 +63,8 @@ struct ModelsProviderPage: View {
 
 #Preview("An added provider") {
     let row = ModelsProviderRules.rows(
-        catalog: [.init(type: "openai", name: "OpenAI", summary: "GPT models in the cloud", isLocal: false, isBuiltin: false, hasKey: true)],
+        catalog: [.init(type: "openai", name: "OpenAI", summary: "GPT models in the cloud",
+                        isLocal: false, isBuiltin: false, hasKey: true)],
         added: [.init(type: "openai", enabled: true, hasKey: true, error: nil)]
     )[0]
     return ModelsProviderPage(

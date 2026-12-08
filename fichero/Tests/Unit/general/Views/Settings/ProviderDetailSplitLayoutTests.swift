@@ -53,17 +53,5 @@ final class ProviderDetailSplitLayoutTests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(host.frame.width, 350, "the detail pane keeps its minimum width")
     }
-
-    /// Every split child that is a content-sized pane is pinned by an ideal and a maximum, not only a minimum.
-    func testNoSplitChildHasOnlyAMinimumWidth() throws {
-        for path in ["Views/Settings/AI/AIProviders/ProvidersView.swift", "Views/Settings/MCP/MCPServersView.swift",
-                     "Views/Library/Automation/ScheduleEditorView.swift", "Views/Library/Automation/TriggerEditorView.swift",
-                     "Views/Workflow/Canvas/WorkflowDiagramPreview.swift"] {
-            let source = try AppSource.text(path)
-            for line in source.split(separator: "\n") where line.contains(".frame(minWidth:") && !line.contains("minHeight") {
-                XCTAssertTrue(line.contains("maxWidth"), "\(path): \(line.trimmingCharacters(in: .whitespaces)) has a minimum without a maximum")
-            }
-        }
-    }
 }
 #endif

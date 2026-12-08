@@ -81,6 +81,7 @@ struct ModelsProviderAddPage: View {
                         isBuiltin: false, hasKey: false, keyURL: "https://console.anthropic.com", readsPictures: true)],
         added: []
     )[0]
-    return ModelsProviderAddPage(row: row, store: ModelsProvidersStore(service: ProviderAPIService(ficheroClient: FicheroClient(libraryPath: nil)))) {}
+    let store = ModelsProvidersStore(service: ProviderAPIService(ficheroClient: FicheroClient(libraryPath: nil)))
+    return ModelsProviderAddPage(row: row, store: store) {}
         .frame(width: 640, height: 480)
 }
