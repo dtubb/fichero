@@ -14,6 +14,11 @@
 >
 > Ordered 2026-12-01 (manager, for the owner; questions 31 to 52): seven tiers, one finished before the next, then the
 > standing tracks that run beside every tier. Within a tier the milestones go fewest open `[GAP]` and `[BROKEN]` first.
+>
+> One exception to "one finished before the next" (owner ruling 2026-12-08): tier 2, `recipes-run` and `activity` (lines 9 and
+> 10), is worked beside tier 1 from 2026-12-08, not after it, so Alpha 1 (20 December: Find Regions, Find Lines and Read
+> on 200 pages) can be met. Tier 1 keeps its lanes. `source-model` stays in tier 1 and does not hold Alpha 1. Tiers 3 to
+> 7 keep the rule.
 
 ## Format
 
@@ -199,8 +204,8 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 6. `undo-trash-rollback` — tier 1 · GAP 12 · BROKEN 7 · Spec: safety/undo-trash-rollback.md — taking things back, so a wrong edit to the source model is never final: undo, the Trash as a folder, daily snapshots; the safety specs are folded into this one spec (question 31), and what is broken comes first (#5858, #7250 to #7256)
 7. `code-organization` — tier 1 · GAP 34 · BROKEN 0 · Spec: harness/code-organization.md — how the code is laid out and kept tidy, foundational (owner 2026-12-06): first the Swift core module, a package the shared types move into out of view code so unit tests run with no app host and the check needs no runner with a screen (Stages 0, 4 and 5); the guards and the tree in small steps beside the feature lanes (#6608, #6606)
 8. `source-model` — tier 1 · GAP 152 · BROKEN 3 · Spec: source/source-model.md · Also: source/segment-metadata.md, source/segment-actions.md, source/ground-truth.md, source/segments-and-geometry.md, source/readings-and-apparatus.md, source/languages-scripts-signs.md, source/formats-and-training.md, ui/layers-on-the-source.md — the source model: documents, pages, the segment store, attributes and kinds, which every other part reads and writes; #5906 first (question 34). The segment issues (tier 3) sit here until the segment milestones exist on GitHub
-9. `recipes-run` — tier 2 · GAP 17 · BROKEN 0 · Spec: source/recipes-run.md · Also: compute/runner-reliability.md — the runner: a recipe run from Start to the summary; how any run fails, pauses and goes on; the job queue, lanes and throttle; speed first in its lane (pages flow, Kraken in batches on one model, cloud calls in flight; #7335, #7336, #7329, #7334); Run Step's list of steps (#7327) after audited-action-layer; steps at scale
-10. `activity` — tier 2 · GAP 30 · BROKEN 0 · Spec: ui/activity-pane.md — the Activity pane and window, the one job model; a recipe run is one top row with its steps and jobs beneath it; the tree of any depth, the Inspector, the verbs (#7330, #7328), after observable-data-layer
+9. `recipes-run` — tier 2 · GAP 17 · BROKEN 0 · Spec: source/recipes-run.md · Also: compute/runner-reliability.md — the runner: a recipe run from Start to the summary; how any run fails, pauses and goes on; the job queue, lanes and throttle; speed first in its lane (pages flow, Kraken in batches on one model, cloud calls in flight; #7335, #7336, #7329, #7334); Run Step's list of steps (#7327) after audited-action-layer; steps at scale. Worked beside tier 1 from 2026-12-08, for Alpha 1 (owner ruling 2026-12-08)
+10. `activity` — tier 2 · GAP 30 · BROKEN 0 · Spec: ui/activity-pane.md — the Activity pane and window, the one job model; a recipe run is one top row with its steps and jobs beneath it; the tree of any depth, the Inspector, the verbs (#7330, #7328), after observable-data-layer. Worked beside tier 1 from 2026-12-08, for Alpha 1 (owner ruling 2026-12-08)
 11. `segment-representations` — tier 3 · GAP 8 · BROKEN 1 · Spec: source/segment-representations.md — tier 3, not tier 1: none of its 17 issues adds to the segment store; seven read what the store holds (#4762 to #4767) and the rest are the editor and the overlays (#6734 to #6739, #6725, #4890, #4418). Slice 0 is approved and the milestone may merge into source-model (question 31)
 12. `image-enhancement` — tier 4 · GAP 4 · BROKEN 0 · Spec: source/image-enhancement.md — the pages made fit to read (Step 1.1 landed first)
 13. `readers-measured` — tier 4 · GAP 17 · BROKEN 3 · Spec: source/readers.md — each reader measured per script, the default chosen from the measures (2026-11-20 review)
