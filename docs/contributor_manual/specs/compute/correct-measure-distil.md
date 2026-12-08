@@ -199,7 +199,7 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
 ### B. Ground truth, kept apart
 
 - `correct.truth.apart-and-attributed` — **[GAP]** (#5404, #4947) for every step, a person's correction is a record of
-  its own with the person, the time and the unit it corrects; the machine's output it corrects is left as it was; and
+  its own with the person, the time, the unit it corrects, the step and the model that was wrong (owner, 2026-12-08, the learning loop); the machine's output it corrects is left as it was; and
   no model call, check or run writes one (`truth.mark.never-by-a-model`). Built for a line's reading
   (`source.reading.correct-a-line`) and for verdicts (`source.check.verdict-recorded`); not for link decisions,
   concept marks or spelling groupings. *Test (to write):* test_corrections_are_apart.py (one correction per step: the
@@ -274,6 +274,12 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   a step as a row under one group named for the step, and a standing line when a candidate has passed the gate; the
   line opens the step's row in Models. Nothing switches a model from Activity. *Test (to write):*
   ActivityLoopGroupTests.swift; test_loop_jobs_are_grouped.py.
+- `loopstate.correction-rate-falls` — **[GAP]** (#5941; owner, 2026-12-08, the learning loop) after a trained or distilled model is
+  used, the correction rate per page for its step, before and after the switch, is logged with the run (a page's corrections divided by
+  its units, over the pages read since) and shown in the step's Models row beside the held-out error; the loop is working when it falls.
+  Its logs sit beside the run's perf record (`recipes-run.speed.perf-record`), so the manager can read whether a model made the step
+  better. *Test (to write):* test_correction_rate_before_and_after_5941.py (pages read before and after a switch give two rates; a
+  step with no switch has one).
 - `loopstate.switch-only-when-measured-better` — **[GAP]** (#4951, #5337) a trained or distilled model takes over a
   step, for a scope, only after the one gate passed on the report half (`distill.gate.one-rule`), and then by the
   person's Use for This Step, or by itself only where automatic training was chosen in setup. The switch is one
