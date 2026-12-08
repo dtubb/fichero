@@ -85,3 +85,88 @@ class TestOneOperationHasOneUndo:
 
         assert db.get(ActionAudit, result.audit_id) is not None
         assert len(db.all(MutationLog)) == before_logs
+
+
+def _undo_through_the_route(db, audit_id: str):
+    """POST /api/actions/audit/{id}/undo, the one undo route, called as its handler."""
+    import asyncio
+
+    from fastapi import Request
+    from fichero_server.api.routes.system.actions_registry import undo_action
+
+    request = Request(
+        {
+            "type": "http",
+            "headers": [],
+            "client": ("127.0.0.1", 12345),
+            "scheme": "https",
+            "server": ("testserver", 443),
+            "path": f"/api/actions/audit/{audit_id}/undo",
+            "query_string": b"",
+        }
+    )
+    return asyncio.run(
+        undo_action(
+            audit_id,
+            request=request,
+            db=db,
+            x_fichero_library_path="/lib/test.fichero",
+            x_fichero_origin_window=None,
+        )
+    )
+
+
+class TestUndoThroughTheActionLayer:
+    """The undo tests of the retired /api/kg/mutations route, against the one undo route (#7228)."""
+
+    def _delete(self, db, action, params):
+        import fichero_server.api.routes.claim.claims  # noqa: F401
+        import fichero_server.api.routes.entity.entities  # noqa: F401
+        from fichero_server.actions.registry import ActionContext, registry
+
+        return registry.invoke(db, action, params, ActionContext(actor="ui", library_path="/lib/test.fichero"))
+
+    def test_undo_restores_a_deleted_entity(self, db):
+        from fichero_server.models import ActionAudit
+
+        entity = KnowledgeEntity(canonical_name="Test", entity_type=EntityType.person)
+        db.save(entity)
+        forward = self._delete(db, "entity.delete", {"entity_id": entity.id})
+        assert db.get(KnowledgeEntity, entity.id) is None
+
+        _undo_through_the_route(db, forward.audit_id)
+
+        restored = db.get(KnowledgeEntity, entity.id)
+        assert restored is not None
+        assert restored.canonical_name == "Test"
+        assert db.get(ActionAudit, forward.audit_id).undone is True
+        assert db.all(MutationLog) == []
+
+    def test_undo_restores_a_deleted_claim(self, db):
+        claim = KnowledgeClaim(text="Original text.", source_document_id="doc-1")
+        db.save(claim)
+        forward = self._delete(db, "claim.delete", {"claim_id": claim.id})
+        assert db.get(KnowledgeClaim, claim.id) is None
+
+        _undo_through_the_route(db, forward.audit_id)
+
+        restored = db.get(KnowledgeClaim, claim.id)
+        assert restored is not None
+        assert restored.text == "Original text."
+
+    def test_a_second_undo_is_refused_and_changes_nothing(self, db):
+        from fastapi import HTTPException
+        from fichero_server.models import ActionAudit
+
+        entity = KnowledgeEntity(canonical_name="X", entity_type=EntityType.person)
+        db.save(entity)
+        forward = self._delete(db, "entity.delete", {"entity_id": entity.id})
+        _undo_through_the_route(db, forward.audit_id)
+        audits_after_first = len(db.all(ActionAudit))
+
+        with pytest.raises(HTTPException) as exc:
+            _undo_through_the_route(db, forward.audit_id)
+
+        assert exc.value.status_code == 409
+        assert len(db.all(ActionAudit)) == audits_after_first
+        assert db.get(KnowledgeEntity, entity.id) is not None
