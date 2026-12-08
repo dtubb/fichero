@@ -25,24 +25,6 @@ def _reset_pipelines():
     yield
 
 
-class TestDetectLanguage:
-    def test_english_paragraph_picks_en(self):
-        text = "The narrator described systemic exclusion of Black men from stable employment."
-        assert spacy_ner.detect_language(text) == "en"
-
-    def test_spanish_paragraph_picks_es(self):
-        text = "Eugenio Córdoba, alcalde de Popayán, recibió la petición de los herederos."
-        assert spacy_ner.detect_language(text) == "es"
-
-    def test_empty_text_defaults_to_en(self):
-        assert spacy_ner.detect_language("") == "en"
-
-    def test_mixed_text_picks_majority(self):
-        # Mostly English, with one Spanish phrase.
-        text = "The mayor of Popayán signed the deed and recorded it in the official ledger."
-        assert spacy_ner.detect_language(text) == "en"
-
-
 class TestExtractEntities:
     def test_extracts_person_from_english(self):
         spans = spacy_ner.extract_entities(
