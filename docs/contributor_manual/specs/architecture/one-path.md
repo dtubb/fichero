@@ -430,7 +430,7 @@ reset a test calls) stays with a one-line waiver; everything else goes with the 
 - `one-path.engine.one-undo-log` [GAP] (#7174) — Question 9. Undo is the action registry's
   (`POST /api/actions/audit/{id}/undo`). Goes by an existing ruling (`harness/audited-action-layer.md`:
   "`mutations.py::undo_mutation` is ruled to retire (2026-10-04)"): `MutationLog` (`models/knowledge.py:1721`) with
-  its undo route (`POST /api/kg/mutations/{id}/undo`) and its 7 write sites. Waits for the answer: the entity-curation
+  its undo route (`api/routes/kg/mutations.py:139`) and its 7 write sites. Waits for the answer: the entity-curation
   audit undo (`api/routes/kg/entity_curation.py:669`, `:812`). About 400 lines.
   Test: gone; unchanged: `tests/unit/api/test_action_undo.py`.
 - `one-path.engine.one-url-guard` [GAP] (#7174) — Question 13. A URL the engine fetches is judged by
@@ -473,6 +473,7 @@ reset a test calls) stays with a one-line waiver; everything else goes with the 
   `#if os(macOS) && FICHERO_INMEMORY`, which `Package.swift` sets false) and five test files (1,186 lines) inside the
   same condition, which never compile. A comment says the code is "kept, not deleted" (#5271).
   Test: gone; unchanged: the client package's tests.
+  Built 2026-12-07 (#7309): `InMemory/`, its tests, `FICHERO_INMEMORY`, `FICHERO_FORCE_INMEMORY` and the PythonKit dependency are deleted.
 - `one-path.dup.platform-twins` [GAP] (#7174) — Question 8. A coordinator's logic exists once, in a platform-neutral
   extension; the macOS and iOS files hold only what differs. Today six pairs share about 800 identical lines
   (`Views/Reader/Knowledge/DocumentKGWebPaneCoordinatorMacOS.swift` and its iOS twin 371 in 14 functions; the PDF

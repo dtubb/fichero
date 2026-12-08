@@ -23,7 +23,6 @@ The contract lives in `EngineConfig.transportMode` / `localDebugTransportOverrid
 |-----------|----------|-------|-----|
 | `.https` (default) | none — URLSession, cert-pinned where configured | TLS / token | normal launch, remote host |
 | `.uds(path:)` | `FICHERO_FORCE_UDS_PATH=/path` or `FICHERO_FORCE_UDS=1` (app-computed socket) | owner-trusted, no TLS | Dev Local, the UI-test harness |
-| `.inMemory` | `FICHERO_FORCE_INMEMORY` (macOS) — PythonKit in-process | in-process | `⌘R` embedded-engine dev |
 
 **Cross-reference, not restated here**: WHICH transport a client dials is this spec's own
 territory (the table above). WHETHER the engine's own at-rest listen socket should default to
@@ -33,7 +32,7 @@ by this spec's `transport.lan-listener-only-when-checked` (#4037; `harness/engin
 is this spec's own documented default (table above), so the two specs currently agree; if that
 default ever changes, it changes there, not here.
 
-Rules: in-memory wins if both env flags are set; a configured remote host keeps `.https` EXCEPT
+Rules: a configured remote host keeps `.https` EXCEPT
 under `--uitesting`, where the test's explicit transport owns the launch (so a developer's saved
 remote host can't redirect a hermetic test).
 
@@ -45,8 +44,6 @@ remote host can't redirect a hermetic test).
   Pinned: `EngineTransportModeTests.forceUDSPathDialsUDSLocally`.
 - `transport.uds-computed` [OK] — `FICHERO_FORCE_UDS=1` → app-computed container socket.
   Pinned: `EngineTransportModeTests.forceUDSFlagUsesComputedPath`.
-- `transport.inmemory-wins` [OK] — both flags set → `.inMemory`.
-  Pinned: `EngineTransportModeTests.inMemoryWinsOverUDS`.
 - `transport.uitest-owns` [OK] — `--uitesting` transport beats a saved remote host.
   Pinned: `EngineTransportModeTests.uiTestUDSOverrideWinsOverRemoteHost`.
 - `transport.same-result` [PARTIAL] (#4789, → #2383) — engine gives identical read/write results across transports.
@@ -61,14 +58,8 @@ remote host can't redirect a hermetic test).
   no longer describes the sweep, and the lines below do.
   Built 2026-12-01: the gated suite's equivalence sweep covers UDS, HTTPS and the in-process ASGI app:
   the action registry is the same over all three. Pinned: `fichero-server/tests/integration/test_transport_round_trips.py::test_registry_is_identical_across_uds_https_and_in_memory`
-  (ASGI level; the Swift/PythonKit path is `transport.inmemory-contract`). Still open (#2383): remote KG panes.
-  Not built: the Swift/PythonKit path (#4790) and #2383.
-- `transport.inmemory-contract` [GAP] (#4790) — the `.inMemory` transport the app actually uses is
-  **PythonKit in-process**, and it has **no contract test**. `test_in_memory_asgi_round_trip()`
-  (:209) exercises an ASGI in-memory app and its own comment admits it does NOT cover the
-  Swift/PythonKit in-process claim. This is the gap the creative director flagged: bind a test that
-  puts in-memory into the same equivalence sweep (ASGI level, gated) and, separately, a Swift-side
-  test for the real PythonKit path.
+  (ASGI level; the Swift in-memory transport was deleted in #7309). Still open (#2383): remote KG panes.
+  Not built: #2383.
 - `transport.event-delivery` [GAP] — a `claim.updated` change-stream event reaches the **Swift**
   client over each transport; the engine round-trip proves the engine, not the Swift client's
   stream. **Corrected citation (2026-09-18): the tracking issue is #4511** ("no Swift test executes
@@ -96,7 +87,7 @@ behaviour's text changed.
 ### Stage 1 — The Mac's transports agree
 
 #### Step 1.1 — the in-process transport is in the equivalence sweep, or retired with the compile flag (#4790)
-- Behaviours: `transport.same-result`, `transport.inmemory-contract`
+- Behaviours: `transport.same-result`
 - Tests: fichero-server/tests/integration/test_transport_round_trips.py
 - Size: S
 
@@ -207,7 +198,6 @@ Hard-gate: `transport.same-result` (the cross-transport invariant) + `transport.
 - `transport.platform-capability-probe` — **[GAP]** (#3279) one engine capability probe (supports_external_bookmarks, supports_apple_vision_pyobjc, supports_python_mlx_runtime, supports_vector_store) lets mobile clients discover unsupported features by a typed error, not a 500. Not built: needs a decision on the probe route and its fields; no `supports_*` capability exists in the engine.
 - `transport.ios-outbox-never-drops` — **[GAP]** (#3281) each iOS capture carries its target library and host, retries until acked with engine-side content-hash dedupe, survives termination, and surfaces failure with a retry affordance.
 - `transport.ios-import-is-copy-only` — **[GAP]** (#3282) iOS ingest offers upload/copy only, never LINK; the engine rejects LINK from a mobile client with a typed error. Not built: needs a mobile-client identity the engine can trust; `X-Fichero-Client` is attribution only, never authz (`api/auth.py`).
-- `transport.in-memory-behind-compile-flag` — **[OK]** (#5271) the in-memory PythonKit transport is gated behind a compile flag that is off by default: without it PythonKit is not linked, InMemory/* is excluded and `.inMemory` / FICHERO_FORCE_INMEMORY are unavailable; turning it on brings it back. Built 2026-12-01: `Package.swift` `inMemoryTransport = false`; the Dev Local scheme entry is `isEnabled = "NO"`; `dev-uds-engine.sh` starts nothing for `inmemory`. Pinned: `EngineTransportModeTests.inMemoryWinsOverUDS` (`fichero/Tests/Unit/general/Transport/EngineTransportModeTests.swift`).
 - `transport.cli-key-file-belongs-to-the-engine-it-dials` — **[PARTIAL]** (#5419) the CLI never keeps sending a key the engine it dials refused: on 401 it moves to the other key file (plain path / app container), so two engines on one Mac no longer lock each other out. Pinned: `fichero-cli/tests/test_cli_key_follows_engine_5419.py`. Still open: choosing the file by engine (port/state root) up front, so the first request is right. Built 2026-12-01: the part named as still open: with two key files the CLI asks the dialed engine which key is its own before the first request (`GET /api/health?nonce=` answers HMAC(the engine's key, nonce) with no credential) and sends only the key that makes the same proof; one key file asks nothing; no proof, or one neither key makes, leaves the 401 fallback above (`fichero-cli/tests/test_cli_key_follows_engine_5419.py`: `test_the_first_request_carries_the_dialed_engines_key`, `test_one_key_file_asks_for_no_proof`). The tag stays PARTIAL until a ruling lets the line's own text change.
 - `transport.starting-is-not-unreachable` — **[OK]** (#4560) on a normal launch the content pane shows a distinct STARTING state until the first readiness attempt has failed its grace window; "Can't Reach the Server" is shown only for a connection that existed and dropped. Built 2026-12-01, found already on integration: while the engine phase is `.starting` the pane shows the starting words and never reaches the outage branch (`LibraryView.libraryFailureOrRows`); the outage pane needs a failure phase or a load that failed as unreachable. Pinned: `LibraryLoadingIsNotAnOutageUITests.testHealthyLaunchNeverClaimsTheEngineIsUnreachable` (`fichero/Tests/UI/general/Library/LibraryLoadingIsNotAnOutageUITests.swift`, a real embedded launch polled from the first frame) and `ConnectionPresentationTests.startingNarratesNothing` (`fichero/Tests/Unit/general/Views/Components/ConnectionPresentationTests.swift`).
 - `transport.foreign-engine-stops-respawn` — **[OK]** (#4561) after the first `identityMismatch` the spawn supervisor stops respawning, surfaces "Another engine is already serving on this socket", and retries only on a user action or when the socket is observed free. Built 2026-12-01: at launch the socket pre-flight raises the conflict choice before any spawn (`EmbeddedBackendService.resolveLiveSocket`) and the heartbeat leaves a conflict alone; mid-session, the supervised auto-restart loop returns after the first attempt that ends in a conflict or an `identityMismatch` (`EngineLifecycleController.foreignEngineEndsAutoRestart`), so the next attempt is the person's. Pinned: `BackendDropAutoRestartTests.foreignEngineEndsAutoRestart` (`fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift`), `EngineSocketConflictTests.preflightRefusesToSpawn` and `.heartbeatLeavesAConflictAlone` (`fichero/Tests/Unit/general/Services/EngineSocketConflictTests.swift`). The loop itself is not run under test: the decision it reads is.
@@ -219,12 +209,15 @@ Hard-gate: `transport.same-result` (the cross-transport invariant) + `transport.
 - #3279: the capability probe needs a route and field names. Options: (a) fields on `/api/health`, which is unauthenticated, so any caller learns the platform; (b) a new authenticated `/api/capabilities`. Pick (b): a typed, versioned surface and nothing new leaks before auth.
 - #3282: the engine cannot trust `X-Fichero-Client` (attribution only), so "reject LINK from a mobile client" has no identity to key on. Options: (a) bind the client kind to the pairing token at pairing time; (b) the engine refuses LINK whenever the path is not on its own filesystem, with no client identity. Pick (b) first, it needs no new trust, then (a) if mobile-only policy is wanted.
 - #4570: runtime verification in a sandboxed Dev Embedded app is owed. Options: (a) manage only our own child everywhere (the MAS strategy); (b) keep the sweep and add an entitlement. Pick (a), and report a sandbox denial as a denial, never as "found nothing".
-- #4790: a real PythonKit contract test needs the in-memory transport built, and #5271 turned it off. Options: (a) close #4790 as superseded by the compile flag; (b) run the Swift test only in a build with `FICHERO_INMEMORY`. Pick (a) unless the owner wants the transport back.
 - #3281: iOS outbox hardening and the read-cache design are one issue with several behaviours. Options: split the cache design into its own issue, or keep it whole. Pick split.
 - #4789: the 2026-09-09 paragraph of `transport.same-result` ("in-memory is NOT in the sweep", "a THIRD gap") is out of date since the sweep gained the in-process ASGI app, and the acceptance check refuses its removal without a ruling. Options: (a) rule the replacement, so a commit with a `Spec-change:` trailer swaps it for the 2026-12-01 wording; (b) keep it under the `Was:` note. Pick (a).
 - The line `transport.lan-listener-only-when-checked` (2026-12-03 audit): its issue #5736 is closed, and the owner's ruling of
   2026-10-20 in `source/sharing-two-macs.md` removed the "This network" check (`sharing.share-on-choice`, superseded
   by `sharing.listener`). Options: (a) rule the line retired, with a `Spec-change:` trailer, and point at
+  `sharing.listener`; (b) keep it and reword it to Sharing on alone. Pick (a): `sharing.listener` owns the listener.
+- The line `transport.event-delivery` (2026-12-03 audit): it cited #4511, which closed on 2026-11-29 for the test host, not for
+  this test; a new issue is filed for Step 1.2.
+listener`). Options: (a) rule the line retired, with a `Spec-change:` trailer, and point at
   `sharing.listener`; (b) keep it and reword it to Sharing on alone. Pick (a): `sharing.listener` owns the listener.
 - The line `transport.event-delivery` (2026-12-03 audit): it cited #4511, which closed on 2026-11-29 for the test host, not for
   this test; a new issue is filed for Step 1.2.

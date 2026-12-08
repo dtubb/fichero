@@ -314,10 +314,11 @@ ratchet of Step 1.3 is the oldest unbuilt guard that would have stopped a measur
   what the app needs), not from a target setting (SE-0443 has no per-group suppression), not from the schema (the schemas
   file uses `Date` 412 times; the warning is per file). The fix that applies is the **package version**: the repo pins
   1.10.3 (`Package.resolved`), which is warning-free, but `Package.swift` says `from: "1.6.0"`, so the owner's Xcode
-  resolved 1.13.1 and built the warnings the builder never sees. Cap the range at `"1.6.0"..<"1.13.0"` until #947 ships,
-  so every machine resolves the same generator (#4446; issue to file). Test (to write): `check_swift_compiler_warning_ratchet`
+  resolved 1.13.1 and built the warnings the builder never sees. Pin the generator at one exact version (`exact: "1.12.2"` in `tools/openapi-generator/Package.swift`) until #947 ships,
+  so every machine produces the same generator output (#4446). Test (to write): `check_swift_compiler_warning_ratchet`
   refuses a generated-bucket baseline entry with no upstream reference; a `Package.swift` range test in
   `fichero/fichero-api-client/Tests/`.
+  Built 2026-12-07 (#7309): the generated client is committed (`Sources/FicheroAPIClient/Generated/`) and the generator is pinned `exact: "1.12.2"` in `tools/openapi-generator/Package.swift`, which replaces the range cap above; `scripts/check_swift_client_current.py` fails when the committed files differ from a regeneration. The range-test and baseline-reference tests above are still to write.
 - `code-org.ratchet.python-type-warnings` [GAP] — `pyright` in basic mode over the four packages, errors and warnings
   counted against a committed baseline (`pyright_baseline.json` in `scripts/`), never rising; nightly first (minutes over 373 modules), per batch with
   `--since` on touched files once the whole-tree count is stable. ruff needs no ratchet: its set is error-only and at
@@ -665,12 +666,6 @@ Tests: <fichero-server/tests/unit/scripts/test_check_swift_core_boundary.py>, <f
 - Size: S
 Tests: <fichero-server/tests/unit/scripts/test_check_swift_hostless_share.py>, <fichero-server/tests/unit/scripts/test_check_swift_layer_direction.py>
 
-#### Step 0.5 — a package-only train skips the hosted run (issue to file)
-- Behaviours: `code-org.core.train-skips-hosted`
-- Tests: (to write) the Builder pytest for the train rule
-- Depends on: 0.1
-- Size: M
-
 ### Stage 1 — guards first, then the tree
 
 #### Step 1.0 — placement checked on every batch
@@ -700,9 +695,9 @@ Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py, 
 
 #### Step 1.4 — the generator range cap (#6608)
 - Behaviours: `code-org.ratchet.generated-warnings-fixed-at-source`
-- Tests: fichero/fichero-api-client/Tests/FicheroAPIClientTests/GeneratorRangeCapTests.swift; (to write) the generated bucket of `check_swift_compiler_warning_ratchet` at zero on a clean build
+- Tests: scripts/check_swift_client_current.py --self-test (#7309 replaced the range cap with `exact:` in tools/openapi-generator/Package.swift); (to write) the generated bucket of `check_swift_compiler_warning_ratchet` at zero on a clean build
 - Depends on: 1.3
-- State: the `Package.swift` cap and the `Package.resolved` pin (1.10.3) are in place and `GeneratorRangeCapTests` asserts both; the generated-bucket check waits on the Step 1.3 guard `check_swift_compiler_warning_ratchet`, which does not exist yet.
+- State: the generator is pinned `exact:` in `tools/openapi-generator/Package.swift` and its output is committed under `Generated/` (#7309), checked by `scripts/check_swift_client_current.py`; the generated-bucket check waits on the Step 1.3 guard `check_swift_compiler_warning_ratchet`, which does not exist yet.
 - Size: S
 
 #### Step 1.5 — dead code out (#6606)
