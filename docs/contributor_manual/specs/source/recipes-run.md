@@ -908,7 +908,7 @@ Left by the review and the 2026-11-19 runner measure, filed by the audit of 2026
 ### 15. Speed: the Mac's cores are used (owner, 2026-12-08; numbered 15 because 8 is taken)
 
 A run is as fast as the Mac allows: every core busy, no model loaded twice, no page waiting for pages it does not
-need. Baselines are in `recipes-run-speed-baseline.md`; a cell there marked "not measured" is owed from
+need. Baselines are the table at the end of this section; a cell there marked "not measured" is owed from
 `scripts/soak_run.py --limit 30` and `scripts/runtime_matrix.py` on the iMac over the 30 public fixture pages, never
 the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac of 16 GB or less: batching pages through one model satisfies it. Above that, section 15 sizes to the machine (`recipes-run.speed.scales-to-the-machine`); the 6 to 8 pages of Kraken's behaviour is the 16 GB laptop's figure, not a cap.
 
@@ -921,12 +921,17 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   reader batch size 1, accelerator CPU. MPS for the segmenter and the reader is measured first and used only if faster.
   Test (to write): test_kraken_pages_at_once_7335 (N pages in flight on one model load,
   outputs equal to one at a time) and the soak's `runner.speed.kraken-cpu` row on the iMac.
+- `recipes-run.speed.same-as-serial` — **[GAP]** (#7335, #7329, #7336) a batched, threaded or flowing run gives the same results as
+  the serial path on the fixture pages: the segments, the readings and their order identical. It is the first of the three conditions
+  of the landing rule below and is checked by every speed step before its speed is. Baseline: the serial path is the reference; no
+  comparison exists. Test (to write): test_batched_equals_serial_7335 (the fixture pages through the batched path and through the
+  serial one, compared segment by segment and reading by reading).
 - `recipes-run.speed.gpu-first` — **[GAP]** (#7335, #7329) torch models (Kraken's segmenter and reader, YOLO through ultralytics
   `device=mps`) run on the GPU (MPS) when the Mac has one, with pages batched so the GPU is worth it; the CPU is only a fallback,
   and the reason for it is recorded on the run (no MPS, an op MPS lacks, memory). A Core ML export of YOLO for the Neural Engine is
   measured and used if it is faster. Baseline: MPS 11 s against CPU 13 s a page at batch 1 (measured 2026-10-03), so the batch
   size is the lever; the engine's Kraken accelerator defaults to CPU. The pages a minute and the GPU and CPU use before and after
-  are in `recipes-run-speed-baseline.md`. Test (to write): test_torch_models_use_mps_when_present_7335 (the device chosen and the
+  are in the baseline table at the end of this section. Test (to write): test_torch_models_use_mps_when_present_7335 (the device chosen and the
   fallback reason recorded, with a fake device) and the soak's GPU and CPU columns in the real app, not only the dev engine.
 - `recipes-run.speed.threads-for-cpu-work` — **[GAP]** (#7335, #7329) parallel CPU work (line extraction, post-processing) runs on a
   thread pool of cores minus one, because torch, numpy, OpenCV and shapely release the GIL; this works inside the sandbox, which
@@ -954,7 +959,7 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   held only under heavy swap with lag. Baseline: not measured. Test (to write): test_main_thread_hitch_probe_during_a_run_7329 and the
   soak's probe column on the iMac and the 8 GB M1 Air.
 - `recipes-run.speed.kraken-knobs-measured` — **[GAP]** (#7335) each Kraken knob is measured on the fixture pages, seconds a page and
-  accuracy recorded in `recipes-run-speed-baseline.md`, and set to the fastest value that keeps the readings equal or better: device
+  accuracy recorded in the baseline table at the end of this section, and set to the fastest value that keeps the readings equal or better: device
   `mps`; the recognition `batch_size`, with lines bucketed by width; the segmentation input size from the model's `hyper_params`
   (a big scan is not upscaled first); `no_legacy_polygons` (the faster polygon extractor); `num_line_workers` against the thread pool
   (`recipes-run.speed.threads-for-cpu-work`). Baseline: device CPU, reader batch size 1, `num_line_workers=0`; not measured per knob.
@@ -1024,7 +1029,26 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   record, no GPU, token, wait or cause columns, no MCP read. Test (to write): test_run_perf_record_has_every_column_7329 (a fake run
   writes one record per step and page with every column, the MCP read returns it, Save Logs carries it).
 
-Each behaviour's baseline cell in `recipes-run-speed-baseline.md` is replaced by a measured one in the commit that
+Baseline table (the owner's M1 Pro, 8 cores, plugged in, as reported in the issues named; a cell marked "not measured" is owed from
+`scripts/soak_run.py --limit 30` and `scripts/runtime_matrix.py` on the iMac over the 30 public fixture pages, never the owner's
+library; no cell is an estimate). The row's cells are replaced by measured ones in the commit that builds the behaviour:
+
+| Slow spot | Step | Pages a minute | CPU of the engine tree | Idle gap between stages | Model loads | Load vs work | Peak RSS | Cloud: in flight, tokens a page, cached | Source |
+|---|---|---|---|---|---|---|---|---|---|
+| Kraken one page at a time | find regions | about 1 (29 of 108 pages) | 110% (one core of 8) | not measured | not measured | not measured | not measured | n/a | #7329, #7335 |
+| The stage barrier | find lines after find regions | not measured | not measured | step-major per batch: waits for every page | not measured | n/a | n/a | n/a | `recipes-run.md` 3 |
+| Model load per step or folder | one step | not measured | not measured | not measured | one a step or folder | 65 s wall time for 8.7 s of work | not measured | n/a | #7329 |
+| Cloud pages one at a time | review | about 3 (19.7 s a page; 92 pages in about 30 min) | n/a | n/a | n/a | n/a | n/a | 1 in flight, about 12.8k tokens, 0 cached | #7336 |
+| Four outputs, four steps | normalise and translate | each step reads all 92 pages | n/a | n/a | n/a | n/a | n/a | 4 reads of each page | #7336 |
+| Tie Text to Lines re-runs every page; embedding waits on Kraken | tie text, make a vector | not measured | not measured | not measured | not measured | not measured | not measured | n/a | to file |
+| Activity window | the app, not the engine | n/a | the app at 68% of one core while Activity shows | n/a | n/a | n/a | n/a | n/a | #7329 |
+| Progress and failures | every step | shows 0 of N while pages are done | n/a | n/a | n/a | n/a | n/a | n/a | #7334 |
+
+Owed: the iMac run of `python scripts/soak_run.py <fixture folder> --limit 30` and `python scripts/runtime_matrix.py`, per step the columns
+above; an issue for the Tie Text to Lines and embed-wait row, filed by `fichero-builder-imac[bot]` with the label `filed-by-claude`
+(a worker has no GitHub token).
+
+Each behaviour's baseline cell in the table above is replaced by a measured one in the commit that
 builds it; no step flips to [OK] without the target met on the iMac's 30 fixture pages.
 The order for all runner speed work is spec, diagnose, test, fix (owner, 2026-12-08): the behaviours are written here and in
 `runner-reliability.md` D first; where the cause is not known it is diagnosed with measurements (`scripts/soak_run.py`,
@@ -1033,7 +1057,7 @@ later step writes the behaviour's test first and shows it failing at the base, t
 behaviour id it closes. No fix lands without its spec line and its test.
 
 A speed step lands only when all three hold, and its commit message shows them (owner, 2026-12-08): (1) the same results
-as the serial path on the fixture pages, segments, readings and order identical; (2) `scripts/soak_run.py` on 30 pages with
+as the serial path on the fixture pages, segments, readings and order identical (`recipes-run.speed.same-as-serial`); (2) `scripts/soak_run.py` on 30 pages with
 no page lost or done twice, no failure, memory flat, and the app and the desktop responsive (the main-thread hitch probe under 100 ms); (3) pages a minute at the target. Faster but wrong, or right
 but not faster, is not done.
 

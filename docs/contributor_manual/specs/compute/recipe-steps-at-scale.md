@@ -64,6 +64,8 @@ A step on a cloud model is its own kind of remote stage: one provider batch per 
 
 ### Order: step-major inside a batch, batches pipelined
 
+> Owner, 2026-12-08: inside a batch a page goes on to its next step as soon as the step it needs has finished on that page, not after the step has finished on every page (`recipes-run.speed.pages-flow-between-stages`); the step-major text below is the order until that lands.
+
 Inside a batch the order is the recipe's (a step never starts on a page before the step it needs has landed for that
 page), and each model loads once per task (`activity.run.stage-by-stage-no-model-juggling`). Across batches the
 stages pipeline: while batch b's remote stage is queued or running, batch b-1's local steps run here, so neither the
