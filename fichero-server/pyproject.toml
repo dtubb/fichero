@@ -464,7 +464,7 @@ dependencies = [
     # YOLO region finding (#6675, #5525): declared so the lock, and every environment made from it, imports it. A floor,
     # as every shipped dependency is; the lock holds the version `[tool.fichero.mlx_bundle]` installs into the app
     # (tests/unit/scripts/test_ultralytics_declared_6675.py).
-    "ultralytics>=8.4.175",
+    "ultralytics>=8.4.226",
 ]
 
 # Ultralytics declares opencv-python (a second cv2 beside opencv-python-headless) and nvidia-ml-py (Linux GPUs); the
