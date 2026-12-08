@@ -25,6 +25,31 @@ def _reset_pipelines():
     yield
 
 
+class TestDetectLanguage:
+    """The language a page's spaCy model is picked from is `multilingual.detect_language` (#7242)."""
+
+    @staticmethod
+    def _code(text):
+        from fichero_server.llm.multilingual import detect_language
+
+        return detect_language(text).language
+
+    def test_english_paragraph_picks_en(self):
+        text = "The narrator described systemic exclusion of Black men from stable employment."
+        assert self._code(text) == "en"
+
+    def test_spanish_paragraph_picks_es(self):
+        text = "Eugenio Córdoba, alcalde de Popayán, recibió la petición de los herederos."
+        assert self._code(text) == "es"
+
+    def test_empty_text_is_undetermined(self):
+        assert self._code("") == "und"
+
+    def test_mixed_text_picks_majority(self):
+        text = "The mayor of Popayán signed the deed and recorded it in the official ledger."
+        assert self._code(text) == "en"
+
+
 class TestExtractEntities:
     def test_extracts_person_from_english(self):
         spans = spacy_ner.extract_entities(
