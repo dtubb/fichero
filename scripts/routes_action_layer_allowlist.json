@@ -2,14 +2,15 @@
   {
     "file": "fichero-server/src/fichero_server/api/routes/kg/entity_curation.py",
     "function": "refresh_external_authority",
-    "class": "by-design",
-    "reason": "writes the AuthoritySnapshot cache of external authority records after an explicitly requested, opt-in fetch (403 when the setting is off); no curated entity, claim or link row changes. A candidate becomes data only through `entity.link_authority`, which is an audited action."
+    "class": "violation",
+    "reason": "#4831, not mechanical: an async network fetch of external authority records, then an upsert of the AuthoritySnapshot cache; an action would run the fetch inside the write transaction or carry the fetched records as audit params. Needs a decision: audit the cache write, or classify it as a cache (by-design).",
+    "issue": 4831
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/kg/predictions.py",
     "function": "generate_heuristic_predictions",
     "class": "by-design",
-    "reason": "read-only: scores candidate links from existing rows and returns them, no db.save/delete/transaction anywhere in the body — POST is used because the request body carries top_k and entity_id, not because it mutates. Reclassified 2026-09-18 after reading the whole function."
+    "reason": "read-only: scores candidate links from existing rows and returns them, no db.save/delete/transaction anywhere in the body \u2014 POST is used because the request body carries top_k and entity_id, not because it mutates. Reclassified 2026-09-18 after reading the whole function."
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/kg/predictions.py",
@@ -28,14 +29,16 @@
   {
     "file": "fichero-server/src/fichero_server/api/routes/kg/pykeen.py",
     "function": "delete_trained_model",
-    "class": "by-design",
-    "reason": "deletes a model from the on-disk PyKEEN inference store; the route has no library database and writes no library row. A derived model store, not curated data."
+    "class": "violation",
+    "reason": "#4831, not mechanical: deletes a model from the PyKEEN inference store on disk; the route has no library database, and adding one changes its OpenAPI operation. Needs a decision on where model-store actions are audited.",
+    "issue": 4831
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/kg/pykeen.py",
     "function": "verify_prediction",
-    "class": "by-design",
-    "reason": "writes a StoredPrediction (verified flag, notes) to the on-disk PyKEEN inference store; no library row changes. A claim is created from a prediction only through `pykeen.decide_review`, which is an audited action."
+    "class": "violation",
+    "reason": "#4831, not mechanical: writes a StoredPrediction to the PyKEEN inference store, not the library; the route has no library database for the audit row. Same decision as delete_trained_model.",
+    "issue": 4831
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/kg/rebuild.py",
@@ -48,7 +51,7 @@
     "file": "fichero-server/src/fichero_server/api/routes/kg/render.py",
     "function": "render_paragraph",
     "class": "by-design",
-    "reason": "read-only: composes existing KnowledgeClaim rows into prose via db.get() only, no db.save/delete anywhere in the body — POST is used because the request body carries a list of claim_ids, not because it mutates."
+    "reason": "read-only: composes existing KnowledgeClaim rows into prose via db.get() only, no db.save/delete anywhere in the body \u2014 POST is used because the request body carries a list of claim_ids, not because it mutates."
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/kg/sparql.py",
@@ -66,6 +69,6 @@
     "file": "fichero-server/src/fichero_server/api/routes/kg/entity_curation.py",
     "function": "enrich_preview",
     "class": "by-design",
-    "reason": "read-only: fetches candidate Wikidata statements via SPARQL and returns them for the user to review before import — no db.save/delete anywhere in the body. The mutating sibling, enrich_import, now calls registry.invoke() (entity.enrich_import, #4831 batch 4) and is no longer allowlisted here."
+    "reason": "read-only: fetches candidate Wikidata statements via SPARQL and returns them for the user to review before import \u2014 no db.save/delete anywhere in the body. The mutating sibling, enrich_import, now calls registry.invoke() (entity.enrich_import, #4831 batch 4) and is no longer allowlisted here."
   }
 ]

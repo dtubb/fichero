@@ -251,13 +251,3 @@ def test_stale_allowlist_entry_fails(tmp_path):
          "issue": 4831},
     ]), encoding="utf-8")
     assert _mod.check() == 1
-
-
-def test_the_cache_and_model_store_routes_are_classed_by_design_in_the_real_allowlist():
-    """`refresh_external_authority` writes the AuthoritySnapshot cache; the two PyKEEN
-    model-store routes write the on-disk inference store, not the library."""
-    entries = json.loads((_SCRIPT.parent / "routes_action_layer_allowlist.json").read_text(encoding="utf-8"))
-    by_function = {e["function"]: e for e in entries}
-    for name in ("refresh_external_authority", "delete_trained_model", "verify_prediction"):
-        assert by_function[name]["class"] == "by-design", name
-        assert by_function[name]["reason"].strip(), name
