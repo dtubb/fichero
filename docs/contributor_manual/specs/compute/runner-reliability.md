@@ -456,6 +456,10 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   step, requests in flight, tokens a page and cached tokens, and a cloud review runs at least 5 times the baseline's pages a minute
   at the same or lower cost. Baseline: 19.7 s a page, about 12.8k tokens a page, none cached. *Test (to write):*
   test_soak_run_cloud_columns_7336.
+- `runner.speed.perf-log` — **[GAP]** (#7329; `recipes-run.speed.perf-record` owns it) the soak reads the run's perf record (per step and
+  per page: seconds, CPU and GPU %, memory and swap, model loads, device and batch with the reason, tokens in, out and cached, USD, waits
+  and their cause) and fails a run whose record lacks a column or has a wait with no cause; the same record is in Save Logs for Support
+  and over MCP. Baseline: no per-page record. *Test (to write):* test_soak_run_reads_the_perf_record_7329.
 - `runner.mac.stays-usable-while-fast` — **[GAP]** (#7329; extends `runner.mac.stays-usable`) while the cores are in use by a run the app
   takes under 2% of a core for its Activity window (`recipes-run.speed.activity-window-cheap` owns it) and the person's own throttle
   (half the performance cores, background QoS) still applies when the Mac is in use. Swap is allowed; lag is not: the soak's main-thread hitch probe reads under 100 ms while the run uses the machine flat out (`recipes-run.speed.mac-stays-responsive`). *Test (to write):* the soak's

@@ -1015,6 +1015,14 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   pages are done, and a failure carries its detail in words (`run.fail.kinds-table`). Baseline: 0 of N shown while work was
   done, failures with no detail (the owner's run). Test (to write):
   test_progress_counts_done_work_7334.
+- `recipes-run.speed.perf-record` — **[GAP]** (#7329; owner, 2026-12-08: the logs the manager reads to improve Fichero) every run writes a
+  structured perf record per step and per page, kept with the run: seconds, CPU and GPU %, memory and swap, model loads, the device and
+  batch setting and why it was chosen, tokens in, out and cached, USD, and each wait with its cause. The inspector of the selected
+  Activity row shows it (`activity-pane.md`), Save Logs for Support exports it, and it is read over MCP (`fichero_recipes_run_perf`, or
+  the run summary of `fichero_recipes_run_status`). The goal machine is a Mac Ultra: the record shows whether it is used flat out
+  (cores and GPU busy, no wait with no cause). Baseline: memory per step and one `run step <name>:` line exist (section 7); no per-page
+  record, no GPU, token, wait or cause columns, no MCP read. Test (to write): test_run_perf_record_has_every_column_7329 (a fake run
+  writes one record per step and page with every column, the MCP read returns it, Save Logs carries it).
 
 Each behaviour's baseline cell in `recipes-run-speed-baseline.md` is replaced by a measured one in the commit that
 builds it; no step flips to [OK] without the target met on the iMac's 30 fixture pages.
