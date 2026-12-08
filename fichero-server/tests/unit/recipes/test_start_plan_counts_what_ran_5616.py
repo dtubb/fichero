@@ -63,7 +63,10 @@ def test_a_step_the_last_run_left_unfinished_says_how_it_ended(client, db, pages
     job_id = _interrupted_run(db)
     write_start(Path(db.path).parent, {"started_at": "2026-10-08T09:40:00+00:00", "job_id": job_id, "workflows": [],
                                        "pages": 2})  # Start pressed
-    jobs.resume(db)  # the engine starts again: the run is set aside, its steps read ended
+    # The run ended failed, as a set-aside row stored before #6584 reads (an open now pauses an interrupted run,
+    # activity-pane.md States, so `jobs.resume` no longer ends one): its steps read ended.
+    db.execute("UPDATE jobs SET state = 'failed', finished_at = now(), reason = ? WHERE id = ?",
+               [jobs.set_aside_reason(3), job_id])
     assert jobs.read_job(db, job_id)["state"] == "failed"
     statuses = {s["steps"][0]: s for s in runner.status(db, job_id)["steps"]}
     assert statuses["correct"]["state"] == "not run"
