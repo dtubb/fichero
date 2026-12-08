@@ -834,8 +834,8 @@ view's per-step rates (decision 37); no second model.
 
 ### Ruled 2026-12-08 (owner, bug #7330; through the manager): the table is a tree with triangles all the way down
 
-The Activity table is a tree with a disclosure triangle at every level: **Recipe run › Step › File (page) › Segment (region or
-line)**, each row carrying its state, progress, time, model and cost. This extends the 2026-11-28 ruling (Run › Step › File) one
+The Activity table is a tree with a disclosure triangle at every level, usually **Recipe run › Step › File (page) › Segment (region or
+line)** (not a fixed shape, see `activity.run.tree-follows-the-work`), each row carrying its state, progress, time, model and cost. This extends the 2026-11-28 ruling (Run › Step › File) one
 level to the Segment; a Tool (the model call, `activity.run.tree-steps-pages-tools`) stays the level under a Segment, or under a
 File when the step is not segment-scoped. It reads the same job tree (`GET /api/activity/jobs/{id}`); no second model. A field a
 level did not record is empty, never guessed.
@@ -871,6 +871,22 @@ level did not record is empty, never guessed.
   finished collapses to one line with its totals ("12 pages done", its time and cost) and opens on click. Acceptance: when page 5 of
   20 finishes its segments fold into the page's one line, and when a step finishes its pages fold into the step's one line. *Test
   (to write):* ActivityRunTreeFinishedLevelTests.aFinishedLevelIsOneLine.
+
+Owner, 2026-12-08, later (bug #7330, through the manager): the tree is not fixed at four levels. It follows the work as it is
+nested: recipe run, folder, document, step, tool or sub-step, page, region, line, word, or whatever the run has. The four levels above
+are the usual kinds, not a fixed shape.
+
+- `activity.run.tree-follows-the-work` — **[GAP]** (#7330) a run's tree has the levels its work has, each a node of one kind (run,
+  folder, document, step, tool, sub-step, page, region, line, word); a level with only one child folds into its parent's row, so a
+  run of one folder shows no folder row and a step of one tool shows no tool row, and the tree stays short. Acceptance: a run on one
+  folder of two documents shows run, document, step, page; the same run on two folders shows the folder rows too; a step with one tool
+  reads as the step alone. *Test (to write):* ActivityRunTreeShapeTests.aLevelWithOneChildFoldsIntoItsParent and
+  ActivityRunTreeShapeTests.theTreeHasTheLevelsTheRunHas.
+- `activity.run.tree-one-node-model` — **[GAP]** (#7330) one generic node (kind, title, state, progress, time, model, cost, thumbnail,
+  children loaded on open) draws every level, with no view or model per level: the four level behaviours above are that node's kinds.
+  Acceptance: a new kind is a value of the node, and adding one changes no view code. *Test (to write):*
+  ActivityRunTreeShapeTests.oneNodeTypeDrawsEveryKind. *Engine:* the job tree's nodes carry `kind`, `title`, `state`, `progress` and
+  `has_children` (test_job_tree_generic_nodes_7330).
 
 Owner, 2026-12-08, adds (bug #7330, through the manager): every File and Segment row carries its source image and a way to jump to it.
 
