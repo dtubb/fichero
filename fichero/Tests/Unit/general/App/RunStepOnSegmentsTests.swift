@@ -25,11 +25,11 @@ struct RunStepOnSegmentsTests {
             (name: "Review the Reading", steps: ["review", "verify"]),
             (name: "Review the Reading", steps: ["review"]),
             (name: "Modernizacion", steps: ["modernize"]),
-            (name: "Modernizacion", steps: ["modernize"]),
+            (name: "Modernizacion", steps: ["modernize"])
         ]
         #expect(RunStepAgainOnSelectionMenu.distinctNames(steps) == [
             "Transcribe", "Review the Reading (review, verify)", "Review the Reading (review)",
-            "Modernizacion (modernize, 1 of 2)", "Modernizacion (modernize, 2 of 2)",
+            "Modernizacion (modernize, 1 of 2)", "Modernizacion (modernize, 2 of 2)"
         ])
     }
 
