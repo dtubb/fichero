@@ -85,10 +85,8 @@ LAUNCH_BUDGETS_MS = {"first_on_appear_ms": 3000, "connect_after_will_finish_ms":
                      "front_library_after_ready_ms": 1500, "all_libraries_after_ready_ms": 3000}
 
 
-def launch_budgets(lines) -> dict:
-    """The first launch in `lines` (the app's `⏱ name @ N ms` lines) against LAUNCH_BUDGETS_MS. `ok` only when every milestone was
-    logged and every figure is inside its budget: a launch that logged no milestone was not measured, and that is a red."""
-    lines = list(lines)
+def launch_marks(lines) -> dict[str, float]:
+    """Milestone name -> ms since process start, from the first launch in `lines`; a `(detail)` suffix is dropped from the name."""
     at: dict[str, float] = {}
     last = None
     for line in lines:
@@ -100,6 +98,14 @@ def launch_budgets(lines) -> dict:
             break  # a second launch starts again from zero
         last = elapsed
         at.setdefault(name, elapsed)
+    return at
+
+
+def launch_budgets(lines) -> dict:
+    """The first launch in `lines` (the app's `⏱ name @ N ms` lines) against LAUNCH_BUDGETS_MS. `ok` only when every milestone was
+    logged and every figure is inside its budget: a launch that logged no milestone was not measured, and that is a red."""
+    lines = list(lines)
+    at = launch_marks(lines)
     missing = [name for name in LAUNCH_MILESTONES.values() if name not in at]
     figures = {}
     if not missing:

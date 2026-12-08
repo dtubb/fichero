@@ -11,25 +11,24 @@ Prints one line per run, then `PREMAIN-RESULT {json}` (last) with the median and
 never logged a first frame."""
 import argparse
 import json
-import re
 import statistics
 import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
-_LINE = re.compile(r"⏱ (?!launch summary:)(.+?) @ (\d+(?:\.\d+)?)ms\s*$")
-_FIRST_FRAME = "ContentView first-frame"
+from fichero_builder import perf_log_readers
 
 
-def read_launch(lines) -> dict:
+def read_launch(lines: Iterable[str]) -> dict:
     """`pre_main_ms` (earliest milestone) and `first_paint_ms` (the first-frame milestone) from one launch's stderr lines."""
-    marks = [(name, float(ms)) for name, ms in (m.groups() for m in map(_LINE.search, lines) if m)]
-    frame = [ms for name, ms in marks if name.startswith(_FIRST_FRAME)]
-    if not frame:
-        raise ValueError(f"no `{_FIRST_FRAME}` line in the launch log")
-    return {"pre_main_ms": min(ms for _, ms in marks), "first_paint_ms": frame[0]}
+    marks = perf_log_readers.launch_marks(lines)
+    first_frame = perf_log_readers.LAUNCH_MILESTONES["first_frame"]
+    if first_frame not in marks:
+        raise ValueError(f"no `{first_frame}` line in the launch log")
+    return {"pre_main_ms": min(marks.values()), "first_paint_ms": marks[first_frame]}
 
 
 def summarize(runs: list[dict]) -> dict:
@@ -56,7 +55,7 @@ def launch_once(app: Path, timeout: float) -> dict:
         try:
             while time.monotonic() < deadline:
                 text = log.read_text(errors="replace")
-                if _FIRST_FRAME in text:
+                if perf_log_readers.LAUNCH_MILESTONES["first_frame"] in text:
                     return read_launch(text.splitlines())
                 time.sleep(0.25)
             raise ValueError(f"no first frame within {timeout:.0f} s")
