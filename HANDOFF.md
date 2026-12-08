@@ -15,3 +15,10 @@
 
 ## Do not
 Push, stash, run the Xcode build, delete tests without a ruling, hand-edit generated files, commit the two edits above without running their tests.
+
+## Generation 5 update
+- Step 2.1 done (010afc6642). Step 2.2 done except the Swift confirm UI (16d2190603, da070c5972; spec line PARTIAL, `Part of #1847`).
+- Step 2.3 done: artifact.move built, annotation.relink and document.move proven (b6e1cd33a6, 882055936f; `Fixes #3707`). test_action_layer_batch3.py: 16 passed. test_holds_close_6320.py was never seen to finish: run it once.
+- Remaining: 2.4 (#3304 App Intents typed entities + delete confirmation, Swift) and 2.5 (#5262 AppleScript door, Swift/sdef). Swift cannot be built here; if a part needs a guess, say WAITING naming only it.
+- Run pytest from fichero-server with PYTHONPATH=src, --basetemp under the scratchpad (not /Users/Shared), GIT_CONFIG_GLOBAL=/Users/Shared/fichero-worker/audited-action-layer/gc.
+- Final line when all done: DONE <short sha>.
