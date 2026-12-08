@@ -872,6 +872,23 @@ level did not record is empty, never guessed.
   20 finishes its segments fold into the page's one line, and when a step finishes its pages fold into the step's one line. *Test
   (to write):* ActivityRunTreeFinishedLevelTests.aFinishedLevelIsOneLine.
 
+Owner, 2026-12-08, adds (bug #7330, through the manager): every File and Segment row carries its source image and a way to jump to it.
+
+- `activity.run.tree-row-thumbnail` — **[GAP]** (#7330) every File and Segment row has a small thumbnail of its source image, the page
+  or the crop of the segment, read through the app's one thumbnail path and loaded only when the row is on screen and open
+  (`activity.run.tree-children-load-when-opened`); a row with no image shows none, never a placeholder that reads as an image.
+  Acceptance: an open page row and its segment rows each show their thumbnail; a closed row loads none. *Test (to write):*
+  ActivityRunTreeJumpTests.fileAndSegmentRowsCarryAThumbnail.
+- `activity.run.tree-row-jump` — **[GAP]** (#7330; extends `activity.run.page-opens-in-source`) a File or Segment row has a jump button
+  (an arrow, like Finder's reveal) that opens the main window on that page with the segment selected and zoomed, and a double-click on
+  the row does the same. Acceptance: the jump from a segment row selects that segment in the page view and zooms to it; the jump from a
+  page row opens the page; the double-click does what the arrow does. *Test (to write):*
+  ActivityRunTreeJumpTests.jumpFromASegmentRowSelectsThatSegmentInThePageView and ActivityRunTreeJumpTests.doubleClickJumpsToo.
+- `activity.run.tree-failed-row-jumps-to-the-failure` — **[GAP]** (#7330) the jump from a failed row goes to exactly where it failed:
+  the failed segment selected and zoomed, or the page when the failure was the page's. Acceptance: a Read step that failed on
+  line 7 of page 3 jumps to page 3 with line 7 selected. *Test (to write):*
+  ActivityRunTreeJumpTests.aFailedRowJumpsToWhereItFailed.
+
 ### Ruled 2026-11-14 afternoon: the window, the bottom panel, the log, kept exports (decisions 22-29)
 
 - `activity.window.toolbar-tabs` — **[SUPERSEDED 2026-11-15]** (decision 32, the sidebar: `activity.window.sidebar`) **[PARTIAL]** (#6588; decision 23; supersedes the Group by control of
