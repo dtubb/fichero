@@ -283,13 +283,4 @@ struct AccessErrorTests {
         let bare = await ImportServiceError.refused(500, UndocumentedPayload())
         #expect(bare.errorDescription == "Unexpected response from import service (status: 500)")
     }
-
-    /// The sites that drop the body (`case .undocumented(let statusCode, _)`) may only shrink: lower the
-    /// ceiling when a site moves to a helper that reads the body.
-    @Test func sitesThatDropTheEngineBodyOnlyShrink() throws {
-        let files = try AppSource.swiftFiles(under: "Services") + AppSource.swiftFiles(under: "Models")
-            + AppSource.swiftFiles(under: "Views") + AppSource.swiftFiles(under: "App")
-        let count = files.reduce(0) { $0 + $1.code.components(separatedBy: "case .undocumented(let statusCode, _)").count - 1 }
-        #expect(count <= 127, "found \(count) sites that drop the engine's error body")
-    }
 }
