@@ -86,6 +86,10 @@ def test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_packa
     build, test = steps["Build (scheme Dev Local, macOS)"]["run"], steps["Swift unit tests"]["run"]
     assert '-scheme "Fichero (Dev Local)"' in build and "-testPlan fichero " in build
     assert "-only-testing:FicheroTests" in test and "UITests" not in test.replace("-only-testing:FicheroTests", "")
+    # a stuck step ends itself, named, inside the job's own limit (measured on xcode-27: build 20-44 min, tests 12-15 min)
+    build_limit = steps["Build (scheme Dev Local, macOS)"]["timeout-minutes"]
+    test_limit = steps["Swift unit tests"]["timeout-minutes"]
+    assert build_limit == 60 and test_limit == 25 and build_limit + test_limit < swift["timeout-minutes"]
 
 
 def test_xcode_cloud_scripts_never_start_python():

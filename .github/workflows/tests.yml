@@ -273,6 +273,9 @@ jobs:
           restore-keys: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-
       - name: Build (scheme Dev Local, macOS)
         if: steps.xcode.outputs.available == 'true'
+        # Step limits, measured on xcode-27 over twelve integration runs (2026-12-08): the build took 20 to 44 min and the
+        # tests 12 to 15 min; neither ever hung. A stuck step ends itself here, named, inside the job's 90 min.
+        timeout-minutes: 60
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
@@ -280,6 +283,7 @@ jobs:
             -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO | tail -n 200
       - name: Swift unit tests
         if: steps.xcode.outputs.available == 'true'
+        timeout-minutes: 25
         run: |
           set -o pipefail
           xcodebuild test-without-building -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
