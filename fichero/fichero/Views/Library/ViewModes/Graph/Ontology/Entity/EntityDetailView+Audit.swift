@@ -131,7 +131,7 @@ extension EntityDetailView {
         undoingAuditId = auditId
         defer { undoingAuditId = nil }
         do {
-            _ = try await entityService.undoEntityAudit(auditId)
+            try await entityService.undoEntityAudit(auditId)
             auditStatusMessage = "Undo complete"
             await loadAudits()
         } catch {

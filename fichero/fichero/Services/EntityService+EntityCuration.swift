@@ -162,19 +162,25 @@ extension EntityService {
         }
     }
 
-    /// Undo a merge/split audit operation.
-    /// Backed by `/api/kg/entity-curation/audit/{audit_id}/undo`.
-    @discardableResult
-    func undoEntityAudit(_ auditId: String) async throws -> Components.Schemas.EntityAuditResponse {
-        let response = try await client.api.undoEntityOperationApiKgEntityCurationAuditAuditIdUndoPost(
+    /// Undo a merge/split audit operation through the one undo route.
+    /// Backed by `/api/actions/audit/{audit_id}/undo`; the history lists the action rows.
+    func undoEntityAudit(_ auditId: String) async throws {
+        let response = try await client.api.undoActionApiActionsAuditAuditIdUndoPost(.init(
             path: .init(auditId: auditId),
-        )
+            headers: .init(xFicheroOriginWindow: nil)
+        ))
         switch response {
-        case .ok(let okResponse):
-            return try okResponse.body.json
+        case .ok:
+            return
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .notFound(let refusal):
+            throw ServiceError.validationError(
+                (try? refusal.body.json)?.detail ?? "This step is no longer in the project's history.")
+        case .conflict(let refusal):
+            throw ServiceError.validationError(
+                (try? refusal.body.json)?.detail ?? "This step cannot be taken back now.")
         case .undocumented(let code, _):
             throw ServiceError.unexpectedResponse(code)
         }
