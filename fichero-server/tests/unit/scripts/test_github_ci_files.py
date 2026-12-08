@@ -233,6 +233,7 @@ def test_a_run_the_builder_dispatches_for_a_sha_is_never_cancelled_and_only_push
     lock = (ROOT / "fichero-server/uv.lock").read_text()
     pinned = re.search(r'name = "ruff"\nversion = "([^"]+)"', lock).group(1)
     assert f"--with ruff=={pinned}" in builder_run, "the builder tests call ruff: pinned to uv.lock's version"
+    assert "--with '.[history]'" in builder_run, "the status page tests read the history index: the history extra's duckdb"
     assert doc["run-name"] == "${{ inputs.key && format('tests {0}', inputs.key) || '' }}", "empty: GitHub's own name"
     for name in ("changes", "engine", "engine-macos", "contracts", "builder", "swift"):
         checkout = next(s for s in doc["jobs"][name]["steps"] if s.get("uses", "").startswith("actions/checkout"))
