@@ -1,7 +1,6 @@
-#!/usr/bin/env python3
 """Pre-main and first-paint of a built Fichero.app over N cold launches (#3980).
 
-    python scripts/measure_premain.py /path/to/Fichero.app [--runs 5] [--timeout 60]
+    python -m fichero_builder.measure_premain /path/to/Fichero.app [--runs 5] [--timeout 60]
 
 Each run starts the app through LaunchServices (`open -n`) with `FICHERO_LAUNCH_PROFILE_STDOUT=1` and its stderr sent to a file,
 waits for the `ContentView first-frame` line, then quits the app. `LaunchProfile` stamps every line with milliseconds since the

@@ -1,11 +1,8 @@
-"""`scripts/measure_premain.py` reads pre-main and first-paint from one launch's `LaunchProfile` stderr lines (#3980)."""
-import importlib.util
+"""`fichero_builder.measure_premain` reads pre-main and first-paint from one launch's `LaunchProfile` stderr lines (#3980)."""
 import statistics
-from pathlib import Path
 
-SPEC = importlib.util.spec_from_file_location("measure_premain", Path(__file__).resolve().parents[2] / "scripts" / "measure_premain.py")
-measure = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(measure)
+from fichero_builder import measure_premain as measure
+
 
 LOG = [
     "⏱ AppState.init entry @ 2610.4ms",
