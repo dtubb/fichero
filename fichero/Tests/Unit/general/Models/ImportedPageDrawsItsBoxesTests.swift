@@ -112,7 +112,15 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         // swiftlint:disable:next static_over_final_class
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
+        /// The class's state is static and the tests (main actor) read and write it, while URLSession calls
+        /// `startLoading` on its own thread: answering there raced the tests' writes and `reset()` (a torn or
+        /// emptied reply under load). The answer is built on the main queue, in step with the tests.
         override func startLoading() {
+            nonisolated(unsafe) let loading = self
+            DispatchQueue.main.async { loading.answer() }
+        }
+
+        private func answer() {
             let path = request.url?.path ?? ""
             if Self.invokeUnreachable, path == "/api/actions/invoke" {
                 client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
