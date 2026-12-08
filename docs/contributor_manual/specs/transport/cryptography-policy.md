@@ -141,6 +141,9 @@ Every open line names its test, and none of the test files exists yet unless the
   recorded pin (`sharing.certificate-pinned`, `source/sharing-two-macs.md`). Tests:
   `fichero-server/tests/unit/security/test_remote_access_tls_p384.py`; the CLI pin path
   `fichero-cli/tests/test_pairing_pins_a_p384_host.py`; the app pin path `fichero/Tests/Unit/general/Transport/RemoteCertificatePinningP384Tests.swift`.
+  P-384 stays the certificate key: the engine's OpenSSL 3.5 can sign an ML-DSA-65 certificate, but the app's pin code
+  (`RemoteCertificatePinning.subjectPublicKeyInfo`) reads only RSA and EC keys, and no Apple TLS support for ML-DSA
+  certificates was found, so a host serving one could not be paired by the app.
 - `crypto.cert.rotation-with-pin-rollover` [PARTIAL] (#7214) — the host replaces its certificate key on request. Before
   it does, it announces the next pin over the signed-in connection; for a stated window a device accepts the old pin
   or the next one, and after the window only the new one. A device that was away for the whole window is told to
