@@ -910,7 +910,7 @@ Left by the review and the 2026-11-19 runner measure, filed by the audit of 2026
 A run is as fast as the Mac allows: every core busy, no model loaded twice, no page waiting for pages it does not
 need. Baselines are in `recipes-run-speed-baseline.md`; a cell there marked "not measured" is owed from
 `scripts/soak_run.py --limit 30` and `scripts/runtime_matrix.py` on the iMac over the 30 public fixture pages, never
-the owner's library. The one-heavy-model memory rule (section 7) stays: batching pages through one model satisfies it.
+the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac of 16 GB or less: batching pages through one model satisfies it. Above that, section 15 sizes to the machine (`recipes-run.speed.scales-to-the-machine`); the 6 to 8 pages of Kraken's behaviour is the 16 GB laptop's figure, not a cap.
 
 - `recipes-run.speed.kraken-pages-at-once` — **[GAP]** (#7335, #7329) Kraken segments and reads 6 to 8 pages at once on one
   shared model, the count taken from the Mac's cores and free memory, lines batched through one forward pass by similar
@@ -937,6 +937,15 @@ the owner's library. The one-heavy-model memory rule (section 7) stays: batching
   (`process.current_process()._config["semprefix"]`, 31 characters at most) or workers that talk over pipes only may pass. In the
   shipped bundle `sys.executable` is the sandboxed stub and spawned children hang, so any child is the real Python with the
   inherit entitlement. Each path is tested in the real app. Test (to write): test_worker_processes_run_in_the_sandboxed_app_7335.
+- `recipes-run.speed.scales-to-the-machine` — **[GAP]** (#7335, #7329, #7336) every size comes from the measured cores, GPU and free
+  memory, with no fixed constant: the batch size from the GPU's memory, the thread pool from the performance cores, the pages in
+  flight from free memory, and cloud requests in flight at the provider's limit. Above 16 GB the one-heavy-model rule does not
+  apply and, when memory allows, several model copies or steps run at once, Kraken, YOLO, MLX and the embedder side by side
+  (on an Ultra of 24 to 32 CPU cores, 60 to 80 GPU cores and 96 to 512 GB, the runner uses all of it). On 16 GB or less the
+  sizing stays safe and the rule holds. Baseline: the sizes are constants today (`_PAGE_BYTES`, one page in flight on a 16 GB Mac
+  with 4.5 GB free); no Ultra measured. Test (to write): test_sizing_scales_with_the_machine_7335 (a fake 32-core, 192 GB machine
+  picks more pages, threads and models at once than an 8-core, 16 GB one, and an 8 GB machine stays at one heavy model in
+  flight), then the soak on a big Mac.
 - `recipes-run.speed.pages-flow-between-stages` — **[GAP]** (#7329) a page starts a step as soon as the step it needs has
   finished on that page: Find Lines on a page once its regions are done, a cloud review once its local read is done, the
   embedder on a page without waiting for Kraken on the others. The gap between two steps on a run is under 5 seconds
