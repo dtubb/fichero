@@ -404,7 +404,7 @@ lines name, in the spec given.
 
 #### Step 3.3 — the app makes the strongest key the engine accepts
 - Behaviours: `crypto.signin.new-keys-are-strongest-common`
-- Tests: fichero/Tests/Unit/general/Services/ SignInKeyAlgorithmTests (to write)
+- Tests: fichero/Tests/Unit/general/Services/ OwnerKeyStoreAlgorithmTests
 - Depends on: 3.1
 - Size: S
 
@@ -482,7 +482,7 @@ lines name, in the spec given.
 
 | Leg | This surface? | Pins | File |
 |-----|---------------|------|------|
-| Pure rule (Swift) | y | pin rollover; the key algorithm the app makes | Swift cases beside the pin tests; `SignInKeyAlgorithmTests` (to write) |
+| Pure rule (Swift) | y | pin rollover; the key algorithm the app makes | Swift cases beside the pin tests; `OwnerKeyStoreAlgorithmTests` |
 | Availability (Swift) | y | Settings › Sharing shows the exchange per device | to write with Step 1.5 |
 | Backend (pytest) | y | the handshake, the certificate, sign-in algorithms, the cluster key | the files each behaviour names |
 | MCP | n | no new tool | — |
