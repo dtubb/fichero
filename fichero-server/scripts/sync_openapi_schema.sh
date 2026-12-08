@@ -109,15 +109,17 @@ if [ ! -f "$DOCS_SCHEMA" ] || ! cmp -s "$NEW_SCHEMA" "$DOCS_SCHEMA"; then
 fi
 
 # Fast path: if the freshly-exported schema is byte-identical to what the
-# Swift package already has, the OpenAPIGenerator output is current too —
-# no copy, no swift build. Saves ~2-3 minutes on the common no-op case.
+# Swift package already has, the committed generated client is current too —
+# no copy, no regeneration. Saves the generator run on the common no-op case.
 # Slow path runs only when the engine routes actually changed.
 #
 # This makes the sync safe to run on EVERY build (no --skip-openapi-sync
 # flag needed), eliminating the silent-stale-bindings class of bug that
 # 31fc4141 and the page_content decode bug (today) both stemmed from.
 dest_changed=0
-if [ ! -f "$DEST_SCHEMA" ] || ! cmp -s "$NEW_SCHEMA" "$DEST_SCHEMA"; then
+GENERATED_CLIENT="$REPO_ROOT/fichero/fichero-api-client/Sources/FicheroAPIClient/Generated"
+if [ ! -f "$DEST_SCHEMA" ] || ! cmp -s "$NEW_SCHEMA" "$DEST_SCHEMA" \
+    || [ ! -f "$GENERATED_CLIENT/Client.swift" ] || [ ! -f "$GENERATED_CLIENT/Types.swift" ]; then
   dest_changed=1
 fi
 
@@ -127,12 +129,12 @@ if [ "$dest_changed" -eq 0 ]; then
 fi
 
 if [ "$dest_changed" -eq 1 ]; then
-  echo "↻ OpenAPI schema changed — regenerating Swift + Python bindings"
+  echo "↻ OpenAPI schema changed — regenerating the Swift client"
   cp "$NEW_SCHEMA" "$DEST_SCHEMA"
 fi
 
-cd "$REPO_ROOT/fichero/fichero-api-client"
-# Keep output compact while surfacing generation/build signal lines.
-swift build 2>&1 | grep -E "error|warning: Schema|Writing data|Build complete" | head -30 || true
+# The Swift client is committed output of the pinned generator (tools/openapi-generator): rewrite it in this run,
+# next to the CLI and MCP surfaces. scripts/check_swift_client_current.py fails when it is skipped.
+"$REPO_ROOT/tools/openapi-generator/regenerate.sh"
 
-echo "✅ Synced backend OpenAPI schema into Swift client package (fichero-api-client)"
+echo "✅ Synced backend OpenAPI schema and regenerated the Swift client (fichero-api-client/Generated)"

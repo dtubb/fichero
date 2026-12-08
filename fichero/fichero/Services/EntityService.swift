@@ -85,9 +85,9 @@ final class EntityService {
     ///
     /// Routes through `FicheroClient.requestData` — the SAME `ClientTransport` +
     /// auth/library middleware stack the generated `client.api` calls use — so it
-    /// reaches the engine over `.https`, `.uds`, or the in-process `.inMemory`
+    /// reaches the engine over `.https` or `.uds`
     /// transport. A raw `URLSession` to `client.baseURL` could dial only `.https`
-    /// and silently failed over UDS / in-process (the "Loaded 0 entities" symptom).
+    /// and silently failed over UDS (the "Loaded 0 entities" symptom).
     /// Auth (`AuthTokenMiddleware`) and library scoping (`LibraryPathMiddleware`)
     /// are injected by the middleware stack, so no headers are hand-rolled here.
     func endpointData(

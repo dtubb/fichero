@@ -36,10 +36,6 @@ extension EmbeddedBackendService {
             switch transportMode {
             case .uds:
                 return .ownedEmbedded
-            #if os(macOS)
-            case .inMemory:
-                return .ownedEmbedded
-            #endif
             case .https:
                 return .adoptedExternal
             }
@@ -64,9 +60,6 @@ extension EmbeddedBackendService {
         switch transportMode {
         case .https: return true
         case .uds: return false          // container socket; 8765 is not ours
-        #if os(macOS)
-        case .inMemory: return false     // no socket and no port to conflict on
-        #endif
         }
     }
 
@@ -313,10 +306,6 @@ extension EmbeddedBackendService {
         switch transportMode {
         case .uds(let path):
             return await pidOnUnixSocket(path)
-        #if os(macOS)
-        case .inMemory:
-            return nil
-        #endif
         case .https:
             return nil
         }
@@ -388,8 +377,7 @@ extension EmbeddedBackendService {
     ///     `engine.orphan-sweep-precedes-spawn-decision`).
     ///   - transportMode: The transport the port pre-flight checks against.
     ///     Defaults to the real ambient `EngineConfig.transportMode`; injectable
-    ///     so a test can pick a mode where the pre-flight doesn't apply (`.uds`,
-    ///     `.inMemory`) and so exercise the sweep-ordering guarantee with no
+    ///     so a test can pick a mode where the pre-flight doesn't apply (`.uds`) and so exercise the sweep-ordering guarantee with no
     ///     port/pid syscalls at all.
     func resolvePortConflict(
         sweep: () async -> Void = {

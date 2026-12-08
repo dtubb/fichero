@@ -131,19 +131,11 @@ This is a known limitation: [FastAPI Discussion #9900](https://github.com/fastap
 
 ## Dependencies
 
-The FicheroAPIClient package depends on:
-- `swift-openapi-generator` (build plugin)
+The FicheroAPIClient package depends on (the generated client is committed; the generator is pinned in `tools/openapi-generator`):
 - `swift-openapi-runtime` (runtime types)
 - `swift-openapi-urlsession` (HTTP transport)
 
 ## Troubleshooting
-
-### "OpenAPIGenerator is disabled" error
-First build requires trusting the plugin:
-1. Build in Xcode (Cmd+B)
-2. Click the error in Issue Navigator
-3. Click "Trust & Enable"
-4. Build again
 
 ### Warnings about nullable schemas
 These are informational. The post-processor handles most cases. If you see "skipping" warnings, the field may not be properly optional in generated Swift.

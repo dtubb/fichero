@@ -8,8 +8,7 @@ extension FicheroClient {
     /// the HTTP status plus the fully-collected response body as `Data`.
     ///
     /// This is the buffered sibling of `streamLines`. Because it dials through
-    /// `ClientTransport` — URLSession for `.https`, AsyncHTTPClient for `.uds`,
-    /// or the in-process ASGI transport for `.inMemory` — it works over a
+    /// `ClientTransport` — URLSession for `.https`, AsyncHTTPClient for `.uds` — it works over a
     /// UDS-only or socket-less engine where a raw `URLSession` to
     /// `127.0.0.1:8765` would silently fail (the "Loaded 0 entities" symptom).
     /// Auth (`AuthTokenMiddleware`) and library scoping (`LibraryPathMiddleware`)

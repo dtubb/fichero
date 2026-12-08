@@ -26,12 +26,7 @@ struct TestHostTransportGuardTests {
 
     @Test("makeTransport returns the fail-fast transport for every live mode")
     func makeTransportRefusesEveryLiveMode() {
-        var modes: [TransportMode] = [.https, .uds(path: "/tmp/fichero-guard-test.sock")]
-        #if os(macOS)
-        // `.inMemory` boots CPython on first use — the guard must intercept it
-        // BEFORE that happens, which is exactly what this asserts.
-        modes.append(.inMemory)
-        #endif
+        let modes: [TransportMode] = [.https, .uds(path: "/tmp/fichero-guard-test.sock")]
 
         for mode in modes {
             for usage in [FicheroClient.TransportUsage.request, .stream] {

@@ -16,11 +16,7 @@ Transports:
             round-trips module's fixture: own base path, auth enforced).
   * HTTPS — subprocess uvicorn with loopback TLS (same reuse).
   * in-memory ASGI — the FastAPI app object driven in-process (no listener,
-            no socket), the Python twin of the Swift `.inMemory` PythonKit
-            transport. The Swift side of
-            that claim (InMemoryEngineApp + InMemoryTransportSmokeTests /
-            TransportMatrixRoundTripTests) runs under `swift test` via
-            `scripts/gate transport`.
+            no socket). The Swift in-memory transport was removed (#7309).
 
 Wired into the gate: `scripts/gate transport` (and the transport leg of
 `gate verify-all`) runs this file plus the round-trips module, so the matrix
@@ -134,7 +130,7 @@ def test_full_round_trip_over_socket_transports(fixture_name, request):
 
 
 def test_full_round_trip_in_memory_asgi():
-    """In-process ASGI — the Python twin of the Swift `.inMemory` transport.
+    """In-process ASGI.
 
     Reachability + the data path only: the suite conftest disables auth for
     in-process apps, so enforcement claims belong to the subprocess legs

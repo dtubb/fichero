@@ -11,12 +11,10 @@
 #   uds      — external engine on the app's *container* AF_UNIX socket (a /tmp
 #              socket is blocked by the app sandbox). Pair with the app launched
 #              with FICHERO_FORCE_UDS_PATH set to the SAME container path.
-#   inmemory — nothing to start; the app runs the engine in-process (PythonKit)
-#              when launched with FICHERO_FORCE_INMEMORY=1.
 set -u
 # Explicit transport, NO fallback: each mode starts exactly its own transport
 # and nothing else. An unknown mode is a hard error, never a silent default.
-MODE="${FICHERO_DEV_TRANSPORT:?FICHERO_DEV_TRANSPORT must be uds|https|inmemory}"
+MODE="${FICHERO_DEV_TRANSPORT:?FICHERO_DEV_TRANSPORT must be uds|https}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 LOG="${TMPDIR:-/tmp}/fichero-dev-engine.log"
 # Sandboxed Debug app can only reach a socket inside its container (a /tmp
@@ -44,10 +42,6 @@ uds_alive() {
 }
 
 case "$MODE" in
-  inmemory)
-    echo "dev-engine: inmemory mode — app runs the engine in-process, nothing to start"
-    exit 0
-    ;;
   uds)
     SOCK="${FICHERO_UDS_PATH:-$CONTAINER_UDS}"
     export FICHERO_UDS_PATH="$SOCK"
@@ -76,7 +70,7 @@ case "$MODE" in
     for _ in $(seq 1 90); do https_alive && break; sleep 0.5; done
     ;;
   *)
-    echo "dev-engine: ERROR unknown FICHERO_DEV_TRANSPORT='$MODE' (want uds|https|inmemory)" >&2
+    echo "dev-engine: ERROR unknown FICHERO_DEV_TRANSPORT='$MODE' (want uds|https)" >&2
     exit 2
     ;;
 esac

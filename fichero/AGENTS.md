@@ -13,8 +13,8 @@ This subtree is the SwiftUI mac, iPad, and iOS app. The app renders UI, owns win
 
 - First-time setup (Python 3.12, the repo-root `.venv`) is documented once, in
   [../CONTRIBUTING.md](../CONTRIBUTING.md). Do not repeat it here.
-- CLI `xcodebuild` needs `-skipPackagePluginValidation`; the OpenAPIGenerator SPM
-  plugin fails without it. Prefer the Xcode MCP (`BuildProject`) over raw `xcodebuild`.
+- The OpenAPI client is committed (`fichero-api-client/Sources/FicheroAPIClient/Generated/`), so no SPM plugin runs at
+  build time. Regenerate with `tools/openapi-generator/regenerate.sh`. Prefer the Xcode MCP (`BuildProject`) over raw CLI builds.
 
 - **Run target: `Fichero (Dev Embedded)`** — the app spawns its own bundled engine; stop any hand-started engine first (two engines would contend for one UDS socket). The **Local** schemes (e.g. "Fichero (Dev Local)") are for engine development: start the engine yourself with `bash fichero-server/scripts/start_fichero_server.sh`. Transport is a local Unix domain socket, or HTTPS — `https://127.0.0.1:8765` locally, per-host SPKI certificate pinning for paired remote hosts (own devices / Tailscale). Plain HTTP over TCP is never a valid setup.
 - Lint touched Swift with `swiftlint lint fichero/fichero/`. The manager owns the full Xcode build and test gate.

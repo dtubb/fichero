@@ -15,9 +15,7 @@ Metrics
 * Streaming TTFB    : time-to-first-byte on a streaming endpoint (if present),
                       UDS vs TCP; else reported as "none available".
 
-Out of scope (noted, not measured): the Swift/PythonKit IN-MEMORY ASGI transport
-(AsyncHTTPClientTransport driving the app in-process) — not reachable from a pure
-Python harness. The app-side "launch-to-first-authenticated-response p95" layers
+Out of scope (noted, not measured): the app-side "launch-to-first-authenticated-response p95" layers
 on top of these numbers later.
 
 Usage

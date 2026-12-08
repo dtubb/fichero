@@ -10,7 +10,7 @@
 //  `client.requestData` for the generic `endpointData` helper), NOT a raw
 //  `RemoteCertificatePinning.configuredSession()`. A raw URLSession can reach
 //  only `.https` (127.0.0.1:8765) and silently fails over the app's `.uds` /
-//  `.inMemory` transports — the "Loaded 0 entities" bug.
+//  `.uds` transport — the "Loaded 0 entities" bug.
 //
 //  How this catches a bypass: we inject a mock `URLProtocol` onto the URLSession
 //  that FicheroClient's `.https` `URLSessionTransport` is built from. Requests
@@ -21,15 +21,8 @@
 //  "a request was recorded here for method X" is a direct assertion that X went
 //  through the transport rather than bypassing it.
 //
-//  Note on `.inMemory`: the plan called for driving the engine's ASGI app
-//  in-process via `FicheroClient(transportMode: .inMemory)`. That boots CPython
-//  (libpython + `fichero_server.api.main` import via PythonKit) and needs a real
-//  provisioned library DB for these read endpoints to return anything but a
-//  library-not-found error — indistinguishable from a transport error and not
-//  available in a headless unit test. Per the plan's documented fallback, we
-//  assert the requests flow through the injected transport instead. The mock
-//  session exercises the SAME code path (`client.transport` + middleware stack)
-//  that `.uds` / `.inMemory` use; only the concrete transport differs.
+//  The mock session exercises the SAME code path (`client.transport` + middleware stack)
+//  that `.uds` uses; only the concrete transport differs.
 //
 
 @testable import Fichero

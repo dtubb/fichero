@@ -55,9 +55,8 @@ struct SegmentMappingTests {
         // chain is the exact thing `AppSource.sibling` was added to stop, and
         // it names `fichero-api-client` as the example.
         //
-        // There is only ONE `openapi.json` in the package, and both
-        // generations of the client — Xcode's build-tool plugin and SwiftPM's
-        // — are produced from it. So this reads the single source of truth,
+        // There is only ONE `openapi.json` in the package, and the
+        // committed generated client is produced from it. So this reads the single source of truth,
         // which is also why it is sounder than reading generated Swift.
         //
         // Same idiom as `DocumentConverterFieldSourceTests.typedDocumentKeys`

@@ -66,12 +66,11 @@ tiers (Dev, Alpha, Beta, Release) and two flavors:
   connects to an engine you run yourself:
   `bash fichero-server/scripts/start_fichero_server.sh`.
 
-Command-line build (from repo root). `-skipPackagePluginValidation` is required — the
-OpenAPIGenerator SPM plugin fails without it:
+Command-line build (from repo root). The OpenAPI client is committed, so no plugin flag is needed:
 
 ```bash
 xcodebuild -project fichero/fichero.xcodeproj -scheme Fichero \
-  -configuration Debug -skipPackagePluginValidation build
+  -configuration Debug build
 ```
 
 To launch an already-built `.app`, use the helper rather than exec-ing the
