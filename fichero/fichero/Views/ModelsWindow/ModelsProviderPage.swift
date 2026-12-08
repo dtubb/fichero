@@ -1,3 +1,4 @@
+import FicheroAPIClient
 import SwiftUI
 
 /// One added provider's page in the Models window's detail pane (`models.providers.detail`, #6588): its state, the key
@@ -53,9 +54,22 @@ struct ModelsProviderPage: View {
         isWorking = true
         defer { isWorking = false }
         switch action {
-        case "Remove Key": if await store.removeKey(type: row.type) { testResult = nil }
+        case "Remove Key": if await store.removeKey(type: row.type) { testResult = nil; await store.load() }
         case "Test": testResult = await store.test(type: row.type)
-        default: if await store.replaceKey(type: row.type, key: key) { key = "" }
+        default: if await store.replaceKey(type: row.type, key: key) { key = ""; await store.load() }
         }
     }
+}
+
+#Preview("An added provider") {
+    let row = ModelsProviderRules.rows(
+        catalog: [.init(type: "openai", name: "OpenAI", summary: "GPT models in the cloud", isLocal: false, isBuiltin: false, hasKey: true)],
+        added: [.init(type: "openai", enabled: true, hasKey: true, error: nil)]
+    )[0]
+    return ModelsProviderPage(
+        row: row,
+        store: ModelsProvidersStore(service: ProviderAPIService(ficheroClient: FicheroClient(libraryPath: nil))),
+        models: ["gpt-5.5", "gpt-5.5-mini"]
+    )
+    .frame(width: 640, height: 480)
 }

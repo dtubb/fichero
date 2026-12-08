@@ -1,3 +1,4 @@
+import FicheroAPIClient
 import SwiftUI
 
 /// The add flow of one provider, in the Models window's detail pane (`models.providers.add`, #6588): what it is, what it
@@ -63,6 +64,7 @@ struct ModelsProviderAddPage: View {
         key = ""
         saved = true
         onSaved()
+        await store.load()
     }
 
     /// Asks the engine to test the saved key.
@@ -71,4 +73,14 @@ struct ModelsProviderAddPage: View {
         defer { isWorking = false }
         testResult = await store.test(type: row.type)
     }
+}
+
+#Preview("Add a cloud provider") {
+    let row = ModelsProviderRules.rows(
+        catalog: [.init(type: "anthropic", name: "Anthropic", summary: "Claude models in the cloud", isLocal: false,
+                        isBuiltin: false, hasKey: false, keyURL: "https://console.anthropic.com", readsPictures: true)],
+        added: []
+    )[0]
+    return ModelsProviderAddPage(row: row, store: ModelsProvidersStore(service: ProviderAPIService(ficheroClient: FicheroClient(libraryPath: nil)))) {}
+        .frame(width: 640, height: 480)
 }

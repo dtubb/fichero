@@ -126,7 +126,8 @@ struct ModelsPaneView: View {
             }
         }
         .navigationSplitViewColumnWidth(min: 190, ideal: 220)
-        // The macOS sidebar footer: Add Provider opens the find-and-add page in the detail pane (`models.providers.add-button-at-sidebar-foot`).
+        // The macOS sidebar footer: Add Provider opens the find-and-add page in the detail pane
+        // (`models.providers.add-button-at-sidebar-foot`).
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button { item = .addProvider } label: { Label(ModelsProviderRules.addButtonTitle, systemImage: "plus") }
                 .buttonStyle(.borderless)

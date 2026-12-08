@@ -31,7 +31,7 @@ final class ModelsProvidersStore {
     }
 
     /// Adds a provider and, when a key was typed, saves it (the engine and the app's Keychain, `setAPIKey`), then reads the
-    /// rows again. Returns whether it went through; `failure` says why when not.
+    /// rows are read again by the caller (`load`). Returns whether it went through; `failure` says why when not.
     func add(type: String, key: String) async -> Bool {
         do {
             _ = try await service.createProvider(providerType: type)
@@ -41,16 +41,16 @@ final class ModelsProvidersStore {
             failure = error.localizedDescription
             return false
         }
-        await load()
-        return failure == nil
+        failure = nil
+        return true
     }
 
-    /// Replaces the saved key (engine and Keychain), then reads the rows again.
+    /// Replaces the saved key (engine and Keychain).
     func replaceKey(type: String, key: String) async -> Bool {
         await change { try await self.service.setAPIKey(providerType: type, apiKey: key) }
     }
 
-    /// Removes the saved key (engine and Keychain), then reads the rows again.
+    /// Removes the saved key (engine and Keychain).
     func removeKey(type: String) async -> Bool {
         await change { try await self.service.deleteAPIKey(providerType: type) }
     }
@@ -60,8 +60,8 @@ final class ModelsProvidersStore {
             failure = error.localizedDescription
             return false
         }
-        await load()
-        return failure == nil
+        failure = nil
+        return true
     }
 
     /// The engine's words for a connection test of the provider; a round trip that did not verify the key says so (#4816).

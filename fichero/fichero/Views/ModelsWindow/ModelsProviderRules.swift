@@ -92,10 +92,17 @@ enum ModelsProviderRules {
     }
 
     /// The words of the add page (`models.providers.add`): what the provider is, what it costs, what it reads.
-    static func addWords(for row: Row) -> (what: String, cost: String, reads: String) {
-        (what: row.summary,
-         cost: row.isLocal ? "Runs on this Mac: no cost." : "Billed by \(row.name) to your account, by use.",
-         reads: row.readsPictures ? "Reads page pictures and text." : "Reads text only.")
+    static func addWords(for row: Row) -> AddWords {
+        AddWords(
+            what: row.summary,
+            cost: row.isLocal ? "Runs on this Mac: no cost." : "Billed by \(row.name) to your account, by use.",
+            reads: row.readsPictures ? "Reads page pictures and text." : "Reads text only.")
+    }
+
+    struct AddWords: Equatable, Sendable {
+        let what: String
+        let cost: String
+        let reads: String
     }
 
     /// Whether Save is offered: a provider that takes a key needs one typed (spaces around it do not count); any other adds
