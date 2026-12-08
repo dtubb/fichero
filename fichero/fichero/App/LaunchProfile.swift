@@ -66,7 +66,7 @@ enum LaunchProfile {
         emitToStderrIfProfiling(label)
         if let line = summaries.withLock({ $0.record(name.description, atMs: elapsedMs) }) {
             logger.info("⏱ \(line, privacy: .public)")
-            emitToStderrIfProfiling(line)
+            if profileToStderr { FileHandle.standardError.write(Data("⏱ \(line)\n".utf8)) }
         }
     }
 

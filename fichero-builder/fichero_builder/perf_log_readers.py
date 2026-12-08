@@ -8,8 +8,8 @@ import json
 import math
 import re
 
-_LAUNCH = re.compile(r"⏱ (.+?) @ (\d+(?:\.\d+)?)ms\s*$")
-_SUMMARY_OVER = re.compile(r"⏱ launch summary: (.*)$")
+_LAUNCH = re.compile(r"⏱ (?!launch summary:)(.+?) @ (\d+(?:\.\d+)?)ms\s*$")
+_SUMMARY_OVER = re.compile(r"⏱ launch summary: (.*?)(?: @ \d+(?:\.\d+)?ms)?\s*$")
 _TOOK = re.compile(r"⏱ (.+?) took (\d+(?:\.\d+)?)ms(?:: (.*))?$")
 _LAP = re.compile(r"(.+?) (\d+(?:\.\d+)?)ms$")
 _DETAIL = re.compile(r"\s*\([^()]*\)$")  # a trailing "(detail)" is the call's context, not part of the phase's name
@@ -88,6 +88,7 @@ LAUNCH_BUDGETS_MS = {"first_on_appear_ms": 3000, "connect_after_will_finish_ms":
 def launch_budgets(lines) -> dict:
     """The first launch in `lines` (the app's `⏱ name @ N ms` lines) against LAUNCH_BUDGETS_MS. `ok` only when every milestone was
     logged and every figure is inside its budget: a launch that logged no milestone was not measured, and that is a red."""
+    lines = list(lines)
     at: dict[str, float] = {}
     last = None
     for line in lines:
