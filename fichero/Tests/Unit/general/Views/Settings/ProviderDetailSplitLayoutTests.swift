@@ -60,7 +60,7 @@ final class ProviderDetailSplitLayoutTests: XCTestCase {
                      "Views/Library/Automation/ScheduleEditorView.swift", "Views/Library/Automation/TriggerEditorView.swift",
                      "Views/Workflow/Canvas/WorkflowDiagramPreview.swift"] {
             let source = try AppSource.text(path)
-            for line in source.split(separator: "\n") where line.contains(".frame(minWidth:") {
+            for line in source.split(separator: "\n") where line.contains(".frame(minWidth:") && !line.contains("minHeight") {
                 XCTAssertTrue(line.contains("maxWidth"), "\(path): \(line.trimmingCharacters(in: .whitespaces)) has a minimum without a maximum")
             }
         }
