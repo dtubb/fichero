@@ -182,21 +182,27 @@ Earlier documents, now folded in or kept as the manual:
   classed by-design with that reason; `undo_mutation` goes in step 1.2. The behaviour is [OK]
   when the guard reports no violation. Pinned:
   `fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py`.
-- `actions.no-residual-direct-mutations` — **[BROKEN]** (#4084) no handler anywhere under
+- `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
   `api/routes/` writes outside a registered action without a recorded class and reason.
-  `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 342 of 566 mutating
-  handlers with no `registry.invoke` in their body, 330 of them unreviewed (system 62, document
+  `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 341 of 566 mutating
+  handlers with no `registry.invoke` in their body, 329 of them unreviewed (system 62, document
   62, workflow 49, ai 44, ingest 31, auth 30, the rest smaller). This spec's step makes the list
   a ratchet over the whole tree: each handler is classed (action, read-only, setting, job,
   owner question) and the count of unclassed or direct writers may only fall. Moving a
   package's handlers onto actions is a step in the spec that owns that package. Pinned (the
   list itself): `fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py`.
-- `audit.research-source-actions` — **[PARTIAL]** (#4435) creating a research source is the
+  Built: `audit_routes_outside_action_layer.py --check` fails on a bare handler that is in
+  neither the allowlist nor `fichero-server/scripts/routes_outside_action_layer_baseline.json`
+  (329 handlers today), and on a baseline entry that is now classed, calls `registry.invoke` or
+  is gone, so the unreviewed count can only fall
+  (`test_the_ratchet_holds_on_the_real_tree`). Not built: a class for each of the 329.
+- `audit.research-source-actions` — **[OK]** (#4435) creating a research source is the
   undoable action `research.source.create`
   (`fichero-server/tests/unit/models/test_research_notes_actions.py`, `test_create_source_is_undoable`).
-  Not built: `POST /api/research/tools/browser-save` (`api/routes/research/tools.py`) still
-  imports the page without an action, so the save has no audit row and no undo. Test to write:
-  a browser save writes one audit row and is taken back through its inverse.
+  Built: `POST /api/research/tools/browser-save` (`api/routes/research/tools.py`) fetches the
+  page outside the action and imports it through `research.browser_save`: one audit row, taken
+  back through the inverse `document.delete`
+  (`test_a_browser_save_writes_one_audit_row_and_its_inverse_takes_the_document_back`).
 - `audit.cli-writes-go-over-http` — **[OK]** (#2888, #4847) the CLI reaches no capability in
   process: no import of the database, the registry or a route function, only types, HTTP
   importers and a short reasoned allowlist of modules that cannot write a library. Pinned:
