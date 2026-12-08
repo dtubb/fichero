@@ -560,6 +560,49 @@ def test_a_one_step_train_whose_candidate_checks_nothing_is_not_run_never_green(
     assert res.result == "cancelled" and not res.landed and res.again == ["a"]
 
 
+def test_green_runs_says_whether_every_selected_package_ran(tmp_path, monkeypatch):
+    """A red first package stops the later ones: that run is not finished, and no pytest summary line makes it so (trains 00:57, 01:37, 01:41)."""
+    red = {"ok": False, "exit_code": 1, "stdout_tail": "FAILED a/tests/test_x.py::t\n1 failed in 0.1s", "stderr_tail": "", "argv": [], "seconds": 0}
+    green = {**red, "ok": True, "exit_code": 0, "stdout_tail": "1 passed in 0.1s"}
+    monkeypatch.setattr(check_tool, "whole_tests_rung", lambda tree, d, cfg, t: red if d == "a/tests" else green)
+    assert check_tool.green_runs(tmp_path, [], ("a/tests", "b/tests"), check_tool.Config(), 5)["complete"] is False
+    assert check_tool.green_runs(tmp_path, [], ("b/tests", "a/tests"), check_tool.Config(), 5)["complete"] is True
+    assert check_tool.green_runs(tmp_path, [], ("b/tests",), check_tool.Config(), 5)["complete"] is True
+
+
+def test_a_base_run_that_stopped_at_its_first_red_package_judges_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    cand = _commit_file(r, "a.txt")
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ("a/tests", "b/tests"))
+    fail = "FAILED a/tests/test_x.py::t - assert\n1 failed in 0.1s"
+    monkeypatch.setattr(check_tool, "green_runs", lambda tree, *a, **k: {"ok": False, "complete": False, "runs": [{"stdout_tail": fail}]})
+    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
+    ok, said = rung("whole-tests", cand)
+    assert ok is None and "did not run" in said, "a base whose later packages never ran is held, not judged"
+
+
+def test_a_whole_file_rerun_runs_the_files_and_a_run_of_no_case_is_not_run_never_red(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    cand = _commit_file(r, "a.txt")
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    asked = []
+    row = {"ok": False, "exit_code": 5, "runs": [{"stdout_tail": "no tests ran in 0.01s"}]}
+    monkeypatch.setattr(check_tool, "green_runs", lambda tree, files, *a, **k: asked.append(list(files)) or row)
+    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
+    ok, said = rung("whole-tests", cand, only=["p/tests/test_a.py::t1", "p/tests/test_a.py::t2", "p/tests/test_b.py::t3"])
+    assert asked == [["p/tests/test_a.py", "p/tests/test_b.py"]], "each failing case's whole file, once"
+    assert ok is None and "NOT RUN" in said
+
+
 def test_a_runner_fault_benches_every_slot_of_its_machine_for_two_hours_and_a_canary_there_ends_no_down_fact(state, monkeypatch):
     """local.check.swift-runner-benched (2026-12-06 00:10-02:05: the iMac's TCC deny failed gate, gate2, gate3, gate5, gate6 in turn,
     each right after a canary on gate said fit and ended the down fact)."""

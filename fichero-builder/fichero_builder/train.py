@@ -1067,9 +1067,13 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             if name == "guards":  # a known-gap row for an endpoint this candidate adds is the candidate's, not the pinned copy (#7196)
                 stricter += tuple(f for f in check_tool.new_route_gap_files(repo, base, cand, cfg, pinned) if f not in stricter)
             tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")), stricter_from_head=stricter)
-            if name == "whole-tests" and only:  # the step search: only those cases, on one step alone
-                r = check_tool.green_runs(tree, list(only), (), cfg, 1800)
-                return bool(r.get("ok")), "\n".join((x.get("stdout_tail") or "") for x in r.get("runs") or [r])[-3000:]
+            if name == "whole-tests" and only:  # the step search: the whole file of each named case, on one step alone
+                r = check_tool.green_runs(tree, list(dict.fromkeys(i.split("::")[0] for i in only)), (), cfg, 1800)
+                from fichero_builder import ci
+                said = "\n".join((x.get("stdout_tail") or "") for x in r.get("runs") or [r])[-3000:]
+                if not r.get("ok") and not r.get("timed_out") and INFRA_WORDS.search(said) and not ci.failing(said):  # no case ran: not run, never red
+                    return None, f"whole-tests: NOT RUN: the rerun executed no test case\n{said[-600:]}"
+                return bool(r.get("ok")), said
             if name == "guards" and only:
                 g = guards_on(cand, list(only))
                 return bool(g.get("ok")), "\n".join(f"{x['name']}: {'ok' if x.get('ok') else 'red'}" for x in g.get("results") or [])
@@ -1173,6 +1177,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             try:
                 btree = check_tool._scratch_tree(repo, base, pinned, cfg, overlay=False)
                 b = check_tool.green_runs(btree, [], dirs, cfg, 1800)
+                if not b.get("ok") and b.get("complete") is False:  # a red package stopped the later ones: the base did not run them all
+                    return {"ok": False, "failing": []}
                 return {"ok": bool(b.get("ok")), "failing": ci.failing("\n".join((x.get("stdout_tail") or "") for x in b.get("runs") or [b]))}
             finally:
                 if btree:
