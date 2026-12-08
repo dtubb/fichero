@@ -118,3 +118,33 @@ struct ActivityStageCardsTests {
         #expect(SetupStages.stage(of: "check") == nil && SetupStages.stage(of: "export") == nil)
     }
 }
+
+/// #7330: the panel named Read for a run that was in Review, and its list stopped at Normalise with Translate after it. Each run of
+/// the recipe is a card named as the engine names it, with its own count.
+@MainActor
+struct ActivityRealStageCardsTests {
+    static let treeJSON = """
+    {"id":"r1","kind":"run-a-recipe","name":"Run the recipe","subject":"r1","state":"running","done":32,"total":32,
+     "stages":[
+       {"steps":["read-a-page"],"title":"Read","card":"workflow","state":"done","child_id":"w0",
+        "account":{"state":"done","pages_total":32,"pages_done":32}},
+       {"steps":["review-the-reading"],"title":"Review 1","card":"workflow","state":"done","child_id":"w1",
+        "account":{"state":"done","pages_total":32,"pages_done":32}},
+       {"steps":["review-the-reading"],"title":"Review 2","card":"workflow","state":"running","child_id":"w2",
+        "account":{"state":"running","pages_total":32,"pages_done":0}},
+       {"steps":["translate-transliterate-normalise"],"title":"Normalise","card":"workflow","state":"waiting","child_id":"w3"},
+       {"steps":["translate-transliterate-normalise"],"title":"Translate","card":"workflow","state":"waiting","child_id":"w4"}],
+     "children":[]}
+    """
+
+    @Test("each run is a card with the engine's name and its own count, in the engine's order, Translate after Normalise")
+    func realStepsWithCounts() throws {
+        let tree = try JSONDecoder().decode(Components.Schemas.JobTree.self, from: Data(Self.treeJSON.utf8))
+        let cards = ActivityDetails.stageCards(of: ActivityJobNode(tree))
+        #expect(cards.map(\.title) == ["Read", "Review 1", "Review 2", "Normalise", "Translate"])
+        #expect(cards.map(\.done) == [32, 32, 0, 0, 0])
+        #expect(cards.map(\.total) == [32, 32, 32, 0, 0])
+        #expect(Set(cards.map(\.id)).count == cards.count, "no two cards share an id")
+        #expect(cards[2].state == .running && cards[1].state == .done)
+    }
+}
