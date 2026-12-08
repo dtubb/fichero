@@ -191,6 +191,7 @@ struct ProviderDetailView: View {
                         Text(result.message)
                             .font(.caption)
                             .foregroundColor(result.success ? .secondary : .red)
+                            .fixedSize(horizontal: false, vertical: true)
 
                         if let model = result.modelTested {
                             Text("Model: \(model)")
@@ -239,6 +240,7 @@ struct ProviderDetailView: View {
                         Text("Couldn't remove the model: \(modelDeleteError)")
                             .font(.caption)
                             .foregroundColor(.red)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     if isLoadingModels {
                         ProgressView("Loading models...")
@@ -252,6 +254,7 @@ struct ProviderDetailView: View {
                             Text(modelsLoadError)
                                 .font(.caption)
                                 .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                             Button("Retry") {
                                 Task { await loadModels() }
                             }
@@ -391,6 +394,7 @@ extension ProviderDetailView {
                 Text("Enter a new key to replace the saved one")
                     .font(.caption)
                     .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 HStack {
                     Button("Replace Key") {
@@ -410,6 +414,7 @@ extension ProviderDetailView {
                         Text(keyError)
                             .font(.caption)
                             .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             } else {
@@ -438,6 +443,7 @@ extension ProviderDetailView {
                         Text(keyError)
                             .font(.caption)
                             .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -445,6 +451,7 @@ extension ProviderDetailView {
             Text("Keys are stored securely in macOS Keychain")
                 .font(.caption)
                 .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

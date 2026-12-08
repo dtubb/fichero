@@ -41,11 +41,11 @@ struct ScheduleEditorView: View {
         PlatformHSplitView {
             // Left panel - Form
             formPanel
-                .frame(minWidth: 350, idealWidth: 400, maxWidth: 500)
+                .frame(minWidth: 350, idealWidth: 400, maxWidth: 500, maxHeight: .infinity)
 
             // Right panel - Preview/Help
             previewPanel
-                .frame(minWidth: 300, idealWidth: 350)
+                .frame(minWidth: 300, idealWidth: 350, maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationTitle(isEditing ? "Edit Schedule" : "New Schedule")
         .toolbar {

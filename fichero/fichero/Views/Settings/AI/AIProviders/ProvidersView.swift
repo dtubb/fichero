@@ -69,7 +69,7 @@ struct ProvidersView: View {
                     catalogEntry: catalog.first { $0.providerType == provider.providerType },
                     onUpdate: loadProviders
                 )
-                .frame(minWidth: 350)
+                .frame(minWidth: 350, idealWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack {
                     Image(systemName: "cpu")

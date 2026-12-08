@@ -74,7 +74,7 @@ struct WorkflowDiagramPreview: View {
                         WorkflowMermaidView(mermaidCode: mermaidCode ?? "")
                             .background(Color(platformColor: .textBackgroundColor))
                     }
-                    .frame(minWidth: 300)
+                    .frame(minWidth: 300, idealWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
 
                     // Right: Python Code
                     VStack(spacing: 0) {
@@ -122,7 +122,7 @@ struct WorkflowDiagramPreview: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                     }
-                    .frame(minWidth: 400)
+                    .frame(minWidth: 400, idealWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
