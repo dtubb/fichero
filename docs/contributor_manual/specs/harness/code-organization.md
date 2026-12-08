@@ -665,6 +665,12 @@ Tests: <fichero-server/tests/unit/scripts/test_check_swift_core_boundary.py>, <f
 - Size: S
 Tests: <fichero-server/tests/unit/scripts/test_check_swift_hostless_share.py>, <fichero-server/tests/unit/scripts/test_check_swift_layer_direction.py>
 
+#### Step 0.5 — a package-only train skips the hosted run (issue to file)
+- Behaviours: `code-org.core.train-skips-hosted`
+- Tests: (to write) the Builder pytest for the train rule
+- Depends on: 0.1
+- Size: M
+
 ### Stage 1 — guards first, then the tree
 
 #### Step 1.0 — placement checked on every batch
