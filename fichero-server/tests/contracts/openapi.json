@@ -30601,70 +30601,6 @@
         }
       }
     },
-    "/api/images/batch-apply/{batch_id}/undo": {
-      "post": {
-        "tags": [
-          "images",
-          "images"
-        ],
-        "summary": "Undo Batch Image Operation",
-        "description": "Reverse every completed derived child recorded by an image batch.",
-        "operationId": "undo_batch_image_operation_api_images_batch_apply__batch_id__undo_post",
-        "parameters": [
-          {
-            "name": "batch_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Batch Id"
-            }
-          },
-          {
-            "name": "X-Fichero-Origin-Window",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "nullable": true,
-              "title": "X-Fichero-Origin-Window"
-            }
-          },
-          {
-            "name": "X-Fichero-Client",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "nullable": true,
-              "title": "X-Fichero-Client"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BatchImageUndoResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/images/crops/batch": {
       "post": {
         "tags": [
@@ -59759,34 +59695,6 @@
           "operation"
         ],
         "title": "BatchImageApplyRequest"
-      },
-      "BatchImageUndoResponse": {
-        "properties": {
-          "batch_id": {
-            "type": "string",
-            "title": "Batch Id"
-          },
-          "deleted_child_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Deleted Child Ids"
-          },
-          "removed_step_document_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Removed Step Document Ids"
-          }
-        },
-        "type": "object",
-        "required": [
-          "batch_id",
-          "deleted_child_ids"
-        ],
-        "title": "BatchImageUndoResponse"
       },
       "BatchItemResponse": {
         "properties": {

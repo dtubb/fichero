@@ -4133,14 +4133,6 @@ def fichero_images_batch_apply_operation(
     return _rt.call("POST", "/api/images/batch-apply", params={"preview": preview}, json=_rt.body({"bbox": bbox, "bboxes": bboxes, "folder_id": folder_id, "operation": operation, "params": params}))
 
 
-def fichero_images_undo_batch_operation(
-    *,
-    batch_id: Annotated[str, Field(description='Batch Id')],
-) -> Any:
-    'Undo Batch Image Operation\n\nReverse every completed derived child recorded by an image batch.\n\nRoute: POST /api/images/batch-apply/{batch_id}/undo (toolset `images`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/images/batch-apply/{batch_id}/undo")
-
-
 def fichero_images_batch_prepare_preview(
     *,
     folder_id: Annotated[str, Field(description='Folder Id.')],
@@ -10360,7 +10352,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_iiif_serve_image", "iiif", "GET", "/api/iiif/iiif/{identifier}/{region}/{size}/{rotation}/{quality}.{format}", fichero_iiif_serve_image),
     GeneratedTool("fichero_iiif_import_from", "iiif", "POST", "/api/iiif/import", fichero_iiif_import_from),
     GeneratedTool("fichero_images_batch_apply_operation", "images", "POST", "/api/images/batch-apply", fichero_images_batch_apply_operation),
-    GeneratedTool("fichero_images_undo_batch_operation", "images", "POST", "/api/images/batch-apply/{batch_id}/undo", fichero_images_undo_batch_operation),
     GeneratedTool("fichero_images_batch_prepare_preview", "images", "POST", "/api/images/batch-prepare/preview", fichero_images_batch_prepare_preview),
     GeneratedTool("fichero_images_batch_crop", "images", "POST", "/api/images/crops/batch", fichero_images_batch_crop),
     GeneratedTool("fichero_images_crop_child", "images", "POST", "/api/images/{document_id}/crop", fichero_images_crop_child),

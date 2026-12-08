@@ -8747,18 +8747,6 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
-    @target_app.command("undo-batch-operation")
-    def images_undo_batch_operation_post(
-        ctx: typer.Context,
-        batch_id: str = typer.Argument(..., help='Batch Id'),
-    ) -> None:
-        """Undo Batch Image Operation (POST /api/images/batch-apply/{batch_id}/undo)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = f"/api/images/batch-apply/{batch_id}/undo"
-            params = None
-            return client.request("POST", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
     @target_app.command("batch-prepare-preview")
     def images_batch_prepare_preview_post(
         ctx: typer.Context,
