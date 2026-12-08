@@ -37,3 +37,11 @@ def test_a_red_run_prints_the_failing_cases_and_a_bad_suite_is_refused(tmp_path,
     assert rc == 1 and "A.testX" in text
     assert check_tool.worker_swift_test(tmp_path, CFG, ["A; rm -rf /"])[0] == 2
     assert check_tool.worker_swift_test(tmp_path, check_tool.Config(swift_tests=CFG.swift_tests), ["T/A"])[0] == 2
+
+
+def test_a_busy_local_build_lock_prints_waited_and_exits_2(monkeypatch):
+    def held(*a, **k):
+        raise TimeoutError("build lock held")
+    monkeypatch.setattr(check_tool, "_remote_build", held)
+    rc, text = check_tool.worker_swift_test(".", CFG, ["FicheroTests/A"], wait_min=2)
+    assert rc == 2 and "WAITED 2 min" in text and "busy" in text

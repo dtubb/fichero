@@ -2226,7 +2226,10 @@ def worker_swift_test(root, cfg: Config, suites: list[str], wait_min: float = 20
     base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")
     cmd = (*base, *(f"-only-testing:{x}" for x in suites), "test")
     host = cfg.worker_test_remote
-    r = _remote_build(root, replace(cfg, build_remote=host, build_tree=""), cmd, WORKER_TEST, reuse=False, timeout_s=cfg.build_timeout_s, lock_wait_s=wait_min * 60)
+    try:
+        r = _remote_build(root, replace(cfg, build_remote=host, build_tree=""), cmd, WORKER_TEST, reuse=False, timeout_s=cfg.build_timeout_s, lock_wait_s=wait_min * 60)
+    except TimeoutError:  # the local build lock stayed held (another worker's run on this account): the same "busy" as the runner's lock
+        r = {"lock_busy": True}
     if r is None:
         return 2, f"COULD NOT RUN: {host} is not reachable"
     if r.get("lock_busy"):
