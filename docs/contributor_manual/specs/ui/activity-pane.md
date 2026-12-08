@@ -911,7 +911,7 @@ Owner, 2026-12-08, adds (bug #7330, through the manager): every row has Restart.
   click reruns that node and everything under it that failed or did not finish, keeping what is done. Shift-click, or Option (the menu
   item reads Restart from Scratch), reruns the whole node, done parts included, as a new reading beside the old: nothing is
   overwritten and the restart is undoable. Restart on a segment reruns only that segment; on a step, that step on its pages; on the
-  run, it continues the run (`activity.run.continue`'s path). Acceptance: on a page with 3 of 5 lines done, Restart reruns the 2 and
+  run, it continues the run. Acceptance: on a page with 3 of 5 lines done, Restart reruns the 2 and
   leaves the 3; Restart from Scratch reads all 5 again as a new reading beside the first, which is still there, and Undo removes the
   new one; the same at segment level. *Test (to write):* ActivityRunTreeRestartTests.restartKeepsWhatIsDone,
   ActivityRunTreeRestartTests.restartFromScratchMakesANewReading and ActivityRunTreeRestartTests.theMenuNamesRestartFromScratchOnOption.
