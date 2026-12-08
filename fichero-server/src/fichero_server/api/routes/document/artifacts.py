@@ -150,6 +150,11 @@ class ArtifactUpdateActionParams(BaseModel):
     patch: "ArtifactUpdate"
 
 
+class ArtifactMoveActionParams(BaseModel):
+    artifact_id: str
+    document_id: str = Field(description="The document the artifact moves to")
+
+
 class ArtifactDeleteActionParams(BaseModel):
     artifact_id: str
 
@@ -1143,6 +1148,36 @@ def _action_update_artifact(
         document_ids=[artifact.document_id],
     )
     return _artifact_response(db, artifact).model_dump(mode="json"), spec
+
+
+@action(
+    "artifact.move",
+    ArtifactMoveActionParams,
+    domains=["artifact", "document"],
+    undoable=True,
+    invert=_invert_artifact_to_restore,
+)
+def _action_move_artifact(
+    db: Database, params: ArtifactMoveActionParams, ctx: ActionContext
+) -> tuple[dict, ChangeSpec]:
+    artifact = db.get(Artifact, params.artifact_id)
+    if not artifact:
+        raise HTTPException(status_code=404, detail=f"Artifact not found: {params.artifact_id}")
+    if not db.get(Document, params.document_id):
+        raise HTTPException(status_code=404, detail=f"Document not found: {params.document_id}")
+    before = artifact.model_dump(mode="json")
+    artifact.document_id = params.document_id
+    db.save(artifact)
+    spec = ChangeSpec(
+        domains=["artifact", "document"],
+        target_ids=[artifact.id],
+        before=before,
+        after=artifact.model_dump(mode="json"),
+        emit_type="artifact.updated",
+        artifact_ids=[artifact.id],
+        document_ids=sorted({before["document_id"], artifact.document_id}),
+    )
+    return artifact.model_dump(mode="json"), spec
 
 
 @action(

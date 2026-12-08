@@ -265,7 +265,7 @@ class TestDropMovesAreAuditedAndUndoable:
         from fichero_server.models.knowledge import Annotation
 
         a, b = _docs(db, "a", "b")
-        ann = Annotation(document_id=a.id)
+        ann = Annotation(document_id=a.id, kind="highlight")
         db.save(ann)
 
         moved = _invoke(client, "annotation.relink", {"annotation_id": ann.id, "document_id": b.id})
