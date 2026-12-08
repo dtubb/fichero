@@ -5,6 +5,14 @@
 - The #7085 commits (b2a75d2b1b .. 1acf109dbc: tests, Show All Models + search, cap exemption, spec edits, lint) are already ancestors of HEAD. `stack/app-bugs/bug-7085` does not exist, so there was no cherry-pick, conflict or `wip: bug-7085` reset.
 - Fix is present in fichero-server/src/fichero_server/api/routes/system/recipes.py (worth_only at ~1699, cap exemption ~1718-1929).
 
+## Generation 2 notes
+- Land branch is origin/integration (NOT main). The branch is rebased on it and 11 commits ahead, head 9aae264aa1 before this commit.
+  A rebase onto origin/main was tried by mistake and reset; never rebase onto main (generated contract-identity conflicts).
+- Guards passed by hand on the mistaken tree; re-run both on the real tree before DONE.
+- Every item under "Not done" is WAITING on a maintainer design call: the spec (26d4b7e669) keeps the old Settings provider code until
+  defaults, downloads and clusters have sidebar rows, and those rows have no acceptance text. Do not start them without a ruling.
+  If no ruling comes: re-run the guards, rebase on origin/integration, print DONE with that WAITING list.
+
 ## Commands run
 - `PYTHONPATH=src /Users/Shared/fichero-worker/venv/bin/python -m pytest tests/unit/recipes/test_finder_never_hides_a_fitting_card_7085.py -q` from fichero-server/ (cd must use the /Users/Shared/... path; the hook refuses /Volumes/... paths).
 - Result: 2 failed, KeyError 'items'; log shows "Rejected library path ... failed_check=roots". Looks like a sandbox path-roots mismatch, not a finder defect. Unconfirmed.
