@@ -3370,7 +3370,9 @@ def register_generated_openapi_commands(
     @target_app.command("chat")
     def chat_chat_post(
         ctx: typer.Context,
+        confirm_tool_calls: Optional[list[str]] = typer.Option(None, '--confirm-tool-calls', help='Confirm Tool Calls. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         conversation_id: Optional[str] = typer.Option(None, '--conversation-id', help='Conversation Id.'),
+        decline_tool_calls: Optional[list[str]] = typer.Option(None, '--decline-tool-calls', help='Decline Tool Calls. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         document_ids: Optional[list[str]] = typer.Option(None, '--document-ids', help='Document Ids. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         graph_hops: Optional[int] = typer.Option(None, '--graph-hops', help='Graph Hops. Default: 1.'),
         include_sources: Optional[bool] = typer.Option(None, '--include-sources/--no-include-sources', help='Include Sources. Default: true.'),
@@ -3385,7 +3387,9 @@ def register_generated_openapi_commands(
             endpoint_path = "/api/chat"
             params = None
             payload = _build_json_payload({
+                "confirm_tool_calls": confirm_tool_calls,
                 "conversation_id": conversation_id,
+                "decline_tool_calls": decline_tool_calls,
                 "document_ids": document_ids,
                 "graph_hops": graph_hops,
                 "include_sources": include_sources,
@@ -3395,7 +3399,9 @@ def register_generated_openapi_commands(
                 "model": model,
                 "provider": provider,
             }, {
+                "confirm_tool_calls": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Confirm Tool Calls', 'x-cli-required': False},
                 "conversation_id": {'type': 'string', 'nullable': True, 'title': 'Conversation Id', 'x-cli-required': False},
+                "decline_tool_calls": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Decline Tool Calls', 'x-cli-required': False},
                 "document_ids": {'items': {'type': 'string'}, 'type': 'array', 'nullable': True, 'title': 'Document Ids', 'x-cli-required': False},
                 "graph_hops": {'type': 'integer', 'maximum': 3.0, 'minimum': 0.0, 'title': 'Graph Hops', 'default': 1, 'x-cli-required': False},
                 "include_sources": {'type': 'boolean', 'title': 'Include Sources', 'default': True, 'x-cli-required': False},

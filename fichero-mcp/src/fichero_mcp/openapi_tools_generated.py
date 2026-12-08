@@ -1568,7 +1568,9 @@ def fichero_chains_execute_steps(
 
 def fichero_chat_chat(
     *,
+    confirm_tool_calls: Annotated[Optional[list[Any]], Field(description='Confirm Tool Calls.')] = None,
     conversation_id: Annotated[Optional[str], Field(description='Conversation Id.')] = None,
+    decline_tool_calls: Annotated[Optional[list[Any]], Field(description='Decline Tool Calls.')] = None,
     document_ids: Annotated[Optional[list[Any]], Field(description='Document Ids.')] = None,
     graph_hops: Annotated[Optional[int], Field(description='Graph Hops. Default: 1.')] = None,
     include_sources: Annotated[Optional[bool], Field(description='Include Sources. Default: true.')] = None,
@@ -1579,7 +1581,7 @@ def fichero_chat_chat(
     provider: Annotated[Optional[str], Field(description='Provider.')] = None,
 ) -> Any:
     'Chat\n\nSend a message and get a response with RAG.\n\n1. Searches for relevant documents\n2. Builds context from top results\n3. Calls LLM with context + query\n4. Returns response with source citations\n\nRoute: POST /api/chat (toolset `chat`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/chat", json=_rt.body({"conversation_id": conversation_id, "document_ids": document_ids, "graph_hops": graph_hops, "include_sources": include_sources, "max_kg_claims": max_kg_claims, "max_sources": max_sources, "message": message, "model": model, "provider": provider}))
+    return _rt.call("POST", "/api/chat", json=_rt.body({"confirm_tool_calls": confirm_tool_calls, "conversation_id": conversation_id, "decline_tool_calls": decline_tool_calls, "document_ids": document_ids, "graph_hops": graph_hops, "include_sources": include_sources, "max_kg_claims": max_kg_claims, "max_sources": max_sources, "message": message, "model": model, "provider": provider}))
 
 
 def fichero_chat_list_conversations(

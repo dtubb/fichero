@@ -27,14 +27,12 @@ from pydantic import BaseModel
 import fichero_server.api.routes.claim.claims  # noqa: F401  (registers claim.* actions)
 import fichero_server.api.routes.system.actions  # noqa: F401  (registers actionlib.* actions)
 from fichero_server.actions.chat_tools import (
-    CHAT_WRITE_ALLOWLIST,
     action_tool,
     action_tools,
     available_tool_names,
     chat_agent_tools,
     dispatch_tool_call,
     is_read_only_action,
-    is_write_allowed,
     resolve_action_name,
     tool_name_for,
 )
@@ -396,33 +394,14 @@ class TestReadOnlyGate:
             is_read_only_action("ghost_tool", reg)
 
 
-class TestWriteAllowlist:
-    """SELECTED WRITES (EPIC #1848): a small explicit allowlist of mutations is
-    dispatchable; every other mutation stays refused."""
+class TestEveryActionIsOffered:
+    """Every registered action but the hidden one is offered; a change is held by the loop, not here."""
 
-    def test_allowlist_is_the_expected_small_set(self):
-        assert CHAT_WRITE_ALLOWLIST == frozenset(
-            {"workflow.run", "entity.create", "entity.update", "claim.create"}
-        )
-
-    def test_is_write_allowed_by_action_and_tool_name(self):
-        # canonical + sanitised forms both resolve; reads + off-list writes don't
-        assert is_write_allowed("entity.create") is True
-        assert is_write_allowed("entity_create") is True
-        assert is_write_allowed("workflow.run") is True
-        assert is_write_allowed("entity.delete") is False  # mutating, off-list
-        assert is_write_allowed("search.query") is False  # read, not a write
-        assert is_write_allowed("ghost.tool") is False  # unknown → False, no raise
-
-    def test_chat_agent_tools_is_reads_union_allowlist(self):
+    def test_chat_agent_tools_is_every_action_but_the_hidden_one(self):
         offered = {t["function"]["name"] for t in chat_agent_tools()}
-        # read-parity reads are present
         assert {"search_query", "entity_list", "claim_list"} <= offered
-        # allowlisted writes are present
         assert {"entity_create", "entity_update", "claim_create", "workflow_run"} <= offered
-        # an off-list mutation is NEVER offered to the model
-        assert "entity_delete" not in offered
-        assert "claim_delete" not in offered
+        assert {"entity_delete", "claim_delete"} <= offered
         # the MCP call action is reached only through its namespaced tools in an owner's chat (#5761)
         assert "mcp_call_tool" not in offered
 

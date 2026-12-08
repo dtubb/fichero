@@ -133,7 +133,7 @@ def test_kill_switch_forces_single_shot_with_no_tool_calls(client, monkeypatch):
 
     r = client.post("/api/chat", json={"message": "hello"})
 
-    assert r.status_code == 200
+    assert r.status_code == 200, r.text
     data = r.json()
     assert data["message"] == "plain answer"
     assert data["tool_calls"] == []
@@ -161,7 +161,7 @@ def test_default_runs_agent_loop_and_dispatches_read_tool(
 
     r = client.post("/api/chat", json={"message": "look something up"})
 
-    assert r.status_code == 200
+    assert r.status_code == 200, r.text
     data = r.json()
     assert data["message"] == "grounded by a tool"
     assert len(data["tool_calls"]) == 1
@@ -187,7 +187,7 @@ def test_default_model_without_bind_tools_falls_back_to_single_shot(
 
     r = client.post("/api/chat", json={"message": "hello"})
 
-    assert r.status_code == 200
+    assert r.status_code == 200, r.text
     data = r.json()
     assert data["message"] == "plain single-shot answer"
     assert data["tool_calls"] == []
@@ -254,7 +254,7 @@ def test_default_llm_error_still_raises_never_silent(client, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Flag ON — read tool dispatched, mutating tool denied
+# Flag ON — read tool dispatched, mutating tool held for the person's confirm
 # ---------------------------------------------------------------------------
 
 
@@ -272,7 +272,7 @@ def test_flag_on_read_tool_is_dispatched_and_surfaced(
 
     r = client.post("/api/chat", json={"message": "look something up"})
 
-    assert r.status_code == 200
+    assert r.status_code == 200, r.text
     data = r.json()
     assert data["message"] == "final grounded answer"
     assert len(data["tool_calls"]) == 1
@@ -284,116 +284,100 @@ def test_flag_on_read_tool_is_dispatched_and_surfaced(
     assert call["audit_id"]
     # The read went through the audited choke point.
     assert db.get(ActionAudit, call["audit_id"]) is not None
-    # Only read-only tools were ever offered to the model.
     offered = {t["function"]["name"] for t in llm.bound_tools}
     assert "demo_read" in offered
-    assert "demo_write" not in offered
+    assert "demo_write" in offered  # a change is offered too; it is held until confirmed
 
 
-def test_flag_on_mutating_tool_is_denied_and_never_invoked(
-    client, db, monkeypatch, demo_actions
-):
+def _ask_for_write(client, monkeypatch, value="boom"):
+    llm = _ScriptedToolLLM(
+        [
+            _resp(tool_calls=[{"name": "demo_write", "args": {"value": value}, "id": "c1"}]),
+            _resp(content="waiting for you"),
+        ]
+    )
+    _stub_llm(monkeypatch, llm)
+    r = client.post("/api/chat", json={"message": "please write"})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_a_mutating_tool_call_is_held_and_not_run(client, db, monkeypatch, demo_actions):
     monkeypatch.setenv("FICHERO_CHAT_TOOLS", "1")
     write_calls = demo_actions
-    llm = _ScriptedToolLLM(
-        [
-            # Model tries to invoke a mutating action anyway (hallucinated/forced).
-            _resp(tool_calls=[{"name": "demo_write", "args": {"value": "boom"}, "id": "c1"}]),
-            _resp(content="acknowledged"),
-        ]
-    )
-    _stub_llm(monkeypatch, llm)
-
     audits_before = len(list(db.all(ActionAudit)))
 
-    r = client.post("/api/chat", json={"message": "please write"})
+    data = _ask_for_write(client, monkeypatch)
 
-    assert r.status_code == 200
-    data = r.json()
-    assert data["message"] == "acknowledged"
     assert len(data["tool_calls"]) == 1
     call = data["tool_calls"][0]
     assert call["action_name"] == "demo.write"
-    assert call["status"] == "error"
+    assert call["status"] == "pending"
     assert call["is_mutation"] is True
+    assert call["params"] == {"value": "boom"}  # the transcript shows what it will change
     assert call["audit_id"] is None
-    # The mutating action was NEVER executed and wrote NO audit row.
     assert write_calls == []
     assert len(list(db.all(ActionAudit))) == audits_before
 
 
-# ---------------------------------------------------------------------------
-# SELECTED WRITES (EPIC #1848) — an ALLOWLISTED mutation IS dispatched + audited
-# ---------------------------------------------------------------------------
-
-
-def test_allowlisted_write_is_dispatched_and_audited(
-    client, db, monkeypatch, demo_actions
-):
-    """A mutating action ON the write allowlist is dispatched through the audited
-    choke point (is_mutation True, audit_id set) — read parity's counterpart."""
-    monkeypatch.delenv("FICHERO_CHAT_TOOLS", raising=False)
+def test_a_confirmed_call_runs_once_as_the_person_and_has_an_audit_row(client, db, monkeypatch, demo_actions):
+    monkeypatch.setenv("FICHERO_CHAT_TOOLS", "1")
     write_calls = demo_actions
-    # Add the throwaway mutating action to the allowlist for this test only.
-    import fichero_server.actions.chat_tools as chat_tools
+    first = _ask_for_write(client, monkeypatch)
+    conv_id = first["conversation_id"]
 
-    monkeypatch.setattr(
-        chat_tools,
-        "CHAT_WRITE_ALLOWLIST",
-        frozenset(chat_tools.CHAT_WRITE_ALLOWLIST | {"demo.write"}),
+    _stub_llm(monkeypatch, _ScriptedToolLLM([_resp(content="done")]))
+    r = client.post(
+        "/api/chat",
+        json={"message": "confirmed", "conversation_id": conv_id, "confirm_tool_calls": ["c1"]},
     )
 
-    llm = _ScriptedToolLLM(
-        [
-            _resp(tool_calls=[{"name": "demo_write", "args": {"value": "ok"}, "id": "c1"}]),
-            _resp(content="write done"),
-        ]
+    assert r.status_code == 200, r.text
+    settled = r.json()["tool_calls"]
+    assert [(c["id"], c["status"]) for c in settled] == [("c1", "ok")]
+    assert settled[0]["audit_id"]
+    assert write_calls == ["boom"]
+    row = db.get(ActionAudit, settled[0]["audit_id"])
+    assert row is not None and row.action_name == "demo.write"
+    assert row.actor == settled[0]["actor"]
+
+    # A second confirm of the same id does not run it again.
+    _stub_llm(monkeypatch, _ScriptedToolLLM([_resp(content="again")]))
+    client.post(
+        "/api/chat",
+        json={"message": "confirmed", "conversation_id": conv_id, "confirm_tool_calls": ["c1"]},
     )
-    _stub_llm(monkeypatch, llm)
-
-    r = client.post("/api/chat", json={"message": "please write"})
-
-    assert r.status_code == 200
-    data = r.json()
-    assert data["message"] == "write done"
-    assert len(data["tool_calls"]) == 1
-    call = data["tool_calls"][0]
-    assert call["action_name"] == "demo.write"
-    assert call["status"] == "ok"
-    assert call["is_mutation"] is True
-    assert call["audit_id"]
-    # It really ran, and it wrote an audit row through registry.invoke.
-    assert write_calls == ["ok"]
-    assert db.get(ActionAudit, call["audit_id"]) is not None
-    # The write tool was actually offered to the model (chat_agent_tools).
-    offered = {t["function"]["name"] for t in llm.bound_tools}
-    assert "demo_write" in offered
+    assert write_calls == ["boom"]
 
 
-def test_off_allowlist_mutation_still_refused_when_reads_enabled(
-    client, db, monkeypatch, demo_actions
-):
-    """With read parity live, a mutation OFF the allowlist is still refused and
-    never invoked — the allowlist is the only write door."""
-    monkeypatch.delenv("FICHERO_CHAT_TOOLS", raising=False)
-    write_calls = demo_actions  # demo.write is NOT on the default allowlist
-
-    llm = _ScriptedToolLLM(
-        [
-            _resp(tool_calls=[{"name": "demo_write", "args": {"value": "boom"}, "id": "c1"}]),
-            _resp(content="acknowledged"),
-        ]
-    )
-    _stub_llm(monkeypatch, llm)
+def test_a_declined_call_never_runs(client, db, monkeypatch, demo_actions):
+    monkeypatch.setenv("FICHERO_CHAT_TOOLS", "1")
+    write_calls = demo_actions
+    first = _ask_for_write(client, monkeypatch)
     audits_before = len(list(db.all(ActionAudit)))
 
-    r = client.post("/api/chat", json={"message": "please write"})
+    _stub_llm(monkeypatch, _ScriptedToolLLM([_resp(content="ok, not doing it")]))
+    r = client.post(
+        "/api/chat",
+        json={"message": "no", "conversation_id": first["conversation_id"], "decline_tool_calls": ["c1"]},
+    )
 
-    assert r.status_code == 200
-    call = r.json()["tool_calls"][0]
-    assert call["action_name"] == "demo.write"
-    assert call["status"] == "error"
-    assert call["is_mutation"] is True
-    assert call["audit_id"] is None
+    assert r.status_code == 200, r.text
+    assert [(c["id"], c["status"]) for c in r.json()["tool_calls"]] == [("c1", "declined")]
     assert write_calls == []
     assert len(list(db.all(ActionAudit))) == audits_before
+
+
+def test_confirming_an_id_that_was_never_held_runs_nothing(client, monkeypatch, demo_actions):
+    monkeypatch.setenv("FICHERO_CHAT_TOOLS", "1")
+    write_calls = demo_actions
+    first = _ask_for_write(client, monkeypatch)
+
+    _stub_llm(monkeypatch, _ScriptedToolLLM([_resp(content="hm")]))
+    r = client.post(
+        "/api/chat",
+        json={"message": "confirmed", "conversation_id": first["conversation_id"], "confirm_tool_calls": ["nope"]},
+    )
+
+    assert r.status_code == 200, r.text
+    assert write_calls == []

@@ -54,45 +54,6 @@ logger = logging.getLogger(__name__)
 _ILLEGAL_TOOL_NAME_CHARS = re.compile(r"[^a-zA-Z0-9_-]")
 
 
-# ===========================================================================
-# Chat write allowlist (EPIC #1848 — SELECTED WRITES)
-# ===========================================================================
-#
-# The chat agent is otherwise reads-only: it may dispatch any action flagged
-# `read_only=True`. A SMALL, explicit set of mutating actions is additionally
-# permitted, and every OTHER mutation stays refused (recorded, never invoked).
-# The allowlist is a deliberate, reviewable choke: extending the agent's write
-# surface is adding one action name here — nothing else. Each permitted write
-# already flows through the audited `registry.invoke` path (actor='chat' → the
-# real user), inherits its action's curation guard, and is either undoable or
-# discardable. See agent-work/design/in-app-agent-parity-plan.md for the
-# per-action safety rationale.
-CHAT_WRITE_ALLOWLIST: frozenset[str] = frozenset(
-    {
-        "workflow.run",  # run a workflow over documents (curation-guarded, discardable)
-        "entity.create",  # create a new entity (undoable)
-        "entity.update",  # edit an existing entity (undoable — restores prior snapshot)
-        "claim.create",  # create a new claim (undoable)
-    }
-)
-
-
-def is_write_allowed(tool_name: str, reg: ActionRegistry | None = None) -> bool:
-    """True when ``tool_name`` resolves to an allowlisted mutating action.
-
-    Accepts the sanitised tool name or the canonical action name. Returns
-    ``False`` (rather than raising) for an unknown name, so the caller's refusal
-    path handles unknown tools uniformly. A read-only action is NOT reported here
-    — reads are gated by :func:`is_read_only_action`, writes by this allowlist.
-    """
-    reg = reg or _global_registry
-    try:
-        action_name = resolve_action_name(tool_name, reg)
-    except ActionNotFoundError:
-        return False
-    return action_name in CHAT_WRITE_ALLOWLIST
-
-
 def tool_name_for(action_name: str) -> str:
     """Map a registry action name (``<domain>.<verb>``) to a valid tool name.
 
@@ -181,19 +142,14 @@ CHAT_HIDDEN_ACTIONS = frozenset({"mcp.call_tool"})
 def chat_agent_tools(reg: ActionRegistry | None = None) -> list[dict]:
     """The exact tool set the chat agent is offered (EPIC #1848).
 
-    Every ``read_only=True`` action PLUS every action in
-    :data:`CHAT_WRITE_ALLOWLIST` — and nothing else. The model never even sees a
-    mutating action that is off the allowlist, which is defence-in-depth
-    alongside the dispatch gate (a refused mutation is still recorded, never
-    invoked). Order follows ``registry.all()`` (sorted by name) for stability.
+    Every registered action except :data:`CHAT_HIDDEN_ACTIONS`. A read runs when the
+    model calls it; a call to any other action is held until the person confirms it in
+    the transcript (see ``_run_chat_tools_loop`` in ``api/routes/system/chat.py``), and
+    ``registry.invoke`` then refuses it unless the person's role may run it. Order
+    follows ``registry.all()`` (sorted by name) for stability.
     """
     reg = reg or _global_registry
-    actions = [
-        action
-        for action in reg.all()
-        if (action.read_only or action.name in CHAT_WRITE_ALLOWLIST) and action.name not in CHAT_HIDDEN_ACTIONS
-    ]
-    return [action_tool(action) for action in actions]
+    return [action_tool(action) for action in reg.all() if action.name not in CHAT_HIDDEN_ACTIONS]
 
 
 def is_read_only_action(tool_name: str, reg: ActionRegistry | None = None) -> bool:
@@ -284,30 +240,12 @@ def dispatch_tool_call(
 
 
 # ===========================================================================
-# WIRING — now live behind a flag (#1847 / #3)
+# WIRING
 # ===========================================================================
 #
-# The chat agent loop is wired into `POST /api/chat`
-# (`api/routes/system/chat.py::_run_chat_tools_loop`), DEFAULT-OFF behind the
-# `FICHERO_CHAT_TOOLS` env flag. When the flag is off the endpoint stays
-# single-shot RAG, byte-for-byte unchanged. When on, the handler:
-#
-#     from fichero_server.actions.chat_tools import (
-#         chat_agent_tools, is_read_only_action, is_write_allowed,
-#         dispatch_tool_call,
-#     )
-#
-#     tools = chat_agent_tools()                     # reads ∪ write allowlist
-#     resp = await llm.bind_tools(tools).ainvoke(messages)
-#     for call in resp.tool_calls:                   # agent asked to act
-#         read_ok = is_read_only_action(call["name"])
-#         if not read_ok and not is_write_allowed(call["name"]):
-#             record denied tool_call; continue      # off-allowlist mutation: refuse
-#         result = dispatch_tool_call(db, call["name"], call["args"], actor="chat", ...)
-#     # loop until the model stops emitting tool calls (bounded max-iterations).
-#
-# READ PARITY + SELECTED WRITES (EPIC #1848): actions flagged `read_only=True`
-# AND actions in `CHAT_WRITE_ALLOWLIST` are exposed and dispatched. Every other
-# mutating tool call is refused (recorded as a denied `tool_call`, never
-# invoked). Every dispatched call — read or allowlisted write — flows through
-# the audited `registry.invoke` choke point: one path, one audit.
+# `POST /api/chat` (`api/routes/system/chat.py::_run_chat_tools_loop`) offers
+# `chat_agent_tools()`. A read-only call is dispatched through `dispatch_tool_call`; a call to
+# any other action is recorded as a `pending` tool call with its params and not run. The
+# next `POST /api/chat` turn of that conversation names the ids to run in `confirm_tool_calls`
+# (dispatched through `dispatch_tool_call` as the signed-in person) or to drop in
+# `decline_tool_calls`.
