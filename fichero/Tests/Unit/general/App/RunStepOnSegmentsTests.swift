@@ -36,9 +36,9 @@ struct RunStepOnSegmentsTests {
     @Test("the menu is Run Step, as on every surface, and shown on every selection, steps or not")
     func offered() {
         #expect(RunStepOnSegmentsMenu.title == RunStepAgainOnSelectionMenu.title)
-        #expect(RunStepOnSegmentsMenu.isOffered(ids: ["a"], stepCount: 1))
-        #expect(!RunStepOnSegmentsMenu.isOffered(ids: [], stepCount: 3))
-        // The same menu as on pages (#7223): a selection with no step listed still gets Run Step…, never no menu (#7327).
-        #expect(RunStepOnSegmentsMenu.isOffered(ids: ["a"], stepCount: 0))
+        #expect(RunStepOnSegmentsMenu.isOffered(ids: ["a"]))
+        #expect(!RunStepOnSegmentsMenu.isOffered(ids: []))
+        // The same menu as on pages (#7223): the offer depends on the selection only, so a project with no step listed
+        // still gets Run Step…, never no menu (#7327).
     }
 }

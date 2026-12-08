@@ -182,7 +182,7 @@ struct RunRecipeOnFolderMenuItem: View {
         // One step run again on this folder (#6170, `source.recipe.step-rerun-on-folder`): Start on the folder with that
         // step to redo, as a new pass; the other steps skip what is done. The steps are the engine's `redo_steps`, read
         // with the project's setup at open, so no Start plan is read first.
-        if let folderId = scope.folderId, let library, !library.recipeSetupStore.redoSteps.isEmpty {
+        if let folderId = scope.folderId, let library {
             Menu("Run a Step Again on This Folder") {
                 let steps = library.recipeSetupStore.redoSteps
                 let names = RunStepAgainOnSelectionMenu.distinctNames(steps.map { (name: $0.name, steps: $0.steps) })
@@ -192,6 +192,10 @@ struct RunRecipeOnFolderMenuItem: View {
                     }
                 }
             }
+            .disabled(library.recipeSetupStore.redoSteps.isEmpty)
+            // The steps were read once at open; read them again as the menu appears, so a first read that came back
+            // empty or failed does not hide the menu for good (#7327).
+            .task { await library.recipeSetupStore.loadRedoSteps() }
         }
     }
 
