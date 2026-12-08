@@ -66,6 +66,17 @@ def test_entity_reading_of_unnamed_language_text_declines_when_the_detector_is_u
     assert not hasattr(spacy_ner, "detect_language")
 
 
+def test_cross_language_matching_takes_the_query_language_from_the_one_detector(monkeypatch):
+    seen = []
+    real = multilingual.normalize_text
+    monkeypatch.setattr(multilingual, "normalize_text", lambda text, lang: seen.append(lang) or real(text, lang))
+    multilingual.find_cross_language_matches("the council records show the names and dates", [("a", "x", "en")])
+    prose_first = seen[0]
+    seen.clear()
+    multilingual.find_cross_language_matches("Council records", [("a", "x", "en")])
+    assert (prose_first, seen[0]) == ("en", "und")
+
+
 def test_one_detect_language_is_defined_under_src():
     import ast
     import pathlib
