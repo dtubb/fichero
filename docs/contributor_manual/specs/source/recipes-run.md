@@ -1009,7 +1009,7 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   Batches, OpenAI Batch, about half the price, results within hours) as "cheaper, later"; Activity shows the step as waiting
   on the provider, and the cap counts the batch price. Baseline: no batch path. Test (to write):
   test_cloud_batch_api_7336.
-- `recipes-run.speed.reruns-only-what-changed` — **[GAP]** (issue to file) Tie Text to Lines runs only on pages whose lines or text
+- `recipes-run.speed.reruns-only-what-changed` — **[GAP]** (#7329 until its own issue is filed) Tie Text to Lines runs only on pages whose lines or text
   changed, and the embedder does not wait for Kraken on other pages. Baseline: Tie Text to Lines re-runs every page; its
   time a page is not measured. Test (to write): test_tie_text_skips_unchanged_pages.
 - `recipes-run.speed.activity-window-cheap` — **[GAP]** (#7329) the Activity window takes under 2% of a core while a run updates,
