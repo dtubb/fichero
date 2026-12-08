@@ -282,4 +282,20 @@ struct StartupWorkGateTests {
             "the orphan sweep (pgrep, ps, Thread.sleep) must sit inside the detached task, not on the main actor (#3928)"
         )
     }
+
+    @Test("quit waits for the engine with stopAndAwaitExit, never the blocking stop()")
+    func quitTeardownDoesNotBlockMain() throws {
+        let source = try Self.appSource("FicheroApp.swift")
+        let body = try Self.functionBody(
+            containing: "func applicationShouldTerminate", in: source
+        )
+        #expect(body.contains("stopAndAwaitExit"), "quit must reap the engine through the awaiting path (#3979)")
+        #expect(
+            !body.contains("controller.stop()"),
+            "quit must not call the blocking stop() (Thread.sleep poll) on the main thread (#3979)"
+        )
+        let lifecycle = try Self.appSource("Services/EmbeddedBackendService+Lifecycle.swift")
+        let reap = try Self.functionBody(containing: "static func reapChild", in: lifecycle)
+        #expect(!reap.contains("Thread.sleep"), "the quit reap loop must suspend with Task.sleep (#3979)")
+    }
 }
