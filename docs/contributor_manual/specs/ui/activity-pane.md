@@ -832,6 +832,46 @@ view's per-step rates (decision 37); no second model.
   row is paused in the same words and never failed as "The run stopped on an error in Fichero" (#7088;
   `fichero-server/tests/unit/recipes/test_a_run_whose_project_closed_is_paused_7088.py`).
 
+### Ruled 2026-12-08 (owner, bug #7330; through the manager): the table is a tree with triangles all the way down
+
+The Activity table is a tree with a disclosure triangle at every level: **Recipe run › Step › File (page) › Segment (region or
+line)**, each row carrying its state, progress, time, model and cost. This extends the 2026-11-28 ruling (Run › Step › File) one
+level to the Segment; a Tool (the model call, `activity.run.tree-steps-pages-tools`) stays the level under a Segment, or under a
+File when the step is not segment-scoped. It reads the same job tree (`GET /api/activity/jobs/{id}`); no second model. A field a
+level did not record is empty, never guessed.
+
+- `activity.run.tree-run-level` — **[PARTIAL]** (#7330, #7224; built in part: `ActivityPane.stepOutline`) a run row shows its state,
+  "N of M steps", its elapsed time, the model of the step running and the cost so far, and a triangle that opens its steps.
+  Acceptance: a run at step 2 of 5 reads "2 of 5 steps", its elapsed time and its cost, and opening it lists the 5 steps.
+  *Test (to write):* ActivityRunTreeLevelTests.runRowCarriesStateProgressTimeModelCost.
+- `activity.run.tree-step-level` — **[PARTIAL]** (#7330; built in part, the panel lists the run's real steps with names and counts) a
+  step row shows its state, pages done of total, its time, its model and its cost, the step running first, then the done and the
+  waiting ones, and a triangle that opens its files. Acceptance: a step on 12 of 20 pages reads "12 of 20", its time, model and
+  cost, and opening it lists its files. *Test (to write):* ActivityRunTreeLevelTests.stepRowCarriesStateProgressTimeModelCost.
+- `activity.run.tree-file-level` — **[GAP]** (#7330) a file row (a page) shows its state, its progress, its time, its model and its
+  cost, a failed one its reason (`activity.run.failed-page-inline`), and a triangle that opens the segments of a segment-scoped step.
+  Acceptance: a page being worked on reads its state, progress and time, and a failed page its reason on the row. *Test (to write):*
+  ActivityRunTreeLevelTests.fileRowCarriesStateProgressTimeModelCost.
+- `activity.run.tree-segment-level` — **[GAP]** (#7330) a segment row (a region or a line) of a page being worked on shows its
+  state, its progress, its time, its model and its cost; it is listed only when the step works on segments (Find Lines, Read) and
+  the engine's tree carries them. Acceptance: opening a page in a Find Lines step lists the regions or lines being worked on, each with
+  its state. *Test (to write):* ActivityRunTreeLevelTests.segmentRowsListUnderAPageOfASegmentStep; engine side, the job tree's page
+  nodes carry their segments: test_job_tree_segments_7330.
+- `activity.run.tree-children-load-when-opened` — **[GAP]** (#7330, #7329) a row's children are read only when the row is opened, never
+  for a closed row, so the window takes under 2% of a core (`recipes-run.speed.activity-window-cheap`); an open row refreshes its own
+  children at most once a second and no update reloads the whole table. Acceptance: with 5 closed steps no request reads their files;
+  opening one step reads only that step's files; 100 updates in a second redraw once. *Test (to write):*
+  ActivityRunTreeLazyChildrenTests.closedRowsLoadNoChildren and ActivityRunTreeLazyChildrenTests.openingReadsOnlyThatRow.
+- `activity.run.tree-running-path-opens` — **[GAP]** (#7330; extends `activity.run.outline-current-row`) the running path, the run, its
+  running step, the file and the segment being worked on, is open by itself and moves on as the work does, unless the person closed
+  a level on it, which stays closed until they open it again. Acceptance: while page 5 of 20 works the run, the step and page 5 are
+  open; a person who closes the step keeps it closed when page 6 starts. *Test (to write):*
+  ActivityRunTreeRunningPathTests.runningPathOpensByItself and ActivityRunTreeRunningPathTests.aClosedLevelStaysClosed.
+- `activity.run.tree-finished-level-collapses` — **[GAP]** (#7330; extends `activity.run.outline-current-row`) a level whose work is
+  finished collapses to one line with its totals ("12 pages done", its time and cost) and opens on click. Acceptance: when page 5 of
+  20 finishes its segments fold into the page's one line, and when a step finishes its pages fold into the step's one line. *Test
+  (to write):* ActivityRunTreeFinishedLevelTests.aFinishedLevelIsOneLine.
+
 ### Ruled 2026-11-14 afternoon: the window, the bottom panel, the log, kept exports (decisions 22-29)
 
 - `activity.window.toolbar-tabs` — **[SUPERSEDED 2026-11-15]** (decision 32, the sidebar: `activity.window.sidebar`) **[PARTIAL]** (#6588; decision 23; supersedes the Group by control of
