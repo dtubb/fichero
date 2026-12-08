@@ -50,7 +50,7 @@ final class ImageCleanupBatchModel {
     func undoAll() async {
         guard case .applied(let batchId) = phase else { return }
         do {
-            try await service.undo(batchId: batchId)
+            try await service.undo(batchId: batchId, pageIds: appliedPages.map(\.id))
             appliedPages = []
             phase = .undone
         } catch {
