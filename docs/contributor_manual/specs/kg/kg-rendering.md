@@ -87,6 +87,26 @@ Three rules follow, and most of what is wrong today breaks one of them.
   the only authority-link sheet, the claim review queue, aliases, entity notes and claims
   grouped by source.
 
+## What the person sees
+
+For the graph find bar, the path chain and the graph List toggle.
+
+- **Where it opens.** The find bar sits above the graph in the Reader's knowledge surface
+  (`DocumentKGSurface`). The List toggle is a button at the top right of the force graph.
+- **Empty.** With no entities the find field has no matches and "How Are These Connected" is
+  disabled. A graph with no names says "No graph data" and "Entities need shared claims to form
+  edges", and shows no List toggle. With one name focused and no previous name, the chain button
+  stays disabled.
+- **Loading.** The graph shows "Loading graph…" and no List toggle until it has loaded.
+- **Error.** A graph that cannot load shows the reason under a warning mark and no List toggle. A
+  path query that fails shows "No chain:" and the reason in red under the button; a query that
+  finds no route says "No chain joins these names."
+- **Acceptance.** In a project whose graph has Hindenburg and Papen joined by "appointed": typing
+  "hind" and pressing Return focuses Hindenburg; focusing Papen enables Back, and Back returns to
+  Hindenburg; with Hindenburg previous and Papen current, "How Are These Connected" shows the chain
+  Hindenburg → Papen, and each name in it focuses that name; the List toggle swaps the canvas for
+  three rows (two names, one statement) that each focus their name or statement when pressed.
+
 ## Behaviors
 
 ### A. Dates and places are qualifiers, not nodes

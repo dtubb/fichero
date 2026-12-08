@@ -31,7 +31,7 @@ struct KGGraphFindBar: View {
             chain = try KGPathChain.decode(data).path
         } catch {
             chain = nil
-            chainError = "No chain: \(error.localizedDescription)"
+            chainError = String(localized: "No chain: \(error.localizedDescription)")
         }
     }
 
