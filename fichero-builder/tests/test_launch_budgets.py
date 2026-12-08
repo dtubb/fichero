@@ -86,3 +86,17 @@ def test_the_script_exits_1_on_a_launch_over_budget_and_0_inside(tmp_path):
     assert red.returncode == 1 and "connect_after_will_finish_ms 110469.0 > 1000" in red.stdout
     assert green.returncode == 0
     assert json.loads(green.stdout.splitlines()[-1].removeprefix("LAUNCH-RESULT "))["figures"]["first_on_appear_ms"] == 2400.0
+
+
+SUMMARY = "⏱ launch summary: all projects 1600/3000 ms, first health 4500/2000 ms OVER, first frame 1200/1500 ms, engine spawned 900/500 ms OVER"
+
+
+def test_a_step_marked_over_in_the_launch_summary_line_is_a_red():
+    got = perf_log_readers.launch_budgets([*timeline(2400.0, 350.0, 900.0), SUMMARY])
+    assert got["ok"] is False
+    assert got["over"] == ["launch summary: first health 4500/2000 ms", "launch summary: engine spawned 900/500 ms"]
+
+
+def test_a_launch_summary_line_with_no_step_over_is_green():
+    line = "⏱ launch summary: first frame 1200/1500 ms, ready 500/1000 ms"
+    assert perf_log_readers.launch_budgets([*timeline(2400.0, 350.0, 900.0), line])["ok"] is True

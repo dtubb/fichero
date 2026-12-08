@@ -9,6 +9,7 @@ import math
 import re
 
 _LAUNCH = re.compile(r"⏱ (.+?) @ (\d+(?:\.\d+)?)ms\s*$")
+_SUMMARY_OVER = re.compile(r"⏱ launch summary: (.*)$")
 _TOOK = re.compile(r"⏱ (.+?) took (\d+(?:\.\d+)?)ms(?:: (.*))?$")
 _LAP = re.compile(r"(.+?) (\d+(?:\.\d+)?)ms$")
 _DETAIL = re.compile(r"\s*\([^()]*\)$")  # a trailing "(detail)" is the call's context, not part of the phase's name
@@ -107,7 +108,17 @@ def launch_budgets(lines) -> dict:
                    "front_library_after_ready_ms": round(at[LAUNCH_MILESTONES["front_library"]] - at[LAUNCH_MILESTONES["ready"]], 3),
                    "all_libraries_after_ready_ms": round(at[LAUNCH_MILESTONES["all_libraries"]] - at[LAUNCH_MILESTONES["ready"]], 3)}
     over = [f"{name} {value} > {LAUNCH_BUDGETS_MS[name]}" for name, value in figures.items() if value > LAUNCH_BUDGETS_MS[name]]
+    over += _summary_steps_over(lines)
     return {"ok": not missing and not over, "figures": figures, "over": over, "missing": missing}
+
+
+def _summary_steps_over(lines) -> list[str]:
+    """The steps the app's first `launch summary:` line marks OVER, as `launch summary: <step> <ms>/<budget> ms` (#7262)."""
+    for line in lines:
+        m = _SUMMARY_OVER.search(_message(line))
+        if m:
+            return [f"launch summary: {row[:-len(' OVER')]}" for row in m.group(1).split(", ") if row.endswith(" OVER")]
+    return []
 
 
 def _kv(rest: str) -> dict:
