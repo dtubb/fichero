@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from fichero_server.models.knowledge import (
+    AuthoritySnapshot,
     ClaimCurationState,
     EntityCurationState,
     EntityType,
@@ -307,6 +308,8 @@ class TestBatchEntityCuration:
         assert audit.after == {"curation_state": "verified", "updated_ids": [left.id, right.id]}
         assert audit.actor, "the audit row records no actor"
         assert audit.target_ids == [left.id, right.id]
+        assert audit.after["updated_ids"] == audit.target_ids
+        assert len(audit.target_ids) == 2
         assert db.all(MutationLog) == []
 
     def test_batch_skips_unchanged_entities(self, client, db):
@@ -738,7 +741,6 @@ class TestUndoEntityOperation:
 
 
 def _make_authority_snapshot(db, authority: str = "wikidata", authority_id: str = "Q1") -> "AuthoritySnapshot":
-    from fichero_server.models.knowledge import AuthoritySnapshot
 
     snapshot = AuthoritySnapshot(
         authority=authority,
