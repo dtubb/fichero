@@ -210,3 +210,80 @@ class TestPykeenDecideReviewAction:
                 {"review_id": "ghost", "state": "accepted"}, _ctx(),
             )
         assert exc.value.status_code == 404
+
+
+# --- #3707: a drop of an artifact, an annotation or a page calls an audited action and is taken back by the undo route ---
+
+
+def _invoke(client, name, params, expect=200):
+    response = client.post("/api/actions/invoke", json={"name": name, "params": params})
+    assert response.status_code == expect, response.text
+    return response.json()
+
+
+def _docs(db, *names):
+    from fichero_server.models import DocType, Document
+
+    out = [Document(name=n, doc_type=DocType.folder) for n in names]
+    for d in out:
+        db.save(d)
+    return out
+
+
+class TestDropMovesAreAuditedAndUndoable:
+    def test_an_artifact_is_moved_to_another_document_and_the_undo_route_takes_it_back(self, db, client):
+        from fichero_server.models import Artifact
+
+        a, b = _docs(db, "a", "b")
+        art = Artifact(document_id=a.id, artifact_type="transcription", content="text")
+        db.save(art)
+
+        moved = _invoke(client, "artifact.move", {"artifact_id": art.id, "document_id": b.id})
+
+        assert db.get(Artifact, art.id).document_id == b.id
+        audit = db.get(ActionAudit, moved["audit_id"])
+        assert audit.action_name == "artifact.move" and audit.actor
+        assert registry.get("artifact.move").undoable is True
+        assert client.post(f"/api/actions/audit/{moved['audit_id']}/undo").status_code == 200
+        assert db.get(Artifact, art.id).document_id == a.id
+        assert db.get(Artifact, art.id).content == "text"
+
+    def test_moving_an_artifact_to_a_document_that_is_not_there_is_refused_and_writes_no_row(self, db, client):
+        from fichero_server.models import Artifact
+
+        (a,) = _docs(db, "a")
+        art = Artifact(document_id=a.id, artifact_type="transcription")
+        db.save(art)
+        rows = len(list(db.all(ActionAudit)))
+
+        _invoke(client, "artifact.move", {"artifact_id": art.id, "document_id": "no-such-document"}, expect=404)
+
+        assert db.get(Artifact, art.id).document_id == a.id
+        assert len(list(db.all(ActionAudit))) == rows
+
+    def test_an_annotation_is_moved_to_another_document_by_its_action_and_taken_back(self, db, client):
+        from fichero_server.models.knowledge import Annotation
+
+        a, b = _docs(db, "a", "b")
+        ann = Annotation(document_id=a.id)
+        db.save(ann)
+
+        moved = _invoke(client, "annotation.relink", {"annotation_id": ann.id, "document_id": b.id})
+
+        assert db.get(Annotation, ann.id).document_id == b.id
+        assert registry.get("annotation.relink").undoable is True
+        assert client.post(f"/api/actions/audit/{moved['audit_id']}/undo").status_code == 200
+        assert db.get(Annotation, ann.id).document_id == a.id
+
+    def test_a_page_is_a_document_and_document_move_takes_it_under_another_parent_and_back(self, db, client):
+        from fichero_server.models import Document
+
+        a, b = _docs(db, "a", "b")
+        page = Document(name="page 1", parent_id=a.id)
+        db.save(page)
+
+        moved = _invoke(client, "document.move", {"doc_id": page.id, "parent_id": b.id})
+
+        assert db.get(Document, page.id).parent_id == b.id
+        assert client.post(f"/api/actions/audit/{moved['audit_id']}/undo").status_code == 200
+        assert db.get(Document, page.id).parent_id == a.id
