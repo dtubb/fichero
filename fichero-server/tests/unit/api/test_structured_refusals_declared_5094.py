@@ -14,6 +14,7 @@ import ast
 import importlib.util
 import inspect
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -128,6 +129,25 @@ def _load_parity():
     return module
 
 
+_SWIFT_CALL = re.compile(r"\.api\.([a-z][A-Za-z0-9]*)\(")
+_SWIFT_APP_SOURCES = _PARITY.parents[1] / "fichero" / "fichero"
+
+
+def _swift_name(operation_id: str) -> str:
+    """The generated client's method name for an operationId (snake_case -> lowerCamelCase)."""
+    head, *rest = operation_id.split("_")
+    return head + "".join(word[:1].upper() + word[1:] for word in rest)
+
+
+def _client_called_operations(parity) -> list:
+    """The operations (from the parity script's list) the app's Swift sources call as `client.api.<operation>(`."""
+    called: set[str] = set()
+    for path in _SWIFT_APP_SOURCES.rglob("*.swift"):
+        called.update(_SWIFT_CALL.findall(path.read_text(encoding="utf-8", errors="ignore")))
+    operations = parity._operations(json.loads(parity.CANONICAL_OPENAPI.read_text(encoding="utf-8")))
+    return [operation for operation in operations if _swift_name(operation.operation_id) in called]
+
+
 def _sentence_statuses(handler) -> set[int]:
     """4xx statuses `handler` (and the same-module functions it calls by name) raises with a non-object detail."""
     module = inspect.getmodule(handler)
@@ -188,7 +208,7 @@ def _undeclared_app_refusals() -> tuple[set[str], int]:
     handlers = _handlers(app)
     found: set[str] = set()
     inspected = 0
-    for operation in parity.client_called_operations():
+    for operation in _client_called_operations(parity):
         handler = handlers.get((operation.path, operation.method.lower()))
         if handler is None:
             continue
