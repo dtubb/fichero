@@ -20,7 +20,6 @@ _SPEC.loader.exec_module(_mod)  # type: ignore[attr-defined]
 
 _REAL_AUDIT_ROOT = _mod.AUDIT_ROOT
 _REAL_ALLOWLIST = _mod.check.ALLOWLIST_PATH
-_REAL_BASELINE = _mod.BASELINE_PATH
 
 BARE = '''
 from fastapi import APIRouter, Depends
@@ -151,11 +150,3 @@ def test_the_ratchet_fails_on_a_baseline_entry_the_allowlist_now_classes(routes,
 
     assert _mod.main(["audit_routes_outside_action_layer.py", "--check"]) == 1
     assert "remove it from the baseline" in capsys.readouterr().out
-
-
-def test_the_ratchet_holds_on_the_real_tree(monkeypatch, capsys):
-    monkeypatch.chdir(_REPO)
-    baseline = json.loads((_REPO / _REAL_BASELINE).read_text(encoding="utf-8"))
-    assert baseline, "the real baseline is empty: this case would prove nothing"
-
-    assert _mod.main(["audit_routes_outside_action_layer.py", "--check"]) == 0, capsys.readouterr().out

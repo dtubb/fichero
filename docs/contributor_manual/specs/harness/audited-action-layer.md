@@ -174,25 +174,23 @@ Earlier documents, now folded in or kept as the manual:
   `test_audited_create_mutations_enforce_multiuser_write_authz`.
 - `audit.every-mutating-route-uses-the-registry` — **[BROKEN]** (#4831) every mutating route
   under `api/routes/kg/` and `api/routes/entity/` calls `registry.invoke` in its own body.
-  `scripts/check_routes_use_action_layer.py` finds 3 violations and 8 by-design routes among 41.
-  By design, each with its reason in the allowlist: the read-only POSTs (SPARQL, paragraph
-  render, heuristic predictions, enrich preview), `refresh_external_authority` (writes the
-  authority cache) and the two PyKEEN model-store routes (write the on-disk inference store, no
-  library row). Still violations: `rebuild_kg`, `train` and `apply_prediction_run`, which become
-  job-shaped actions (the action records the start and the job id, the job does the work outside
-  the write transaction); not built, because the routes' responses change from the result to a
-  job id. The behaviour is [OK] when the guard reports no violation. Pinned:
+  `scripts/check_routes_use_action_layer.py` finds 7 violations and 5 read-only by-design routes
+  among 43 (2026-12-06). Decided on review: the three long ones (`rebuild_kg`, `train`,
+  `apply_prediction_run`) become job-shaped actions (the action records the start and the job
+  id, the job does the work outside the write transaction); the two PyKEEN model-store routes
+  and `refresh_external_authority` write derived stores or a cache, not the library, and are
+  classed by-design with that reason; `undo_mutation` goes in step 1.2. The behaviour is [OK]
+  when the guard reports no violation. Pinned:
   `fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py`.
-- `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
+- `actions.no-residual-direct-mutations` — **[BROKEN]** (#4084) no handler anywhere under
   `api/routes/` writes outside a registered action without a recorded class and reason.
-  `fichero-server/scripts/audit_routes_outside_action_layer.py` lists the mutating handlers with
-  no `registry.invoke` in their body, 330 of them unreviewed (system 62, document 62, workflow
-  49, ai 44, ingest 31, auth 30, the rest smaller). Built: `--check` is a ratchet over the whole
-  tree against `scripts/routes_outside_action_layer_baseline.json`; a new bare handler that is
-  not classed fails, and a baseline entry that is now classed or gone fails, so the count can
-  only fall. Not built: a class (action, read-only, setting, job, owner question) for each of
-  the 330. Moving a package's handlers onto actions is a step in the spec that owns that
-  package. Pinned: `fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py`.
+  `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 342 of 566 mutating
+  handlers with no `registry.invoke` in their body, 330 of them unreviewed (system 62, document
+  62, workflow 49, ai 44, ingest 31, auth 30, the rest smaller). This spec's step makes the list
+  a ratchet over the whole tree: each handler is classed (action, read-only, setting, job,
+  owner question) and the count of unclassed or direct writers may only fall. Moving a
+  package's handlers onto actions is a step in the spec that owns that package. Pinned (the
+  list itself): `fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py`.
 - `audit.research-source-actions` — **[OK]** (#4435) the research writes are audited and
   undoable. Creating a research source is the action `research.source.create`
   (`fichero-server/tests/unit/models/test_research_notes_actions.py`, `test_create_source_is_undoable`).
@@ -239,13 +237,11 @@ Earlier documents, now folded in or kept as the manual:
   the audit row; the submit, approve and audit routes are gone.
 - `audit.every-mutating-op-has-an-undo-surface-or-says-why-not` — **[PARTIAL]** (#7231, #4907)
   every mutating operation is undoable or records a decided reason why not.
-  `scripts/check_undo_coverage.py` is green against a baseline of 549 gaps
-  (`scripts/check_undo_coverage_known_gaps.json`) and refuses a baseline reason that is the
-  generic "no undo registration in current tree". Each reason now states a fact read from the
-  handler: undoable in the engine with an inverse (the app registers no undo yet), registered
-  not undoable, or "unclassed" (the handler calls no `registry.invoke(` in its own body; its
-  class is owed, #4084). The guard prints the unclassed count (181); the bullet stays PARTIAL
-  until none remain. Pinned: `fichero-server/tests/unit/scripts/test_check_undo_coverage.py`.
+  `scripts/check_undo_coverage.py` is green against a baseline of 546 gaps
+  (`scripts/check_undo_coverage_known_gaps.json`); the five reviewed in #4907 carry a true
+  reason, most of the rest carry the generic "no undo registration". Pinned (the guard and the
+  reviewed five): `fichero-server/tests/unit/scripts/test_check_undo_coverage.py`. Test to
+  write: the guard refuses a baseline entry with the generic reason.
 
 ### F. Every door opens onto the one registry
 

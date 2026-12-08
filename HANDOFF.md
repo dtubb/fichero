@@ -77,3 +77,29 @@ Open, not fixable by a worker:
 - After the AuthoritySnapshot import change, 6 of 10 authority tests in test_routes_entity_curation.py failed with "Rejected library path" for my --basetemp under bt-ec. Probably the temp location; not checked on the base. Re-run with a basetemp the library roots accept.
 
 Do not: push, delete a test, force-move audited-action-layer-part2, amend after DONE.
+
+## Note from the generation that read the old (steps 1.2/1.3) handoff
+
+That generation made no commits and no changes. It tried `git rebase origin/main` and aborted it: origin/main is not this
+branch's base (298 commits apart), so do not rebase onto it. The brief you follow must name the land branch; if it does not, ask the builder.
+
+## Update: step 1.2 (#7228) red-fix round
+
+- Commits of this round (on top of the #7228 core): `22a686d07c` spec line of `audit.one-log-not-two` no longer cites the
+  deleted `api/routes/kg/mutations.py` (carries a `Spec-change:` trailer naming "the manager"; no ruling file was found,
+  so the maintainer should confirm); `8d4f728a76` `_citation_debt.json` missing_file 212 -> 211.
+  `check_spec_acceptance.py` and `check_spec_citations.py` pass at that head.
+- The branch head has since moved (later commits for #7231, #4435 and others are on it); the working tree also has
+  uncommitted and staged edits to the undo-coverage guard and allowlist files that are NOT part of this round. I did not
+  touch or commit them.
+- BLOCKED: the ladder's pinned-checks rung reports "the diff deletes or weakens existing tests" for
+  `fichero-server/tests/unit/api/test_mutation_log_names_its_actor.py`,
+  `fichero-server/tests/unit/api/test_routes_entity_curation.py`,
+  `fichero-server/tests/unit/kg/test_mutations.py`. The rule is `weakened_tests` in the pinned `pipeline/checks.py`: a
+  removed test function, fewer `assert`s or more skips per file. These removals cover behaviour this step deletes (the
+  `/api/kg/mutations` list/undo route, the `created_by` call-site guard). The red ends in `needs-maintainer`; a worker has
+  no way to clear it except `approve-checks` by the maintainer. I did not read the `test_routes_entity_curation.py` diff.
+- Do not: rewrite assertions just to keep test names and assert counts (that games the check). Ask the maintainer to
+  approve the removals, or to name tests to keep.
+- Not run: ruff on the changed files, merge-commit check after the head moved (`git log --merges origin/integration..HEAD`
+  was empty earlier).
