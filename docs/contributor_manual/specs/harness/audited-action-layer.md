@@ -184,8 +184,8 @@ Earlier documents, now folded in or kept as the manual:
   `fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py`.
 - `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
   `api/routes/` writes outside a registered action without a recorded class and reason.
-  `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 342 of 566 mutating
-  handlers with no `registry.invoke` in their body, 330 of them unreviewed (system 62, document
+  `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 341 of 566 mutating
+  handlers with no `registry.invoke` in their body, 329 of them unreviewed (system 62, document
   62, workflow 49, ai 44, ingest 31, auth 30, the rest smaller). This spec's step makes the list
   a ratchet over the whole tree: each handler is classed (action, read-only, setting, job,
   owner question) and the count of unclassed or direct writers may only fall. Moving a
