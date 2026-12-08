@@ -962,6 +962,17 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
 - `recipes-run.speed.yolo-knobs-measured` — **[GAP]** (#7335) each YOLO knob is measured the same way and set to the fastest value that
   keeps accuracy: `device=mps`, `half=True`, `batch=N`, `imgsz` as small as keeps accuracy, the model size, and a Core ML export.
   Baseline: not measured. Test (to write): test_yolo_knobs_keep_the_detections_7335.
+- `recipes-run.speed.calibrated-per-place` — **[GAP]** (#7335, #7329; owner, 2026-12-08: measured, not guessed) each place has its
+  own settings, found by measurement. A Mac: MPS against CPU against Core ML and the Neural Engine (and MLX where a model has it),
+  the sandbox rules (threads, no multiprocessing), unified memory. Hugging Face Jobs and a cluster: CUDA, larger batches, fp16 or
+  bf16, worker processes allowed (no sandbox), Kraken `num_line_workers` above 0. On the first use of a model on a place, a short
+  calibration runs a few fixture pages through each candidate device and batch size, records the time and peak memory, compares
+  the results with the reference, and picks the fastest setting that gives the same results. The choice is saved per machine, model
+  and Kraken version and run again when any of them changes. Activity and the run's record show the setting and why ("MPS,
+  batch 6, 4.1 pages a minute"). It covers Kraken's segmenter, Kraken's reader, YOLO and the MLX readers, and it is where the
+  knobs of `recipes-run.speed.kraken-knobs-measured` and `recipes-run.speed.yolo-knobs-measured` are chosen. Baseline: constants
+  today; no calibration. Test (to write): test_calibration_picks_the_faster_candidate_7335 (a fake timer),
+  test_calibration_rejects_a_candidate_whose_output_differs_7335, test_calibration_reuses_the_saved_choice_7335.
 - `recipes-run.speed.pages-flow-between-stages` — **[GAP]** (#7329) a page starts a step as soon as the step it needs has
   finished on that page, and a page with its reading goes to the cloud steps (review, normalise, translate) in batches while Kraken
   reads the next pages, local and cloud work running at the same time: Find Lines on a page once its regions are done, a cloud review once its local read is done, the

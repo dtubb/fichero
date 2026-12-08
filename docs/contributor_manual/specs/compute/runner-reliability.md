@@ -441,6 +441,10 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   reason when it is the CPU, and the GPU and CPU use of the engine tree over time, in the real app as well as the dev engine; a step
   that runs on the CPU with no reason recorded fails the soak. Baseline: MPS 11 s against CPU 13 s a page at batch 1. *Test (to
   write):* test_soak_run_device_columns_7335.
+- `runner.speed.calibration-per-place` — **[GAP]** (#7335; `recipes-run.speed.calibrated-per-place` owns it) a Mac, Hugging Face Jobs and a
+  cluster each run the model's calibration on first use and keep the choice per machine, model and Kraken version; the run's
+  record carries the device, batch size, pages a minute and the reason, and a run on a place with no saved choice calibrates before
+  its first page. *Test (to write):* test_run_record_names_the_calibrated_setting_7335.
 - `runner.speed.stage-gap` — **[GAP]** (#7329; `recipes-run.speed.pages-flow-between-stages` owns it) the soak records, per step,
   the seconds with no page of the run working between one step and the next, and the report names a gap over 5 seconds while a page was
   ready. Baseline: not measured. *Test (to write):* test_soak_run_stage_gap_7329.
