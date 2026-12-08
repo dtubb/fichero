@@ -120,6 +120,18 @@
     "reason": "a test fixture or a digest the test compares against, not a shipped signature"
   },
   {
+    "file": "fichero-server/tests/unit/security/test_invite_registers_public_key_to_spec.py",
+    "pattern": "SECP256R1",
+    "count": 1,
+    "reason": "a test fixture: a refused key type the engine's sign-in key check is tested against"
+  },
+  {
+    "file": "fichero-server/tests/unit/security/test_local_client_request_to_spec.py",
+    "pattern": "SECP256R1",
+    "count": 1,
+    "reason": "a test fixture: a refused key type the engine's sign-in key check is tested against"
+  },
+  {
     "file": "fichero-server/tests/unit/security/test_remote_access_tls_p384.py",
     "pattern": "SECP256R1",
     "count": 1,
@@ -128,13 +140,13 @@
   {
     "file": "fichero-server/tests/unit/security/test_sign_in_key_algorithms.py",
     "pattern": "SECP256R1",
-    "count": 4,
+    "count": 5,
     "reason": "a test fixture: keys of refused and accepted types the engine's sign-in key check is tested against"
   },
   {
     "file": "fichero-server/tests/unit/security/test_sign_in_key_algorithms.py",
     "pattern": "ed25519",
-    "count": 2,
+    "count": 4,
     "reason": "a test fixture: keys of refused and accepted types the engine's sign-in key check is tested against"
   },
   {
@@ -142,6 +154,12 @@
     "pattern": "ed25519",
     "count": 1,
     "reason": "the Replace Key test reads the engine's Ed25519 key type in words; the type is the weakest a cluster key may be made with"
+  },
+  {
+    "file": "fichero/Tests/Unit/general/Services/OwnerKeyStoreAlgorithmTests.swift",
+    "pattern": "P256.",
+    "count": 1,
+    "reason": "a test fixture: a refused P-256 key the Keychain item's algorithm record is tested against"
   },
   {
     "file": "fichero/fichero/Models/PaneList.swift",
@@ -244,11 +262,5 @@
     "pattern": "hashlib.sha1",
     "count": 2,
     "reason": "verifies the checksums a sample source publishes (git blob SHA-1, MD5); the source sets the hash"
-  },
-  {
-    "file": "fichero/Tests/Unit/general/Services/OwnerKeyStoreAlgorithmTests.swift",
-    "pattern": "P256.",
-    "count": 1,
-    "reason": "a test fixture: a refused P-256 key the Keychain item's algorithm record is tested against"
   }
 ]

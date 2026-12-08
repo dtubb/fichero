@@ -177,11 +177,12 @@ private final class FakeTransport: SignInTransport, @unchecked Sendable {
     }
 
     var rekeyRefusal: Int?
-    private(set) var rekeys: [(newPublicKeyPEM: String, oldSignature: String, newSignature: String)] = []
+    struct Rekey { let newPublicKeyPEM: String; let oldSignature: String; let newSignature: String }
+    private(set) var rekeys: [Rekey] = []
 
     func rekey(nonce: String, newPublicKeyPEM: String, oldSignature: String, newSignature: String) async throws {
         if let code = rekeyRefusal { throw SignInRefusal.refused(statusCode: code) }
-        rekeys.append((newPublicKeyPEM, oldSignature, newSignature))
+        rekeys.append(Rekey(newPublicKeyPEM: newPublicKeyPEM, oldSignature: oldSignature, newSignature: newSignature))
     }
 
     func firstRun(

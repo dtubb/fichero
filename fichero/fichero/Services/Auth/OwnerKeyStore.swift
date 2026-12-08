@@ -167,7 +167,8 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
         var errorDescription: String? {
             switch self {
             case .outdatedAlgorithm:
-                return "This device's sign-in key was made by an older version and is no longer accepted. Sign in again on this device to make a new one."
+                return "This device's sign-in key was made by an older version and is no longer accepted. "
+                    + "Sign in again on this device to make a new one."
             case .nothingStaged:
                 return "There is no replacement sign-in key to confirm. The current key is still in use."
             case .status(let code):

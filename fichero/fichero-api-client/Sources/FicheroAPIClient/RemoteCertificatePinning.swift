@@ -29,7 +29,8 @@ public enum RemoteCertificatePinningError: LocalizedError, Equatable {
         case .unsupportedPublicKey:
             return "The host certificate uses an unsupported public key type."
         case .serverIdentityMismatch:
-            return "The host certificate does not match the expected SPKI pin. If the host replaced its certificate while this device was away, pair this device again."
+            return "The host certificate does not match the expected SPKI pin. "
+                + "If the host replaced its certificate while this device was away, pair this device again."
         }
     }
 }
