@@ -228,9 +228,10 @@ enum AppSource {
     /// passes every assertion it makes.
     static func swiftFiles(
         under subdirectory: String,
-        from filePath: String = #filePath
+        from filePath: String = #filePath,
+        environment: [String: String] = ProcessInfo.processInfo.environment
     ) throws -> [(path: String, code: String)] {
-        let root = try root(from: filePath)
+        let root = try root(from: filePath, environment: environment)
         let directory = root.appendingPathComponent(subdirectory)
         // Existence is checked SEPARATELY from enumeration, because
         // `enumerator(at:)` returns a perfectly good enumerator for a directory
