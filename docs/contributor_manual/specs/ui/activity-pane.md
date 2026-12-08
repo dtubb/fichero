@@ -905,6 +905,21 @@ Owner, 2026-12-08, adds (bug #7330, through the manager): every File and Segment
   line 7 of page 3 jumps to page 3 with line 7 selected. *Test (to write):*
   ActivityRunTreeJumpTests.aFailedRowJumpsToWhereItFailed.
 
+Owner, 2026-12-08, adds (bug #7330, through the manager): every row has Restart.
+
+- `activity.run.tree-row-restart` — **[GAP]** (#7330) every row at every level has Restart, as a button and in its context menu. A
+  click reruns that node and everything under it that failed or did not finish, keeping what is done. Shift-click, or Option (the menu
+  item reads Restart from Scratch), reruns the whole node, done parts included, as a new reading beside the old: nothing is
+  overwritten and the restart is undoable. Restart on a segment reruns only that segment; on a step, that step on its pages; on the
+  run, it continues the run (`activity.run.continue`'s path). Acceptance: on a page with 3 of 5 lines done, Restart reruns the 2 and
+  leaves the 3; Restart from Scratch reads all 5 again as a new reading beside the first, which is still there, and Undo removes the
+  new one; the same at segment level. *Test (to write):* ActivityRunTreeRestartTests.restartKeepsWhatIsDone,
+  ActivityRunTreeRestartTests.restartFromScratchMakesANewReading and ActivityRunTreeRestartTests.theMenuNamesRestartFromScratchOnOption.
+- `activity.engine.restart-any-node` — **[GAP]** (#7330) one engine route restarts any node of the job tree by its id, with a
+  `from_scratch` flag (false keeps what is done, true makes a new reading beside the old, undoable); no second route per level.
+  Acceptance: the route called on a page node and on a segment node, each with `from_scratch` false and true, reruns what the mode
+  says and nothing else. *Test (to write):* test_restart_any_node_page_and_segment_both_modes_7330.
+
 ### Ruled 2026-11-14 afternoon: the window, the bottom panel, the log, kept exports (decisions 22-29)
 
 - `activity.window.toolbar-tabs` — **[SUPERSEDED 2026-11-15]** (decision 32, the sidebar: `activity.window.sidebar`) **[PARTIAL]** (#6588; decision 23; supersedes the Group by control of
