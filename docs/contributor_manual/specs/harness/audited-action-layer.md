@@ -279,10 +279,12 @@ Earlier documents, now folded in or kept as the manual:
   `fichero-server/tests/unit/api/test_action_chat_tools.py`,
   `fichero-server/tests/unit/mcp/test_mcp_tools_reach_the_chat_5761.py`. Not built: the Mac chat
   shows a `pending` call with Confirm and Decline buttons that send these fields.
-- `actions.drop-resolves-to-typed-action` — **[GAP]** (#3707) every drop (associate, merge,
-  move or copy, export) runs a typed, undoable action. `document.move` exists; an artifact, an
-  annotation and a page have no move action, so a drop of one has nothing audited to call.
-  Tests to write: each of the three moved by its action and taken back by the undo route.
+- `actions.drop-resolves-to-typed-action` — **[OK]** (#3707) every drop (associate, merge,
+  move or copy, export) runs a typed, undoable action. A page is a `Document` node, so
+  `document.move` moves it; an annotation moves by `annotation.relink` (document, page or
+  folder); an artifact moves by `artifact.move` (404 and no audit row when the artifact or the
+  target document is missing). Each is taken back by `POST /api/actions/audit/{audit_id}/undo`
+  (`fichero-server/tests/unit/api/test_action_layer_batch3.py`, `TestDropMovesAreAuditedAndUndoable`).
 - `audit.app-intents-use-typed-entities-not-raw-ids` — **[PARTIAL]** (#3304) every intent in
   `fichero/fichero/Intents/FicheroActionIntents.swift` already runs through
   `invokeAuditedAction` onto the registry, and `DeleteDocumentIntent` takes a typed document.
