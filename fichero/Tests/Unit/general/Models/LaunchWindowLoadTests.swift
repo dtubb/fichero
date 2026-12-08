@@ -33,6 +33,18 @@ final class LaunchWindowLoadTests: XCTestCase {
         XCTAssertFalse(manager.isLoaded(library.id))
     }
 
+    func testAClearOnlyUndoesTheStateItExpects() {
+        // A grant that lands late must not undo a library that has since loaded (#3989).
+        let manager = LibraryManager.shared
+        let library = manager.createNewLibrary()
+        manager.setLoadState(.loaded, for: library.id)
+        defer { manager.setLoadState(.notLoaded, for: library.id) }
+
+        manager.clearLoadState(.awaitingGrant, for: library.id)
+
+        XCTAssertTrue(manager.isLoaded(library.id))
+    }
+
     func testAFailedGrantClearsItsOwnGate() {
         let manager = LibraryManager.shared
         let library = manager.createNewLibrary()
