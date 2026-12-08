@@ -12,6 +12,8 @@ struct ModelsPaneView: View {
     @State private var store: ModelsWindowStore?
     /// The provider rows of the sidebar, from the first open project's engine.
     @State private var providers: ModelsProvidersStore?
+    /// Providers added from the add page this session: it stays up for their Test.
+    @State private var addedHere: Set<String> = []
     @State private var selection: ActivityModelEntry.ID?
     @State private var showsInspector = true
     @State private var addsModel = false
@@ -212,10 +214,15 @@ struct ModelsPaneView: View {
         }
     }
 
-    /// One provider's page: its words and state until the add and key pages replace this (steps 2.3 and 2.4).
+    /// One provider's page: the add page when it is not added (`models.providers.add`), else its words and state until the
+    /// key page replaces them (step 2.4).
     @ViewBuilder private func providerPage(_ type: String) -> some View {
-        if let row = providers?.rows.first(where: { $0.type == type }) {
-            ContentUnavailableView(row.name, systemImage: "shippingbox", description: Text("\(row.summary)\n\(row.state.words)"))
+        if let row = providers?.rows.first(where: { $0.type == type }), let providers {
+            if row.isAdded, !addedHere.contains(type) {
+                ContentUnavailableView(row.name, systemImage: "shippingbox", description: Text("\(row.summary)\n\(row.state.words)"))
+            } else {
+                ModelsProviderAddPage(row: row, store: providers) { addedHere.insert(type) }
+            }
         } else {
             ContentUnavailableView("This provider is not in the catalog.", systemImage: "questionmark.circle")
         }

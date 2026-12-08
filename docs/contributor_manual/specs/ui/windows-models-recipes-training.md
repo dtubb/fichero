@@ -135,9 +135,9 @@ find and add one.
 - `models.providers.add-button-at-sidebar-foot` — **[PARTIAL]** (#6588; owner 2026-12-08; app) the sidebar has an "Add Provider"
   button at its foot (a + with its label, the macOS sidebar footer). It opens the find-and-add page in the detail pane,
   never a sheet. *Built:* the button in the sidebar's bottom inset selects the find page; it opens the add page with step 2.3. *Test (to write):* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage.
-- `models.providers.add` — **[GAP]** (#6588; app) picking an available provider, or the foot button, opens the add flow in the
+- `models.providers.add` — **[PARTIAL]** (#6588; app) picking an available provider, or the foot button, opens the add flow in the
   detail pane: what the provider is, what it costs, what it reads, then the key (paste, Save to Keychain, Test) on the same
-  page. A provider that needs no key (a local runtime) shows Add only. *Test (to write):* ModelsProvidersAddTests.
+  page. A provider that needs no key (a local runtime) shows Add only. *Built:* `ModelsProviderAddPage` in the detail pane (what it is, cost, what it reads, key field, Save to Keychain through `setAPIKey`, Test after saving) and `ModelsProviderRules.addWords`/`canSave`. *Not built:* a server URL for Ollama and LM Studio. *Tests:* ModelsProvidersAddTests (the words, when Save is offered).
 - `models.providers.detail` — **[GAP]** (#6588, #7337; app) a provider's page is native SwiftUI laid out independently of its
   content: the key (replace, remove, test; states: none saved, saved, error), its models, where it runs, spend. Content
   of any length lays out in the window's `NSSplitView` without an exception (the #7337 crash). *Test (to write):*

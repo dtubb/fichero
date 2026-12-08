@@ -30,6 +30,31 @@ final class ModelsProvidersStore {
         }
     }
 
+    /// Adds a provider and, when a key was typed, saves it (the engine and the app's Keychain, `setAPIKey`), then reads the
+    /// rows again. Returns whether it went through; `failure` says why when not.
+    func add(type: String, key: String) async -> Bool {
+        do {
+            _ = try await service.createProvider(providerType: type)
+            let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { try await service.setAPIKey(providerType: type, apiKey: trimmed) }
+        } catch {
+            failure = error.localizedDescription
+            return false
+        }
+        await load()
+        return failure == nil
+    }
+
+    /// The engine's words for a connection test of the provider.
+    func test(type: String) async -> String {
+        do {
+            let result = try await service.testConnection(providerType: type)
+            return result.success ? "Works: \(result.message)" : "Did not work: \(result.message)"
+        } catch {
+            return "Could not test: \(error.localizedDescription)"
+        }
+    }
+
     static func rows(
         catalog: [Components.Schemas.ProviderCatalogResponse],
         added: [Components.Schemas.ProviderResponse]
@@ -37,7 +62,8 @@ final class ModelsProvidersStore {
         ModelsProviderRules.rows(
             catalog: catalog.map {
                 .init(type: $0.providerType, name: $0.name, summary: $0.description, isLocal: $0.isLocal,
-                      isBuiltin: $0.isBuiltin, hasKey: $0.hasApiKey)
+                      isBuiltin: $0.isBuiltin, hasKey: $0.hasApiKey, keyURL: $0.apiKeyUrl,
+                      readsPictures: $0.supportsVision)
             },
             // The last connection test's failure joins here with the provider page (step 2.4).
             added: added.map { .init(type: $0.providerType, enabled: $0.enabled, hasKey: $0.hasApiKey, error: nil) }

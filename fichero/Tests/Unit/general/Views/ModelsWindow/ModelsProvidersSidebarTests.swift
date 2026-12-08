@@ -63,3 +63,38 @@ import Testing
         #expect(ModelsProviderRules.addButtonTitle == "Add Provider")
     }
 }
+
+/// `models.providers.add` (#6588): the words of the add page and when Save is offered.
+@Suite struct ModelsProvidersAddTests {
+    private func row(_ type: String, local: Bool, builtin: Bool = false, pictures: Bool = false) -> ModelsProviderRules.Row {
+        ModelsProviderRules.rows(
+            catalog: [.init(type: type, name: type.capitalized, summary: "What it is", isLocal: local, isBuiltin: builtin,
+                            hasKey: false, keyURL: "https://example.com/keys", readsPictures: pictures)],
+            added: []
+        )[0]
+    }
+
+    @Test func theAddPageSaysWhatItIsWhatItCostsAndWhatItReads() {
+        let cloud = ModelsProviderRules.addWords(for: row("openai", local: false, pictures: true))
+        #expect(cloud.what == "What it is")
+        #expect(cloud.cost == "Billed by Openai to your account, by use.")
+        #expect(cloud.reads == "Reads page pictures and text.")
+        let local = ModelsProviderRules.addWords(for: row("ollama", local: true))
+        #expect(local.cost == "Runs on this Mac: no cost.")
+        #expect(local.reads == "Reads text only.")
+    }
+
+    @Test func aCloudProviderNeedsAKeyTypedBeforeSave() {
+        let cloud = row("openai", local: false)
+        #expect(cloud.takesKey)
+        #expect(!ModelsProviderRules.canSave(cloud, key: ""))
+        #expect(!ModelsProviderRules.canSave(cloud, key: "   \n"))
+        #expect(ModelsProviderRules.canSave(cloud, key: " sk-123 "))
+    }
+
+    @Test func aLocalOrBuiltinProviderAddsWithNoKey() {
+        #expect(ModelsProviderRules.canSave(row("ollama", local: true), key: ""))
+        #expect(ModelsProviderRules.canSave(row("apple_vision", local: true, builtin: true), key: ""))
+        #expect(!row("apple_vision", local: true, builtin: true).takesKey)
+    }
+}

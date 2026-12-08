@@ -13,6 +13,8 @@ enum ModelsProviderRules {
         /// Built into macOS (Apple Vision, Apple Intelligence): nothing to configure.
         let isBuiltin: Bool
         let hasKey: Bool
+        var keyURL: String?
+        var readsPictures = false
     }
 
     /// What the sidebar needs of one provider the person has added.
@@ -53,6 +55,11 @@ enum ModelsProviderRules {
         let summary: String
         let isAdded: Bool
         let state: State
+        /// A cloud provider: it takes a key, which the add page asks for.
+        let takesKey: Bool
+        let keyURL: String?
+        let readsPictures: Bool
+        let isLocal: Bool
         var id: String { type }
     }
 
@@ -63,7 +70,7 @@ enum ModelsProviderRules {
         let addedByType = Dictionary(added.map { ($0.type, $0) }, uniquingKeysWith: { first, _ in first })
         return catalog.map { line in
             guard let mine = addedByType[line.type] else {
-                return Row(type: line.type, name: line.name, summary: line.summary, isAdded: false, state: .notAdded)
+                return row(line, added: false, state: .notAdded)
             }
             let state: State
             if let error = mine.error {
@@ -75,8 +82,26 @@ enum ModelsProviderRules {
             } else {
                 state = mine.hasKey ? .keySaved : .needsKey
             }
-            return Row(type: line.type, name: line.name, summary: line.summary, isAdded: true, state: state)
+            return row(line, added: true, state: state)
         }
+    }
+
+    private static func row(_ line: CatalogLine, added: Bool, state: State) -> Row {
+        Row(type: line.type, name: line.name, summary: line.summary, isAdded: added, state: state,
+            takesKey: !line.isLocal && !line.isBuiltin, keyURL: line.keyURL, readsPictures: line.readsPictures, isLocal: line.isLocal)
+    }
+
+    /// The words of the add page (`models.providers.add`): what the provider is, what it costs, what it reads.
+    static func addWords(for row: Row) -> (what: String, cost: String, reads: String) {
+        (what: row.summary,
+         cost: row.isLocal ? "Runs on this Mac: no cost." : "Billed by \(row.name) to your account, by use.",
+         reads: row.readsPictures ? "Reads page pictures and text." : "Reads text only.")
+    }
+
+    /// Whether Save is offered: a provider that takes a key needs one typed (spaces around it do not count); any other adds
+    /// with nothing typed.
+    static func canSave(_ row: Row, key: String) -> Bool {
+        !row.takesKey || !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// The rows split into Added and Available by a query: every word must be in the name, the type or the summary,
