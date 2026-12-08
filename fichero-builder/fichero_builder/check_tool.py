@@ -113,6 +113,7 @@ class Config:
     ui_tests: tuple = ()                # -only-testing ids of the segment editor's UI tests; () = no ui rung
     ui_runner: str = ""                 # "host:dir" with a logged-in GUI session; "" = build_remote
     ui: dict = field(default_factory=dict)  # [check.ui]: enforce (report-only until three green runs)
+    worker_test_remote: str = ""        # "host:dir": where `worker-swift-test` runs a worker's named Swift suites (the iMac's tester GUI session); "" = the command refuses
     swift_test_target: str = ""         # the Swift unit-test target ("" = the train runs the whole suite): with it, `swift_affected` picks
     swift_test_dir: str = ""            # the suites under this dir the train's Swift diff can affect, as -only-testing:<target>/<suite>
     swift_canary: tuple = ("AppSourceTests",)  # local.check.swift-canary: the small suite a runner runs, against its kept products, to prove its test host connects
@@ -182,7 +183,7 @@ def load(root) -> Config:
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)),
-        build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
+        build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
         swift_canary_max_age_min=int(c.get("swift_canary_max_age_min", d.swift_canary_max_age_min)),
@@ -2121,7 +2122,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         journal.append("check", state="build-reused", rung=name, detail=f"green at {hit.get('head', '?')[:9]} {hit.get('ts', '')}: {key[:12]}")
         return {"ok": True, "skipped": False, "results": [{"name": "build", "ok": True, "exit_code": 0, "timed_out": False, "seconds": 0,
                                                            "stdout_tail": f"reused: the same build key built green at {hit.get('head', '?')[:9]}", "stderr_tail": "", "reused": key}]}
-    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree-ios' if name == 'build-ios' and cfg.parallel_builds else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
+    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree-ios' if name == 'build-ios' and cfg.parallel_builds else 'worker-tree' if name == WORKER_TEST else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
     if keep_git:
         # the exact commit, never the shared `scan` ref: another ladder's push may have moved it since this run's push
         head = (_lines(root, "rev-parse", "HEAD") or [""])[0]
@@ -2187,7 +2188,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _build_env_red(host, name, (r.get("stderr_tail") or "")[-200:])
         return {"ok": False, "skipped": False, "crashed": True, "remote_env_red": True, "remote": host, "results": [r]}
     if not r["ok"] and name != "perf" and not SOURCE_ERROR.search((r.get("errors") or "") + (r.get("stdout_tail") or "")) \
-            and not (name in ("test", "ui", "swift-core") and TEST_FAILED.search((r.get("stdout_tail") or "") + "\n" + (r.get("stderr_tail") or ""))):
+            and not (name in ("test", "ui", "swift-core", WORKER_TEST) and TEST_FAILED.search((r.get("stdout_tail") or "") + "\n" + (r.get("stderr_tail") or ""))):
         # 2026-12-06: Xcode 27 marks a failed Swift Testing run with an SF Symbol, not ✘, and prints `Failing tests:` on stderr;
         # both were missed, so five real failures read as "the runner could not run the tests" and held every train
         # a red that names no Swift source error is that Mac's (a missing component, a package fetch, a timeout), never the code's
@@ -2207,6 +2208,42 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _build_result_put(key, (_lines(src, "rev-parse", "HEAD") or [""])[0])
     return {"ok": r["ok"], "skipped": False, "results": [r]}
 
+
+
+WORKER_TEST = "worker-test"
+WORKER_SUITE = re.compile(r"^[\w.+-]+/[\w.+-]+$")
+
+
+def worker_swift_test(root, cfg: Config, suites: list[str], wait_min: float = 20.0) -> tuple[int, str]:
+    """`builder worker-swift-test` (a worker's own Swift tests): the named suites, `-only-testing` only, on `[check].worker_test_remote` (the iMac's
+    tester GUI session). The worker's tree (not a stable copy of HEAD) is shipped to its own `worker-tree` there and built in its own
+    `derived-worker-test`, never a train's `build-tree` or `derived`. The runner's heavy lock is the one every build and a train's Swift rung take,
+    waited for at most `wait_min`; so one worker test runs at a time per runner and never inside a train's Swift rung. (exit code, text)."""
+    if not suites or not all(WORKER_SUITE.match(x) for x in suites):
+        return 2, "REFUSED: --suite Target/Suite (one or more), e.g. --suite FicheroTests/AppSourceTests"
+    if not cfg.worker_test_remote or not cfg.swift_tests:
+        return 2, "REFUSED: no [check].worker_test_remote and swift_tests in the pinned rules"
+    base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")
+    cmd = (*base, *(f"-only-testing:{x}" for x in suites), "test")
+    host = cfg.worker_test_remote
+    r = _remote_build(root, replace(cfg, build_remote=host, build_tree=""), cmd, WORKER_TEST, reuse=False, timeout_s=cfg.build_timeout_s, lock_wait_s=wait_min * 60)
+    if r is None:
+        return 2, f"COULD NOT RUN: {host} is not reachable"
+    if r.get("lock_busy"):
+        return 2, f"WAITED {wait_min:g} min: {host} is busy (a train's Swift rung or another worker's test holds its lock); run it again later"
+    row = (r.get("results") or [{}])[0]
+    if r.get("remote_env_red"):
+        return 2, f"COULD NOT RUN on {host}: {env_red_why(row)} (log {row.get('log', '-')})"
+    if r["ok"]:
+        return 0, f"GREEN: {', '.join(suites)} on {host}"
+    try:
+        full = Path(row["log"]).read_text(errors="replace") if row.get("log") and Path(row["log"]).is_file() else ""
+    except OSError:
+        full = ""
+    full = full or (row.get("stdout_tail") or "") + "\n" + (row.get("stderr_tail") or "")
+    msgs = [ln.strip() for ln in full.splitlines() if ISSUE_LINE.search(ln)][:40]
+    cases = failing_cases(full)
+    return 1, "RED: " + (f"{len(cases)} failing case(s)" if cases else "no failing case named (a build error?)") + "\n" + "\n".join([*cases, *msgs] or [(row.get("errors") or full)[-1500:]]) + f"\nlog {row.get('log', '-')}"
 
 
 def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
