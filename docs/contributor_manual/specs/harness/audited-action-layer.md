@@ -182,7 +182,7 @@ Earlier documents, now folded in or kept as the manual:
   classed by-design with that reason; `undo_mutation` goes in step 1.2. The behaviour is [OK]
   when the guard reports no violation. Pinned:
   `fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py`.
-- `actions.no-residual-direct-mutations` — **[BROKEN]** (#4084) no handler anywhere under
+- `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
   `api/routes/` writes outside a registered action without a recorded class and reason.
   `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 342 of 566 mutating
   handlers with no `registry.invoke` in their body, 330 of them unreviewed (system 62, document
@@ -191,6 +191,11 @@ Earlier documents, now folded in or kept as the manual:
   owner question) and the count of unclassed or direct writers may only fall. Moving a
   package's handlers onto actions is a step in the spec that owns that package. Pinned (the
   list itself): `fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py`.
+  Built: `audit_routes_outside_action_layer.py --check` fails on a bare handler that is in
+  neither the allowlist nor `fichero-server/scripts/routes_outside_action_layer_baseline.json`
+  (329 handlers today), and on a baseline entry that is now classed, calls `registry.invoke` or
+  is gone, so the unreviewed count can only fall
+  (`test_the_ratchet_holds_on_the_real_tree`). Not built: a class for each of the 329.
 - `audit.research-source-actions` — **[OK]** (#4435) creating a research source is the
   undoable action `research.source.create`
   (`fichero-server/tests/unit/models/test_research_notes_actions.py`, `test_create_source_is_undoable`).

@@ -10,7 +10,7 @@ It reads the scan and the allowlist of `scripts/check_routes_use_action_layer.py
 disagree about what a bare handler is. Without a flag it lists and exits 0.
 
 `--check` is the ratchet (#4084): the unreviewed handlers may only fall.
-`scripts/routes_outside_action_layer_baseline.json` lists the `{file, function}` of
+`fichero-server/scripts/routes_outside_action_layer_baseline.json` lists the `{file, function}` of
 every unreviewed handler there is today. A bare handler that is in neither the
 allowlist nor the baseline fails, and so does a baseline entry whose handler now calls
 `registry.invoke(`, is classed in the allowlist or no longer exists: delete it, never
@@ -30,7 +30,7 @@ import check_routes_use_action_layer as check  # noqa: E402
 from _scan_files import scan_rglob  # noqa: E402
 
 AUDIT_ROOT = pathlib.Path("fichero-server/src/fichero_server/api/routes")
-BASELINE_PATH = pathlib.Path("scripts/routes_outside_action_layer_baseline.json")
+BASELINE_PATH = pathlib.Path("fichero-server/scripts/routes_outside_action_layer_baseline.json")
 
 
 def _scan() -> tuple[int, list[dict]]:
