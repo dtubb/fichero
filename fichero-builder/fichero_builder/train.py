@@ -1069,18 +1069,23 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")), stricter_from_head=stricter)
             if name == "whole-tests" and only:  # the step search: the whole file of each named case, on one step alone
                 from fichero_builder import ci
-                check_tool.KEEP_GOING[0] = True
-                try:
-                    r = check_tool.green_runs(tree, list(dict.fromkeys(i.split("::")[0] for i in only)), (), cfg, 1800)
-                finally:
-                    check_tool.KEEP_GOING[0] = False
-                said = "\n".join((x.get("stdout_tail") or "") for x in r.get("runs") or [r])[-3000:]
+                r = check_tool.rerun_files(tree, check_tool._whole_tests(files, cfg), list(only), cfg, 1800)
+                said = "\n".join((x.get("stdout_tail") or "") for x in r["runs"])[-3000:]
                 named = set(ci.failing(said))
-                if not r.get("ok") and not r.get("timed_out") and INFRA_WORDS.search(said) and not named:  # no case ran: not run, never red
-                    return None, f"whole-tests: NOT RUN: the rerun executed no test case\n{said[-600:]}"
-                if not r.get("ok") and named and not named & set(only):  # the whole file ran: only other cases are red, the selected ones passed
+                if r["unplaced"]:
+                    return None, f"whole-tests: NOT RUN: no whole-tests dir or tree path holds {', '.join(r['unplaced'])}"
+                if r["ok"]:
+                    return (None, f"whole-tests: NOT RUN: the rerun executed no test case\n{said[-600:]}") if INFRA_WORDS.search(said) else (True, said)
+                if r["timed_out"]:
+                    return None, f"whole-tests: NOT RUN: the rerun timed out\n{said[-600:]}"
+                if named & set(only):
+                    return False, said
+                if not named:
+                    return (None, f"whole-tests: NOT RUN: the rerun executed no test case\n{said[-600:]}") if INFRA_WORDS.search(said) else (False, said)
+                # only other cases are red: the selected ones count as passing only when the output shows each of them passed
+                if all(f"PASSED {i}" in said for i in only):
                     return True, said
-                return bool(r.get("ok")), said
+                return None, f"whole-tests: NOT RUN: the rerun did not show the selected cases passing\n{said[-600:]}"
             if name == "guards" and only:
                 g = guards_on(cand, list(only))
                 return bool(g.get("ok")), "\n".join(f"{x['name']}: {'ok' if x.get('ok') else 'red'}" for x in g.get("results") or [])

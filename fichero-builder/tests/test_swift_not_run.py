@@ -586,43 +586,52 @@ def test_a_base_run_that_stopped_at_its_first_red_package_judges_nothing(tmp_pat
     assert ok is None and "did not run" in said, "a base whose later packages never ran is held, not judged"
 
 
-def test_a_whole_file_rerun_runs_the_files_and_a_run_of_no_case_is_not_run_never_red(tmp_path, monkeypatch):
+def _rerun_world(tmp_path, monkeypatch, row):
+    """The real train rung with a tree holding p/tests/test_a.py and test_b.py, whole_tests_rung faked to return `row`."""
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     r, pinned, base = _repo(tmp_path)
     cand = _commit_file(r, "a.txt")
     tree = tmp_path / "tree"
-    tree.mkdir()
+    (tree / "p" / "tests").mkdir(parents=True)
+    for n in ("test_a.py", "test_b.py"):
+        (tree / "p" / "tests" / n).write_text("")
     monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
     monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ("p/tests",))
     asked = []
-    row = {"ok": False, "exit_code": 5, "runs": [{"stdout_tail": "no tests ran in 0.01s"}]}
-    monkeypatch.setattr(check_tool, "green_runs", lambda tree, files, *a, **k: asked.append(list(files)) or row)
+    monkeypatch.setattr(check_tool, "whole_tests_rung", lambda root, d, cfg, t, files=(): asked.append((d, tuple(files))) or row)
     _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
-    ok, said = rung("whole-tests", cand, only=["p/tests/test_a.py::t1", "p/tests/test_a.py::t2", "p/tests/test_b.py::t3"])
-    assert asked == [["p/tests/test_a.py", "p/tests/test_b.py"]], "each failing case's whole file, once"
+    return lambda only: rung("whole-tests", cand, only=only), asked
+
+
+def test_a_whole_file_rerun_runs_the_files_in_their_package_and_a_run_of_no_case_is_not_run_never_red(tmp_path, monkeypatch):
+    run, asked = _rerun_world(tmp_path, monkeypatch, {"ok": False, "exit_code": 5, "stdout_tail": "no tests ran in 0.01s"})
+    ok, said = run(["tests/test_a.py::t1", "tests/test_a.py::t2", "tests/test_b.py::t3"])
+    assert asked == [("p/tests", ("tests/test_a.py", "tests/test_b.py"))], "each failing case's whole file once, in the package's own run"
     assert ok is None and "NOT RUN" in said
+    ok, said = run(["tests/test_gone.py::t"])
+    assert ok is None and "test_gone.py" in said, "a file no dir holds is not run, never read as passing"
 
 
-def test_a_whole_file_rerun_does_not_stop_at_the_first_red_and_judges_the_selected_cases_only(tmp_path, monkeypatch):
-    """pytest's -x would stop the file at another case's failure and leave a selected case after it unrun, read as passing."""
-    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
-    r, pinned, base = _repo(tmp_path)
-    cand = _commit_file(r, "a.txt")
-    tree = tmp_path / "tree"
-    tree.mkdir()
-    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
-    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
-    seen, out = [], {}
-    monkeypatch.setattr(check_tool, "green_runs", lambda tree, files, *a, **k: seen.append(check_tool.KEEP_GOING[0]) or out["row"])
-    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
-    mine = "p/tests/test_a.py::t2"
-    out["row"] = {"ok": False, "runs": [{"stdout_tail": "FAILED p/tests/test_a.py::other - assert\n1 failed, 1 passed in 0.1s"}]}
-    assert rung("whole-tests", cand, only=[mine])[0] is True, "another case's red is not the selected case's"
-    out["row"] = {"ok": False, "runs": [{"stdout_tail": f"FAILED {mine} - assert\n1 failed in 0.1s"}]}
-    assert rung("whole-tests", cand, only=[mine])[0] is False
-    assert seen == [True, True] and check_tool.KEEP_GOING[0] is False, "the run keeps going past a red, and only for the rerun"
-    out["row"] = {"ok": False, "exit_code": 5, "runs": [{"stdout_tail": "no tests ran in 0.01s"}]}
-    assert rung("whole-tests", cand, only=[mine])[0] is None
+def test_a_whole_file_rerun_judges_the_selected_cases_only_and_proves_them_passing(tmp_path, monkeypatch):
+    """Another case's red is not the selected case's; a selected case missing from cut, timed-out or unreported output is never green."""
+    mine = "tests/test_a.py::t2"
+    row = {"ok": False, "stdout_tail": f"PASSED {mine}\nFAILED tests/test_a.py::other - assert\n1 failed, 1 passed in 0.1s"}
+    run, _ = _rerun_world(tmp_path, monkeypatch, row)
+    assert run([mine])[0] is True, "shown passing while another case is red"
+    row["stdout_tail"] = "FAILED tests/test_a.py::other - assert\n1 failed in 0.1s"
+    assert run([mine])[0] is None, "the selected case never appears: held, not green"
+    row["stdout_tail"] = f"FAILED {mine} - assert\n1 failed in 0.1s"
+    assert run([mine])[0] is False
+    row.update(stdout_tail=f"PASSED {mine}\nFAILED tests/test_a.py::other - assert", timed_out=True)
+    assert run([mine])[0] is None, "a timed-out run proves nothing"
+
+
+def test_concurrent_reruns_share_no_flag(tmp_path):
+    """Each run builds its own command: pytest_argv has no process-wide switch for -x."""
+    assert not hasattr(check_tool, "KEEP_GOING")
+    argv = check_tool.pytest_argv(tmp_path, ["tests/test_a.py"], check_tool.Config(), package="p", report_passed=True)
+    assert "-x" not in argv[-1] and "'-rp'" in argv[-1]
 
 
 def test_a_runner_fault_benches_every_slot_of_its_machine_for_two_hours_and_a_canary_there_ends_no_down_fact(state, monkeypatch):
