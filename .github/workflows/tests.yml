@@ -224,7 +224,7 @@ jobs:
         working-directory: fichero-builder
         env:
           PYTHONPATH: .
-        run: uv run --no-project --python 3.12 --with pytest --with ruff==0.16.6 python -m pytest tests -q -p no:cacheprovider
+        run: uv run --no-project --python 3.12 --with pytest --with ruff==0.17.6 python -m pytest tests -q -p no:cacheprovider
 
   swift:
     name: Swift build and unit tests
