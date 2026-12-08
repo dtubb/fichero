@@ -144,13 +144,7 @@ def crop_pdf_page(
         rect = annotation.anchor.rect if annotation.anchor else None
         with PdfPages(path) as pdf:
             index = 0 if page_idx is None or page_idx < 0 or page_idx >= pdf.count else page_idx
-            image = pdf.render(index, zoom)
-        if rect and len(rect) == 4:
-            x, y, w, h = rect
-            # Denormalize from [0,1] fractions to pixels of the rendered page.
-            image = image.crop(
-                (round(x * image.width), round(y * image.height), round((x + w) * image.width), round((y + h) * image.height))
-            )
+            image = pdf.render(index, zoom, region=tuple(rect) if rect and len(rect) == 4 else None)
         buffer = io.BytesIO()
         image.save(buffer, format="PNG")
         return buffer.getvalue()

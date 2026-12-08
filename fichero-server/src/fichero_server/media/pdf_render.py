@@ -36,10 +36,18 @@ class PdfPages:
         """The page's width and height in points, as displayed (rotation applied)."""
         return self._pdf[index].get_size()
 
-    def render(self, index: int, scale: float = 1.0) -> Image.Image:
+    def render(
+        self, index: int, scale: float = 1.0, region: tuple[float, float, float, float] | None = None
+    ) -> Image.Image:
+        """Draw a page; ``region`` is (x, y, w, h) as fractions of the displayed page, drawing only that part."""
         page = self._pdf[index]
         try:
-            return page.render(scale=scale).to_pil().convert("RGB")
+            crop = (0, 0, 0, 0)
+            if region is not None:
+                width, height = page.get_size()
+                x, y, w, h = region
+                crop = (x * width, (1 - y - h) * height, (1 - x - w) * width, y * height)
+            return page.render(scale=scale, crop=crop).to_pil().convert("RGB")
         finally:
             page.close()
 

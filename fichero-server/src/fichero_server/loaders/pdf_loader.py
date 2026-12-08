@@ -10,7 +10,6 @@ PyMuPDF is fast and has no system dependencies (unlike pdf2image which needs pop
 import logging
 from pathlib import Path
 
-
 from fichero_server.loaders import kreuzberg_cache  # noqa: F401 — env-var side effect
 from fichero_server.loaders.base import MediaContent, MediaLoader
 
@@ -79,7 +78,6 @@ class PDFLoader(MediaLoader):
                 images.extend(pdf.render(index, self.dpi / 72.0) for index in range(pdf.count))
 
             for page_num, page in enumerate(doc):
-
                 # Extract text if enabled
                 if self.extract_text:
                     page_text = page.get_text()

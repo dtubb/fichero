@@ -292,3 +292,42 @@ def test_a_clip_of_a_page_is_cut_from_the_rendered_page(tmp_path, monkeypatch):
     annotation = SimpleNamespace(page_index=0, page_label=None, anchor=anchor, id="a")
     png = crop_pdf_page(pdf, annotation, dpi=72)
     assert Image.open(io.BytesIO(png)).size == (100, 50)
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 270])
+def test_a_region_render_draws_only_the_region_and_matches_the_cut_full_render(tmp_path, rotation):
+    from PIL import ImageChops
+
+    from fichero_server.media.pdf_render import PdfPages
+
+    pdf = _write_pdf(tmp_path / "doc.pdf", rotation=rotation)
+    region = (0.25, 0.1, 0.5, 0.4)
+    with PdfPages(pdf) as pages:
+        full = pages.render(0, 2.0)
+        part = pages.render(0, 2.0, region=region)
+    x, y, w, h = region
+    box = (round(x * full.width), round(y * full.height), round((x + w) * full.width), round((y + h) * full.height))
+    want = full.crop(box)
+    assert abs(part.width - want.width) <= 1 and abs(part.height - want.height) <= 1
+    assert part.width < full.width and part.height < full.height
+    common = (min(part.width, want.width), min(part.height, want.height))
+    diff = ImageChops.difference(part.crop((0, 0, *common)), want.crop((0, 0, *common)))
+    assert max(sum(px) for px in diff.getdata()) < 60
+
+
+def test_split_pdf_pages_closes_the_pdf_when_a_save_fails(tmp_path, monkeypatch):
+    from fichero_server.media import pdf_render
+    from fichero_server.workflows.tools import split_images
+
+    pdf = _write_pdf(tmp_path / "doc.pdf")
+    closed = []
+    real_close = pdf_render.PdfPages.close
+    monkeypatch.setattr(pdf_render.PdfPages, "close", lambda self: (closed.append(1), real_close(self))[1])
+
+    def boom(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(split_images, "_save_image", boom)
+    with pytest.raises(OSError):
+        split_images._split_pdf_pages(pdf, tmp_path, pdf_dpi=72, output_format="png", compression_quality=90)
+    assert closed == [1]
