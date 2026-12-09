@@ -27,6 +27,18 @@
   "pass_ids": [
     "pass_ids-fixture"
   ],
+  "note_ids": [
+    "note_ids-fixture"
+  ],
+  "annotation_ids": [
+    "annotation_ids-fixture"
+  ],
+  "action_ids": [
+    "action_ids-fixture"
+  ],
+  "research_ids": [
+    "research_ids-fixture"
+  ],
   "run_id": null,
   "actor": "system",
   "document_parents": {},

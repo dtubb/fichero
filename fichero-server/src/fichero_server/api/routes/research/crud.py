@@ -794,7 +794,7 @@ def _research_spec(
         emit_change(
             ctx.library_path,
             type=spec.emit_type,
-            entity_ids=spec.entity_ids,
+            research_ids=spec.research_ids,
             actor=ctx.actor,
             origin_window=ctx.origin_window,
             origin_user=ctx.actor,
@@ -804,7 +804,7 @@ def _research_spec(
             emit_change(
                 ctx.library_path,
                 type=f"document.{verb}",
-                entity_ids=spec.entity_ids,
+                research_ids=spec.research_ids,
                 actor=ctx.actor,
                 origin_window=ctx.origin_window,
                 origin_user=ctx.actor,
@@ -817,7 +817,7 @@ def _research_spec(
         before=before,
         after=after,
         emit_type=f"research.{verb}",
-        entity_ids=[row_id],
+        research_ids=[row_id],
         emit_fn=_emit,
     )
 
