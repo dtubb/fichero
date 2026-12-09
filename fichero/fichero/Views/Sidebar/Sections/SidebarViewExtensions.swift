@@ -146,8 +146,11 @@ extension View {
     }
 
     /// Adds an alert for failed sidebar drag moves.
-    func sidebarDropAlerts(sidebarState: SidebarState) -> some View {
-        self.modifier(SidebarDropAlertsModifier(sidebarState: sidebarState))
+    func sidebarDropAlerts(
+        sidebarState: SidebarState,
+        answerSpreadsheet: @escaping @MainActor (SpreadsheetImportOffer, Bool) async -> Void
+    ) -> some View {
+        self.modifier(SidebarDropAlertsModifier(sidebarState: sidebarState, answerSpreadsheet: answerSpreadsheet))
     }
 }
 
@@ -190,6 +193,7 @@ private struct SidebarDeleteAlertsModifier: ViewModifier {
 
 private struct SidebarDropAlertsModifier: ViewModifier {
     @Bindable var sidebarState: SidebarState
+    let answerSpreadsheet: @MainActor (SpreadsheetImportOffer, Bool) async -> Void
 
     func body(content: Content) -> some View {
         content
@@ -235,6 +239,20 @@ private struct SidebarDropAlertsModifier: ViewModifier {
                     set: { sidebarState.importReportMessage = $0 }
                 )
             ))
+            .alert(
+                "Import Spreadsheet",
+                isPresented: Binding(
+                    get: { sidebarState.spreadsheetOffer != nil },
+                    set: { if !$0 { sidebarState.spreadsheetOffer = nil } }
+                ),
+                presenting: sidebarState.spreadsheetOffer
+            ) { offer in
+                Button("A Document per Record") { Task { await answerSpreadsheet(offer, true) } }
+                Button("One Document") { Task { await answerSpreadsheet(offer, false) } }
+                Button("Cancel", role: .cancel) {}
+            } message: { offer in
+                Text(offer.records.offerMessage(fileName: offer.url.lastPathComponent))
+            }
             .modifier(sidebarMessageAlert(
                 title: "Alias Can’t Be Opened",
                 fallback: "The original item can’t be found.",

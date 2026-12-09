@@ -39,6 +39,29 @@ struct ImportServiceTests {
         #expect(move.mode == .move)
     }
 
+    @Test("a spreadsheet chosen in the import panel is read by import.xlsx and its records are shown (#4210)")
+    func aSpreadsheetIsReadAndItsRecordsShown() throws {
+        for name in ["a.xlsx", "b.XLS", "c.ods"] {
+            #expect(ImportService.isSpreadsheet(URL(fileURLWithPath: "/Drop/\(name)")))
+        }
+        #expect(!ImportService.isSpreadsheet(URL(fileURLWithPath: "/Drop/a.csv")))
+
+        let answer = Data(#"{"records":[{"nombre":"Carta 1","fecha":"1901"},{"nombre":"Carta 2","_unmapped":{}}],"count":2,"dry_run":true}"#.utf8)
+        let records = try SpreadsheetRecords(responseData: answer)
+        #expect(records.count == 2)
+        #expect(records.sample == ["fecha: 1901, nombre: Carta 1", "nombre: Carta 2"])
+        let message = records.offerMessage(fileName: "catalogo.xlsx")
+        #expect(message.hasPrefix("catalogo.xlsx has 2 records, one document each."))
+        #expect(message.contains("nombre: Carta 1"))
+
+        let root = try AppSource.root()
+        let service = try String(contentsOf: root.appendingPathComponent("Services/ImportService+Spreadsheet.swift"))
+        #expect(service.contains("ingestXlsxApiIngestXlsxPost"))
+        let panel = try String(contentsOf: root.appendingPathComponent("Views/Sidebar/Components/SidebarActions.swift"))
+        #expect(panel.contains("ImportService.isSpreadsheet"))
+        #expect(panel.contains("spreadsheetRecords(sheet, parentId: parentId, dryRun: true)"))
+    }
+
     @Test("the one-file upload route is gone from the contract and the client (#5220)")
     func theOneFileUploadRouteIsGone() throws {
         let fichero = URL(fileURLWithPath: #filePath)
