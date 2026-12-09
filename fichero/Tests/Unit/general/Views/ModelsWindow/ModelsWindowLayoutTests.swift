@@ -14,21 +14,31 @@ struct ModelsWindowLayoutTests {
     private let keyless = ActivityModelEntry(id: "cloud|Anthropic|claude", name: "claude", place: .cloud,
                                              provider: "Anthropic", account: .needsKey)
 
-    @Test("the sidebar has Models, Providers, Setup, This Mac, Places, Work and Clusters, each item in its section")
+    @Test("the sidebar has Models, Providers, Setup, Places, Work and Clusters, each item in its section")
     func sections() {
         // Providers and Clusters are drawn from lists
-        #expect(ModelsWindowModel.items.map(\.section) == [.models, .setup, .thisMac, .places, .work])
-        let titles = ["Models", "Providers", "Setup", "This Mac", "Places", "Work", "Clusters"]
+        #expect(ModelsWindowModel.items.map(\.section) == [.models, .setup, .places, .work])
+        let titles = ["Models", "Providers", "Setup", "Places", "Work", "Clusters"]
         #expect(ModelsWindowModel.Section.allCases.map(\.title) == titles)
         for entry in ModelsWindowModel.items {
             #expect(entry.items.allSatisfy { $0.section == entry.section })
         }
     }
 
+    @Test("Places lists This Mac, Remote, Cloud, then each other Mac; there is no separate This Mac section")
+    func placesOrder() {
+        let sidebar = ModelsWindowModel.sidebar([], otherMacs: ["Studio", "Lab Mac"])
+        #expect(!sidebar.map(\.section).contains { $0.rawValue == "thisMac" })
+        let places = sidebar.first { $0.section == .places }?.entries.map(\.title)
+        #expect(places == ["This Mac", "Remote", "Cloud", "Studio", "Lab Mac"])
+        let studio = ActivityModelEntry(id: "remote|Studio|llama", name: "llama", place: .remote, provider: "Studio")
+        #expect(ModelsWindowModel.rows(.otherMac("Studio"), in: [studio, kraken]).map(\.name) == ["llama"])
+    }
+
     @Test("an item groups the one list; Work lists what is running and what failed")
     func grouping() {
         let all = [kraken, idle, broken, keyless]
-        #expect(ModelsWindowModel.rows(.thisMac, in: all).map(\.name) == ["chandra", "blla", "small"])
+        #expect(ModelsWindowModel.rows(.place(.thisMac), in: all).map(\.name) == ["chandra", "blla", "small"])
         #expect(ModelsWindowModel.rows(.place(.cloud), in: all).map(\.name) == ["claude"])
         #expect(ModelsWindowModel.rows(.runningNow, in: all).map(\.name) == ["blla"])
         #expect(ModelsWindowModel.rows(.failedToday, in: all).map(\.name) == ["chandra"])
@@ -39,7 +49,7 @@ struct ModelsWindowLayoutTests {
         let down = ActivityModelEntry(id: "remote|studio|llama", name: "llama", place: .remote, provider: "studio",
                                       account: .notReachable)
         let all = [kraken, idle, broken, keyless, down]
-        #expect(ModelsWindowModel.badge(.thisMac, in: all) == 1)
+        #expect(ModelsWindowModel.badge(.place(.thisMac), in: all) == 1)
         #expect(ModelsWindowModel.badge(.place(.cloud), in: all) == 1)
         #expect(ModelsWindowModel.badge(.place(.remote), in: all) == 1)
         #expect(ModelsWindowModel.badge(.runningNow, in: all) == 0)
@@ -94,7 +104,7 @@ struct ModelsWindowLayoutTests {
         #expect(ModelsWindowModel.items.first?.items == [.allModels] + items)
         #expect(items.map(\.candidateList) == [.usableNow, .bookmarked, .found])
         #expect(items.allSatisfy { ModelsWindowModel.rows($0, in: [kraken, idle]).isEmpty && $0.section == .models })
-        #expect(ModelsWindowModel.Item.thisMac.candidateList == nil)
+        #expect(ModelsWindowModel.Item.place(.thisMac).candidateList == nil)
     }
 
     private let apple = ActivityModelEntry(id: "this-mac|Apple Intelligence|Foundation Models", name: "Foundation Models",
@@ -105,12 +115,12 @@ struct ModelsWindowLayoutTests {
         let all = [keyless, kraken, apple, broken, idle]
         #expect(ModelsWindowModel.providers(in: all) == ["Apple Intelligence", "Kraken", "MLX", "Anthropic"])
         let sidebar = ModelsWindowModel.sidebar(all)
-        #expect(sidebar.map(\.section) == [.models, .providers, .setup, .thisMac, .places, .work])
+        #expect(sidebar.map(\.section) == [.models, .providers, .setup, .places, .work])
         let providers = sidebar[1].entries
         #expect(providers.map(\.title) == ["Apple Intelligence", "Kraken", "MLX", "Anthropic"])
         #expect(providers.first { $0.title == "MLX" }?.badge == 1)
         #expect(providers.first { $0.title == "Anthropic" }?.badge == 1)
-        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [4, 0, 2, 1, 2, 2])
+        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [4, 0, 2, 3, 2])
     }
 
     @Test("All Models lists every model, local and cloud; a provider item lists its own, needing-you first")

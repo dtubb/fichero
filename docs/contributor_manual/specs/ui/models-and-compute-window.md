@@ -184,9 +184,14 @@ filters Activity by `model:`.
 ### A. The window and its bones
 
 - `models.window.is-activitys-shape` — **[PARTIAL]** (#6588, #4307) the window is a `NavigationSplitView` with a source
-  list (Models: All Models, Usable now, Bookmarked, Found; Providers; This Mac, Places, Work), the one table and the Inspector, laid out by a pane kind (`PaneKind.models`) so a main
+  list (Models: All Models, Usable now, Bookmarked, Found; Providers; Places, Work), the one table and the Inspector, laid out by a pane kind (`PaneKind.models`) so a main
   window can show it as a pane; the toolbar leads with Activity's run controls; the bottom bar is the filter.
   *Test:* `ModelsWindowLayoutTests.swift` (the three sections, the pane kind, the Inspector follows the selection). **Built:** the sidebar's three sections and the rule that groups the one list under each item (`ModelsWindowModel`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift`. **Also built:** the `Window` scene "Models & Cluster" (Window menu, id `models-cluster`), `PaneKind.models`, `ModelsPaneView` (the `NavigationSplitView`, the one table of size, memory, fits here, account, using now and last failed, and the Inspector), reading the one list through `ModelsAnswerStore`, which Activity's Models tree shares. Tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift` (the window id and title, the pane kind, the sidebar from the model, the needs-you sort, the Inspector following the selection, the shared store) and `ActivityWindowSelectionStateTests.swift` (the scene is a `Window` that removes its commands; the main scene's Window menu opens it). **Also written, without a view test:** the Models section (Usable now the default item, Bookmarked, Found), its Search field and a button column on the rows. **Not built:** the This Mac row's pressure, the run controls, the filter and the column menu.
+- `models.window.places-in-order` — **[PARTIAL]** (#6588; app) the sidebar has one Places section. Its rows, in order: This Mac,
+  Remote, Cloud, then each other Mac (a paired or cluster Mac), one row per machine. There is no separate This Mac section;
+  the This Mac summary line stays at the top of the sidebar. Selecting a place shows the models at that place, in the same
+  provider tree as This Mac's list (`models.window.list-is-a-tree`). *Built:* the section order and the other-Mac rows from the
+  clusters set up for this Mac. *Test:* ModelsWindowLayoutTests, placesOrder.
 - `models.window.one-list` — **[PARTIAL]** (#6588; built: `GET /api/activity/models` with place › provider › model,
   `loaded`, `active`, memory, today's pages and calls, `this_mac`; not built: size on disk, `fits_here`, `account`, the
   card's licence, failures today, the Mac's GPU) the window reads ONE engine list, the models answer grown by the columns
@@ -228,7 +233,7 @@ filters Activity by `model:`.
 ### A3. Providers and Models in the sidebar, search over every model, add a model, and the window replaces Settings' AI panes (owner 2026-11-24)
 
 - `models.window.providers-and-models-in-the-sidebar` — **[PARTIAL]** (#6588, owner 2026-11-24) the sidebar has two sections
-  beside This Mac, Places and Work: **Models** (All Models: every model, local and cloud, then Usable now, Bookmarked,
+  beside Places and Work: **Models** (All Models: every model, local and cloud, then Usable now, Bookmarked,
   Found) and **Providers** (one item per provider the one list names: the local runtimes Kraken, MLX, Apple Vision and
   Apple Intelligence first, then the cloud providers, each by name, each badged with its rows needing you). Each item
   lists its own rows; the Inspector of a row says what it does, its size, where it runs and its cost. Acceptance: with
