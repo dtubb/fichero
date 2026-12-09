@@ -216,7 +216,11 @@ filters Activity by `model:`.
   card's licence, failures today, the Mac's GPU) the window reads ONE engine list, the models answer grown by the columns
   above; the local-models list (`/api/local-models`), the runtimes list (`/api/providers/local-runtimes`), the providers list
   and the clusters list are read by the engine into it, never by the app in parallel. *Test:*
-  `fichero-server/tests/unit/api/test_activity_models_6588.py` (extend: each new field; "—" for what nothing measures). **Built:** `size_bytes`, `licence`, `fits_here` with `needs_bytes`, `fits_note` and `unload_to_fit`, `account`, `using_now`, `last_failed` on each model and `gpu` on `this_mac`, read by `ActivityModelEntry`; tested in `test_activity_models_6588.py`. **Not built:** the window that draws them.
+  `fichero-server/tests/unit/api/test_activity_models_6588.py` (extend: each new field; "—" for what nothing measures). **Built:** `size_bytes`, `licence`, `fits_here` with `needs_bytes`, `fits_note` and `unload_to_fit`, `account`, `using_now`, `last_failed` on each model and `gpu` on `this_mac`, read by `ActivityModelEntry`; tested in `test_activity_models_6588.py`. **Also built (2026-12-09):** the window draws every one of them: Size, Memory and
+  Fits here in the table; Memory, Fits here with its note, Licence, Account, Using now, Today (pages and calls) and Last
+  failed in the Inspector (`ModelsWindowModel.inspectorLines`, tested in `ModelsWindowLayoutTests.inspectorLines`); the GPU
+  on the This Mac line. **Not built (needs engine):** the providers catalog and the clusters list folded into the one
+  answer; the window still reads them beside it for the sidebar's provider and cluster rows.
 - `models.window.columns-and-verbs-are-activitys` — **[OK]** (#6588) the column menu, the kept widths, the verb pattern
   (one row button = the fix or the state verb; the rest in the context menu) and the Mail rule for several rows are
   Activity's (`activity.pane.columns-from-the-header`, `activity.pane.fix-button-has-words`). *Test:* `ModelsWindowVerbsTests.swift`. **Built:** the row's one button as a rule (`ModelsWindowModel.button`), tested in `ModelsWindowLayoutTests.swift`. **Also built:** `ModelsTreeView` is a `Table` of `ModelsTreeNode` rows (disclosure per provider) whose header

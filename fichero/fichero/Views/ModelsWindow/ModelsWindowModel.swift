@@ -322,9 +322,13 @@ enum ModelsWindowModel {
             InspectorLine(label: "Runs on", value: row.place.title),
             InspectorLine(label: "Cost", value: row.costWords),
             InspectorLine(label: "Size", value: row.sizeWords),
-            InspectorLine(label: "Fits here", value: row.fitsWords),
+            InspectorLine(label: "Memory", value: row.memoryWords),
+            InspectorLine(label: "Fits here", value: row.fitsNote.map { "\(row.fitsWords): \($0)" } ?? row.fitsWords),
+            InspectorLine(label: "Licence", value: row.licence ?? "—"),
             InspectorLine(label: "Account", value: row.accountWords),
             InspectorLine(label: "Using now", value: row.usingNow.isEmpty ? "—" : row.usingNow.joined(separator: ", ")),
+            InspectorLine(label: "Today", value: row.pagesToday + row.callsToday == 0 ? "—"
+                          : "\(row.pagesToday) pages · \(row.callsToday) calls"),
             InspectorLine(label: "Last failed", value: row.lastFailed?.words ?? "—")
         ]
     }
