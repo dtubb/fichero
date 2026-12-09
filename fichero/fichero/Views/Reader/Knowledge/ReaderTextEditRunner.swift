@@ -66,8 +66,8 @@ struct ReaderTextEditRunner {
             case .join:
                 await store.load(documentId: pageId, force: true)
                 let call = try ReaderTextEdit.join(edit, segments: store.segments(documentId: pageId)).get()
-                // No afterChange: the runner posts `didChange`, which re-reads the Reader's page (#5171);
-                // refreshing here too would read it twice.
+                // No afterChange: the change stream reaches `SegmentStore`, which the Reader follows
+                // (`followSegmentStore`); refreshing here too would read the page twice.
                 try await SegmentEditRunner(actionsService: actionsService, store: store).run(
                     call, documentId: pageId, actionName: "Join Lines", steps: steps
                 )

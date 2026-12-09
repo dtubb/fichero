@@ -102,7 +102,7 @@ extension KnowledgeGraphInspectorSection {
                 VStack(alignment: .leading, spacing: 12) {
                     textDigestView
                     Divider().padding(.vertical, 4)
-                    KGCurationHistorySection(entityService: entityService)
+                    KGCurationHistorySection()
                 }
                 .padding()
             }
@@ -143,7 +143,7 @@ extension KnowledgeGraphInspectorSection {
             // shows ontological facts, never the user's reading as fact) — they
             // render in the Notes tab via DocumentInterpretationsSection (#2470).
             Section {
-                KGCurationHistorySection(entityService: entityService)
+                KGCurationHistorySection()
             }
         }
         .listStyle(.inset)

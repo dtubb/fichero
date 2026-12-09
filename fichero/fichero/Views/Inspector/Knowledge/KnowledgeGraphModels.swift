@@ -1,17 +1,5 @@
 import FicheroAPIClient
-import Observation
 import SwiftUI
-
-// MARK: - Models for the section's local rendering state
-
-@MainActor
-@Observable
-final class KnowledgeGraphInspectorLoadState {
-    var claims: [Components.Schemas.KnowledgeClaim] = []
-    var canonicalGroups: [Components.Schemas.KGEntityGroup] = []
-    var isLoading = false
-    var loadError: String?
-}
 
 // MARK: - GroupedItem
 

@@ -1115,21 +1115,22 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         XCTAssertEqual(RecordedEngine.undone, ["audit-1"])
     }
 
-    /// #5171 end to end: a direction set from the Segment menu or the Inspector (both `SegmentEditRunner.run`)
-    /// reaches the Reader, which re-reads the page through the SAME observer it holds
-    /// (`SegmentChangeObserver`, `DocumentKGWebPaneCoordinatorMacOS.segmentChanges`). The set, its ⌘Z and
-    /// its ⇧⌘Z each re-read the page ONCE -- not zero (the change would show only on the next open), not
-    /// twice, and never on a timer. Breaks if the runner stops posting, or posts on only one of the three.
-    func testADirectionSetItsUndoAndItsRedoEachReloadTheReadersPageOnce() async throws {
+    /// #5171, observable.one-refresh-route (#7232): a direction set from the Segment menu or the Inspector (both
+    /// `SegmentEditRunner.run`) is one audited action, its ⌘Z by the audit id, and the runner itself neither re-reads
+    /// the page nor posts to NotificationCenter. The Reader re-reads a page when `SegmentStore`'s revision for it
+    /// moves (`DocumentKGWebPaneCoordinatorMacOS.followSegmentStore`), which the engine's change stream causes.
+    func testADirectionSetItsUndoAndItsRedoLeaveTheReReadToTheStore() async throws {
         let store = try await loadedStore()
         let picked = Array(store.segments(documentId: "doc-0001").filter { $0.kind == "line" }.prefix(1))
-        final class Reloads { var pages: [String] = [] }
-        let reloaded = Reloads()
-        let observer = SegmentChangeObserver { pageId in reloaded.pages.append(pageId ?? "every page") }
-        let settle = { (count: Int) in
-            for _ in 0..<200 where reloaded.pages.count < count { try await Task.sleep(nanoseconds: 10_000_000) }
-            try await Task.sleep(nanoseconds: 50_000_000)  // a second, unwanted reload would land here
+        final class Posts { var names: [String] = [] }
+        let posted = Posts()
+        let spy = NotificationCenter.default.addObserver(forName: nil, object: nil, queue: nil) { note in
+            if note.name.rawValue.hasPrefix("SegmentEditRunner") || note.name.rawValue.hasPrefix("SourceDirection") {
+                posted.names.append(note.name.rawValue)
+            }
         }
+        defer { NotificationCenter.default.removeObserver(spy) }
+        let before = store.revision(for: "doc-0001")
 
         RecordedEngine.undone = []
         let steps = WindowSteps()
@@ -1141,38 +1142,60 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
             actionName: "Set Segment", steps: steps
         )
         manager.endUndoGrouping()
-        try await settle(1)
-        XCTAssertEqual(reloaded.pages, ["doc-0001"], "the set re-reads the page once")
-
         manager.undo()
-        try await settle(2)
+        for _ in 0..<200 where RecordedEngine.undone.isEmpty { try await Task.sleep(nanoseconds: 10_000_000) }
         XCTAssertEqual(RecordedEngine.undone, ["audit-1"])
-        XCTAssertEqual(reloaded.pages, ["doc-0001", "doc-0001"], "its ⌘Z re-reads it once more")
-
         manager.redo()
-        try await settle(3)
+        for _ in 0..<200 where RecordedEngine.undone.count < 2 { try await Task.sleep(nanoseconds: 10_000_000) }
         XCTAssertEqual(RecordedEngine.undone, ["audit-1", "undo-of-audit-1"], "⇧⌘Z inverts the undo's own row")
-        XCTAssertEqual(reloaded.pages, ["doc-0001", "doc-0001", "doc-0001"], "its ⇧⌘Z once more")
-        withExtendedLifetime(observer) {}
+        XCTAssertEqual(posted.names, [], "a segment edit posts nothing to NotificationCenter")
+        XCTAssertEqual(store.revision(for: "doc-0001"), before, "the runner does not re-read the page; the change stream does")
+
+        // The stream's reload of the page moves its revision: the one thing the Reader follows.
+        await store.load(documentId: "doc-0001", force: true)
+        XCTAssertEqual(store.revision(for: "doc-0001"), before + 1)
+    }
+
+    /// observable.one-refresh-route (#7232): the engine's `source_setting.changed` event names the node and the pages
+    /// below it; `SegmentStore` takes that domain and re-reads the pages it holds, no other, which moves their revision.
+    func testASourceSettingEventReloadsTheLoadedPagesItNames() async throws {
+        let store = try await loadedStore()
+        XCTAssertEqual(store.changeDomains.intersection(["source_setting"]), ["source_setting"])
+        let event = try JSONDecoder().decode(ChangeEvent.self, from: JSONSerialization.data(withJSONObject: [
+            "type": "source_setting.changed", "document_ids": ["folder-1", "doc-0001", "doc-0002"], "actor": "person"
+        ]))
+        XCTAssertEqual(
+            SegmentStore.plan(for: event, heldSegmentIds: [], loadedDocumentIds: ["doc-0001"]),
+            .reload(documentIds: ["doc-0001"])
+        )
+        let before = store.revision(for: "doc-0001")
+        store.apply(event)
+        for _ in 0..<200 where store.revision(for: "doc-0001") == before { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(store.revision(for: "doc-0001"), before + 1)
     }
 
     /// #5171, the source level: a direction stated on a SOURCE from the Library's right-click or the
     /// Inspector's Language section (`SourceDirectionMenu` -> `SourceDirection.apply`) is ONE audited
     /// `source_setting.set` at level node on that source, ⌘Z by its audit id; the set, its ⌘Z and its ⇧⌘Z
-    /// each re-read every page the Reader shows once (`SegmentChangeObserver`, nil = every page). "Not
+    /// post nothing to NotificationCenter: the pages below re-read when the engine's `source_setting.changed` event,
+    /// which names them, reaches `SegmentStore`. "Not
     /// Stated" is `source_setting.clear` with no value. The Inspector's row asks the engine to resolve the
     /// SOURCE (document_id), not a segment, and shows its answer and where it came from. Breaks if the menu
-    /// writes the wrong level or node, the change does not reach the Reader, or the row reads a segment.
-    func testADirectionStatedOnASourceIsOneUndoableSettingThatReReadsTheReader() async throws {
+    /// writes the wrong level or node, the set posts, or the row reads a segment.
+    func testADirectionStatedOnASourceIsOneUndoableSettingThatPostsNothing() async throws {
         let store = try await loadedStore()
-        final class Reloads { var pages: [String] = [] }
-        let reloaded = Reloads()
-        let observer = SegmentChangeObserver { pageId in reloaded.pages.append(pageId ?? "every page") }
-        let settle = { (count: Int) in
-            for _ in 0..<200 where reloaded.pages.count < count { try await Task.sleep(nanoseconds: 10_000_000) }
-            try await Task.sleep(nanoseconds: 50_000_000)
+        final class Posts { var names: [String] = [] }
+        let posted = Posts()
+        let spy = NotificationCenter.default.addObserver(forName: nil, object: nil, queue: nil) { note in
+            if note.name.rawValue.hasPrefix("SegmentEditRunner") || note.name.rawValue.hasPrefix("SourceDirection") {
+                posted.names.append(note.name.rawValue)
+            }
         }
-        _ = store
+        defer { NotificationCenter.default.removeObserver(spy) }
+        let before = store.revision(for: "doc-0001")
+        let settle = { (count: Int) in
+            for _ in 0..<200 where RecordedEngine.undone.count < count { try await Task.sleep(nanoseconds: 10_000_000) }
+        }
         RecordedEngine.invoked = []
         RecordedEngine.undone = []
         let actions = ActionsService(client: try XCTUnwrap(storeClient))
@@ -1187,16 +1210,15 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         XCTAssertEqual(sent["name"] as? String, "source_setting.set")
         XCTAssertEqual(sent["params"] as? [String: String],
                        ["level": "node", "key": "direction", "value": "ttb", "target_id": "doc-0001"])
-        XCTAssertEqual(reloaded.pages, ["every page"], "the set re-reads the Reader's pages once")
 
         manager.undo()
         try await settle(2)
         XCTAssertEqual(RecordedEngine.undone, ["audit-1"])
-        XCTAssertEqual(reloaded.pages.count, 2, "its ⌘Z once more")
         manager.redo()
         try await settle(3)
         XCTAssertEqual(RecordedEngine.undone, ["audit-1", "undo-of-audit-1"])
-        XCTAssertEqual(reloaded.pages.count, 3, "its ⇧⌘Z once more")
+        XCTAssertEqual(posted.names, [], "the set, its ⌘Z and its ⇧⌘Z post nothing")
+        XCTAssertEqual(store.revision(for: "doc-0001"), before, "no surface re-reads the page but the change stream")
 
         RecordedEngine.invoked = []
         try await SourceDirection.apply(nil, on: "doc-0001", actionsService: actions, steps: nil)
@@ -1210,7 +1232,6 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         let settings = try await SegmentService(ficheroClient: try XCTUnwrap(storeClient)).resolvedSettings(documentId: "doc-0001")
         XCTAssertEqual(RecordedEngine.settingsQuery, "document_id=doc-0001", "the row resolves the source, not a segment")
         XCTAssertEqual(InspectorLanguage.rows(settings).first { $0.key == "direction" }?.value, "Right to Left")
-        withExtendedLifetime(observer) {}
     }
 
     /// #5158 end to end: the imported Syriac page's first line, through `SegmentService.resolvedSettings`

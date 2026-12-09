@@ -57,23 +57,13 @@ final class ClaimStoreRoutingTests: XCTestCase {
         XCTAssertFalse(source.contains("kgCurationService.mergeClaims("))
     }
 
-    /// `pruneTrivialClaims` is deliberately still a direct call: `ClaimStore`
-    /// has no action for it, and adding one as part of a routing pass would be
-    /// inventing a capability rather than connecting an existing one.
-    ///
-    /// This test exists so that stays a RECORDED decision. Without it, the next
-    /// person sweeping for direct service calls finds one survivor and cannot
-    /// tell whether it was considered or missed.
-    func testPruneTrivialIsKnowinglyStillDirect() throws {
+    func testInspectorPruneRoutesThroughTheStore() throws {
         let source = try Self.appSource(
             "Views/Inspector/Knowledge/KnowledgeGraph/KnowledgeGraphInspectorSection+Actions.swift"
         )
 
-        XCTAssertTrue(
-            source.contains("kgCurationService.pruneTrivialClaims("),
-            "if this moved to the store, delete this test and its note — do not "
-                + "silently leave a test asserting the old shape"
-        )
+        XCTAssertTrue(source.contains("claimStore.pruneTrivialClaims("))
+        XCTAssertFalse(source.contains("kgCurationService.pruneTrivialClaims("))
     }
 
     // MARK: - The review queue
@@ -125,8 +115,6 @@ final class ClaimStoreRoutingTests: XCTestCase {
     /// A sweep rather than a list, because the failure this guards is a NEW
     /// view added later that copies the old shape — exactly how the six
     /// uncalled store actions came to be routed around in the first place.
-    /// `pruneTrivialClaims` is excluded by name and by the recorded reason
-    /// above.
     func testNoViewWritesClaimsThroughAServiceDirectly() throws {
         let viewsRoot = try AppSource.root().appendingPathComponent("Views")
 
@@ -140,7 +128,8 @@ final class ClaimStoreRoutingTests: XCTestCase {
             ".batchTransitionClaimsApiClaimsBatchTransitionPost(",
             "kgCurationService.batchSetClaimCurationState(",
             "kgCurationService.mergeClaims(",
-            "kgCurationService.unmergeClaims("
+            "kgCurationService.unmergeClaims(",
+            "kgCurationService.pruneTrivialClaims("
         ]
 
         let enumerator = FileManager.default.enumerator(

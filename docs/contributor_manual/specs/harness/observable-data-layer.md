@@ -36,9 +36,8 @@ The stores are the `@Observable` classes under `fichero/fichero/Models/` (78 at 
 - Apple's Observation framework (`@Observable`, `@Environment(Type.self)`), one store per domain injected through
   the environment; the contributor guide page named in the Manual line is the rule in prose for a contributor.
 - Server-sent events for the change stream, the pattern the workflow-run stream already used.
-- `docs/contributor_manual/architecture/fichero/observable_data_layer.md` (2026-06-08) is the original design of the
-  stores and the stream. Two guardrail scripts still name it as the rule, so it goes in Step 1.4 with them; this
-  spec is the rule and the only list of what is still owed.
+- The original architecture document for the stores and the stream is deleted; this spec is the rule and the only
+  list of what is still owed.
 - No plan or status note on this subject is left in `agent-work/`. `agent-work/source-model/recon-slice-2.md`
   (deleted earlier) is where the one-tuple id-list design came from; it is built (`CHANGE_ID_LISTS`).
 - Closed issues counted as built here, after reading the code: #6309 (the hub's key), #4825 and #4906 (the two view
@@ -93,20 +92,33 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `SegmentChangeObserver` and `ReadingOrderStore` re-read on the post, while the stream carries the same change
   with its segment ids and `SegmentStore.apply` patches the named rows. Kept: the stream. Deleted: the two
   notification names, `SegmentChangeObserver`, and the forced reload; the surfaces that listened observe the store.
+  **Built 2026-12-06 (#7232), tag to change at landing:** the two names, `SegmentChangeObserver` and the forced
+  reload are deleted; the Reader and `ReadingOrderStore` follow `SegmentStore`'s revision for their page, and a
+  `source_setting` event for a folder now names every page below it (`test_source_setting_event_names_the_pages_below.py`).
 - `observable.inspector-kg-section-reads-claim-store` — **[BROKEN]** (#3186) the Inspector's knowledge-graph
   section reads and writes claims through `ClaimStore` alone. Today `KnowledgeGraphInspectorSection` observes
   `ClaimStore.changeToken` and also takes `entityService`, `artifactService` and `kgCurationService` and runs its
   own claim fetch and grouping. Kept: the store. Deleted: the three forwarded services and the section's own fetch.
-- `observable.fonts-fetched-through-the-generated-client` — **[BROKEN]** (#5263) `BundledFonts` lists and fetches
+  *Tests:* `KnowledgeGraphInspectorSectionTests.testInspectorSectionTakesNoServiceAndReadsTheStoreGraph`,
+  `ClaimStoreGraphTests`, `ClaimStoreRoutingTests.testInspectorPruneRoutesThroughTheStore`.
+  **Built 2026-12-07 (#3186), tag to change at landing:** the section takes no service and reads
+  `ClaimStore.graphs.graph(for:)`, one grouped read per document and scope, so the Inspector and the Reader
+  do not overwrite each other; curation, delete, merge and the change-stream delete patch every held graph in place.
+- `observable.fonts-fetched-through-the-generated-client` — **[OK]** (#5263) `BundledFonts` lists and fetches
   the bundled faces through the generated operations alone. Today the list goes through `listFontsApiFontsGet` and
   each file through `requestData(path:)` on the url the list names; the engine already declares the font-file reply
   as binary so the generated client can decode it. Kept: the generated operation. Deleted: the `requestData` call.
+  *Built:* `BundledFonts` calls `listFontsApiFontsGet` and `fontFileApiFontsNameGet` (body `fontOtf`); no
+  `requestData(path:)` remains in `fichero/fichero`.
   *Tests:*
   `fichero-server/tests/unit/api/test_bundled_fonts.py::test_the_font_file_route_declares_a_binary_reply_so_the_generated_client_can_decode_it`.
-- `observable.one-rule-document` — **[BROKEN]** (#7233) the rule is written in one place, this spec. Today
+- `observable.one-rule-document` — **[OK]** (#7233) the rule is written in one place, this spec. Today
   `scripts/check_view_endpoint_access.py` and `scripts/check_observer_pattern.py` name
-  `docs/contributor_manual/architecture/fichero/observable_data_layer.md` as the rule. Kept: this spec. Deleted:
+  the removed architecture document as the rule. Kept: this spec. Deleted:
   the architecture document, once both scans name the spec.
+  *Built:* both scans' `RULE_DOC` is this spec and the document is deleted.
+  *Tests:* `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py::test_the_view_scans_name_the_spec_as_the_rule`,
+  `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py::test_no_file_names_the_removed_architecture_document`.
 
 ### A change names its rows
 

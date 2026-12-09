@@ -351,7 +351,7 @@ extension LibraryManager {
         // above. One per library, shared across that library's windows, so a
         // mutation in one window reaches every window's views through the shared
         // store. Lazy: built on first use. See
-        // docs/contributor_manual/architecture/fichero/observable_data_layer.md.
+        // docs/contributor_manual/specs/harness/observable-data-layer.md.
         @ObservationIgnored lazy var entityStore: EntityStore = EntityStore(
             entityService: entityService,
             kgCurationService: kgCurationService,

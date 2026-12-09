@@ -99,5 +99,5 @@ the OpenAPI schema after backend changes, the three-leg Swift check) live in the
 - Repo-wide workflow and verification: [../AGENTS.md](../AGENTS.md)
 - SwiftUI conventions: [../docs/contributor_manual/swiftui-development-standards.md](../docs/contributor_manual/swiftui-development-standards.md)
 - OpenAPI round-trip contract: [../docs/contributor_manual/openapi-and-clients.md](../docs/contributor_manual/openapi-and-clients.md)
-- Observable data layer: [../docs/contributor_manual/architecture/fichero/observable_data_layer.md](../docs/contributor_manual/architecture/fichero/observable_data_layer.md)
+- Observable data layer: [../docs/contributor_manual/specs/harness/observable-data-layer.md](../docs/contributor_manual/specs/harness/observable-data-layer.md)
 - Sparkle updater release setup: [../docs/contributor_manual/release/sparkle-release.md](../docs/contributor_manual/release/sparkle-release.md)

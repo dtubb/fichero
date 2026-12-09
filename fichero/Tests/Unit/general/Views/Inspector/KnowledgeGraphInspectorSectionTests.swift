@@ -470,6 +470,22 @@ final class KnowledgeGraphInspectorSectionTests: XCTestCase {
         XCTAssertFalse(triageSource.contains("library.entityService.patchClaim"))
     }
 
+    func testInspectorSectionTakesNoServiceAndReadsTheStoreGraph() throws {
+        let section = try Self.appSource(
+            "Views/Inspector/Knowledge/KnowledgeGraph/KnowledgeGraphInspectorSection.swift"
+        )
+        let actions = try Self.appSource(
+            "Views/Inspector/Knowledge/KnowledgeGraph/KnowledgeGraphInspectorSection+Actions.swift"
+        )
+
+        for service in ["EntityService", "ArtifactService", "KGCurationService"] {
+            XCTAssertFalse(section.contains(": \(service)"), "the section takes no \(service)")
+        }
+        XCTAssertTrue(section.contains("claimStore.graphs.graph(for:"))
+        XCTAssertTrue(actions.contains("claimStore.loadDocumentGraph("))
+        XCTAssertFalse(actions.contains("documentKnowledgeGraph("))
+    }
+
     func testKnowledgeGraphTextDigestUsesStableEntryIds() throws {
         // #4024: TextDigestEntry moved to +Grouping.swift, the ForEach that
         // renders it moved to +Views.swift.
@@ -734,7 +750,8 @@ final class KnowledgeGraphInspectorSectionTests: XCTestCase {
         XCTAssertTrue(claimStore.contains("kgCurationService.mergeClaims("))
         XCTAssertTrue(source.contains("claimMergeActionMenu(targetClaims: selectedClaims, menuTitle: \"Merge\")"))
         XCTAssertTrue(source.contains("Menu(\"Prune trivial\")"))
-        XCTAssertTrue(source.contains("kgCurationService.pruneTrivialClaims"))
+        XCTAssertTrue(source.contains("claimStore.pruneTrivialClaims("))
+        XCTAssertTrue(claimStore.contains("kgCurationService.pruneTrivialClaims("))
         XCTAssertTrue(source.contains("// TODO(#1689): claim unmerge UI"))
         XCTAssertTrue(rowSource.contains("Menu(\"Suppress\")"))
         // #2499: the merge context action is now a destination-picker submenu
@@ -1135,7 +1152,7 @@ final class KnowledgeGraphInspectorSectionTests: XCTestCase {
         )
         // Bounded by the function's own closing brace, a structural marker.
         let scope = try XCTUnwrap(body.components(separatedBy: "\n    }").first)
-        XCTAssertTrue(scope.contains("claims[index] = updated"))
+        XCTAssertTrue(scope.contains("claimStore.graphs.splice(updated)"))
         XCTAssertFalse(scope.contains("await reload()"), "a patched claim splices — it never triggers a network reload")
     }
 

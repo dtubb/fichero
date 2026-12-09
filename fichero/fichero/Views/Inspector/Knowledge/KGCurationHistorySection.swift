@@ -9,7 +9,7 @@ import SwiftUI
 /// Only rendered when there are audit records — keeps the panel tight
 /// for the common case where no curation has happened.
 struct KGCurationHistorySection: View {
-    let entityService: EntityService
+    @Environment(EntityService.self) private var entityService: EntityService?
 
     @State private var audits: [Components.Schemas.EntityAuditResponse] = []
     @State private var isLoading = false
@@ -134,12 +134,16 @@ struct KGCurationHistorySection: View {
     private func load() async {
         isLoading = true
         defer { isLoading = false }
-        audits = (try? await entityService.listEntityAudits(limit: 20)) ?? []
+        audits = (try? await entityService?.listEntityAudits(limit: 20)) ?? []
     }
 
     private func undo(_ auditId: String) async {
         undoingId = auditId
         defer { undoingId = nil }
+        guard let entityService else {
+            statusMessage = "Undo failed"
+            return
+        }
         do {
             try await entityService.undoEntityAudit(auditId)
             statusMessage = "Undo complete"
