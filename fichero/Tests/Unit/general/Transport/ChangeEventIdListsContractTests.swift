@@ -85,7 +85,7 @@ struct ChangeEventIdListsContractTests {
         // A floor, not an exact count: the fixture is free to grow past what
         // this file knew about when written, and that growth is exactly the
         // case this suite exists to catch — not to reject.
-        #expect(expected.count >= 9, "\(path): fewer *_ids arrays in the fixture than expected (\(expected.count)) — did the fixture's own shape change?")
+        #expect(expected.count >= 13, "\(path): fewer *_ids arrays in the fixture than expected (\(expected.count)) — did the fixture's own shape change?")
         let decoded = Self.decodedIdLists(from: event)
         for (key, expectedList) in expected {
             let swiftName = Self.camelCase(fromSnakeCase: key)
