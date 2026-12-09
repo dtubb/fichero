@@ -127,10 +127,7 @@ import Testing
 
     @Test func theWindowEmbedsNoSettingsForm() throws {
         #expect(ModelsWindowModel.sidebar([]).flatMap(\.entries).allSatisfy { $0.item.identifier != "aiSettings" })
-        let source = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fichero/Views/ModelsWindow/ModelsPaneView.swift")
-        let text = try String(contentsOf: source, encoding: .utf8)
+        let text = try AppSource.text("Views/ModelsWindow/ModelsPaneView.swift")
         #expect(!text.contains("AISettingsView") && !text.contains("ProvidersView"))
     }
 }
