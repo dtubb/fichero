@@ -107,8 +107,17 @@ struct ModelsWindowLayoutTests {
     @Test("the Inspector says a model's size, fits-here, account, what is using it and its newest failure; '—' where nothing measures")
     func inspectorLines() {
         let lines = ModelsWindowModel.inspectorLines(for: broken)
-        #expect(lines.map(\.label) == ["Name", "Where", "Runs on", "Cost", "Size", "Fits here", "Account", "Using now", "Last failed"])
+        #expect(lines.map(\.label) == ["Name", "Where", "Runs on", "Cost", "Size", "Memory", "Fits here", "Licence", "Account",
+                                        "Using now", "Today", "Last failed"])
         #expect(lines.first { $0.label == "Size" }?.value == "—")
+        #expect(lines.first { $0.label == "Licence" }?.value == "—")
+        #expect(lines.first { $0.label == "Today" }?.value == "—")
+        let busy = ActivityModelEntry(id: "b", name: "b", place: .thisMac, provider: "MLX", pagesToday: 12, callsToday: 3,
+                                      licence: "MIT", fitsHere: .wontFit, fitsNote: "needs 9 GB")
+        let busyLines = ModelsWindowModel.inspectorLines(for: busy)
+        #expect(busyLines.first { $0.label == "Today" }?.value == "12 pages · 3 calls")
+        #expect(busyLines.first { $0.label == "Licence" }?.value == "MIT")
+        #expect(busyLines.first { $0.label == "Fits here" }?.value == "\(busy.fitsWords): needs 9 GB")
         #expect(lines.first { $0.label == "Last failed" }?.value == "Model failed to load")
         #expect(ModelsWindowModel.inspectorLines(for: kraken).first { $0.label == "Using now" }?.value == "kraken-lines")
     }
