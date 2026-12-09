@@ -5,7 +5,7 @@
 //  The app half of the Trash (`docs/contributor_manual/specs/safety/undo-trash-rollback.md`, #2077, #5243):
 //  `safety.trash.a-place-in-the-sidebar`, `safety.trash.lists-what-and-why`, `safety.trash.put-back`,
 //  `safety.trash.empty-names-moved-items`. Driven through the real store and the generated client
-//  against a stub scoped to /api/documents/trash and /restore, replying with the shapes the engine's
+//  against a stub scoped to /api/documents/trash, /restore and /api/actions/invoke, replying with the shapes the engine's
 //  own `api/routes/document/trash.py` answers, so no other suite's requests race it.
 //
 
@@ -19,7 +19,7 @@ private final class TrashMockURLProtocol: URLProtocol {
     nonisolated(unsafe) static var requests: [String] = []
     override static func canInit(with request: URLRequest) -> Bool {
         let path = request.url?.path ?? ""
-        return path.hasPrefix("/api/documents/trash") || path.hasSuffix("/restore")
+        return path.hasPrefix("/api/documents/trash") || path.hasSuffix("/restore") || path == "/api/actions/invoke"
     }
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
