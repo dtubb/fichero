@@ -1426,7 +1426,14 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   A step never rides after a step that already rides after it: the older (lower `train_since`) goes first and only the newer
   waits, and a cycle the queue holds anyway is broken when a train is formed, the oldest of it riding first, with one
   `train-after-cycle` row (2026-11-26/27: seg-batch-6 and seg-select-1 each rode after the other and joined no train for 9 h).
-  Test: `fichero-builder/tests/test_train_queue.py::test_two_steps_that_conflict_both_ways_never_wait_on_each_other_and_the_older_rides_the_next_train`.
+  A stacked step and the step under it count as one node, so a cycle through a stack is broken the same way (2026-12-08
+  01:45-02:40: engine 1.3 stacked on 1.4, 1.4 after importer 1.3/1.4, which were after 1.3: no train boarded with 18 steps
+  waiting). When steps wait and none can board, one `train-stuck` alert names them and what each rides after; the
+  `train-stalled` rule counts no landed or parked step's stale `train_id` as a running train.
+  Tests: `fichero-builder/tests/test_train_queue.py::test_two_steps_that_conflict_both_ways_never_wait_on_each_other_and_the_older_rides_the_next_train`,
+  `fichero-builder/tests/test_train_queue.py::test_a_cycle_through_a_stack_and_its_base_is_broken_and_a_train_boards`,
+  `fichero-builder/tests/test_train_queue.py::test_waiting_steps_that_none_can_board_raise_one_alert_naming_the_cycle`,
+  `fichero-builder/tests/test_selftest.py::test_velocity_names_steps_waiting_to_land_with_no_train_for_20_min`.
 - `local.step.small-commits-one-landing` [OK] (#6589; built 2026-11-26) — the common worker prompt says: commit each logical change by
   itself as the work goes; before any DONE rebase onto the land branch (never a merge); after the first DONE only add commits,
   never amend or squash (the loop rebases); a step lands whole. Nothing lands a part of a step. Tests: `fichero-builder/tests/test_profiles.py::test_the_common_prompt_says_small_commits_and_only_added_commits_after_done`. Serves: fast.
