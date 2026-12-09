@@ -108,4 +108,27 @@ final class LaunchPerformanceUITests: XCTestCase {
             app.terminate()
         }
     }
+
+    /// #5628 (`engine.launch-layout-settles`): after the library is ready the app is still
+    /// running 15 s later. AppKit's "more Update Constraints passes than views" exception ended
+    /// the one reported launch about 8 s in, so a layout loop shows here as a dead process.
+    /// This does not reproduce that report (no repro exists); it fails if any launch dies in
+    /// the window.
+    @MainActor
+    func testColdLaunchSettlesFor15Seconds() throws {
+        let app = makeApp()
+        app.launch()
+        let libraryContent = app.descendants(matching: .any)
+            .matching(identifier: "library.content.ready").firstMatch
+        XCTAssertTrue(libraryContent.waitForExistence(timeout: 120), "Launch never reached the library.")
+
+        let settled = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
+            object: app
+        )
+        settled.isInverted = true
+        wait(for: [settled], timeout: 15)
+        XCTAssertEqual(app.state, .runningForeground, "The app left the foreground within 15 s of launch.")
+        app.terminate()
+    }
 }

@@ -29,22 +29,16 @@ from fichero_server.db import Database
 from fichero_server.db.manager import db_manager
 
 
-@pytest.fixture
-def home_project(tmp_path, monkeypatch, app_db):
-    """An Acceptance project in a folder of HOME that is no allowed root, like the maintainer's."""
-    fake_home = tmp_path / "home"
-    project = fake_home / "Fichero Test Library" / "Acceptance 2026-09-27b.fichero"
-    project.mkdir(parents=True)
-    monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
-
+def _isolated_engine(tmp_path, monkeypatch, outside: Path, given):
+    """An engine whose roots exclude everything under `outside`, with its own global DB and no owner allowance. Yields `given`."""
     # pytest's tmp_path sits under the OS temp roots (/var/folders, /tmp), which are allowed for
-    # CI. Drop the roots that contain the fake home, so the project is outside every root exactly
+    # CI. Drop the roots that contain `outside`, so a project there is outside every root exactly
     # as ~/Fichero Test Library is -- otherwise the refusal could never be reproduced here.
     real_roots = path_security.ingest_allowed_roots
     monkeypatch.setattr(
         path_security,
         "ingest_allowed_roots",
-        lambda: [root for root in real_roots() if not fake_home.resolve().is_relative_to(root.resolve())],
+        lambda: [root for root in real_roots() if not outside.resolve().is_relative_to(root.resolve())],
     )
     monkeypatch.setattr(path_security, "_OPENED_PACKAGES", set())
 
@@ -54,11 +48,21 @@ def home_project(tmp_path, monkeypatch, app_db):
     monkeypatch.setattr(registry, "get_global_database", lambda: global_db)
     monkeypatch.setattr(registry, "_OWNER_OPENED_LOADED", False)
     try:
-        yield project
+        yield given
     finally:
         app.dependency_overrides.pop(get_global_database, None)
         db_manager.close_all()
         global_db.conn.close()
+
+
+@pytest.fixture
+def home_project(tmp_path, monkeypatch, app_db):
+    """An Acceptance project in a folder of HOME that is no allowed root, like the maintainer's."""
+    fake_home = tmp_path / "home"
+    project = fake_home / "Fichero Test Library" / "Acceptance 2026-09-27b.fichero"
+    project.mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
+    yield from _isolated_engine(tmp_path, monkeypatch, fake_home, project)
 
 
 def _jobs(client: TestClient, library: Path):
@@ -226,3 +230,36 @@ def test_a_persisted_package_replaced_by_a_symlink_is_not_reloaded(home_project,
     _restart_engine(monkeypatch)
 
     assert _jobs(owner, home_project).status_code == 403
+
+
+# --- #3982: the App Store build runs this engine with HOME set to the app's container ------------
+# WHY: the sandboxed engine's Path.home() is the app's container data folder, not the person's
+# home. A project in the container's Application Support (the default library) and one in the
+# person's real Documents must both be served with no registry add, and another app's container
+# must still be refused.
+
+
+@pytest.fixture
+def container_home(tmp_path, monkeypatch, app_db):
+    real_home = tmp_path / "person"
+    container = real_home / "Library" / "Containers" / "app.fichero.fichero" / "Data"
+    container.mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: container))
+    monkeypatch.setattr(path_security, "_real_home", lambda: real_home)
+    yield from _isolated_engine(tmp_path, monkeypatch, real_home, (real_home, container))
+
+
+def test_a_project_under_the_container_home_is_served(container_home):
+    real_home, container = container_home
+    owner = TestClient(app)
+    in_support = container / "Library" / "Application Support" / "Fichero" / "Default.fichero"
+    in_documents = real_home / "Documents" / "Mine.fichero"
+    other_app = real_home / "Library" / "Containers" / "com.other.app" / "Data" / "Documents" / "X.fichero"
+    for package in (in_support, in_documents, other_app):
+        package.mkdir(parents=True)
+
+    assert _jobs(owner, in_support).status_code == 200
+    assert _jobs(owner, in_documents).status_code == 200
+    refused = _jobs(owner, other_app)
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "library_outside_allowed_locations"
