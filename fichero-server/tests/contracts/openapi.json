@@ -21450,6 +21450,21 @@
               "type": "string",
               "title": "Document Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these citation ids (a change event's citation_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these citation ids (a change event's citation_ids)"
           }
         ],
         "responses": {
@@ -21492,6 +21507,21 @@
               "type": "string",
               "title": "Document Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these citation ids (a change event's citation_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these citation ids (a change event's citation_ids)"
           }
         ],
         "responses": {
@@ -22828,6 +22858,21 @@
               "nullable": true,
               "title": "Source Type"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these claim ids (a change event's claim_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these claim ids (a change event's claim_ids)"
           },
           {
             "name": "limit",
@@ -27118,6 +27163,21 @@
               "type": "string",
               "title": "Document Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these reference ids (a change event's reference_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these reference ids (a change event's reference_ids)"
           }
         ],
         "responses": {
@@ -45221,6 +45281,21 @@
               "nullable": true,
               "title": "Act"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these interpretation ids (a change event's interpretation_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these interpretation ids (a change event's interpretation_ids)"
           }
         ],
         "responses": {
@@ -46650,6 +46725,21 @@
               "nullable": true,
               "title": "Stance"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these citation ids (a change event's citation_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these citation ids (a change event's citation_ids)"
           }
         ],
         "responses": {
@@ -47545,6 +47635,21 @@
               "type": "string",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these row ids (a change event's research_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these row ids (a change event's research_ids)"
           }
         ],
         "responses": {
@@ -47762,6 +47867,21 @@
               "type": "string",
               "title": "Plan Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these row ids (a change event's research_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these row ids (a change event's research_ids)"
           }
         ],
         "responses": {
@@ -47805,6 +47925,21 @@
               "type": "string",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these row ids (a change event's research_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these row ids (a change event's research_ids)"
           }
         ],
         "responses": {
@@ -48199,6 +48334,21 @@
               "type": "string",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these row ids (a change event's research_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these row ids (a change event's research_ids)"
           }
         ],
         "responses": {
@@ -48314,6 +48464,21 @@
               "nullable": true,
               "title": "Task Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these row ids (a change event's research_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these row ids (a change event's research_ids)"
           }
         ],
         "responses": {
@@ -48531,6 +48696,21 @@
               "type": "string",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these row ids (a change event's research_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these row ids (a change event's research_ids)"
           }
         ],
         "responses": {
@@ -49223,6 +49403,23 @@
         "summary": "List Actions",
         "description": "List all actions.",
         "operationId": "list_actions_api_actions_get",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these action ids (a change event's action_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these action ids (a change event's action_ids)"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -49230,6 +49427,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ActionListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
