@@ -832,6 +832,94 @@ view's per-step rates (decision 37); no second model.
   row is paused in the same words and never failed as "The run stopped on an error in Fichero" (#7088;
   `fichero-server/tests/unit/recipes/test_a_run_whose_project_closed_is_paused_7088.py`).
 
+### Ruled 2026-12-08 (owner, bug #7330; through the manager): the table is a tree with triangles all the way down
+
+The Activity table is a tree with a disclosure triangle at every level, usually **Recipe run › Step › File (page) › Segment (region or
+line)** (not a fixed shape, see `activity.run.tree-follows-the-work`), each row carrying its state, progress, time, model and cost. This extends the 2026-11-28 ruling (Run › Step › File) one
+level to the Segment; a Tool (the model call, `activity.run.tree-steps-pages-tools`) stays the level under a Segment, or under a
+File when the step is not segment-scoped. It reads the same job tree (`GET /api/activity/jobs/{id}`); no second model. A field a
+level did not record is empty, never guessed.
+
+- `activity.run.tree-run-level` — **[PARTIAL]** (#7330, #7224; built in part: `ActivityPane.stepOutline`) a run row shows its state,
+  "N of M steps", its elapsed time, the model of the step running and the cost so far, and a triangle that opens its steps.
+  Acceptance: a run at step 2 of 5 reads "2 of 5 steps", its elapsed time and its cost, and opening it lists the 5 steps.
+  *Test (to write):* ActivityRunTreeLevelTests.runRowCarriesStateProgressTimeModelCost.
+- `activity.run.tree-step-level` — **[PARTIAL]** (#7330; built in part, the panel lists the run's real steps with names and counts) a
+  step row shows its state, pages done of total, its time, its model and its cost, the step running first, then the done and the
+  waiting ones, and a triangle that opens its files. Acceptance: a step on 12 of 20 pages reads "12 of 20", its time, model and
+  cost, and opening it lists its files. *Test (to write):* ActivityRunTreeLevelTests.stepRowCarriesStateProgressTimeModelCost.
+- `activity.run.tree-file-level` — **[GAP]** (#7330) a file row (a page) shows its state, its progress, its time, its model and its
+  cost, a failed one its reason (`activity.run.failed-page-inline`), and a triangle that opens the segments of a segment-scoped step.
+  Acceptance: a page being worked on reads its state, progress and time, and a failed page its reason on the row. *Test (to write):*
+  ActivityRunTreeLevelTests.fileRowCarriesStateProgressTimeModelCost.
+- `activity.run.tree-segment-level` — **[GAP]** (#7330) a segment row (a region or a line) of a page being worked on shows its
+  state, its progress, its time, its model and its cost; it is listed only when the step works on segments (Find Lines, Read) and
+  the engine's tree carries them. Acceptance: opening a page in a Find Lines step lists the regions or lines being worked on, each with
+  its state. *Test (to write):* ActivityRunTreeLevelTests.segmentRowsListUnderAPageOfASegmentStep; engine side, the job tree's page
+  nodes carry their segments: test_job_tree_segments_7330.
+- `activity.run.tree-children-load-when-opened` — **[GAP]** (#7330, #7329) a row's children are read only when the row is opened, never
+  for a closed row, so the window takes under 2% of a core (`recipes-run.speed.activity-window-cheap`); an open row refreshes its own
+  children at most once a second and no update reloads the whole table. Acceptance: with 5 closed steps no request reads their files;
+  opening one step reads only that step's files; 100 updates in a second redraw once. *Test (to write):*
+  ActivityRunTreeLazyChildrenTests.closedRowsLoadNoChildren and ActivityRunTreeLazyChildrenTests.openingReadsOnlyThatRow.
+- `activity.run.tree-running-path-opens` — **[GAP]** (#7330; extends `activity.run.outline-current-row`) the running path, the run, its
+  running step, the file and the segment being worked on, is open by itself and moves on as the work does, unless the person closed
+  a level on it, which stays closed until they open it again. Acceptance: while page 5 of 20 works the run, the step and page 5 are
+  open; a person who closes the step keeps it closed when page 6 starts. *Test (to write):*
+  ActivityRunTreeRunningPathTests.runningPathOpensByItself and ActivityRunTreeRunningPathTests.aClosedLevelStaysClosed.
+- `activity.run.tree-finished-level-collapses` — **[GAP]** (#7330; extends `activity.run.outline-current-row`) a level whose work is
+  finished collapses to one line with its totals ("12 pages done", its time and cost) and opens on click. Acceptance: when page 5 of
+  20 finishes its segments fold into the page's one line, and when a step finishes its pages fold into the step's one line. *Test
+  (to write):* ActivityRunTreeFinishedLevelTests.aFinishedLevelIsOneLine.
+
+Owner, 2026-12-08, later (bug #7330, through the manager): the tree is not fixed at four levels. It follows the work as it is
+nested: recipe run, folder, document, step, tool or sub-step, page, region, line, word, or whatever the run has. The four levels above
+are the usual kinds, not a fixed shape.
+
+- `activity.run.tree-follows-the-work` — **[GAP]** (#7330) a run's tree has the levels its work has, each a node of one kind (run,
+  folder, document, step, tool, sub-step, page, region, line, word); a level with only one child folds into its parent's row, so a
+  run of one folder shows no folder row and a step of one tool shows no tool row, and the tree stays short. Acceptance: a run on one
+  folder of two documents shows run, document, step, page; the same run on two folders shows the folder rows too; a step with one tool
+  reads as the step alone. *Test (to write):* ActivityRunTreeShapeTests.aLevelWithOneChildFoldsIntoItsParent and
+  ActivityRunTreeShapeTests.theTreeHasTheLevelsTheRunHas.
+- `activity.run.tree-one-node-model` — **[GAP]** (#7330) one generic node (kind, title, state, progress, time, model, cost, thumbnail,
+  children loaded on open) draws every level, with no view or model per level: the four level behaviours above are that node's kinds.
+  Acceptance: a new kind is a value of the node, and adding one changes no view code. *Test (to write):*
+  ActivityRunTreeShapeTests.oneNodeTypeDrawsEveryKind. *Engine:* the job tree's nodes carry `kind`, `title`, `state`, `progress` and
+  `has_children` (test_job_tree_generic_nodes_7330).
+
+Owner, 2026-12-08, adds (bug #7330, through the manager): every File and Segment row carries its source image and a way to jump to it.
+
+- `activity.run.tree-row-thumbnail` — **[GAP]** (#7330) every File and Segment row has a small thumbnail of its source image, the page
+  or the crop of the segment, read through the app's one thumbnail path and loaded only when the row is on screen and open
+  (`activity.run.tree-children-load-when-opened`); a row with no image shows none, never a placeholder that reads as an image.
+  Acceptance: an open page row and its segment rows each show their thumbnail; a closed row loads none. *Test (to write):*
+  ActivityRunTreeJumpTests.fileAndSegmentRowsCarryAThumbnail.
+- `activity.run.tree-row-jump` — **[GAP]** (#7330; extends `activity.run.page-opens-in-source`) a File or Segment row has a jump button
+  (an arrow, like Finder's reveal) that opens the main window on that page with the segment selected and zoomed, and a double-click on
+  the row does the same. Acceptance: the jump from a segment row selects that segment in the page view and zooms to it; the jump from a
+  page row opens the page; the double-click does what the arrow does. *Test (to write):*
+  ActivityRunTreeJumpTests.jumpFromASegmentRowSelectsThatSegmentInThePageView and ActivityRunTreeJumpTests.doubleClickJumpsToo.
+- `activity.run.tree-failed-row-jumps-to-the-failure` — **[GAP]** (#7330) the jump from a failed row goes to exactly where it failed:
+  the failed segment selected and zoomed, or the page when the failure was the page's. Acceptance: a Read step that failed on
+  line 7 of page 3 jumps to page 3 with line 7 selected. *Test (to write):*
+  ActivityRunTreeJumpTests.aFailedRowJumpsToWhereItFailed.
+
+Owner, 2026-12-08, adds (bug #7330, through the manager): every row has Restart.
+
+- `activity.run.tree-row-restart` — **[GAP]** (#7330) every row at every level has Restart, as a button and in its context menu. A
+  click reruns that node and everything under it that failed or did not finish, keeping what is done. Shift-click, or Option (the menu
+  item reads Restart from Scratch), reruns the whole node, done parts included, as a new reading beside the old: nothing is
+  overwritten and the restart is undoable. Restart on a segment reruns only that segment; on a step, that step on its pages; on the
+  run, it continues the run. Acceptance: on a page with 3 of 5 lines done, Restart reruns the 2 and
+  leaves the 3; Restart from Scratch reads all 5 again as a new reading beside the first, which is still there, and Undo removes the
+  new one; the same at segment level. *Test (to write):* ActivityRunTreeRestartTests.restartKeepsWhatIsDone,
+  ActivityRunTreeRestartTests.restartFromScratchMakesANewReading and ActivityRunTreeRestartTests.theMenuNamesRestartFromScratchOnOption.
+- `activity.engine.restart-any-node` — **[GAP]** (#7330) one engine route restarts any node of the job tree by its id, with a
+  `from_scratch` flag (false keeps what is done, true makes a new reading beside the old, undoable); no second route per level.
+  Acceptance: the route called on a page node and on a segment node, each with `from_scratch` false and true, reruns what the mode
+  says and nothing else. *Test (to write):* test_restart_any_node_page_and_segment_both_modes_7330.
+
 ### Ruled 2026-11-14 afternoon: the window, the bottom panel, the log, kept exports (decisions 22-29)
 
 - `activity.window.toolbar-tabs` — **[SUPERSEDED 2026-11-15]** (decision 32, the sidebar: `activity.window.sidebar`) **[PARTIAL]** (#6588; decision 23; supersedes the Group by control of
@@ -2611,7 +2699,7 @@ and node, not by job); a retry action for failed pages.
 - `activity.runner.waiting-page-poll-backoff` — **[PARTIAL]** (#5876) a page waiting for the lane looks less often the longer it waits; the full fix (wake on the run's Stop, not poll) is not done. Test: `fichero-server/tests/unit/jobs/test_fable_runner_p2.py::test_a_page_waiting_for_the_lane_looks_less_often_the_longer_it_waits` (Pro single file, 2026-10-21, r1-steps-c15); not on the green list.
 - `activity.runner.lane-wait-says-what-it-waits-for` — **[OK]** (#5877) the reason is written before the lane takes a family's lock to release it, so the row does not sit silent. Test: `fichero-server/tests/unit/jobs/test_fable_runner_p2.py::test_the_reason_is_written_before_the_lane_takes_a_familys_lock_to_release_it` (Pro single file, 2026-10-21, r1-steps-c15).
 - `activity.runner.embed-timeout-defers` — **[OK]** (#5881) an embed batch that times out while memory is tight is deferred, not failed. Test: `fichero-server/tests/unit/jobs/test_fable_runner_p2.py::test_an_embed_batch_that_times_out_while_memory_is_tight_is_deferred_not_failed` (Pro single file, 2026-10-21, r1-steps-c15).
-- `activity.run.stage-by-stage-no-model-juggling` — **[PARTIAL]** (#5939; owner rule 2026-10-20, from #5920 and Fable runner review 2 MED 3) a run does not juggle its OWN models: each heavy model step it needs loads once per batch and does ALL of the batch's pages (a folder, or up to ~500 pages) before the next heavy step loads, then the next batch (owner ruling 2026-10-21, `activity.run.step-major-per-batch`); within a batch the run goes stage by stage across its pages, never page by page across models, and the model lane never swaps models per page for it. Kraken's segmentation and recognition models count as ONE heavy model (the Kraken step keeps both resident and segments then reads each page, two pages at once overlapping them), so a Kraken step followed by a local vision model on MLX is two stages. The one exception is pre-emption under `activity.lane.one-model-at-a-time`: work a person started or watches may unload a background run's model mid-stage; the run's model then reloads once per pre-emption when the lane returns to it, and that reload is said in the run's Activity row. Pages handed in to a run while a stage is going join that stage's model hold (the lane's claim for the loaded model, so the lane does not switch away while they are queued); a page handed in after the stage ended waits for the run's next pass of that step, which loads the model once for all such pages. While a busy Kraken stage keeps the lane, another background run's stage on a different heavy model waits as long as that Kraken work is queued (the lane's grace refreshes with each page, so the wait has no fixed cap); by design, and the waiting row says so in words (waiting for Kraken to finish <run>). MLX vision models run one call at a time on the GPU; spaCy (CPU, small) may run its pages in parallel and is not a heavy model for this rule. Test: the lane half is `fichero-server/tests/unit/execution/test_stage_by_stage_no_juggling_5939.py`; still to be covered: a three-stage run on 6 pages (Kraken, an MLX reader, spaCy) loads Kraken and the MLX model exactly once each, counted at the loader, including pages handed in mid-stage; and with a person's job pre-empting mid-stage, exactly one extra reload, said in the row. Stage 9 note 2026-11-23: built (found already so): the lane takes a run's pages queued page by page across Kraken and an MLX model as Kraken's block then the MLX block, one model change, and the run's batch is step-major (`activity.run.step-major-per-batch`); test `fichero-server/tests/unit/execution/test_stage_by_stage_no_juggling_5939.py`. Not built: counting at the model loader across a whole three-stage run with spaCy and pages handed in mid-stage, and the pre-emption reload said in the run's row (needs the M4 run and the owner's wording for that row).
+- `activity.run.stage-by-stage-no-model-juggling` — **[PARTIAL]** (owner, 2026-12-08: pages flow between stages and a model loads once a run, not once a batch: `recipes-run.speed.pages-flow-between-stages`, `recipes-run.speed.model-loaded-once-per-run`; the batch-wise text below is the order until they land) (#5939; owner rule 2026-10-20, from #5920 and Fable runner review 2 MED 3) a run does not juggle its OWN models: each heavy model step it needs loads once per batch and does ALL of the batch's pages (a folder, or up to ~500 pages) before the next heavy step loads, then the next batch (owner ruling 2026-10-21, `activity.run.step-major-per-batch`); within a batch the run goes stage by stage across its pages, never page by page across models, and the model lane never swaps models per page for it. Kraken's segmentation and recognition models count as ONE heavy model (the Kraken step keeps both resident and segments then reads each page, two pages at once overlapping them), so a Kraken step followed by a local vision model on MLX is two stages. The one exception is pre-emption under `activity.lane.one-model-at-a-time`: work a person started or watches may unload a background run's model mid-stage; the run's model then reloads once per pre-emption when the lane returns to it, and that reload is said in the run's Activity row. Pages handed in to a run while a stage is going join that stage's model hold (the lane's claim for the loaded model, so the lane does not switch away while they are queued); a page handed in after the stage ended waits for the run's next pass of that step, which loads the model once for all such pages. While a busy Kraken stage keeps the lane, another background run's stage on a different heavy model waits as long as that Kraken work is queued (the lane's grace refreshes with each page, so the wait has no fixed cap); by design, and the waiting row says so in words (waiting for Kraken to finish <run>). MLX vision models run one call at a time on the GPU; spaCy (CPU, small) may run its pages in parallel and is not a heavy model for this rule. Test: the lane half is `fichero-server/tests/unit/execution/test_stage_by_stage_no_juggling_5939.py`; still to be covered: a three-stage run on 6 pages (Kraken, an MLX reader, spaCy) loads Kraken and the MLX model exactly once each, counted at the loader, including pages handed in mid-stage; and with a person's job pre-empting mid-stage, exactly one extra reload, said in the row. Stage 9 note 2026-11-23: built (found already so): the lane takes a run's pages queued page by page across Kraken and an MLX model as Kraken's block then the MLX block, one model change, and the run's batch is step-major (`activity.run.step-major-per-batch`); test `fichero-server/tests/unit/execution/test_stage_by_stage_no_juggling_5939.py`. Not built: counting at the model loader across a whole three-stage run with spaCy and pages handed in mid-stage, and the pre-emption reload said in the run's row (needs the M4 run and the owner's wording for that row).
 - `activity.machine.models-held` — **[PARTIAL]** (#6129; engine built: `fichero-server/tests/unit/execution/test_models_held_6129.py`, `test_activity_machine_state.py`; the app's popover reading built 2026-10-25, Swift, needs compile: builder: one `Models` reading with the total of the sizes it knows (else how many) and, in its help, each model with its size, the engine's names as sent, `ActivityPopoverSummary.heldReading`, `fichero/Tests/Unit/general/Models/ActivityModelsHeldTests.swift`) `GET /api/activity/jobs` carries, in `machine.models_held`, each model the engine holds in memory now: its name, what holds it (the search embedder, Kraken) and `memory_bytes` (the embedder child's resident size; null where the model lives in the engine's own memory). It is read from what is loaded, never loading anything to answer. Beside `machine.why_wait` it shows what the engine itself could hand back when "memory is tight" (the lane frees idle models first, `jobs.release_idle_models`).
 - `activity.run.stage-names-each-reader` — **[PARTIAL]** (#6134, #6121; engine built: `fichero-server/tests/unit/recipes/test_reader_per_material_to_spec.py`; the app's row built 2026-10-25 (Swift, needs compile: builder): `ActivityRecipeStage.readerSentences`, `ActivityDetails.readerLines`, `fichero/Tests/Unit/general/Models/ActivityStageReadersTests.swift`) a stage that reads with a reader per kind of material lists each reader in the run status (`steps[].readers[]`, `StageReader`: material, pages, model, state, `card_id`, `note`, `runs_on`, and `sentence`, the plan's own text for it, "Also reads print pages with Apple Vision", the same text as `RecipeStep.readers[].sentence` on the Ready page). The app's Activity stage row shows `sentence` as it stands, one line per reader, and nothing extra for a stage with a single reader (the engine owns the wording). The same readers are on the Activity job tree: the stage's main run node carries `readers[]` (`JobTree.readers`, `ActivityJobNode.readers`: material, card id, note, runs_on, sentence, model, pages, state), empty on any other row. `stages[].readers` is what the stage row draws; `children[].readers` is for the tree view.
 - `activity.service.refusals-in-the-engines-words` — **[PARTIAL]** (#6109) every call `ActivityService` makes that gets an undocumented answer reads its body once and says what the engine said (`ActivityServiceError.failure(statusCode:payload:)`: an access denial, else the engine's own `detail` as the refusal, else the status), never a bare "Unexpected response: HTTP 500" that drops the engine's words; no `.undocumented` branch binds `_` for its payload. Test: `fichero-server/tests/unit/test_activity_service_says_the_engines_words_6109.py` (scans every `ActivityService*.swift`; the run list's behaviour is `RecipeRunVisibleTests.testActivityService_aRefusalWithABodySaysTheEnginesWordsOnEveryUndocumentedBranch`). Swift, needs compile: builder.
@@ -2686,7 +2774,7 @@ and node, not by job); a retry action for failed pages.
   (`activity.lane.fit-learned-from-runs`) holds the N and T that gave the most pages a minute and, among those within 5%
   of the fastest, the fewest cores (N × T). The core count is a ceiling, not the answer: on the M4 Air the line finder
   plateaus at two pages at once in processes and in threads alike (`briefs/gil-proof-result-2026-10-20.md`), a shared
-  hardware limit, so more pages only burn CPU. Until a fit is measured the prior is per engine: Kraken's line finder
+  hardware limit, so more pages only burn CPU. Until a fit is measured the prior is per engine (superseded by `recipes-run.speed.scales-to-the-machine` and `recipes-run.speed.calibrated-per-place`, which size from the measured machine and a per-place calibration; these constants are the fallback until they land): Kraken's line finder
   N = 2, T = 1; Kraken's reader N = 1 and T = the performance cores (recognise scales with torch threads, segmenting
   does not); an MLX reader one model with `reads_at_once_for` sequences on the GPU; spaCy and the embedder one call at
   a time. The machine still bounds it: N × T never exceeds the performance cores (`cores_available`), N never exceeds
@@ -3572,7 +3660,7 @@ Measured means a number from a run, an issue comment or a crash report; inferred
 - The names step: the parse is 1 to 4 s a page; the writer is its knee (one autocommitted `db.save` per entity, claim,
   mention and candidate, 20 to 80 lock trips a page). Kraken's writes are under 1% of a page, so the writer is never its
   knee on a Mac (it would be past N of about 50).
-- Priors until a fit exists, per machine (the fit replaces them after the first run; always capped by memory): line
+- Priors until a fit exists, per machine (superseded by `recipes-run.speed.scales-to-the-machine` and `recipes-run.speed.calibrated-per-place`; the fit replaces them after the first run; always capped by memory): line
   finder `N = min(4, max(1, P ÷ 2))`, `T = 1`; reader `N = 1`, `T = P`; spaCy and the embedder N = 1 thread each at
   first; MLX `reads_at_once_for` sequences. So: M1 Air 4P+4E 2 × 1 (N = 1 at 8 GB); M1 Pro 8P+2E 4 × 1; M4 Air 4P+6E
   2 × 1 (measured knee; fanless, so the heat step-down matters); a 24 GB M5 2 × 1 learned up, its cores confirmed with
@@ -3590,7 +3678,7 @@ Measured means a number from a run, an issue comment or a crash report; inferred
 - The review's decisions for the owner, each with its recommendation, none ruled yet: (1) calibrate from real runs, no
   idle job; (2) best is the most pages a minute, fewest cores within 5%, cpu-seconds the tie-break, priority changing QoS
   and the in-use ceiling, never the fit; (3) a seed process forked before any thread is the only way the engine makes
-  worker processes (built for the embedder and Apple Vision); (4) lift the gate of 2 after the scripts and children
+  worker processes (built for the embedder and Apple Vision); (4) lift the gate of 2 (`recipes-run.speed.scales-to-the-machine` now owns the sizing) after the scripts and children
   leave by `fast_exit` and one clean N = 4 engine run on the M4; (5) the compute graphic in the run strip and the opened
   run, not the Activity rows; (6) the writer fix is one batch per page and step, not a writer thread, the names step
   first; (7) local when the local estimate ends within an hour or the run is under 200 pages, else the cheapest remote

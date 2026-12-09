@@ -88,7 +88,7 @@ because a Fichero recipe chains models from several ecosystems and must pin them
 | **spaCy** | `es_core_news_sm`, `en_core_web_sm` 3.8.0 bundled as pinned wheels; others downloaded as data folders into the model store (2026-10-04) | **Two caches load the same language twice** (`knowledge/spacy_ner.py:300`, `knowledge/spacy_svo.py:204`); `nlp(text)` per page 2–3 times, never `nlp.pipe` | CPU | not measured | wheel version | NLP stage not counted in progress |
 | **Embeddings** (fastembed / ONNX) | `fastembed` bundled; **bge-m3** (default, `db/embeddings.py:349-361`) downloaded lazily on first embed | Resident while used; released after 600 s idle (#5283) | CPU ONNX, fp32, 64 passages a call *(review)* | ~1.5 GB resident | **No HF revision**; the "space contract" pins pooling and normalisation only; chosen by `FICHERO_EMBED_MODEL` | Downloads tab only |
 | **Tesseract** | **Not present.** Only `.box`/TSV are parsed | — | — | — | — | — |
-| **Cloud** (26 provider types) | langchain clients | per call; 12 pages at once in a run (7b5a4dc1e) | — | — | **bare model-id strings** | Keys: see below |
+| **Cloud** (26 provider types) | langchain clients | per call; pages in flight per provider by `recipes-run.speed.cloud-in-flight` (8 by default, adjusted to the provider's limits) | — | — | **bare model-id strings** | Keys: see below |
 | **Ollama / LM Studio** | local servers, OpenAI-compatible | whatever the server holds | — | — | none | Always green |
 
 Cross-cutting facts:

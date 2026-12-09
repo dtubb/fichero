@@ -87,7 +87,7 @@ Ready row cover them all.
 | **spaCy, embeddings** | bundled / model store | in-process | `local-ml` families (`execution/jobs.py:1113-1117`) | released on switch | free | n/a |
 | **Whisper on this Mac** | MLX runtime venv | `transcribe_with_whisper` in a subprocess (`workflows/tools/audio_base.py:128-168`) | **no lane, no job row** | none | free | n/a |
 | **Ollama / LM Studio** | Settings row with an optional Server URL (`AddProviderSheet+Helpers.swift:62-67`) | `ChatOpenAI` at `config.api_base or localhost` (`llm/__init__.py:4187-4188,4675-4693`) | **always `local-ml`**, because the provider *type* is `is_local` (`llm/providers.py:161-190`, `llm/__init__.py:1500`, `execution/jobs.py:1093`) | **none** (the memory wait and read slots are `omlx`-only, `llm/__init__.py:1392,4230`) | free | **skipped**: local by type |
-| **Cloud APIs** (OpenAI, Anthropic, Google, Mistral, Cohere, Bedrock, Azure, Groq, Together, DeepSeek, xAI, Fireworks, DashScope, Perplexity) | Settings row + key | `init_chat_model` or `ChatOpenAI` (`llm/__init__.py:4593-4712`) | `network` lane, 4 slots, share per provider (`execution/jobs.py:82,1399-1411`); outside a project a 12-call process semaphore (`llm/__init__.py:138,1363-1378,1509`) | none needed | token price list, one pricer (`llm/usage.py:227-272`) | `local_only_ai` only (see 1.3) |
+| **Cloud APIs** (OpenAI, Anthropic, Google, Mistral, Cohere, Bedrock, Azure, Groq, Together, DeepSeek, xAI, Fireworks, DashScope, Perplexity) | Settings row + key | `init_chat_model` or `ChatOpenAI` (`llm/__init__.py:4593-4712`) | `network` lane, pages in flight per provider by `recipes-run.speed.cloud-in-flight` (8 by default; today 4 slots, `execution/jobs.py:82,1399-1411`, and outside a project a 12-call process semaphore, `llm/__init__.py:138,1363-1378,1509`, which that behaviour replaces) | none needed | token price list, one pricer (`llm/usage.py:227-272`) | `local_only_ai` only (see 1.3) |
 | **OpenRouter** | row + key | `ChatOpenAI` at openrouter.ai (`llm/__init__.py:4639-4671`) | `network` | — | price list (gateway-keyed, `llm/usage.py:193-224`) | as cloud |
 | **Hugging Face inference** | row + key | `ChatOpenAI` at `router.huggingface.co/v1` (`llm/__init__.py:4197`): Inference Providers only | `network` | — | price list (often unpriced) | as cloud |
 | **Hugging Face Jobs** (train; read at scale) | the `huggingface` row's token (`training/hf_jobs.py:62-71`) | `HfJobsTarget` (`training/hf_jobs.py:83-140`) | `remote` lane rows, phases in `detail` (`training/job.py:84-105`, `remote_read/job.py:95-111`) | n/a | price per hour read before sending (`training/hf_jobs.py:115-121`); **not in the run account** | per-request `pages_may_leave` flag (`training/job.py:90-92`, `remote_read/job.py:99-101`) |
@@ -166,8 +166,8 @@ Ready row cover them all.
    one call, holding its lane slot (`llm/__init__.py:4568-4573`); `page_retry` once for a passing
    cause (`compute.run.retry-passing-cause-once`); a stored job's `MAX_ATTEMPTS = 3`
    (`execution/jobs.py:66`); and a person's "send the failed shards again" for Hugging Face Jobs.
-9. **Two caps on cloud concurrency**: the `network` lane's 4 slots inside a project, a 12-call
-   process semaphore outside one (`llm/__init__.py:138,1504-1510`).
+9. **Two caps on cloud concurrency** (today): the `network` lane's 4 slots inside a project, a 12-call
+   process semaphore outside one (`llm/__init__.py:138,1504-1510`); `recipes-run.speed.cloud-in-flight` replaces both with one number, 8 a provider.
 10. **Remote audio records no usage** (`llm/__init__.py:2792-2833` never calls `_record_usage`),
     so a transcription by OpenAI's Whisper is unpriced.
 11. **Four vocabularies for "where"**: `runs_on` strings on cards and steps; the provider

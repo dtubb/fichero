@@ -432,6 +432,39 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   performance cores at utility QoS. Owed: other automatic work in use still drops to the lowest QoS class (#6230), and the
   Air's step hold of #6263, not reproduced.
 
+- `runner.speed.kraken-cpu` — **[GAP]** (#7335, #7329; `recipes-run.speed.kraken-pages-at-once` owns it) on an 8-core Mac a Kraken step
+  holds the engine tree at 500% CPU or more and does at least 4 times the baseline's pages a minute, in one model load.
+  Baseline: 110% CPU, about 1 page a minute (the owner's M1 Pro). *Test (to write):* the soak (`runner.soak.drives-the-real-engine`)
+  records the engine tree's CPU % per minute and fails below 500% on 8 cores; test_soak_run_cpu_7329
+  for the recording.
+- `runner.speed.gpu-use` — **[GAP]** (#7335; `recipes-run.speed.gpu-first` owns it) the soak records, per torch step, the device used, the
+  reason when it is the CPU, and the GPU and CPU use of the engine tree over time, in the real app as well as the dev engine; a step
+  that runs on the CPU with no reason recorded fails the soak. Baseline: MPS 11 s against CPU 13 s a page at batch 1. *Test (to
+  write):* test_soak_run_device_columns_7335.
+- `runner.speed.calibration-per-place` — **[GAP]** (#7335; `recipes-run.speed.calibrated-per-place` owns it) a Mac, Hugging Face Jobs and a
+  cluster each run the model's calibration on first use and keep the choice per machine, model and Kraken version; the run's
+  record carries the device, batch size, pages a minute and the reason, and a run on a place with no saved choice calibrates before
+  its first page. *Test (to write):* test_run_record_names_the_calibrated_setting_7335.
+- `runner.speed.stage-gap` — **[GAP]** (#7329; `recipes-run.speed.pages-flow-between-stages` owns it) the soak records, per step,
+  the seconds with no page of the run working between one step and the next, and the report names a gap over 5 seconds while a page was
+  ready. Baseline: not measured. *Test (to write):* test_soak_run_stage_gap_7329.
+- `runner.speed.load-vs-work` — **[GAP]** (#7329; `recipes-run.speed.model-loaded-once-per-run` owns it) the soak and
+  `scripts/runtime_matrix.py` record, per step, the seconds of model load against the seconds of work, and the model loads of the
+  run; more than one load of a heavy model in a run fails the soak. Baseline: 65 s of wall time for 8.7 s of work. *Test (to write):*
+  test_soak_run_load_vs_work_7329.
+- `runner.speed.cloud-pages-a-minute` — **[GAP]** (#7336; `recipes-run.speed.cloud-in-flight` owns it) the soak records, per cloud
+  step, requests in flight, tokens a page and cached tokens, and a cloud review runs at least 5 times the baseline's pages a minute
+  at the same or lower cost. Baseline: 19.7 s a page, about 12.8k tokens a page, none cached. *Test (to write):*
+  test_soak_run_cloud_columns_7336.
+- `runner.speed.perf-log` — **[GAP]** (#7329; `recipes-run.speed.perf-record` owns it) the soak reads the run's perf record (per step and
+  per page: seconds, CPU and GPU %, memory and swap, model loads, device and batch with the reason, tokens in, out and cached, USD, waits
+  and their cause) and fails a run whose record lacks a column or has a wait with no cause; the same record is in Save Logs for Support
+  and over MCP. Baseline: no per-page record. *Test (to write):* test_soak_run_reads_the_perf_record_7329.
+- `runner.mac.stays-usable-while-fast` — **[GAP]** (#7329; extends `runner.mac.stays-usable`) while the cores are in use by a run the app
+  takes under 2% of a core for its Activity window (`recipes-run.speed.activity-window-cheap` owns it) and the person's own throttle
+  (half the performance cores, background QoS) still applies when the Mac is in use. Swap is allowed; lag is not: the soak's main-thread hitch probe reads under 100 ms while the run uses the machine flat out (`recipes-run.speed.mac-stays-responsive`). *Test (to write):* the soak's
+  `runner.speed.activity-cpu` row.
+
 ### E. The hand-run paths (the context menus, the workflow bar, the recipe runner)
 
 - `runner.hand-run.same-contract` — **[PARTIAL]** (#6349, #6354, #4961, #4963) a run started from a context menu

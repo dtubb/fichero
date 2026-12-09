@@ -94,6 +94,30 @@ extension ActivityPane {
         }
     }
 
+    /// A recipe run's steps ARE the workflow runs it started (the engine's tree: the run's children carry `parent_id`), and the
+    /// runs list names each of them as a run of its own. Those runs leave the top level and sit under their recipe run as its
+    /// steps, in the tree's order; a step the tree gave no pages takes its run's (`activity.run.outline-current-row`, #7330).
+    /// A run started on its own, under no recipe run, stays top level.
+    static func underRecipeRuns(_ rows: [ActivityMonitorRow]) -> [ActivityMonitorRow] {
+        let runs = Dictionary(rows.filter { $0.kind == .run }.compactMap { row in row.runThreadId.map { ($0, row) } },
+                              uniquingKeysWith: { first, _ in first })
+        var nested: Set<String> = []
+        var out = rows.map { row -> ActivityMonitorRow in
+            guard row.kind == .run, let steps = row.children else { return row }
+            var row = row
+            row.children = steps.map { step in
+                guard step.kind == .step, let id = step.jobId, id != row.runThreadId, let own = runs[id] else { return step }
+                nested.insert(own.id)
+                var step = step
+                if (step.children ?? []).isEmpty { step.children = own.children }
+                return step
+            }
+            return row
+        }
+        out.removeAll { nested.contains($0.id) }
+        return out
+    }
+
     /// A step's files with the done ones under one row, "12 done", once something is left to do; a finished step lists its files.
     static func foldingDone(_ files: [ActivityMonitorRow], in step: ActivityMonitorRow) -> [ActivityMonitorRow] {
         let done = files.filter { $0.phase == .done }
