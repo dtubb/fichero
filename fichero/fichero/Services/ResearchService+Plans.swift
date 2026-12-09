@@ -4,10 +4,11 @@ import Foundation
 extension ResearchService {
     // MARK: - Plans
 
-    func loadPlans(projectId: String) async throws -> [ResearchPlan] {
+    func loadPlans(projectId: String, ids: [String]? = nil) async throws -> [ResearchPlan] {
         let response = try await client.api.listPlansApiResearchProjectsProjectIdPlansGet(
             .init(
                 path: .init(projectId: projectId),
+                query: .init(ids: ids),
             )
         )
         switch response {
