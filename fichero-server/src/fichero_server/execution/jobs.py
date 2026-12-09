@@ -128,7 +128,7 @@ LANES = {
     "images": 2,
     "remote": 2,
     "database": 1,
-    "network": 4,
+    "network": 8,  # a cloud step has 8 pages in flight per provider (#7336)
     "search": 2,
     "recipes": 1,
     "tries": 2,

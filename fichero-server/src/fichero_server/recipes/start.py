@@ -54,6 +54,26 @@ LEVEL_PROMPTS = {
 }
 _LEVEL_TAIL = (" Use the existing transcription as context where it is given; read the image where it is silent. "
                "Return only the text, line by line.")
+
+
+def _level_prompt(target: str) -> str | None:
+    """What the model is asked for one level (or a translation `translation:<code>`); None for a level Fichero lacks."""
+    from fichero_server.recipes.answers import TRANSLATION_PREFIX
+
+    if target.startswith(TRANSLATION_PREFIX):
+        from fichero_server.recipes.names import language_name
+
+        return f"Translate this page into {language_name(target[len(TRANSLATION_PREFIX):])}." + _LEVEL_TAIL
+    return LEVEL_PROMPTS[target] + _LEVEL_TAIL if target in LEVEL_PROMPTS else None
+
+
+def together_for(asked: list[str]) -> list[dict] | None:
+    """The levels one page is read at in a single request (`recipes-run.speed.one-call-many-outputs`): each with its key
+    and prompt. Fewer than two readings are a plain run."""
+    group = [{"key": t, "prompt": p} for t in asked if (p := _level_prompt(t))]
+    return group if len(group) > 1 else None
+
+
 #: Kraken finds the lines and the step's vision model (a cloud or MLX pin) reads each one (the line reader).
 READ_LINES_WITH_A_MODEL = "read_lines_kraken_vision"
 #: Apple Vision as a line finder only, for print and typescript: its lines, none of its text (#5451).
@@ -689,6 +709,8 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
                  "runs_on": runs_on, "chosen_place": step.get("place")}
         if (how := how_it_works(job)) is not None:
             entry["how"] = how
+        if settings.get("cheaper_later"):  # "cheaper, later": the provider's batch, about half the price, answered within a day
+            entry["cheaper_later"] = True
         if job == "split-pages":
             if pin.get("builtin") != "page-splitter":
                 skip(sid, f"{label}: {name} cuts pages with the built-in page splitter only, not {pin}",
@@ -757,21 +779,19 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
             from fichero_server.recipes.answers import TRANSLATION_PREFIX, normalise_levels
 
             asked, _ = normalise_levels(settings.get("target") or ["regularised"])
+            together = together_for(asked)  # every level run knows the others: one request per page answers them all
             for target in asked:
                 run = entry
                 if target.startswith(TRANSLATION_PREFIX):
-                    from fichero_server.recipes.names import language_name
-
-                    language = target[len(TRANSLATION_PREFIX):]
-                    config = {"reading_kind": "translation", "reading_level": None,
-                              "prompt": f"Translate this page into {language_name(language)}." + _LEVEL_TAIL}
-                    run = {**entry, "translation": language}  # the run belongs to the Translate stage, not Normalise (#6452)
+                    config = {"reading_kind": "translation", "reading_level": None, "prompt": _level_prompt(target)}
+                    run = {**entry, "translation": target[len(TRANSLATION_PREFIX):]}  # the run belongs to the Translate stage, not Normalise (#6452)
                 elif target in LEVEL_PROMPTS:
-                    config = {"reading_kind": "transcription", "reading_level": target,
-                              "prompt": LEVEL_PROMPTS[target] + _LEVEL_TAIL}
+                    config = {"reading_kind": "transcription", "reading_level": target, "prompt": _level_prompt(target)}
                 else:
                     skip(sid, f"{label}: Fichero has no level {target!r} to write", None)
                     continue
+                if together:
+                    config["together"] = together
                 runs.append({**run, "tool_config": {"analyze": config}})
             continue
         if job == "find-names-tag-words" and [str(k).casefold() for k in settings.get("kinds") or []] == [NO_KINDS]:
@@ -907,14 +927,20 @@ def place_on_huggingface(sendable: bool, *, pages_may_leave: bool, cap_usd: floa
     return {"place": "this-mac", "target": None, "why": why}
 
 
+BATCH_JOBS = frozenset({"read-a-line", "read-a-page"})
+
+
 def goes_as_provider_batch(run: dict[str, Any], pages: int) -> bool:
     """`compute.recipe.cloud-batch-above-threshold` (#5940): a read on a cloud model whose provider has a batch API, with
     one reader, over at least the threshold's pages, goes as one batch; the plan places it so and the sheet prices it so."""
     from fichero_server.llm.provider_batch import goes_as_batch
     from fichero_server.remote_read.cloud_batch import CLIENTS
 
-    return (run.get("job") in ("read-a-line", "read-a-page") and run.get("provider_override") in CLIENTS
-            and not run.get("readers") and goes_as_batch(pages, waiting=False))
+    if run.get("provider_override") not in CLIENTS or run.get("readers"):
+        return False
+    if run.get("cheaper_later"):  # the step's own "cheaper, later" (`recipes-run.speed.cloud-batch-api`): at any size
+        return run.get("job") in BATCH_JOBS | {"translate-transliterate-normalise"}
+    return run.get("job") in BATCH_JOBS and goes_as_batch(pages, waiting=False)
 
 
 def place_runs(runs: list[dict[str, Any]], pages: int, *, cloud_allowed: bool, bound_cluster: str | None = None,

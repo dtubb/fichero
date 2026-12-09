@@ -990,24 +990,24 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   each heavy model stays loaded for the whole run, across stages, folders and steps, never loaded or unloaded per page or per step, released only when the run ends or memory truly needs it, and the loads of a run are counted at the loader (target: 1 a model); load time is under
   10% of the step's time. Baseline: 65 s of wall time for 8.7 s of work on one step (the owner's run). Test (to write):
   test_one_model_load_per_run_7329.
-- `recipes-run.speed.cloud-in-flight` — **[GAP]** (#7336) a cloud step has 8 pages in flight per provider by default, adjusted to
+- `recipes-run.speed.cloud-in-flight` — **[PARTIAL]** (#7336; built: default 8 per provider, the network lane 8 wide, a 429 or 529 halves the cap once per 2 s and answers raise it again; `test_cloud_in_flight_7336.py`; left: measured pages a minute on a real provider) a cloud step has 8 pages in flight per provider by default, adjusted to
   the provider's limits; on a 429 or 529 it backs off with jitter and lowers the number in flight, then raises it again;
   results are written in page order and a failed page fails only itself. Baseline: one page at a time, 19.7 s a page,
   about 12.8k tokens a page, 92 pages in about 30 minutes. Cloud review is at least 5 times faster at the same or lower
   cost. Test (to write): test_cloud_in_flight_7336 (8 requests in flight against a fake
   provider; a 429 lowers the number and every page still finishes).
-- `recipes-run.speed.cloud-prompt-cached` — **[GAP]** (#7336) the instructions, glossary and examples shared by every page are
+- `recipes-run.speed.cloud-prompt-cached` — **[PARTIAL]** (#7336; built: the shared instructions open every page's prompt and `vision` marks them `cache_control` for Anthropic and OpenRouter, `test_cloud_prompt_cache_marker_7336.py`; left: Cost shows the cached tokens' saving for a run measured on a real provider) the instructions, glossary and examples shared by every page are
   sent as a cacheable prefix (Anthropic `cache_control`; OpenRouter passes it through; Gemini's implicit caching keeps the
   prefix first), and the cached tokens and their saving show in Cost. Baseline: the same instructions are resent on every
-  page, nothing cached. Test (to write): test_cloud_prompt_cache_marker_7336 (the marker is
+  page, nothing cached. Test: test_cloud_prompt_cache_marker_7336 (the marker is
   on the shared prefix, never on the page's own part).
-- `recipes-run.speed.one-call-many-outputs` — **[GAP]** (#7336) the four Normalise and Translate outputs (expanded, regularised,
+- `recipes-run.speed.one-call-many-outputs` — **[PARTIAL]** (#7336; built: on a cloud model the levels of Normalise and Translate are read in one request per page returning JSON keyed by level, each level's run taking its own, a missing key fails that page, `test_one_call_four_outputs_7336.py`; left: several short pages or lines packed to a request up to a token budget) the four Normalise and Translate outputs (expanded, regularised,
   modernised, English) come from one request per page, or per few pages, returning all four as structured fields; short
   pages and line-level jobs are packed several to a request up to a token budget. Baseline: four steps, each reading all
-  92 pages. Test (to write): test_one_call_four_outputs_7336.
-- `recipes-run.speed.cloud-batch-api` — **[GAP]** (#7336) a run may choose the provider's batch API (Anthropic Message
+  92 pages. Test: test_one_call_four_outputs_7336.
+- `recipes-run.speed.cloud-batch-api` — **[PARTIAL]** (#7336; built: a step setting `cheaper_later` sends its runs to the provider's batch at any size, Normalise and Translate included, `test_cloud_batch_api_7336.py`; left: Activity's waiting-on-the-provider row and the cap counting the batch price for these runs, not checked) a run may choose the provider's batch API (Anthropic Message
   Batches, OpenAI Batch, about half the price, results within hours) as "cheaper, later"; Activity shows the step as waiting
-  on the provider, and the cap counts the batch price. Baseline: no batch path. Test (to write):
+  on the provider, and the cap counts the batch price. Baseline: no batch path. Test:
   test_cloud_batch_api_7336.
 - `recipes-run.speed.reruns-only-what-changed` — **[GAP]** (#7329 until its own issue is filed) Tie Text to Lines runs only on pages whose lines or text
   changed, and the embedder does not wait for Kraken on other pages. Baseline: Tie Text to Lines re-runs every page; its
