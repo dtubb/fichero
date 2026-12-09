@@ -171,6 +171,25 @@ class ArtifactService {
         }
     }
 
+    /// The artifacts a change event named, in ONE request (`GET /api/artifacts/?ids=`). An id the engine no
+    /// longer has is simply absent from the answer.
+    func getArtifacts(ids: [String]) async throws -> [Artifact] {
+        guard !ids.isEmpty else { return [] }
+        let response = try await client.api.listAllArtifactsApiArtifactsGet(
+            query: .init(ids: ids, limit: 500),
+        )
+
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json.items.map { convertToArtifact($0) }
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ArtifactServiceError.serverError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let statusCode, _):
+            throw ArtifactServiceError.unexpectedResponse(statusCode)
+        }
+    }
+
     /// Update an artifact's editable fields (content, reviewed flag).
     /// Provenance fields (provider, model, version) stay set by the tool
     /// that produced the artifact.
