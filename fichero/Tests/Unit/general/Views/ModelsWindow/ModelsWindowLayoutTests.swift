@@ -153,13 +153,13 @@ struct ModelsWindowLayoutTests {
 
     @Test("each where-it-runs section says what running there means; Shared says so when no other Mac shares")
     func sectionHints() {
-        typealias S = ModelsWindowModel.Section
-        #expect(S.cloud.hint == "Answers one call at a time for a step run on this Mac.")
-        #expect(S.clusters.hint == "Runs a whole recipe there and sends the results back.")
-        #expect([S.local, .shared].allSatisfy { $0.hint?.isEmpty == false })
-        #expect([S.models, .setup, .work].allSatisfy { $0.hint == nil })
-        #expect(S.shared.emptyWords != nil && S.local.emptyWords == nil)
-        let words = S.allCases.compactMap(\.hint) + S.allCases.map(\.title) + S.allCases.compactMap(\.emptyWords)
+        typealias Sec = ModelsWindowModel.Section
+        #expect(Sec.cloud.hint == "Answers one call at a time for a step run on this Mac.")
+        #expect(Sec.clusters.hint == "Runs a whole recipe there and sends the results back.")
+        #expect([Sec.local, .shared].allSatisfy { $0.hint?.isEmpty == false })
+        #expect([Sec.models, .setup, .work].allSatisfy { $0.hint == nil })
+        #expect(Sec.shared.emptyWords != nil && Sec.local.emptyWords == nil)
+        let words = Sec.allCases.compactMap(\.hint) + Sec.allCases.map(\.title) + Sec.allCases.compactMap(\.emptyWords)
         #expect(words.allSatisfy { !$0.localizedCaseInsensitiveContains("engine") })
     }
 

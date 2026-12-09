@@ -116,7 +116,7 @@ final class ModelsWindowStore {
         switch verb {
         case "Unload": if !rows.isEmpty { await unloadIdle() }
         case "Delete" where rows.count == 1: await press(rows[0])
-        case "Delete": deleteWarning = nil; pendingDeletes = rows
+        case "Delete": deleteWarning = nil; pendingDeletes.removeAll(); pendingDeletes.append(contentsOf: rows)
         default: break
         }
     }
@@ -125,7 +125,7 @@ final class ModelsWindowStore {
     /// its alert naming the steps (`confirmDelete`); the rows after it are not deleted.
     func confirmDeleteMany() async {
         let rows = pendingDeletes
-        pendingDeletes = []
+        pendingDeletes.removeAll()
         for row in rows {
             await confirmDelete(row)
             if pendingDelete != nil { return }

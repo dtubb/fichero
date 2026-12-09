@@ -285,7 +285,9 @@ enum ModelsWindowModel {
     static func needsYouFirst(_ rows: [ActivityModelEntry]) -> [ActivityModelEntry] {
         rows.filter(\.needsYou) + rows.filter { !$0.needsYou }
     }
+}
 
+extension ModelsWindowModel {
     /// The row's one button (`activity.pane.fix-button-has-words`): the fix of its newest failure when it has one, else its
     /// state verb (Unload on a loaded model, Delete on an installed one); nil when there is nothing to press.
     static func button(for row: ActivityModelEntry) -> String? {

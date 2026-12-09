@@ -253,7 +253,9 @@ struct ModelsPaneView: View {
         case .table: table
         }
     }
+}
 
+extension ModelsPaneView {
     // MARK: Providers
 
     /// The find-and-add page: every provider, Added then Available, by the search (`models.providers.find`).
