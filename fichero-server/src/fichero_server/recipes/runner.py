@@ -2140,6 +2140,16 @@ def _after_the_step(db: Any, card: dict[str, Any], step: dict[str, Any], batch: 
         problems.append(f"step {named} {step['state'] if step['state'] == 'partial' else state}: {why or 'no reason given'}")
 
 
+def _gave_pages(step: dict[str, Any]) -> bool:
+    """Whether a step's pages go on to the steps after it: done or partial, or failed on some pages while others were already
+    done or finished (`recipes-run.steps.a-failed-page-stops-only-that-page`, #7334). The failed pages are held by
+    `_held_for_inputs`; a step that gave no page at all blocks the next."""
+    if step["state"] in ("done", "partial"):
+        return True
+    return step["state"] == "failed" and ((step.get("already_done") or 0) > 0
+                                          or step.get("pages_tried", 0) > step.get("pages_lost", 0))
+
+
 def _blocked(cards: list[dict[str, Any]], steps: list[dict[str, Any]], index: int) -> str | None:
     """Why the card at `index` cannot run, or None (#5498): it needs a kind of thing that only earlier cards of
     this run give, and none of them finished. A kind no earlier card gives is the material's own (pages already
@@ -2148,12 +2158,12 @@ def _blocked(cards: list[dict[str, Any]], steps: list[dict[str, Any]], index: in
     card = cards[index]
     before = list(zip(cards[:index], steps[:index]))
     if "takes" not in card:
-        unfinished = [", ".join(c["steps"]) for c, s in before if s["state"] not in ("done", "partial")]
+        unfinished = [", ".join(c["steps"]) for c, s in before if not _gave_pages(s)]
         return f"step {unfinished[0]} did not finish, and this step comes after it" if unfinished else None
     for take in card["takes"]:
         kinds = set(take.split("|"))
         givers = [(c, s) for c, s in before if kinds.intersection(c.get("gives") or ())]
-        if givers and all(s["state"] not in ("done", "partial") for _c, s in givers):
+        if givers and not any(_gave_pages(s) for _c, s in givers):
             which = "; ".join(f"step {', '.join(c['steps'])} {s['state']}" for c, s in givers)
             needs = " or ".join(sorted(kinds)).replace("_", " ")
             return f"it needs {needs}, which no earlier step gave ({which})"
