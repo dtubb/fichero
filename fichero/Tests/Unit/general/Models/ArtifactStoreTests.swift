@@ -283,6 +283,9 @@ final class ArtifactStoreTests: XCTestCase {
 
         store.apply(try Self.event("artifact.updated", artifactIds: ["art-2"], documentIds: ["doc-1"]))
         try await Self.waitForRequests(1)
+        for _ in 0..<50 where store.items.last?.content != "edited elsewhere" {
+            try await Task.sleep(for: .milliseconds(100))  // the splice lands after the response is decoded
+        }
 
         XCTAssertEqual(store.items.map(\.id), ["art-1", "art-2"], "the row keeps its place")
         XCTAssertEqual(store.items[1].content, "edited elsewhere")

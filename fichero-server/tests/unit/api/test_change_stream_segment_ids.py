@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 
 import pytest
+from _scan_files import scan_rglob
 from pydantic import BaseModel
 
 from fichero_server.actions.registry import (
@@ -419,7 +420,7 @@ def _emitters_missing_their_list() -> list[str]:
 
     root = Path(change_stream.__file__).resolve().parents[1]
     missing: list[str] = []
-    for path in sorted(root.rglob("*.py")):
+    for path in sorted(scan_rglob(root, "*.py")):
         if str(path.relative_to(root)) in EXEMPT_FILES:
             continue
         tree = ast.parse(path.read_text())
