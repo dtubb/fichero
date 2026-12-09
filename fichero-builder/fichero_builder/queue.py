@@ -1149,10 +1149,11 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             if s["state"] == "sent" and end == "gone" and _now() - s.get("entered_at", 0) < QUICK_GONE_S:
                 WORKER_CLI_AT[0] = 0.0  # gone at once: the next tick probes the worker's CLI (a revoked sign-in holds every lane)
             if s["state"] == "sent":
+                last = procs.last_output(lane)  # before the kill: the pane goes with its window
                 procs.kill_run(lane)  # the session is gone: its old window and process tree go before a new one starts
                 s["restarts"] += 1
                 if s["restarts"] > RESTARTS:
-                    return start_error_block(block, lane, s, f"the worker ended {end!r} {s['restarts']} times on this step", procs.last_output(lane))
+                    return start_error_block(block, lane, s, f"the worker ended {end!r} {s['restarts']} times on this step", last)
                 start_backoff(lane, s, f"the worker ended {end!r}")
                 move(s, "queued", f"the worker ended {end!r}: a new session after {s['start_after'] - _now():.0f} s")
                 return True

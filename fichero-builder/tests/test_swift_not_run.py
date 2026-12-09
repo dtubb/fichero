@@ -570,7 +570,7 @@ def test_green_runs_says_whether_every_selected_package_ran(tmp_path, monkeypatc
     assert check_tool.green_runs(tmp_path, [], ("b/tests",), check_tool.Config(), 5)["complete"] is True
 
 
-def _stopped_base_world(tmp_path, monkeypatch, cand_fail: str):
+def _stopped_base_world(tmp_path, monkeypatch, cand_fail: str, whole=("a/tests", "b/tests"), base_fail: str = "FAILED tests/test_x.py::t - assert"):
     """A train whose base stopped at a red a/ package: the candidate (run first) fails `cand_fail`, the base fails a/tests/test_x.py::t.
     Whole-dir ids are package-relative, as whole_tests_rung's pytest names them (cwd is the package folder)."""
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
@@ -582,8 +582,8 @@ def _stopped_base_world(tmp_path, monkeypatch, cand_fail: str):
         (tree / f).write_text("")
     monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
     monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
-    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ("a/tests", "b/tests"))
-    tails = iter([cand_fail, "FAILED tests/test_x.py::t - assert\n1 failed in 0.1s"])
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: whole)
+    tails = iter([cand_fail, base_fail + "\n1 failed in 0.1s"])
     monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: {"ok": False, "complete": False, "runs": [{"stdout_tail": next(tails)}]})
     _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
     return rung("whole-tests", cand)
@@ -597,6 +597,16 @@ def test_a_base_run_that_stopped_at_its_first_red_package_judges_nothing_in_a_pa
 def test_a_base_red_in_the_same_package_the_candidate_is_red_in_is_a_known_red_though_a_later_package_did_not_run(tmp_path, monkeypatch):
     ok, said = _stopped_base_world(tmp_path, monkeypatch, "FAILED tests/test_x.py::t - assert\n1 failed in 0.1s")
     assert ok is not None and "did not run" not in said, "the same case red on the base in a package it ran is a known base red"
+
+
+def test_a_base_red_in_a_whole_file_group_that_ran_is_a_known_red_and_one_in_a_group_it_never_reached_is_held(tmp_path, monkeypatch):
+    """Whole FILES run engine-shaped (root-relative ids), one pytest per top-level package, before the whole dirs."""
+    files = ("a/tests/test_g.py", "b/tests/test_h.py")
+    ok, said = _stopped_base_world(tmp_path, monkeypatch, "FAILED a/tests/test_g.py::t - assert\n1 failed", files, "FAILED a/tests/test_g.py::t - assert")
+    assert ok is not None and "did not run" not in said, "the same file red on the base, in the group that ran, is a known base red"
+    (tmp_path / "w2").mkdir()
+    ok, said = _stopped_base_world(tmp_path / "w2", monkeypatch, "FAILED b/tests/test_h.py::t - assert\n1 failed", files, "FAILED a/tests/test_g.py::t - assert")
+    assert ok is None and "did not run" in said, "a red in the file group the base never reached is held"
 
 
 def _rerun_world(tmp_path, monkeypatch, row):

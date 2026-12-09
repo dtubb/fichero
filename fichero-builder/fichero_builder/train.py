@@ -1195,11 +1195,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 if not b.get("ok") and b.get("complete") is False:  # a red package stopped the later ones: the base did not run them all
                     # ids of a whole dir are package-relative (`tests/test_x.py::t`); a whole FILE runs engine-shaped, root-relative
                     pyfiles = [d for d in dirs if d.endswith(".py")]
-                    ordered = [*(("file", x) for g in check_tool._by_package(pyfiles) for x in g), *(("dir", d) for d in dirs if not d.endswith(".py"))]
-                    nran = len(b.get("runs") or [])
-                    ran_groups = len(check_tool._by_package(pyfiles))
-                    unrun_files = {x for k, x in ordered if k == "file"} if nran < ran_groups else set()
-                    unrun_dirs = [d for k, d in ordered if k == "dir"][max(0, nran - ran_groups):]
+                    groups, nran = check_tool._by_package(pyfiles), len(b.get("runs") or [])
+                    unrun_files = {x for g in groups[nran:] for x in g}  # the file groups after the last one that ran
+                    unrun_dirs = [d for d in dirs if not d.endswith(".py")][max(0, nran - len(groups)):]
 
                     def unjudged(f: str) -> bool:
                         if f in unrun_files:
