@@ -190,3 +190,13 @@ class TestEveryMutationNamesItsActor:
         )
 
         assert db.get(ActionAudit, result.audit_id).actor == "ui"
+
+
+def test_the_mutation_log_has_no_undo_route():
+    """No route under the KG routers undoes a mutation-log row; the audit undo is the one door."""
+    from fichero_server.api.routes.kg import sparql
+    from fichero_server.api.routes.system import actions_registry
+
+    kg_paths = [getattr(r, "path", "") for r in sparql.router.routes]
+    assert not [p for p in kg_paths if "mutations" in p and p.endswith("/undo")]
+    assert "/actions/audit/undo" in [getattr(r, "path", "") for r in actions_registry.router.routes]
