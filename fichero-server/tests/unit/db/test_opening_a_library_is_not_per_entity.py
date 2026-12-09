@@ -137,3 +137,44 @@ def test_reopening_rewrites_only_the_workflow_mirrors_that_changed(tmp_path, mon
         assert db.get(Document, missing.id) is not None, "a missing mirror must be written back"
     finally:
         db.close()
+
+
+def test_reopening_rewrites_only_the_note_mirrors_that_changed(tmp_path, monkeypatch):
+    """WHY: every open rewrote every note's document mirror though a save already keeps it current
+    (#5228). A missing mirror and an older one are still written; an up-to-date one is not."""
+    from datetime import timedelta
+
+    from fichero_server.models.knowledge import Note
+
+    path = tmp_path / "lib.duckdb"
+    db = Database(path)
+    current = [Note(title=f"N{i}", body="b") for i in range(30)]
+    for n in current:
+        db.save(n)
+    missing = Note(title="Missing", body="b")
+    db.save(missing)
+    db._execute("DELETE FROM documents WHERE id = $id", {"id": missing.id})
+    older = Note(title="Older", body="b")
+    db.save(older)
+    db._execute(
+        "UPDATE documents SET updated_at = $t WHERE id = $id",
+        {"t": older.updated_at - timedelta(days=1), "id": older.id},
+    )
+    db.close()
+
+    written: list[str] = []
+    original = Database._save_note_document
+
+    def counting(self, note):
+        written.append(note.id)
+        return original(self, note)
+
+    monkeypatch.setattr(Database, "_save_note_document", counting)
+    db = _reopen(path)
+    try:
+        assert sorted(written) == sorted([missing.id, older.id]), (
+            f"opening rewrote {len(written)} note mirrors; only the missing and the older one need it"
+        )
+        assert db.get(Document, missing.id) is not None, "a missing mirror must be written back"
+    finally:
+        db.close()

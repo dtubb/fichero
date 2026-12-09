@@ -2953,14 +2953,15 @@ class Database(DatabaseEmbeddingMixin):
             if (hydrated := self._hydrate_row(KnowledgeEntity, columns, row)) is not None
         ]
 
-    def _legacy_all_note_rows(self) -> list[BaseModel]:
-        """Read Note rows without any node-tree bridge logic."""
+    def _legacy_all_note_rows(self, where: str | None = None) -> list[BaseModel]:
+        """Read Note rows without any node-tree bridge logic (optionally a fixed WHERE on ``n``)."""
         from fichero_server.models.knowledge import Note
 
         sql_table = self._sql_table_name(Note)
         self._ensure_table(Note)
         with self._lock:
-            rows = self._execute(f"SELECT * FROM {sql_table}", fetch="all")
+            clause = f" WHERE {where}" if where else ""
+            rows = self._execute(f"SELECT n.* FROM {sql_table} AS n{clause}", fetch="all")
             columns = [desc[0] for desc in self.conn.description]
         return [
             hydrated
@@ -5413,7 +5414,17 @@ class Database(DatabaseEmbeddingMixin):
         if not table_exists or int(table_exists[0] or 0) == 0:
             return
 
-        for note in self._legacy_all_note_rows():
+        # Only a note whose mirror is missing or older than it needs writing: every save already
+        # rewrites its mirror, which carries the note's `updated_at` (#5228).
+        from fichero_server.models import Document
+
+        stale = f"""
+            NOT EXISTS (
+                SELECT 1 FROM {self._sql_table_name(Document)} AS d
+                WHERE d.id = n.id AND d.updated_at IS NOT DISTINCT FROM n.updated_at
+            )
+        """
+        for note in self._legacy_all_note_rows(where=stale):
             self._save_note_document(note)
 
     def _backfill_milestone_documents(self) -> None:
