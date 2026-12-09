@@ -14,13 +14,6 @@
     "issue": 4824
   },
   {
-    "file": "fichero/fichero/Models/ActionStore.swift",
-    "method": "apply",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 scheduleReload() on every change-stream event, same class-wide pattern as ArtifactStore.apply",
-    "issue": 4824
-  },
-  {
     "file": "fichero/fichero/Models/BackupStore.swift",
     "method": "create",
     "class": "violation",
