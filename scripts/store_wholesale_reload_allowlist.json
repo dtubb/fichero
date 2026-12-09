@@ -28,13 +28,6 @@
     "issue": 4824
   },
   {
-    "file": "fichero/fichero/Models/ClaimStore.swift",
-    "method": "apply",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 created/updated/merged/linked events call scheduleReload(); only the deleted branch splices in place",
-    "issue": 4824
-  },
-  {
     "file": "fichero/fichero/Models/InterpretationStore.swift",
     "method": "update",
     "class": "violation",
