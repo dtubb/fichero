@@ -153,14 +153,15 @@ struct ModelsPaneView: View {
 
     private func loadClusters() async { clusters = await appState.hpcSignInService.listClusters() }
 
-    /// This Mac's own line at the top of the sidebar, from `this_mac` of the answer.
+    /// This Mac's own line at the top of the sidebar, from `this_mac` of the answer: the whole Mac's memory and load (every
+    /// app on it) first, then Fichero's share of it on its own line, so neither reads as Fichero's own.
     private var thisMacLine: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("This Mac").font(.headline)
             if let mac = answer.thisMac {
-                Text("\(mac.macWords)\(mac.gpu.map { " · \($0)" } ?? "")")
+                Text("Whole Mac, every app: \(mac.macWords)\(mac.gpu.map { " · \($0)" } ?? "")")
                     .font(.caption).foregroundStyle(.secondary)
-                Text(mac.ficheroWords(appBytes: ActivityThisMac.appResidentBytes()))
+                Text("Of that, \(mac.ficheroWords(appBytes: ActivityThisMac.appResidentBytes()))")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 Text("—").font(.caption).foregroundStyle(.secondary)
