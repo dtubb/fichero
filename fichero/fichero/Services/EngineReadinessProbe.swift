@@ -207,6 +207,8 @@ struct EngineReadinessProbe {
             )
             return .identityMismatch(pid: health.pid)
         }
+        // The engine this app expects answered health: the requests held at launch may be sent.
+        EngineReadyGate.shared.open()
         let registryStart = clock.now
         let registryStatus = await fetchRegistryObservation().status
         let registryMs = Self.ms(clock.now - registryStart)

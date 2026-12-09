@@ -6,6 +6,7 @@
 // swiftlint:disable file_length
 #if canImport(AppKit)
 import AppKit
+import FicheroAPIClient
 import OSLog
 import SwiftUI
 
@@ -213,6 +214,9 @@ struct FicheroApp: App {
             || env["XCODE_RUNNING_FOR_PLAYGROUNDS"] == "1"
             || isRunningXCTests()
             || suppressesBootSideEffectsForUITesting())
+        // Nothing but the health check dials the engine until it has answered health (`engine.launch.no-engine-call-before-ready`);
+        // `EngineReadinessProbe` opens the gate.
+        if interactiveLaunch { EngineReadyGate.shared.close() }
         let optionHeld = interactiveLaunch && EngineConfig.optionKeyHeldAtLaunch()
         self._showRemoteConnectionChooser = State(
             initialValue: EngineConfig.macLaunchConnectionMode(
