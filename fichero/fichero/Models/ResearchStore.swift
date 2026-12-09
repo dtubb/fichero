@@ -253,39 +253,37 @@ final class ResearchStore: ObservableDomainStore {
         Task { [weak self] in
             guard let self else { return }
             do {
-                switch rowKind {
-                case "plan":
-                    let rows = try await self.researchService.loadPlans(projectId: projectId, ids: ids)
-                    guard self.loadedProjectId == projectId else { return }
-                    Self.splice(rows, into: &self.plans)
-                case "task":
-                    let rows: [ResearchTask]
-                    if let planId = self.plans.first?.id {
-                        rows = try await self.researchService.loadTasks(planId: planId, ids: ids)
-                    } else {
-                        rows = try await self.researchService.loadTasks(projectId: projectId, ids: ids)
-                    }
-                    guard self.loadedProjectId == projectId else { return }
-                    Self.splice(rows, into: &self.tasks)
-                case "checklist":
-                    let rows = try await self.researchService.loadChecklists(projectId: projectId, ids: ids)
-                    guard self.loadedProjectId == projectId else { return }
-                    Self.splice(rows, into: &self.checklists)
-                case "source":
-                    let rows = try await self.researchService.loadSources(projectId: projectId, ids: ids)
-                    guard self.loadedProjectId == projectId else { return }
-                    Self.splice(rows, into: &self.sources)
-                case "note":
-                    let rows = try await self.researchService.loadNotes(projectId: projectId, ids: ids)
-                    guard self.loadedProjectId == projectId else { return }
-                    Self.splice(rows, into: &self.notes)
-                default:
-                    break  // project, step or no kind: the token bump is the whole update
-                }
+                try await self.fetchAndSplice(ids, rowKind: rowKind, projectId: projectId)
             } catch {
                 self.log.error("Failed to fetch the research rows a change event named: \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    private func fetchAndSplice(_ ids: [String], rowKind: String?, projectId: String) async throws {
+        let service = researchService
+        switch rowKind {
+        case "plan": splice(try await service.loadPlans(projectId: projectId, ids: ids), into: \.plans, projectId: projectId)
+        case "task": splice(try await loadNamedTasks(ids, projectId: projectId), into: \.tasks, projectId: projectId)
+        case "checklist":
+            splice(try await service.loadChecklists(projectId: projectId, ids: ids), into: \.checklists, projectId: projectId)
+        case "source": splice(try await service.loadSources(projectId: projectId, ids: ids), into: \.sources, projectId: projectId)
+        case "note": splice(try await service.loadNotes(projectId: projectId, ids: ids), into: \.notes, projectId: projectId)
+        default: break  // project, step or no kind: the token bump is the whole update
+        }
+    }
+
+    /// Splices only while the store still shows the project the fetch was made for.
+    private func splice<Row: Identifiable>(_ rows: [Row], into list: ReferenceWritableKeyPath<ResearchStore, [Row]>, projectId: String) {
+        guard loadedProjectId == projectId else { return }
+        Self.splice(rows, into: &self[keyPath: list])
+    }
+
+    private func loadNamedTasks(_ ids: [String], projectId: String) async throws -> [ResearchTask] {
+        if let planId = plans.first?.id {
+            return try await researchService.loadTasks(planId: planId, ids: ids)
+        }
+        return try await researchService.loadTasks(projectId: projectId, ids: ids)
     }
 
     private static func splice<Row: Identifiable>(_ rows: [Row], into list: inout [Row]) {
