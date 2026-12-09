@@ -36,6 +36,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.api.auth import action_context
+from fichero_server.api.errors import ErrorDetail
 from fichero_server.api.change_stream import CHANGE_ID_LISTS, ChangeEvent, _change_hub
 from fichero_server.api.main import get_library_database, get_library_database_for_write, run_check
 from fichero_server.api.routes.auth.accounts import _require_authenticated_or_bootstrap, _require_owner_or_bootstrap
@@ -2003,6 +2004,60 @@ async def unload_idle_models(
     return UnloadIdleResponse.model_validate(result.result)
 
 
+class ModelHoldBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, description="the model's id in the models answer")
+
+
+class ModelHoldResponse(BaseModel):
+    id: str
+    loaded: bool = Field(description="held in memory after the call")
+    freed: list[str] = Field(default_factory=list, description="what an unload let go of, by name")
+
+
+def _hold_row(db: Database, model_id: str) -> dict[str, Any]:
+    from fichero_server.workflows import model_hold
+    from fichero_server.workflows.activity_models import models, places
+
+    listed = places()
+    return model_hold.find_row(models(db, accounts={(p["place"], p["provider"]): p["account"] for p in listed}), model_id)
+
+
+@router.post("/models/unload", response_model=ModelHoldResponse, dependencies=[Depends(_require_owner_or_bootstrap)],
+             responses={404: {"model": ErrorDetail}, 409: {"model": ErrorDetail}, 422: {"model": ErrorDetail}})
+async def unload_model(
+    body: ModelHoldBody,
+    db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context),
+) -> ModelHoldResponse:
+    """Unload ONE model (`models.manage.load-and-unload`, #6588), not every idle one: 404 for an id not in the list, 409 when it
+    is not loaded or a page is reading with it, 422 for a model the engine does not hold itself."""
+    return await asyncio.to_thread(_hold, db, ctx, "models.unload_model", body.id)
+
+
+@router.post("/models/load", response_model=ModelHoldResponse, dependencies=[Depends(_require_owner_or_bootstrap)],
+             responses={404: {"model": ErrorDetail}, 409: {"model": ErrorDetail}, 422: {"model": ErrorDetail}})
+async def load_model(
+    body: ModelHoldBody,
+    db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context),
+) -> ModelHoldResponse:
+    """Load ONE model into memory now: 409 when it is loaded or does not fit this Mac (the engine's words for the fit), 422
+    where the engine loads it only when a step uses it."""
+    return await asyncio.to_thread(_hold, db, ctx, "models.load_model", body.id)
+
+
+def _hold(db: Database, ctx: ActionContext, action_name: str, model_id: str) -> ModelHoldResponse:
+    from fichero_server.workflows.model_hold import ModelHoldError
+
+    try:
+        result = registry.invoke(db, action_name, {"id": model_id}, ctx)
+    except ModelHoldError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.words) from exc
+    return ModelHoldResponse.model_validate(result.result)
+
+
 class RecipeStepRow(BaseModel):
     id: str
     name: str
@@ -2540,6 +2595,24 @@ def _action_unload_idle_models(db: Database, params: RunControlsParams, ctx: Act
 
     freed = job_queue.release_idle_models()
     return {"freed": freed}, ChangeSpec(domains=["activity"], before={}, after={"freed": freed}, emit_type="models.unloaded")
+
+
+@action("models.unload_model", ModelHoldBody, domains=["activity"], owner_only=True, owner_scope="app")
+def _action_unload_model(db: Database, params: ModelHoldBody, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    from fichero_server.workflows import model_hold
+
+    freed = model_hold.unload(_hold_row(db, params.id))
+    return {"id": params.id, "loaded": False, "freed": freed}, ChangeSpec(
+        domains=["activity"], before={}, after={"freed": freed}, emit_type="models.unloaded")
+
+
+@action("models.load_model", ModelHoldBody, domains=["activity"], owner_only=True, owner_scope="app")
+def _action_load_model(db: Database, params: ModelHoldBody, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    from fichero_server.workflows import model_hold
+
+    name = model_hold.load(_hold_row(db, params.id))
+    return {"id": params.id, "loaded": True, "freed": []}, ChangeSpec(
+        domains=["activity"], before={}, after={"loaded": name}, emit_type="models.loaded")
 
 
 @action("models.set_run_settings", RunSettingsParams, domains=["activity"], owner_only=True, owner_scope="app")

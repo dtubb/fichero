@@ -1008,6 +1008,23 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("load-model")
+    def activity_load_model_post(
+        ctx: typer.Context,
+        id: str = typer.Option(..., '--id', help="the model's id in the models answer."),
+    ) -> None:
+        """Load Model (POST /api/activity/models/load)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/activity/models/load"
+            params = None
+            payload = _build_json_payload({
+                "id": id,
+            }, {
+                "id": {'type': 'string', 'minLength': 1, 'title': 'Id', 'description': "the model's id in the models answer", 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
     @target_app.command("get-run-settings")
     def activity_get_run_settings_get(
         ctx: typer.Context,
@@ -1045,6 +1062,23 @@ def register_generated_openapi_commands(
                 "threads": {'type': 'integer', 'nullable': True, 'title': 'Threads', 'x-cli-required': False},
             }, required=True)
             return client.request("PUT", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("unload-model")
+    def activity_unload_model_post(
+        ctx: typer.Context,
+        id: str = typer.Option(..., '--id', help="the model's id in the models answer."),
+    ) -> None:
+        """Unload Model (POST /api/activity/models/unload)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/activity/models/unload"
+            params = None
+            payload = _build_json_payload({
+                "id": id,
+            }, {
+                "id": {'type': 'string', 'minLength': 1, 'title': 'Id', 'description': "the model's id in the models answer", 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
     @target_app.command("unload-idle-models")

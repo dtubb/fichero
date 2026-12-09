@@ -457,6 +457,14 @@ def fichero_activity_models(
     return _rt.call("GET", "/api/activity/models")
 
 
+def fichero_activity_load_model(
+    *,
+    id: Annotated[str, Field(description="the model's id in the models answer.")],
+) -> Any:
+    "Load Model\n\nLoad ONE model into memory now: 409 when it is loaded or does not fit this Mac (the engine's words for the fit), 422\nwhere the engine loads it only when a step uses it.\n\nRoute: POST /api/activity/models/load (toolset `activity`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", "/api/activity/models/load", json=_rt.body({"id": id}))
+
+
 def fichero_activity_get_run_settings(
     *,
     runtime: Annotated[str, Field(description='Runtime')],
@@ -475,6 +483,14 @@ def fichero_activity_put_run_settings(
 ) -> Any:
     'Put Run Settings\n\nSet (a value) or un-set (null) the knobs sent; the others keep their value. 422 for a value out of range.\n\nRoute: PUT /api/activity/models/run-settings/{runtime} (toolset `activity`; changes data, as the agent account when one exists).'
     return _rt.call("PUT", f"/api/activity/models/run-settings/{runtime}", json=_rt.body({"batch_size": batch_size, "device": device, "pages_at_once": pages_at_once, "threads": threads}))
+
+
+def fichero_activity_unload_model(
+    *,
+    id: Annotated[str, Field(description="the model's id in the models answer.")],
+) -> Any:
+    'Unload Model\n\nUnload ONE model (`models.manage.load-and-unload`, #6588), not every idle one: 404 for an id not in the list, 409 when it\nis not loaded or a page is reading with it, 422 for a model the engine does not hold itself.\n\nRoute: POST /api/activity/models/unload (toolset `activity`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/activity/models/unload", json=_rt.body({"id": id}))
 
 
 def fichero_activity_unload_idle_models(
@@ -9985,8 +10001,10 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_activity_retry_job", "activity", "POST", "/api/activity/jobs/{job_id}/retry", fichero_activity_retry_job),
     GeneratedTool("fichero_activity_get_metrics_summary", "activity", "GET", "/api/activity/metrics/summary", fichero_activity_get_metrics_summary),
     GeneratedTool("fichero_activity_models", "activity", "GET", "/api/activity/models", fichero_activity_models),
+    GeneratedTool("fichero_activity_load_model", "activity", "POST", "/api/activity/models/load", fichero_activity_load_model),
     GeneratedTool("fichero_activity_get_run_settings", "activity", "GET", "/api/activity/models/run-settings/{runtime}", fichero_activity_get_run_settings),
     GeneratedTool("fichero_activity_put_run_settings", "activity", "PUT", "/api/activity/models/run-settings/{runtime}", fichero_activity_put_run_settings),
+    GeneratedTool("fichero_activity_unload_model", "activity", "POST", "/api/activity/models/unload", fichero_activity_unload_model),
     GeneratedTool("fichero_activity_unload_idle_models", "activity", "POST", "/api/activity/models/unload-idle", fichero_activity_unload_idle_models),
     GeneratedTool("fichero_activity_pause_all", "activity", "POST", "/api/activity/pause-all", fichero_activity_pause_all),
     GeneratedTool("fichero_activity_get_recent_activities", "activity", "GET", "/api/activity/recent", fichero_activity_get_recent_activities),

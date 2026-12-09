@@ -283,6 +283,37 @@ def release_idle_embedders(idle_seconds: float | None = None, reason: str = "idl
     return released
 
 
+def release_model(model_name: str, reason: str = "unloaded") -> list[str]:
+    """Release the one embedding model `model_name` unless an embed holds it; its name when released, else empty."""
+    with _EMBEDDER_CACHE_LOCK:
+        if model_name not in _EMBEDDER_CACHE or _EMBEDDER_IN_USE.get(model_name):
+            return []
+        gone = _EMBEDDER_CACHE.pop(model_name)
+        if hasattr(gone, "close"):
+            gone.close()
+        _EMBEDDER_LAST_USE.pop(model_name, None)
+    import gc
+
+    gc.collect()
+    logger.info("model-lane: unload embedder %s (%s)", model_name, reason)
+    from fichero_server.core.perf import model_unloaded
+
+    model_unloaded(f"embedder {model_name}")
+    return [model_name]
+
+
+def load_default_embedder() -> str:
+    """Load the engine's default embedding model now (the one a search uses) and return its name."""
+    from fichero_server.llm.local_models import MODELS_BASE
+
+    space = library_embedding_space()
+    cache_dir = MODELS_BASE / "embeddings"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    _register_fastembed_model_for_space(space)
+    _get_shared_embedder(space.fastembed_model_name, str(cache_dir))
+    return space.fastembed_model_name
+
+
 def _start_releaser() -> None:
     """One daemon thread while a model is loaded: checks for the idle spell, ends when none is."""
     global _RELEASER

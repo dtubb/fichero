@@ -728,6 +728,16 @@
         "response_model": "ActivityModelsResponse"
       },
       {
+        "method": "POST",
+        "path": "/activity/models/load",
+        "operation_id": "load_model_api_activity_models_load_post",
+        "summary": "Load Model",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "ModelHoldBody",
+        "response_model": "ModelHoldResponse"
+      },
+      {
         "method": "GET",
         "path": "/activity/models/run-settings/{runtime}",
         "operation_id": "get_run_settings_api_activity_models_run_settings__runtime__get",
@@ -750,6 +760,16 @@
         "query_params": [],
         "request_model": "RunSettingsBody",
         "response_model": "RunSettingsResponse"
+      },
+      {
+        "method": "POST",
+        "path": "/activity/models/unload",
+        "operation_id": "unload_model_api_activity_models_unload_post",
+        "summary": "Unload Model",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "ModelHoldBody",
+        "response_model": "ModelHoldResponse"
       },
       {
         "method": "POST",
