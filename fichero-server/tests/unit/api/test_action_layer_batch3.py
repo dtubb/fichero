@@ -18,6 +18,8 @@ is no forged-actor case to test for this batch; the actor-forgery fix
 
 from __future__ import annotations
 
+import os
+
 import pytest
 from fastapi import HTTPException
 
@@ -231,6 +233,12 @@ def _docs(db, *names):
 
 
 class TestDropMovesAreAuditedAndUndoable:
+    @pytest.fixture(autouse=True)
+    def _library_folder_is_allowed(self, monkeypatch, tmp_path):
+        # the routes answer only for a project in a folder the engine may open; the test's own folder is named as one
+        roots = [os.environ.get("FICHERO_LIBRARY_ALLOWED_ROOTS", ""), str(tmp_path), str(tmp_path.resolve())]
+        monkeypatch.setenv("FICHERO_LIBRARY_ALLOWED_ROOTS", os.pathsep.join(r for r in roots if r))
+
     def test_an_artifact_is_moved_to_another_document_and_the_undo_route_takes_it_back(self, db, client):
         from fichero_server.models import Artifact
 
