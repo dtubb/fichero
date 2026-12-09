@@ -29,22 +29,16 @@ from fichero_server.db import Database
 from fichero_server.db.manager import db_manager
 
 
-@pytest.fixture
-def home_project(tmp_path, monkeypatch, app_db):
-    """An Acceptance project in a folder of HOME that is no allowed root, like the maintainer's."""
-    fake_home = tmp_path / "home"
-    project = fake_home / "Fichero Test Library" / "Acceptance 2026-09-27b.fichero"
-    project.mkdir(parents=True)
-    monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
-
+def _isolated_engine(tmp_path, monkeypatch, outside: Path, given):
+    """An engine whose roots exclude everything under `outside`, with its own global DB and no owner allowance. Yields `given`."""
     # pytest's tmp_path sits under the OS temp roots (/var/folders, /tmp), which are allowed for
-    # CI. Drop the roots that contain the fake home, so the project is outside every root exactly
+    # CI. Drop the roots that contain `outside`, so a project there is outside every root exactly
     # as ~/Fichero Test Library is -- otherwise the refusal could never be reproduced here.
     real_roots = path_security.ingest_allowed_roots
     monkeypatch.setattr(
         path_security,
         "ingest_allowed_roots",
-        lambda: [root for root in real_roots() if not fake_home.resolve().is_relative_to(root.resolve())],
+        lambda: [root for root in real_roots() if not outside.resolve().is_relative_to(root.resolve())],
     )
     monkeypatch.setattr(path_security, "_OPENED_PACKAGES", set())
 
@@ -54,11 +48,21 @@ def home_project(tmp_path, monkeypatch, app_db):
     monkeypatch.setattr(registry, "get_global_database", lambda: global_db)
     monkeypatch.setattr(registry, "_OWNER_OPENED_LOADED", False)
     try:
-        yield project
+        yield given
     finally:
         app.dependency_overrides.pop(get_global_database, None)
         db_manager.close_all()
         global_db.conn.close()
+
+
+@pytest.fixture
+def home_project(tmp_path, monkeypatch, app_db):
+    """An Acceptance project in a folder of HOME that is no allowed root, like the maintainer's."""
+    fake_home = tmp_path / "home"
+    project = fake_home / "Fichero Test Library" / "Acceptance 2026-09-27b.fichero"
+    project.mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
+    yield from _isolated_engine(tmp_path, monkeypatch, fake_home, project)
 
 
 def _jobs(client: TestClient, library: Path):
@@ -242,23 +246,7 @@ def container_home(tmp_path, monkeypatch, app_db):
     container.mkdir(parents=True)
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: container))
     monkeypatch.setattr(path_security, "_real_home", lambda: real_home)
-    real_roots = path_security.ingest_allowed_roots
-    monkeypatch.setattr(
-        path_security,
-        "ingest_allowed_roots",
-        lambda: [root for root in real_roots() if not real_home.resolve().is_relative_to(root.resolve())],
-    )
-    monkeypatch.setattr(path_security, "_OPENED_PACKAGES", set())
-    global_db = Database(path=tmp_path / "global.fichero" / "fichero.duckdb")
-    app.dependency_overrides[get_global_database] = lambda: global_db
-    monkeypatch.setattr(registry, "get_global_database", lambda: global_db)
-    monkeypatch.setattr(registry, "_OWNER_OPENED_LOADED", False)
-    try:
-        yield real_home, container
-    finally:
-        app.dependency_overrides.pop(get_global_database, None)
-        db_manager.close_all()
-        global_db.conn.close()
+    yield from _isolated_engine(tmp_path, monkeypatch, real_home, (real_home, container))
 
 
 def test_a_project_under_the_container_home_is_served(container_home):
