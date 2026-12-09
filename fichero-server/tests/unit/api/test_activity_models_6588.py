@@ -97,7 +97,7 @@ def test_the_route_answers_the_list(client, db, monkeypatch):
     assert answer.status_code == 200, answer.text
     assert any(m["provider"] == "Kraken" for m in answer.json()["models"])
     assert answer.json()["places"][0] == {"place": "this-mac", "provider": "This Mac", "account": "ready", "egress": "this-mac",
-                                              "calls_in_flight": None, "calls_cap": None, "credit": None}
+                                              "calls_in_flight": None, "calls_cap": None, "credit": None, "probe": None}
 
 
 def test_this_mac_is_measured_or_says_it_is_not(client, db, monkeypatch):
