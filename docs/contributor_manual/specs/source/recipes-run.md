@@ -990,7 +990,7 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   each heavy model stays loaded for the whole run, across stages, folders and steps, never loaded or unloaded per page or per step, released only when the run ends or memory truly needs it, and the loads of a run are counted at the loader (target: 1 a model); load time is under
   10% of the step's time. Baseline: 65 s of wall time for 8.7 s of work on one step (the owner's run). Test (to write):
   test_one_model_load_per_run_7329.
-- `recipes-run.speed.cloud-in-flight` — **[GAP]** (#7336) a cloud step has 8 pages in flight per provider by default, adjusted to
+- `recipes-run.speed.cloud-in-flight` — **[PARTIAL]** (#7336; built: default 8 per provider, the network lane 8 wide, a 429 or 529 halves the cap once per 2 s and answers raise it again; `test_cloud_in_flight_7336.py`; left: measured pages a minute on a real provider) a cloud step has 8 pages in flight per provider by default, adjusted to
   the provider's limits; on a 429 or 529 it backs off with jitter and lowers the number in flight, then raises it again;
   results are written in page order and a failed page fails only itself. Baseline: one page at a time, 19.7 s a page,
   about 12.8k tokens a page, 92 pages in about 30 minutes. Cloud review is at least 5 times faster at the same or lower

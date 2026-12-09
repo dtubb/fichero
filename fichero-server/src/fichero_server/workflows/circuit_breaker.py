@@ -66,8 +66,12 @@ DEFAULT_BREAKER_COOLDOWN = 30.0
 #: passes through `call_with_breaker`, so the slot is held here. The default is the network lane's width (4): the lane's own
 #: per-provider fairness (`activity.run.lane-cap-per-mac`) is the finer rule for work the lane runs, and a cap under the lane's
 #: width would hold a lane slot while a call waits for a provider slot. `FICHERO_CLOUD_CALLS_AT_ONCE` overrides until the
-#: setting exists (1-8).
-PROVIDER_CALLS_AT_ONCE = min(8, max(1, int(os.environ.get("FICHERO_CLOUD_CALLS_AT_ONCE", "4") or 4)))
+#: setting exists (1-16). The default is 8 (#7336, `recipes-run.speed.cloud-in-flight`): a cloud step's pages wait on the provider, not
+#: this Mac, and one at a time was 92 pages in 30 minutes. A 429 or 529 lowers it (`_throttled`), the answers after raise it again.
+PROVIDER_CALLS_AT_ONCE = min(16, max(1, int(os.environ.get("FICHERO_CLOUD_CALLS_AT_ONCE", "8") or 8)))
+#: The least time between two cuts to one provider's cap by 429s and 529s: a burst of eight "slow down" answers to eight calls
+#: sent together is one signal, not eight, so the cap halves once.
+CAP_CUT_SPACING_SECONDS = 2.0
 #: How many answers in a row (after an in-flight-budget answer cut the cap) raise a provider's cap back by one.
 ANSWERS_PER_CAP_STEP = 4
 
@@ -79,6 +83,7 @@ class _Cap:
     def __init__(self, start: int) -> None:
         self.start = self.cap = start
         self.answers = 0
+        self.last_cut = float("-inf")
 
 
 _PROVIDER_SLOTS: dict[str, _Cap] = {}
@@ -129,6 +134,19 @@ def _slow_down_cap(provider: str | None) -> None:
     """The provider said its credit does not fit the calls in flight: halve its cap (floor 1)."""
     with _SLOTS_LOCK:
         cap = _cap_for(provider)
+        cap.cap = max(1, cap.cap // 2)
+        cap.answers = 0
+
+
+def _throttled(provider: str | None) -> None:
+    """The provider answered 429 or 529: halve its cap (floor 1), at most once per `CAP_CUT_SPACING_SECONDS`, so the burst of
+    answers to calls sent together cuts it once. `_answered` raises it again."""
+    with _SLOTS_LOCK:
+        cap = _cap_for(provider)
+        now = time.monotonic()
+        if now - cap.last_cut < CAP_CUT_SPACING_SECONDS:
+            return
+        cap.last_cut = now
         cap.cap = max(1, cap.cap // 2)
         cap.answers = 0
 
@@ -391,7 +409,7 @@ def classify_provider_error(exc: BaseException) -> str:
         is_quota, _status, _detail = _is_provider_quota_error(exc)
     except Exception:  # pragma: no cover
         is_quota = False
-    if status == 429 or is_quota:
+    if status in (429, 529) or is_quota:  # 529: the provider is overloaded (Anthropic), the same ask as a 429
         return "slow-down"
     if isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
         return "terminal"  # OUR wall-clock budget for the call ran out: another try would spend the whole budget again
@@ -607,6 +625,8 @@ async def call_with_breaker(
             in_flight = kind == "slow-down" and is_in_flight_budget(exc)
             if in_flight:
                 _slow_down_cap(provider)  # the next calls fit the key's credit: half as many at once
+            elif kind == "slow-down":
+                _throttled(provider)  # a 429 or 529: fewer at once until the provider answers again
             if kind == "fatal":
                 await breaker.trip(provider, detail=str(exc), cause=fatal_cause(exc))
                 # No credit, a credit limit or a refused key (#6675, `failure.PAUSES`): the run pauses and asks; its page is
