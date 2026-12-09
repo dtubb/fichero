@@ -252,16 +252,13 @@ Earlier documents, now folded in or kept as the manual:
 ### F. Every door opens onto the one registry
 
 - `audit.only-the-action-surface-reaches-capabilities` — **[OK]** (#4847, #4866) agents,
-  the CLI and MCP reach a mutating capability only through a registered action. Every
+  the CLI and MCP reach a mutating capability only through a registered action. Built: every
   write in `mcp/tools.py` goes through `registry.invoke` and a source scan with an empty bypass
   list holds it (`fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py`); the
-  CLI half is `audit.cli-writes-go-over-http`. A guard diffs the mutating operations the
-  generated CLI surface and the generated MCP tools expose against the contract and the route
-  scan: an exposed operation must be a mutating operation of the contract, have a route function,
-  and either call `registry.invoke` or be in the remainder (the whole-tree baseline of step 1.5
-  and the allowlist), else it is named
-  (`test_every_mutating_operation_the_mcp_and_cli_expose_is_in_the_contract_and_in_the_registry_or_the_remainder`,
-  `test_the_surface_diff_names_a_handler_that_writes_outside_the_registry`).
+  CLI half is `audit.cli-writes-go-over-http`. Not built: a guard that diffs the mutating
+  operations the generated CLI and MCP tools expose against the registry, so a tool onto a
+  handler that writes outside an action is named. Test to write: that diff, with the list of
+  step 1.5 as its allowed remainder. Built: a guard diffs the mutating operations the generated CLI surface and the generated MCP tools expose against the contract and the route scan; an exposed operation must be a mutating operation of the contract, have a route function, and either call `registry.invoke` or be in the remainder, else it is named (`test_every_mutating_operation_the_mcp_and_cli_expose_is_in_the_contract_and_in_the_registry_or_the_remainder`, `test_the_surface_diff_names_a_handler_that_writes_outside_the_registry`).
 - `audit.chat-tools-share-the-registry` — **[PARTIAL]** (#1847, #2016, #5761) the chat reaches
   the engine's capabilities as tools generated from the registry (`actions/chat_tools.py`), each
   call through `registry.invoke` as the signed-in person; the loop is on by default
@@ -276,25 +273,22 @@ Earlier documents, now folded in or kept as the manual:
   `fichero-server/tests/unit/api/test_action_chat_tools.py`,
   `fichero-server/tests/unit/mcp/test_mcp_tools_reach_the_chat_5761.py`.
 - `actions.drop-resolves-to-typed-action` — **[OK]** (#3707) every drop (associate, merge,
-  move or copy, export) runs a typed, undoable action. A page is a `Document` node, so
-  `document.move` moves it; an annotation moves by `annotation.relink` (document, page or
-  folder); an artifact moves by `artifact.move` (404 and no audit row when the artifact or the
-  target document is missing). Each is taken back by `POST /api/actions/audit/{audit_id}/undo`
-  (`fichero-server/tests/unit/api/test_action_layer_batch3.py`, `TestDropMovesAreAuditedAndUndoable`).
+  move or copy, export) runs a typed, undoable action. `document.move` exists; an artifact, an
+  annotation and a page have no move action, so a drop of one has nothing audited to call.
+  Tests to write: each of the three moved by its action and taken back by the undo route. Built: `annotation.relink` and `artifact.move` (404 and no audit row when the artifact or the target document is missing) and `document.move` for a page, each taken back by `POST /api/actions/audit/{audit_id}/undo` (`fichero-server/tests/unit/api/test_action_layer_batch3.py`, `TestDropMovesAreAuditedAndUndoable`).
 - `audit.app-intents-use-typed-entities-not-raw-ids` — **[OK]** (#3304) every intent in
-  `fichero/fichero/Intents/FicheroActionIntents.swift` runs through `invokeAuditedAction` onto
-  the registry. Each parameter that names a record is an `AppEntity` with a query
-  (`DocumentAppEntity`, `EntityAppEntity`, `WorkflowAppEntity`), and `DeleteDocumentIntent`
-  calls `requestConfirmation` before it invokes. Pinned by a source scan in
-  `fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift` (`ActionIntentsTypedEntitiesTests`);
-  not yet built or run on a Mac.
-- `audit.applescript-is-a-door-onto-the-action-layer` — **[GAP]** (#5262) an AppleScript verb
+  `fichero/fichero/Intents/FicheroActionIntents.swift` already runs through
+  `invokeAuditedAction` onto the registry, and `DeleteDocumentIntent` takes a typed document.
+  Not built: `MergeEntitiesIntent`, `RunWorkflowIntent` and `CreateAnnotationIntent` still take
+  raw string ids, and `DeleteDocumentIntent` deletes with no confirmation. Tests to write
+  (Swift): each intent parameter that names a record is an `AppEntity` with a query; the delete
+  intent asks before it runs. Built: `MergeEntitiesIntent`, `RunWorkflowIntent` and `CreateAnnotationIntent` take `AppEntity` parameters (`DocumentAppEntity`, `EntityAppEntity`, `WorkflowAppEntity`), and `DeleteDocumentIntent` calls `requestConfirmation` before it invokes; pinned by a source scan in `fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift` (`ActionIntentsTypedEntitiesTests`), not yet built or run on a Mac.
+- `audit.applescript-is-a-door-onto-the-action-layer` — **[PARTIAL]** (#5262) an AppleScript verb
   that changes a library is generated from the registry and runs through
   `POST /api/actions/invoke`, gated and audited like the CLI and MCP; only verbs about windows
   and views are written by hand. Today the dictionary (`fichero/fichero/Fichero.sdef`) and its
   run commands are hand-written. Test to write: one engine verb run through osascript writes
-  one audit row that names the AppleScript client.
-
+  one audit row that names the AppleScript client. Built: `scripts/check_sdef_current.py` writes one verb per registered action into `Fichero.sdef`, `FicheroDebug.sdef` and `Services/AppleScript/ActionVerbTable.swift` and its `ActionVerbRows<N>.swift` files and fails when they drift; `FicheroActionCommand` sends the verb's JSON through `AppleScriptBridge.invokeAction`, which sends the header `X-Fichero-Client: applescript` (a source scan in `ActionVerbsRunThroughInvokeTests`); not yet built or run on a Mac.
 ### Acceptance (end to end, on a scratch library)
 
 1. One entity merge made from the Mac window, one from the CLI and one from an MCP tool each
