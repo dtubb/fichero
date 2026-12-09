@@ -8,22 +8,22 @@ struct ModelCandidatesListView: View {
     let store: ModelsWindowStore
     let list: ModelCandidateRules.List
     let search: String
+    /// The sidebar row this list is under and the groups the person closed there (`models.window.list-is-a-tree`).
+    let item: ModelsWindowModel.Item
+    @Binding var expansion: ModelsProviderTree.Expansion
 
     var body: some View {
         let cards = store.cards(list, matching: search)
-        List(cards) { entry in
-            let card = entry.card
-            HStack {
-                Text(card.name).frame(maxWidth: .infinity, alignment: .leading)
-                Text(ModelFinderStore.sourceWords(card.source.rawValue)).foregroundStyle(.secondary).frame(width: 160, alignment: .leading)
-                Text(card.size).frame(width: 90, alignment: .leading)
-                Text(ModelCandidateRules.usableWords(entry.facts)).frame(width: 190, alignment: .leading)
-                if let verb = ModelCandidateRules.verb(entry.facts) {
-                    Button(verb) { Task { await store.press(card) } }
-                        .frame(width: 130)
-                        .accessibilityIdentifier("models.row.\(card.id).button")
-                } else {
-                    Color.clear.frame(width: 130, height: 1)
+        let groups = Dictionary(grouping: cards, by: { ModelFinderStore.sourceWords($0.card.source.rawValue) })
+        let names = cards.map { ModelFinderStore.sourceWords($0.card.source.rawValue) }.reduce(into: [String]()) {
+            if !$0.contains($1) { $0.append($1) }
+        }
+        List {
+            ForEach(names, id: \.self) { name in
+                DisclosureGroup(isExpanded: open(name)) {
+                    ForEach(groups[name] ?? []) { entry in cardRow(entry) }
+                } label: {
+                    Text(name).fontWeight(.semibold)
                 }
             }
         }
@@ -34,6 +34,26 @@ struct ModelCandidatesListView: View {
             }
         }
         .accessibilityIdentifier("models.candidates")
+    }
+
+    private func open(_ name: String) -> Binding<Bool> {
+        Binding(get: { expansion.isOpen(name, in: item) }, set: { expansion.set(name, open: $0, in: item) })
+    }
+
+    private func cardRow(_ entry: ModelsWindowStore.Entry) -> some View {
+        let card = entry.card
+        return HStack {
+            Text(card.name).frame(maxWidth: .infinity, alignment: .leading)
+            Text(card.size).frame(width: 90, alignment: .leading)
+            Text(ModelCandidateRules.usableWords(entry.facts)).frame(width: 190, alignment: .leading)
+            if let verb = ModelCandidateRules.verb(entry.facts) {
+                Button(verb) { Task { await store.press(card) } }
+                    .frame(width: 130)
+                    .accessibilityIdentifier("models.row.\(card.id).button")
+            } else {
+                Color.clear.frame(width: 130, height: 1)
+            }
+        }
     }
 }
 

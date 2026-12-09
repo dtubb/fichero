@@ -16,6 +16,8 @@ struct ModelsPaneView: View {
     /// Providers added from the add page this session: it stays up for their Test.
     @State private var addedHere: Set<String> = []
     @State private var selection: ActivityModelEntry.ID?
+    /// The groups the person closed, per sidebar row.
+    @State private var expansion = ModelsProviderTree.Expansion()
     @State private var showsInspector = true
     @State private var addsModel = false
     /// The clusters set up for this Mac: one sidebar row each (`models.providers.settings-links-here`).
@@ -172,7 +174,7 @@ struct ModelsPaneView: View {
             if let store {
                 VStack(spacing: 0) {
                     if let message = store.errorMessage { Text(message).foregroundStyle(.red).padding(6) }
-                    ModelCandidatesListView(store: store, list: list, search: search)
+                    ModelCandidatesListView(store: store, list: list, search: search, item: item ?? .usableNow, expansion: $expansion)
                 }
             } else {
                 ContentUnavailableView("Open a project to find models for its steps.", systemImage: "magnifyingglass")
@@ -240,34 +242,18 @@ struct ModelsPaneView: View {
     // MARK: The one table
 
     private var table: some View {
-        Table(rows, selection: $selection) {
-            TableColumn("") { row in
-                Image(systemName: row.symbol).foregroundStyle(row.lastFailed == nil ? Color.primary : Color.red)
-            }
-            .width(24)
-            TableColumn("Name") { row in Text(row.name) }
-            TableColumn("Where") { row in Text(row.provider) }
-            TableColumn("Size") { row in Text(row.sizeWords) }
-            TableColumn("Memory") { row in Text(row.memoryWords) }
-            TableColumn("Fits here") { row in Text(row.fitsWords) }
-            TableColumn("Account") { row in Text(row.accountWords) }
-            TableColumn("Using now") { row in Text(row.usingNow.isEmpty ? "—" : row.usingNow.joined(separator: ", ")) }
-            TableColumn("Last failed") { row in
-                Text(row.lastFailed?.words ?? "—")
-            }
-            TableColumn("") { row in
-                if let button = ModelsWindowModel.button(for: row), ModelsWindowStore.handles(button) {
-                    Button(button) { Task { await store?.press(row) } }
-                        .accessibilityIdentifier("models.row.\(row.id).button")
-                }
-            }
-        }
+        ModelsTreeView(
+            item: item ?? .allModels, rows: rows, selection: $selection, expansion: $expansion,
+            openProvider: { name in
+                if let row = providers?.rows.first(where: { $0.name == name }) { item = .providerPage(row.type) }
+            },
+            press: { row in Task { await store?.press(row) } }
+        )
         .overlay {
             if rows.isEmpty {
                 ContentUnavailableView(ModelsAnswerStore.shared.failure ?? "Nothing here", systemImage: "cpu")
             }
         }
-        .accessibilityIdentifier("models.table")
     }
 
     // MARK: Inspector
