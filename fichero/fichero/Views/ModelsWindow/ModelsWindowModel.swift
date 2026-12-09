@@ -130,6 +130,32 @@ enum ModelsWindowModel {
         }
     }
 
+    /// What the detail pane shows for a sidebar item (`models.providers.add-button-at-sidebar-foot`): the sidebar foot's Add
+    /// Provider opens the find-and-add page in the pane, never a sheet; a provider opens its page; a Models list its cards;
+    /// every other item the one table.
+    enum Detail: Equatable, Sendable {
+        case findProvider
+        case providerPage(String)
+        case defaults, downloads
+        case cluster(String)
+        case candidates(ModelCandidateRules.List)
+        case table
+    }
+
+    /// The item the sidebar foot's Add Provider button selects.
+    static let addButtonItem = Item.addProvider
+
+    static func detail(for item: Item?) -> Detail {
+        switch item {
+        case .addProvider: .findProvider
+        case .providerPage(let type): .providerPage(type)
+        case .defaults: .defaults
+        case .downloads: .downloads
+        case .cluster(let id): .cluster(id)
+        default: item?.candidateList.map(Detail.candidates) ?? .table
+        }
+    }
+
     /// Every item, by section, in the sidebar's order.
     static let items: [(section: Section, items: [Item])] = [
         (.models, [.allModels, .usableNow, .bookmarked, .found]),
