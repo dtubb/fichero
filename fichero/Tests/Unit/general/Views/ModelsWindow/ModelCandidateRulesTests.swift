@@ -55,6 +55,14 @@ struct ModelCandidateRulesTests {
         #expect(ModelCandidateRules.usableWords(facts(.elsewhere)) == "Runs elsewhere")
     }
 
+    @Test("Use for… offers a usable card the project's steps of the job its cards were found for, in order; none when not usable")
+    func useForSteps() {
+        let steps = [(id: "read", job: "read-a-line"), (id: "regions", job: "find-regions"), (id: "review", job: "read-a-line")]
+        #expect(ModelCandidateRules.useForSteps(steps, job: "read-a-line", facts: facts(.installed)) == ["read", "review"])
+        #expect(ModelCandidateRules.useForSteps(steps, job: "read-a-line", facts: facts(.download)).isEmpty)
+        #expect(ModelCandidateRules.useForSteps([], job: "read-a-line", facts: facts(.ships)).isEmpty)
+    }
+
     @Test("the search field keeps the cards whose name has its words, any case; an empty field keeps all")
     func search() {
         #expect(ModelCandidateRules.matches("Acme Reader", "reader"))
