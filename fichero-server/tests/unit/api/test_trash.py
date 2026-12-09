@@ -137,6 +137,18 @@ class TestTheListingIsTheFolderListingsShape:
         assert (row["name"], row["from_where"], row["deleted_by"], row["why"]) == ("p.jpg", "Letters", "ana", "Deleted by ana")
         assert row["deleted_at"] is not None
 
+    def test_a_trashed_folder_is_one_row_with_its_count_and_the_listing_total(self, db):
+        folder = _doc(db, "Letters", kind=DocType.folder)
+        _doc(db, "a.jpg", folder)
+        _doc(db, "b.jpg", folder)
+        _delete(db, folder)
+
+        listing = _trash(db)
+
+        row = listing.items[0].model_dump(mode="json")
+        assert (listing.count, listing.total, len(listing.items)) == (1, 1, 1)
+        assert (row["name"], row["doc_type"], row["item_count"], row["from_where"]) == ("Letters", "folder", 2, "The top of the project")
+
     def test_the_route_serialises_the_folder_listings_shape(self, db):
         from fichero_server.api.routes.document.documents import router
 
