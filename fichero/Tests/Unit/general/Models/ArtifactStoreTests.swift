@@ -278,7 +278,7 @@ final class ArtifactStoreTests: XCTestCase {
         fresh["content"] = "edited elsewhere"
         MockTransportURLProtocol.reset([
             Stub(pathContains: "/api/artifacts", method: "GET", status: 200,
-                 body: try! JSONSerialization.data(withJSONObject: ["items": [fresh], "count": 1]))
+                 body: try JSONSerialization.data(withJSONObject: ["items": [fresh], "count": 1]))
         ])
 
         store.apply(try Self.event("artifact.updated", artifactIds: ["art-2"], documentIds: ["doc-1"]))
@@ -297,7 +297,7 @@ final class ArtifactStoreTests: XCTestCase {
         let store = await Self.storeWithTwoArtifacts()
         MockTransportURLProtocol.reset([
             Stub(pathContains: "/api/artifacts", method: "GET", status: 200,
-                 body: try! JSONSerialization.data(withJSONObject: [
+                 body: try JSONSerialization.data(withJSONObject: [
                     "items": [Self.artifactJSON(id: "art-3", documentId: "doc-1")], "count": 1
                  ]))
         ])

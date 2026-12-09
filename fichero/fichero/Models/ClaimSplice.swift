@@ -16,14 +16,14 @@ enum ClaimSplice {
     typealias Claim = Components.Schemas.KnowledgeClaim
 
     /// A held row is replaced at its index; a row the store does not hold enters `claims` only when it belongs
-    /// to `scope` (its source document, or an entity it names). A merge drops the named ids the server no longer
-    /// returns. The graphs splice every row (they ignore a claim they do not hold).
+    /// to `scope` (its source document, or an entity it names). A merge passes the named ids and drops the ones the server no longer
+    /// returns when `dropsMissingOf` is given. The graphs splice every row (they ignore a claim they do not hold).
     static func apply(
-        _ rows: [Claim], ids: [String], dropsMissing: Bool, scope: ClaimStore.Scope,
+        _ rows: [Claim], dropsMissingOf named: [String]?, scope: ClaimStore.Scope,
         into claims: inout [Claim], graphs: ClaimGraphs
     ) {
-        if dropsMissing {
-            remove(Set(ids).subtracting(rows.compactMap(\.id)), from: &claims, graphs: graphs)
+        if let named {
+            remove(Set(named).subtracting(rows.compactMap(\.id)), from: &claims, graphs: graphs)
         }
         for row in rows {
             graphs.splice(row)
