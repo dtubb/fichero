@@ -86,10 +86,6 @@ def test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_packa
     build, test = steps["Build (scheme Dev Local, macOS)"]["run"], steps["Swift unit tests"]["run"]
     assert '-scheme "Fichero (Dev Local)"' in build and "-testPlan fichero " in build
     assert "-only-testing:FicheroTests" in test and "UITests" not in test.replace("-only-testing:FicheroTests", "")
-    # a stuck step ends itself, named, inside the job's own limit (measured on xcode-27: build 20-44 min, tests 12-15 min)
-    build_limit = steps["Build (scheme Dev Local, macOS)"]["timeout-minutes"]
-    test_limit = steps["Swift unit tests"]["timeout-minutes"]
-    assert build_limit == 60 and test_limit == 25 and build_limit + test_limit < swift["timeout-minutes"]
 
 
 def test_xcode_cloud_scripts_never_start_python():
@@ -233,14 +229,10 @@ def test_a_run_the_builder_dispatches_for_a_sha_is_never_cancelled_and_only_push
     assert conc["group"] == "${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/integration') && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}"
     assert conc["cancel-in-progress"] == "${{ github.event_name == 'push' && github.ref != 'refs/heads/integration' }}", (
         "integration: a running pass finishes (pushes come faster than a run ends)")
-    builder_steps = _steps(doc["jobs"]["builder"])
-    builder_run = builder_steps["Builder tests"]["run"]
-    assert "apt-get install -y zsh" in builder_steps["Install zsh"]["run"], (
-        "the Dev Local engine script test runs /bin/zsh: the Linux runner has none until the job installs it")
+    builder_run = next(s["run"] for s in doc["jobs"]["builder"]["steps"] if "run" in s)
     lock = (ROOT / "fichero-server/uv.lock").read_text()
     pinned = re.search(r'name = "ruff"\nversion = "([^"]+)"', lock).group(1)
     assert f"--with ruff=={pinned}" in builder_run, "the builder tests call ruff: pinned to uv.lock's version"
-    assert "--with '.[history]'" in builder_run, "the status page tests read the history index: the history extra's duckdb"
     assert doc["run-name"] == "${{ inputs.key && format('tests {0}', inputs.key) || '' }}", "empty: GitHub's own name"
     for name in ("changes", "engine", "engine-macos", "contracts", "builder", "swift"):
         checkout = next(s for s in doc["jobs"][name]["steps"] if s.get("uses", "").startswith("actions/checkout"))

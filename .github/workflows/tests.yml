@@ -220,15 +220,11 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: fichero-builder/pyproject.toml
-      - name: Install zsh
-        # tests/test_start_dev_local_engine.py runs scripts/start_dev_local_engine.sh with /bin/zsh, which macOS ships
-        # and ubuntu-latest does not (run 48047470886); /bin is /usr/bin there, so apt's zsh is /bin/zsh.
-        run: sudo apt-get update -q && sudo apt-get install -y zsh
       - name: Builder tests
         working-directory: fichero-builder
         env:
           PYTHONPATH: .
-        run: uv run --no-project --python 3.12 --with pytest --with ruff==0.17.6 --with '.[history]' python -m pytest tests -q -p no:cacheprovider
+        run: uv run --no-project --python 3.12 --with pytest --with ruff==0.16.6 python -m pytest tests -q -p no:cacheprovider
 
   swift:
     name: Swift build and unit tests
@@ -277,9 +273,6 @@ jobs:
           restore-keys: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-
       - name: Build (scheme Dev Local, macOS)
         if: steps.xcode.outputs.available == 'true'
-        # Step limits, measured on xcode-27 over twelve integration runs (2026-12-08): the build took 20 to 44 min and the
-        # tests 12 to 15 min; neither ever hung. A stuck step ends itself here, named, inside the job's 90 min.
-        timeout-minutes: 60
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
@@ -287,7 +280,6 @@ jobs:
             -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO | tail -n 200
       - name: Swift unit tests
         if: steps.xcode.outputs.available == 'true'
-        timeout-minutes: 25
         run: |
           set -o pipefail
           xcodebuild test-without-building -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \

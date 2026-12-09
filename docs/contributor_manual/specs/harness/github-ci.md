@@ -69,7 +69,7 @@ it. Spec-change: owner 2026-11-20.
   | `engine` (eighteen, `engine (1/18)`..`engine (18/18)`) | ubuntu-latest | the engine's `tests/unit` tier without `macos_only`, split by test file: `scripts/ci_shard_tests.py` deals every `test_*.py` under `tests/unit` to eighteen shards, each file weighed by the stored timings (the perf ratchet's `test::` rows in `tests/perf_baseline.json`, its best time per test at or above the ratchet's noise floor, plus the floor for each `def test_` in the file, since a test with no row ran under it; no baseline file is an error), heaviest first to the lightest shard, so the shards together are the whole tier, are even by recorded time, and a new file or folder needs no workflow edit; each shard has a 15-minute job limit; shard 1 also runs the `check_spec_*` guards from the repo root as its `Spec guards` step, and its `Unit tests` step runs even when a guard is red |
   | `engine-macos` | macos-26 | exactly the `macos_only` tests of `tests/unit` and `tests/contracts`; when the engine does not install on the hosted runner, the `Install the engine` step says `NOT RUN:` with uv's reason in a notice and the job ends without red, and the tests are skipped (a NOT RUN is not a green; the Macs run these tests either way) |
   | `contracts` | ubuntu-latest | the engine's `tests/contracts` without `macos_only` |
-  | `builder` | ubuntu-latest | the builder's own suite (stdlib plus pytest, ruff and its `history` extra's duckdb, uv's cache keyed on `fichero-builder/pyproject.toml`); the job installs zsh with apt, so the Dev Local engine script's tests run here under `/bin/zsh` as on the Macs |
+  | `builder` | ubuntu-latest | the builder's own suite (stdlib plus pytest, uv's cache keyed on `fichero-builder/pyproject.toml`) |
 
   The engine jobs install with `uv sync --frozen --all-extras` from the one `fichero-server/uv.lock` on the engine's
   Python, 3.12 (the repo's `.python-version`; `setup-uv`'s `python-version`), never the runner's default: run 45666948572
@@ -120,9 +120,6 @@ it. Spec-change: owner 2026-11-20.
   `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes`.
   Was: the runner `macos-26` above; the job now runs on `xcode-27` (the hosted image named for its Xcode) and is report-only on every branch, a `train/` branch
   included: a red Swift build never reaches `train-gate` (`continue-on-error: true`).
-  Built: the build step ends itself at 60 min and the test step at 25 min, inside the job's 90 (`timeout-minutes` on each
-  step; measured on `xcode-27` over twelve integration runs, 2026-12-08: build 20 to 44 min, tests 12 to 15 min, no step
-  hung; each Swift job that read cancelled was a whole run cancelled from outside the workflow).
 
 ## Xcode Cloud
 
