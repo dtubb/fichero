@@ -438,7 +438,7 @@ engine's rule; a value out of range is refused with the range, never clamped.
   (the cap `page_fan_out` still bounds by free memory), threads a page, lines per batch (`reader_batch_size`) and device
   (auto / CPU / GPU; `FICHERO_COMPUTE_DEVICE` still wins). Not built: the Inspector section; the other local runtimes
   (MLX, spaCy, Whisper, YOLO) have no such knob in the engine yet. *Tests:*
-  `fichero-server/tests/unit/llm/test_models_window_engine_6588.py`. Writing them (the `PUT` and the action `models.set_run_settings`) is the owner's, since they apply to every project and `device` overrides the owner's compute preference; reading them needs a signed-in person.
+  `fichero-server/tests/unit/llm/test_model_run_settings_6588.py`. Writing them (the `PUT` and the action `models.set_run_settings`) is the owner's, since they apply to every project and `device` overrides the owner's compute preference; reading them needs a signed-in person.
 - `models.settings.run-knobs-image-size-precision` — **[GAP]** (#6588) Kraken's maximum image size and its precision
   (32-bit or 16-bit): the engine has no such knob today (`kraken_runtime.py` reads neither), so each needs the engine rule
   first, with a test that the page is scaled or the reader runs at that precision.
@@ -539,7 +539,7 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
   bounds and the defaults (one read and one audited, undoable write); the window draws what it is given. **Built (per model):** `GET /api/activity/models/run-settings?id=` and `PUT /api/activity/models/run-settings` (`{id, settings}`; null resets a knob to Auto) answer and keep a model's settings per model per place, each knob with its bounds, refused with 422 in words outside them, written by the audited action `models.set_model_run_settings` (`llm/model_run_settings.py`), tested in `fichero-server/tests/unit/api/test_models_window_engine_6588.py`. **Not built (per model):** the measured Auto default per model, "every run records the settings it used", and refusing a value this Mac cannot run. **Built (Kraken):** for
   Kraken only, `GET /api/activity/models/run-settings/{runtime}` answers `defaults` (each knob's engine value on this Mac
   and its reason, `llm/model_run_settings.py` `defaults`) and `script_heights` (the line finder's network height and base
-  per script, #6752, read-only, `script_heights`), tested in `fichero-server/tests/unit/llm/test_models_window_engine_6588.py`;
+  per script, #6752, read-only, `script_heights`), tested in `fichero-server/tests/unit/llm/test_model_run_settings_6588.py`;
   the engine still sets Kraken's threads from the plan (`llm/kraken_runtime.py` `threads_each`) and YOLO's device from
   availability (`llm/yolo_runtime.py` `_device`). **Not built:** the Inspector's
   Run Settings, Kraken's largest image side and precision (`models.settings.run-knobs-image-size-precision`), the YOLO, MLX
