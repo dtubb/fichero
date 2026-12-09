@@ -110,3 +110,9 @@ def test_a_bad_answer_is_not_kept_so_the_retry_asks_again(provider):
     provider["model"].answer = json.dumps({k: f"text at {k}" for k in LEVELS})
     assert _read(start.LEVEL_PROMPTS["expanded"] + TAIL) == "text at expanded"
     assert len(provider["model"].sent) == 2
+
+
+def test_the_memo_keeps_a_digest_of_the_page_never_its_image(provider):
+    big = "data:image/png;base64," + "A" * 100_000
+    _read(start.LEVEL_PROMPTS["expanded"] + TAIL, images=(big,))
+    assert cloud_pages._MEMO and all(isinstance(k, str) and len(k) < 200 for k in cloud_pages._MEMO)

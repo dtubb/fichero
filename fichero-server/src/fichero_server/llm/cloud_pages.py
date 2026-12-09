@@ -71,10 +71,10 @@ def _parse(raw: str, group: list[dict]) -> dict[str, str]:
     return {g["key"]: answer[g["key"]] for g in group}
 
 
-async def read_together(ask, prompt: str, images: list[str], provider_key: tuple):
+async def read_together(ask, prompt: str, key_of):
     """This run's reading of the page out of one request for all of the step's readings.
 
-    `ask(prompt)` makes a plain request. Returns None when this prompt is none of the group's (a plain call follows).
+    `ask(prompt)` makes a plain request; `key_of(text)` is the page's short cache key (a digest of the images, never the images). Returns None when this prompt is none of the group's (a plain call follows).
     The first run to reach a page asks for every reading and keeps them; the other runs of the step take theirs from it.
     ponytail: two runs at the same page at the same instant both ask; levels run one after another, so it does not arise.
     """
@@ -83,7 +83,7 @@ async def read_together(ask, prompt: str, images: list[str], provider_key: tuple
     if mine is None:
         return None
     rest = prompt.replace(mine["prompt"], "")
-    key = (provider_key, tuple(images), rest)
+    key = key_of(rest)
     with _MEMO_LOCK:
         answers = _MEMO.get(key)
     if answers is None:

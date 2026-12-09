@@ -2969,7 +2969,7 @@ async def vision(
             return await vision(images, combined, config, language=language, recognition_only_ok=recognition_only_ok)
 
         try:
-            mine = await read_together(_ask, prompt, images, (config.provider, config.model))
+            mine = await read_together(_ask, prompt, lambda rest: _vision_cache_key(config, rest, images))
         except ValueError:  # an answer that was no good is not kept: the page's retry asks again
             with _LLM_RESULT_CACHE_LOCK:
                 for combined in asked:
