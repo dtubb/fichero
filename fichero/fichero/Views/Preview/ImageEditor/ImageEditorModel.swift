@@ -432,13 +432,19 @@ final class ImageEditorModel {
         await removeOperation(at: before - 1)
         // Only a drop that took effect can be put back.
         if chain.operations.count == before - 1 {
-            droppedSteps.append((documentId: documentId, step: dropped, chainCount: chain.operations.count))
+            droppedSteps.append(DroppedStep(documentId: documentId, step: dropped, chainCount: chain.operations.count))
         }
     }
 
     /// Steps ⌘Z dropped, newest last, each with the chain length it left behind. A step can come back only
     /// while the chain is still that long on the same document, so any other edit makes it unreachable (#7260).
-    private var droppedSteps: [(documentId: String, step: ImageEditOperation, chainCount: Int)] = []
+    private var droppedSteps: [DroppedStep] = []
+
+    private struct DroppedStep {
+        let documentId: String
+        let step: ImageEditOperation
+        let chainCount: Int
+    }
 
     var canRedoStep: Bool {
         guard let last = droppedSteps.last else { return false }

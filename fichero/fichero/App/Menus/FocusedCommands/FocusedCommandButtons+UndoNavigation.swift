@@ -95,7 +95,8 @@ struct UndoLastActionButton: View {
 
 // MARK: - Redo (menu audit 2026-09-17)
 
-/// ⌘⇧Z — typing in a focused field first, then the image editor's dropped step (#7260), then the key window's steps (#5658): it puts back what
+/// ⌘⇧Z — typing in a focused field first, then the image editor's dropped step (#7260), then the key window's
+/// steps (#5658): it puts back what
 /// ⌘Z in this window took back, by the rows that undo wrote. Disabled while one of the window's
 /// calls is out.
 @MainActor
