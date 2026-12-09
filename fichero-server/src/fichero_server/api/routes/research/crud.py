@@ -5,7 +5,7 @@ import json
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from fichero_server.api.auth import action_context
@@ -419,9 +419,12 @@ async def create_plan(
 @router.get("/projects/{project_id}/plans", response_model=ResearchCrudListResponse)
 async def list_plans(
     project_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
     db: Database = Depends(get_library_database),
 ) -> ResearchCrudListResponse:
     plans = db.query(ResearchPlan, project_id=project_id)
+    if ids is not None:
+        plans = [p for p in plans if p.id in set(ids)]
     items = sorted(plans, key=lambda p: p.order_index)
     return ResearchCrudListResponse(items=items, count=len(items))
 
@@ -549,9 +552,12 @@ async def create_task(
 @router.get("/plans/{plan_id}/tasks", response_model=ResearchCrudListResponse)
 async def list_tasks(
     plan_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
     db: Database = Depends(get_library_database),
 ) -> ResearchCrudListResponse:
     tasks = db.query(ResearchTask, plan_id=plan_id)
+    if ids is not None:
+        tasks = [t for t in tasks if t.id in set(ids)]
     items = sorted(tasks, key=lambda t: (t.priority, t.created_at))
     return ResearchCrudListResponse(items=items, count=len(items))
 
@@ -559,6 +565,7 @@ async def list_tasks(
 @router.get("/projects/{project_id}/tasks", response_model=ResearchCrudListResponse)
 async def list_project_tasks(
     project_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
     db: Database = Depends(get_library_database),
 ) -> ResearchCrudListResponse:
     """All tasks across every plan in a project.
@@ -569,6 +576,8 @@ async def list_project_tasks(
     """
     plan_ids = {p.id for p in db.query(ResearchPlan, project_id=project_id)}
     tasks = [t for t in db.query(ResearchTask) if t.plan_id in plan_ids]
+    if ids is not None:
+        tasks = [t for t in tasks if t.id in set(ids)]
     items = sorted(tasks, key=lambda t: (t.priority, t.created_at))
     return ResearchCrudListResponse(items=items, count=len(items))
 

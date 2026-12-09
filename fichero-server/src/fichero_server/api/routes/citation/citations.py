@@ -190,9 +190,12 @@ async def list_citations(
 )
 async def outbound(
     document_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these citation ids (a change event's citation_ids)"),
     db: Database = Depends(get_library_database),
 ) -> CitationListResponse:
     items = db.query(DocumentCitation, source_document_id=document_id)
+    if ids is not None:
+        items = [c for c in items if c.id in set(ids)]
 
     return CitationListResponse(items=items, count=len(items))
 
@@ -204,9 +207,12 @@ async def outbound(
 )
 async def inbound(
     document_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these citation ids (a change event's citation_ids)"),
     db: Database = Depends(get_library_database),
 ) -> CitationListResponse:
     items = db.query(DocumentCitation, target_document_id=document_id)
+    if ids is not None:
+        items = [c for c in items if c.id in set(ids)]
 
     return CitationListResponse(items=items, count=len(items))
 

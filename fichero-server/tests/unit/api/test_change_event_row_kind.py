@@ -43,7 +43,7 @@ def test_registry_emit_passes_the_spec_row_kind(monkeypatch):
         domains=["citation"],
         emit_type="citation.updated",
         citation_ids=["c1"],
-        row_kind="usage",
+        row_kind="citation",
     )
     registry._emit(_ctx(), spec)
     assert [e.row_kind for e in captured] == ["usage"]
