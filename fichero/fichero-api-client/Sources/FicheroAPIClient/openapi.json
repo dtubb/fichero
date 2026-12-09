@@ -37274,6 +37274,36 @@
               }
             }
           },
+          "400": {
+            "description": "The key's format is not valid for this provider, or the provider is local",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderKeyError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such provider type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderKeyError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The keychain is not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderKeyError"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -99736,6 +99766,31 @@
           "sort_order": {
             "type": "integer",
             "title": "Sort Order"
+          },
+          "takes_api_base": {
+            "type": "boolean",
+            "title": "Takes Api Base",
+            "default": false
+          },
+          "default_api_base": {
+            "type": "string",
+            "nullable": true,
+            "title": "Default Api Base"
+          },
+          "price_per_mtok_in": {
+            "type": "number",
+            "nullable": true,
+            "title": "Price Per Mtok In"
+          },
+          "price_per_mtok_out": {
+            "type": "number",
+            "nullable": true,
+            "title": "Price Per Mtok Out"
+          },
+          "what_it_does": {
+            "type": "string",
+            "title": "What It Does",
+            "default": ""
           }
         },
         "type": "object",
@@ -99834,6 +99889,20 @@
         "title": "ProviderInfo",
         "description": "Information about an LLM provider."
       },
+      "ProviderKeyError": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ProviderKeyError",
+        "description": "The body of a refused key request: `{\"detail\": \"<why, in words>\"}`, as FastAPI's HTTPException writes it."
+      },
       "ProviderKeyState": {
         "type": "string",
         "enum": [
@@ -99857,6 +99926,11 @@
           "count": {
             "type": "integer",
             "title": "Count"
+          },
+          "cloud_allowed": {
+            "type": "boolean",
+            "nullable": true,
+            "title": "Cloud Allowed"
           }
         },
         "type": "object",
@@ -100037,6 +100111,26 @@
             "type": "string",
             "title": "Place",
             "default": "provider"
+          },
+          "spend_usd_this_month": {
+            "type": "number",
+            "nullable": true,
+            "title": "Spend Usd This Month"
+          },
+          "spend_usd_total": {
+            "type": "number",
+            "nullable": true,
+            "title": "Spend Usd Total"
+          },
+          "needs_credit": {
+            "type": "boolean",
+            "title": "Needs Credit",
+            "default": false
+          },
+          "over_limit": {
+            "type": "boolean",
+            "title": "Over Limit",
+            "default": false
           }
         },
         "type": "object",

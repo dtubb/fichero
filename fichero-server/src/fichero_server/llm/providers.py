@@ -105,6 +105,11 @@ class ProviderInfo:
     logo_asset: str | None = None  # Bundled image asset name (e.g., "Providers/OpenAI")
     color: str = "blue"  # Color name for SwiftUI
     sort_order: int = 100  # Display order (lower = first)
+    # A server the person runs and points Fichero at: the add sheet asks for its address, and this is the one to offer.
+    takes_api_base: bool = False
+    default_api_base: str | None = None
+    # One line saying what the provider is for, for the sidebar and the add sheet; empty falls back to `description`.
+    what_it_does: str = ""
 
 
 # =============================================================================
@@ -174,6 +179,8 @@ PROVIDERS: dict[ProviderType, ProviderInfo] = {
         logo_asset="Providers/Ollama",
         color="purple",
         sort_order=1,
+        takes_api_base=True,
+        default_api_base="http://localhost:11434/v1",
     ),
     ProviderType.lmstudio: ProviderInfo(
         type=ProviderType.lmstudio,
@@ -189,6 +196,8 @@ PROVIDERS: dict[ProviderType, ProviderInfo] = {
         logo_asset="Providers/LMStudio",
         color="indigo",
         sort_order=2,
+        takes_api_base=True,
+        default_api_base="http://localhost:1234/v1",
     ),
     ProviderType.omlx: ProviderInfo(
         type=ProviderType.omlx,
@@ -203,6 +212,8 @@ PROVIDERS: dict[ProviderType, ProviderInfo] = {
         icon="cpu",
         color="teal",
         sort_order=3,
+        takes_api_base=True,
+        default_api_base="http://localhost:8000/v1",
     ),
     # ==========================================================================
     # Open Source - sort_order 4

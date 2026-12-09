@@ -212,7 +212,7 @@ def _poll_to_the_end(db: Any, job_id: str, detail: dict[str, Any], client: Any, 
                 continue
             if seen["state"] == "gone":  # past the provider's retention: its unanswered pages are asked again
                 batch["state"] = "gone"
-                spend.settle_batch(library, batch.get("held_usd", 0.0), batch.get("held_usd", 0.0))  # never free
+                spend.settle_batch(library, batch.get("held_usd", 0.0), batch.get("held_usd", 0.0), provider)  # never free
                 continue
             lines = client.lines(batch["ids"])
             book.keep(lines)
@@ -226,7 +226,7 @@ def _poll_to_the_end(db: Any, job_id: str, detail: dict[str, Any], client: Any, 
             # What it was billed; a line that cannot be priced is booked at the hold (never free).
             batch["cost_usd"] = (round(sum(costs), 6) if all(c is not None for c in costs)
                                  else batch.get("held_usd", 0.0))
-            spend.settle_batch(library, batch.get("held_usd", 0.0), batch["cost_usd"])
+            spend.settle_batch(library, batch.get("held_usd", 0.0), batch["cost_usd"], provider)
             if batch.get("sent_at"):
                 batch["waited_hours"] = round((at - datetime.fromisoformat(batch["sent_at"])).total_seconds() / 3600, 2)
         counts = {"answered": sum(b.get("answered", 0) for b in detail["batches"]),
