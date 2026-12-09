@@ -118,3 +118,78 @@ def script_heights() -> dict[str, Any]:
 
     return {"default": {"height": DEFAULT.height, "base": DEFAULT.base},
             "scripts": {code: {"height": d.height, "base": d.base} for code, d in sorted(_BY_SCRIPT.items())}}
+
+
+# --- per model, per place (`models.run-settings.per-model`, #6588) --------------------------------------------------------
+#: kind of model -> knob -> (kind, low, high or the allowed words). A model's kind is its runtime's, or "cloud" at a cloud place.
+MODEL_KNOBS: dict[str, dict[str, tuple[Any, ...]]] = {
+    "kraken": {"max_image_side": ("int", 256, 8192), "lines_at_once": ("int", 1, 64), "device": ("choice", ("auto", "cpu", "gpu")),
+               "threads": ("int", 1, 64), "precision": ("choice", ("auto", "float32", "float16"))},
+    "yolo": {"image_size": ("int", 320, 2048), "pages_at_once": ("int", 1, 16), "device": ("choice", ("auto", "cpu", "gpu")),
+             "confidence": ("float", 0.01, 0.99)},
+    "mlx": {"quantised_build": ("choice", ("auto", "4bit", "8bit")), "max_image_side": ("int", 256, 8192),
+            "context_tokens": ("int", 512, 262144), "output_tokens": ("int", 16, 65536)},
+    "cloud": {"calls_at_once": ("int", 1, 32)},
+}
+MODEL_SETTING_KEY = "models.model_run_settings"
+_KIND_OF_PROVIDER = {"Kraken": "kraken", "YOLO layout": "yolo", "MLX": "mlx"}
+
+
+def kind_of(row: dict[str, Any]) -> str | None:
+    """The kind of run settings a model row has, or None when the engine reads none for it."""
+    if row["place"] == "cloud":
+        return "cloud"
+    return _KIND_OF_PROVIDER.get(row["provider"])
+
+
+def _stored_by_model() -> dict[str, dict[str, Any]]:
+    from fichero_server.db.app import get_app_db
+
+    raw = get_app_db().get_setting(MODEL_SETTING_KEY)
+    data = json.loads(raw) if raw else {}
+    return data if isinstance(data, dict) else {}
+
+
+def model_settings(kind: str, model_id: str) -> dict[str, Any]:
+    """The knobs set for this model (its id carries its place); every knob of its kind is a key, None where it is on Auto."""
+    saved = _stored_by_model().get(model_id) or {}
+    return {knob: saved.get(knob) for knob in MODEL_KNOBS[kind]}
+
+
+def validate_model(kind: str, values: dict[str, Any]) -> dict[str, Any]:
+    """`values` checked against the kind's knobs: ValueError in words naming the knob and its range. None puts a knob on Auto."""
+    known = MODEL_KNOBS[kind]
+    out: dict[str, Any] = {}
+    for knob, value in values.items():
+        if knob not in known:
+            raise ValueError(f"A {kind} model has no setting {knob!r}; it has {sorted(known)}")
+        spec = known[knob]
+        if value is None:
+            out[knob] = None
+        elif spec[0] == "choice":
+            if value not in spec[1]:
+                raise ValueError(f"{knob} must be one of {list(spec[1])}, not {value!r}")
+            out[knob] = value
+        else:
+            number = isinstance(value, (int, float)) and not isinstance(value, bool) and (spec[0] == "float" or isinstance(value, int))
+            if not number or not spec[1] <= value <= spec[2]:
+                word = "a whole number" if spec[0] == "int" else "a number"
+                raise ValueError(f"{knob} must be {word} from {spec[1]} to {spec[2]}, not {value!r}")
+            out[knob] = value
+    return out
+
+
+def save_model_settings(kind: str, model_id: str, values: dict[str, Any]) -> dict[str, Any]:
+    """Merge `values` into the model's saved knobs and return all of them; a model with every knob on Auto keeps no entry."""
+    changed = validate_model(kind, values)
+    from fichero_server.db.app import get_app_db
+
+    data = dict(_stored_by_model())
+    merged = {**model_settings(kind, model_id), **changed}
+    kept = {k: v for k, v in merged.items() if v is not None}
+    if kept:
+        data[model_id] = kept
+    else:
+        data.pop(model_id, None)
+    get_app_db().set_setting(MODEL_SETTING_KEY, json.dumps(data))
+    return model_settings(kind, model_id)
