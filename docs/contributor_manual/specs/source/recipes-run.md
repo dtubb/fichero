@@ -680,6 +680,7 @@ The behaviours:
   step it needs has finished on THAT page. A page whose earlier step failed is held, not passed on: the later
   steps report it as "waiting for <step>" (never done, never failed for a cause that is not theirs).
   Pages that have their inputs go on: one page's failure never stops the others. Tests: `fichero-server/tests/unit/recipes/test_a_page_waits_for_its_inputs_6673.py`.
+- `recipes-run.steps.a-failed-page-stops-only-that-page` — **[PARTIAL]** (#7334; built: a step that ends failed but has pages done, or already done, no longer blocks the steps after it, the failed pages are held and the others go on; a failed job's served failure carries the exception type and text its row kept; `test_a_page_waits_for_its_inputs_6673.py`, `test_failed_page_names_its_exception_7334.py`; left: a Read stage whose every page is already done shows Done in the Activity panel, the run ends "done, N pages need you" with Retry, the Log shows the type and text, and the panel says what the recipe lane is waiting for and when) a page that fails one stage stops only that page; the run ends done with the failed pages named and Retry on them.
 - `recipes-run.steps.retry-flows-through` — **[OK]** (#6673) Retry on the run redoes only the failed pages
   of the earliest failed step, and each page that then succeeds flows on through every later step it was
   waiting for, in order; pages already done are not redone (`recipes-run.journey.run-again-on-what-was-missed`). Tests: `fichero-server/tests/unit/recipes/test_a_page_waits_for_its_inputs_6673.py`.

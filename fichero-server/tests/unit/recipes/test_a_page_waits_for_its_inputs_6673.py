@@ -84,3 +84,11 @@ def test_a_page_another_step_gave_its_input_is_not_held_by_the_one_that_failed()
     assert runner._held_for_inputs([LINES, READ, fixes, names], steps, 3, ["p1"]) == (["p1"], {})
     steps[1] = {"state": "partial", "failed_ids": ["p1"]}
     assert runner._held_for_inputs([LINES, READ, fixes, names], steps, 3, ["p1"]) == ([], {"p1": "read"})
+
+
+def test_a_step_failed_on_some_pages_does_not_block_the_next_for_the_others_7334():
+    """A page that fails Read stops only that page: Normalise still runs on the pages Read already gave (#7334)."""
+    failed_some = {"state": "failed", "already_done": 28, "failed_ids": ["p1"]}
+    assert runner._blocked(CARDS, [{"state": "done"}, failed_some, {"state": "waiting"}], 2) is None
+    gave_none = {"state": "failed", "failed_ids": ["p1"]}
+    assert runner._blocked(CARDS, [{"state": "done"}, gave_none, {"state": "waiting"}], 2) is not None

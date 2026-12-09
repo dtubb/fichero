@@ -1164,7 +1164,7 @@ async def list_background_jobs(
                 # A row paused for a cause a person removes carries its fix, as a failed run does (#6588).
                 failure=(await asyncio.to_thread(job_queue.paused_failure, db, row["id"], reason)
                          if state == "paused" and row["count"] == 1
-                         else job_queue.failed_failure(reason) if state == "failed" and row["count"] == 1 else None),
+                         else job_queue.failed_failure(reason, row.get("detail")) if state == "failed" and row["count"] == 1 else None),
             )
         )
 

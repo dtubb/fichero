@@ -6334,15 +6334,23 @@ def paused_failure(db: "Database", job_id: str, reason: str | None) -> Any:
     return _failure.of_kind(kind, folder_for=subject.partition(":")[0] if kind == "export-folder-gone" else None)
 
 
-def failed_failure(reason: str | None) -> Any:
+def failed_failure(reason: str | None, detail: str | dict | None = None) -> Any:
     """The failure a FAILED job row is listed with (`RunFailure`: words, fix, buttons), read back from the row words
-    `failed_reason` wrote; a reason that keeps its own words is `unexpected` with those words (#6354, #6597)."""
+    `failed_reason` wrote; a reason that keeps its own words is `unexpected` with those words (#6354, #6597).
+    `detail` is the row's detail: the exception type and text `_with_error_detail` kept, so the failure names why (#7334)."""
     from fichero_server.llm import failure as _failure
 
     kind = _failure.kind_of_failed_reason(reason)
-    if kind is not None:
-        return _failure.of_kind(kind)
-    return _failure.of_kind("unexpected").model_copy(update={"words": reason or _failure.row_words("unexpected")})
+    built = (_failure.of_kind(kind) if kind is not None
+             else _failure.of_kind("unexpected").model_copy(update={"words": reason or _failure.row_words("unexpected")}))
+    if isinstance(detail, str):
+        try:
+            detail = json.loads(detail) if detail else None
+        except ValueError:
+            detail = None
+    if isinstance(detail, dict) and detail.get("error_type"):
+        built = built.model_copy(update={"exception_type": str(detail["error_type"]), "detail": str(detail.get("error") or "")})
+    return built
 
 
 def _pause_for_close(db: "Database", live: list[str] | None) -> None:
