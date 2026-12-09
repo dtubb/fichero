@@ -176,19 +176,11 @@ def check_ios_target(app: Path) -> list[Finding]:
     return out
 
 
-def _absent(app: Path, rel_path: str, needles: list[str], why: str, out: list[Finding]) -> str:
-    src = _code(app, rel_path)
-    for n in needles:
-        if n in src:
-            out.append((rel_path, _line_of(_text(app, rel_path), n), f"{why}: contains `{n}`"))
-    return src
-
-
 def check_kg_filter_bar(app: Path) -> list[Finding]:
     out: list[Finding] = []
     for p in ("Views/Library/ViewModes/Table/EntitiesLibraryContent.swift",
               "Views/Library/ViewModes/Table/ClaimsLibraryContent.swift"):
-        _absent(app, p, ["filterBar", "PaneFilterBar("], "#4856 a content view draws its own filter bar", out)
+        out += _list_absent(app, p, ["filterBar", "PaneFilterBar("], "#4856 a content view draws its own filter bar",)
     bar_p = "Views/Library/LibraryView+MiniToolbar.swift"
     bar = _code(app, bar_p)
     if bar.count('accessibilityID: "kgContentFilterField"') != 1:
@@ -196,7 +188,7 @@ def check_kg_filter_bar(app: Path) -> list[Finding]:
     if 'effectiveContentKind == .claims ? "Filter claims" : "Filter entities"' not in bar:
         out.append((bar_p, 1, "the shared filter placeholder expression is gone"))
     foot_p = "Views/Library/LibraryView+BottomActionBar.swift"
-    _absent(app, foot_p, ["kgContentFilterControls"], "the old filter slot is back", out)
+    out += _list_absent(app, foot_p, ["kgContentFilterControls"], "the old filter slot is back",)
     footer = _code(app, foot_p)
     head = "private var essentialBarButtons: some View {"
     if head not in footer:
@@ -222,7 +214,7 @@ def check_kg_footer_collapse(app: Path) -> list[Finding]:
         out.append((foot_p, _line_of(_text(app, foot_p), head),
                     "the filter must not be in the always-inline essential tier"))
     for p in (foot_p, "Views/Library/LibraryView+MiniToolbar.swift"):
-        _absent(app, p, ["showingKgFilterPopover"], "the filter went back to a popover", out)
+        out += _list_absent(app, p, ["showingKgFilterPopover"], "the filter went back to a popover",)
     return out
 
 

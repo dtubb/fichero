@@ -580,10 +580,28 @@ def test_a_base_run_that_stopped_at_its_first_red_package_judges_nothing(tmp_pat
     monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
     monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ("a/tests", "b/tests"))
     fail = "FAILED a/tests/test_x.py::t - assert\n1 failed in 0.1s"
-    monkeypatch.setattr(check_tool, "green_runs", lambda tree, *a, **k: {"ok": False, "complete": False, "runs": [{"stdout_tail": fail}]})
+    calls = []  # the candidate runs first, then the base
+    cfail = "FAILED b/tests/test_y.py::u - assert\n1 failed in 0.1s"  # the candidate is red in the package the base never reached
+    monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: {"ok": False, "complete": False, "runs": [{"stdout_tail": cfail if not calls.append(1) and len(calls) == 1 else fail}]})
     _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
     ok, said = rung("whole-tests", cand)
     assert ok is None and "did not run" in said, "a base whose later packages never ran is held, not judged"
+
+
+def test_a_base_red_in_the_same_package_the_candidate_is_red_in_is_a_known_red_though_a_later_package_did_not_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    cand = _commit_file(r, "a.txt")
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ("a/tests", "b/tests"))
+    fail = "FAILED a/tests/test_x.py::t - assert\n1 failed in 0.1s"
+    monkeypatch.setattr(check_tool, "green_runs", lambda tree, *a, **k: {"ok": False, "complete": False, "stdout_tail": fail, "runs": [{"stdout_tail": fail}]})
+    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
+    ok, said = rung("whole-tests", cand)
+    assert ok is not None and "did not run" not in said, "the same case red on the base in a package it ran is a known base red"
 
 
 def _rerun_world(tmp_path, monkeypatch, row):

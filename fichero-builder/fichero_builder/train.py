@@ -1191,9 +1191,14 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             try:
                 btree = check_tool._scratch_tree(repo, base, pinned, cfg, overlay=False)
                 b = check_tool.green_runs(btree, [], dirs, cfg, 1800)
+                bfail = ci.failing("\n".join((x.get("stdout_tail") or "") for x in b.get("runs") or [b]))
                 if not b.get("ok") and b.get("complete") is False:  # a red package stopped the later ones: the base did not run them all
-                    return {"ok": False, "failing": []}
-                return {"ok": bool(b.get("ok")), "failing": ci.failing("\n".join((x.get("stdout_tail") or "") for x in b.get("runs") or [b]))}
+                    pyfiles = [d for d in dirs if d.endswith(".py")]
+                    unrun = [*check_tool._by_package(pyfiles), *(d for d in dirs if not d.endswith(".py"))][len(b.get("runs") or []):]
+                    unrun = [x for g in unrun for x in ([g] if isinstance(g, str) else g)]
+                    if any(f.split("::")[0] == u or f.startswith(u.rstrip("/") + "/") for f in failing for u in unrun):
+                        return {"ok": False, "failing": []}  # a candidate red lies in a package the base never reached: unjudged
+                return {"ok": bool(b.get("ok")), "failing": bfail}
             finally:
                 if btree:
                     check_tool.drop_tree(repo, btree)
