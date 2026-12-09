@@ -78,10 +78,12 @@ extension EntityService {
     // MARK: - Document citations (extracted bibliography) (#1434)
 
     func listDocumentCitations(
-        documentId: String
+        documentId: String,
+        ids: [String]? = nil
     ) async throws -> Components.Schemas.DocumentCitationsResponse {
         let response = try await client.api.getDocumentCitationsApiDocumentsDocumentIdCitationsGet(
             path: .init(documentId: documentId),
+            query: .init(ids: ids),
         )
         switch response {
         case .ok(let okResponse):
