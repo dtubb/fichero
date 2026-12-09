@@ -10,10 +10,10 @@ import asyncio
 
 import logging
 import time
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from fichero_server.api.routes.auth.accounts import _require_owner_or_bootstrap
 from fichero_server.llm.providers import get_provider_info
@@ -330,6 +330,49 @@ async def _probe_bearer_models(
             latency_ms=latency,
             verified=False,
         )
+
+
+class ProviderAccountResponse(BaseModel):
+    """A cloud provider's account as its API shows it (`models.row.account-from-a-probe`, `models.row.credit-and-limits`)."""
+
+    provider_type: str
+    account: Literal["ready", "needs-key", "not-reachable"]
+    note: str = Field(description="what the probe found, in words")
+    balance_usd: Optional[float] = Field(default=None, description="credit left, where the provider's API offers it; null otherwise")
+    limit_usd: Optional[float] = Field(default=None, description="the key's spend limit, where the API offers it")
+    used_usd: Optional[float] = Field(default=None, description="what the key has spent, where the API offers it")
+    rate_limits: dict[str, str] = Field(default_factory=dict, description="the rate limits the provider named, as it names them")
+    probed_at: str = Field(description="when the provider was asked, ISO 8601 UTC")
+
+
+@router.post("/{provider_type}/probe", response_model=ProviderAccountResponse)
+async def probe_provider_account(
+    provider_type: str,
+    _owner: None = Depends(_require_owner_or_bootstrap),
+) -> ProviderAccountResponse:
+    """Ask a cloud provider about its account now: key accepted, balance and limits where its API offers them.
+    The answer is kept ten minutes and rides on the place in the models answer. 404 for an unknown or local provider."""
+    from fichero_server.workflows import provider_account
+
+    info = get_provider_info(provider_type)
+    if not info or info.is_local:
+        raise HTTPException(status_code=404, detail=f"No account to probe for {provider_type}")
+    try:
+        return ProviderAccountResponse(**await asyncio.to_thread(provider_account.probe, provider_type))
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"{provider_type} has no account route to probe") from None
+
+
+@router.get("/{provider_type}/account", response_model=Optional[ProviderAccountResponse])
+async def get_provider_account(
+    provider_type: str,
+    _owner: None = Depends(_require_owner_or_bootstrap),
+) -> Optional[ProviderAccountResponse]:
+    """The last probe of the provider if it is under ten minutes old, else null. Reads no network."""
+    from fichero_server.workflows import provider_account
+
+    found = provider_account.kept(provider_type)
+    return ProviderAccountResponse(**found) if found else None
 
 
 @router.post("/{provider_type}/test")
