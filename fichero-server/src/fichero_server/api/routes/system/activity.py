@@ -2010,6 +2010,65 @@ async def put_run_settings(
     return await asyncio.to_thread(_run_settings_answer, runtime)
 
 
+class ModelRunSettingsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, description="the model's id in the models answer (it carries its place)")
+    values: dict[str, Any] = Field(description="knob -> value; null puts the knob on Auto (Reset to Auto sends every knob null)")
+
+
+class ModelRunSettingsResponse(BaseModel):
+    id: str
+    kind: str = Field(description="kraken, yolo, mlx or cloud: which knobs the model has")
+    settings: dict[str, Any] = Field(description="every knob of its kind; null where it is on Auto")
+    bounds: dict[str, list[Any]] = Field(description="per knob: its kind (int, float, choice) and its low and high, or the words allowed")
+
+
+def _model_run_settings_answer(model_id: str, row: dict[str, Any]) -> ModelRunSettingsResponse:
+    from fichero_server.llm import model_run_settings as mrs
+
+    kind = mrs.kind_of(row)
+    if kind is None:
+        raise HTTPException(status_code=404, detail=f"The engine reads no run settings for {row['name']} ({row['provider']}).")
+    return ModelRunSettingsResponse(id=model_id, kind=kind, settings=mrs.model_settings(kind, model_id),
+                                    bounds={k: list(v) for k, v in mrs.MODEL_KNOBS[kind].items()})
+
+
+def _row_or_404(db: Database, model_id: str) -> dict[str, Any]:
+    from fichero_server.workflows import model_hold
+
+    try:
+        return _hold_row(db, model_id)
+    except model_hold.ModelHoldError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.words) from exc
+
+
+@router.get("/models/run-settings", response_model=ModelRunSettingsResponse, dependencies=[Depends(_require_authenticated_or_bootstrap)],
+            responses={404: {"model": ErrorDetail}})
+async def get_model_run_settings(id: str, db: Database = Depends(get_library_database)) -> ModelRunSettingsResponse:
+    """One model's run settings, kept per model per place (`models.run-settings.per-model`, #6588): each knob of its kind,
+    null where it is on Auto, and each knob's bounds. 404 for a model not in the list or one the engine reads none for."""
+    row = await asyncio.to_thread(_row_or_404, db, id)
+    return await asyncio.to_thread(_model_run_settings_answer, id, row)
+
+
+@router.put("/models/run-settings", response_model=ModelRunSettingsResponse, dependencies=[Depends(_require_owner_or_bootstrap)],
+            responses={404: {"model": ErrorDetail}, 422: {"model": ErrorDetail}})
+async def put_model_run_settings(
+    body: ModelRunSettingsBody,
+    db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context),
+) -> ModelRunSettingsResponse:
+    """Set (a value) or put on Auto (null) the knobs sent; the others keep their value. 422 in words for a value out of range."""
+    row = await asyncio.to_thread(_row_or_404, db, body.id)
+    await asyncio.to_thread(_model_run_settings_answer, body.id, row)  # 404 for a model with none
+    try:
+        registry.invoke(db, "models.set_model_run_settings", {"id": body.id, "values": body.values}, ctx)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return await asyncio.to_thread(_model_run_settings_answer, body.id, row)
+
+
 class UnloadIdleResponse(BaseModel):
     freed: list[str] = Field(default_factory=list, description="the models let go of, by name")
 
@@ -2644,6 +2703,18 @@ def _action_set_run_settings(db: Database, params: RunSettingsParams, ctx: Actio
         raise ValueError(f"No run settings for {params.runtime}; they exist for {sorted(mrs.KNOBS)}")
     before = mrs.run_settings(params.runtime)
     after = mrs.save_run_settings(params.runtime, params.values)
+    return after, ChangeSpec(domains=["activity"], before=before, after=after, emit_type="models.run_settings")
+
+
+@action("models.set_model_run_settings", ModelRunSettingsBody, domains=["activity"], owner_only=True, owner_scope="app")
+def _action_set_model_run_settings(db: Database, params: ModelRunSettingsBody, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    from fichero_server.llm import model_run_settings as mrs
+
+    kind = mrs.kind_of(_hold_row(db, params.id))
+    if kind is None:
+        raise ValueError(f"The engine reads no run settings for {params.id}.")
+    before = mrs.model_settings(kind, params.id)
+    after = mrs.save_model_settings(kind, params.id, params.values)
     return after, ChangeSpec(domains=["activity"], before=before, after=after, emit_type="models.run_settings")
 
 
