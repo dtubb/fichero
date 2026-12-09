@@ -472,6 +472,8 @@
       "api/routes/kg_graph.py::TriangleRow",
       "api/routes/kg_graph.py::neighbor_sort_key",
       "api/routes/kg_inclusion.py::InclusionUpsertRequest",
+      "api/routes/kg_mutations.py::MutationRow",
+      "api/routes/kg_mutations.py::UndoResponse",
       "api/routes/kg_predictions.py::ApplyPredictionsResponse",
       "api/routes/kg_predictions.py::HeuristicPredictionItem",
       "api/routes/kg_predictions.py::HeuristicPredictionsResponse",
