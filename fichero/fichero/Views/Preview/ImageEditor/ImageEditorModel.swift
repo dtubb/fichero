@@ -40,6 +40,16 @@ final class ImageEditorModel {
     /// The inspector highlights this step; the canvas could show an overlay handle.
     var selectedStepIndex: Int?
 
+    /// Steps ⌘Z dropped, newest last, each with the chain length it left behind. A step can come back only
+    /// while the chain is still that long on the same document, so any other edit makes it unreachable (#7260).
+    private var droppedSteps: [DroppedStep] = []
+
+    private struct DroppedStep {
+        let documentId: String
+        let step: ImageEditOperation
+        let chainCount: Int
+    }
+
     /// The `StorageService` image epoch this model has already accounted for.
     ///
     /// Two `ImageEditorModel`s are alive whenever the editor is open — the
@@ -434,16 +444,6 @@ final class ImageEditorModel {
         if chain.operations.count == before - 1 {
             droppedSteps.append(DroppedStep(documentId: documentId, step: dropped, chainCount: chain.operations.count))
         }
-    }
-
-    /// Steps ⌘Z dropped, newest last, each with the chain length it left behind. A step can come back only
-    /// while the chain is still that long on the same document, so any other edit makes it unreachable (#7260).
-    private var droppedSteps: [DroppedStep] = []
-
-    private struct DroppedStep {
-        let documentId: String
-        let step: ImageEditOperation
-        let chainCount: Int
     }
 
     var canRedoStep: Bool {
