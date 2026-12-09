@@ -1,5 +1,5 @@
-import Testing
 @testable import Fichero
+import Testing
 
 /// `models.window.list-is-a-tree`: the list groups its models under their provider, with totals on the provider's row, every
 /// group starting open and each sidebar item remembering what was closed.
