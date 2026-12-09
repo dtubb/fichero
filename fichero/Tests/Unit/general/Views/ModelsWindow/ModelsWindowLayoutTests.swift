@@ -14,23 +14,29 @@ struct ModelsWindowLayoutTests {
     private let keyless = ActivityModelEntry(id: "cloud|Anthropic|claude", name: "claude", place: .cloud,
                                              provider: "Anthropic", account: .needsKey)
 
-    @Test("the sidebar has Models, Providers, Setup, Places, Work and Clusters, each item in its section")
+    @Test("the sidebar is Models, then by where a model runs: Local, Shared Fichero Projects, Cloud, Clusters; then Setup, Work")
     func sections() {
-        // Providers and Clusters are drawn from lists
-        #expect(ModelsWindowModel.items.map(\.section) == [.models, .setup, .places, .work])
-        let titles = ["Models", "Providers", "Setup", "Places", "Work", "Clusters"]
+        // The catalog's providers and the set-up clusters are added to their sections from lists
+        #expect(ModelsWindowModel.items.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup, .work])
+        let titles = ["Models", "Local", "Shared Fichero Projects", "Cloud", "Clusters", "Setup", "Work"]
         #expect(ModelsWindowModel.Section.allCases.map(\.title) == titles)
         for entry in ModelsWindowModel.items {
             #expect(entry.items.allSatisfy { $0.section == entry.section })
         }
     }
 
-    @Test("Places lists This Mac, Remote, Cloud, then each other Mac; there is no separate This Mac section")
+    @Test("each where-it-runs section opens with its place's row; Shared lists each other Mac after it; no This Mac section")
     func placesOrder() {
         let sidebar = ModelsWindowModel.sidebar([], otherMacs: ["Studio", "Lab Mac"])
         #expect(!sidebar.map(\.section).contains { $0.rawValue == "thisMac" })
-        let places = sidebar.first { $0.section == .places }?.entries.map(\.title)
-        #expect(places == ["This Mac", "Remote", "Cloud", "Studio", "Lab Mac"])
+        func titles(_ section: ModelsWindowModel.Section) -> [String]? {
+            sidebar.first { $0.section == section }?.entries.map(\.title)
+        }
+        #expect(titles(.local) == ["Every local model"])
+        #expect(titles(.shared) == ["Every shared model", "Studio", "Lab Mac"])
+        #expect(titles(.cloud) == ["Every cloud model"])
+        #expect(titles(.clusters) == ["Hugging Face Jobs"])
+        #expect(ModelsWindowModel.Item.otherMac("Studio").section == .shared)
         let studio = ActivityModelEntry(id: "remote|Studio|llama", name: "llama", place: .remote, provider: "Studio")
         #expect(ModelsWindowModel.rows(.otherMac("Studio"), in: [studio, kraken]).map(\.name) == ["llama"])
     }
@@ -134,17 +140,37 @@ struct ModelsWindowLayoutTests {
     private let apple = ActivityModelEntry(id: "this-mac|Apple Intelligence|Foundation Models", name: "Foundation Models",
                                            place: .thisMac, provider: "Apple Intelligence", licence: "Apple")
 
-    @Test("Providers lists every provider the list names, This Mac's first then cloud, each once, with its rows' badge")
+    @Test("the list's providers come This Mac's first then cloud, each once; each place row carries its rows' badge")
     func providersSection() {
         let all = [keyless, kraken, apple, broken, idle]
         #expect(ModelsWindowModel.providers(in: all) == ["Apple Intelligence", "Kraken", "MLX", "Anthropic"])
         let sidebar = ModelsWindowModel.sidebar(all)
-        #expect(sidebar.map(\.section) == [.models, .providers, .setup, .places, .work])
-        let providers = sidebar[1].entries
-        #expect(providers.map(\.title) == ["Apple Intelligence", "Kraken", "MLX", "Anthropic"])
-        #expect(providers.first { $0.title == "MLX" }?.badge == 1)
-        #expect(providers.first { $0.title == "Anthropic" }?.badge == 1)
-        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [4, 0, 2, 3, 2])
+        #expect(sidebar.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup, .work])
+        #expect(sidebar[1].entries.first?.badge == 1)  // chandra failed on this Mac
+        #expect(sidebar[3].entries.first?.badge == 1)  // the Anthropic model has no key
+        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [4, 1, 1, 1, 1, 2, 2])
+    }
+
+    @Test("each where-it-runs section says what running there means; Shared says so when no other Mac shares")
+    func sectionHints() {
+        typealias S = ModelsWindowModel.Section
+        #expect(S.cloud.hint == "Answers one call at a time for a step run on this Mac.")
+        #expect(S.clusters.hint == "Runs a whole recipe there and sends the results back.")
+        #expect([S.local, .shared].allSatisfy { $0.hint?.isEmpty == false })
+        #expect([S.models, .setup, .work].allSatisfy { $0.hint == nil })
+        #expect(S.shared.emptyWords != nil && S.local.emptyWords == nil)
+        let words = S.allCases.compactMap(\.hint) + S.allCases.map(\.title) + S.allCases.compactMap(\.emptyWords)
+        #expect(words.allSatisfy { !$0.localizedCaseInsensitiveContains("engine") })
+    }
+
+    @Test("Hugging Face Jobs is a cluster row with its own page, never a cloud provider's")
+    func huggingFaceJobsIsACluster() {
+        let jobs = ModelsWindowModel.Item.huggingFaceJobs
+        #expect(jobs.section == .clusters)
+        #expect(ModelsWindowModel.detail(for: jobs) == .huggingFaceJobs)
+        #expect(ModelsWindowModel.detail(for: .cluster("acenet-1")) == .cluster("acenet-1"))
+        #expect(ModelsWindowModel.rows(jobs, in: [kraken, keyless]).isEmpty)
+        #expect(ModelsWindowModel.sidebar([]).first { $0.section == .cloud }?.entries.contains { $0.item == jobs } == false)
     }
 
     @Test("All Models lists every model, local and cloud; a provider item lists its own, needing-you first")
@@ -153,7 +179,7 @@ struct ModelsWindowLayoutTests {
         #expect(ModelsWindowModel.rows(.allModels, in: all).count == 5)
         #expect(ModelsWindowModel.rows(.provider("MLX"), in: all).map(\.name) == ["chandra", "small"])
         #expect(ModelsWindowModel.rows(.provider("Apple Intelligence"), in: all).map(\.name) == ["Foundation Models"])
-        #expect(ModelsWindowModel.Item.provider("MLX").section == .providers)
+        #expect(ModelsWindowModel.Item.provider("MLX").section == nil)  // Local or Cloud by the catalog's flag
         #expect(ModelsWindowModel.Item.provider("MLX").identifier == "provider.MLX")
     }
 
