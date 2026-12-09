@@ -66,6 +66,21 @@ struct ModelsWindowLayoutTests {
         #expect(ModelsWindowModel.button(for: installed) == "Delete")
     }
 
+    @Test("several rows selected: a verb is offered when any row takes it and applies to those rows only (the Mail rule)")
+    func verbsOverSeveralRows() {
+        let installed = ActivityModelEntry(id: "this-mac|MLX|tiny", name: "tiny", place: .thisMac, provider: "MLX",
+                                           modelType: "omlx", modelId: "tiny")
+        let picked = [kraken, idle, installed, keyless]
+        #expect(ModelsWindowModel.rowVerbs == ["Unload", "Delete"])
+        #expect(ModelsWindowModel.targets(of: "Unload", in: picked).map(\.name) == ["blla"])
+        #expect(ModelsWindowModel.targets(of: "Delete", in: picked).map(\.name) == ["tiny"])
+        #expect(ModelsWindowModel.targets(of: "Delete", in: [idle, keyless]).isEmpty)
+        // A group's row picks no model of its own; its models' ids pick them.
+        let nodes = ModelsTreeNode.nodes(picked)
+        #expect(ModelsTreeNode.models([ModelsTreeNode.groupID("MLX")], in: nodes).isEmpty)
+        #expect(ModelsTreeNode.models([idle.id, installed.id], in: nodes).map(\.name) == ["small", "tiny"])
+    }
+
     @Test("the columns the engine now answers read in words, and \"—\" for what nothing measures")
     func columns() {
         #expect(idle.sizeWords == "—" && idle.fitsWords == "—" && idle.accountWords == "—")

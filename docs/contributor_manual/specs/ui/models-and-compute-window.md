@@ -213,9 +213,12 @@ filters Activity by `model:`.
   above; the local-models list (`/api/local-models`), the runtimes list (`/api/providers/local-runtimes`), the providers list
   and the clusters list are read by the engine into it, never by the app in parallel. *Test:*
   `fichero-server/tests/unit/api/test_activity_models_6588.py` (extend: each new field; "—" for what nothing measures). **Built:** `size_bytes`, `licence`, `fits_here` with `needs_bytes`, `fits_note` and `unload_to_fit`, `account`, `using_now`, `last_failed` on each model and `gpu` on `this_mac`, read by `ActivityModelEntry`; tested in `test_activity_models_6588.py`. **Not built:** the window that draws them.
-- `models.window.columns-and-verbs-are-activitys` — **[PARTIAL]** (#6588) the column menu, the kept widths, the verb pattern
+- `models.window.columns-and-verbs-are-activitys` — **[OK]** (#6588) the column menu, the kept widths, the verb pattern
   (one row button = the fix or the state verb; the rest in the context menu) and the Mail rule for several rows are
-  Activity's (`activity.pane.columns-from-the-header`, `activity.pane.fix-button-has-words`). *Test:* `ModelsWindowVerbsTests.swift`. **Built:** the row's one button as a rule (`ModelsWindowModel.button`), tested in `ModelsWindowLayoutTests.swift`. **Not built:** the column menu, kept widths, the context menu and the Mail rule for several rows.
+  Activity's (`activity.pane.columns-from-the-header`, `activity.pane.fix-button-has-words`). *Test:* `ModelsWindowVerbsTests.swift`. **Built:** the row's one button as a rule (`ModelsWindowModel.button`), tested in `ModelsWindowLayoutTests.swift`. **Also built:** `ModelsTreeView` is a `Table` of `ModelsTreeNode` rows (disclosure per provider) whose header
+  menu shows and hides Where, Size, Memory and Fits, its columns kept in `models.pane.columns` (written only on a real
+  change, #7184); the context menu offers Unload and Delete over the selection by the Mail rule (`ModelsWindowModel.targets`),
+  Delete of several asking once (`ModelsWindowStore.pendingDeletes`). Tested in `ModelsWindowLayoutTests.verbsOverSeveralRows`.
 - `models.window.needs-you-badge` — **[PARTIAL]** (#6588) each sidebar item is badged with its rows needing you (broken,
   no credit, needs key, not reachable), and those rows sort first. *Test:* `ModelsWindowNeedsYouTests.swift`. **Built:** the count and the sort (`ModelsWindowModel.badge`, `needsYouFirst`), tested in `ModelsWindowLayoutTests.swift`. **Also built:** the badge drawn on each sidebar item (`ModelsWindowModel.sidebar`), tested in `ModelsWindowSceneTests.swift`. **Not built:** a "no credit" row, which the engine does not yet report.
 

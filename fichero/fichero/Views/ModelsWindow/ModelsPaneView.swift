@@ -18,7 +18,7 @@ struct ModelsPaneView: View {
     @State private var providers: ModelsProvidersStore?
     /// Providers added from the add page this session: it stays up for their Test.
     @State private var addedHere: Set<String> = []
-    @State private var selection: ActivityModelEntry.ID?
+    @State private var selection: Set<ModelsTreeNode.ID> = []
     /// The groups the person closed, per sidebar row.
     @State private var expansion = ModelsProviderTree.Expansion()
     @State private var showsInspector = true
@@ -45,6 +45,12 @@ struct ModelsPaneView: View {
                     Button("Cancel", role: .cancel) { store?.pendingDelete = nil; store?.deleteWarning = nil }
                 } message: { row in
                     Text(store?.deleteWarning ?? "\(row.name) is removed from this Mac.")
+                }
+                .alert("Delete \(store?.pendingDeletes.count ?? 0) models?", isPresented: deletingMany) {
+                    Button("Delete", role: .destructive) { Task { await store?.confirmDeleteMany() } }
+                    Button("Cancel", role: .cancel) { store?.pendingDeletes = [] }
+                } message: {
+                    Text("Their files are removed from this Mac.")
                 }
         } detail: {
             // The pane is also mounted in the shell window, whose one toolbar search is ContentView's: the filter is the
@@ -239,6 +245,10 @@ struct ModelsPaneView: View {
         }
     }
 
+    private var deletingMany: Binding<Bool> {
+        Binding(get: { !(store?.pendingDeletes.isEmpty ?? true) }, set: { if !$0 { store?.pendingDeletes = [] } })
+    }
+
     private var deleting: Binding<Bool> {
         Binding(get: { store?.pendingDelete != nil }, set: { if !$0 { store?.pendingDelete = nil } })
     }
@@ -262,7 +272,7 @@ struct ModelsPaneView: View {
             openProvider: { name in
                 if let row = providers?.rows.first(where: { $0.name == name }) { item = .providerPage(row.type) }
             },
-            press: { row in Task { await store?.press(row) } }
+            press: { verb, rows in Task { await store?.press(verb, rows: rows) } }
         )
         .overlay {
             if rows.isEmpty {
@@ -275,7 +285,7 @@ struct ModelsPaneView: View {
 
     private var inspector: some View {
         Form {
-            if let row = ModelsWindowModel.selectedRow(selection, in: rows) {
+            if selection.count == 1, let row = ModelsWindowModel.selectedRow(selection.first, in: rows) {
                 ForEach(ModelsWindowModel.inspectorLines(for: row), id: \.label) { line in
                     LabeledContent(line.label, value: line.value)
                 }
