@@ -11,6 +11,8 @@ struct ModelCandidatesListView: View {
     /// The sidebar row this list is under and the groups the person closed there (`models.window.list-is-a-tree`).
     let item: ModelsWindowModel.Item
     @Binding var expansion: ModelsProviderTree.Expansion
+    /// The open project's Set Up store: its recipe's steps for Use for…, and the one call that sets a step's model.
+    var setup: RecipeSetupStore?
 
     var body: some View {
         let cards = store.cards(list, matching: search)
@@ -40,6 +42,23 @@ struct ModelCandidatesListView: View {
         Binding(get: { expansion.isOpen(name, in: item) }, set: { expansion.set(name, open: $0, in: item) })
     }
 
+    /// Use for… on a usable card: the open project's steps that take its kind; picking one sets it as that step's model,
+    /// through Set Up's own call (`RecipeSetupStore.useCandidate`), which the Start plan shows at once.
+    @ViewBuilder private func useFor(_ entry: ModelsWindowStore.Entry) -> some View {
+        let steps = (setup?.recipe?.steps ?? []).map { (id: $0.id, job: $0.job) }
+        let ids = ModelCandidateRules.useForSteps(steps, job: store.finder.query?.job ?? ModelFinderStore.readingJob,
+                                                    facts: entry.facts)
+        if let setup, !ids.isEmpty, ModelFinderCard.offersUse(entry.card) {
+            Menu("Use for…") {
+                ForEach(ids, id: \.self) { step in
+                    Button(setup.title(ofStepId: step)) { Task { await setup.useCandidate(entry.card, forStep: step) } }
+                }
+            }
+            .fixedSize()
+            .accessibilityIdentifier("models.row.\(entry.card.id).useFor")
+        }
+    }
+
     private func cardRow(_ entry: ModelsWindowStore.Entry) -> some View {
         let card = entry.card
         return HStack {
@@ -54,6 +73,7 @@ struct ModelCandidatesListView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(card.size).frame(width: 90, alignment: .leading)
             Text(ModelCandidateRules.usableWords(entry.facts)).frame(width: 190, alignment: .leading)
+            useFor(entry)
             if let verb = ModelCandidateRules.verb(entry.facts) {
                 Button(verb) { Task { await store.press(card) } }
                     .frame(width: 130)
