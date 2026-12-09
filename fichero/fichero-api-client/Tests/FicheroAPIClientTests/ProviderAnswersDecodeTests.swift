@@ -6,10 +6,14 @@ import XCTest
 /// the route functions) decode into the generated types the Models window reads (#6588).
 final class ProviderAnswersDecodeTests: XCTestCase {
     private func fixture(_ name: String) throws -> Data {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("fichero-server/tests/contracts/fixtures/\(name).json")
+        // Walk UP to the repository root (the folder holding fichero-server) instead of counting path components.
+        var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: dir.appendingPathComponent("fichero-server").path) {
+            let parent = dir.deletingLastPathComponent()
+            guard parent != dir else { throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: "no fichero-server above \(#filePath)"]) }
+            dir = parent
+        }
+        let url = dir.appendingPathComponent("fichero-server/tests/contracts/fixtures/\(name).json")
         return try Data(contentsOf: url)
     }
 

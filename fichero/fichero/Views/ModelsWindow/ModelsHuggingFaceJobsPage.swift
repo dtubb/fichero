@@ -27,3 +27,8 @@ struct ModelsHuggingFaceJobsPage: View {
         .accessibilityIdentifier("models.huggingFaceJobs.page")
     }
 }
+
+#Preview("Hugging Face Jobs, no key row") {
+    ModelsHuggingFaceJobsPage(keyRow: nil, openKey: {})
+        .frame(width: 480, height: 320)
+}
