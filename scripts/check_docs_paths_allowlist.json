@@ -1,6 +1,7 @@
 {
   "_doc": "Repo paths named in docs that do not exist, on purpose. `absent_on_purpose` maps each path (or a prefix ending in /) to WHY, because an entry that says only 'allowlisted' is a placeholder and a file of placeholders is a wall of permissions nobody can audit (#5095: 551 of 569 paths excused by one pasted sentence). `known_absent_paths` is the older reason-less list, kept working and counted as debt: move an entry across when you know why it is there. Every other absent path is a bug. See AGENTS.md.",
   "absent_on_purpose": {
+    "fichero/fichero-logic": "A folder on the trial branch wip/host-less-logic-tests only; harness/code-organization.md cites it as the evidence of an earlier try, so it is absent from this tree on purpose.",
     ".claude/worktrees": "Generated output a build or test run creates; absent from a clean checkout. Named in contributor-machine-setup.md as what NOT to copy to a new machine.",
     "__pycache__": "Generated output a build or test run creates; absent from a clean checkout. Named in contributor-machine-setup.md as what NOT to copy to a new machine.",
     "build": "Generated output a build or test run creates; absent from a clean checkout. Named in contributor-machine-setup.md as what NOT to copy to a new machine.",
