@@ -3280,7 +3280,7 @@ def disk_floor_alerts(procs: Procs) -> None:
 
 
 CYCLES_SEEN: set = set()
-STUCK_TOLD: set = set()  # the `train-stuck` texts already alerted: one alert a stuck set
+STUCK_TOLD = [""]  # the last `train-stuck` text alerted: one alert a stuck set
 
 
 def _after_no_cycle(waiting: list) -> dict:
@@ -3636,8 +3636,8 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
                             and not (after.get(f"{x['id']}/{s['step']}", set()) - held) & keys])  # it merges after the step it conflicts with
     if keys and not waiting and not held_waiting:  # steps wait and none can board: what rides after is a loop, or leans on a step that cannot board
         why = ", ".join(sorted(keys)) + " wait for a train and none can board: " + "; ".join(f"{k} rides after {', '.join(sorted(v & keys))}" for k, v in sorted(after.items()) if v & keys)
-        if why not in STUCK_TOLD:
-            STUCK_TOLD.add(why)
+        if why != STUCK_TOLD[0]:
+            STUCK_TOLD[0] = why
             alert("-", "train-stuck", why, str(journal.STATE / "journal.jsonl"), [])
     # local.train.swift-down-probe-train (2026-12-05 10:44-14:35: 18 steps waited, every one an app step or after one, and only a train
     # carrying an app step runs Swift): the oldest app step boards alone as a probe, on a timer or when nothing else can board

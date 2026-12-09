@@ -32,7 +32,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "RECENT", [])
     monkeypatch.setattr(queue, "MEMORY_READ", [False])
     monkeypatch.setattr(queue, "CYCLES_SEEN", set())
-    for name, empty in (("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""])):
+    for name, empty in (("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
 
