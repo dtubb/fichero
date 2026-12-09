@@ -14,9 +14,11 @@ from fichero_mcp.openapi_runtime import GeneratedTool
 
 
 def fichero_actions_list(
+    *,
+    ids: Annotated[Optional[list[str]], Field(description="Only these action ids (a change event's action_ids)")] = None,
 ) -> Any:
     'List Actions\n\nList all actions.\n\nRoute: GET /api/actions (toolset `actions`; reads).'
-    return _rt.call("GET", "/api/actions")
+    return _rt.call("GET", "/api/actions", params={"ids": ids})
 
 
 def fichero_actions_create(
@@ -1763,13 +1765,14 @@ def fichero_check_record_verdict(
 
 def fichero_citation_usages_list(
     *,
+    ids: Annotated[Optional[list[str]], Field(description="Only these citation ids (a change event's citation_ids)")] = None,
     reference_id: Annotated[Optional[str], Field(description='Reference Id')] = None,
     source_document_id: Annotated[Optional[str], Field(description='Source Document Id')] = None,
     stance: Annotated[Optional[str], Field(description='Stance')] = None,
     target_document_id: Annotated[Optional[str], Field(description='Target Document Id')] = None,
 ) -> Any:
     'List Citation Usages\n\nList body-pass citation usages extracted by ``citation_usage_extract``.\n\nRoute: GET /api/citation-usages (toolset `citation-usages`; reads).'
-    return _rt.call("GET", "/api/citation-usages", params={"reference_id": reference_id, "source_document_id": source_document_id, "stance": stance, "target_document_id": target_document_id})
+    return _rt.call("GET", "/api/citation-usages", params={"ids": ids, "reference_id": reference_id, "source_document_id": source_document_id, "stance": stance, "target_document_id": target_document_id})
 
 
 def fichero_citation_rendering_cite_document(
@@ -1827,17 +1830,19 @@ def fichero_citations_create(
 def fichero_citations_inbound(
     *,
     document_id: Annotated[str, Field(description='Document Id')],
+    ids: Annotated[Optional[list[str]], Field(description="Only these citation ids (a change event's citation_ids)")] = None,
 ) -> Any:
     'Citations TO this document — what cites it\n\nRoute: GET /api/citations/graph/document/{document_id}/inbound (toolset `citations`; reads).'
-    return _rt.call("GET", f"/api/citations/graph/document/{document_id}/inbound")
+    return _rt.call("GET", f"/api/citations/graph/document/{document_id}/inbound", params={"ids": ids})
 
 
 def fichero_citations_outbound(
     *,
     document_id: Annotated[str, Field(description='Document Id')],
+    ids: Annotated[Optional[list[str]], Field(description="Only these citation ids (a change event's citation_ids)")] = None,
 ) -> Any:
     'Citations FROM this document — what it cites\n\nRoute: GET /api/citations/graph/document/{document_id}/outbound (toolset `citations`; reads).'
-    return _rt.call("GET", f"/api/citations/graph/document/{document_id}/outbound")
+    return _rt.call("GET", f"/api/citations/graph/document/{document_id}/outbound", params={"ids": ids})
 
 
 def fichero_citations_delete(
@@ -1897,6 +1902,7 @@ def fichero_claims_list(
     curation_state: Annotated[Optional[str], Field(description='Curation State')] = None,
     entity_id: Annotated[Optional[str], Field(description='Entity Id')] = None,
     epistemic_status: Annotated[Optional[str], Field(description='Epistemic Status')] = None,
+    ids: Annotated[Optional[list[str]], Field(description="Only these claim ids (a change event's claim_ids)")] = None,
     include_descendants: Annotated[Optional[bool], Field(description='Include Descendants')] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
     offset: Annotated[Optional[int], Field(description='Offset')] = None,
@@ -1906,7 +1912,7 @@ def fichero_claims_list(
     source_type: Annotated[Optional[str], Field(description='Source Type')] = None,
 ) -> Any:
     'List Claims\n\nList knowledge claims with optional filtering.\n\n``source_document_id=<folder_id>`` returns the claims of the folder AND\nevery descendant document by default (``include_descendants=true``): a\nfolder query means everything under it, and extract_all writes claims to\nPAGE docs, not the container (#826). Pass ``include_descendants=false`` for\nthe document alone. The default was ``false`` until #5065; it is now the\nsame answer as the entity list and the knowledge-graph route.\n\nRoute: GET /api/claims (toolset `claims`; reads).'
-    return _rt.call("GET", "/api/claims", params={"claim_type": claim_type, "curated_only": curated_only, "curation_state": curation_state, "entity_id": entity_id, "epistemic_status": epistemic_status, "include_descendants": include_descendants, "limit": limit, "offset": offset, "q": q, "source_document_id": source_document_id, "source_language": source_language, "source_type": source_type})
+    return _rt.call("GET", "/api/claims", params={"claim_type": claim_type, "curated_only": curated_only, "curation_state": curation_state, "entity_id": entity_id, "epistemic_status": epistemic_status, "ids": ids, "include_descendants": include_descendants, "limit": limit, "offset": offset, "q": q, "source_document_id": source_document_id, "source_language": source_language, "source_type": source_type})
 
 
 def fichero_claims_create(
@@ -2902,9 +2908,10 @@ def fichero_documents_get_workspace_items(
 def fichero_references_get_document_citations(
     *,
     document_id: Annotated[str, Field(description='Document Id')],
+    ids: Annotated[Optional[list[str]], Field(description="Only these reference ids (a change event's reference_ids)")] = None,
 ) -> Any:
     "Get Document Citations\n\nReturn the document's own citation and the references it cites.\n\nRoute: GET /api/documents/{document_id}/citations (toolset `references`; reads)."
-    return _rt.call("GET", f"/api/documents/{document_id}/citations")
+    return _rt.call("GET", f"/api/documents/{document_id}/citations", params={"ids": ids})
 
 
 def fichero_documents_inspector(
@@ -3815,9 +3822,10 @@ def fichero_knowledge_graph_list_interpretations(
     claim_id: Annotated[Optional[str], Field(description='Claim Id')] = None,
     document_id: Annotated[Optional[str], Field(description='Document Id')] = None,
     framework_id: Annotated[Optional[str], Field(description='Framework Id')] = None,
+    ids: Annotated[Optional[list[str]], Field(description="Only these interpretation ids (a change event's interpretation_ids)")] = None,
 ) -> Any:
     'List Interpretations\n\nRoute: GET /api/hermeneutics/interpretations (toolset `knowledge-graph`; reads).'
-    return _rt.call("GET", "/api/hermeneutics/interpretations", params={"act": act, "claim_id": claim_id, "document_id": document_id, "framework_id": framework_id})
+    return _rt.call("GET", "/api/hermeneutics/interpretations", params={"act": act, "claim_id": claim_id, "document_id": document_id, "framework_id": framework_id, "ids": ids})
 
 
 def fichero_knowledge_graph_create_interpretation(
@@ -7579,9 +7587,10 @@ def fichero_research_update_plan(
 def fichero_research_list_tasks(
     *,
     plan_id: Annotated[str, Field(description='Plan Id')],
+    ids: Annotated[Optional[list[str]], Field(description="Only these row ids (a change event's research_ids)")] = None,
 ) -> Any:
     'List Tasks\n\nRoute: GET /api/research/plans/{plan_id}/tasks (toolset `research`; reads).'
-    return _rt.call("GET", f"/api/research/plans/{plan_id}/tasks")
+    return _rt.call("GET", f"/api/research/plans/{plan_id}/tasks", params={"ids": ids})
 
 
 def fichero_research_list_projects(
@@ -7636,42 +7645,47 @@ def fichero_research_update_project(
 def fichero_research_list_checklists(
     *,
     project_id: Annotated[str, Field(description='Project Id')],
+    ids: Annotated[Optional[list[str]], Field(description="Only these row ids (a change event's research_ids)")] = None,
 ) -> Any:
     'List Checklists\n\nRoute: GET /api/research/projects/{project_id}/checklists (toolset `research`; reads).'
-    return _rt.call("GET", f"/api/research/projects/{project_id}/checklists")
+    return _rt.call("GET", f"/api/research/projects/{project_id}/checklists", params={"ids": ids})
 
 
 def fichero_research_list_notes(
     *,
     project_id: Annotated[str, Field(description='Project Id')],
+    ids: Annotated[Optional[list[str]], Field(description="Only these row ids (a change event's research_ids)")] = None,
     task_id: Annotated[Optional[str], Field(description='Task Id')] = None,
 ) -> Any:
     'List Notes\n\nRoute: GET /api/research/projects/{project_id}/notes (toolset `research`; reads).'
-    return _rt.call("GET", f"/api/research/projects/{project_id}/notes", params={"task_id": task_id})
+    return _rt.call("GET", f"/api/research/projects/{project_id}/notes", params={"ids": ids, "task_id": task_id})
 
 
 def fichero_research_list_plans(
     *,
     project_id: Annotated[str, Field(description='Project Id')],
+    ids: Annotated[Optional[list[str]], Field(description="Only these row ids (a change event's research_ids)")] = None,
 ) -> Any:
     'List Plans\n\nRoute: GET /api/research/projects/{project_id}/plans (toolset `research`; reads).'
-    return _rt.call("GET", f"/api/research/projects/{project_id}/plans")
+    return _rt.call("GET", f"/api/research/projects/{project_id}/plans", params={"ids": ids})
 
 
 def fichero_research_list_search_sources(
     *,
     project_id: Annotated[str, Field(description='Project Id')],
+    ids: Annotated[Optional[list[str]], Field(description="Only these row ids (a change event's research_ids)")] = None,
 ) -> Any:
     'List Search Sources\n\nRoute: GET /api/research/projects/{project_id}/sources (toolset `research`; reads).'
-    return _rt.call("GET", f"/api/research/projects/{project_id}/sources")
+    return _rt.call("GET", f"/api/research/projects/{project_id}/sources", params={"ids": ids})
 
 
 def fichero_research_list_project_tasks(
     *,
     project_id: Annotated[str, Field(description='Project Id')],
+    ids: Annotated[Optional[list[str]], Field(description="Only these row ids (a change event's research_ids)")] = None,
 ) -> Any:
     'List Project Tasks\n\nAll tasks across every plan in a project.\n\nThe Researcher Tasks pane is project-scoped, but tasks hang off plans\n(task.plan_id -> plan.project_id). Aggregate them here so the frontend\nhas a single project-level list endpoint.\n\nRoute: GET /api/research/projects/{project_id}/tasks (toolset `research`; reads).'
-    return _rt.call("GET", f"/api/research/projects/{project_id}/tasks")
+    return _rt.call("GET", f"/api/research/projects/{project_id}/tasks", params={"ids": ids})
 
 
 def fichero_research_create_search_source(
