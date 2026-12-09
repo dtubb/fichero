@@ -41,7 +41,7 @@ phases:
     lanes: 6
     lane_ids: [sharing-pairing-dead-simple-ux]
     exit: "Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection and see it in Activity under the same names; no screen says workflow or chain."
-    milestones: [engine-startup-lifecycle, image-enhancement, workflow-node-config, workflows, preview-surface, reader-view, ai-settings]
+    milestones: [engine-startup-lifecycle, image-enhancement, workflow-node-config, workflows, models-and-compute-window, preview-surface, reader-view, ai-settings]
     planned: [recipes-window, platform-floor-and-ci]
     document: ["manual: recipes-steps-and-tools", "manual: activity", "article: what-fichero-is", "video: core-loop"]
   - id: phase-3
@@ -166,14 +166,14 @@ targets:
   - id: models
     title: "1.0 Models"
     at_1_0: "release"
-    milestones: [ai-settings, cloud-permission-and-spend, readers-measured]
+    milestones: [models-and-compute-window, ai-settings, cloud-permission-and-spend, readers-measured]
     specs:
       ai/ai-settings.md: ai-settings
       ai/cloud-permission-and-spend.md: cloud-permission-and-spend
       ai/local-runtimes.md: ai-settings
       ai/where-models-run.md: ai-settings
       source/readers.md: readers-measured
-      ui/models-and-compute-window.md: ai-settings
+      ui/models-and-compute-window.md: models-and-compute-window
   - id: teach
     title: "1.0 Teach"
     at_1_0: "beta (this Mac, Hugging Face Jobs), alpha (a cluster)"

@@ -1035,7 +1035,7 @@ The two stages below are the former failure-alerts spec's build order, carried h
 - Depends on: 4.3, 5.2
 - Size: M
 
-After Stage 5: the Models and Compute window. Its own spec and build order (`../ui/models-and-compute-window.md`, four stages). It depends on Stage 1 here (the window's "Last failed" column reads `failure`) and on Activity's Models tree (built, `activity.window.models-tree`).
+After Stage 5: the Models and Compute window. Its own spec and build order (`../ui/models-and-compute-window.md`, five stages). It depends on Stage 1 here (the window's "Last failed" column reads `failure`) and on Activity's Models tree (built, `activity.window.models-tree`).
 
 ## Test matrix
 

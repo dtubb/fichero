@@ -695,7 +695,7 @@ the line finder trained (`compute/jobs-and-fine-tuning.md` Step 1.2, `compute.tu
 `compute.tune.kraken-segmentation`); names and normalising trained (`compute/training-and-evaluation.md`,
 `training.propose.names-tagger`, `training.eval.names-precision-recall`); publishing
 (`compute/jobs-and-fine-tuning.md` Stage 2); the window's loop rows and run settings
-(`ui/models-and-compute-window.md` Stage 5).
+(`ui/models-and-compute-window.md` Step 5.2).
 
 ## Test matrix
 
