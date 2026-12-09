@@ -170,23 +170,40 @@ final class InterpretationStore: ObservableDomainStore {
 
     nonisolated var changeDomain: String { "interpretation" }
 
-    /// Apply one `interpretation.*` change event. Interpretations carry no
-    /// `interpretation_ids` on `ChangeEvent`, so there is no cheap granular
-    /// delete; any event whose `document_ids` cover the current scope (or that
-    /// is unscoped) arms the debounced re-fetch.
+    /// Apply one `interpretation.*` change event. A delete removes the named ids in place. A create or update
+    /// fetches the document's interpretations restricted to the named ids and splices them in place (a row of
+    /// another document does not come back). Frameworks are not derived from interpretation rows, so they stay as
+    /// loaded. An event that names no id changes nothing.
     func apply(_ event: ChangeEvent) {
-        guard let scope = currentDocumentId else { return }
+        guard let scope = currentDocumentId, !event.interpretationIds.isEmpty else { return }
         switch event.verb {
-        case "created", "updated", "deleted":
-            if scopeMatches(event, scope) { scheduleReload() }
+        case "deleted":
+            let removed = Set(event.interpretationIds)
+            items.removeAll { $0.id.map(removed.contains) ?? false }
+        case "created", "updated":
+            spliceNamedRows(event.interpretationIds, scope: scope)
         default:
             break
         }
     }
 
-    /// True when the event is unscoped or its `document_ids` cover our scope.
-    private func scopeMatches(_ event: ChangeEvent, _ scope: String) -> Bool {
-        let ids = Set(event.documentIds)
-        return ids.isEmpty || ids.contains(scope)
+    /// Fetch the named rows in one request and put each into `items` in place; never reassigns the list.
+    private func spliceNamedRows(_ ids: [String], scope: String) {
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let rows = try await self.entityService.listDocumentInterpretations(documentId: scope, ids: ids)
+                guard self.currentDocumentId == scope else { return }  // superseded by another selection
+                for row in rows {
+                    if let index = self.items.firstIndex(where: { $0.id == row.id }) {
+                        self.items[index] = row
+                    } else {
+                        self.items.append(row)
+                    }
+                }
+            } catch {
+                self.log.error("Failed to fetch the interpretations a change event named: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 }
