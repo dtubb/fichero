@@ -29,10 +29,9 @@ struct ModelsWindowSceneTests {
     @Test("the sidebar's sections and items, each badged with its rows needing you, come from the model")
     func sidebarFromTheModel() {
         let sidebar = ModelsWindowModel.sidebar([broken, idle, keyless])
-        #expect(sidebar.map(\.section) == [.models, .providers, .setup, .places, .work])
+        #expect(sidebar.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup, .work])
         let entries = sidebar.flatMap(\.entries)
-        let fixed = entries.filter { $0.item.section != .providers }.map(\.item)
-        #expect(fixed == ModelsWindowModel.items.flatMap(\.items))
+        #expect(entries.map(\.item) == ModelsWindowModel.items.flatMap(\.items))
         #expect(entries.first { $0.item == .place(.thisMac) }?.badge == 1)
         #expect(entries.first { $0.item == .place(.cloud) }?.badge == 1)
         #expect(entries.first { $0.item == .runningNow }?.badge == 0)
