@@ -4,7 +4,6 @@ Spec: docs/contributor_manual/specs/source/recipes-run.md `recipes-run.speed.clo
 """
 from __future__ import annotations
 
-from fichero_server.recipes import start
 from fichero_server.recipes.start import goes_as_provider_batch, plan_start
 from tests.unit.recipes.test_installed_model_first_to_spec import mac  # noqa: F401  (fixture)
 from tests.unit.recipes.test_recipe_execution_to_spec import pages  # noqa: F401  (fixture)

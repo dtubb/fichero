@@ -1,7 +1,11 @@
 """What a cloud step's pages share (#7336): the instructions that open every page's prompt."""
 from __future__ import annotations
 
+import contextlib
 import contextvars
+import json
+import threading
+from collections import OrderedDict
 
 #: The start of the prompt every page of this step sends unchanged (instructions, glossary, examples). `vision` marks it
 #: cacheable for the providers that take a marker; the page's own context follows it and is never marked.
@@ -23,11 +27,6 @@ def text_blocks(prompt: str, provider: str) -> list[dict]:
 
 
 # --- One request per page for every reading of a step (`recipes-run.speed.one-call-many-outputs`) ---
-
-import contextlib
-import json
-import threading
-from collections import OrderedDict
 
 #: The readings the running step asks for, each {key, prompt}; None for a step that asks for one.
 together: contextvars.ContextVar[list[dict] | None] = contextvars.ContextVar("fichero_cloud_together", default=None)

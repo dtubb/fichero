@@ -391,6 +391,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/llm/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/apple_guided_schemas.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/apple_translation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/catalogue_lint.py
+$(SRCROOT)/../fichero-server/src/fichero_server/llm/cloud_pages.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/egress.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/failed_fetches.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/failure.py
