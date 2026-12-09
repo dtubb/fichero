@@ -480,6 +480,9 @@ async def list_all_artifacts(
     step_name: Optional[str] = Query(
         None, description="Filter by producing workflow node id (#4313)"
     ),
+    ids: Optional[list[str]] = Query(
+        None, description="Only these artifact ids (a change event's artifact_ids)"
+    ),
     limit: int = Query(100, ge=1, le=500, description="Max results"),
     offset: int = Query(0, ge=0, description="Offset for pagination"),
     db: Database = Depends(get_library_database),
@@ -495,6 +498,7 @@ async def list_all_artifacts(
         artifact_type=artifact_type or None,
         run_id=run_id or None,
         step_name=step_name or None,
+        ids=ids,
         hide_trashed=True,  # a trashed document's artifacts are out of view with it
         limit=limit,
         offset=offset,
