@@ -291,7 +291,8 @@ struct ModelsPaneView: View {
     private func refresh() {
         let fresh = ModelsAnswerStore.shared.answer(for: libraryIds)
         if fresh != answer { answer = fresh }
-        sidebarGroups = ModelsWindowModel.sidebar(answer.models)
+        let gate = FeatureManager.shared.isSettingsModelsTabEnabled
+        sidebarGroups = ModelsWindowModel.sidebar(answer.models, modelsTabEnabled: gate)
         rows = item.map { ModelsWindowModel.search(ModelsWindowModel.rows($0, in: answer.models), query: search) } ?? []
     }
 }

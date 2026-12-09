@@ -9,6 +9,9 @@ struct SettingsAIView: View {
 
     nonisolated static let linkTitle = "Open Models & Cluster…"
 
+    /// The providers list stays behind the build tier's gate (`FeatureManager.isSettingsModelsTabEnabled`), as its tab did.
+    nonisolated static func showsProviders(modelsTabEnabled: Bool) -> Bool { modelsTabEnabled }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
@@ -21,10 +24,14 @@ struct SettingsAIView: View {
             }
             .padding(.horizontal)
             .padding(.vertical, 8)
-            ProvidersView()
-                .environment(appState.providerService)
-                .environment(appState.modelService)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if Self.showsProviders(modelsTabEnabled: FeatureManager.shared.isSettingsModelsTabEnabled) {
+                ProvidersView()
+                    .environment(appState.providerService)
+                    .environment(appState.modelService)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Spacer()
+            }
         }
     }
 }

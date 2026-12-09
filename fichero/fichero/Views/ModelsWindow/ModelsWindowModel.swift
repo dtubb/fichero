@@ -140,6 +140,11 @@ enum ModelsWindowModel {
         (.work, [.runningNow, .failedToday])
     ]
 
+    /// `items` for a build tier: with the models-tab gate off, Downloads is not a row.
+    static func items(modelsTabEnabled: Bool) -> [(section: Section, items: [Item])] {
+        modelsTabEnabled ? items : items.map { group in (section: group.section, items: group.items.filter { $0 != .downloads }) }
+    }
+
     /// One drawn sidebar item: the item, its words and the count of its rows needing you.
     struct SidebarEntry: Equatable {
         let item: Item
@@ -150,9 +155,12 @@ enum ModelsWindowModel {
 
     /// The sidebar over the one list: each section's items with their badges, the Providers section after Models with one
     /// item per provider the list names (local runtimes first, then cloud, each by name).
-    static func sidebar(_ models: [ActivityModelEntry]) -> [(section: Section, entries: [SidebarEntry])] {
+    /// `modelsTabEnabled` is the build tier's gate (`FeatureManager.isSettingsModelsTabEnabled`): when off, the Downloads row is not drawn.
+    static func sidebar(
+        _ models: [ActivityModelEntry], modelsTabEnabled: Bool = true
+    ) -> [(section: Section, entries: [SidebarEntry])] {
         var result: [(section: Section, entries: [SidebarEntry])] = []
-        for group in items {
+        for group in items(modelsTabEnabled: modelsTabEnabled) {
             result.append((section: group.section, entries: group.items.map {
                 SidebarEntry(item: $0, title: $0.title, icon: $0.icon, badge: badge($0, in: models))
             }))

@@ -32,4 +32,14 @@ struct AISettingsPlacementTests {
     func settingsKeepsTheLink() {
         #expect(SettingsAIView.linkTitle == "Open Models & Cluster…")
     }
+
+    @Test("with the build tier's models-tab gate off, Downloads is no row and Settings draws no providers list")
+    func gateOff() {
+        let off = ModelsWindowModel.sidebar([], modelsTabEnabled: false).flatMap(\.entries).map(\.item)
+        #expect(off.contains(.defaults) && !off.contains(.downloads))
+        let gateOn = ModelsWindowModel.sidebar([], modelsTabEnabled: true).flatMap(\.entries).map(\.item)
+        #expect(gateOn.contains(.downloads))
+        #expect(SettingsAIView.showsProviders(modelsTabEnabled: false) == false)
+        #expect(SettingsAIView.showsProviders(modelsTabEnabled: true))
+    }
 }
