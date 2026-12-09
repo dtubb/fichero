@@ -30,9 +30,6 @@ struct PortPreflightTransportTests {
     func onlyHTTPSOwnsThePort() {
         #expect(EmbeddedBackendService.portPreflightApplies(transportMode: .https))
         #expect(!EmbeddedBackendService.portPreflightApplies(transportMode: .uds(path: "/tmp/fichero.sock")))
-        #if os(macOS)
-        #expect(!EmbeddedBackendService.portPreflightApplies(transportMode: .inMemory))
-        #endif
     }
 
     /// The socket path is irrelevant to the decision — it is the TRANSPORT that

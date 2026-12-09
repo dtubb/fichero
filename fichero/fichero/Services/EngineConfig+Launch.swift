@@ -14,13 +14,10 @@ extension EngineConfig {
     /// connection without code changes — both are read once at client
     /// construction and both are honoured only for a local engine:
     ///
-    /// - `FICHERO_FORCE_INMEMORY` (macOS only): drive the Python engine
-    ///   in-process via PythonKit (`.inMemory`). Lets a `⌘R` Debug build run the
-    ///   engine embedded in the app process — the "PythonKit for real" path.
     /// - `FICHERO_FORCE_UDS_PATH=/path/to/engine.sock`: dial the engine over an
     ///   AF_UNIX socket (`.uds`).
     ///
-    /// In-process wins if both are set. A configured remote host keeps `.https`,
+    /// A configured remote host keeps `.https`,
     /// except in a hermetic UI test whose explicit transport owns the launch.
     static var transportMode: TransportMode {
         localDebugTransportOverride() ?? transportMode(for: engineProvisioningStrategy())
@@ -36,13 +33,6 @@ extension EngineConfig {
         // A hermetic UI test explicitly owns its transport; a developer's saved
         // remote host must not redirect it away from the test engine.
         guard uiTesting || !hostRequiresRemoteConnection else { return nil }
-        #if os(macOS)
-        // Only when the package was built with the transport (#5271: off by default).
-        if TransportMode.inMemoryTransportAvailable,
-           let flag = env["FICHERO_FORCE_INMEMORY"], isTruthy(flag) {
-            return .inMemory
-        }
-        #endif
         if let socketPath = env["FICHERO_FORCE_UDS_PATH"], !socketPath.isEmpty {
             return .uds(path: socketPath)
         }
@@ -59,7 +49,7 @@ extension EngineConfig {
     }
 
     /// Treats common truthy spellings ("1", "true", "yes", "on") as enabled so
-    /// `FICHERO_FORCE_INMEMORY=1` and `=true` both work; anything else is off.
+    /// `FICHERO_FORCE_UDS=1` and `=true` both work; anything else is off.
     private static func isTruthy(_ value: String) -> Bool {
         ["1", "true", "yes", "on"].contains(value.trimmingCharacters(in: .whitespaces).lowercased())
     }

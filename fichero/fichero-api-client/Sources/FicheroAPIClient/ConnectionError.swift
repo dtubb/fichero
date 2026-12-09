@@ -324,14 +324,11 @@ private extension ConnectionError.Kind {
 }
 
 private extension TransportMode {
-    /// Short uppercase label for log lines: `HTTPS`, `UDS`, `in-process`.
+    /// Short uppercase label for log lines: `HTTPS`, `UDS`.
     var connectionLabel: String {
         switch self {
         case .https: return "HTTPS"
         case .uds: return "UDS"
-        #if os(macOS)
-        case .inMemory: return "in-process"
-        #endif
         }
     }
 }
