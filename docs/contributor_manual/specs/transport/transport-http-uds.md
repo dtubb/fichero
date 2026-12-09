@@ -29,7 +29,7 @@ The contract lives in `EngineConfig.transportMode` / `localDebugTransportOverrid
 territory (the table above). WHETHER the engine's own at-rest listen socket should default to
 UDS (removing the `portConflict` failure class entirely at the source, TCP+TLS brought up only
 when a sharing toggle is on) is a startup-lifecycle decision, not a client-dial decision — owned
-by `harness/engine-startup-lifecycle.md`'s `engine.uds-default-at-rest` behavior. Today `.https`
+by this spec's `transport.lan-listener-only-when-checked` (#4037; `harness/engine-startup-lifecycle.md` no longer restates it). Today `.https`
 is this spec's own documented default (table above), so the two specs currently agree; if that
 default ever changes, it changes there, not here.
 
@@ -120,10 +120,18 @@ behaviour's text changed.
 - Tests: fichero/Tests/Unit/general/Services/EngineSocketConflictTests.swift
 - Size: S
 
-#### Step 1.6 — a network listener only while Sharing is on (#5736)
+#### Step 1.6 — a network listener only while Sharing is on (#5736, #4037)
 - Behaviours: `transport.lan-listener-only-when-checked`
 - Tests: to write: test_share_on_listeners_to_spec.py (see For the owner: the line may be retired for `sharing.listener`)
 - Size: S
+
+#### Step 1.7 — the CLI dials over the Unix socket or pinned HTTPS, never unverified HTTP (#4083)
+- Behaviours: `connection.cli-transport-fails-closed`
+- Tests: to write: the CLI refuses a server address it can reach only over HTTP with no pin
+- Size: S
+
+The behaviour line is in `compute/targets-and-connection.md`, which has no build order; the step is here because this
+spec owns how a client dials the engine.
 
 ### Stage 2 — A remote host's panes
 

@@ -155,7 +155,6 @@ Panes adapt to the active mode — not all are shown at once.
 **UI State**:
 - **ViewContexts.swift** - View mode contexts (Library, Chat, Workflow, Search)
 - **SidebarState.swift** - Sidebar navigation state
-- **DragDropModel.swift** - Drag-and-drop state (Swift 6 compliant)
 - **WindowState.swift** - Window/tab state
 
 ## State Management Patterns

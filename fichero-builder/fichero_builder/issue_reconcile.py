@@ -436,10 +436,21 @@ def manual_state(text: str, tree: set[str]) -> str:
     return "TBD" if m.group(1).upper().startswith("TBD") else "PROSE"
 
 
+def issue_rows(state: str, fields: str, limit: int, gh: str | None = None, repo: str | None = None, cwd=None) -> list[dict]:
+    """`gh issue list` as rows: labels as names, milestone as its title ('' for none). RuntimeError when gh fails or answers badly."""
+    argv = [gh or GH, "issue", "list", *(["-R", repo] if repo else []), "--state", state, "--limit", str(limit), "--json", fields]
+    r = subprocess.run(argv, capture_output=True, text=True, timeout=600, cwd=str(cwd) if cwd else None)
+    if r.returncode != 0:
+        raise RuntimeError(f"gh issue list failed: {(r.stderr or r.stdout).strip()[-300:]}")
+    try:
+        return [{**i, "labels": [lb["name"] for lb in i.get("labels") or ()], "milestone": (i.get("milestone") or {}).get("title") or ""}
+                for i in json.loads(r.stdout or "[]")]
+    except (ValueError, KeyError, TypeError) as e:
+        raise RuntimeError(f"gh issue list answered badly: {e}") from e
+
+
 def issue_data() -> dict[int, dict]:
-    out = subprocess.run([GH, "issue", "list", "-R", REPO, "--state", "open", "--limit", "5000",
-                          "--json", "number,title,body,milestone"], capture_output=True, text=True, check=True)
-    return {i["number"]: i for i in json.loads(out.stdout)}
+    return {i["number"]: i for i in issue_rows("open", "number,title,body,milestone", 5000, repo=REPO)}
 
 
 def milestone_data() -> dict[str, dict]:
@@ -448,6 +459,39 @@ def milestone_data() -> dict[str, dict]:
     ms = [json.loads(line) for line in out.stdout.splitlines() if line.strip()]
     ms.sort(key=lambda m: m["state"] == "open")  # open last, so an open milestone wins a case-insensitive clash
     return {m["title"].lower(): m for m in ms}
+
+
+def issues_without_spec_link(specs: list[tuple[str, str]], bullets: list[Bullet], issues: dict[int, dict]) -> list[int]:
+    """Open issues citing no spec behaviour id: not owned by a bullet, not cited in any spec, naming no known behaviour id."""
+    owned = {n for b in bullets for n in b.owned}
+    cited_any = {int(n) for _, t in specs for n in ISSUE_CITE_RE.findall(t)}
+    known_ids = {b.behavior_id for b in bullets}
+    return sorted(n for n, i in issues.items()
+                  if n not in owned and n not in cited_any and not known_ids & set(BEHAVIOR_ID_RE.findall((i["title"] or "") + "\n" + (i["body"] or ""))))
+
+
+def nonok_without_open_issue(bullets: list[Bullet], issues: dict[int, dict]) -> list[dict]:
+    """GAP/PARTIAL/BROKEN bullets none of whose owned issues is open, each with the open issues whose text names it."""
+    out = []
+    for b in bullets:
+        if b.tag in ("GAP", "PARTIAL", "BROKEN") and not (b.owned & set(issues)):
+            hits = sorted(n for n, i in issues.items() if b.behavior_id in ((i["title"] or "") + (i["body"] or "")))
+            out.append({"spec": b.spec, "id": b.behavior_id, "tag": b.tag, "owned": sorted(b.owned),
+                        "proposal": hits, "evidence": f"open issue body names `{b.behavior_id}`" if hits else ""})
+    return out
+
+
+def spec_milestone_problems(specs: list[tuple[str, str]], judge) -> list[dict]:
+    """Behaviour specs with no milestone header (or TBD), or a milestone `judge(path, name)` refuses (it returns the problem, '' when fine)."""
+    out = []
+    for path, text in specs:
+        if path.rsplit("/", 1)[-1].startswith(("OPEN-", "SPEC-")) or not re.search(BEHAVIOR_START_RE.pattern, text, re.M):
+            continue
+        names = spec_milestones(text)
+        if not names:
+            out.append({"spec": path, "problem": "no milestone header or TBD"})
+        out += [{"spec": path, "problem": p} for n in names if (p := judge(path, n))]
+    return out
 
 
 def link_audit(ref: str) -> dict:
@@ -460,32 +504,16 @@ def link_audit(ref: str) -> dict:
     for b in bullets:
         for n in b.owned:
             ids_by_issue.setdefault(n, []).append(b)
-    cited_any = {int(n) for _, t in specs for n in ISSUE_CITE_RE.findall(t)}
-    known_ids = {b.behavior_id for b in bullets}
     res: dict = {}
-    # 1. open issues citing no spec behaviour id (owned, cited in a spec, or naming a behaviour id)
-    c1 = []
-    for n, i in issues.items():
-        named = known_ids & set(BEHAVIOR_ID_RE.findall((i["title"] or "") + "\n" + (i["body"] or "")))
-        if n not in ids_by_issue and n not in cited_any and not named:
-            c1.append(n)
-    res["1-no-spec-link"] = sorted(c1)
-    # 2. GAP/PARTIAL/BROKEN bullets with no open issue
-    c2 = []
-    for b in bullets:
-        if b.tag in ("GAP", "PARTIAL", "BROKEN") and not (b.owned & set(issues)):
-            hits = sorted(n for n, i in issues.items()
-                          if b.behavior_id in ((i["title"] or "") + (i["body"] or "")))
-            c2.append({"spec": b.spec, "id": b.behavior_id, "tag": b.tag, "owned": sorted(b.owned),
-                       "proposal": hits, "evidence": f"open issue body names `{b.behavior_id}`" if hits else ""})
-    res["2-nonok-no-open-issue"] = c2
+    res["1-no-spec-link"] = issues_without_spec_link(specs, bullets, issues)
+    res["2-nonok-no-open-issue"] = nonok_without_open_issue(bullets, issues)
     # 3. issue milestone != the milestone of the spec that owns it
     c3 = []
     for n, bs in ids_by_issue.items():
         if n not in issues:
             continue
         want = {m for b in bs for m in spec_milestones(next(t for p, t in specs if p == b.spec))}
-        have = (issues[n]["milestone"] or {}).get("title", "")
+        have = issues[n]["milestone"]
         if not want or have in want:
             continue
         exact = [mss[w.lower()]["title"] for w in want if w.lower() in mss]
@@ -493,22 +521,12 @@ def link_audit(ref: str) -> dict:
         c3.append({"number": n, "have": have, "want": sorted(want), "exists": bool(exact),
                    "safe": safe, "evidence": "; ".join(f"{b.behavior_id} ({b.spec})" for b in bs[:2])})
     res["3-milestone-mismatch"] = sorted(c3, key=lambda r: r["number"])
-    # 4. specs with no milestone / unknown milestone / empty milestone
-    c4 = []
-    for path, text in specs:
-        if path.rsplit("/", 1)[-1].startswith(("OPEN-", "SPEC-")) or not re.search(BEHAVIOR_START_RE.pattern, text, re.M):
-            continue
-        names = spec_milestones(text)
-        if not names:
-            c4.append({"spec": path, "problem": "no milestone header or TBD"})
-            continue
-        for n in names:
-            m = mss.get(n.lower())
-            if not m:
-                c4.append({"spec": path, "problem": f"milestone '{n}' does not exist on GitHub"})
-            elif m["open_issues"] + m["closed_issues"] == 0:
-                c4.append({"spec": path, "problem": f"milestone '{n}' is empty"})
-    res["4-spec-milestone"] = c4
+    def on_github(_path: str, n: str) -> str:
+        m = mss.get(n.lower())
+        if not m:
+            return f"milestone '{n}' does not exist on GitHub"
+        return f"milestone '{n}' is empty" if m["open_issues"] + m["closed_issues"] == 0 else ""
+    res["4-spec-milestone"] = spec_milestone_problems(specs, on_github)
     # 5. manual page missing (per spec; issues inherit through their owning bullets)
     c5 = []
     bad = {}
@@ -573,7 +591,7 @@ def link_apply_ruled(ref: str, log_path: str, dry: bool) -> dict[str, int]:
         for b in parse_bullets(path, text):
             for n in b.owned:
                 owners.setdefault(n, set()).add(path)
-    cur = {n: (i["milestone"] or {}).get("title", "") for n, i in issue_data().items()}
+    cur = {n: i["milestone"] for n, i in issue_data().items()}
     moves = []
     for n, paths in sorted(owners.items()):
         if n not in cur or len(paths) != 1:

@@ -976,33 +976,33 @@ by a person.
 
 ## Open questions (with recommendations)
 
-1. **Rows as nodes, or a table store of their own?** Recommendation: nodes (documents and entry nodes)
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: nodes with typed attributes (`source.extract.one-fact-one-home`). **Rows as nodes, or a table store of their own?** Recommendation: nodes (documents and entry nodes)
    with typed attributes. One home, the existing query, the existing export; a separate table store
    would be a second place for the same fact (`source.extract.one-fact-one-home`).
-2. **Where a muster roll's soldiers live.** Recommendation: one entry node per soldier under the page,
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Where a muster roll's soldiers live.** Recommendation: one entry node per soldier under the page,
    with the child prototype and the lines it covers; the same unit the diary splitter makes.
-3. **When does extraction make an entity?** Recommendation: never by itself. A row refers to an entity
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: never by itself. **When does extraction make an entity?** Recommendation: never by itself. A row refers to an entity
    through an `entity_ref` field; the entity exists through linking, confirmed by a person. Extraction
    that created a Soldier per row would make 41,000 entities to merge later.
-4. **May a model propose a prototype?** Recommendation: yes, from a sample of 20 to 50 units, as a
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: yes, as a proposal. **May a model propose a prototype?** Recommendation: yes, from a sample of 20 to 50 units, as a
    proposal; nothing exists until accepted.
-5. **Auto-accept thresholds.** Recommendation: none by default; a person sets one per column after
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: none by default. **Auto-accept thresholds.** Recommendation: none by default; a person sets one per column after
    seeing a checked sample's accuracy at that level. Find the Documents' 95% rule is for a calibrated
    score; a self-report is not one.
-6. **What is confidence?** Recommendation: agreement (two readings, checks, measured accuracy) is the
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **What is confidence?** Recommendation: agreement (two readings, checks, measured accuracy) is the
    confidence used for thresholds; the self-report is shown but never acted on.
-7. **Text or image by default?** Recommendation: the tied reading when its CER is under the project's
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Text or image by default?** Recommendation: the tied reading when its CER is under the project's
    bar; it gives line anchors. A vision model only where there is no reading good enough, with the
    anchor then found on the best reading after the fact, or `none`.
-8. **Per project or shared question sets?** Recommendation: per project, promotable to a collection
+8. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Per project or shared question sets?** Recommendation: per project, promotable to a collection
    like models and prototypes (#5539; `finding-documents.md` question 1).
-9. **Export unreviewed values?** Recommendation: yes, with their status and maker in every format, and
+9. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Export unreviewed values?** Recommendation: yes, with their status and maker in every format, and
    one switch for confirmed only. Hiding machine values would hide most of a 41,000-row table.
-10. **The student's shape.** Recommendation: decide by the first bake-off between a small LM with a
+10. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the first bake-off decides. **The student's shape.** Recommendation: decide by the first bake-off between a small LM with a
     LoRA answering with spans and a per-field span tagger, on the synthetic box, then a real one.
-11. **Milestone for #5636.** Recommendation: `source-model`, beside #5365, so the job, the fields and
+11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: `source-model`. **Milestone for #5636.** Recommendation: `source-model`, beside #5365, so the job, the fields and
     the citation rule are one milestone.
-12. **The name "Extract Table".** Recommendation: rename the existing workflow (a table drawn on the
+12. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **The name "Extract Table".** Recommendation: rename the existing workflow (a table drawn on the
     page) "Transcribe a Table", and keep "Extract to a Table" for this spec's step.
 
 ### Ruled by the owner, 2026-11-30 (inventories and things)

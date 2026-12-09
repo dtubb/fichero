@@ -107,7 +107,7 @@ Questions 31 to 52 in `questions.yaml`, each answered on 2026-12-01. The ruling 
 
 | Q | The answer | Where it changes the plan |
 |---|---|---|
-| 31 | The tier 1 engine milestones are approved in intent: `observable-data-layer`, `audited-action-layer`, `engine-startup-lifecycle`, `importer`, `undo-trash-rollback`. `undo-trash-rollback` folds the safety specs (`safety/`, `ui/undo-everywhere.md`) into one current spec. `segment-representations`: slice 0 is approved; it may merge into `source-model` | 1.0 (milestone 1); `build-order.md`, tier 1 and line 10 |
+| 31 | The tier 1 engine milestones are approved in intent: `observable-data-layer`, `audited-action-layer`, `engine-startup-lifecycle`, `importer`, `undo-trash-rollback`. `undo-trash-rollback` folds the safety specs (`safety/`, `safety/undo-trash-rollback.md`) into one current spec. `segment-representations`: slice 0 is approved; it may merge into `source-model` | 1.0 (milestone 1); `build-order.md`, tier 1 and line 10 |
 | 32 | A new milestone, `capture` (#373), with its own spec: the person and the researcher agent capture through one audited path | `build-order.md`, tier 7 planned; the spec is to be written |
 | 33 | #4609: PyMuPDF is replaced by pypdfium2 and pypdf now, as an early importer step | `build-order.md`, line 5 |
 | 34 | #5906 comes first in `source-model` | 1.0 (milestone 1); `build-order.md`, line 7 |
@@ -144,6 +144,11 @@ milestone is closed; only then does the next one get lanes. Counts are of `[OK]`
 `[BROKEN]` tags in each spec on 2026-12-01 (legend lines included, so they are close, not exact). "Steps" counts the
 `Step` headings of the spec's build order. "Next" is the first step in that order: no spec marks its built steps in a
 way that can be counted, so what is done is read from the `[OK]` count.
+
+Changed by the owner ruling 2026-12-08: milestone 2, the runner (`recipes-run` and `activity`, tier 2 of `build-order.md`), gets
+its lanes from that day, beside milestone 1 and the engine milestones of tier 1, not after them, so Alpha 1 (20
+December: Find Regions, Find Lines and Read on 200 pages) can be met. Tier 1 keeps its lanes; `source-model` stays in
+tier 1 and does not hold Alpha 1. Milestones 3 to 5 still wait.
 
 **1. The source model.** GitHub milestone `source-model`. Waits on source-audit-1, which gives the specs below without
 a build order one, folds `segment-representations.md` into `segments-and-geometry.md`, `line-editor.md` into
@@ -756,7 +761,10 @@ The order is `specs/build-order.md`'s; this section is the reasons. The two numb
 2026-12-01 and 2026-11-28, and the table of phases and lanes at the end is of 2026-11-28: `specs/roadmap.yaml` holds
 each phase's lanes and milestones now.
 
-**Since 2026-12-01: the five milestones of section 1.0**, each finished before the next gets lanes.
+**Since 2026-12-01: the five milestones of section 1.0**, each finished before the next gets lanes, with one exception
+(owner ruling 2026-12-08): the runner (2) is worked beside the source model (1) and the rest of tier 1 from that day. Alpha 1
+(20 December) is Find Regions, Find Lines and Read on 200 pages, which is the runner's and Activity's work; waiting for
+all of tier 1 would miss the date. Tier 1 keeps its lanes, and `source-model` stays in tier 1 without holding Alpha 1.
 
 1. **The source model first.** Documents, pages, the segment store, attributes and kinds are what every other part
    reads and writes. A segment, a run's output and a table row are all kept in it, so a change to it later is a change

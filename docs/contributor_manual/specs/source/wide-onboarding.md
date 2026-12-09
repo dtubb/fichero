@@ -1058,11 +1058,11 @@ After each slice: `ruff`, the slice's pytest with `PYTHONPATH` on the worktree's
 
 ## Open questions for the owner
 
-3. **The tie's method** (section G): the alignment stays anchored on the chosen line reader's rough
+3. **Ruled** (manager 2026-11-30; the owner may change it): the default stands (owner 2026-10-31); no second method is built until the owner asks for one to be tried beside it. **The tie's method** (section G): the alignment stays anchored on the chosen line reader's rough
    read, with the untied remainder kept and the threshold measured — taken as a DEFAULT (owner
    2026-10-31, "keep the untied-remainder list"); still open only whether the owner wants another
    method tried beside it. Everything else of the earlier question 3 is ruled.
-6. **What the material's condition and script change.** Damaged handwriting may do well with several
+6. **Ruled** (manager 2026-11-30; the owner may change it): the mapping under ruling 7 stays the default. Beyond it nothing is listed by hand: the bake-off of `source/readers.md` decides for a script and a condition by measured error, and the owner may add a row at any time. **What the material's condition and script change.** Damaged handwriting may do well with several
    review passes where a single reader does not, and an unusual script (for example Cherokee) may need a
    different reader or segmenter, or training, where the defaults fail. The mapping under ruling 7 is the
    DEFAULT; which condition and script answers steer which steps beyond it is for the owner to list.

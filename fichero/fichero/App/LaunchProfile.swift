@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 import OSLog
 
 nonisolated private let logger = Logger(subsystem: "app.fichero.fichero", category: "LaunchProfile")
@@ -63,7 +64,14 @@ enum LaunchProfile {
         logger.info("⏱ \(label, privacy: .public) @ \(elapsedMs, format: .fixed(precision: 1))ms")
         signposter.emitEvent(name, id: .exclusive, "\(detail, privacy: .public)")
         emitToStderrIfProfiling(label)
+        if let line = summaries.withLock({ $0.record(name.description, atMs: elapsedMs) }) {
+            logger.info("⏱ \(line, privacy: .public)")
+            if profileToStderr { FileHandle.standardError.write(Data("⏱ \(line)\n".utf8)) }
+        }
     }
+
+    /// The milestone times of this launch; yields the summary line once, when the last step is logged.
+    nonisolated private static let summaries = OSAllocatedUnfairLock(initialState: LaunchSummary())
 
     /// Also print the milestone to stderr when `FICHERO_LAUNCH_PROFILE_STDOUT=1`.
     /// (#4690, corrected 2026-09-17: this used to blame TCC — a shell lacking

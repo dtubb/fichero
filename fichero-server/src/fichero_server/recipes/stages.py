@@ -281,7 +281,7 @@ def answers_revision(stage: Stage, answers: dict[str, Any] | None, recipe: dict[
     steps = [{k: s.get(k) for k in ("id", "job", "model", "settings", "runs_on")}
              for s in (recipe or {}).get("steps") or [] if str(s.get("job")) in stage.jobs]
     blob = json.dumps({"answers": {k: given[k] for k in sorted(keys) if k in given}, "steps": steps}, sort_keys=True, default=str)
-    return hashlib.sha1(blob.encode("utf-8")).hexdigest()[:12]
+    return hashlib.sha1(blob.encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
 
 
 def _translating(recipe: dict[str, Any] | None, answered: dict[str, Any]) -> tuple[bool, bool]:

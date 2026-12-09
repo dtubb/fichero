@@ -873,3 +873,35 @@ def test_a_step_start_refused_by_newer_rules_stays_queued_never_blocked_with_one
     assert len(follows) == 1 and len([r for r in journal.read() if r["event"] == "alert"]) == 1
     assert len([r for r in journal.read() if r["event"] == "queue" and r.get("step") == "1.1" and r.get("state") == "queued" and "rules newer" in r.get("detail", "")]) == 1
 
+
+
+def test_a_landed_burn_steps_issues_never_reach_the_old_reconcile_closer(state):
+    """dev-workflows.tool.burn: the verdicts settle a burn batch; the CLOSE/KEEP reconcile would close or comment on an owner issue."""
+    queue.add("burn-m1", "/w/m1", "burn-1", str(state / "b1.1"), [7, 8])
+    fake = Fake()
+    seen = []
+    fake.procs.reconcile = lambda the_lane, step, head: (seen.append(step["step"]), [])[1]
+    assert run(fake) == 0
+    assert steps()["burn-1"]["state"] == "landed" and seen == []
+    queue.add("m2", "/w/m2", "1.1", str(state / "b1.1"), [7])
+    assert run(fake) == 0 and seen == ["1.1"], "a non-burn lane still reconciles"
+
+
+def test_a_lane_whose_feed_folder_is_gone_is_stopped_and_its_queued_step_starts_a_fresh_session(state, monkeypatch):
+    """2026-12-06: a lane kept the feed path of an old session whose folder was gone; stop raised FileNotFoundError every tick."""
+    (state / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n'
+                                        '[models]\nproviders = ["claude-code"]\nbuilder = { provider = "claude-code", model = "sonnet" }\nreviewer = { provider = "claude-code", model = "opus" }\n')
+    monkeypatch.setattr(queue, "run_alive", lambda j, feed: False)
+    real_stop = queue.real_procs(state).stop
+    gone = state / "inbox-old"
+    lane(state)
+    queue.save([{**x, "feed": str(gone)} for x in queue.load()])  # the old session's feed path, its folder never made
+    fake = Fake()
+    fake.procs.stop = lambda lane_: (fake.stops.append(lane_["id"]), real_stop(lane_))[1]
+    handles = {}
+    queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert fake.stops == ["m1"] and not gone.exists() and queue.load()[0]["feed"] == ""
+    assert [r["detail"] for r in journal.read() if r.get("state") == "stop"] == [f"the feed folder {gone} is gone: the session is treated as stopped"]
+    assert not [r for r in journal.read() if r["event"] == "lane-error"]
+    queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert fake.starts == [("m1", "1.1", 1)], "a fresh session starts for the queued step"

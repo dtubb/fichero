@@ -194,14 +194,18 @@ def _patch_ids(repo, since: str, head: str) -> dict:
     return out
 
 
-def foreign_commits(repo, since: str, head: str, others) -> list[tuple[str, str]]:
+def foreign_commits(repo, since: str, head: str, others, landed: str = "") -> list[tuple[str, str]]:
     """[(other lane/step, "<sha> <subject>")] of the commits of since..head whose patch-id is one of another lane's unlanded step's
-    commits (its own range over the same base). [] when none, or when nothing can be read."""
+    commits (its own range over the same base). A commit whose patch-id is also in since..`landed` (origin/<land branch>) has landed:
+    it is no lane's, so it is never matched. [] when none, or when nothing can be read."""
     if not since or not others:
         return []
     try:
         since = since if re.fullmatch(r"[0-9a-f]{40}", since) else r_since(repo, since)  # a branch name: its sha in the engine repo
         mine = _patch_ids(repo, since, head)
+        if landed and not _git(repo, "cat-file", "-e", f"{landed}^{{commit}}").returncode:
+            gone = set(_patch_ids(repo, since, landed))
+            mine = {p: c for p, c in mine.items() if p not in gone}
         hits = []
         for key, other in others:
             if not other or _git(repo, "cat-file", "-e", f"{other}^{{commit}}").returncode:
@@ -333,12 +337,7 @@ def check_since(a, repo: str, branch: str, head: str = "") -> str:
     took b6b0fb447b's own test file as the step's, and red-on-base said "NOT RED ON BASE" for it on seg-tools and console."""
     if base := getattr(a, "stack_base", ""):
         return base
-    tip = land_tool.resolve_branch(repo, branch)
-    if head and tip:
-        o = _git(repo, "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}^{{commit}}").stdout.strip()
-        if o and o != tip and all(_git(repo, "merge-base", "--is-ancestor", x, y).returncode == 0 for x, y in ((tip, o), (o, head))):
-            return o
-    return tip
+    return land_tool.review_base(repo, branch, head)
 
 
 def regen(a, branch: str, before: str) -> str:
@@ -767,7 +766,7 @@ MOVES = 6  # ponytail: a busier landing branch than six moves in one chain is a 
 
 # What a base delta can change, by where it lands: the rungs that must run again for it (manager 2026-11-24 throughput review).
 # A path in none of these classes has no cheap answer, so the whole ladder runs.
-_RERUN = (("guards",), ("build",), ("red-on-base", "guards", "unit"))
+_RERUN = (("guards",), ("build", "compile"), ("red-on-base", "guards", "unit"))
 
 
 def _delta_class(path: str) -> int:
@@ -983,7 +982,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
         head = do_fetch(a, repo, branch)
         if not step("fetch", bool(head), head or f"could not fetch the worktree branch into {repo}"):
             return no("error", f"could not fetch the worktree's branch into {repo}")
-        if (others := getattr(a, "foreign_heads", ())) and (foreign := foreign_commits(repo, branch, head, others)):
+        if (others := getattr(a, "foreign_heads", ())) and (foreign := foreign_commits(repo, branch, head, others, f"origin/{branch}")):
             # 2026-11-27 05:14: told of a train conflict, kg-readable 2.3's worker MERGED the training lane's branch; the rebase after it
             # flattened ~25 training commits into the step. A step never carries another lane's unlanded commits into a check
             step("foreign", False, f"{len(foreign)} commit(s) of another lane's unlanded step")

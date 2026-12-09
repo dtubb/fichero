@@ -8,7 +8,8 @@ import json
 import math
 import re
 
-_LAUNCH = re.compile(r"⏱ (.+?) @ (\d+(?:\.\d+)?)ms\s*$")
+_LAUNCH = re.compile(r"⏱ (?!launch summary:)(.+?) @ (\d+(?:\.\d+)?)ms\s*$")
+_SUMMARY_OVER = re.compile(r"⏱ launch summary: (.*?)(?: @ \d+(?:\.\d+)?ms)?\s*$")
 _TOOK = re.compile(r"⏱ (.+?) took (\d+(?:\.\d+)?)ms(?:: (.*))?$")
 _LAP = re.compile(r"(.+?) (\d+(?:\.\d+)?)ms$")
 _DETAIL = re.compile(r"\s*\([^()]*\)$")  # a trailing "(detail)" is the call's context, not part of the phase's name
@@ -73,14 +74,19 @@ LAUNCH_MILESTONES = {
     "will_finish": "applicationWillFinishLaunching — engine connect starts",
     "connect": "connect() entry — main actor reached",
     "first_on_appear": "LibraryWindow first onAppear",
+    "first_frame": "ContentView first-frame — main content visible",
+    "ready": "markReady",
+    "front_library": "front library ready",
+    "all_libraries": "all libraries ready",
 }
-#: ms. The first window within 3 s of process start; `connect()` on the main actor within 1 s of willFinishLaunching.
-LAUNCH_BUDGETS_MS = {"first_on_appear_ms": 3000, "connect_after_will_finish_ms": 1000}
+#: ms. The first window within 3 s of process start; `connect()` on the main actor within 1 s of willFinishLaunching; the first
+#: frame within 1.5 s of process start; the front project within 1.5 s and every project within 3 s of `markReady`.
+LAUNCH_BUDGETS_MS = {"first_on_appear_ms": 3000, "connect_after_will_finish_ms": 1000, "first_frame_ms": 1500,
+                     "front_library_after_ready_ms": 1500, "all_libraries_after_ready_ms": 3000}
 
 
-def launch_budgets(lines) -> dict:
-    """The first launch in `lines` (the app's `⏱ name @ N ms` lines) against LAUNCH_BUDGETS_MS. `ok` only when every milestone was
-    logged and every figure is inside its budget: a launch that logged no milestone was not measured, and that is a red."""
+def launch_marks(lines) -> dict[str, float]:
+    """Milestone name -> ms since process start, from the first launch in `lines`; a `(detail)` suffix is dropped from the name."""
     at: dict[str, float] = {}
     last = None
     for line in lines:
@@ -92,13 +98,34 @@ def launch_budgets(lines) -> dict:
             break  # a second launch starts again from zero
         last = elapsed
         at.setdefault(name, elapsed)
+    return at
+
+
+def launch_budgets(lines) -> dict:
+    """The first launch in `lines` (the app's `⏱ name @ N ms` lines) against LAUNCH_BUDGETS_MS. `ok` only when every milestone was
+    logged and every figure is inside its budget: a launch that logged no milestone was not measured, and that is a red."""
+    lines = list(lines)
+    at = launch_marks(lines)
     missing = [name for name in LAUNCH_MILESTONES.values() if name not in at]
     figures = {}
     if not missing:
         figures = {"first_on_appear_ms": at[LAUNCH_MILESTONES["first_on_appear"]],
-                   "connect_after_will_finish_ms": round(at[LAUNCH_MILESTONES["connect"]] - at[LAUNCH_MILESTONES["will_finish"]], 3)}
+                   "connect_after_will_finish_ms": round(at[LAUNCH_MILESTONES["connect"]] - at[LAUNCH_MILESTONES["will_finish"]], 3),
+                   "first_frame_ms": at[LAUNCH_MILESTONES["first_frame"]],
+                   "front_library_after_ready_ms": round(at[LAUNCH_MILESTONES["front_library"]] - at[LAUNCH_MILESTONES["ready"]], 3),
+                   "all_libraries_after_ready_ms": round(at[LAUNCH_MILESTONES["all_libraries"]] - at[LAUNCH_MILESTONES["ready"]], 3)}
     over = [f"{name} {value} > {LAUNCH_BUDGETS_MS[name]}" for name, value in figures.items() if value > LAUNCH_BUDGETS_MS[name]]
+    over += _summary_steps_over(lines)
     return {"ok": not missing and not over, "figures": figures, "over": over, "missing": missing}
+
+
+def _summary_steps_over(lines) -> list[str]:
+    """The steps the app's first `launch summary:` line marks OVER, as `launch summary: <step> <ms>/<budget> ms` (#7262)."""
+    for line in lines:
+        m = _SUMMARY_OVER.search(_message(line))
+        if m:
+            return [f"launch summary: {row[:-len(' OVER')]}" for row in m.group(1).split(", ") if row.endswith(" OVER")]
+    return []
 
 
 def _kv(rest: str) -> dict:

@@ -186,33 +186,17 @@ struct StatusIslandMessage: Equatable {
         "9,999 documents selected"
     ]
 
-    /// The short form of a string the app did not author.
+    /// The short form of any string the island shows that the app did not author
+    /// (a backend task name, an import line or error, an item's or folder's name).
     ///
-    /// NOT a silent truncation: it is a named, tested seam that exists because
-    /// a backend task name or an OS error string has no length contract, and
-    /// the alternative — letting SwiftUI clip it at render time — is the bug.
-    /// Clips on a word boundary where one is available so the result reads as
-    /// a phrase rather than a severed word, and the full text stays where it
-    /// already was (the activity popover, the import surface).
+    /// NOT a silent truncation: it is a named, tested seam, because the
+    /// alternative — letting SwiftUI clip it at render time — is the bug. The cut
+    /// is in the middle, so the end (the page number, `_001`, the extension)
+    /// still shows; the full text stays where it already was (the tooltip, the
+    /// activity popover, the import surface).
     ///
-    /// A string already within budget is returned untouched, so this can never
-    /// shorten something that did not need it.
+    /// A string already within budget is returned untouched.
     static func shortForm(_ text: String) -> String {
-        clipped(text) { flattened in
-            let room = budget - 1
-            let clipped = flattened.prefix(room)
-            if let lastSpace = clipped.lastIndex(of: " ") {
-                let words = clipped[..<lastSpace].trimmingCharacters(in: .whitespaces)
-                // Only prefer the word boundary when it leaves a usable phrase; a
-                // single very long word would otherwise collapse to just "…".
-                if words.count >= room / 2 { return words + "…" }
-            }
-            return String(clipped) + "…"
-        }
-    }
-
-    /// An item's name within budget, cut in the middle so its end (the page number, `_001`) still shows (#6743).
-    static func itemName(_ text: String) -> String {
         clipped(text) { flattened in
             let room = budget - 1
             let tail = room / 2
@@ -300,7 +284,7 @@ struct StatusIslandMessage: Equatable {
         // ONE selection: the island names the ITEM (Daniel, 2026-08-23) —
         // what is selected, not which view shows it.
         if selection.count == 1, let label = selection.label, !label.isEmpty {
-            return .init(text: itemName(label), isError: false)
+            return .init(text: shortForm(label), isError: false)
         }
         // AMBIENT background work sits BELOW the selection (Daniel, 2026-09-06):
         // it runs nearly continuously under the always-on-background rule, so
@@ -312,7 +296,7 @@ struct StatusIslandMessage: Equatable {
         // quiet idle): name the OPEN folder — the island never sits empty —
         // and say "Nothing selected" only when there is no folder either.
         if let context = selection.contextLabel, !context.isEmpty {
-            return .init(text: itemName(context), isError: false)
+            return .init(text: shortForm(context), isError: false)
         }
         return .init(text: "Nothing selected", isError: false)
     }

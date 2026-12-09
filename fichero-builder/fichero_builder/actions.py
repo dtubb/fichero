@@ -67,7 +67,7 @@ def fetch(root, head: str, branch: str, timeout_s: float) -> dict:
 
 def guards_key(head: str, pinned: str, names) -> str:
     """The run's name tail: the same head, pinned sha and set of guards give the same key, in any order."""
-    return hashlib.sha1("\n".join([head, pinned, *sorted(names)]).encode()).hexdigest()[:16]
+    return hashlib.sha1("\n".join([head, pinned, *sorted(names)]).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 def fetch_guards(root, head: str, branch: str, pinned: str, names, timeout_s: float, h=None) -> dict:

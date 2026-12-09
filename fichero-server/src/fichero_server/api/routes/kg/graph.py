@@ -17,7 +17,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
-from fichero_server.knowledge._common import stated_confidence
+from fichero_server.knowledge._common import stated_confidence, statement_band
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.main import document_reader, entity_visible, get_library_database, whole_library_reader_only
 from fichero_server.db import Database
@@ -407,6 +407,7 @@ class NeighborhoodEdge(BaseModel):
     claim_type: str | None = None
     epistemic_status: str | None = None
     confidence: float | None = None
+    confidence_band: str | None = None  # low | medium | high, from `statement_band`
     # The statement's when and where (#6773): the claim's normalised span and its free-text place,
     # with the place's entity id when that text is a known name or alias.
     time_start: str | None = None
@@ -1032,6 +1033,7 @@ def _make_edge(
 ) -> NeighborhoodEdge:
     """Build a NeighborhoodEdge from a claim row, copying source provenance, when and where."""
     place = (claim.claim_location or "").strip() or None
+    stated = stated_confidence(claim.confidence, claim.confidence_source)
     return NeighborhoodEdge(
         source_id=source_id,
         target_id=target_id,
@@ -1055,7 +1057,8 @@ def _make_edge(
             and hasattr(claim.epistemic_status, "value")
             else str(claim.epistemic_status) if claim.epistemic_status else None
         ),
-        confidence=stated_confidence(claim.confidence, claim.confidence_source),
+        confidence=stated,
+        confidence_band=statement_band(stated),
         time_start=claim.time_start,
         time_end=claim.time_end,
         time_precision=claim.time_precision,

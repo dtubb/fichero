@@ -364,7 +364,7 @@ _BUILTIN_DOCUMENT_PROTOTYPE_SEEDS: tuple[dict[str, Any], ...] = (
     },
     {
         "key": _RESEARCH_WORKSPACE_PROTOTYPE_KEY,
-        "label": "Research Workspace",
+        "label": "Research Folder",
         "color": "#0A84FF",
         "parent_key": _FOLDER_PROTOTYPE_KEY,
         "attributes": {
@@ -3025,6 +3025,7 @@ class Database(DatabaseEmbeddingMixin):
         return SavedSearch(
             id=doc.id,
             query=query,
+            name=attrs.get("name"),
             is_smart_search=bool(attrs.get("is_smart_search", True)),
             filters=attrs.get("filters"),
             search_type=str(attrs.get("search_type", "hybrid")),
@@ -4878,6 +4879,7 @@ class Database(DatabaseEmbeddingMixin):
         )
         attributes.update({
             "query": saved.query,
+            "name": saved.name,
             "filters": saved.filters,
             "is_smart_search": saved.is_smart_search,
             "search_type": saved.search_type,
@@ -4887,8 +4889,8 @@ class Database(DatabaseEmbeddingMixin):
             "folder_path": saved.folder_path,
         })
 
-        doc = existing or Document(id=saved.id, name=saved.query)
-        doc.name = saved.query
+        doc = existing or Document(id=saved.id, name=saved.name or saved.query)
+        doc.name = saved.name or saved.query
         doc.node_kind = _SAVED_SEARCH_NODE_KIND
         doc.doc_type = DocType.folder
         doc.prototype_key = _SAVED_SEARCH_PROTOTYPE_KEY
@@ -5767,11 +5769,16 @@ class Database(DatabaseEmbeddingMixin):
             ).fetchall()
         except Exception:
             return  # no entity table yet: nothing to migrate
+        history = None
         for (entity_id,) in rows:
             entity = self.get(KnowledgeEntity, entity_id)
             if entity is None or not (entity.metadata or {}).get("authority_links"):
                 continue
-            for refused in migrate_authority_links(self, entity):
+            if history is None:
+                from fichero_server.knowledge.merge_history import merge_records
+
+                history = merge_records(self)
+            for refused in migrate_authority_links(self, entity, history):
                 logger.warning("authority link on entity %s refused in migration: %s", entity_id, refused)
 
     def _backfill_claim_links_to_library_links(self) -> None:

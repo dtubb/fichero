@@ -944,16 +944,11 @@ def delete_entity_impl(
     entity_id: str,
     *,
     cascade_claims: bool = False,
-    actor: str,
-    write_mutation_log: bool = True,
 ) -> tuple[dict, list[dict[str, str]]]:
     """Delete an entity, either cascading its claims or repointing them.
 
-    ``write_mutation_log``: #4864 (audit.one-operation-has-one-undo) -- the
-    registered ``entity.delete`` action passes False, because its own
-    ActionAudit is the one trail and ``entity.restore`` the one undo. Only
-    callers with NO undoable action behind them (the NLP-draft purge) keep
-    the older ``MutationLog`` row as their per-row trail.
+    Writes no log of its own: the registered action that calls it records the
+    ``ActionAudit`` row (``entity.delete``, with ``entity.restore`` as its undo).
 
     #4863 (kg.delete.clears-entity-links): a DELETED entity is not merely
     absorbed the way a merge's target is — it no longer exists at all — so
@@ -975,8 +970,6 @@ def delete_entity_impl(
     entity = db.get(KnowledgeEntity, entity_id)
     if entity is None:
         raise HTTPException(status_code=404, detail=f"Entity not found: {entity_id}")
-
-    before_state = entity.model_dump(mode="json")
 
     dependent = _claims_a_delete_touches(db, entity_id)
     claim_field_clears: list[dict[str, str]] = []
@@ -1016,28 +1009,6 @@ def delete_entity_impl(
         )
 
     db.delete(entity)
-
-    if not write_mutation_log:
-        return {"entity_id": entity_id}, claim_field_clears
-
-    try:
-        from fichero_server.models.knowledge import MutationLog, MutationOperationType
-
-        db.save(
-            MutationLog(
-                entity_type="KnowledgeEntity",
-                entity_id=entity_id,
-                operation=MutationOperationType.delete,
-                before_state=before_state,
-                after_state=None,
-                # #4415: name the actor; never let it default.
-                created_by=actor,
-            )
-        )
-    except Exception as exc:
-        logging.getLogger(__name__).warning(
-            "delete_entity: mutation log write failed: %s", exc
-        )
 
     return {"entity_id": entity_id}, claim_field_clears
 
@@ -1100,8 +1071,6 @@ def _action_delete_entity(
         db,
         params.entity_id,
         cascade_claims=params.cascade_claims,
-        actor=ctx.actor,
-        write_mutation_log=False,
     )
     spec = ChangeSpec(
         domains=["entity"],

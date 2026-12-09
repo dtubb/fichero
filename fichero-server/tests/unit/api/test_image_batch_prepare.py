@@ -111,7 +111,10 @@ def test_a_turn_is_copied_as_degrees_and_a_square_needs_its_four_corners(db, tmp
 
 
 # --- POST /api/images/batch-apply takes every image operation (`prep.cleanup.*`, #6192) -----------------------------
-from tests.unit.api.test_batch_image_apply import batch_manager  # noqa: E402,F401  (the library's batch manager)
+from tests.unit.api.test_batch_image_apply import (  # noqa: E402,F401  (the library's batch manager; the engine's own temp dir)
+    batch_manager,
+    engine_temp_dir_is_this_tests_own,
+)
 
 
 def _apply(client, folder, operation, **extra):
@@ -156,14 +159,17 @@ def test_undo_on_the_batch_removes_every_step_it_added_and_only_those(db, client
     folder, docs = _folder(db, 3)
     registry.invoke(db, "image.rotate", {"document_id": docs[0].id, "angle": 90}, _ctx(db.path.parent))
     kept = list(_ops(db, docs[0].id))
-    batch_id = _apply(client, folder, "contrast", params={"factor": 1.2}).json()["batch_id"]
+    applied = _apply(client, folder, "contrast", params={"factor": 1.2})
     assert all(len(_ops(db, d.id)) >= 1 for d in docs)
+    named = applied.headers["X-Fichero-Audit-Ids"].split(",")
+    assert len([a for a in db.query(ActionAudit) if a.id in named and a.action_name == "image.set_operations"]) == 3
 
-    undone = client.post(f"/api/images/batch-apply/{batch_id}/undo")
+    undone = client.post("/api/actions/audit/undo", json={"audit_ids": named})
 
-    assert undone.status_code == 200 and set(undone.json()["removed_step_document_ids"]) == {d.id for d in docs}
+    assert undone.status_code == 200, undone.text
     assert _ops(db, docs[0].id) == kept, "the person's own earlier step stays"
     assert all(_ops(db, d.id) == [] for d in docs[1:])
+    assert client.post(f"/api/images/batch-apply/{applied.json()['batch_id']}/undo").status_code in (404, 405)
 
 
 def test_deleting_one_pages_step_leaves_the_rest_of_the_batch(db, client, batch_manager):  # noqa: F811

@@ -50,26 +50,13 @@ extension KnowledgeGraphInspectorSection {
     // Promoted `private` → internal: called from `body` (+ core) and the reload
     // button in kgMiniToolbar (+Toolbar).
     func loadStatements() async {
-        isLoading = true
-        loadError = nil
-        defer { isLoading = false }
-
-        do {
-            let response = try await entityService.documentKnowledgeGraph(
-                documentId: documentId,
-                includeChildren: includeChildren
-            )
-            claims = response.claims
-            canonicalGroups = response.groups
+        await claimStore.loadDocumentGraph(
+            documentId: documentId,
+            includeDescendants: includeChildren
+        )
+        if loadError == nil {
             syncSelectionToLoadedClaims()
-        } catch {
-            if error.isCancellationError {
-                // Task superseded by a newer page selection — not a load failure.
-                return
-            }
-            loadError = "Couldn't load: \(error.localizedDescription)"
-            claims = []
-            canonicalGroups = []
+        } else {
             claimSelection = []
             claimSelectionAnchor = nil
         }
@@ -268,8 +255,8 @@ extension KnowledgeGraphInspectorSection {
         }
 
         do {
-            let response = try await kgCurationService.pruneTrivialClaims(scope: scope)
-            await loadStatements()
+            // The prune bumps `claimStore.changeToken`; the section's `.onChange` re-reads.
+            let response = try await claimStore.pruneTrivialClaims(scope: scope)
             claimSelection = []
             claimSelectionAnchor = nil
 

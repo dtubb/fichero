@@ -105,8 +105,8 @@ struct SidebarView: View {
     @State var alwaysThereTypeEditorLibrary: LibraryManager.LibraryReference?
 
     /// The store-observer chains, held by reference so `setupServiceObservers()` can supersede
-    /// the set a previous call armed (see `SidebarObserverChains`).
-    @State var observerChains = SidebarObserverChains()
+    /// the set a previous call armed (see `ObserverChains`).
+    @State var observerChains = ObserverChains()
     // Internal (not private) so the extracted `handleSelectionChange` routing in
     // SidebarView+SelectionHandling.swift can read/update it (#2548).
     @State var lastHandledSelectionDestination: SidebarDestination?

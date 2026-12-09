@@ -337,7 +337,7 @@ extension LibraryView {
         if phase == .loadingDocuments, let id = libraryManager.currentLibraryId,
            let library = libraryManager.openLibraries.first(where: { $0.id == id }),
            let opening = LibraryOpeningProgress.message(name: library.displayName, id: id, order: libraryManager.launchOpenOrder,
-                                                      loaded: libraryManager.loadedLibraryIds) {
+                                                      loaded: libraryManager.loadedIds) {
             return opening
         }
         // `.empty`/`.loaded`/`.failed` have their own views and never reach the
@@ -423,7 +423,7 @@ extension LibraryView {
             // same request Project › Set Up… makes, presented by the window.
             if projectOffersSetUp(
                 reason: reason,
-                isLoaded: libraryManager.loadedLibraryIds.contains(windowState.libraryId),
+                isLoaded: libraryManager.isLoaded(windowState.libraryId),
                 rootCollections: documentStore.collections
             ) {
                 Button("Set Up…") { libraryManager.requestSetUp(for: windowState.libraryId) }

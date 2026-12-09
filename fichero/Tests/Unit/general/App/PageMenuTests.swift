@@ -20,29 +20,12 @@ struct PageMenuTests {
         #expect(SegmentMenuContent.reason(hasPage: true, selected: 1) == nil)
     }
 
-    @Test("Reading ▸ › Run the Recipe on This Folder… says why it cannot act")
+    @Test("Reading ▸ › Run the Recipe says why it cannot act")
     func readingSaysWhy() {
-        #expect(FocusedRunRecipeOnFolderButton.disabledReason(hasProject: false, folderId: nil)
+        #expect(FocusedRunRecipeOnFolderButton.disabledReason(hasProject: false, hasSelection: false).map { String(localized: $0) }
             == "Open a project to run its recipe")
-        #expect(FocusedRunRecipeOnFolderButton.disabledReason(hasProject: true, folderId: nil)
-            == "Select one folder to run the recipe on")
-        #expect(FocusedRunRecipeOnFolderButton.disabledReason(hasProject: true, folderId: "f1") == nil)
-    }
-
-    @Test("the menu bar runs the recipe on the one selected folder, else the folder the window shows")
-    func menuBarFolder() {
-        let folders: Set<String> = ["f1", "f2"]
-        let isFolder = { (id: String) in folders.contains(id) }
-        #expect(RecipeFolderScope.forSelection(["f1"], shownFolderId: "f2", isFolder: isFolder) == "f1")
-        #expect(RecipeFolderScope.forSelection([], shownFolderId: "f2", isFolder: isFolder) == "f2")
-        #expect(RecipeFolderScope.forSelection(["p1"], shownFolderId: "f2", isFolder: isFolder) == nil, "a page")
-        #expect(RecipeFolderScope.forSelection(["f1", "f2"], shownFolderId: nil, isFolder: isFolder) == nil)
-    }
-
-    @Test("a folder's context menu runs it on the clicked folder, never on part of a selection")
-    func contextMenuFolder() {
-        #expect(RecipeFolderScope.forClick(on: "f1", isFolder: true, selection: []) == "f1")
-        #expect(RecipeFolderScope.forClick(on: "f1", isFolder: true, selection: ["f1", "f2"]) == nil)
-        #expect(RecipeFolderScope.forClick(on: "p1", isFolder: false, selection: []) == nil)
+        #expect(FocusedRunRecipeOnFolderButton.disabledReason(hasProject: true, hasSelection: false).map { String(localized: $0) }
+            == "Select an item or a folder to run the recipe on")
+        #expect(FocusedRunRecipeOnFolderButton.disabledReason(hasProject: true, hasSelection: true) == nil)
     }
 }

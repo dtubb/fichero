@@ -244,10 +244,10 @@ adoption of a TEI folder written by another tool); a load test on a folder of th
 
 ## Open questions (with recommendations)
 
-1. **Markdown both ways?** An Obsidian vault is edited by hand, and people will expect edits to
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: out only for now. **Markdown both ways?** An Obsidian vault is edited by hand, and people will expect edits to
    come back. *Recommend:* out only until `formats-and-training.md` defines how Markdown maps to
    readings; then it joins the read-back formats with no change here.
-2. **Who made an outside edit, in a relaxed project?** A file's edit carries no author.
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: "edited outside Fichero", never assumed to be a person's. **Who made an outside edit, in a relaxed project?** A file's edit carries no author.
    *Recommend:* "edited outside Fichero", counted as a person's only when the person says it was
    theirs (as written); never assumed.
 3. **Answered** (design lead 2026-10-04, applying the spec's lean): The same quiet period Activity uses after a correction. **How long is the quiet period before a rewrite?** *Recommend:* the same quiet period the

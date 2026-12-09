@@ -825,11 +825,11 @@ def resolve_language(
         # the ONE place an unjustified English is still produced, and it is
         # reachable only when no policy is set and the document has no recorded
         # language — i.e. every library, before anyone opts in.
-        from fichero_server.llm.lang_detect import detect_language
+        from fichero_server.llm.lang_detect import detected_language_name
 
         if detect and text:
             return LanguageResolution(
-                language=detect_language(text, default="English"),
+                language=detected_language_name(text, default="English"),
                 status=RESOLVED,
                 source=SOURCE_DETECTED,
                 basis="detected from the text (no language policy is set)",
@@ -856,11 +856,11 @@ def resolve_language(
         )
 
     if detect and text:
-        from fichero_server.llm.lang_detect import detect_language
+        from fichero_server.llm.lang_detect import detected_language_name
 
         # No `default=` fallback here on purpose. Under an explicit policy an
         # undetectable document must read as unknown, not as English.
-        detected = detect_language(text, default="")
+        detected = detected_language_name(text, default="")
         if detected and policy.permits(detected):
             return LanguageResolution(
                 language=detected,

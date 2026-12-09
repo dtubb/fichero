@@ -1,0 +1,260 @@
+[
+  {
+    "file": "fichero-builder/fichero_builder/actions.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a cache or lock key for builder state, not a secret"
+  },
+  {
+    "file": "fichero-builder/fichero_builder/gh_watch.py",
+    "pattern": "ES256",
+    "count": 2,
+    "reason": "App Store Connect issues ES256 tokens; the service sets the algorithm"
+  },
+  {
+    "file": "fichero-builder/fichero_builder/queue.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a cache or lock key for builder state, not a secret"
+  },
+  {
+    "file": "fichero-builder/fichero_builder/run.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a cache or lock key for builder state, not a secret"
+  },
+  {
+    "file": "fichero-builder/fichero_builder/start_tool.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a cache or lock key for builder state, not a secret"
+  },
+  {
+    "file": "fichero-builder/tests/test_milestone_verb.py",
+    "pattern": "ed25519",
+    "count": 4,
+    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
+  },
+  {
+    "file": "fichero-builder/tests/test_speed_tests.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
+  },
+  {
+    "file": "fichero-server/src/fichero_server/actions/mcp_chat.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a cache key or name disambiguator, marked usedforsecurity=False"
+  },
+  {
+    "file": "fichero-server/src/fichero_server/core/failure_ledger.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a cache key or name disambiguator, marked usedforsecurity=False"
+  },
+  {
+    "file": "fichero-server/src/fichero_server/execution/runner.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a cache key or name disambiguator, marked usedforsecurity=False"
+  },
+  {
+    "file": "fichero-server/src/fichero_server/recipes/adopt.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a cache key or name disambiguator, marked usedforsecurity=False"
+  },
+  {
+    "file": "fichero-server/src/fichero_server/recipes/catalogue_step.py",
+    "pattern": "hashlib.sha1",
+    "count": 4,
+    "reason": "a cache key or name disambiguator, marked usedforsecurity=False"
+  },
+  {
+    "file": "fichero-server/src/fichero_server/recipes/stages.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a cache key or name disambiguator, marked usedforsecurity=False"
+  },
+  {
+    "file": "fichero-server/src/fichero_server/remote_read/ssh_prompts.py",
+    "pattern": "ed25519",
+    "count": 5,
+    "reason": "ssh-keygen key types offered for a cluster key, limited by what the cluster's ssh makes"
+  },
+  {
+    "file": "fichero-server/tests/signed_in.py",
+    "pattern": "SECP256R1",
+    "count": 1,
+    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
+  },
+  {
+    "file": "fichero-server/tests/unit/api/test_routes_hpc.py",
+    "pattern": "ed25519",
+    "count": 2,
+    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
+  },
+  {
+    "file": "fichero-server/tests/unit/api/test_routes_ingest.py",
+    "pattern": "ed25519",
+    "count": 1,
+    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
+  },
+  {
+    "file": "fichero-server/tests/unit/core/test_weak_hashes_marked.py",
+    "pattern": "hashlib.sha1",
+    "count": 4,
+    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
+  },
+  {
+    "file": "fichero-server/tests/unit/scripts/test_check_crypto_policy.py",
+    "pattern": "SECP256R1",
+    "count": 1,
+    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
+  },
+  {
+    "file": "fichero-server/tests/unit/security/test_remote_access_tls_p384.py",
+    "pattern": "SECP256R1",
+    "count": 1,
+    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
+  },
+  {
+    "file": "fichero-server/tests/unit/security/test_sign_in_key_algorithms.py",
+    "pattern": "SECP256R1",
+    "count": 1,
+    "reason": "a test fixture: keys of refused and accepted types the engine's sign-in key check is tested against"
+  },
+  {
+    "file": "fichero-server/tests/unit/security/test_sign_in_key_algorithms.py",
+    "pattern": "ed25519",
+    "count": 3,
+    "reason": "a test fixture: keys of refused and accepted types the engine's sign-in key check is tested against"
+  },
+  {
+    "file": "fichero/Tests/Unit/general/Services/SyncedKeySignInTests.swift",
+    "pattern": "P256.",
+    "count": 2,
+    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
+  },
+  {
+    "file": "fichero/Tests/Unit/general/Sharing/AppSignInTests.swift",
+    "pattern": "P256.",
+    "count": 12,
+    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
+  },
+  {
+    "file": "fichero/fichero/Models/PaneList.swift",
+    "pattern": "Insecure.MD5",
+    "count": 1,
+    "reason": "a stable id derived from a pane name, not a secret"
+  },
+  {
+    "file": "fichero/fichero/Services/Auth/OwnerKeyStore.swift",
+    "pattern": "P256.",
+    "count": 5,
+    "reason": "the P-256 sign-in key held in the Keychain (Secure Enclave keys are P-256 only)"
+  },
+  {
+    "file": "fichero/fichero/Services/Auth/OwnerSignIn.swift",
+    "pattern": "P256.",
+    "count": 1,
+    "reason": "the P-256 sign-in key held in the Keychain (Secure Enclave keys are P-256 only)"
+  },
+  {
+    "file": "fichero/fichero/Services/Auth/SyncedKeySignIn.swift",
+    "pattern": "P256.",
+    "count": 2,
+    "reason": "the P-256 sign-in key held in the Keychain (Secure Enclave keys are P-256 only)"
+  },
+  {
+    "file": "scripts/check_accessibility.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a guard fingerprints source text to key its baseline, not a secret"
+  },
+  {
+    "file": "scripts/check_comment_hygiene.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a guard fingerprints source text to key its baseline, not a secret"
+  },
+  {
+    "file": "scripts/check_feature_flags.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a guard fingerprints source text to key its baseline, not a secret"
+  },
+  {
+    "file": "scripts/check_model_download_location.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a guard fingerprints source text to key its baseline, not a secret"
+  },
+  {
+    "file": "scripts/check_native_controls.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a guard fingerprints source text to key its baseline, not a secret"
+  },
+  {
+    "file": "scripts/check_no_emoji_sf_symbols.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a guard fingerprints source text to key its baseline, not a secret"
+  },
+  {
+    "file": "scripts/check_python_comment_hygiene.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a guard fingerprints source text to key its baseline, not a secret"
+  },
+  {
+    "file": "scripts/check_shell_chrome.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a guard fingerprints source text to key its baseline, not a secret"
+  },
+  {
+    "file": "scripts/check_sparkle_update_ready.py",
+    "pattern": "ed25519",
+    "count": 1,
+    "reason": "a guard fingerprints source text to key its baseline, not a secret"
+  },
+  {
+    "file": "scripts/check_swift_hand_rolled_urls.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a guard fingerprints source text to key its baseline, not a secret"
+  },
+  {
+    "file": "scripts/check_swift_transport.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a guard fingerprints source text to key its baseline, not a secret"
+  },
+  {
+    "file": "scripts/check_tooltips.py",
+    "pattern": "hashlib.sha1",
+    "count": 1,
+    "reason": "a guard fingerprints source text to key its baseline, not a secret"
+  },
+  {
+    "file": "scripts/create-github-release.sh",
+    "pattern": "ed25519",
+    "count": 6,
+    "reason": "Sparkle 2.9.6 signs and verifies updates with Ed25519 and Fichero cannot change that"
+  },
+  {
+    "file": "scripts/fetch_sample_corpus.py",
+    "pattern": "hashlib.md5",
+    "count": 4,
+    "reason": "verifies the checksums a sample source publishes (git blob SHA-1, MD5); the source sets the hash"
+  },
+  {
+    "file": "scripts/fetch_sample_corpus.py",
+    "pattern": "hashlib.sha1",
+    "count": 2,
+    "reason": "verifies the checksums a sample source publishes (git blob SHA-1, MD5); the source sets the hash"
+  }
+]

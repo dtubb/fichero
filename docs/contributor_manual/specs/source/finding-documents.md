@@ -237,6 +237,9 @@ involve the company it names. Lessons the tool must carry:
   document 2, reject document 0, undo the accept, and document 0 was back to proposed (every answer was saved
   as a snapshot of the whole proposal and put back whole). Tested in
   `fichero-server/tests/unit/finddocs/test_undo_keeps_later_answers_5698.py`.
+- `finddocs.proposals-read-by-folder` — **[OK]** reading or storing the proposals of one folder reads only that
+  folder's stored proposals: one proposal of another folder that cannot be read never blocks a run on this one.
+  Tested in `fichero-server/tests/unit/finddocs/test_a_broken_proposal_elsewhere_does_not_block_this_folder.py`.
 - `finddocs.review.items` — **[PARTIAL]** (#5550) after a run, a folder's Items list shows each document still
   proposed as a proposal, never as a document: one row per proposed document, marked Proposed with a dashed
   outline, its name, its pages ("Pages 3–5"), its kind and how sure the run was, holding its pages beneath it
@@ -381,8 +384,8 @@ involve the company it names. Lessons the tool must carry:
 
 ## Open questions
 
-1. Prototypes per project or shared across a collection (the boxes of one court share Sentencia,
+1. **Ruled** (manager 2026-11-30; the owner may change it): the proposal: per project, promotable to the collection. Prototypes per project or shared across a collection (the boxes of one court share Sentencia,
    Demanda …)? Proposal: per project, promotable to the collection, like models (#5539).
-2. Which thinking model is the default teacher, and the cost ceiling per box before asking.
-3. The base for the student: a layout model (text + boxes + image) or a small vision-language model
+2. **Ruled** (manager 2026-11-30; the owner may change it): no new ceiling. The teacher is the project's chosen large text model; a paid run shows its price before Start and is held by the app's and the project's caps (`compute/training-and-evaluation.md`, ruled 2026-10-10). No paid run starts by default. Which thinking model is the default teacher, and the cost ceiling per box before asking.
+3. **Ruled** (manager 2026-11-30; the owner may change it): not an owner question: the first bake-off on the court box decides, as written. The base for the student: a layout model (text + boxes + image) or a small vision-language model
    — to be decided by the first bake-off on that court box.

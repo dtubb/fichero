@@ -1,4 +1,5 @@
 @testable import Fichero
+import FicheroAPIClient
 import Foundation
 import Testing
 
@@ -65,19 +66,53 @@ struct ReadingOrderStoreTests {
         return (store, transport)
     }
 
-    /// #6423: a segment deleted on the page (or its ⌘Z) must reach the list; before, the store never heard of
-    /// `SegmentEditRunner.didChange` and kept the deleted segment's row.
-    @Test("a segment edit on the page re-reads the level shown, so a deleted segment leaves the list")
+    /// Answers every request to the test host with a one-page segments answer, so a real `SegmentStore` loads.
+    private final class RecordedPage: URLProtocol {
+        // swiftlint:disable:next static_over_final_class
+        override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "127.0.0.1" }
+        // swiftlint:disable:next static_over_final_class
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            guard let url = request.url, let response = HTTPURLResponse(
+                url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"]
+            ) else { return }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(#"{"passes":[],"segments":[]}"#.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    private func segmentStore(loading documentIds: [String]) async throws -> SegmentStore {
+        setenv("FICHERO_AUTH_TOKEN", "test-token", 1)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [RecordedPage.self]
+        let client = FicheroClient(
+            baseURL: try #require(URL(string: "https://127.0.0.1:8765")),
+            libraryPath: "/tmp/ReadingOrderStoreTests.fichero",
+            session: URLSession(configuration: configuration)
+        )
+        let store = SegmentStore(service: SegmentService(ficheroClient: client))
+        for documentId in documentIds { await store.load(documentId: documentId) }
+        return store
+    }
+
+    /// #6423, observable.one-refresh-route (#7232): a segment deleted on the page (or its ⌘Z) reaches the list through
+    /// `SegmentStore` alone -- the page's revision moves (here by `showOrder`, which bumps it without a network read) -- with no
+    /// NotificationCenter post. The level shown is read again for THIS page only.
+    @Test("the page's segment revision moving re-reads the level shown, so a deleted segment leaves the list")
     func aDeletedSegmentLeavesTheList() async throws {
         let (store, transport) = try await loaded()
+        let segments = try await segmentStore(loading: ["d1", "another-page"])
+        store.follow(segments)
         #expect(store.shown.count == 3)
         transport.entryList.remove(at: 1)
-        NotificationCenter.default.post(name: SegmentEditRunner.didChange, object: "d1")
-        for _ in 0..<50 where store.shown.count != 2 { try await Task.sleep(for: .milliseconds(20)) }
+        segments.showOrder(["s-a", "s-c"], documentId: "d1")
+        for _ in 0..<500 where store.shown.count != 2 { try await Task.sleep(for: .milliseconds(20)) }
         #expect(store.shown.map(\.segmentId) == ["s-a", "s-c"])
-        // Another page's edit leaves this one's list alone.
+        // Another page's change leaves this one's list alone.
         let calls = transport.entriesCalls
-        NotificationCenter.default.post(name: SegmentEditRunner.didChange, object: "another-page")
+        segments.showOrder(["s-a"], documentId: "another-page")
         try await Task.sleep(for: .milliseconds(100))
         #expect(transport.entriesCalls == calls)
     }

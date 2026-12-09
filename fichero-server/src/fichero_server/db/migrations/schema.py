@@ -466,6 +466,13 @@ def migrate_saved_search_table(
                 ADD COLUMN sort_direction VARCHAR DEFAULT 'desc'
             """)
 
+        if "name" not in columns:
+            logger.info("Migrating saved_searches table: adding name column...")
+            conn.execute("""
+                ALTER TABLE saved_searches
+                ADD COLUMN name VARCHAR
+            """)
+
         logger.info("Saved searches table migration completed")
 
     _run_atomic_migration(conn, "migrate_saved_search_table", _step, failures)

@@ -9,6 +9,7 @@ Provides:
 
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass
 
 
@@ -37,6 +38,77 @@ SUPPORTED_LANGUAGES = {
     "fi": "Finnish",
 }
 
+# Word-boundary patterns for the most discriminating high-frequency
+# stop words. Kept short on purpose — the goal is fast detection from
+# even a 200-char sample, not perfect coverage.
+_LANG_HINTS: dict[str, set[str]] = {
+    "Spanish": {
+        "el", "la", "los", "las", "de", "del", "en", "que", "y", "o",
+        "una", "uno", "unos", "unas", "no", "por", "con", "para", "se",
+        "su", "sus", "es", "son", "fue", "han", "más", "como", "pero",
+        "este", "esta", "estos", "estas", "ese", "esa", "esos", "esas",
+    },
+    "English": {
+        "the", "a", "an", "of", "in", "that", "and", "or", "to", "is",
+        "was", "for", "with", "on", "at", "by", "from", "this", "these",
+        "those", "be", "are", "as", "but", "not", "have", "has", "had",
+        "it", "its", "he", "she", "they", "we", "you",
+    },
+}
+
+# Spanish-specific diacritics + punctuation as strong signal. English
+# imports basically never use these (loanwords aside).
+_SPANISH_MARKERS = re.compile(r"[ñÑ¿¡áéíóúÁÉÍÓÚ]")
+
+# Word tokeniser — letters only, lowercased. Drops punctuation, digits,
+# and any non-letter run. Unicode-aware so "España" tokenises cleanly.
+_WORD_RE = re.compile(r"[a-záéíóúñü]+", re.IGNORECASE)
+_SEGMENT_SPLIT_RE = re.compile(r"(?:\n\s*\n+|(?<=[.!?])\s+)")
+
+
+def _looks_like_running_prose(segment: str) -> bool:
+    """Heuristic filter for prose-like segments.
+
+    Proper-noun lists and caption fragments tend to have too few function
+    words to be trustworthy for language detection. Keep only segments with
+    enough words and at least a little stop-word signal.
+    """
+    words = [w.lower() for w in _WORD_RE.findall(segment)]
+    if len(words) < 6:
+        return False
+
+    stopword_hits = 0
+    for word in words:
+        if any(word in hints for hints in _LANG_HINTS.values()):
+            stopword_hits += 1
+            if stopword_hits >= 2:
+                return True
+    return False
+
+
+def _select_detection_sample(text: str) -> str:
+    """Prefer running prose over noun-heavy fragments for detection."""
+    sample = text[:4000]
+    prose_segments = [
+        segment.strip()
+        for segment in _SEGMENT_SPLIT_RE.split(sample)
+        if _looks_like_running_prose(segment)
+    ]
+    if prose_segments:
+        return " ".join(prose_segments)[:2000]
+    return sample[:2000]
+
+
+def _function_word_counts(text: str) -> Counter[str]:
+    """Function-word hits per language name in the detection sample of `text`."""
+    counts: Counter[str] = Counter()
+    for word in (w.lower() for w in _WORD_RE.findall(_select_detection_sample(text))):
+        for lang, hints in _LANG_HINTS.items():
+            if word in hints:
+                counts[lang] += 1
+    return counts
+
+
 @dataclass
 class LanguageDetectionResult:
     """Result of language detection."""
@@ -49,8 +121,10 @@ class LanguageDetectionResult:
 def detect_language(text: str) -> LanguageDetectionResult:
     """Detect language of text by character range (the one detector, #5572).
 
-    Scripts it can tell keep their code; Latin script and empty text answer
-    ``und`` (undetermined) with ``is_reliable`` False, never a guessed ``en``.
+    Scripts it can tell keep their code. Latin script is told English or Spanish only by function words (the
+    sample needs at least 3 hits and the winner 1.5x the other, or 3 Spanish-only letters and no function
+    word); anything else, and empty text, answers ``und`` (undetermined) with ``is_reliable`` False, never a
+    guessed ``en``.
     """
     if not text or not text.strip():
         return LanguageDetectionResult("und", 0.0, False)
@@ -89,7 +163,23 @@ def detect_language(text: str) -> LanguageDetectionResult:
     if re.search(r"[\u0900-\u097F]", text):
         return LanguageDetectionResult("hi", 0.9, True)
 
-    # Latin script cannot be told apart by character range: not reliable, not "en".
+    # Latin script has no character range: count function words, never guess "en".
+    sample = _select_detection_sample(text)
+    counts = _function_word_counts(text)
+    en_hits, es_hits = counts.get("English", 0), counts.get("Spanish", 0)
+    if max(en_hits, es_hits) == 0:
+        if len(_SPANISH_MARKERS.findall(sample)) >= 3:
+            return LanguageDetectionResult("es", 0.6, True)
+        return LanguageDetectionResult("und", 0.0, False)
+    if max(en_hits, es_hits) < 3:
+        return LanguageDetectionResult("und", 0.0, False)
+    if es_hits >= en_hits * 1.5:
+        return LanguageDetectionResult("es", 0.8, True)
+    if en_hits >= es_hits * 1.5:
+        return LanguageDetectionResult("en", 0.8, True)
+    # Within 1.5x of each other: only substantial Spanish diacritics break the tie.
+    if len(_SPANISH_MARKERS.findall(sample)) >= 8:
+        return LanguageDetectionResult("es", 0.6, True)
     return LanguageDetectionResult("und", 0.0, False)
 
 

@@ -4,6 +4,7 @@ side effect; `Lock` is the one flock the watcher and the test runs take."""
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import fcntl
 import json
 import os
@@ -107,8 +108,12 @@ def open_intents() -> list[dict]:
     return [e for e in read() if e["event"] == "intent" and key(e) not in done]
 
 
+WAIT_LIMIT: contextvars.ContextVar[float | None] = contextvars.ContextVar("lock_wait_limit", default=None)  # #7272: set, a waiting Lock gives up
+
+
 class Lock:
-    """flock on a file under the state dir; wait=False raises BlockingIOError when someone else holds it."""
+    """flock on a file under the state dir; wait=False raises BlockingIOError when someone else holds it. Under a WAIT_LIMIT (the DONE
+    prediction sets one) a wait that long is a `gave-up` row naming the holder and a TimeoutError."""
 
     WARN_S = 30  # a wait longer than this is a row (soak 2026-11-02: a landing sat 16 min in flock with no word)
 
@@ -125,12 +130,18 @@ class Lock:
                 os.close(self.fd)  # a refused try keeps no descriptor (speed 3 retries every second)
                 raise
         else:
-            t0, said = time.time(), False
+            t0, said, limit = time.time(), False, WAIT_LIMIT.get()
             while True:
                 try:
                     fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     break
                 except BlockingIOError:
+                    if limit is not None and time.time() - t0 >= limit:
+                        holder = os.pread(self.fd, 200, 0).decode(errors="replace").strip() or "?"
+                        os.close(self.fd)
+                        append("lock", state="gave-up", name=self.name, holder=holder, what=self.what, pid=os.getpid(), seconds=int(time.time() - t0),
+                               detail=f"gave up on {self.name} held by {holder} after {limit:g} s")
+                        raise TimeoutError(f"the {self.name} lock is held by {holder}: gave up after {limit:g} s")
                     if not said and time.time() - t0 > self.WARN_S:
                         holder = os.pread(self.fd, 200, 0).decode(errors="replace").strip() or "?"
                         append("lock", state="waiting", name=self.name, holder=holder, what=self.what, pid=os.getpid(),

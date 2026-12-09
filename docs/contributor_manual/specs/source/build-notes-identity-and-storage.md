@@ -288,18 +288,18 @@ the segment's (409, `SegmentPassMismatch`); a `parent_segment_id` in another pas
 whose `document_id` is not the segment's.
 
 **Tests, by behaviour.**
-- `source.segment.lasting-id` **[OK]**: create; read back; the id is engine-made; a client-supplied id
+- Test note for `source.segment.lasting-id` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): create; read back; the id is engine-made; a client-supplied id
   is refused.
-- `source.segment.box-is-derived` **[OK]**: the four box columns equal the anchor's bounds for a rect
+- Test note for `source.segment.box-is-derived` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): the four box columns equal the anchor's bounds for a rect
   and for a polygon; supplying them is refused.
-- `source.segment.one-primitive` **[OK]** / `.open-kinds`: a region, a line, a word and a picture are
+- Test note for `source.segment.one-primitive` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail) / `.open-kinds`: a region, a line, a word and a picture are
   all `Segment`s; an unknown `kind` string round-trips; `kind_raw` is kept.
-- `source.pass.named-authored` **[OK]** / `.never-overwrites` / `source.segment.rerun-is-new-pass`: two
+- Test note for `source.pass.named-authored` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail) / `.never-overwrites` / `source.segment.rerun-is-new-pass`: two
   passes over one document keep separate segments; creating the second changes no row of the
   first (row count, `updated_at`).
-- `source.store.record-per-segment` **[OK]**: "the lines of this document in this pass" and "the
+- Test note for `source.store.record-per-segment` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): "the lines of this document in this pass" and "the
   children of this region" are single filtered queries.
-- `source.store.bounded-reads` **[OK]**: **the bound is the route's answer as a client receives it.**
+- Test note for `source.store.bounded-reads` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): **the bound is the route's answer as a client receives it.**
   With 200,000 segments in one source, spread as a real source is (500 page documents of 400;
   made with `save_many` in a temporary library; marked `slow`), `GET
   /api/segments/document/{doc_id}?kind=` for one page returns in under 200 ms. Separately, a
@@ -407,16 +407,16 @@ as a machine (`MatchNeedsAPerson`); carrying across a match that is not accepted
 id.
 
 **Tests, by behaviour.**
-- `source.segment.match-record` **[OK]**: propose as a tool, accept as a person; a tool's accept is
+- Test note for `source.segment.match-record` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): propose as a tool, accept as a person; a tool's accept is
   refused; both segments keep their own ids; nothing in either row changed.
-- `source.segment.forwarding-notes` **[OK]**: merge A into B, split B into C and D, delete C: resolving
+- Test note for `source.segment.forwarding-notes` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): merge A into B, split B into C and D, delete C: resolving
   A returns D alive and says C was deleted, by whom and when, in **one call**; a hand-made chain
   of 65 raises `SegmentForwardingTooDeep`; merge A into B then B into A is refused; after undo
   of a merge the old forwarding row is still there beside a `restored` row.
-- `source.segment.carry-across-a-match` **[OK]**: a one-to-one carry copies a reading and an annotation,
+- Test note for `source.segment.carry-across-a-match` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): a one-to-one carry copies a reading and an annotation,
   leaves the originals, names the match on each copy; `segment.uncarry` removes exactly the
   copies; a one-to-two match carries no reading and says so.
-- `source.segment.citable` **[OK]**: the reference resolves through `/api/locations/resolve`; after a
+- Test note for `source.segment.citable` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): the reference resolves through `/api/locations/resolve`; after a
   merge the same reference resolves to the kept segment with the trail; after a delete it says
   deleted; the same answers come back over MCP and the generated command.
 - Audit payloads of every action above contain no free text longer than `note` and `reason`.
@@ -502,14 +502,14 @@ it.
 edits is refused one by one; there is no merge. (Foundation, morning question 15.)
 
 **Tests, by behaviour.**
-- `source.segment.versioned-alone` **[OK]**: three updates to one segment leave three versions of it and
+- Test note for `source.segment.versioned-alone` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): three updates to one segment leave three versions of it and
   change no other segment's row or version; `restore_version` to the first makes a fourth
   equal to the first.
-- `source.segment.delete-is-undoable` **[OK]**: delete, then undo through the generic undo route
+- Test note for `source.segment.delete-is-undoable` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): delete, then undo through the generic undo route
   (`api/routes/system/actions_registry.py`): the segment is live, its id unchanged, and an
   annotation anchored to it still resolves; the forwarding trail shows `deleted` then
   `restored`.
-- `source.edit.stale-is-refused` **[OK]**: two updates made against version 1; the second is refused
+- Test note for `source.edit.stale-is-refused` (the behaviour and its tag live in `segments-and-geometry.md`; this is the engine detail): two updates made against version 1; the second is refused
   with `changed` naming the field the first one changed; the row equals the first update.
 - Undo restores from `SegmentVersion`: a test that blanks the audit row's `before` and still
   restores proves the payload is not the source of truth.

@@ -20,39 +20,39 @@ Settled on 2026-11-28 and planned as goals below, not asked again: the Mac floor
 no engine of its own for Intel and Apple silicon; an Intel build with cloud models only, costed after the client; the
 iOS floor is decided after this spec; TestFlight uploads from Xcode Cloud are wanted.
 
-1. **Which Intel MacBook Airs are the audience?** Apple's list for Sequoia has one Intel MacBook Air, the 2020 one;
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the floor stays 15 for both apps. **Which Intel MacBook Airs are the audience?** Apple's list for Sequoia has one Intel MacBook Air, the 2020 one;
    the 2018 and 2019 Intel Airs stop at Sonoma 14 (Sources, A2 and A3). A floor of 15 reaches the 2020 Air and not the two
    before it. *Recommendation:* keep 15 for both apps now. The full app cannot go lower (the engine's own bundle is
    built for 15.0 and one of its wheels needs 15.0, `floor.engine-bundle-is-15`). Ask again for the client alone once
    it exists: Step 1.2's probe run with 14.0 gives the count in one run.
-2. **The iOS floor: 26 or 18.** By reading: iOS 26 needs 2 APIs gated at 6 places in one file; iOS 18 needs 10 APIs
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: iOS 26, in Stage 5. **The iOS floor: 26 or 18.** By reading: iOS 26 needs 2 APIs gated at 6 places in one file; iOS 18 needs 10 APIs
    at 26 places in 16 files, and the Liquid Glass fallbacks of the Mac work are shared (`floor.ios-cost`).
    *Recommendation:* iOS 26, in Stage 5, after the Mac floor: it is 2 steps. iOS 18 is 4 steps and adds a second look to
    keep working on the phone. Hosted CI cannot run either old iOS (`hosted.no-old-ios-anywhere`): it would be tested
    by hand on a device.
-3. **Sequoia looks different.** Liquid Glass does not exist before macOS 26. The fallback is the system material in
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: accepted, one fallback file. **Sequoia looks different.** Liquid Glass does not exist before macOS 26. The fallback is the system material in
    the same shape, and toolbars without the glass grouping. *Recommendation:* accept it, with one fallback file
    (`floor.glass-falls-back-to-material`); no attempt to imitate glass.
-4. **Apple Intelligence on Sequoia.** The on-device model (Foundation Models) needs macOS 26. *Recommendation:* on 15
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Apple Intelligence on Sequoia.** The on-device model (Foundation Models) needs macOS 26. *Recommendation:* on 15
    the feature is listed and says "needs macOS 26" (`floor.apple-intelligence-says-needs-26`), as
    `platform.needs-27-said-plainly` already asks for 27.
-5. **Is the client its own app?** A client installed beside the full app, or updated into it by mistake, is the
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: its own name, bundle identifier and update feed. The name itself is the owner's (the report's open questions). **Is the client its own app?** A client installed beside the full app, or updated into it by mistake, is the
    risk: a full build is arm64 only and would not start on an Intel Mac. *Recommendation:* its own name ("Fichero
    Client" is a placeholder), its own bundle identifier and its own update feed, built as one more configuration of
    the one target (`thin.is-a-configuration`), as the Mac App Store build is.
-6. **Build the Intel standalone at all?** Costed in "Intel standalone" below: about 14 steps in 3 stages, a second
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: no. **Build the Intel standalone at all?** Costed in "Intel standalone" below: about 14 steps in 3 stages, a second
    set of pinned dependencies that can no longer take security fixes (8 locked packages have no Intel wheel), and a
    third artifact to test at every release. Tahoe is the last macOS for Intel. *Recommendation:* no. The client covers
    Intel Macs; a person with no Apple silicon Mac to connect to is served by an engine on a server
    (`compute/linux-server-image.md`). If yes, it starts only after Stage 4.
-7. **Dev Embedded on Xcode Cloud.** It can be made to run and it is a poor use of the hours: a from-source engine
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Dev Embedded on Xcode Cloud.** It can be made to run and it is a poor use of the hours: a from-source engine
    build is the longest thing we build (over 2 hours for the DMG on the Pro, by the owner's report), an Xcode Cloud
    action is cancelled at 120 minutes, and the free 25 hours a month would buy about ten such builds and nothing
    else (`hosted.xcode-cloud-budget`). *Recommendation:* Xcode Cloud archives and uploads to TestFlight (iPhone, iPad
    and Mac) on release tags only, and takes the engine as a prebuilt bundle; every test runs on GitHub Actions, which
    is free and has a 6 hour limit; the Macs keep what needs a real Mac. The one plan is under "How the Mac app is
    tested".
-8. **When does a hosted check become required?** *Recommendation:* as `local.ci.train-lands-on-green-checks` already
+8. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: `local.ci.train-lands-on-green-checks` already rules it. **When does a hosted check become required?** *Recommendation:* as `local.ci.train-lands-on-green-checks` already
    rules: `report` first, `required` only after seven days of report rows meet the time and agreement bars. This spec
    adds jobs, not a second rule.
 
@@ -834,7 +834,7 @@ lane's work and lands alone. A step that edits `project.pbxproj` says so; no oth
 - Depends on: 3.3, 7.1
 - Size: M
 
-#### Step 7.3 — The App Store archive is checked for Sparkle on Xcode Cloud
+#### Step 7.3 — The App Store archive is checked for Sparkle on Xcode Cloud (#7106)
 - Behaviours: `hosted.app-store-archive-has-no-sparkle`
 - Tests: test_xcode_cloud_archive_has_no_sparkle.py
 - Depends on: 7.1

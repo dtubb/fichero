@@ -12,7 +12,7 @@ import socket,sys
 s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(5)
 while True:
     c,_=s.accept(); c.recv(4096); c.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); c.close()
-" "$FICHERO_UDS_PATH" "$1/fichero-server/.venv/bin/python" -m uvicorn fichero_server.api.uds_transport:app --uds "$FICHERO_UDS_PATH" & P=$!
+" "$FICHERO_UDS_PATH" "$1/fichero-server/.venv/bin/python" -m fichero_server & P=$!; echo $P > "$FICHERO_UDS_PATH.pid"
   for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S "$FICHERO_UDS_PATH" ] && break; sleep 0.2; done
 }
 fake "$ROOT"

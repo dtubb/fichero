@@ -118,3 +118,35 @@ class TestConvertedByTheEngineIsNotAPersonsWork:
         art.reviewed = True
         db.save(art)
         assert page_text_is_derived(db, page.id) is True
+
+
+class TestLegacyMergeRowsStillProtect:
+    def test_a_merge_row_only_in_the_old_table_marks_both_entities_audited(self, db):
+        from fichero_server.models.knowledge import EntityMergeAudit, EntityMergeOperationType
+        from fichero_server.workflows.curation_guard import audited_row_ids
+
+        db.save(EntityMergeAudit(
+            operation_type=EntityMergeOperationType.merge,
+            source_entity_ids=["src-1"], target_entity_id="tgt-1", created_by="human",
+        ))
+        assert audited_row_ids(db, {"src-1", "tgt-1", "other"}) == frozenset({"src-1", "tgt-1"})
+
+    def test_a_machine_actor_old_row_does_not(self, db):
+        from fichero_server.models.knowledge import EntityMergeAudit, EntityMergeOperationType
+        from fichero_server.workflows.curation_guard import audited_row_ids
+
+        db.save(EntityMergeAudit(
+            operation_type=EntityMergeOperationType.merge,
+            source_entity_ids=["src-1"], target_entity_id="tgt-1", created_by="workflow",
+        ))
+        assert audited_row_ids(db, {"src-1", "tgt-1"}) == frozenset()
+
+    def test_the_purge_keeps_an_entity_an_old_merge_row_names(self, db):
+        from fichero_server.api.routes.kg.nlp_draft_purge import _protected_ids
+        from fichero_server.models.knowledge import EntityMergeAudit, EntityMergeOperationType
+
+        db.save(EntityMergeAudit(
+            operation_type=EntityMergeOperationType.merge,
+            source_entity_ids=["src-1"], target_entity_id="tgt-1",
+        ))
+        assert set(_protected_ids(db, {"src-1", "tgt-1", "other"}, set())) == {"src-1", "tgt-1"}

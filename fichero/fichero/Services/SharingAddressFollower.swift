@@ -24,7 +24,7 @@ enum SharingAddressFollower {
     }
 
     /// Lets a health check that sees the change restart the local engine.
-    static func install(appState: AppState, backendService: EmbeddedBackendService) {
+    static func install(appState: AppState, restart: @escaping @MainActor (String) async throws -> Void) {
         appState.onSharingAddressChanged = {
             guard !restartedForThisChange,
                   shouldRestart(changed: true, engineIsLocal: EngineConfig.engineIsLocal, now: Date(),
@@ -33,16 +33,11 @@ enum SharingAddressFollower {
             restarting = true
             lastRestart = Date()
             defer { restarting = false }
-            backendService.stop()
             do {
-                try await backendService.start()
-                if EmbeddedBackendService.needsAnotherStart(status: backendService.status) {
-                    try await backendService.start()
-                }
+                try await restart("the sharing address changed")
             } catch {
                 appState.engine.markUnreachable(error.localizedDescription)
             }
-            await appState.checkBackendHealth()
         }
     }
 }

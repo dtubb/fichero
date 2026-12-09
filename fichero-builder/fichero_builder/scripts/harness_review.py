@@ -53,8 +53,8 @@ try:
     a.model = a.model or models.for_role(rules.get("models", {}), "reviewer").model
 except models.Question as e:
     sys.exit(f"QUESTION: {e}")
-base = land_tool.resolve_branch(a.repo, branch)
 a.head = land_tool._git(a.repo, "rev-parse", "--verify", f"{a.head}^{{commit}}").strip()  # one sha for the whole run
+base = land_tool.review_base(a.repo, branch, a.head)  # origin's tip when the head holds it: never a commit that already landed (#7322)
 if subprocess.run([land_tool.GIT, "-C", a.repo, "merge-base", "--is-ancestor", base, a.head], capture_output=True).returncode:
     sys.exit(f"REFUSED: {branch} is not an ancestor of {a.head}")
 try:

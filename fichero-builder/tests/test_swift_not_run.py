@@ -5,11 +5,17 @@ background session of the ssh user as usable."""
 from __future__ import annotations
 
 import subprocess
+import time
 from dataclasses import replace
 
 import pytest
 
 from fichero_builder import check_tool, console, journal, train, watchdog
+
+
+def _probe(*a, **k):
+    check_tool.GUI_PROOFS.clear()  # these tests probe one host again expecting a new launch; a stood proof is in test_shortcut_runners
+    return check_tool.probe_runner(*a, **k)
 
 CFG = check_tool.Config(swift_tests=("xb", "test"), build_remote="imac:~/g", build_remotes=("imac:~/g", "m4:~/g", "local"),
                         remote="imac:~/g", remotes=("imac:~/g", "m4:~/g"), local_fallback=True)
@@ -102,15 +108,15 @@ def test_the_count_adds_swift_testing_to_xctest_and_a_real_red_stays_red(state, 
 def test_the_probe_counts_a_background_session_of_the_ssh_user_as_usable(monkeypatch):
     out = {"text": b""}
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
-    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser dtubb 0 1\ngui-launch 0 1\n"
-    row = check_tool.probe_runner("imac:~/g")
+    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser owner 0 1\ngui-launch 0 1\n"
+    row = _probe("imac:~/g")
     assert row["gui"] is True and "console user" in row["gui_why"], "the iMac: two console sessions, tests ran over ssh"
-    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser dtubb 1 1\ngui-launch 0 2\n"
-    assert check_tool.probe_runner("imac:~/g")["gui"] is True, "another user's locked console does not lock the ssh user's session"
-    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\ndtubb dtubb 1 1\ngui-launch 0\n"
-    assert check_tool.probe_runner("imac:~/g")["gui"] is False, "the GUI host never answered"
-    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\ndaniel fichero-worker 0 0\ngui-launch 125 Bootstrap failed: 125: Domain does not support specified action\n"
-    row = check_tool.probe_runner("localhost:~/g")
+    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nuser owner 1 1\ngui-launch 0 2\n"
+    assert _probe("imac:~/g")["gui"] is True, "another user's locked console does not lock the ssh user's session"
+    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nowner owner 1 1\ngui-launch 0\n"
+    assert _probe("imac:~/g")["gui"] is False, "the GUI host never answered"
+    out["text"] = b"10\n2.5\n10.0\n50\n2\n1.0\nbuilder fichero-worker 0 0\ngui-launch 125 Bootstrap failed: 125: Domain does not support specified action\n"
+    row = _probe("localhost:~/g")
     assert row["gui"] is False and "did not launch" in row["gui_why"], "the Pro's worker user"
     assert "launchctl print gui/" in check_tool.PROBE
 
@@ -137,7 +143,7 @@ def test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_s
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     r, pinned, base = _repo(tmp_path)
     seen = []
-    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False: cfg)
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False, rows_only=False: cfg)
     monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
 
     def swift(tree, cfg, only=(), timeout_s=None):
@@ -152,14 +158,14 @@ def test_the_train_rung_holds_on_a_swift_not_run_after_one_retry_elsewhere_and_s
     res = train.run_train([{"key": "a", "head": "h1"}, {"key": "b", "head": "h2"}], merge=lambda heads: ("c", {}),
                           rung=lambda name, cand, only=(): (None, said) if name == "swift-tests" else (True, "ok"),
                           rungs_for=lambda h: ["unit", "swift-tests"], tid="t1")
-    assert res.result == "cancelled" and res.again == ["a", "b"] and not res.back, "no step goes back; the train's steps wait again"
+    assert res.result == "swift-held" and res.again == ["a", "b"] and not res.back, "no step goes back; the train's steps wait for a runner"
     assert not any("prefix" in b or "alone" in b for b in res.bisect), "a held rung starts no bisect"
 
 
 def _train_rung(tmp_path, monkeypatch, seen):
     """The real train rung over a fake swift_tests that is NOT RUN on every runner, as the M4 hang and the iMac's gate were."""
     r, pinned, base = _repo(tmp_path)
-    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False: cfg)
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False, rows_only=False: cfg)
     monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
 
     def swift(tree, cfg, only=(), timeout_s=None):
@@ -227,3 +233,460 @@ def test_the_retry_skips_a_runner_whose_last_swift_result_today_was_a_runner_fau
     rung, base = _train_rung(state, monkeypatch, seen)
     assert rung("swift-tests", base, only=["FicheroTests/A"])[0] is None
     assert seen == ["imac:~/g"], "m4 faulted today: no retry on it"
+
+
+CANARY_CFG = replace(CFG, swift_tests=("xb", "-destination", "d", "test"), swift_test_target="FicheroTests", build_remotes=("m4:~/g", "imac:~/g"),
+                     swift_canary_limit_s=180)
+
+
+def _canary_run(monkeypatch, tail: str, timed_out: bool = False, code: int = 0, during=None):
+    """A fake `_remote_build` (the one path every Swift run takes, under the build lock and the runner's heavy lock)."""
+    calls = []
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b"no runner in a test"))  # no real ssh
+
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
+        calls.append((cfg.build_remote, name, reuse, timeout_s, " ".join(cmd), lock_wait_s))
+        if during:
+            during()
+        return {"ok": code == 0, "skipped": False, "results": [{"name": "test", "ok": code == 0, "exit_code": code, "timed_out": timed_out,
+                                                                 "stdout_tail": tail, "stderr_tail": ""}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    return calls
+
+
+def test_a_runner_whose_test_host_never_connects_is_unfit_and_the_swift_rung_is_held_before_any_build(state, monkeypatch):
+    """local.check.swift-canary (2026-12-04, four trains, 116 min on a runner whose test host hung)."""
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    calls = _canary_run(monkeypatch, "The test runner hung before establishing connection.", timed_out=True, code=-9)
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is False and "180 s limit" in out["why"] and "hung before establishing connection" in out["why"]
+    assert calls[0][:4] == ("m4:~/g", "test", False, 180), "through _remote_build, hard-limited"
+    assert calls[0][5] == 180, "the lock waits have their own limit, apart from the run's (#7274)"
+    assert "-xctestrun /d/x.xctestrun" in calls[0][4] and "-only-testing:FicheroTests/AppSourceTests" in calls[0][4] and calls[0][4].endswith("test-without-building")
+    runs = []
+    _fake(monkeypatch, "", True, runs)
+    hold = replace(CANARY_CFG, build_remotes=("m4:~/g",), build_remote="m4:~/g")
+    res = check_tool.swift_tests(state, hold)
+    assert res["not_run"] and res.get("held") and "canary" in res["stdout_tail"] and runs == [], "no build-for-testing started"
+    assert [x for x in journal.read() if x.get("rung") == "swift-canary"][-1]["fit"] is False
+    assert check_tool.swift_down() is None, "the canary is no Swift rung: it sets no fact by itself"
+
+
+def test_a_canary_with_eight_cases_and_one_failed_keeps_the_runner_fit_and_ends_the_down_fact(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    check_tool.swift_down_set("m4:~/g", "hung", "t-1")
+    _canary_run(monkeypatch, "Test Case '-[FicheroTests.AppSourceTests testA]' failed (0.1 seconds).\nExecuted 8 tests, with 1 failure (0 unexpected)\n** TEST FAILED **", code=65)
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is True and out["cases"] == 8 and check_tool.swift_canary_unfit() == {}
+    d = check_tool.swift_down()
+    assert d["down"] is False and d["greens"] == 0, "back, but the canary counts as no green and no Swift rung"
+
+
+def test_an_unfit_runner_is_checked_again_after_15_minutes_and_a_pass_clears_down(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    _canary_run(monkeypatch, "Could not launch FicheroTests", code=65)
+    check_tool.swift_down_set("m4:~/g", "hung", "t-1")
+    assert check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")["fit"] is False
+    at = check_tool.swift_canary_read()["m4:~/g"]["at"]
+    assert not check_tool.swift_canary_due("m4:~/g", CANARY_CFG, at + 14 * 60)
+    assert check_tool.swift_canary_due("m4:~/g", CANARY_CFG, at + 15 * 60)
+    _canary_run(monkeypatch, "Executed 8 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **")
+    check_tool.swift_canaries(state, CANARY_CFG, force=True)
+    assert check_tool.swift_canary_read()["m4:~/g"]["fit"] is True and check_tool.swift_down()["down"] is False
+
+
+def test_a_build_that_replaced_the_kept_products_meanwhile_leaves_the_runner_unknown_not_unfit(state, monkeypatch):
+    """The canary waits for the same locks as a build; a build that went first changed the products it was to run against."""
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    _canary_run(monkeypatch, "The test runner hung before establishing connection.", timed_out=True, code=-9,
+                during=lambda: check_tool._built_set("m4:~/g", {"sha": "s2", "xctestrun": "/d/y.xctestrun"}))
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is None and check_tool.swift_canary_unfit() == {}
+
+
+def test_a_canary_that_only_waited_for_the_runners_heavy_lock_is_unknown_never_unfit(state, monkeypatch):
+    """Bug review rank 3 (#7274): 26 'hit its 180 s limit' on m4 in two days, most of it the wait for the heavy lock behind a build."""
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b""))  # no real ssh
+
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
+        return {"ok": False, "skipped": False, "lock_busy": True, "remote": "m4:~/g",
+                "results": [{"name": "test", "ok": False, "exit_code": 75, "timed_out": False, "stdout_tail": "", "stderr_tail": "the heavy lock stayed held"}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is None and "heavy lock" in out["why"] and check_tool.swift_canary_unfit() == {}
+
+
+def test_a_canary_behind_a_held_build_lock_gives_up_at_its_limit_and_is_unknown(state, monkeypatch, tmp_path):
+    import fcntl
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    lp = tmp_path / "build.lock"
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, cmd, t: subprocess.CompletedProcess([], 0, b"/g\n", b""))
+    monkeypatch.setattr(check_tool, "_remote_build_locked", lambda *a, **k: pytest.fail("ran without the build lock"))
+    with open(lp, "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        t0 = time.time()
+        out = check_tool.swift_canary(state, replace(CANARY_CFG, swift_canary_limit_s=1, build_lock=str(lp)), "m4:~/g")
+    assert time.time() - t0 < 10 and out["fit"] is None and "build lock" in out["why"]
+    assert check_tool.swift_canary_unfit() == {}
+
+
+def test_the_remote_lock_wrapper_with_a_wait_limit_exits_75_when_the_lock_stays_held(tmp_path):
+    import fcntl
+    import sys
+    lock = tmp_path / "heavy.lock"
+    with open(lock, "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        r = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, str(lock), "echo ran", wait_s=0.5)], capture_output=True, text=True, timeout=20)
+    assert r.returncode == 75 and "ran" not in r.stdout and "heavy lock" in r.stderr
+    r = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, str(lock), "echo ran", wait_s=0.5)], capture_output=True, text=True, timeout=20)
+    assert r.returncode == 0 and r.stdout.strip() == "ran", "free: it runs"
+
+
+def test_no_kept_products_is_unknown_and_the_runner_is_used(state, monkeypatch):
+    calls = _canary_run(monkeypatch, "")
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is None and calls == [] and check_tool.swift_canary_unfit() == {}
+
+
+def test_the_canary_starts_with_the_trains_rungs_and_the_swift_rung_waits_for_it(tmp_path, monkeypatch):
+    """A fit runner adds no train time: the check runs beside the guards, the Swift rung only joins it."""
+    import threading
+    import time
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False, rows_only=False: cfg)
+    monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
+    monkeypatch.setattr(train, "names_for", lambda *a, **k: ["guards", "swift-tests"])
+    order = []
+    release = threading.Event()
+
+    def canaries(root, cfg, force=False):
+        order.append("canary-start")
+        release.wait(5)
+        order.append("canary-done")
+    monkeypatch.setattr(check_tool, "swift_canaries", canaries)
+    monkeypatch.setattr(check_tool, "swift_tests", lambda tree, cfg, only=(), timeout_s=None: order.append("swift") or {"ok": True, "results": []})
+    rung, rungs_for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)[1:]
+    assert rungs_for([base]) == ["guards", "swift-tests"]
+    time.sleep(0.2)
+    assert order == ["canary-start"], "started with the train, before any rung"
+    threading.Timer(0.3, release.set).start()
+    rung("swift-tests", base, only=["FicheroTests/A"])
+    assert order == ["canary-start", "canary-done", "swift"], "the Swift rung is routed after the canary ended"
+
+
+def test_the_swift_rung_waits_for_a_stuck_canary_twice_its_limit_then_routes_with_a_row(tmp_path, monkeypatch):
+    """Bug review rank 4 (#7273): `canary['t'].join()` had no limit; train-20261206-110449's swift-tests row took 1,610 s behind it."""
+    import threading
+    import time
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    (pinned / "harness.toml").write_text((pinned / "harness.toml").read_text() + "swift_canary_limit_s = 1\n")
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False, rows_only=False: cfg)
+    monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
+    monkeypatch.setattr(train, "names_for", lambda *a, **k: ["guards", "swift-tests"])
+    stuck = threading.Event()
+    monkeypatch.setattr(check_tool, "swift_canaries", lambda root, cfg, force=False: stuck.wait(30))
+    ran = []
+    monkeypatch.setattr(check_tool, "swift_tests", lambda tree, cfg, only=(), timeout_s=None: ran.append(1) or {"ok": True, "results": []})
+    rung, rungs_for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)[1:]
+    rungs_for([base])
+    t0 = time.time()
+    rung("swift-tests", base, only=["FicheroTests/A"])
+    stuck.set()
+    assert ran and time.time() - t0 < 10, "routed on the last canary records, not after the canary"
+    (row,) = [x for x in journal.read() if x.get("state") == "canary-late"]
+    assert row["id"] == "t-1" and "canary-t-1" in row["detail"] and "2 s" in row["detail"]
+
+
+# local.check.swift-tree-unreadable-is-not-run (velocity-review-0426-1, test-20261204-032224-imac.log): a runner the OS would not let read its
+# own build tree failed every test that reads Swift source with Code=257 / "Operation not permitted"
+def _denied(n: int, path="/srv/g/build-tree/fichero/App.swift") -> str:
+    return "".join(f'✘ Test t{i}() recorded an issue at A.swift:9:3: Caught error: Error Domain=NSCocoaErrorDomain Code=257 "could not be opened" '
+                   f'UserInfo={{NSFilePath={path}, NSUnderlyingError=Error Domain=NSPOSIXErrorDomain Code=1 "Operation not permitted"}}\n' for i in range(n))
+
+
+def _real(n: int) -> str:
+    return "".join(f"✘ Test r{i}() recorded an issue at B.swift:2:1: Expectation failed: (a → 1) == (b → 2)\n" for i in range(n))
+
+
+def test_a_run_whose_issues_are_all_permission_denied_in_the_gate_tree_is_not_run_naming_runner_and_path(state, monkeypatch):
+    runs = []
+    log = _denied(11) + "Executed 11 tests, with 11 failures (0 unexpected)\n** TEST FAILED **\n"
+    _fake(monkeypatch, log, False, runs)
+    out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert out["not_run"] and not out["ok"] and not out.get("failing")
+    assert "the runner cannot read its build tree" in out["stdout_tail"] and "imac:~/g" in out["stdout_tail"] and "App.swift" in out["stdout_tail"]
+    row = [r for r in journal.read() if r.get("state") == "not-run"][-1]
+    assert row["runner"] == "imac:~/g" and row["runner_fault"] is True
+    assert "imac:~/g" in check_tool.swift_faulted_today(), "the train's retry skips it"
+    alerts = [r for r in journal.read() if r.get("event") == "alert"]
+    assert len(alerts) == 1
+    _fake(monkeypatch, log, False, runs)
+    check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert len([r for r in journal.read() if r.get("event") == "alert"]) == 1, "one alert per runner per day"
+
+
+def test_two_permission_errors_among_forty_issues_stay_red(state, monkeypatch):
+    runs = []
+    log = _denied(2) + _real(38) + "Executed 40 tests, with 40 failures (0 unexpected)\n** TEST FAILED **\n"
+    _fake(monkeypatch, log, False, runs)
+    out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert not out.get("not_run") and not out["ok"] and out["stdout_tail"].startswith("RED")
+
+
+def test_fewer_than_five_permission_issues_stay_red_and_a_path_outside_the_gate_tree_does_not_count(state, monkeypatch):
+    runs = []
+    _fake(monkeypatch, _denied(4) + "Executed 4 tests, with 4 failures (0 unexpected)\n** TEST FAILED **\n", False, runs)
+    assert not check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",))).get("not_run")
+    _fake(monkeypatch, _denied(9, "/etc/other/x.swift") + "Executed 9 tests, with 9 failures (0 unexpected)\n** TEST FAILED **\n", False, runs)
+    assert not check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",))).get("not_run")
+
+
+def test_the_probe_refuses_a_runner_whose_host_cannot_open_a_tracked_file_under_the_gate_tree(monkeypatch):
+    head = b"10\n2.5\n10.0\n50\n2\n1.0\nuser owner 0 1\n"
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
+    out = {"text": head + b"gui-launch 0 1 tree denied /g/build-tree/A.swift\n"}
+    row = _probe("imac:~/g")
+    assert row["gui"] is False and "cannot read" in row["gui_why"] and "/g/build-tree/A.swift" in row["gui_why"]
+    out["text"] = head + b"gui-launch 0 1 tree ok\n"
+    assert _probe("imac:~/g")["gui"] is True
+    out["text"] = head + b"gui-launch 0 1 tree none\n"
+    assert _probe("imac:~/g")["gui"] is True, "no tracked file to read yet: the screen proof stands"
+
+
+def _probe_world(monkeypatch, result):
+    """swift_tests is replaced: it records its calls and, like the real one on a run that executed cases, calls swift_down_ran."""
+    calls = []
+
+    def fake(root, cfg, only=(), timeout_s=None):
+        calls.append(root)
+        if not result.get("not_run"):
+            check_tool.swift_down_ran(bool(result["ok"]), "m4:~/g")
+        return result
+    monkeypatch.setattr(check_tool, "swift_tests", fake)
+    monkeypatch.setattr(check_tool, "build_lock_free", lambda cfg: True)
+    check_tool._PROBE_TICK[0] = None
+    return calls
+
+
+def _probe_tick(now=None):
+    check_tool.swift_probe_tick("/base", CANARY_CFG, now=now)
+    if check_tool._PROBE_TICK[0]:
+        check_tool._PROBE_TICK[0].join(10)
+
+
+def test_a_down_fact_starts_a_probe_that_runs_the_swift_tests_on_base_and_a_green_one_turns_it_to_recovering(state, monkeypatch):
+    calls = _probe_world(monkeypatch, {"ok": True})
+    check_tool.swift_down_set("m4:~/g", "could not build", "t-1")
+    _probe_tick()
+    assert calls == ["/base"]
+    d = check_tool.swift_down()
+    assert d["down"] is False and d["greens"] == 1, "recovering: the first app step boards the next train"
+    (row,) = [r for r in journal.read() if r.get("event") == "swift-probe"]
+    assert row["ran"] is True and row["ok"] is True
+
+
+def test_a_not_run_probe_keeps_the_down_fact_and_writes_one_row(state, monkeypatch):
+    _probe_world(monkeypatch, {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: the runner cannot build"})
+    check_tool.swift_down_set("m4:~/g", "could not build", "t-1")
+    _probe_tick()
+    assert check_tool.swift_down()["down"] is True
+    (row,) = [r for r in journal.read() if r.get("event") == "swift-probe"]
+    assert row["ran"] is False and "cannot build" in row["why"]
+
+
+def test_no_second_probe_starts_inside_20_minutes_and_one_does_after(state, monkeypatch):
+    import time
+    calls = _probe_world(monkeypatch, {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: x"})
+    check_tool.swift_down_set("m4:~/g", "could not build", "t-1")
+    t0 = time.time()
+    _probe_tick(t0)
+    _probe_tick(t0 + 19 * 60)
+    assert len(calls) == 1
+    _probe_tick(t0 + 21 * 60)
+    assert len(calls) == 2
+
+
+def test_a_down_fact_older_than_2_hours_with_no_probe_raises_one_alert(state, monkeypatch):
+    import time
+    calls = _probe_world(monkeypatch, {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: x"})
+    monkeypatch.setattr(check_tool, "build_lock_free", lambda cfg: False)  # no probe can start: the alert is the only sign
+    check_tool.swift_down_set("m4:~/g", "could not build", "t-1")
+    now = time.time() + 2 * 3600 + 60
+    _probe_tick(now)
+    _probe_tick(now + 30)
+    alerts = [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "rung-swift-down"]
+    assert len(alerts) == 1 and "no probe has run" in alerts[0]["what"] and calls == []
+
+def _commit_file(r, name):
+    def g(*a):
+        return subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()
+    (r / name).write_text("x\n")
+    g("add", ".")
+    g("commit", "-qm", name)
+    return g("rev-parse", "HEAD")
+
+
+def test_a_one_step_train_whose_candidate_checks_nothing_is_not_run_never_green(tmp_path, monkeypatch):
+    """2026-12-05: six one-step trains were green in 1-3 s with no case run, then owed-not-run, and boarded again 35 s later."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    cand = _commit_file(r, "a.txt")
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    ran = []
+    monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: ran.append(1) or {"ok": True, "runs": [{"stdout_tail": "no tests ran in 0.01s"}]})
+    monkeypatch.setattr(check_tool, "build", lambda *a, **k: ran.append("build") or {"ok": True, "skipped": True, "results": []})
+    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ())
+    ok, said = rung("whole-tests", base)
+    assert ok is None and "NOT RUN" in said and "no dir ran" in said, "a candidate equal to its base owes and runs no dir"
+    assert ran == [], "no pytest started"
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ("pkg/tests",))
+    ok, said = rung("whole-tests", cand)
+    assert ok is None and "executed no test case" in said, "a pytest run of zero cases is NOT RUN"
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ())
+    ok, said = rung("whole-tests", cand)
+    assert ok is None and "no dir ran" in said, "a diff under no whole-tests prefix ran nothing"
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ("pkg/tests",))
+    monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: {"ok": True, "runs": [{"stdout_tail": "3 passed in 0.1s"}]})
+    assert rung("whole-tests", cand)[0] is True, "a run with cases is still green"
+    res = train.run_train([{"key": "a", "head": "h1"}], merge=lambda heads: ("c", {}), rung=lambda name, cand, only=(): (None, "NOT RUN"),
+                          rungs_for=lambda h: ["build", "whole-tests"], tid="t1")
+    assert res.result == "cancelled" and not res.landed and res.again == ["a"]
+
+
+def test_a_runner_fault_benches_every_slot_of_its_machine_for_two_hours_and_a_canary_there_ends_no_down_fact(state, monkeypatch):
+    """local.check.swift-runner-benched (2026-12-06 00:10-02:05: the iMac's TCC deny failed gate, gate2, gate3, gate5, gate6 in turn,
+    each right after a canary on gate said fit and ended the down fact)."""
+    runs = []
+    _fake(monkeypatch, _denied(11) + "Executed 11 tests, with 11 failures (0 unexpected)\n** TEST FAILED **\n", False, runs)
+    slots = replace(CFG, build_remote="imac:~/g2", build_remotes=("imac:~/g2", "imac:~/g3"))
+    assert check_tool.swift_tests(state, replace(slots, build_remotes=("imac:~/g",)))["not_run"]
+    assert set(check_tool.swift_benched()) == {"imac"}
+    runs.clear()
+    out = check_tool.swift_tests(state, slots)
+    assert out["not_run"] and out.get("held") and "benched" in out["stdout_tail"] and runs == [], "no other iMac slot builds"
+    _fake(monkeypatch, "Executed 3 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **", True, runs)
+    assert check_tool.swift_tests(state, replace(slots, build_remotes=("imac:~/g2", "m4:~/g")))["ok"] and runs[-1][0] == "m4:~/g", "the other machine runs"
+    check_tool.swift_down_set("imac:~/g", "the runner cannot read its build tree", "t-1")
+    check_tool._built_set("imac:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    _canary_run(monkeypatch, "Executed 8 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **")
+    assert check_tool.swift_canary(state, CANARY_CFG, "imac:~/g")["fit"] is True
+    assert check_tool.swift_down()["down"] is True, "a benched machine's canary does not end the down fact"
+    assert check_tool.swift_benched(time.time() + check_tool.SWIFT_BENCH_S) == {}, "after two hours one real run may go there again"
+
+
+def test_no_runner_with_a_gui_proof_still_routes_the_swift_unit_tests_to_the_least_loaded_runner(state, monkeypatch):
+    """#6589 (2026-12-05 15:34, builder-live 9e04881eb0: every row `gui: false`, train cancelled, swift-down set): the unit tests need no screen."""
+    journal.append("runner", **_row("imac:~/g", load=6.0, gui=False, gui_why="the GUI host cannot read its build tree"))
+    journal.append("runner", **_row("m4:~/g", load=1.0, gui=False, gui_why="launched but gave no answer of a screen"))
+    r = check_tool.routed(CFG, CFG.swift_tests, "swift-tests", rows_only=True)
+    assert r.build_remote == "m4:~/g"
+    assert check_tool._build_hosts(r) == ("m4:~/g", "imac:~/g"), "the failover list keeps the runners with a row, never 'local'"
+    runs = []
+    _fake(monkeypatch, "Executed 4 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **", True, runs)
+    out = check_tool.swift_tests(state, r)
+    assert out["ok"] and not out.get("not_run") and runs and runs[0][0] == "m4:~/g"
+    assert check_tool.swift_down() is None
+
+
+def test_the_unit_tests_keep_the_row_filters_a_host_with_no_row_is_never_kept_and_local_stays_out(state):
+    journal.append("runner", **_row("m4:~/g", load=1.0, gui=False, gui_why="no screen"))
+    r = check_tool.routed(CFG, CFG.swift_tests, "swift-tests", rows_only=True)
+    assert check_tool._build_hosts(r) == ("m4:~/g",), "imac has no row; local is not kept while runners are listed"
+    assert r.night_build_remotes == ()
+    journal.append("runner", **_row("m4:~/g", reachable=False))
+    assert check_tool._build_hosts(check_tool.routed(CFG, CFG.swift_tests, "swift-tests", rows_only=True)) == ()
+
+
+def test_the_ui_tests_wait_for_a_runner_with_a_gui_proof(state):
+    journal.append("runner", **_row("imac:~/g", gui=False, gui_why="denied"))
+    journal.append("runner", **_row("m4:~/g", gui=False, gui_why="no screen"))
+    assert check_tool._build_hosts(check_tool.routed(CFG, CFG.swift_tests, "ui-smoke", gui=True)) == ()
+    journal.append("runner", **_row("imac:~/g", gui=True, gui_why="launched"))
+    assert check_tool._build_hosts(check_tool.routed(CFG, CFG.swift_tests, "ui-smoke", gui=True)) == ("imac:~/g",)
+
+
+def test_a_failed_gui_proof_is_a_runner_alert_and_sets_no_swift_down(state, monkeypatch):
+    out = {"text": b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 0\ngui-launch 0 1 tree denied /x/y.swift\n"}
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 0, out["text"], b""))
+    row = _probe("imac:~/g")
+    assert row["gui"] is False
+    alerts = [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "rung-gui-probe"]
+    assert len(alerts) == 1 and "imac:~/g" in alerts[0]["what"]
+    assert check_tool.swift_down() is None
+
+
+def _crash_world(monkeypatch, canary_tails: list, crash_names: list):
+    """A fake runner: `_remote_build` answers the canary with the next tail (build-for-testing records fresh products), `_ssh` lists the crash reports."""
+    runs, ssh = [], []
+
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None, clean=False):
+        runs.append(" ".join(cmd) + (" CLEAN" if clean else ""))
+        if cmd[-1] == "build-for-testing":
+            check_tool._built_set(cfg.build_remote, {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+            return {"ok": True, "skipped": False, "results": [{"ok": True}]}
+        tail = canary_tails.pop(0)
+        return {"ok": True, "skipped": False, "results": [{"name": "test", "ok": True, "exit_code": 0, "stdout_tail": tail, "stderr_tail": ""}]}
+
+    def fake_ssh(host, script, timeout_s, stdin=None, probe=False):
+        ssh.append(script)
+        out = "\n".join(crash_names.pop(0) if crash_names else []) if "DiagnosticReports" in script else ""
+        return subprocess.CompletedProcess([], 0, out.encode(), b"")
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    monkeypatch.setattr(check_tool, "_ssh", fake_ssh)
+    return runs, ssh
+
+
+NO_CASE = "Test runner exited before starting test execution"
+GREEN = "Executed 8 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"
+
+
+def test_a_crash_of_the_test_host_gets_one_clean_build_and_a_green_canary_means_no_swift_down(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+    runs, ssh = _crash_world(monkeypatch, [NO_CASE, GREEN], [[], ["Fichero-2026-12-07.ips"]])
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is True and check_tool.swift_canary_unfit() == {}
+    assert not any("rm -rf" in x for x in ssh), "no delete outside the locked script"
+    assert runs[1].endswith("build-for-testing CLEAN") and "-derivedDataPath derived" in runs[1]
+    (row,) = [x for x in journal.read() if x.get("state") == "swift-canary-clean"]
+    assert row["runner"] == "m4:~/g" and row["crash"] == "Fichero-2026-12-07.ips" and row["fit"] is True
+
+
+def test_a_crash_a_clean_build_and_a_second_crash_leaves_the_runner_unfit(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+    _crash_world(monkeypatch, [NO_CASE, NO_CASE], [[], ["Fichero-a.ips"]])
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is False and "did not run a case" in out["why"]
+    assert "m4:~/g" in check_tool.swift_canary_unfit()
+    (row,) = [x for x in journal.read() if x.get("state") == "swift-canary-clean"]
+    assert row["fit"] is False
+
+
+def test_no_new_crash_report_means_no_clean_build(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+    runs, _ = _crash_world(monkeypatch, [NO_CASE], [["Fichero-old.ips"], ["Fichero-old.ips"]])
+    assert check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")["fit"] is False
+    assert len(runs) == 1 and not [x for x in journal.read() if x.get("state") == "swift-canary-clean"]
+
+
+def test_a_crash_lookup_that_fails_before_the_run_skips_the_clean_rebuild(state, monkeypatch):
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/Build/Products/x.xctestrun"})
+    runs, _ = _crash_world(monkeypatch, [NO_CASE], [])
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b""))
+    assert check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")["fit"] is False
+    assert len(runs) == 1
+
+
+def test_remote_build_clean_empties_the_derived_dir_inside_the_locked_script(state, monkeypatch):
+    scripts = []
+    monkeypatch.setattr(check_tool, "run_command", lambda name, argv, *a, **k: scripts.append(argv[-1]) or {"ok": True, "exit_code": 0, "timed_out": False, "stdout_tail": "", "stderr_tail": ""})
+    monkeypatch.setattr(check_tool, "_ssh", lambda h, s, t, **k: subprocess.CompletedProcess([], 0, b"/r\n", b""))
+    check_tool._remote_build(state, replace(CANARY_CFG, build_remote="m4:~/g"), ("xb", "build-for-testing"), "test", reuse=False, clean=True)
+    (script,) = [x for x in scripts if "build-for-testing" in x]
+    assert "rm -rf /r/derived/*" in script and script.index("rm -rf /r/derived/*") < script.index("build-for-testing")

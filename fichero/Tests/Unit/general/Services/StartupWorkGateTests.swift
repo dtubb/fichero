@@ -270,4 +270,32 @@ struct StartupWorkGateTests {
         #expect(!body.contains("Thread.sleep"), "launch port wait must not block a thread (#3928)")
         #expect(body.contains("Task.sleep"), "launch port wait should suspend cooperatively (#3928)")
     }
+
+    @Test("the reused-TLS launch path sweeps orphans inside a detached task")
+    func reusedTLSLaunchSweepIsOffMain() throws {
+        let source = try Self.appSource("Services/EmbeddedBackendService+Spawn.swift")
+        let call = try #require(source.range(of: "Self.sweepOrphanEnginesIfAllowed()"))
+        let preface = source[source.startIndex..<call.lowerBound]
+        let detached = try #require(preface.range(of: "Task.detached", options: .backwards))
+        #expect(
+            !preface[detached.upperBound...].contains("\n    }\n"),
+            "the orphan sweep (pgrep, ps, Thread.sleep) must sit inside the detached task, not on the main actor (#3928)"
+        )
+    }
+
+    @Test("quit waits for the engine with stopAndAwaitExit, never the blocking stop()")
+    func quitTeardownDoesNotBlockMain() throws {
+        let source = try Self.appSource("FicheroApp.swift")
+        let body = try Self.functionBody(
+            containing: "func applicationShouldTerminate", in: source
+        )
+        #expect(body.contains("stopAndAwaitExit"), "quit must reap the engine through the awaiting path (#3979)")
+        #expect(
+            !body.contains("controller.stop()"),
+            "quit must not call the blocking stop() (Thread.sleep poll) on the main thread (#3979)"
+        )
+        let lifecycle = try Self.appSource("Services/EmbeddedBackendService+Lifecycle.swift")
+        let reap = try Self.functionBody(containing: "static func reapChild", in: lifecycle)
+        #expect(!reap.contains("Thread.sleep"), "the quit reap loop must suspend with Task.sleep (#3979)")
+    }
 }

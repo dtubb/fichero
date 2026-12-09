@@ -17,6 +17,18 @@ import pytest
 from fichero_server.models import DocType, Document
 
 
+@pytest.fixture(autouse=True)
+def _temp_dir_is_an_import_root(monkeypatch):
+    """A saved page is staged in the temp dir and checked against the import roots; a test run's is not one by default."""
+    import os
+    import tempfile
+
+    monkeypatch.setenv(
+        "FICHERO_LIBRARY_ALLOWED_ROOTS",
+        os.pathsep.join(p for p in (os.environ.get("FICHERO_LIBRARY_ALLOWED_ROOTS", ""), tempfile.gettempdir()) if p),
+    )
+
+
 class _FakeResp:
     text = "<title>Example</title><body>hi</body>"
     headers = {"content-type": "text/html"}
@@ -147,6 +159,40 @@ def test_browser_save_pdf_imports_document_and_page_children(client, db):
     assert parent.metadata["source_url"] == "https://example.com/archive/book.pdf"
     children = db.query(Document, parent_id=parent.id, doc_type=DocType.page)
     assert [child.sequence for child in children] == [1, 2]
+
+
+def test_browser_save_goes_through_the_one_file_body(client, db, monkeypatch):
+    """The save calls `import_file_impl`: the import-root check runs on the staged path and the name is the
+    URL's, not the temp name."""
+    from fichero_server.api.routes.ingest import core
+
+    checked: list[str] = []
+    real_check = core._validate_ingest_path
+    monkeypatch.setattr(core, "_validate_ingest_path", lambda raw: (checked.append(raw), real_check(raw))[1])
+
+    class _PdfResp:
+        content = _pdf_bytes(["One."])
+        headers = {"content-type": "application/pdf"}
+
+    ctxs = [
+        patch("fichero_server.api.routes.research.tools._is_sandbox_violation", AsyncMock(return_value=False)),
+        patch("fichero_server.api.routes.research.tools._is_safe_url", AsyncMock(return_value=(True, ""))),
+        patch("fichero_server.api.routes.research.tools._safe_http_get", AsyncMock(return_value=_PdfResp())),
+    ]
+    for c in ctxs:
+        c.start()
+    try:
+        r = client.post(
+            "/api/research/tools/browser-save",
+            json={"url": "https://example.com/archive/one.pdf", "project_id": "p1"},
+        )
+    finally:
+        for c in ctxs:
+            c.stop()
+
+    assert r.json()["success"] is True, r.text
+    assert r.json()["document_name"] == "one.pdf"
+    assert len(checked) == 1 and "fichero_browser_save" in checked[0]
 
 
 if __name__ == "__main__":

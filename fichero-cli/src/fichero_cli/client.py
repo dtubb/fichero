@@ -27,6 +27,7 @@ import ipaddress
 import os
 import secrets
 import socket
+import stat
 import re
 import ssl
 from pathlib import Path
@@ -488,15 +489,16 @@ def _app_socket_to_dial(base_url: str, *, base_url_was_explicit: bool) -> str | 
         return forced
     if base_url_was_explicit or os.environ.get("FICHERO_API_URL"):
         return None
-    candidate = (
-        Path.home()
-        / "Library"
-        / "Containers"
-        / "app.fichero.fichero"
-        / "Data"
-        / "tmp"
-        / "fichero.sock"
-    )
+    candidate = Path.home() / "Library" / "Containers" / "app.fichero.fichero" / "Data" / "tmp" / "fichero.sock"
+    if len(str(candidate).encode()) > 104:  # same rule as EngineConfig.udsSocketPath
+        fallback_dir = Path(f"/tmp/fichero-{os.getuid()}")
+        try:
+            info = fallback_dir.lstat()
+        except OSError:
+            return None
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            return None  # not our private 0700 directory: never dial a socket another user could have made
+        candidate = fallback_dir / "fichero.sock"
     if not candidate.is_socket():
         return None
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -1148,16 +1150,18 @@ class FicheroClient:
         )
 
     def import_file(self, path: str | Path, parent_id: str | None = None) -> Document:
-        """Upload a single file to the library (multipart/form-data)."""
+        """Upload one file to the library: `POST /api/documents/import-batch` with a single `files` part."""
         file_path = Path(path).expanduser()
         with file_path.open("rb") as handle:
             raw = self.request(
                 "POST",
-                "/api/documents/import",
+                "/api/documents/import-batch",
                 params={"parent_id": parent_id},
-                files={"file": (file_path.name, handle)},
+                files=[("files", (file_path.name, handle, "application/octet-stream"))],
             )
-            return Document.model_validate(raw)
+        if raw.get("failed"):
+            raise FicheroError(f"{file_path.name}: {next(iter(raw['failed'].values()))}")
+        return Document.model_validate(raw["documents"][0])
 
     # -- workflows ---------------------------------------------------------
     def list_workflows(self) -> list[WorkflowResponse]:
@@ -1932,15 +1936,6 @@ class FicheroClient:
         )
         return RebuildResponse.model_validate(raw)
 
-    def import_document(self, path: Path, parent_id: str | None = None) -> Document:
-        with open(path, "rb") as fh:
-            files = {"file": (path.name, fh, "application/octet-stream")}
-            params = {}
-            if parent_id:
-                params["parent_id"] = parent_id
-            raw = self.request("POST", "/api/documents/import", files=files, params=params)
-            return Document.model_validate(raw)
-
     def entity_neighborhood(
         self,
         entity_id: str,
@@ -2313,12 +2308,10 @@ class FicheroClient:
         ]
 
     def undo_audit(self, audit_id: str) -> EntityAuditResponse:
-        """Reverse a merge or split operation by audit ID."""
-        return EntityAuditResponse.model_validate(
-            self.request(
-                "POST", f"/api/kg/entity-curation/audit/{audit_id}/undo"
-            )
-        )
+        """Reverse a merge or split operation by audit ID (the action row's id); the answer is the undo's history row."""
+        undone = self.request("POST", f"/api/actions/audit/{audit_id}/undo")
+        result = undone["result"] if isinstance(undone, dict) else None
+        return EntityAuditResponse.model_validate(result)
 
     # -- workflow threads (extended) ----------------------------------------
     def list_threads(self, *, limit: int = 100) -> ThreadListResponse:

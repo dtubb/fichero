@@ -1,0 +1,131 @@
+@testable import Fichero
+import Testing
+
+/// `models.providers.in-sidebar`, `models.providers.find` (#6588): the provider rows, their state and the search groups.
+@Suite struct ModelsProvidersSidebarTests {
+    private static let catalog: [ModelsProviderRules.CatalogLine] = [
+        .init(type: "apple_vision", name: "Apple Vision", summary: "Reads text on this Mac", isLocal: true, isBuiltin: true, hasKey: false),
+        .init(type: "anthropic", name: "Anthropic", summary: "Claude models in the cloud", isLocal: false, isBuiltin: false, hasKey: false),
+        .init(type: "openai", name: "OpenAI", summary: "GPT models in the cloud", isLocal: false, isBuiltin: false, hasKey: true),
+        .init(type: "ollama", name: "Ollama", summary: "Models you run yourself", isLocal: true, isBuiltin: false, hasKey: false)
+    ]
+
+    @Test func everyProviderIsARowWithItsState() {
+        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [
+            .init(type: "apple_vision", enabled: true, hasKey: false, error: nil),
+            .init(type: "anthropic", enabled: true, hasKey: false, error: nil),
+            .init(type: "openai", enabled: true, hasKey: true, error: nil),
+            .init(type: "ollama", enabled: false, hasKey: false, error: nil)
+        ])
+        #expect(rows.map(\.type) == ["apple_vision", "anthropic", "openai", "ollama"])
+        #expect(rows.map(\.state) == [.ready, .needsKey, .keySaved, .off])
+        #expect(rows.map(\.state.words) == ["Ready", "Needs a key", "Key saved", "Off"])
+    }
+
+    @Test func anErrorBeatsEveryOtherState() {
+        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [
+            .init(type: "openai", enabled: false, hasKey: true, error: "the key was refused")
+        ])
+        #expect(rows.first { $0.type == "openai" }?.state == .error("the key was refused"))
+        #expect(rows.first { $0.type == "openai" }?.state.needsYou == true)
+    }
+
+    @Test func aProviderNotAddedIsAvailable() {
+        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [])
+        #expect(rows.allSatisfy { !$0.isAdded && $0.state == .notAdded })
+    }
+
+    @Test func searchFindsAvailableProvidersGroupedAddedAndAvailable() {
+        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [
+            .init(type: "openai", enabled: true, hasKey: true, error: nil)
+        ])
+        let all = ModelsProviderRules.groups(rows, query: "")
+        #expect(all.added.map(\.type) == ["openai"])
+        #expect(all.available.map(\.type) == ["apple_vision", "anthropic", "ollama"])
+
+        let cloud = ModelsProviderRules.groups(rows, query: "CLOUD models")
+        #expect(cloud.added.map(\.type) == ["openai"])
+        #expect(cloud.available.map(\.type) == ["anthropic"])
+
+        let none = ModelsProviderRules.groups(rows, query: "zzz")
+        #expect(none.added.isEmpty && none.available.isEmpty)
+    }
+
+    @Test func addedRowsNeedingYouComeFirst() {
+        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [
+            .init(type: "openai", enabled: true, hasKey: true, error: nil),
+            .init(type: "anthropic", enabled: true, hasKey: false, error: nil)
+        ])
+        #expect(ModelsProviderRules.groups(rows, query: "").added.map(\.type) == ["anthropic", "openai"])
+    }
+
+    @Test func theFootButtonHasItsWords() {
+        #expect(ModelsProviderRules.addButtonTitle == "Add Provider")
+    }
+}
+
+/// `models.providers.add` (#6588): the words of the add page and when Save is offered.
+@Suite struct ModelsProvidersAddTests {
+    private func row(_ type: String, local: Bool, builtin: Bool = false, pictures: Bool = false) -> ModelsProviderRules.Row {
+        ModelsProviderRules.rows(
+            catalog: [.init(type: type, name: type.capitalized, summary: "What it is", isLocal: local, isBuiltin: builtin,
+                            hasKey: false, keyURL: "https://example.com/keys", readsPictures: pictures)],
+            added: []
+        )[0]
+    }
+
+    @Test func theAddPageSaysWhatItIsWhatItCostsAndWhatItReads() {
+        let cloud = ModelsProviderRules.addWords(for: row("openai", local: false, pictures: true))
+        #expect(cloud.what == "What it is")
+        #expect(cloud.cost == "Billed by Openai to your account, by use.")
+        #expect(cloud.reads == "Reads page pictures and text.")
+        let local = ModelsProviderRules.addWords(for: row("ollama", local: true))
+        #expect(local.cost == "Runs on this Mac: no cost.")
+        #expect(local.reads == "Reads text only.")
+    }
+
+    @Test func aCloudProviderNeedsAKeyTypedBeforeSave() {
+        let cloud = row("openai", local: false)
+        #expect(cloud.takesKey)
+        #expect(!ModelsProviderRules.canSave(cloud, key: ""))
+        #expect(!ModelsProviderRules.canSave(cloud, key: "   \n"))
+        #expect(ModelsProviderRules.canSave(cloud, key: " sk-123 "))
+    }
+
+    @Test func aLocalOrBuiltinProviderAddsWithNoKey() {
+        #expect(ModelsProviderRules.canSave(row("ollama", local: true), key: ""))
+        #expect(ModelsProviderRules.canSave(row("apple_vision", local: true, builtin: true), key: ""))
+        #expect(!row("apple_vision", local: true, builtin: true).takesKey)
+    }
+}
+
+/// `models.providers.detail` (#6588): what the provider page offers for the key, by state.
+@Suite struct ModelsProvidersDetailTests {
+    private func row(local: Bool = false, added: Bool = true, hasKey: Bool) -> ModelsProviderRules.Row {
+        ModelsProviderRules.rows(
+            catalog: [.init(type: "p", name: "Prov", summary: "", isLocal: local, isBuiltin: false, hasKey: hasKey)],
+            added: added ? [.init(type: "p", enabled: true, hasKey: hasKey, error: nil)] : []
+        )[0]
+    }
+
+    @Test func aProviderWithoutAKeyOffersSaveOnly() {
+        #expect(ModelsProviderRules.keyActions(row(hasKey: false)) == ["Save to Keychain"])
+    }
+
+    @Test func aProviderWithAKeyOffersReplaceRemoveAndTest() {
+        #expect(ModelsProviderRules.keyActions(row(hasKey: true)) == ["Replace Key", "Remove Key", "Test"])
+    }
+
+    @Test func aProviderThatTakesNoKeyOffersNone() {
+        #expect(ModelsProviderRules.keyActions(row(local: true, hasKey: false)).isEmpty)
+    }
+
+    @Test func whereItRunsIsInWords() {
+        #expect(ModelsProviderRules.whereItRuns(row(local: true, hasKey: false)) == "On this Mac")
+        #expect(ModelsProviderRules.whereItRuns(row(hasKey: true)) == "In the cloud, by Prov")
+    }
+
+    @Test func theWindowEmbedsNoSettingsForm() {
+        #expect(ModelsWindowModel.sidebar([]).flatMap(\.entries).allSatisfy { $0.item.identifier != "aiSettings" })
+    }
+}

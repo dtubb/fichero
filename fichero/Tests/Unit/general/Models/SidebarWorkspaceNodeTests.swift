@@ -57,6 +57,7 @@ final class SidebarWorkspaceNodeTests: XCTestCase {
         let definition = registry.definitions.first { $0.id == "workspace" }
         XCTAssertNotNil(definition)
         XCTAssertEqual(definition?.menuCategory, .aiTools)
+        XCTAssertEqual(definition?.name, "Research Folder")
         XCTAssertEqual(definition?.icon, "square.grid.2x2")
     }
 
@@ -91,7 +92,7 @@ final class SidebarWorkspaceNodeTests: XCTestCase {
             "creation targets the current window's library, falling back to global"
         )
         XCTAssertTrue(
-            source.contains("documentStore.createWorkspace(name: \"New Workspace\", parentId: parentId)"),
+            source.contains("documentStore.createWorkspace(name: \"New Research Folder\", parentId: parentId)"),
             "placement must be a parameter on the SAME createWorkspace call, not a second code path"
         )
         XCTAssertTrue(
@@ -121,8 +122,19 @@ final class SidebarWorkspaceNodeTests: XCTestCase {
         XCTAssertFalse(source.contains("showingNewWorkspace"))
     }
 
+    /// Runner note (base reds since 2026-12-04 18:14, when the Swift tests moved to the
+    /// M4 Air's test account): every source-reading test here went red while every
+    /// assertion held against the source. This file therefore finds the app source
+    /// ONLY by walking up from its own `#filePath` to the directory holding
+    /// `fichero/Models`: no environment variable, bundle, home directory or working
+    /// directory. When the tree is absent, `AppSource.NotFound` names the path the
+    /// walk started from; a missing file fails with the read error naming its path.
+    private func sourceRoot() throws -> URL {
+        try AppSource.root(from: #filePath, environment: [:])
+    }
+
     private func appSource(_ relativePath: String) throws -> String {
-        let url = try AppSource.root()
+        let url = try sourceRoot()
             .appendingPathComponent(relativePath)
         return try String(contentsOf: url, encoding: .utf8)
     }

@@ -13,7 +13,12 @@ APP_DST="$HOME/Applications/Fichero.app"
 HEALTH_PATH="/api/health"
 PROBE_LAN=false
 # Only the dev engine on the app's container socket: other lanes' source engines on their own sockets stay up.
-DEV_ENGINE_PATTERN="uvicorn fichero_server.api.uds_transport:app --uds $HOME/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock"
+DEV_ENGINE_PIDFILE="$HOME/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock.pid"  # written by start_dev_local_engine.sh
+dev_engine_pids() {  # the pid file's number counts only while that process is a fichero_server engine
+  local p; p=$(cat "$DEV_ENGINE_PIDFILE" 2>/dev/null)
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null && ps -o command= -p "$p" | grep -qF -- "-m fichero_server" && echo "$p"
+  return 0
+}
 
 usage() {
   cat <<'EOF'
@@ -52,13 +57,14 @@ kill_fichero() {
   fi
   # A source-run dev engine on the container socket (scripts/start_dev_local_engine.sh) is stopped too: the app
   # would otherwise be offered it (Use it) and this smoke would test that engine, not the build's own (#6244).
-  pids="$(pgrep -f "$DEV_ENGINE_PATTERN" || true)"
+  pids="$(dev_engine_pids)"
   if [ -n "$pids" ]; then
     echo "Stopping the external dev engine ($pids) so the build's own engine is the one tested"
     kill $pids 2>/dev/null || true
-    for _ in {1..15}; do pgrep -f "$DEV_ENGINE_PATTERN" >/dev/null || break; sleep 1; done
-    pids="$(pgrep -f "$DEV_ENGINE_PATTERN" || true)"
+    for _ in {1..15}; do [ -n "$(dev_engine_pids)" ] || break; sleep 1; done
+    pids="$(dev_engine_pids)"
     if [ -n "$pids" ]; then kill -9 $pids 2>/dev/null || true; fi
+    rm -f "$DEV_ENGINE_PIDFILE"
   fi
 }
 

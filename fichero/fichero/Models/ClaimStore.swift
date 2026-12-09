@@ -14,20 +14,10 @@ import OSLog
 /// (#1863) emits `claim.*` events. Swapping reload for push is then a no-op at
 /// every call site.
 ///
-/// **The one exception is `pruneTrivialClaims`**, which the KG inspector calls on
-/// `KGCurationService` directly, on purpose. This store's scope is a single
-/// document or entity and `reload()` re-queries that scope; a prune is
-/// library-wide. An action here could not refresh what it had just changed, so it
-/// would look like the converging path while leaving other scopes stale — worse
-/// than the direct call it replaced. Nothing is lost by going direct: the route
-/// is audited (`claim.prune_trivial`) and emits `claim.updated`, which this store
-/// consumes like any other change.
-///
-/// The rule is enforced, not merely stated: `ClaimStoreRoutingTests` sweeps all of
-/// `Views/` for direct claim writes and excludes prune by name.
-/// `testPruneTrivialIsKnowinglyStillDirect` records the decision so the next
-/// person sweeping can tell it was considered rather than missed. It was — twice
-/// (#4486).
+/// `pruneTrivialClaims` is a named action like the others: it calls
+/// `KGCurationService`, reloads the current scope and bumps `changeToken` so every
+/// surface that keeps its own differently-scoped read resyncs. `ClaimStoreRoutingTests`
+/// sweeps all of `Views/` for direct claim writes.
 ///
 /// Claims are loaded against one of two scopes (whichever the view set last):
 ///   • a *document* scope (`loadClaims(forDocument:)`) — the inspector claims
@@ -59,6 +49,10 @@ final class ClaimStore: ObservableDomainStore {
     private(set) var isLoading = false
     private(set) var loadError: String?
     private(set) var scope: Scope = .none
+
+    /// The Inspector's and the Reader's grouped document reads, one per document and scope (#3186).
+    /// Separate from `claims`: that list is the flat `/api/claims` scope.
+    let graphs = ClaimGraphs()
 
     /// Monotonic counter bumped on every applied `claim.*` change event,
     /// regardless of scope. Views that keep their own (differently-scoped) claim
@@ -191,6 +185,7 @@ final class ClaimStore: ObservableDomainStore {
                     guard let id = claims[index].id, confirmedIds.contains(id) else { continue }
                     claims[index].curationState = state
                 }
+                graphs.setCuration(ids: confirmedIds, to: state)
             }
         }
         if !suppressRules.isEmpty {
@@ -198,26 +193,10 @@ final class ClaimStore: ObservableDomainStore {
         }
     }
 
-    // `transition` / `batchTransition` / `unmerge` were removed here: three write
-    // actions with zero callers, ever. On a store whose whole purpose is being
-    // THE write path, an uncalled action is worse than ordinary dead code — it
-    // advertises a route nobody has taken, so the next person adding a
-    // review-queue action wires one up believing it was proven. The lifecycle
-    // transitions the review queue actually performs go through `patch`.
-    //
-    // The hand-rolled `entityService.transitionClaim` / `batchTransitionClaims`
-    // are gone too (#5613): uncalled, and both sent `state` where the engine
-    // takes `to_state`, so the first caller would have met a 422. A transition
-    // goes through the generated client (`transitionClaimApiClaimsClaimIdTransitionPatch`,
-    // as `StatementService.reject` does). `kgCurationService.unmergeClaims` still
-    // exists and is still banned in views by ClaimStoreRoutingTests. If a surface
-    // ever needs one, add the store action back with its caller in the same
-    // commit, so it is never again a route that exists only in theory.
-    //
-    // `unmerge` in particular was here for #1689, the claim-unmerge UI that has
-    // not been built. Whoever builds it adds the action back alongside the view
-    // that calls it — that is four lines, and it is the commit where the
-    // behaviour can actually be tested.
+    // `transition` / `batchTransition` / `unmerge` were removed: write actions with zero callers
+    // advertise a route nobody has taken. The review queue's transitions go through `patch`;
+    // a surface that needs one adds the action back with its caller in the same commit
+    // (the claim-unmerge UI, #1689, is unbuilt).
 
     /// Edit a claim in place (`InlineClaimEditor`, #1135). Returns the updated
     /// claim so callers can update not-yet-migrated surfaces.
@@ -279,6 +258,7 @@ final class ClaimStore: ObservableDomainStore {
             timeEnd: timeEnd,
             timePrecision: timePrecision
         )
+        graphs.splice(updated)
         if let index = claims.firstIndex(where: { $0.id == claimId }) {
             claims[index] = updated
         } else {
@@ -316,9 +296,14 @@ final class ClaimStore: ObservableDomainStore {
             guard let id = claim.id else { return false }
             return absorbed.contains(id)
         }
-        if let index = claims.firstIndex(where: { $0.id == response.targetClaimId }),
-           let fresh = try? await entityService.getClaim(response.targetClaimId) {
-            claims[index] = fresh
+        graphs.remove(ids: absorbed)
+        let inScope = claims.contains { $0.id == response.targetClaimId }
+        let inGraph = graphs.contains(claimId: response.targetClaimId)
+        if inScope || inGraph, let fresh = try? await entityService.getClaim(response.targetClaimId) {
+            if let index = claims.firstIndex(where: { $0.id == response.targetClaimId }) {
+                claims[index] = fresh
+            }
+            graphs.splice(fresh)
         }
         return response
     }
@@ -365,7 +350,22 @@ final class ClaimStore: ObservableDomainStore {
         for claimId in claimIds {
             try await entityService.deleteClaim(claimId)
             claims.removeAll { $0.id == claimId }
+            graphs.remove(ids: [claimId])
         }
+    }
+
+    /// Load the grouped claims + entity groups for a document into that key's held graph.
+    func loadDocumentGraph(documentId: String, includeDescendants: Bool) async {
+        await graphs.load(documentId: documentId, includeChildren: includeDescendants, service: entityService)
+    }
+
+    /// Suppress the trivially-true claims in `scope`; `changeToken` bumps so every surface resyncs (#3186).
+    func pruneTrivialClaims(
+        scope pruneScope: KGCurationService.PruneTrivialScope
+    ) async throws -> Components.Schemas.PruneTrivialClaimsResponse {
+        let response = try await kgCurationService.pruneTrivialClaims(scope: pruneScope)
+        changeToken &+= 1
+        return response
     }
 
     // MARK: - ChangeEventConsumer (called by LibraryChangeStream, NOT by views)
@@ -386,6 +386,7 @@ final class ClaimStore: ObservableDomainStore {
                 guard let id = claim.id else { return false }
                 return deleted.contains(id)
             }
+            graphs.remove(ids: deleted)
         default:
             break
         }

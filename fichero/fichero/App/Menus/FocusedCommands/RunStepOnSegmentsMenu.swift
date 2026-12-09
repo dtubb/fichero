@@ -19,24 +19,29 @@ struct RunStepOnSegmentsMenu: View {
         "Run \(step) on \(count) \(count == 1 ? "segment" : "segments")"
     }
 
-    /// Whether the menu is shown: something is selected and the recipe has steps to run.
-    nonisolated static func isOffered(ids: [String], stepCount: Int) -> Bool { !ids.isEmpty && stepCount > 0 }
+    /// Whether the menu is shown: something is selected. The same menu as on pages (#7223): with no step listed it still
+    /// offers Run Step…, which says why.
+    nonisolated static func isOffered(ids: [String]) -> Bool { !ids.isEmpty }
 
     private var library: LibraryManager.LibraryReference? {
         documentStore.flatMap { libraryManager?.library(owningService: $0) }
     }
 
     var body: some View {
-        if let library, Self.isOffered(ids: ids, stepCount: library.recipeSetupStore.redoSteps.count) {
+        if let library, Self.isOffered(ids: ids) {
             Menu(label) {
-                ForEach(library.recipeSetupStore.redoSteps, id: \.steps) { step in
-                    Button(Self.itemTitle(step: step.name, count: ids.count)) {
+                let steps = library.recipeSetupStore.redoSteps
+                let names = RunStepAgainOnSelectionMenu.distinctNames(steps.map { (name: $0.name, steps: $0.steps) })
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    Button(Self.itemTitle(step: names[index], count: ids.count)) {
                         Task { await run(step.steps, library: library) }
                     }
                 }
                 Divider()
                 Button("Run Step…") { RunSheetPresenter.shared.present(RunSheetScope.selectedSegments(ids), libraryId: library.id) }
             }
+            // The steps were read once at open; read them again as the menu appears (#7327).
+            .task { await library.recipeSetupStore.loadRedoSteps() }
         }
     }
 

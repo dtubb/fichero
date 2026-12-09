@@ -181,8 +181,6 @@ final class EntityTypeMappingTests: XCTestCase {
             "/api/kg/graph/traverse/\\(entityId)",
             "/api/kg/graph/triangles/\\(entityId)",
             "/api/kg/inclusion",
-            "/api/kg/mutations",
-            "/api/kg/mutations/\\(mutationId)/undo",
             "/api/kg/predictions/\\(runId)/apply",
             "/api/kg/rebuild",
             "/api/kg/render/paragraph",
@@ -262,8 +260,6 @@ final class EntityTypeMappingTests: XCTestCase {
             "/api/kg/inclusion",
             // /api/kg/interpretations/* stay allowlisted (deferred backlog) —
             // see testKnowledgeGraphInterpretationEndpointsRemainDeferred.
-            "/api/kg/mutations",
-            "/api/kg/mutations/{mutation_id}/undo",
             "/api/kg/predictions/{run_id}/apply",
             "/api/kg/pykeen/models/{model_id}",
             "/api/kg/pykeen/predict/{entity_id}",

@@ -366,7 +366,7 @@ extension LibraryView {
             // no way to recognise.
             let title = DocumentTitle.displayName(for: doc)
             switch doc.ingestMode {
-            case .link:
+            case .link, .index:
                 if let path = doc.path {
                     Text(
                         "Remove the Fichero reference to \"\(title)\"? "

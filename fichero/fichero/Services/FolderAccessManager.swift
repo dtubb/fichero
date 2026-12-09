@@ -491,7 +491,7 @@ class FolderAccessManager {
         // Unstick libraries gated on a grant that FAILED before auth
         // (2026-08-21 relaunch log): the open-time grant 401s against the
         // not-yet-authenticated engine, `grantThenEngineWork` throws before
-        // its engineWork leg, and `libraryIdsAwaitingGrant` never clears —
+        // its engineWork leg, and the `.awaitingGrant` state never clears —
         // every later load trigger then defers forever and the library needs
         // a manual close/reopen. This sweep IS the grant landing, so it
         // clears the gate and reschedules the deferred loads.

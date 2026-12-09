@@ -14,6 +14,8 @@ dials one, but `FicheroClient` always speaks HTTP(S) to `base_url`.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import httpx
 import pytest
 from typer.testing import CliRunner
@@ -286,3 +288,31 @@ class TestLoopbackTrustFailsClosed:
             assert client.base_url == "http://fichero-app"
         finally:
             client.close()
+
+
+def _long_home(monkeypatch, tmp_path):
+    long_home = tmp_path / ("a" * 60) / ("b" * 40)
+    long_home.mkdir(parents=True)
+    monkeypatch.setattr(client_module.Path, "home", classmethod(lambda cls: long_home))
+    for var in ("FICHERO_UDS", "FICHERO_API_URL"):
+        monkeypatch.delenv(var, raising=False)
+
+
+def test_long_home_without_a_private_fallback_directory_never_dials(monkeypatch, tmp_path):
+    """Over 104 bytes the socket moves to /tmp/fichero-<uid>; a missing directory is never dialled."""
+    _long_home(monkeypatch, tmp_path)
+    monkeypatch.setattr(client_module.os, "getuid", lambda: 4242424)  # no such /tmp/fichero-4242424
+    assert client_module._app_socket_to_dial("https://127.0.0.1:8765", base_url_was_explicit=False) is None
+
+
+def test_long_home_fallback_directory_owned_by_someone_else_is_refused(monkeypatch, tmp_path):
+    """A /tmp/fichero-<uid> whose owner is not the caller is not ours: never dial a socket in it."""
+    _long_home(monkeypatch, tmp_path)
+    fake_uid = 4242425  # the directory below belongs to the real uid, so its owner differs from this one
+    fallback = Path(f"/tmp/fichero-{fake_uid}")
+    fallback.mkdir(mode=0o700, exist_ok=True)
+    try:
+        monkeypatch.setattr(client_module.os, "getuid", lambda: fake_uid)
+        assert client_module._app_socket_to_dial("https://127.0.0.1:8765", base_url_was_explicit=False) is None
+    finally:
+        fallback.rmdir()

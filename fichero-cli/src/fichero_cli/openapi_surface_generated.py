@@ -2053,7 +2053,7 @@ def register_generated_openapi_commands(
             }, {
                 "client": {'properties': {'kind': {'type': 'string', 'const': 'app', 'title': 'Kind', 'default': 'app'}, 'name': {'type': 'string', 'maxLength': 120, 'minLength': 1, 'title': 'Name'}, 'host': {'type': 'string', 'maxLength': 120, 'title': 'Host', 'default': ''}}, 'type': 'object', 'required': ['name'], 'title': 'FirstRunClient', 'x-cli-required': True},
                 "display_name": {'type': 'string', 'maxLength': 120, 'minLength': 1, 'title': 'Display Name', 'x-cli-required': True},
-                "public_key_pem": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -2124,7 +2124,7 @@ def register_generated_openapi_commands(
                 "client": {'properties': {'kind': {'type': 'string', 'enum': ['app', 'device'], 'title': 'Kind', 'default': 'app'}, 'name': {'type': 'string', 'maxLength': 120, 'minLength': 1, 'title': 'Name'}, 'host': {'type': 'string', 'maxLength': 120, 'title': 'Host', 'default': ''}}, 'type': 'object', 'required': ['name'], 'title': 'InviteRedeemClient', 'x-cli-required': False},
                 "invite_token": {'type': 'string', 'minLength': 1, 'title': 'Invite Token', 'x-cli-required': True},
                 "new_password": {'type': 'string', 'minLength': 1, 'nullable': True, 'title': 'New Password', 'x-cli-required': False},
-                "public_key_pem": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'nullable': True, 'title': 'Public Key Pem', 'x-cli-required': False},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'nullable': True, 'title': 'Public Key Pem', 'x-cli-required': False},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -2153,7 +2153,7 @@ def register_generated_openapi_commands(
             payload = _build_json_payload({
                 "public_key_pem": public_key_pem,
             }, {
-                "public_key_pem": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -2172,7 +2172,7 @@ def register_generated_openapi_commands(
                 "public_key_pem": public_key_pem,
                 "request_id": request_id,
             }, {
-                "public_key_pem": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
                 "request_id": {'type': 'string', 'maxLength': 64, 'minLength': 1, 'title': 'Request Id', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
@@ -2321,7 +2321,7 @@ def register_generated_openapi_commands(
                 "public_key_pem": public_key_pem,
             }, {
                 "client": {'properties': {'kind': {'type': 'string', 'const': 'app', 'title': 'Kind', 'default': 'app'}, 'name': {'type': 'string', 'maxLength': 120, 'minLength': 1, 'title': 'Name'}, 'host': {'type': 'string', 'maxLength': 120, 'title': 'Host', 'default': ''}}, 'type': 'object', 'required': ['name'], 'title': 'FirstRunClient', 'x-cli-required': True},
-                "public_key_pem": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -2339,6 +2339,32 @@ def register_generated_openapi_commands(
                 "password": password,
             }, {
                 "password": {'type': 'string', 'minLength': 1, 'title': 'Password', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("rekey")
+    def auth_rekey_post(
+        ctx: typer.Context,
+        new_public_key_pem: str = typer.Option(..., '--new-public-key-pem', help='New Public Key Pem.'),
+        new_signature: str = typer.Option(..., '--new-signature', help='New Signature.'),
+        nonce: str = typer.Option(..., '--nonce', help='Nonce.'),
+        old_signature: str = typer.Option(..., '--old-signature', help='Old Signature.'),
+    ) -> None:
+        """Rekey (POST /api/auth/rekey)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/auth/rekey"
+            params = None
+            payload = _build_json_payload({
+                "new_public_key_pem": new_public_key_pem,
+                "new_signature": new_signature,
+                "nonce": nonce,
+                "old_signature": old_signature,
+            }, {
+                "new_public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'New Public Key Pem', 'x-cli-required': True},
+                "new_signature": {'type': 'string', 'maxLength': 8000, 'minLength': 1, 'title': 'New Signature', 'x-cli-required': True},
+                "nonce": {'type': 'string', 'maxLength': 200, 'minLength': 1, 'title': 'Nonce', 'x-cli-required': True},
+                "old_signature": {'type': 'string', 'maxLength': 8000, 'minLength': 1, 'title': 'Old Signature', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -2370,6 +2396,7 @@ def register_generated_openapi_commands(
     def auth_sign_in_post(
         ctx: typer.Context,
         client_id: str = typer.Option(..., '--client-id', help='Client Id.'),
+        message_version: Optional[int] = typer.Option(None, '--message-version', help='Message Version. One of: 1, 2. Default: 1.'),
         nonce: str = typer.Option(..., '--nonce', help='Nonce.'),
         signature: str = typer.Option(..., '--signature', help='Signature.'),
     ) -> None:
@@ -2379,10 +2406,12 @@ def register_generated_openapi_commands(
             params = None
             payload = _build_json_payload({
                 "client_id": client_id,
+                "message_version": message_version,
                 "nonce": nonce,
                 "signature": signature,
             }, {
                 "client_id": {'type': 'string', 'title': 'Client Id', 'x-cli-required': True},
+                "message_version": {'type': 'integer', 'enum': [1, 2], 'title': 'Message Version', 'default': 1, 'x-cli-required': False},
                 "nonce": {'type': 'string', 'title': 'Nonce', 'x-cli-required': True},
                 "signature": {'type': 'string', 'title': 'Signature', 'x-cli-required': True},
             }, required=True)
@@ -2393,6 +2422,7 @@ def register_generated_openapi_commands(
     def auth_sign_in_by_key_post(
         ctx: typer.Context,
         client: str = typer.Option(..., '--client', help='DeviceClientBody. JSON.'),
+        message_version: Optional[int] = typer.Option(None, '--message-version', help='Message Version. One of: 1, 2. Default: 1.'),
         nonce: str = typer.Option(..., '--nonce', help='Nonce.'),
         public_key_pem: str = typer.Option(..., '--public-key-pem', help='Public Key Pem.'),
         signature: str = typer.Option(..., '--signature', help='Signature.'),
@@ -2403,14 +2433,16 @@ def register_generated_openapi_commands(
             params = None
             payload = _build_json_payload({
                 "client": client,
+                "message_version": message_version,
                 "nonce": nonce,
                 "public_key_pem": public_key_pem,
                 "signature": signature,
             }, {
                 "client": {'properties': {'name': {'type': 'string', 'maxLength': 120, 'minLength': 1, 'title': 'Name'}, 'host': {'type': 'string', 'maxLength': 120, 'title': 'Host', 'default': ''}}, 'type': 'object', 'required': ['name'], 'title': 'DeviceClientBody', 'x-cli-required': True},
+                "message_version": {'type': 'integer', 'enum': [1, 2], 'title': 'Message Version', 'default': 1, 'x-cli-required': False},
                 "nonce": {'type': 'string', 'maxLength': 200, 'minLength': 1, 'title': 'Nonce', 'x-cli-required': True},
-                "public_key_pem": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
-                "signature": {'type': 'string', 'maxLength': 2000, 'minLength': 1, 'title': 'Signature', 'x-cli-required': True},
+                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
+                "signature": {'type': 'string', 'maxLength': 8000, 'minLength': 1, 'title': 'Signature', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -5264,25 +5296,6 @@ def register_generated_openapi_commands(
             endpoint_path = f"/api/documents/groups/{group_id}/ungroup"
             params = None
             return client.request("POST", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
-    @target_app.command("import-file")
-    def documents_import_file_post(
-        ctx: typer.Context,
-        parent_id: Optional[str] = typer.Option(None, '--parent-id', help='Parent Id.'),
-        field: Optional[list[str]] = typer.Option(None, "--field", help="Repeatable multipart field as key=value."),
-        upload: Optional[list[str]] = typer.Option(None, "--upload", help="Repeatable multipart upload as field=/path/to/file."),
-    ) -> None:
-        """Import File (POST /api/documents/import)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = "/api/documents/import"
-            params = {
-                "parent_id": parent_id,
-            }
-            files = _build_multipart_payload(field, upload)
-            if files is None:
-                raise typer.BadParameter("Provide at least one --field or --upload value.")
-            return client.request("POST", endpoint_path, params=params, files=files)
         invoke(ctx, op_call)
 
     @target_app.command("import-files-together")
@@ -8734,18 +8747,6 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
-    @target_app.command("undo-batch-operation")
-    def images_undo_batch_operation_post(
-        ctx: typer.Context,
-        batch_id: str = typer.Argument(..., help='Batch Id'),
-    ) -> None:
-        """Undo Batch Image Operation (POST /api/images/batch-apply/{batch_id}/undo)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = f"/api/images/batch-apply/{batch_id}/undo"
-            params = None
-            return client.request("POST", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
     @target_app.command("batch-prepare-preview")
     def images_batch_prepare_preview_post(
         ctx: typer.Context,
@@ -10008,18 +10009,6 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
-    @target_app.command("undo-entity-operation")
-    def kg_undo_entity_operation_post(
-        ctx: typer.Context,
-        audit_id: str = typer.Argument(..., help='Audit Id'),
-    ) -> None:
-        """Undo Entity Operation (POST /api/kg/entity-curation/audit/{audit_id}/undo)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = f"/api/kg/entity-curation/audit/{audit_id}/undo"
-            params = None
-            return client.request("POST", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
     @target_app.command("confirm-and-persist-an-entity-to-authority-link", hidden=True)
     @target_app.command("link-external-authority")
     def kg_link_external_authority_post(
@@ -10529,34 +10518,6 @@ def register_generated_openapi_commands(
                 "updated_by": {'type': 'string', 'title': 'Updated By', 'default': 'human', 'x-cli-required': False},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
-        invoke(ctx, op_call)
-
-    @target_app.command("list-recent-mutations-newest-first", hidden=True)
-    @target_app.command("list-mutations")
-    def kg_list_mutations_get(
-        ctx: typer.Context,
-        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
-    ) -> None:
-        """List recent KG mutations (newest first) (GET /api/kg/mutations)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = "/api/kg/mutations"
-            params = {
-                "limit": limit,
-            }
-            return client.request("GET", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
-    @target_app.command("reverse-a-previous-mutation", hidden=True)
-    @target_app.command("undo-mutation")
-    def kg_undo_mutation_post(
-        ctx: typer.Context,
-        mutation_id: str = typer.Argument(..., help='Mutation Id'),
-    ) -> None:
-        """Reverse a previous KG mutation (POST /api/kg/mutations/{mutation_id}/undo)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = f"/api/kg/mutations/{mutation_id}/undo"
-            params = None
-            return client.request("POST", endpoint_path, params=params)
         invoke(ctx, op_call)
 
     @target_app.command("list-prediction-runs")
@@ -13282,6 +13243,28 @@ def register_generated_openapi_commands(
             endpoint_path = "/api/pair/addresses"
             params = None
             return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("announce-next-certificate")
+    def pair_announce_next_certificate_post(
+        ctx: typer.Context,
+    ) -> None:
+        """Announce Next Certificate (POST /api/pair/certificate/next)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/pair/certificate/next"
+            params = None
+            return client.request("POST", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("switch-certificate")
+    def pair_switch_certificate_post(
+        ctx: typer.Context,
+    ) -> None:
+        """Switch Certificate (POST /api/pair/certificate/switch)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/pair/certificate/switch"
+            params = None
+            return client.request("POST", endpoint_path, params=params)
         invoke(ctx, op_call)
 
     @target_app.command("create-pairing-code")
@@ -17135,6 +17118,7 @@ def register_generated_openapi_commands(
         filters: Optional[str] = typer.Option(None, '--filters', help='Filters. JSON.'),
         folder_path: Optional[str] = typer.Option(None, '--folder-path', help='Folder Path. Default: "/".'),
         is_smart_search: Optional[bool] = typer.Option(None, '--is-smart-search/--no-is-smart-search', help='Is Smart Search. Default: true.'),
+        name: Optional[str] = typer.Option(None, '--name', help='Name.'),
         query: str = typer.Option(..., '--query', help='Query.'),
         search_type: Optional[str] = typer.Option(None, '--search-type', help='Search Type. Default: "hybrid".'),
         sort_by: Optional[str] = typer.Option(None, '--sort-by', help='Sort By. Default: "relevance".'),
@@ -17149,6 +17133,7 @@ def register_generated_openapi_commands(
                 "filters": filters,
                 "folder_path": folder_path,
                 "is_smart_search": is_smart_search,
+                "name": name,
                 "query": query,
                 "search_type": search_type,
                 "sort_by": sort_by,
@@ -17158,6 +17143,7 @@ def register_generated_openapi_commands(
                 "filters": {'additionalProperties': True, 'type': 'object', 'nullable': True, 'title': 'Filters', 'x-cli-required': False},
                 "folder_path": {'type': 'string', 'title': 'Folder Path', 'default': '/', 'x-cli-required': False},
                 "is_smart_search": {'type': 'boolean', 'title': 'Is Smart Search', 'default': True, 'x-cli-required': False},
+                "name": {'type': 'string', 'minLength': 1, 'nullable': True, 'title': 'Name', 'x-cli-required': False},
                 "query": {'type': 'string', 'minLength': 1, 'title': 'Query', 'x-cli-required': True},
                 "search_type": {'type': 'string', 'title': 'Search Type', 'default': 'hybrid', 'x-cli-required': False},
                 "sort_by": {'type': 'string', 'title': 'Sort By', 'default': 'relevance', 'x-cli-required': False},
@@ -17206,6 +17192,7 @@ def register_generated_openapi_commands(
         filters: Optional[str] = typer.Option(None, '--filters', help='Filters. JSON.'),
         folder_path: Optional[str] = typer.Option(None, '--folder-path', help='Folder Path.'),
         is_smart_search: Optional[bool] = typer.Option(None, '--is-smart-search/--no-is-smart-search', help='Is Smart Search.'),
+        name: Optional[str] = typer.Option(None, '--name', help='Name.'),
         query: Optional[str] = typer.Option(None, '--query', help='Query.'),
         search_type: Optional[str] = typer.Option(None, '--search-type', help='Search Type.'),
         sort_by: Optional[str] = typer.Option(None, '--sort-by', help='Sort By.'),
@@ -17219,6 +17206,7 @@ def register_generated_openapi_commands(
                 "filters": filters,
                 "folder_path": folder_path,
                 "is_smart_search": is_smart_search,
+                "name": name,
                 "query": query,
                 "search_type": search_type,
                 "sort_by": sort_by,
@@ -17227,6 +17215,7 @@ def register_generated_openapi_commands(
                 "filters": {'additionalProperties': True, 'type': 'object', 'nullable': True, 'title': 'Filters', 'x-cli-required': False},
                 "folder_path": {'type': 'string', 'nullable': True, 'title': 'Folder Path', 'x-cli-required': False},
                 "is_smart_search": {'type': 'boolean', 'nullable': True, 'title': 'Is Smart Search', 'x-cli-required': False},
+                "name": {'type': 'string', 'minLength': 1, 'nullable': True, 'title': 'Name', 'x-cli-required': False},
                 "query": {'type': 'string', 'nullable': True, 'title': 'Query', 'x-cli-required': False},
                 "search_type": {'type': 'string', 'nullable': True, 'title': 'Search Type', 'x-cli-required': False},
                 "sort_by": {'type': 'string', 'nullable': True, 'title': 'Sort By', 'x-cli-required': False},

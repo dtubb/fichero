@@ -5,7 +5,7 @@
 > ⌥-dragging them (a copy); what travels with a page and what is left behind and listed; how the
 > people and places on a page join the other project's knowledge graph (proposed, never merged by
 > themselves); undoing a move; copying to another Mac or a server; dragging items out to the Finder;
-> the Trash (`safety/trash.md`).
+> the Trash (`safety/undo-trash-rollback.md`).
 >
 > **Status: DRAFT — 2026-10-10, revised the same day** after an adversarial review (eleven
 > findings: tables the id map forgot, the pending move's visibility in the source, Empty Trash and
@@ -14,7 +14,7 @@
 > (`fichero_server/transfer/id_map_classification.py`). Issues: #2397 (move between projects), #4311 (copy between projects,
 > and dragging out to the Finder), tracked by #5657. Written to be implemented next: every claim about
 > the code is **VERIFIED** on disk at `52b7b1f65` with a path, or marked **INFERRED**. Related:
-> `safety/trash.md` (the per-project Trash a move sends its source to), `ui/sidebar-crud.md` (drag
+> `safety/undo-trash-rollback.md` (the per-project Trash a move sends its source to), `ui/sidebar-crud.md` (drag
 > grammar inside one project, `delete.*`, the always-there project), `compute/transfer-and-results.md`
 > and `compute/targets-and-connection.md` (the carriers and the paired machines a copy between
 > machines reuses), `source/models-chains-and-projects.md` (a project is what the code calls a
@@ -62,7 +62,7 @@ transfer between machines; a person who wants the source gone deletes it themsel
 - **Aliases stay within a project.** Make Alias and ⌘⌥-drag make an alias inside one project; a drop
   that would make an alias in another project, or on another machine, is refused in words ("Aliases
   stay within a project.") and offers a copy instead.
-- **Each project has its own Trash, the always-there project included** (`safety/trash.md`).
+- **Each project has its own Trash, the always-there project included** (`safety/undo-trash-rollback.md`).
 
 ## What exists today (VERIFIED at `52b7b1f65` unless marked)
 
@@ -255,7 +255,7 @@ its result.
    mismatch stops the transfer and rolls the target back (below).
 5. **Source (a move only).** Soft-delete the moved items in the source through `document.delete`, with
    the reason "moved to <target>" and the transfer's id, so they appear in the source's Trash labelled
-   as moved (`safety/trash.md`, `safety.trash.lists-what-and-why`). Cut what must be cut in the source
+   as moved (`safety/undo-trash-rollback.md`, `safety.trash.lists-what-and-why`). Cut what must be cut in the source
    (`transfer.cut.*`).
 6. **Result.** Store and return the result report (below), and emit change events in both projects.
 
@@ -855,17 +855,17 @@ Nothing in the project changes.
 
 ## Open questions (each with a recommendation)
 
-1. **Where does undo live?** *Recommend:* the transfer's record in both projects, the target's audit
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Where does undo live?** *Recommend:* the transfer's record in both projects, the target's audit
    row as the transfer's audit, undo from either (as designed above).
-2. **Aliases in the source pointing at moved items.** Trash them, or leave them broken and say so?
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: to the source's Trash, labelled, back on undo. **Aliases in the source pointing at moved items.** Trash them, or leave them broken and say so?
    *Recommend:* to the source's Trash, labelled and listed, back on undo — a dangling alias in the tree
    is a row that lies; the Trash keeps it recoverable.
-3. **A model the source's recipe uses.** Refuse the move, or move and drop the step's choice?
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: refuse in words and offer a copy. **A model the source's recipe uses.** Refuse the move, or move and drop the step's choice?
    *Recommend:* refuse in words and offer a copy; changing what a recipe step uses is its own audited
    choice (`training.ab.use-this-audited`).
-4. **Undo of a move after the target's copy changed.** *Recommend:* say so; offer "Put back in <source>
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: never discard work done in the target. **Undo of a move after the target's copy changed.** *Recommend:* say so; offer "Put back in <source>
    and keep the copy in <target>"; never discard work done in the target.
-5. **Name already used in the target folder.** *Recommend:* keep the name (folders already allow two
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Name already used in the target folder.** *Recommend:* keep the name (folders already allow two
    items of one name, as `document.duplicate` into a folder does); workflows alone get " 2" because
    their names are looked up.
 6. **Correction episodes (training data) for moved pages.** *Resolved in this spec (2026-10-10):*
@@ -873,9 +873,9 @@ Nothing in the project changes.
    them. The ledger is append-only JSONL (`<package>/episodes/YYYY-MM.jsonl`), so the source's
    lines are not deleted: a `transferred` line names the move, and the source's training export
    leaves out lines whose subject is only in its Trash.
-7. **Copying the same item twice into one project.** *Recommend:* a second, separate copy (the
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Copying the same item twice into one project.** *Recommend:* a second, separate copy (the
    Finder's rule); `metadata.transferred_from` lets the result say "already copied here on <date>".
-8. **Pulling from another machine** (dragging from a remote project into this one). *Recommend:* the
+8. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; it waits on a host per project (#2573). **Pulling from another machine** (dragging from a remote project into this one). *Recommend:* the
    same copy, the far engine packaging; waits on a host per project (#2573).
 9. **Undo durability.** *Decided in this spec, for the maintainer to confirm:* durable across
    restarts from the action history in both projects, while the source items are in its Trash
@@ -886,7 +886,7 @@ Nothing in the project changes.
 
 Engine first, each slice pinned by its tests before the next:
 
-1. **The Trash in the app** (`safety/trash.md`): the engine routes exist; the app's Trash row, view and
+1. **The Trash in the app** (`safety/undo-trash-rollback.md`): the engine routes exist; the app's Trash row, view and
    Put Back come early, because a move's safety is that its source lands somewhere a person can see.
    The engine's `safety.trash.dependants-go-with-their-source` (claims on trashed pages hidden) lands with it.
 2. **The plan and the id map** (`transfer.action.dry-run`): walk a subtree, gather every row by kind,

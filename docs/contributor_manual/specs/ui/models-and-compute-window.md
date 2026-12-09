@@ -186,7 +186,7 @@ filters Activity by `model:`.
 - `models.window.is-activitys-shape` — **[PARTIAL]** (#6588, #4307) the window is a `NavigationSplitView` with a source
   list (Models: All Models, Usable now, Bookmarked, Found; Providers; This Mac, Places, Work), the one table and the Inspector, laid out by a pane kind (`PaneKind.models`) so a main
   window can show it as a pane; the toolbar leads with Activity's run controls; the bottom bar is the filter.
-  *Test:* `ModelsWindowLayoutTests.swift` (the three sections, the pane kind, the Inspector follows the selection). **Built:** the sidebar's three sections and the rule that groups the one list under each item (`ModelsWindowModel`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift`. **Also built:** the `Window` scene "Models & Cluster" (Window menu, id `models-cluster`), `PaneKind.models`, `ModelsPaneView` (the `NavigationSplitView`, the one table of size, memory, fits here, account, using now and last failed, and the Inspector), reading the one list through `ModelsAnswerStore`, which Activity's Models tree shares. Tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift` (the window id and title, the pane kind, the sidebar from the model, the needs-you sort, the Inspector following the selection, the shared store) and `ActivityWindowSelectionStateTests.swift` (the scene is a `Window` that replaces `.newItem` with the File menu). **Also written, without a view test:** the Models section (Usable now the default item, Bookmarked, Found), its Search field and a button column on the rows. **Not built:** the This Mac row's pressure, the run controls, the filter and the column menu.
+  *Test:* `ModelsWindowLayoutTests.swift` (the three sections, the pane kind, the Inspector follows the selection). **Built:** the sidebar's three sections and the rule that groups the one list under each item (`ModelsWindowModel`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift`. **Also built:** the `Window` scene "Models & Cluster" (Window menu, id `models-cluster`), `PaneKind.models`, `ModelsPaneView` (the `NavigationSplitView`, the one table of size, memory, fits here, account, using now and last failed, and the Inspector), reading the one list through `ModelsAnswerStore`, which Activity's Models tree shares. Tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift` (the window id and title, the pane kind, the sidebar from the model, the needs-you sort, the Inspector following the selection, the shared store) and `ActivityWindowSelectionStateTests.swift` (the scene is a `Window` that removes its commands; the main scene's Window menu opens it). **Also written, without a view test:** the Models section (Usable now the default item, Bookmarked, Found), its Search field and a button column on the rows. **Not built:** the This Mac row's pressure, the run controls, the filter and the column menu.
 - `models.window.one-list` — **[PARTIAL]** (#6588; built: `GET /api/activity/models` with place › provider › model,
   `loaded`, `active`, memory, today's pages and calls, `this_mac`; not built: size on disk, `fits_here`, `account`, the
   card's licence, failures today, the Mac's GPU) the window reads ONE engine list, the models answer grown by the columns
@@ -250,7 +250,7 @@ filters Activity by `model:`.
   provider "Apple Intelligence"; where it cannot, no row. *Test:*
   `fichero-server/tests/unit/api/test_activity_models_6588.py::test_apple_intelligence_is_a_provider_and_a_model_on_a_mac_that_has_it`.
   Offering it where its jobs fit, and a catalogue card for it, are `models.cards.richer-and-more` (cards-1).
-- `models.settings.window-replaces-ai-panes` — **[PARTIAL]** (#6588, #4307, owner 2026-11-24) Models & Cluster folds in Settings'
+- `models.settings.window-replaces-ai-panes` — **[PARTIAL]** (superseded 2026-12-08 by `models.providers.*` in windows-models-recipes-training.md: the window embeds no Settings form; Settings draws the AI tabs again until its rows exist) (#6588, #4307, owner 2026-11-24) Models & Cluster folds in Settings'
   AI models and providers panes: every provider's key, switch, base URL and model list, the defaults per kind of work and
   the local models move into the window (a provider item's Inspector holds its key field and its switch; the model rows hold
   the defaults); Settings keeps at most a link, "Models & Cluster…" (this supersedes `models.settings.keeps-preferences`
@@ -641,10 +641,10 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
 
 ## Open questions for the owner
 
-1. **Window or pane first?** Recommended: the pane kind first (Activity's own rule, `activity.window.views-are-panes`),
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the pane kind first. **Window or pane first?** Recommended: the pane kind first (Activity's own rule, `activity.window.views-are-panes`),
    with the window as that pane plus the Inspector; the Settings button opens the window.
-2. **Does the HF monthly cap stay in Settings with the cloud caps, or move with the token?** Recommended: stays (a cap is
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: it stays; the window shows it read-only. **Does the HF monthly cap stay in Settings with the cloud caps, or move with the token?** Recommended: stays (a cap is
    a preference); the window shows it read-only on the Hugging Face Jobs row.
-3. **Delete a model that a step's default names?** Recommended: refuse with the step named and offer Choose for….
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation, and "delete anyway" stays as built (#6588): offered only behind the confirmation that names the steps, beside Choose for…. **Delete a model that a step's default names?** Recommended: refuse with the step named and offer Choose for….
    Built so far (engine, #6588): the delete answers 409 naming the steps and deletes with `?confirm=true`; Choose for… is
    not built. The question stays open for the owner: whether "delete anyway" stays offered beside Choose for….

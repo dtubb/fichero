@@ -163,7 +163,7 @@ extension BackendConnectionView {
             Task {
                 try? await EngineHostSwitch.standard(
                     appState: appState, backendService: backendService, libraryManager: LibraryManager.shared,
-                    setHost: { $0.isEmpty ? EngineConfig.clearStoredHost() : EngineConfig.storeHost($0) }
+                    restart: engineRestart, setHost: { $0.isEmpty ? EngineConfig.clearStoredHost() : EngineConfig.storeHost($0) }
                 ).run(from: EngineConfig.hostString, to: "", notResponding: "This Mac's own engine did not start.")
             }
         } label: {

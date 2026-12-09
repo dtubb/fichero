@@ -225,3 +225,23 @@ def test_non_owner_session_and_device_registry_writes_stay_acl_checked(
         api_main.app.dependency_overrides.clear()
         monkeypatch.setenv("FICHERO_DISABLE_AUTH", "1")
         importlib.reload(api_main)
+
+
+@pytest.mark.parametrize("multiuser", ["1", "0"])
+def test_a_loopback_bootstrap_invoke_records_the_owner_as_actor(
+    client, db, app_db, monkeypatch, multiuser
+):
+    from fichero_server.models import ActionAudit
+
+    monkeypatch.setenv("FICHERO_MULTIUSER", multiuser)
+    _ensure_owner(app_db)
+
+    response = client.post(
+        "/api/actions/invoke",
+        json={"name": "entity.create", "params": {"canonical_name": "Bootstrap actor"}},
+    )
+
+    assert response.status_code == 200, response.text
+    audit = db.get(ActionAudit, response.json()["audit_id"])
+    assert audit is not None
+    assert audit.actor == "owner"

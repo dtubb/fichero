@@ -16,7 +16,7 @@
 > column sources, the computed problems, the date rules: defined there, used here),
 > `../source/structured-data.md` (the dataset sheet, `structured.app.sheet-over-a-folder`, and the
 > paged dataset query), `../source/cataloguing.md` (`catalogue.folder-description-fields`: "a row per
-> folder and a column per field"), `undo-everywhere.md` and `../safety/the-record.md` (every edit one
+> folder and a column per field"), `../safety/undo-trash-rollback.md` and `../safety/undo-trash-rollback.md` (every edit one
 > audited action).
 
 Tags: [OK] built and pinned · [PARTIAL] exists, partly wired or unpinned · [GAP] not built. Each line

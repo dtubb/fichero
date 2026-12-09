@@ -373,3 +373,36 @@ def test_the_swift_tests_check_row_names_its_runner(tmp_path, monkeypatch):
     Fake(monkeypatch, tmp_path, [(0, ""), (0, "Executed 4 tests, with 0 failures (0 unexpected) in 1.0")])
     assert check_tool.swift_tests(tmp_path, _cfg(swift_tests=SWIFT))["ok"]
     assert [x for x in journal.read() if x.get("state") == "swift-tests"][-1]["runner"] == "m4:/g"
+
+
+def test_a_failed_run_with_the_xcode_27_symbol_and_the_list_on_stderr_is_a_test_red_not_the_runners():
+    """2026-12-06 train 211808: `􀢄 Test run with 5245 tests in 947 suites failed` on stdout and `Failing tests:` on stderr read as
+    "the runner could not run the tests"; a failing test is the code's red."""
+    from fichero_builder import check_tool
+    out = "\U00100884 Test run with 5245 tests in 947 suites failed after 236.901 seconds with 3 issues.\n"
+    err = "Failing tests:\n\tLogExportTests.testTheExportedFileHoldsALineTheAppJustLogged()\n** TEST EXECUTE FAILED **\n"
+    assert check_tool.TEST_FAILED.search(out)
+    assert check_tool.TEST_FAILED.search(out + "\n" + err)
+    assert not check_tool.TEST_FAILED.search("Test run with 5245 tests in 947 suites passed after 236.9 seconds.\n")
+
+
+def test_a_mixed_xctest_and_swift_testing_red_is_not_a_run_cut_early(tmp_path, monkeypatch):
+    """train-20261207-111304 (test-20261207-114528-imac.log, cut to the lines read): 111 suites selected, Swift Testing's run line counts
+    56 suites and 3 issues, XCTest fails 4 more cases. Every listed case ran: the run was not cut, and each name reads as a suite. The
+    base's log (115231): Swift Testing passed 54 suites, one XCTest case failed: not cut either."""
+    from pathlib import Path
+
+    from fichero_builder import train
+    fx = Path(__file__).parent / "fixtures"
+    cfg = _cfg(swift_tests=SWIFT, swift_test_target="FicheroTests")
+    sel = [f"FicheroTests/S{i}Tests" for i in range(111)]
+    Fake(monkeypatch, tmp_path, [(0, ""), (65, (fx / "swift-test-20261207-114528-imac.log").read_text())])
+    r = check_tool.swift_tests(tmp_path, cfg, only=sel)
+    assert not r["ok"] and not r.get("not_run") and "early" not in r and "never_ran" not in r and "ran_failing" not in r
+    assert "ReadingOrderStoreTests.aDeletedSegmentLeavesTheList()" in r["failing"]
+    assert train.suites_of(r["failing"], "FicheroTests") == [f"FicheroTests/{x}" for x in (
+        "ActivityWindowSelectionStateTests", "EnvironmentOptionalObservableGuardrailTests", "KnowledgeGraphInspectorSectionTests",
+        "ReadingOrderStoreTests", "SegmentStoreTests")]
+    Fake(monkeypatch, tmp_path, [(0, ""), (65, (fx / "swift-test-20261207-115231-imac.log").read_text())])
+    b = check_tool.swift_tests(tmp_path, cfg, only=sel)
+    assert not b["ok"] and "early" not in b and set(b["failing"]) < set(r["failing"]), "the base's one red is one of the candidate's"

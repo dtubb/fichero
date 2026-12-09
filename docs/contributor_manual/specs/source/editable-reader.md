@@ -263,29 +263,29 @@ It is the picture the manual uses.
 
 ## Open questions for the creative director
 
-1. **A corrected word: keep its box, or retire it?** The written default (2026-09-28) retires a
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation, which is what #5289 asks: a one-for-one replacement keeps the segment and its measured shape. **A corrected word: keep its box, or retire it?** The written default (2026-09-28) retires a
    word whose text changed at all. #5289 asks that correcting a word updates that word and keeps
    the box right. Recommended: a one-for-one replacement keeps the segment and its measured shape
    and gives the word a corrected reading; anything else (split, join, move, delete) follows the
    rules above.
-2. **A moved word.** The written default treats a word moved within its line as removed and
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the written default is kept. **A moved word.** The written default treats a word moved within its line as removed and
    added: the old box is retired and the new place is an estimate. Recommended: keep that.
-3. **A translation edit: a new reading, or overwrite the artifact?** Recommended: a new reading
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a new reading that corrects the machine's. **A translation edit: a new reading, or overwrite the artifact?** Recommended: a new reading
    that corrects the machine's, so the machine's text and its provenance are kept. That means the
    Translation view reads readings as well as artifacts.
-4. **Summaries and conversions.** A person's edit of a model's summary is a new text by the
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: not in this spec. **Summaries and conversions.** A person's edit of a model's summary is a new text by the
    person. Should the Reader allow it, as a person's version beside the model's? Recommended: not
    in this spec.
-5. **Translation line by line.** A translation is one text for the page. Aligning it to lines, so
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a later spec. **Translation line by line.** A translation is one text for the page. Aligning it to lines, so
    a click in the translation shows the line on the image, is a larger piece of work
    (`representation.pair` exists for pairs). Recommended: a later spec.
 6. **Answered** (design lead 2026-10-04, applying the spec's lean): Typing never waits, and a line saves and redraws within 300 ms on a 60-line page, measured before it is pinned. **The save budget.** Recommended: the typed text never waits, and a line's save returns and
    redraws its page within 300 ms on a page of 60 lines with word boxes. To be measured before
    it is pinned.
-7. **A page that gains lines later.** A page edited as one page-level reading and then segmented
+7. **Ruled** (manager 2026-11-30; the owner may change it): confirmed by the strict-project rule the question cites: the person's reading counts over the model's lines. **A page that gains lines later.** A page edited as one page-level reading and then segmented
    by a model: does the person's reading still count over the model's lines? By the strict-project
    rule it does. Confirm.
 8. **iPhone.** Editing on a phone by line is possible; is it wanted, or is the phone read-only by
    design?
-9. **Always editable, and accidents.** With no mode, a stray key edits a line. Recommended: no
+9. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: no lock. **Always editable, and accidents.** With no mode, a stray key edits a line. Recommended: no
    lock; ⌘Z, the kept earlier reading and the audit trail are the protection.

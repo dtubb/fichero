@@ -1074,6 +1074,17 @@ def fichero_auth_set_owner_password(
     return _rt.call("POST", "/api/auth/owner-password", json=_rt.body({"password": password}))
 
 
+def fichero_auth_rekey(
+    *,
+    new_public_key_pem: Annotated[str, Field(description='New Public Key Pem.')],
+    new_signature: Annotated[str, Field(description='New Signature.')],
+    nonce: Annotated[str, Field(description='Nonce.')],
+    old_signature: Annotated[str, Field(description='Old Signature.')],
+) -> Any:
+    'Rekey\n\n`crypto.signin.rekey-over-a-session`: a signed-in client replaces its own sign-in key, proving it holds the old\nkey and the new one over a fresh nonce. The swap is one statement and is audited first; any refusal leaves the old\nkey working. A revoked client has no live session and is refused here too.\n\nRoute: POST /api/auth/rekey (toolset `auth`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/auth/rekey", json=_rt.body({"new_public_key_pem": new_public_key_pem, "new_signature": new_signature, "nonce": nonce, "old_signature": old_signature}))
+
+
 def fichero_auth_list_sessions(
 ) -> Any:
     'List Sessions\n\nRoute: GET /api/auth/sessions (toolset `auth`; reads).'
@@ -1091,22 +1102,24 @@ def fichero_auth_revoke_session(
 def fichero_auth_sign_in(
     *,
     client_id: Annotated[str, Field(description='Client Id.')],
+    message_version: Annotated[Optional[int], Field(description='Message Version. One of: 1, 2. Default: 1.')] = None,
     nonce: Annotated[str, Field(description='Nonce.')],
     signature: Annotated[str, Field(description='Signature.')],
 ) -> Any:
     'Sign In\n\nRoute: POST /api/auth/sign-in (toolset `auth`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/auth/sign-in", json=_rt.body({"client_id": client_id, "nonce": nonce, "signature": signature}))
+    return _rt.call("POST", "/api/auth/sign-in", json=_rt.body({"client_id": client_id, "message_version": message_version, "nonce": nonce, "signature": signature}))
 
 
 def fichero_auth_sign_in_by_key(
     *,
     client: Annotated[dict[str, Any], Field(description='DeviceClientBody.')],
+    message_version: Annotated[Optional[int], Field(description='Message Version. One of: 1, 2. Default: 1.')] = None,
     nonce: Annotated[str, Field(description='Nonce.')],
     public_key_pem: Annotated[str, Field(description='Public Key Pem.')],
     signature: Annotated[str, Field(description='Signature.')],
 ) -> Any:
     'Sign In By Key\n\nSign in with a trusted key from a device the engine has not seen: on the first success the engine registers a new\n`device` client (named by the device, same key, same person); a repeat from the same device reuses that row.\n\nRoute: POST /api/auth/sign-in-by-key (toolset `auth`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/auth/sign-in-by-key", json=_rt.body({"client": client, "nonce": nonce, "public_key_pem": public_key_pem, "signature": signature}))
+    return _rt.call("POST", "/api/auth/sign-in-by-key", json=_rt.body({"client": client, "message_version": message_version, "nonce": nonce, "public_key_pem": public_key_pem, "signature": signature}))
 
 
 def fichero_authz_access_matrix(
@@ -2414,23 +2427,13 @@ def fichero_documents_ungroup(
     return _rt.call("POST", f"/api/documents/groups/{group_id}/ungroup")
 
 
-def fichero_documents_import_file(
-    *,
-    parent_id: Annotated[Optional[str], Field(description='Parent Id')] = None,
-    fields: Annotated[Optional[dict[str, str]], Field(description='Multipart text fields, name to value.')] = None,
-    uploads: Annotated[Optional[dict[str, str]], Field(description='Multipart files: form field name to a file path on the machine this MCP server runs on.')] = None,
-) -> Any:
-    'Import File\n\nImport a file and create a document.\n\nRoute: POST /api/documents/import (toolset `documents`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/documents/import", params={"parent_id": parent_id}, files=_rt.multipart(fields, uploads))
-
-
 def fichero_documents_import_files_together(
     *,
     parent_id: Annotated[Optional[str], Field(description='Parent Id')] = None,
     fields: Annotated[Optional[dict[str, str]], Field(description='Multipart text fields, name to value.')] = None,
     uploads: Annotated[Optional[dict[str, str]], Field(description='Multipart files: form field name to a file path on the machine this MCP server runs on.')] = None,
 ) -> Any:
-    'Import Files Together\n\nImport files dropped together (multipart, one `files` part each): images and their\nPAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent\nalone cannot pair -- its layout file is not in the request -- so a drop of several files\ncomes here, not to `POST /import` once per file.\n\nRoute: POST /api/documents/import-batch (toolset `documents`; changes data, as the agent account when one exists).'
+    'Import Files Together\n\nImport files dropped together (multipart, one `files` part each): images and their\nPAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent\nalone cannot pair -- its layout file is not in the request -- so a drop of several files\ncomes here, one file or many.\n\nRoute: POST /api/documents/import-batch (toolset `documents`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/documents/import-batch", params={"parent_id": parent_id}, files=_rt.multipart(fields, uploads))
 
 
@@ -4130,14 +4133,6 @@ def fichero_images_batch_apply_operation(
     return _rt.call("POST", "/api/images/batch-apply", params={"preview": preview}, json=_rt.body({"bbox": bbox, "bboxes": bboxes, "folder_id": folder_id, "operation": operation, "params": params}))
 
 
-def fichero_images_undo_batch_operation(
-    *,
-    batch_id: Annotated[str, Field(description='Batch Id')],
-) -> Any:
-    'Undo Batch Image Operation\n\nReverse every completed derived child recorded by an image batch.\n\nRoute: POST /api/images/batch-apply/{batch_id}/undo (toolset `images`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/images/batch-apply/{batch_id}/undo")
-
-
 def fichero_images_batch_prepare_preview(
     *,
     folder_id: Annotated[str, Field(description='Folder Id.')],
@@ -4740,14 +4735,6 @@ def fichero_knowledge_graph_list_entity_audits(
     return _rt.call("GET", "/api/kg/entity-curation/audit", params={"entity_id": entity_id, "limit": limit})
 
 
-def fichero_knowledge_graph_undo_entity_operation(
-    *,
-    audit_id: Annotated[str, Field(description='Audit Id')],
-) -> Any:
-    'Undo Entity Operation\n\nRoute: POST /api/kg/entity-curation/audit/{audit_id}/undo (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/kg/entity-curation/audit/{audit_id}/undo")
-
-
 def fichero_knowledge_graph_link_external_authority(
     *,
     authority: Annotated[str, Field(description='Authority. One of: wikidata, viaf, loc, pleiades, tgn, geonames, whg.')],
@@ -4803,7 +4790,7 @@ def fichero_knowledge_graph_dedupe_entities(
     propose: Annotated[Optional[bool], Field(description='Put each planned pair into the entity review queue (/api/kg/review/pairs) for a person to accept or reject, instead of merging. A pair already queued, accepted or rejected is skipped. Default: false.')] = None,
     spelling_variants: Annotated[Optional[bool], Field(description='Also group same-type entities whose names are the same name written differently (old spelling, accents, the usual abbreviations, titles; kg.entity.variant-spellings-proposed). These are proposed for review, never merged: with apply this is refused. Default: false.')] = None,
 ) -> Any:
-    'Plan (dry-run) or apply batch entity dedupe via audited merges\n\nGroups same-type entities by normalized canonical name and alias collision (plus an opt-in similarity tier) and either returns the merge plan (default) or executes it — every merge going through the audited, undoable entity.merge action, one EntityMergeAudit per group. Cross-type merges are structurally impossible; rejected and already-merged entities never participate; only unreviewed entities are absorbed unless include_reviewed is set. (#4508)\n\nRoute: POST /api/kg/entity-curation/dedupe (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
+    'Plan (dry-run) or apply batch entity dedupe via audited merges\n\nGroups same-type entities by normalized canonical name and alias collision (plus an opt-in similarity tier) and either returns the merge plan (default) or executes it — every merge going through the audited, undoable entity.merge action, one action row per group. Cross-type merges are structurally impossible; rejected and already-merged entities never participate; only unreviewed entities are absorbed unless include_reviewed is set. (#4508)\n\nRoute: POST /api/kg/entity-curation/dedupe (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/kg/entity-curation/dedupe", json=_rt.body({"apply": apply, "include_reviewed": include_reviewed, "min_similarity": min_similarity, "propose": propose, "spelling_variants": spelling_variants}))
 
 
@@ -4995,22 +4982,6 @@ def fichero_knowledge_graph_upsert_inclusion(
 ) -> Any:
     'Upsert Inclusion\n\nUpsert an inclusion rule. Most-recent row wins per (scope, target).\n\nRoute: POST /api/kg/inclusion (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/kg/inclusion", json=_rt.body({"included": included, "reason": reason, "scope_type": scope_type, "target_id": target_id, "updated_by": updated_by}))
-
-
-def fichero_knowledge_graph_list_mutations(
-    *,
-    limit: Annotated[Optional[int], Field(description='Limit')] = None,
-) -> Any:
-    'List recent KG mutations (newest first)\n\nRecent entity/claim edits + deletes for undo. (#901)\n\nRoute: GET /api/kg/mutations (toolset `knowledge-graph`; reads).'
-    return _rt.call("GET", "/api/kg/mutations", params={"limit": limit})
-
-
-def fichero_knowledge_graph_undo_mutation(
-    *,
-    mutation_id: Annotated[str, Field(description='Mutation Id')],
-) -> Any:
-    'Reverse a previous KG mutation\n\nRestores the before-state of a previously-logged mutation. Writes a new ``restore``-type MutationLog row pointing back at the original via reversal_id, so the undo itself is auditable. (#901)\n\nRoute: POST /api/kg/mutations/{mutation_id}/undo (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/kg/mutations/{mutation_id}/undo")
 
 
 def fichero_knowledge_graph_list_prediction_runs(
@@ -5227,7 +5198,7 @@ def fichero_knowledge_graph_accept_pair(
     *,
     pair_id: Annotated[str, Field(description='Pair Id')],
 ) -> Any:
-    "Merge candidate into survivor — accept the suggested match\n\nReassigns every claim that referenced the candidate to the survivor instead, folds candidate.canonical_name + aliases into survivor.aliases, soft-deletes the candidate via merged_into_id, drops the candidate's LanceDB vector, and refreshes the survivor's vector. Writes an EntityMergeAudit for reversibility. (#899 Phase D / #377)\n\nRoute: POST /api/kg/review/pairs/{pair_id}/accept (toolset `knowledge-graph`; changes data, as the agent account when one exists)."
+    "Merge candidate into survivor — accept the suggested match\n\nReassigns every claim that referenced the candidate to the survivor instead, folds candidate.canonical_name + aliases into survivor.aliases, soft-deletes the candidate via merged_into_id, drops the candidate's LanceDB vector, and refreshes the survivor's vector. Writes one action row for reversibility. (#899 Phase D / #377)\n\nRoute: POST /api/kg/review/pairs/{pair_id}/accept (toolset `knowledge-graph`; changes data, as the agent account when one exists)."
     return _rt.call("POST", f"/api/kg/review/pairs/{pair_id}/accept")
 
 
@@ -5782,7 +5753,7 @@ def fichero_migrations_rollback(
     *,
     run_id: Annotated[str, Field(description='Migration run ID to rollback.')],
 ) -> Any:
-    'Rollback Migration\n\nRollback a migration using its audit ID.\n\nRestores all entities modified by the migration to their\npre-migration state. This is only possible if the mutation\nlogs are still present.\n\nRoute: POST /api/migrations/rollback (toolset `migrations`; changes data, as the agent account when one exists).'
+    'Rollback Migration\n\nRollback a migration using its run id, as the `migration.rollback` action.\n\nRestores all rows modified by the migration to their pre-migration\nstate, from the `migration.run` audit row that holds them.\n\nRoute: POST /api/migrations/rollback (toolset `migrations`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/migrations/rollback", json=_rt.body({"run_id": run_id}))
 
 
@@ -5793,7 +5764,7 @@ def fichero_migrations_run(
     dry_run: Annotated[Optional[bool], Field(description='Validate without making changes. Default: false.')] = None,
     limit: Annotated[Optional[int], Field(description='Maximum items to process.')] = None,
 ) -> Any:
-    'Run Migration\n\nRun a migration with optional dry-run mode.\n\nDry-run mode validates the migration and returns counts without\nmaking any changes to the database. The audit_id can be used\nto rollback the migration if needed.\n\nRoute: POST /api/migrations/run (toolset `migrations`; changes data, as the agent account when one exists).'
+    'Run Migration\n\nRun a migration with optional dry-run mode, as the `migration.run` action.\n\nDry-run mode validates the migration and returns counts without\nmaking any changes to the database. The run id (`audit_id`) can be\nused to rollback the migration if needed.\n\nRoute: POST /api/migrations/run (toolset `migrations`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/migrations/run", json=_rt.body({"batch_size": batch_size, "command": command, "dry_run": dry_run, "limit": limit}))
 
 
@@ -6273,6 +6244,18 @@ def fichero_pairing_pair_addresses(
 ) -> Any:
     'Pair Addresses\n\nEvery address this Mac can be reached at, in the order to try (`sharing.address-choice`): the Share sheet draws it.\nNever a loopback address. The host cannot see client isolation, so a `.local` or IP row is "listening", never "works".\n\nRoute: GET /api/pair/addresses (toolset `pairing`; reads).'
     return _rt.call("GET", "/api/pair/addresses")
+
+
+def fichero_pairing_announce_next_certificate(
+) -> Any:
+    'Announce Next Certificate\n\n`crypto.cert.rotation-with-pin-rollover`: prepare the next certificate key beside the current one and return its\npin, to be passed to paired devices before `/pair/certificate/switch`. The current certificate keeps serving.\n\nRoute: POST /api/pair/certificate/next (toolset `pairing`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/pair/certificate/next")
+
+
+def fichero_pairing_switch_certificate(
+) -> Any:
+    'Switch Certificate\n\nMake the announced next certificate the current one on disk and drop the old key; the engine serves it from its\nnext start.\n\nRoute: POST /api/pair/certificate/switch (toolset `pairing`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/pair/certificate/switch")
 
 
 def fichero_pairing_create_code(
@@ -8090,6 +8073,7 @@ def fichero_search_save(
     filters: Annotated[Optional[dict[str, Any]], Field(description='Filters.')] = None,
     folder_path: Annotated[Optional[str], Field(description='Folder Path. Default: "/".')] = None,
     is_smart_search: Annotated[Optional[bool], Field(description='Is Smart Search. Default: true.')] = None,
+    name: Annotated[Optional[str], Field(description='Name.')] = None,
     query: Annotated[str, Field(description='Query.')],
     search_type: Annotated[Optional[str], Field(description='Search Type. Default: "hybrid".')] = None,
     sort_by: Annotated[Optional[str], Field(description='Sort By. Default: "relevance".')] = None,
@@ -8097,7 +8081,7 @@ def fichero_search_save(
     sort_order: Annotated[Optional[int], Field(description='Sort Order. Default: 0.')] = None,
 ) -> Any:
     'Save Search\n\nSave a search for later.\n\nRoute: POST /api/search/saved (toolset `search`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/search/saved", json=_rt.body({"filters": filters, "folder_path": folder_path, "is_smart_search": is_smart_search, "query": query, "search_type": search_type, "sort_by": sort_by, "sort_direction": sort_direction, "sort_order": sort_order}))
+    return _rt.call("POST", "/api/search/saved", json=_rt.body({"filters": filters, "folder_path": folder_path, "is_smart_search": is_smart_search, "name": name, "query": query, "search_type": search_type, "sort_by": sort_by, "sort_direction": sort_direction, "sort_order": sort_order}))
 
 
 def fichero_search_reorder_saved_searches(
@@ -8123,13 +8107,14 @@ def fichero_search_update_saved(
     filters: Annotated[Optional[dict[str, Any]], Field(description='Filters.')] = None,
     folder_path: Annotated[Optional[str], Field(description='Folder Path.')] = None,
     is_smart_search: Annotated[Optional[bool], Field(description='Is Smart Search.')] = None,
+    name: Annotated[Optional[str], Field(description='Name.')] = None,
     query: Annotated[Optional[str], Field(description='Query.')] = None,
     search_type: Annotated[Optional[str], Field(description='Search Type.')] = None,
     sort_by: Annotated[Optional[str], Field(description='Sort By.')] = None,
     sort_direction: Annotated[Optional[str], Field(description='Sort Direction.')] = None,
 ) -> Any:
     'Update Saved Search\n\nUpdate a saved search.\n\nRoute: PUT /api/search/saved/{search_id} (toolset `search`; changes data, as the agent account when one exists).'
-    return _rt.call("PUT", f"/api/search/saved/{search_id}", json=_rt.body({"filters": filters, "folder_path": folder_path, "is_smart_search": is_smart_search, "query": query, "search_type": search_type, "sort_by": sort_by, "sort_direction": sort_direction}))
+    return _rt.call("PUT", f"/api/search/saved/{search_id}", json=_rt.body({"filters": filters, "folder_path": folder_path, "is_smart_search": is_smart_search, "name": name, "query": query, "search_type": search_type, "sort_by": sort_by, "sort_direction": sort_direction}))
 
 
 def fichero_search_duplicate_saved(
@@ -10062,6 +10047,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_auth_me", "auth", "GET", "/api/auth/me", fichero_auth_me),
     GeneratedTool("fichero_auth_migrate_owner", "auth", "POST", "/api/auth/migrate-owner", fichero_auth_migrate_owner),
     GeneratedTool("fichero_auth_set_owner_password", "auth", "POST", "/api/auth/owner-password", fichero_auth_set_owner_password),
+    GeneratedTool("fichero_auth_rekey", "auth", "POST", "/api/auth/rekey", fichero_auth_rekey),
     GeneratedTool("fichero_auth_list_sessions", "auth", "GET", "/api/auth/sessions", fichero_auth_list_sessions),
     GeneratedTool("fichero_auth_revoke_session", "auth", "POST", "/api/auth/sessions/{session_id}/revoke", fichero_auth_revoke_session),
     GeneratedTool("fichero_auth_sign_in", "auth", "POST", "/api/auth/sign-in", fichero_auth_sign_in),
@@ -10190,7 +10176,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_documents_dataset_query", "documents", "POST", "/api/documents/dataset/query", fichero_documents_dataset_query),
     GeneratedTool("fichero_documents_create_group", "documents", "POST", "/api/documents/groups", fichero_documents_create_group),
     GeneratedTool("fichero_documents_ungroup", "documents", "POST", "/api/documents/groups/{group_id}/ungroup", fichero_documents_ungroup),
-    GeneratedTool("fichero_documents_import_file", "documents", "POST", "/api/documents/import", fichero_documents_import_file),
     GeneratedTool("fichero_documents_import_files_together", "documents", "POST", "/api/documents/import-batch", fichero_documents_import_files_together),
     GeneratedTool("fichero_documents_pages_in_icloud", "documents", "GET", "/api/documents/in-icloud", fichero_documents_pages_in_icloud),
     GeneratedTool("fichero_documents_missing_originals", "documents", "GET", "/api/documents/missing-originals", fichero_documents_missing_originals),
@@ -10367,7 +10352,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_iiif_serve_image", "iiif", "GET", "/api/iiif/iiif/{identifier}/{region}/{size}/{rotation}/{quality}.{format}", fichero_iiif_serve_image),
     GeneratedTool("fichero_iiif_import_from", "iiif", "POST", "/api/iiif/import", fichero_iiif_import_from),
     GeneratedTool("fichero_images_batch_apply_operation", "images", "POST", "/api/images/batch-apply", fichero_images_batch_apply_operation),
-    GeneratedTool("fichero_images_undo_batch_operation", "images", "POST", "/api/images/batch-apply/{batch_id}/undo", fichero_images_undo_batch_operation),
     GeneratedTool("fichero_images_batch_prepare_preview", "images", "POST", "/api/images/batch-prepare/preview", fichero_images_batch_prepare_preview),
     GeneratedTool("fichero_images_batch_crop", "images", "POST", "/api/images/crops/batch", fichero_images_batch_crop),
     GeneratedTool("fichero_images_crop_child", "images", "POST", "/api/images/{document_id}/crop", fichero_images_crop_child),
@@ -10430,7 +10414,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_knowledge_graph_generate_entity_bio", "knowledge-graph", "POST", "/api/kg/entities/{entity_id}/bio", fichero_knowledge_graph_generate_entity_bio),
     GeneratedTool("fichero_knowledge_graph_get_entity_readable", "knowledge-graph", "GET", "/api/kg/entities/{entity_id}/readable", fichero_knowledge_graph_get_entity_readable),
     GeneratedTool("fichero_knowledge_graph_list_entity_audits", "knowledge-graph", "GET", "/api/kg/entity-curation/audit", fichero_knowledge_graph_list_entity_audits),
-    GeneratedTool("fichero_knowledge_graph_undo_entity_operation", "knowledge-graph", "POST", "/api/kg/entity-curation/audit/{audit_id}/undo", fichero_knowledge_graph_undo_entity_operation),
     GeneratedTool("fichero_knowledge_graph_link_external_authority", "knowledge-graph", "POST", "/api/kg/entity-curation/authority/link", fichero_knowledge_graph_link_external_authority),
     GeneratedTool("fichero_knowledge_graph_refresh_external_authority", "knowledge-graph", "POST", "/api/kg/entity-curation/authority/refresh", fichero_knowledge_graph_refresh_external_authority),
     GeneratedTool("fichero_knowledge_graph_get_external_authority_settings", "knowledge-graph", "GET", "/api/kg/entity-curation/authority/settings", fichero_knowledge_graph_get_external_authority_settings),
@@ -10458,8 +10441,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_knowledge_graph_triangles", "knowledge-graph", "GET", "/api/kg/graph/triangles/{entity_id}", fichero_knowledge_graph_triangles),
     GeneratedTool("fichero_knowledge_graph_list_inclusion", "knowledge-graph", "GET", "/api/kg/inclusion", fichero_knowledge_graph_list_inclusion),
     GeneratedTool("fichero_knowledge_graph_upsert_inclusion", "knowledge-graph", "POST", "/api/kg/inclusion", fichero_knowledge_graph_upsert_inclusion),
-    GeneratedTool("fichero_knowledge_graph_list_mutations", "knowledge-graph", "GET", "/api/kg/mutations", fichero_knowledge_graph_list_mutations),
-    GeneratedTool("fichero_knowledge_graph_undo_mutation", "knowledge-graph", "POST", "/api/kg/mutations/{mutation_id}/undo", fichero_knowledge_graph_undo_mutation),
     GeneratedTool("fichero_knowledge_graph_list_prediction_runs", "knowledge-graph", "GET", "/api/kg/predictions", fichero_knowledge_graph_list_prediction_runs),
     GeneratedTool("fichero_knowledge_graph_generate_heuristic_predictions", "knowledge-graph", "POST", "/api/kg/predictions/heuristic", fichero_knowledge_graph_generate_heuristic_predictions),
     GeneratedTool("fichero_knowledge_graph_apply_prediction_run", "knowledge-graph", "POST", "/api/kg/predictions/{run_id}/apply", fichero_knowledge_graph_apply_prediction_run),
@@ -10595,6 +10576,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_organize_rename_set", "organize", "PATCH", "/api/organize/sets/{set_id}", fichero_organize_rename_set),
     GeneratedTool("fichero_renditions_get_image_chain", "renditions", "GET", "/api/pages/{page_id}/image-chain", fichero_renditions_get_image_chain),
     GeneratedTool("fichero_pairing_pair_addresses", "pairing", "GET", "/api/pair/addresses", fichero_pairing_pair_addresses),
+    GeneratedTool("fichero_pairing_announce_next_certificate", "pairing", "POST", "/api/pair/certificate/next", fichero_pairing_announce_next_certificate),
+    GeneratedTool("fichero_pairing_switch_certificate", "pairing", "POST", "/api/pair/certificate/switch", fichero_pairing_switch_certificate),
     GeneratedTool("fichero_pairing_create_code", "pairing", "POST", "/api/pair/code", fichero_pairing_create_code),
     GeneratedTool("fichero_pairing_list_devices", "pairing", "GET", "/api/pair/devices", fichero_pairing_list_devices),
     GeneratedTool("fichero_pairing_revoke_own_device", "pairing", "POST", "/api/pair/devices/revoke-self", fichero_pairing_revoke_own_device),

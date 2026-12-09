@@ -18,6 +18,24 @@ extension EnvironmentValues {
     }
 }
 
+// MARK: - engineRestart environment key
+
+/// `EngineLifecycleController.restart(reason:whileStopped:)`, handed to the screens that restart the engine.
+typealias EngineRestart = @MainActor (_ reason: String, _ whileStopped: () -> Void) async throws -> Void
+
+private struct EngineRestartKey: EnvironmentKey {
+    static let defaultValue: EngineRestart? = nil
+}
+
+extension EnvironmentValues {
+    /// Set once in `FicheroApp.swift`. A screen that finds it nil throws `EngineHostSwitchError.restartUnavailable`; it never stops
+    /// and starts the engine itself.
+    var engineRestart: EngineRestart? {
+        get { self[EngineRestartKey.self] }
+        set { self[EngineRestartKey.self] = newValue }
+    }
+}
+
 // MARK: - EngineStatusToolbarItem
 
 /// Leading (Xcode-style) toolbar status for the engine connection

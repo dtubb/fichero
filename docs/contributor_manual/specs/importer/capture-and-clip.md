@@ -23,7 +23,7 @@
 > `importer.clip-is-first-class-material`, `importer.capture-rules-by-person`,
 > `importer.capture-upload-is-idempotent` and `importer.url-and-share-in-entry-point`. This spec restates each as
 > `capture.*` with its acceptance. In `importer/importer.md` the first six are now one pointer line to this spec
-> (2026-12-01: that spec passed 800 lines); `importer.url-and-share-in-entry-point` (#2106) is still listed there.
+> (2026-12-01: that spec passed 800 lines); `importer.url-and-share-in-entry-point` (#2106) left it on 2026-12-06 and is owned here.
 
 ## Intent (the design)
 
@@ -152,7 +152,7 @@ when the capture is made and read by every surface:
   the same request sent three times gives one document and one audit row of creation. Tests:
   test_capture_is_idempotent.py.
 - `capture.undo-is-one-step` — **[GAP]** (#2364) a capture is undoable as one step whose inverse puts its
-  document, its snapshot and its clean text in the Trash together (`safety/trash.md`); redo brings them back.
+  document, its snapshot and its clean text in the Trash together (`safety/undo-trash-rollback.md`); redo brings them back.
   Tests: test_capture_undo.py.
 - `capture.no-second-import-path` — **[GAP]** (#2364) no route, tool or view brings outside material into a
   project except through `capture.create`, the `import.*` actions, `format.import` and `iiif.import`. A guard
@@ -272,7 +272,7 @@ when the capture is made and read by every surface:
 - `capture.mac.share-and-services` — **[GAP]** (#2364) app, macOS. Fichero is a Share destination and offers
   a Service, **Clip to Fichero**, for a page, an address, an image, a file or selected text in any app. A
   small sheet names the project and the folder (the last one used, changeable) and has Clip and Cancel; the
-  app need not come forward. This is `importer.url-and-share-in-entry-point`'s share half. Tests:
+  app need not come forward. This is the share half of the former `importer.url-and-share-in-entry-point` (#2106). Tests:
   ShareClipRequestTests.swift.
 - `capture.mac.screen-region` — **[GAP]** (#2364) app, macOS. A part of the screen is captured with the
   system's own screenshot tool and handed to Fichero by Share, by the Service or by a drop; the capture has

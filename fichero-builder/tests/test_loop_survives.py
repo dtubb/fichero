@@ -53,6 +53,50 @@ def test_a_lane_whose_tick_raises_is_a_row_and_the_other_lanes_still_tick(state,
     assert any("m1: lane error" in s for s in said) and ("m2", "2.1", 0) in [(x[0], x[1], 0) for x in fake.starts], "m2 started"
 
 
+RUN_HELPERS = ("reload_rules", "follow_capacity", "check_stall", "machines_tick", "publish_all")
+TICK_HELPERS = ("tip_tick", "idle_alert", "park_alert", "held_alert", "disk_floor_alerts", "train_when_due", "daily_when_due", "nightly_when_due",
+                "reconcile_when_due", "uv_prune_when_due", "worker_cli_when_due", "deps_when_due", "gh_watch_when_due", "verify_when_idle")
+
+
+@pytest.mark.parametrize("name", RUN_HELPERS + TICK_HELPERS)
+def test_any_per_tick_helper_that_raises_writes_one_row_and_the_tick_goes_on(state, monkeypatch, name):
+    """local.reliable.tick-helpers-are-guarded (#7308; 23 tracebacks and 107 loop exits in loop.log the week to 2026-12-06): a helper
+    `run` or `tick` calls outside the per-lane guard that raises writes one row naming it, and the tick still reaches the rest."""
+    import inspect
+
+    from fichero_builder import scratch
+    assert name in inspect.getsource(queue.run if name in RUN_HELPERS else queue.tick), "the helper is one the loop calls"
+    called = []
+    for h in RUN_HELPERS + TICK_HELPERS:
+        def fake(*a, _h=h, **k):
+            called.append(_h)
+            if _h == name:
+                raise RuntimeError(f"boom in {_h}")
+        fake.__name__ = h
+        monkeypatch.setattr(queue, h, fake)
+    monkeypatch.setattr(scratch, "daily", lambda *a, **k: None)
+    monkeypatch.setattr(scratch, "when_idle", lambda *a, **k: None)
+    f = Fake()
+    f.procs.root = str(state)
+    assert queue.run(f.procs, workers_n=1, push=False, once=True, out=lambda s: None, feed_milestones=False) == 0, "the loop returned"
+    assert "gh_watch_when_due" in called and "train_when_due" in called, "the tick reached the rest"
+    (row,) = [r for r in journal.read() if r.get("state") == "helper-error"]
+    assert row["helper"] == name and "boom in" in row["detail"]
+
+
+def test_the_same_helper_error_three_ticks_running_is_one_alert(state, monkeypatch):
+    """local.reliable.tick-helpers-are-guarded: the same exception from the same helper on three ticks in a row is one alert."""
+    def idle_alert(*a, **k):
+        raise KeyError("paused")
+    monkeypatch.setattr(queue, "idle_alert", idle_alert)
+    f = Fake()
+    for _ in range(4):
+        queue.tick(f.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    assert len([r for r in journal.read() if r.get("state") == "helper-error"]) == 4
+    (a,) = [r for r in journal.read() if r["event"] == "alert"]
+    assert "idle_alert" in a["what"] and "KeyError" in a["what"]
+
+
 def _git(cwd, *a):
     return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
@@ -185,3 +229,79 @@ def test_ten_ticks_past_the_drain_limit_write_one_row_a_lane_and_head_and_the_lo
         queue.DRAIN[0] = False
         queue.DRAIN_SINCE[0] = 0.0
         pool.shutdown(wait=False, cancel_futures=True)
+
+
+def test_a_drain_past_the_limit_raises_one_alert_naming_what_is_alive_and_a_second_tick_raises_no_second(state):
+    """A rules or code edit that holds every check for DRAIN_MAX_S is seen as an alert (2026-12-04: 106 minutes of journal rows only)."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    queue.add("ext", "/w/ext", "1.1", str(state / "b1.1"), [7], kind="external")
+    fake = Fake()
+    from fichero_builder import __main__ as cli
+    assert cli.main(["done", "ext", "abc123", "--state", str(journal.STATE)]) == 0
+    pool = ThreadPoolExecutor(max_workers=2)
+    chains = {"pool": pool, "other": pool.submit(time.sleep, 30)}
+    queue.DRAIN[0] = True
+    queue.DRAIN_SINCE[0] = time.time() - queue.DRAIN_MAX_S - 1
+    try:
+        for _ in range(3):
+            queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)
+        alerts = [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "drain-stalled"]
+        assert len(alerts) == 1, "one alert for the drain spell, not one a tick"
+        assert "other" in alerts[0]["what"] and "re-exec" in alerts[0]["what"]
+    finally:
+        queue.DRAIN[0] = False
+        queue.DRAIN_SINCE[0] = 0.0
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def test_no_second_train_starts_during_a_drain_while_one_runs_and_the_re_exec_is_due_after_it_ends(state, monkeypatch):
+    import threading
+    stop = threading.Event()
+    t = threading.Thread(target=stop.wait)
+    t.start()
+    monkeypatch.setattr(queue, "TRAIN_THREAD", [t])
+    monkeypatch.setattr(queue, "DRAIN", [True])
+    monkeypatch.setattr(queue, "train_on", lambda procs: True)
+    monkeypatch.setattr(queue, "_train_memory", lambda: pytest.fail("a train start was tried during a drain"))
+    try:
+        queue.train_when_due(Fake().procs, None)
+        assert not queue.restart_due(("old",), state, {}), "the running train holds the re-exec"
+    finally:
+        stop.set()
+        t.join()
+    assert queue.restart_due(("old",), state, {}), "after the train ends the re-exec is due"
+
+
+def test_a_retry_of_a_done_step_with_no_check_behind_it_during_a_drain_is_not_sent_to_a_session(state, monkeypatch):
+    from test_loop import lane as mk_lane
+    mk_lane(state)
+    lanes = queue.load()
+    s = lanes[0]["steps"][0]
+    s.update(state="done", head="")
+    s.pop("checked_head", None)
+    queue.save(lanes)
+    aid = queue.alert("m1", s["step"], "no check behind it", "/e", ["retry"])
+    monkeypatch.setattr(queue, "DRAIN", [True])
+    assert queue.answer(aid, "retry")[0] == 0
+    assert queue.load()[0]["steps"][0]["state"] == "done", "no session while the drain starts no check"
+    assert "draining" in [r for r in journal.read() if r.get("state") == "retry"][-1]["detail"]
+    monkeypatch.setattr(queue, "DRAIN", [False])
+    aid = queue.alert("m1", s["step"], "no check behind it", "/e", ["retry"])
+    assert queue.answer(aid, "retry")[0] == 0
+    assert queue.load()[0]["steps"][0]["state"] == "queued", "without a drain the old path stands"
+
+
+def test_a_send_back_of_a_done_step_during_a_drain_still_goes_to_a_session(state, monkeypatch):
+    from test_loop import lane as mk_lane
+    mk_lane(state)
+    lanes = queue.load()
+    s = lanes[0]["steps"][0]
+    s.update(state="done", head="")
+    s.pop("checked_head", None)
+    queue.save(lanes)
+    aid = queue.alert("m1", s["step"], "the manager wants it changed", "/e", ["send-back"])
+    monkeypatch.setattr(queue, "DRAIN", [True])
+    assert queue.answer(aid, "send-back", text="change it")[0] == 0
+    assert queue.load()[0]["steps"][0]["state"] == "queued", "only a retry stays done during a drain"

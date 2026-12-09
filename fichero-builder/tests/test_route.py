@@ -15,6 +15,11 @@ from fichero_builder.check_tool import Config
 THREE = Config(remote="air:~/g", remotes=("air:~/g", "imac:~/g", "m4:~/g"))
 
 
+def _probe(*a, **k):
+    check_tool.GUI_PROOFS.clear()  # these tests probe one host again expecting a new launch; a stood proof is in test_shortcut_runners
+    return check_tool.probe_runner(*a, **k)
+
+
 def _row(name, **kw):
     return {"runner": name, "reachable": True, "cores": 8, "load": 2.0, "free_ram_gb": 10.0, "free_gb": 50.0, "swap_mb": 0.0, "at": 1000.0, **kw}
 
@@ -81,10 +86,10 @@ def test_a_check_rung_runs_first_on_the_runner_the_router_picks(tmp_path, monkey
 def test_the_runner_probe_reads_the_swap_in_use_and_a_row_without_it_is_unreachable(monkeypatch):
     out = {"text": b"8\n2.5\n10.0\n50\n2\n1.0\n"}  # the probe's six lines: the gate dir and /tmp apart (#7193), swap in GiB
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
-    row = check_tool.probe_runner("imac:~/g")
+    row = _probe("imac:~/g")
     assert row["reachable"] and row["swap_mb"] == 1024.0 and row["load"] == 2.5
     out["text"] = b"8\n2.5\n10.0\n50\n"
-    assert check_tool.probe_runner("imac:~/g")["reachable"] is False
+    assert _probe("imac:~/g")["reachable"] is False
 
 
 def _ran(tmp_path):
@@ -139,7 +144,8 @@ def test_the_build_rung_and_the_trains_swift_tests_go_where_the_router_picks(tmp
     monkeypatch.setattr(journal, "STATE", tmp_path)
     for n, load in (("air:~/g", 6.0), ("imac:~/g", 5.0), ("m4:~/g", 0.5)):
         journal.append("runner", **_row(n, load=load, at=time.time()))
-    cfg = replace(THREE, build=("xcode" + "build", "build"), build_paths=("Fichero/",), build_remote="air:~/g", swift_tests=("xcode" + "build",))
+    cfg = replace(THREE, build=("xcode" + "build", "build"), build_paths=("Fichero/",), build_remote="air:~/g", swift_tests=("xcode" + "build",),
+                  build_remotes=("air:~/g", "imac:~/g", "m4:~/g"))  # 2026-12-07: the router picks only among build_remotes (owner: Swift where they say)
     on = []
     monkeypatch.setattr(check_tool, "_remote_build", lambda root, c, *a, **k: on.append(c.build_remote) or {"ok": True, "skipped": False, "results": []})
     assert check_tool.build(tmp_path, ["Fichero/a.swift"], cfg)["ok"] and on == ["m4:~/g"]
@@ -162,15 +168,15 @@ def test_a_swift_test_run_goes_only_to_a_runner_whose_own_user_has_an_unlocked_g
     from dataclasses import replace
     out = {"text": b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 1\ngui-launch 0 1\n"}
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
-    row = check_tool.probe_runner("m4:~/g")
+    row = _probe("m4:~/g")
     assert row["reachable"] and row["gui"] is True and "console other" in row["gui_why"], \
         "2026-12-04: the GUI host launched though the console is another user's (the iMac ran 5,240 tests so)"
     out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 0\ngui-launch 5 Bootstrap failed: 5: Input/output error\n"
-    assert check_tool.probe_runner("m4:~/g")["gui"] is False, "the ssh user has no GUI session at all (the Pro's fichero-worker)"
+    assert _probe("m4:~/g")["gui"] is False, "the ssh user has no GUI session at all (the Pro's fichero-worker)"
     out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\nother owner 1 1\n"
-    assert check_tool.probe_runner("m4:~/g")["gui"] is None, "no launch reading: unknown, never True"
+    assert _probe("m4:~/g")["gui"] is None, "no launch reading: unknown, never True"
     out["text"] = b"8\n2.5\n10.0\n50\n2\n1.0\n"
-    assert check_tool.probe_runner("m4:~/g")["gui"] is None, "no reading"
+    assert _probe("m4:~/g")["gui"] is None, "no reading"
 
     rows = {"air:~/g": _row("air:~/g", load=6.0, gui=True), "imac:~/g": _row("imac:~/g", load=5.0, gui=True),
             "m4:~/g": _row("m4:~/g", load=0.5, gui=False, gui_why="console user other, ssh user owner")}
@@ -206,20 +212,20 @@ def _fake_ssh(monkeypatch, out: dict, scripts: list | None = None):
 def test_the_gui_probe_is_a_launch_a_host_that_launched_is_true_though_the_console_is_another_users(monkeypatch):
     """local.flow.swift-tests-need-an-unlocked-gui (2026-12-04): the probe starts a tiny GUI host in the ssh user's launchd gui domain,
     the way the test runner is spawned, and reads its answer; the console user is context, never the verdict."""
-    out = {"text": RES + b"dtubb owner 1 1\ngui-launch 0 1\n"}
+    out = {"text": RES + b"other owner 1 1\ngui-launch 0 1\n"}
     _fake_ssh(monkeypatch, out)
-    row = check_tool.probe_runner("imac:~/g")
-    assert row["gui"] is True and "launched" in row["gui_why"] and "console dtubb" in row["gui_why"] and row["gui_at"] > 0
+    row = _probe("imac:~/g")
+    assert row["gui"] is True and "launched" in row["gui_why"] and "console other" in row["gui_why"] and row["gui_at"] > 0
     assert "launchctl bootstrap $d" in check_tool.GUI_LAUNCH and "GUILAUNCH" in check_tool.PROBE
 
 
 def test_a_gui_host_that_did_not_launch_is_false_with_the_reason_in_the_row(monkeypatch):
     out = {"text": RES + b"owner owner 0 1\ngui-launch 5 Bootstrap failed: 5: Input/output error\n"}
     _fake_ssh(monkeypatch, out)
-    row = check_tool.probe_runner("m4:~/g")
+    row = _probe("m4:~/g")
     assert row["gui"] is False and "did not launch" in row["gui_why"] and "Input/output error" in row["gui_why"]
     out["text"] = RES + b"owner owner 0 1\ngui-launch 0\n"
-    row = check_tool.probe_runner("m4:~/g")
+    row = _probe("m4:~/g")
     assert row["gui"] is False and "no answer" in row["gui_why"], "launched but never answered: not a proof"
 
 
@@ -227,17 +233,17 @@ def test_a_probe_with_no_launch_reading_is_unknown_never_true_and_alerts_once_af
     monkeypatch.setattr(journal, "STATE", tmp_path)
     out = {"text": RES + b"other owner 0 1\n"}
     _fake_ssh(monkeypatch, out)
-    row = check_tool.probe_runner("m4:~/g")
+    row = _probe("m4:~/g")
     assert row["gui"] is None and "unknown" in row["gui_why"], "the console line alone is no proof"
     alerts = lambda: [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "rung-gui-probe"]  # noqa: E731
     last = {**row, "gui_unknown_since": row["gui_unknown_since"] - 1700}
-    assert check_tool.probe_runner("m4:~/g", last=last)["gui"] is None and alerts() == [], "under 30 min: no alert"
+    assert _probe("m4:~/g", last=last)["gui"] is None and alerts() == [], "under 30 min: no alert"
     last = {**row, "gui_unknown_since": row["gui_unknown_since"] - check_tool.GUI_UNKNOWN_ALERT_S}
-    again = check_tool.probe_runner("m4:~/g", last=last)
-    check_tool.probe_runner("m4:~/g", last=again)
+    again = _probe("m4:~/g", last=last)
+    _probe("m4:~/g", last=again)
     assert len(alerts()) == 1 and "m4:~/g" in alerts()[0]["what"]
     out["text"] = RES + b"other owner 0 1\ngui-launch 0 1\n"
-    assert "gui_unknown_since" not in check_tool.probe_runner("m4:~/g", last=again), "a proof ends the unknown spell"
+    assert "gui_unknown_since" not in _probe("m4:~/g", last=again), "a proof ends the unknown spell"
 
 
 def test_a_fresh_gui_proof_is_reused_for_10_min_and_a_stale_one_is_launched_again(monkeypatch):
@@ -245,10 +251,10 @@ def test_a_fresh_gui_proof_is_reused_for_10_min_and_a_stale_one_is_launched_agai
     out, scripts = {"text": RES + b"other owner 0 1\n"}, []
     _fake_ssh(monkeypatch, out, scripts)
     last = {"runner": "m4:~/g", "gui": True, "gui_why": "launched a GUI host", "gui_at": time.time() - 60}
-    row = check_tool.probe_runner("m4:~/g", last=last)
+    row = _probe("m4:~/g", last=last)
     assert row["gui"] is True and row["gui_at"] == last["gui_at"] and "launchctl bootstrap" not in scripts[-1], "cached: no launch"
     out["text"] = RES + b"other owner 0 1\ngui-launch 5 Bootstrap failed\n"
-    row = check_tool.probe_runner("m4:~/g", last={**last, "gui_at": time.time() - check_tool.GUI_PROOF_S - 1})
+    row = _probe("m4:~/g", last={**last, "gui_at": time.time() - check_tool.GUI_PROOF_S - 1})
     assert row["gui"] is False and "launchctl bootstrap" in scripts[-1], "stale: launched again"
 
 
@@ -262,7 +268,7 @@ def test_a_stale_gui_row_is_probed_again_before_a_gui_rung_is_placed_and_unknown
     journal.append("runner", **_row("air:~/g", load=1.0, gui=None, gui_why="unknown", gui_at=time.time()))
     probed = []
 
-    def probe(remote, last=None):
+    def probe(remote, last=None, max_load=None):
         probed.append(remote)
         return {**_row(remote, load=0.5), "gui": False, "gui_why": "the GUI host did not launch: x", "gui_at": time.time()}
     monkeypatch.setattr(check_tool, "probe_runner", probe)
@@ -288,3 +294,35 @@ def test_the_gui_launch_probe_keeps_its_plist_and_proof_in_a_private_mktemp_dir_
     private = os.path.dirname(plist)
     assert private.startswith("/tmp/fichero.guiprobe.") and plist.endswith(".plist"), plist
     assert not os.path.exists(private), "the private dir is removed when the probe ends"
+
+
+def test_the_gui_launch_passes_a_source_name_holding_quote_amp_lt_as_one_program_argument_never_into_the_plist_or_script(tmp_path):
+    """The tree file name reaches the host only as the last ProgramArguments entry: a name holding `" & <` neither breaks nor forges
+    the plist, and the script text is the `js` constant unchanged. Played with a fake launchctl that keeps the plist it was given."""
+    import json
+    tree = tmp_path / "gate" / "build-tree"
+    tree.mkdir(parents=True)
+    name = 'a"&<b.swift'
+    (tree / name).write_text("// x\n")
+    bin_dir, kept = tmp_path / "bin", tmp_path / "kept.plist"
+    bin_dir.mkdir()
+    fake = bin_dir / "launchctl"
+    fake.write_text(f'#!/bin/sh\n[ "$1" = bootstrap ] || exit 0\ncp "$3" {kept}\necho 1 > "${{3%.plist}}.out"\n')
+    fake.chmod(0o755)
+    script = check_tool.GUI_LAUNCH.replace("TREEDIR", str(tmp_path / "gate"))
+    r = subprocess.run(["sh", "-c", script], env={"PATH": f"{bin_dir}:/usr/bin:/bin"}, capture_output=True, text=True, timeout=30)
+    assert r.stdout.split()[:3] == ["gui-launch", "0", "1"], r.stdout + r.stderr
+    got = json.loads(subprocess.run(["plutil", "-extract", "ProgramArguments", "json", "-o", "-", str(kept)],
+                                    capture_output=True, text=True, check=True).stdout)
+    assert got[:4] == ["/usr/bin/osascript", "-l", "JavaScript", "-e"] and len(got) == 6, got
+    assert got[4].startswith('ObjC.import("AppKit")') and "tree denied" in got[4]
+    assert got[5] == str(tree / name), "the name is the one argument after the script, byte for byte"
+    assert r.stdout.rstrip().endswith(str(tree / name)), "the path is echoed last, after the words the proof is read by"
+
+
+def test_a_source_path_that_says_tree_denied_after_the_real_answer_does_not_flag_the_runner():
+    """The answer is read by position (screens, `tree`, ok|denied); the echoed path comes last and cannot forge an earlier word."""
+    gui, why = check_tool._gui_proof(["gui-launch 0 1 tree ok /x/tree denied/y.swift"], "u", "u")
+    assert gui is True, why
+    gui, why = check_tool._gui_proof(["gui-launch 0 1 tree denied /x/y.swift"], "u", "u")
+    assert gui is False and "cannot read its build tree" in why

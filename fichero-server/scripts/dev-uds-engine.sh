@@ -22,6 +22,10 @@ LOG="${TMPDIR:-/tmp}/fichero-dev-engine.log"
 # Sandboxed Debug app can only reach a socket inside its container (a /tmp
 # socket is EPERM). This is the app's NSTemporaryDirectory() for uds mode.
 CONTAINER_UDS="$HOME/Library/Containers/app.fichero.fichero/Data/tmp/fichero.sock"
+# Same rule as EngineConfig.udsSocketPath and start_fichero_server.sh: over 104 BYTES, the socket is fichero.sock in our own 0700 /tmp/fichero-<uid>.
+if [ "$(printf %s "$CONTAINER_UDS" | wc -c | tr -d ' ')" -gt 104 ]; then
+  CONTAINER_UDS="/tmp/fichero-$(id -u)/fichero.sock"
+fi
 
 # HTTP liveness over TCP :8765 (curl -k: the loopback cert is self-signed). Any
 # HTTP reply (incl. 401) means alive; a refused connection (exit 7) means down.
@@ -47,7 +51,11 @@ case "$MODE" in
   uds)
     SOCK="${FICHERO_UDS_PATH:-$CONTAINER_UDS}"
     export FICHERO_UDS_PATH="$SOCK"
-    mkdir -p "$(dirname "$SOCK")" 2>/dev/null
+    mkdir -p -m 700 "$(dirname "$SOCK")" 2>/dev/null
+    case "$SOCK" in /tmp/fichero-*/*)
+      if [ -L "$(dirname "$SOCK")" ] || [ "$(stat -f '%u %Lp' "$(dirname "$SOCK")")" != "$(id -u) 700" ]; then
+        echo "dev-engine: $(dirname "$SOCK") must be a 0700 directory owned by you" >&2; exit 1
+      fi ;; esac
     if uds_alive; then echo "dev-engine: reusing warm UDS engine on $SOCK"; exit 0; fi
     echo "dev-engine: starting UDS engine on $SOCK (reload) -> $LOG"
     # FICHERO_PARENT_PID=none (#5298): this subshell exits at once, and an engine watching it

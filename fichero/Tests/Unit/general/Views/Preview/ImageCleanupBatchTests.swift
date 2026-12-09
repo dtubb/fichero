@@ -22,7 +22,7 @@ struct ImageCleanupBatchTests {
             return CleanupPreview(pages: 12, samples: [page])
         }
         func apply(folderId: String, step: CleanupStep) async throws -> String { applies += 1; return "batch-1" }
-        func undo(batchId: String) async throws { undos.append(batchId) }
+        func undo(batchId: String, pageIds: [String]) async throws { undos.append(batchId) }
     }
 
     private let pages = [CleanupPageRef(id: "p1", name: "Page 1"), CleanupPageRef(id: "p2", name: "Page 2")]

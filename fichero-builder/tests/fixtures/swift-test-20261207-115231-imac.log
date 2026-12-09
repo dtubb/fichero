@@ -1,0 +1,7 @@
+Test Case '-[FicheroTests.ActivityWindowSelectionStateTests testActivityIsOneWindowThePanePlusTheInspector]' failed (0.548 seconds).
+	 Executed 604 tests, with 1 test skipped and 2 failures (0 unexpected) in 52.418 (52.565) seconds
+✔ Test run with 404 tests in 54 suites passed after 27.465 seconds.
+Failing tests:
+	ActivityWindowSelectionStateTests.testActivityIsOneWindowThePanePlusTheInspector()
+	ActivityWindowSelectionStateTests.testActivityIsOneWindowThePanePlusTheInspector()
+** TEST EXECUTE FAILED **

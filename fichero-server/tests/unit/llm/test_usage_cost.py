@@ -216,6 +216,13 @@ def test_aggregate_with_one_unpriceable_call_is_a_floor():
     assert totals.cost_usd == pytest.approx(price_call(_priced()).cost_usd)
 
 
+def test_aggregate_with_a_nameless_unpriced_call_is_a_floor_not_the_cost():
+    """A call recorded with no model id cannot be priced and has no name to list; the total must still say it is a floor."""
+    totals = aggregate_usage([_priced(), _priced(model="")])
+    assert totals.priced is False
+    assert totals.partially_priced is True
+
+
 def test_aggregate_with_nothing_priceable_reports_no_cost_at_all():
     totals = aggregate_usage([_priced(model="mystery-a"), _priced(model="mystery-b")])
     assert totals.cost_usd is None

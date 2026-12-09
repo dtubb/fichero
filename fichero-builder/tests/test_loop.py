@@ -1226,6 +1226,9 @@ def test_a_step_blocked_longer_than_the_limit_is_retried_once_in_a_fresh_session
     fresh session on its brief plus the question; blocked again that long, it is parked at the end of the lane with one alert,
     and the batch queued behind it runs."""
     lane(state)
+    ls = queue.load()
+    ls[0]["steps"][1]["waits"] = []  # the batch behind it is independent: one that waits for 1.1 goes with it (test_alerts_clear)
+    queue.save(ls)
     clock = [1_000_000.0]
     monkeypatch.setattr(queue, "_now", lambda: clock[0])
     monkeypatch.setattr(queue, "BLOCKED_H", [4.0])
@@ -2347,6 +2350,68 @@ def test_a_quiet_sent_step_past_the_hours_limit_alerts_once_with_retry_and_park(
     assert a["actions"] == ["retry", "park"] and "m1" in a["lane"] and steps()["1.1"]["state"] == "sent"
 
 
+def test_a_sent_step_whose_run_is_silent_past_the_minutes_has_its_run_killed_and_restarts_with_one_row(state, monkeypatch):
+    """local.run.silent-run-restarts (2026-12-06 uds-path-fits): sent for 2 h, the run log one shell-init line, the run alive."""
+    fake, handles = _quiet_sent(state, lambda lane: True)
+    killed = []
+    fake.procs.silent_run = lambda lane, silent_s: f"silent for {silent_s:.0f} s"
+    fake.procs.kill_run = lambda lane: killed.append(lane["id"])
+    lines = []
+    queue.tick(fake.procs, handles, workers_n=1, push=False, out=lines.append)
+    assert steps()["1.1"]["state"] == "sent" and not killed, "a young step is never judged silent"
+    later = queue._now() + queue.SILENT_MIN[0] * 60 + 1
+    monkeypatch.setattr(queue, "_now", lambda: later)
+    queue.tick(fake.procs, handles, workers_n=1, push=False, out=lines.append)
+    (r,) = [r for r in journal.read() if r.get("state") == "silent-run"]
+    assert "silent for 1800 s" in r["detail"] and killed == ["m1"] and "m1" in fake.stops
+    assert steps()["1.1"]["state"] == "queued" and steps()["1.1"]["restarts"] == 1 and "'gone'" in steps()["1.1"]["why"]
+    assert any("silent" in ln for ln in lines)
+
+
+def test_a_sent_step_whose_run_is_not_silent_or_with_the_key_at_zero_is_left_alone(state, monkeypatch):
+    fake, handles = _quiet_sent(state, lambda lane: True)
+    fake.procs.silent_run = lambda lane, silent_s: ""
+    fake.procs.kill_run = lambda lane: pytest.fail("killed a run that was not silent")
+    later = queue._now() + 3600
+    monkeypatch.setattr(queue, "_now", lambda: later)
+    queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    fake.procs.silent_run = lambda lane, silent_s: "silent"
+    monkeypatch.setattr(queue, "SILENT_MIN", [0.0])
+    queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert steps()["1.1"]["state"] == "sent"
+
+
+def test_silent_run_needs_a_live_run_a_quiet_log_and_a_quiet_pane(tmp_path, monkeypatch):
+    class J:
+        user, sudo, workroot = "w", "sudo", str(tmp_path)
+    lane_ = {"id": "m1", "feed": "/f"}
+    log = tmp_path / "run-m1.log"
+    log.write_text("shell-init: error retrieving current directory\n")
+    os.utime(log, (1000, 1000))
+    monkeypatch.setattr(queue, "_now", lambda: 1000 + 1801)
+    alive, acts = [True], [""]
+    monkeypatch.setattr(queue, "run_alive", lambda j, feed: alive[0])
+    monkeypatch.setattr(queue, "tmux_as_worker", lambda j, *a: acts[0])
+    assert "no output for ever" in queue.silent_run(J, lane_, 1800), "no window, a quiet log, a live run"
+    acts[0] = str(1000 + 1000)
+    assert queue.silent_run(J, lane_, 1800) == "", "a pane with output in the last 30 min is a worker at work"
+    acts[0] = ""
+    os.utime(log, (2000, 2000))
+    assert queue.silent_run(J, lane_, 1800) == "", "a log written in the last 30 min"
+    os.utime(log, (1000, 1000))
+    alive[0] = False
+    assert queue.silent_run(J, lane_, 1800) == "", "no live run: the existing gone path owns it"
+    assert queue.silent_run(None, lane_, 1800) == ""
+
+
+def test_a_loop_cfg_reads_silent_minutes_each_tick(monkeypatch):
+    monkeypatch.setattr(queue, "SILENT_MIN", [30.0])
+    queue.apply_loop_cfg({"silent_minutes": 12})
+    assert queue.SILENT_MIN[0] == 12.0 and "silent_minutes" in queue.PER_TICK_KEYS
+    queue.apply_loop_cfg({})
+    assert queue.SILENT_MIN[0] == 12.0
+
+
 def test_a_window_list_that_could_not_be_read_is_unknown_and_never_ends_a_live_session(state, monkeypatch):
     class J:
         user, sudo = "w", "sudo"
@@ -2443,6 +2508,26 @@ def test_a_rebased_head_is_reviewed_whole_with_a_row(tmp_path):
     assert "DELTA REVIEW" not in p and "+x = 3" in p.split("DIFF:", 1)[1]
     rows = [json.loads(x) for x in (state / "journal.jsonl").read_text().splitlines()]
     assert [x["state"] for x in rows if x.get("event") == "review"] == ["whole-again"]
+
+
+def test_a_review_after_a_rebase_judges_only_the_steps_commits_not_what_landed_on_origin_since(tmp_path):
+    """#7322: a commit with a wrong trailer landed on origin/<land branch> after the step started; the engine repo's local branch lags it.
+    The step, rebased onto origin's tip, is reviewed without that commit; its own bad trailer is still in what the reviewer reads."""
+    g, review, _state = _review_world(tmp_path, ["READY"])
+    g("checkout", "-q", "-b", "other", "landbr")
+    (tmp_path / "r" / "landed.txt").write_text("l\n")
+    g("add", "."), g("commit", "-q", "-m", "chore: landed since\n\nWritten-By: WRONG-LANDED-TRAILER")
+    g("update-ref", "refs/remotes/origin/landbr", "HEAD")
+    g("checkout", "-q", "main")
+    g("rebase", "-q", "--onto", "origin/landbr", "landbr")
+    (tmp_path / "r" / "own.txt").write_text("o\n")
+    g("add", "."), g("commit", "-q", "-m", "fix: own\n\nWritten-By: WRONG-OWN-TRAILER")
+    r = review()
+    assert r.returncode == 0, r.stdout + r.stderr
+    p = (tmp_path / "prompt1").read_text()
+    log = p.split("LOG:", 1)[1].split("DIFF:", 1)[0]
+    assert "WRONG-LANDED-TRAILER" not in p and "landed since" not in log
+    assert "WRONG-OWN-TRAILER" in log and "change" in log
 
 
 def test_a_red_with_a_class_fix_is_checked_again_with_no_message_to_the_worker_and_the_same_red_at_that_head_goes_to_the_worker(state):
@@ -3055,3 +3140,27 @@ def test_a_red_again_at_the_head_a_retry_judged_goes_to_the_worker_with_a_row_an
     assert len(_alerts()) == 1 and steps()["1.1"]["state"] == "landed"
     (row,) = [r for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "repeat-red-to-worker"]
     assert row["step"] == "1.1" and head[:9] in row["detail"]
+
+
+def test_the_land_gate_reads_the_range_its_review_read_when_the_local_land_branch_lags_origin(tmp_path):
+    """2026-12-07: a step reviewed READY from origin's tip (#7322) was refused at the land gate, which took the lagging local branch as
+    its base ("no READY verdict for this exact range of 26 commit(s)")."""
+    import subprocess as sp
+    from fichero_builder import land_tool
+    r = tmp_path / "r"
+    r.mkdir()
+
+    def g(*a):
+        return sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()
+    g("init", "-q", "-b", "landbr")
+    (r / "a").write_text("a\n"), g("add", "."), g("commit", "-q", "-m", "base")
+    (r / "b").write_text("b\n"), g("add", "."), g("commit", "-q", "-m", "landed since")
+    g("update-ref", "refs/remotes/origin/landbr", "HEAD")
+    g("reset", "-q", "--hard", "HEAD~1")  # the local land branch lags origin's
+    g("checkout", "-q", "-b", "step", "origin/landbr")
+    (r / "c").write_text("c\n"), g("add", "."), g("commit", "-q", "-m", "own")
+    head = g("rev-parse", "HEAD")
+    store = tmp_path / "verdicts.json"
+    store.write_text("{}")
+    land_tool.write_verdict(store, r, land_tool.review_base(r, "landbr", head), head)
+    assert land_tool.unreviewed(r, "landbr", head, store) == []

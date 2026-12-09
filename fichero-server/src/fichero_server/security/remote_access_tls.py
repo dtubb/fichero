@@ -250,7 +250,7 @@ def _generate_material(*, certificate_path: Path, key_path: Path, hosts: Sequenc
     if key_path.exists():
         private_key = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
     else:
-        private_key = ec.generate_private_key(ec.SECP256R1())
+        private_key = ec.generate_private_key(ec.SECP384R1())
     subject = issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, hosts[0])])
     certificate = (
         x509.CertificateBuilder()
@@ -261,7 +261,7 @@ def _generate_material(*, certificate_path: Path, key_path: Path, hosts: Sequenc
         .not_valid_before(datetime.now(timezone.utc) - timedelta(days=1))
         .not_valid_after(datetime.now(timezone.utc) + _MAX_CERT_AGE)
         .add_extension(_subject_alt_name(hosts), critical=False)
-        .sign(private_key, hashes.SHA256())
+        .sign(private_key, hashes.SHA384())
     )
 
     certificate_path.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
@@ -277,6 +277,49 @@ def _generate_material(*, certificate_path: Path, key_path: Path, hosts: Sequenc
             )
     os.chmod(certificate_path, 0o600)
     os.chmod(key_path, 0o600)
+
+
+def _next_path(path: Path) -> Path:
+    return path.with_name(path.name + ".next")
+
+
+def next_certificate_pin(certificate_path: Path | str) -> str | None:
+    """The pin of the prepared next certificate, or None when none is prepared."""
+    next_certificate = _next_path(Path(certificate_path))
+    return _spki_pin_from_certificate(next_certificate) if next_certificate.exists() else None
+
+
+def prepare_next_certificate(certificate_path: Path | str, key_path: Path | str) -> str:
+    """`crypto.cert.rotation-with-pin-rollover`: make a new key and a certificate for the same names beside the current
+    ones and return its pin, so the host can announce it before switching. The current material is untouched; asking
+    again returns the same pin."""
+    from cryptography import x509
+
+    certificate, key = Path(certificate_path), Path(key_path)
+    announced = next_certificate_pin(certificate)
+    if announced is not None:
+        return announced
+    names = x509.load_pem_x509_certificate(certificate.read_bytes()).extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    hosts = [str(name.value) for name in names]
+    next_key = _next_path(key)
+    next_key.unlink(missing_ok=True)  # a key left by an interrupted preparation is not trusted
+    _generate_material(certificate_path=_next_path(certificate), key_path=next_key, hosts=hosts)
+    return _spki_pin_from_certificate(_next_path(certificate))
+
+
+def switch_to_next_certificate(certificate_path: Path | str, key_path: Path | str) -> str:
+    """Make the prepared next certificate and key the current ones and return the new pin; the old material is replaced.
+    A certificate kept for another address under the same shared key is removed, so it is re-issued under the new key."""
+    certificate, key = Path(certificate_path), Path(key_path)
+    if next_certificate_pin(certificate) is None or not _next_path(key).exists():
+        raise ValueError("no next certificate is prepared: announce one first")
+    os.replace(_next_path(key), key)
+    os.replace(_next_path(certificate), certificate)
+    if key.parent != certificate.parent:  # the shared key: every other folder's certificate was made under the old one
+        for other in key.parent.glob("*/server.crt"):
+            if other != certificate and not (other.parent / "server.key").exists():
+                other.unlink()
+    return _spki_pin_from_certificate(certificate)
 
 
 def _subject_alt_name(hosts: Sequence[str]) -> x509.SubjectAlternativeName:

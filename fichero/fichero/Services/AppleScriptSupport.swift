@@ -89,11 +89,13 @@ class AppleScriptBridge {
 
     private let client: FicheroClient
     private let workflowExecutionService: WorkflowExecutionService
+    private let importService: ImportService
     private nonisolated(unsafe) var hostChangeObservation: NSObjectProtocol?
 
     private init() {
         self.client = FicheroClient(baseURL: EngineConfig.host, transportMode: EngineConfig.transportMode)
         self.workflowExecutionService = WorkflowExecutionService(ficheroClient: client)
+        self.importService = ImportService(ficheroClient: client)
         // Rebind on a pairing / Settings host change (#2349) — otherwise AppleScript
         // workflow commands keep hitting the launch host (localhost) after the app
         // has moved to a remote engine.
@@ -235,24 +237,17 @@ class AppleScriptBridge {
         }
     }
 
+    /// Imports one file through `ImportService`, the app's one import path: the folder grant, the mode and the
+    /// engine's route are its, not this bridge's. `folderPath` is the parent document id.
     func importFile(filePath: String, folderPath: String?, mode: String) async throws -> String {
-        let response = try await client.api.ingestFileApiIngestFilePost(
-            body: .json(.init(
-                path: filePath,
-                parentId: folderPath,
-                copyMode: mode.uppercased() == "COPY"
-            ))
-        )
-
-        switch response {
-        case .ok(let okResponse):
-            return try okResponse.body.json.id ?? ""
-        case .unprocessableContent(let error):
-            let detail = try? error.body.json
-            throw AppleScriptBridgeError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw AppleScriptBridgeError.unexpectedResponse(statusCode)
+        guard let ingestMode = IngestMode(rawValue: mode.uppercased()), ingestMode != .index else {
+            throw AppleScriptBridgeError.validationError("mode must be link, copy or move, not '\(mode)'")
         }
+        let outcome = try await importService.importFiles(
+            [URL(fileURLWithPath: filePath)], mode: ingestMode, parentId: folderPath
+        )
+        if let failure = outcome.failures.first { throw failure.error }
+        return outcome.documents.first?.id ?? ""
     }
 
     func getDocumentInfo(documentId: String) async throws -> [String: any Sendable] {

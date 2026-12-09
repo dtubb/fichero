@@ -71,9 +71,12 @@ Appcast feed (canonical, baked by the scripts):
    (avoids the Xcode 26 archive stall).
 4. `xcodebuild -exportArchive` with a generated
    `ExportOptions-mac-testflight.plist`: `method=app-store-connect`,
-   `destination=upload`, `teamID=QAPB6CWYR6`, manual signing with cert SHA
+   `destination=export` (a local `Fichero.pkg`; log `mac-export.log`), `teamID=QAPB6CWYR6`, manual signing with cert SHA
    `7CD87BA09F2DA8A79652710DE0F5E3C5DCD2CC35`, profile `Mac App Store Connect`
    (App ID `QAPB6CWYR6.app.fichero.fichero`), `testFlightInternalTestingOnly`.
+5. `xcrun altool --upload-package Fichero.pkg -t macos` with the ASC key variables
+   (log `mac-upload.log`); no `UPLOAD SUCCEEDED` line fails the step, and the pkg is
+   deleted after a good upload.
 
 Referenced by ID only: ASC API key ID `2MGYUR786H`, issuer
 `6d2cfad9-6a3d-48a0-bdcc-9c75c308f812`, profile UUID

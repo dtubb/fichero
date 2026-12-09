@@ -49,6 +49,19 @@ with its own key instead of a password.
   one answers `session_token`, the `user` and the `client`; anything else is 401 "sign-in refused", and more than 10
   failed sign-ins a minute for one client is 429 with `Retry-After: 60`.
 
+### Replacing a sign-in key (#7214)
+
+`POST /api/auth/rekey` — a signed-in client replaces its own sign-in key. It sends the new public key with a signature by
+the old key and one by the new key over a fresh nonce. The swap is audited first; any refusal leaves the old key working,
+and a revoked client is refused.
+
+## Rotating the sharing certificate (#7214)
+
+- `POST /api/pair/certificate/next` — prepares the next certificate key beside the current one and returns its pin, to be
+  passed to paired devices. The current certificate keeps serving.
+- `POST /api/pair/certificate/switch` — makes the announced next certificate the current one and drops the old key; the
+  engine serves it from its next start.
+
 ## W3C annotation export
 
 `GET /api/documents/{doc_id}/annotations.jsonld`
@@ -741,9 +754,8 @@ its required `document_ids`, returning `ImageBatchCropResponse` with children.
 
 `POST /api/images/batch-apply` applies one crop or split spec to all images in
 a required folder (`BatchImageApplyRequest`) and returns `BatchResponse` with
-per-item state. `POST /api/images/batch-apply/{batch_id}/undo` reverses its
-completed derived children and returns `BatchImageUndoResponse`; unknown or
-non-image batch ids return `404`.
+per-item state. Its answer names the audit rows it wrote in `X-Fichero-Audit-Ids`;
+`POST /api/actions/audit/undo` over those rows takes the whole batch back.
 
 !!! note
     This is a static render of the committed contract schema. For live,
@@ -768,7 +780,7 @@ non-image batch ids return `404`.
 
 ### The Trash and taking steps back (2026-10-10)
 
-`docs/contributor_manual/specs/safety/trash.md` (#2077, #5243) and `safety/undo.md` (#5242, #5658).
+`docs/contributor_manual/specs/safety/undo-trash-rollback.md` (#2077, #5243) and `safety/undo-trash-rollback.md` (#5242, #5658).
 
 - `GET /api/documents/trash` — the Trash of the project the request names (one per project). Each thing deleted once, newest first: `item_count` (what inside went with it), `deleted_at`, `deleted_by`, where it was (`from_folder_id`, `from_folder_path`, `from_folder_state`: `top`, `live`, `in-trash`, `gone`, and `from_where` in words), and why (`reason`: `deleted` or `moved`; for a move `moved_to_project`, `moved_on`, `transfer_id`; `why` in words, "Moved to Archive B on 10 Oct 2026"). `total` counts every item the caller may see.
 - A move between projects writes the reason by soft-deleting its source through `document.delete` with `moved_to: {project, transfer_id}`.

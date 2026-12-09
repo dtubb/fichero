@@ -116,9 +116,11 @@ def test_a_drop_of_the_file_alone_says_so_rather_than_calling_it_an_ordinary_fil
 
 
 def test_an_upload_of_the_file_is_the_same_document(client, db):
-    response = client.post("/api/documents/import", files={"file": (GENJI.name, GENJI.read_bytes(), "text/xml")})
+    response = client.post(
+        "/api/documents/import-batch", files=[("files", (GENJI.name, GENJI.read_bytes(), "text/xml"))]
+    )
     assert response.status_code == 200, response.text
-    document = db.get(Document, response.json()["id"])
+    document = db.get(Document, response.json()["documents"][0]["id"])
     assert len(_pages(db, document)) == 24
     assert sum(_letters_on(db, p) for p in _pages(db, document)) == 11_240
 

@@ -73,9 +73,6 @@ struct DocumentKGSurface: View {
     /// has not injected one safely no-ops, and the KG focus above still fires.
     @Environment(ClaimSourceNavigationState.self)
     private var claimSourceNavigationState: ClaimSourceNavigationState?
-    @Environment(EntityService.self) private var entityService
-    @Environment(ArtifactService.self) private var artifactService
-    @Environment(KGCurationService.self) private var kgCurationService
     // For resolving the Document the native Entities sub-mode needs (#3503) when
     // the caller doesn't supply one via `document`.
     @Environment(DocumentStore.self) private var documentStore
@@ -212,10 +209,13 @@ struct DocumentKGSurface: View {
             // Native force-directed graph (OntologyBrowser component) over the
             // document's entities — no WebKit (#3503). Nodes are entities, edges
             // their claim co-occurrence; selecting a node drives KG focus.
-            ForceDirectedGraphView(
-                entities: documentEntities,
-                selectedEntityId: selectedEntityBinding
-            )
+            VStack(spacing: 0) {
+                KGGraphFindBar(entities: documentEntities)
+                ForceDirectedGraphView(
+                    entities: documentEntities,
+                    selectedEntityId: selectedEntityBinding
+                )
+            }
         case .timeline:
             // Native timeline (OntologyBrowser component): the document's
             // entities' dated claims on a time axis (#3503).
@@ -244,9 +244,6 @@ struct DocumentKGSurface: View {
             KnowledgeGraphInspectorSection(
                 documentId: documentId,
                 documentScope: documentScope,
-                entityService: entityService,
-                artifactService: artifactService,
-                kgCurationService: kgCurationService,
                 onClaimSelect: { claimId, claimText, sourceDocId, pageLabel, charStart, charEnd in
                     // `onClaimSelect`'s payload carries no entity id of its
                     // own (see the comment below on the four dropped

@@ -171,13 +171,13 @@ the spec's lean)". Questions in these specs not listed here stay open in the spe
 - `harness/audited-action-layer.md` — OpenAPI before/after diff test later; CLI/MCP-vs-registry
   guardrail; understand the merge audit's reversal ids first; the older mutation undo retires.
 - `harness/observable-data-layer.md` — engine adds item ids (`observable.change-events-carry-item-ids`,
-  #4824); fix the refresh loop directly; architecture doc stays separate.
+  #4427); the refresh loop is fixed; the architecture doc goes in its Step 1.4.
 - `harness/spec-pipeline.md` — the daily check goes strict on orphan issues once worked down.
 - `importer/importer.md` — capture folds in as an entry point; pluggable importers get a section
   once worked; the 100k claim needs a load profile first.
 - `kg/hermeneutic-layer.md` — wire the create form's claim/passage link now; claim type belongs in
   the claim-editing spec.
-- `safety/the-record.md`, `safety/undo.md` — older records stop being written and their undo
+- `safety/undo-trash-rollback.md` — older records stop being written and their undo
   retires; redo of a create keeps the id.
 - `source/build-notes-formats-harness.md` — write PAGE XML 2019-07-15, read both.
 - `source/checking.md` — statement/entity corrections in a later slice.

@@ -24,7 +24,7 @@ added.
 
 Today Fichero already has:
 
-- one-shot file ingest through `POST /api/documents/import` and `/api/ingest/*`,
+- one-shot file ingest through `POST /api/documents/import-batch` and `/api/ingest/*`,
 - document-level `provenance_chain`,
 - per-image `image_provenance`,
 - workflow provenance in `workflow_runs`,

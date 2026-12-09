@@ -27,26 +27,26 @@ Each has a recommended answer; the specs are written to the recommendation and c
    Training?** The recommendation was Step on screen everywhere outside Set Up, with Set Up keeping Stage for a page
    that groups steps; the owner dropped Stage there as well: Set Up's pages are pages of steps. The
    `training-window.*` and `designer.*` ids keep their names.
-4. **How does a project share a recipe?** Recommended: recipes and steps are kept per person, seen from every project;
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **How does a project share a recipe?** Recommended: recipes and steps are kept per person, seen from every project;
    a project that uses one keeps its own copy with a note of where it came from, and takes a newer version only when
    the person clicks Update (the rule `source.recipe.update-is-clicked-not-applied` already gives a followed recipe).
-5. **A Step reused in several recipes: one shared Step, or a copy in each?** Recommended: a copy in each, with Update
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a copy in each. **A Step reused in several recipes: one shared Step, or a copy in each?** Recommended: a copy in each, with Update
    from Library offered when the library's Step changed. A run stays reproducible; editing one recipe never changes
    another.
-6. **Does Set Up stay the place a project's recipe is designed?** Recommended: yes. Set Up asks about the material and
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: yes. **Does Set Up stay the place a project's recipe is designed?** Recommended: yes. Set Up asks about the material and
    proposes the recipe; the Recipes window keeps, edits and shares recipes. Set Up's "Open in the editor" opens the
    window.
-7. **Does the bar that runs a chain over the selection stay in the main window?** Recommended: yes; it lists recipes
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: it stays in the main window, where it is today. **Does the bar that runs a chain over the selection stay in the main window?** Recommended: yes; it lists recipes
    and steps. **Its name is answered (owner, 2026-11-28):** the unsaved sequence is "Run steps…", and saving it makes
    a Recipe. Where the bar sits is still open.
-8. **What does Settings keep for AI?** Recommended: Allow cloud, the caps (permissions and limits), and one link,
+8. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; it supersedes the lines of 2026-11-18 that kept the defaults and the download location in Settings (one place for each). **What does Settings keep for AI?** Recommended: Allow cloud, the caps (permissions and limits), and one link,
    "Models & Cluster…". Keys, default models, downloads, the download location and clusters are in the window. (The
    spec lines of 2026-11-18 kept the defaults and the download location in Settings; this would supersede them.)
-9. **Do the sidebar's search results replace the Models window's Found item?** Recommended: yes; results are listed in
+9. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation (one path): yes, Found goes. **Do the sidebar's search results replace the Models window's Found item?** Recommended: yes; results are listed in
    the sidebar under the search field, grouped by where they are, and Found goes.
-10. **One window each, per app or per project?** Recommended: Models & Cluster and Recipes one per app (what they list
+10. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **One window each, per app or per project?** Recommended: Models & Cluster and Recipes one per app (what they list
     is the person's, not a project's; a This Project section follows the front project); Training one per project.
-11. **Order and milestone.** Recommended: Models & Cluster first (its lane is running), then Recipes as a new milestone
+11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; the manager places the line in `build-order.md`. **Order and milestone.** Recommended: Models & Cluster first (its lane is running), then Recipes as a new milestone
     `recipes-window` placed beside `workflows`, then Training after its engine stage. The line in `build-order.md` is the
     owner's to place.
 
@@ -120,6 +120,41 @@ Activity and never a second job list.
   state: a download, a run and a training are Activity's rows, shown here by reading them. *Test (to write):*
   WindowPatternTests, noWindowOwnsAJobStore (a source check).
 
+### Providers in the Models & Cluster sidebar (owner 2026-12-08, builds on the 2026-11-24 ruling that the Models window replaces Settings › AI)
+
+The Models window no longer hosts the old Settings form. Every provider is a row in its sidebar, and there is one place to
+find and add one.
+
+- `models.providers.in-sidebar` — **[PARTIAL]** (#6588; app) a Providers section lists every provider as its own row: the local
+  runtimes (Apple Vision, Apple Intelligence, Kraken, MLX, spaCy, Whisper, Ollama, LM Studio), the cloud providers, the
+  clusters and Hugging Face. A row carries its state in words and a mark: "Key saved", "Needs a key", "Off", or an error
+  badge. No tabs and no embedded Settings form. *Built:* `ModelsProviderRules` and the sidebar's provider rows from the catalog, with each state in words; error states arrive with the provider page (step 2.4). *Built (models-providers-3):* the window's sidebar has no Settings item and `ModelsPaneView` embeds neither `AISettingsView` nor `ProvidersView`; the engine's catalog already lists Whisper, Kraken, MLX, spaCy, Apple Vision, Apple Intelligence, Ollama, LM Studio, Hugging Face and the cloud providers. *Not built:* a row for each cluster. *Tests:* ModelsProvidersSidebarTests, everyProviderIsARowWithItsState, theWindowEmbedsNoSettingsForm (the sidebar has no Settings entry).
+- `models.providers.find` — **[PARTIAL]** (#6588; app) the sidebar's search finds providers too, including ones not added yet
+  (the engine's catalog), in two groups: "Added" and "Available". An empty search says what was searched. *Built:* the search splits rows into Added and Available, and the Add Provider page lists both. *Test (to write):*
+  ModelsProvidersSidebarTests, searchFindsAvailableProvidersGroupedAddedAndAvailable.
+- `models.providers.add-button-at-sidebar-foot` — **[PARTIAL]** (#6588; owner 2026-12-08; app) the sidebar has an "Add Provider"
+  button at its foot (a + with its label, the macOS sidebar footer). It opens the find-and-add page in the detail pane,
+  never a sheet. *Built:* the button in the sidebar's bottom inset selects the find page; it opens the add page with step 2.3. *Test (to write):* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage.
+- `models.providers.add` — **[PARTIAL]** (#6588; app) picking an available provider, or the foot button, opens the add flow in the
+  detail pane: what the provider is, what it costs, what it reads, then the key (paste, Save to Keychain, Test) on the same
+  page. A provider that needs no key (a local runtime) shows Add only. *Built:* `ModelsProviderAddPage` in the detail pane (what it is, cost, what it reads, key field, Save to Keychain through `setAPIKey`, Test after saving) and `ModelsProviderRules.addWords`/`canSave`. *Not built:* a server URL for Ollama and LM Studio. *Tests:* ModelsProvidersAddTests (the words, when Save is offered).
+- `models.providers.detail` — **[PARTIAL]** (#6588, #7337; app) a provider's page is native SwiftUI laid out independently of its
+  content: the key (replace, remove, test; states: none saved, saved, error), its models, where it runs, spend. Content
+  of any length lays out in the window's `NSSplitView` without an exception (the #7337 crash). *Built:* `ModelsProviderPage` (state, where it runs, the key: save, replace, remove, test, and the provider's models), in a form of its own width. *Not built:* spend. *Tests:* ModelsProvidersDetailTests (the key actions by state, where it runs); ProviderDetailSplitLayoutTests (a long page lays out repeatedly in an `NSSplitView`).
+- `models.providers.key-entry-never-relayouts` — **[GAP]** (#7337, #6447, #5628; app) the key can be typed, pasted, saved and tested in a provider's page without the window relayouting forever (AppKit's "too many Update Constraints passes" abort). Every pane of a split view (`PlatformHSplitView`) is sized by a minimum, an ideal and a maximum width, never by its content, and long status, error and caption text wraps. *Test:* ProviderDetailSplitLayoutTests (the real `ProvidersView`, with a long-named provider selected, lays out repeatedly in its own split view).
+- `models.providers.settings-links-here` — **[GAP]** (#6588; app) Settings › AI keeps one link, "Open Models window". The old
+  `ProvidersView` and `AISettingsView` provider code is deleted once the window covers it: no two homes. *Built (models-providers-3):* Settings › AI draws the defaults, providers, downloads and Advanced itself (`AISettingsPlacement.settings`) and carries the "Open Models & Cluster…" link. *Not built:* the defaults, downloads and clusters have no row in the window yet; the Settings provider code goes when they do (step models-providers-4). *Test (to write):*
+  ModelsProvidersSidebarTests, settingsHasOnlyTheLink (a source check that the provider views are gone).
+
+#### What the person sees (providers)
+
+- **Where it opens:** Window › Models & Cluster, Providers section; the foot button opens Add Provider.
+- **Empty:** no provider added: the section says "No providers yet" and the foot button is the one verb.
+- **Loading:** rows draw from the catalog read; a row says "Checking…" until its state is known.
+- **Error:** a provider whose state could not be read shows an error badge and says why on its page.
+- **Acceptance:** search "anthropic": it lists under Available when not added; the page opens in the detail pane with the key
+  field; pasting a key and choosing Save to Keychain moves it to Added, "Key saved".
+
 ## What it replaces
 
 Three layouts written one at a time: the Models window's source list and table (`models.window.is-activitys-shape`),
@@ -139,6 +174,29 @@ window's panes (`modes-to-panes.md`). The lines stay; the container they are dra
 - Behaviours: `windows.pattern.opens-on-the-row`, `windows.pattern.work-is-activitys`
 - Tests: WindowPatternTests (to write)
 - Size: S
+
+### Stage 2 — Providers in the Models & Cluster sidebar (#6588)
+
+#### Step 2.1 — Spec (this section)
+- Behaviours: the `models.providers.*` lines above
+- Size: S
+
+#### Step 2.2 — Provider rows, search, foot button, add page, provider page (built in part, #6588)
+- Behaviours: `models.providers.in-sidebar`, `models.providers.find`, `models.providers.add-button-at-sidebar-foot`, `models.providers.add`, `models.providers.detail`
+- Tests: ModelsProvidersSidebarTests, ModelsProvidersAddTests, ModelsProvidersDetailTests, ProviderDetailSplitLayoutTests
+- Built: see the `[PARTIAL]` lines above. Not built: spend, a server URL for Ollama and LM Studio, the remaining rows of step models-providers-3.
+
+#### Step models-providers-3 — The window embeds no Settings form (#6588, built; cluster rows not built)
+- Behaviours: `models.providers.in-sidebar`
+- Work: drop the `aiSettings` sidebar item, so `ModelsPaneView` no longer embeds `AISettingsView`. Every runtime (Whisper, Kraken, MLX, spaCy, Apple Vision, Apple Intelligence, Ollama, LM Studio) and every cluster is a provider row with its own page.
+- Tests: ModelsProvidersSidebarTests, everyProviderIsARowWithItsState
+- Size: M
+
+#### Step models-providers-4 — Settings keeps one link; the old provider code goes (#6588)
+- Behaviours: `models.providers.settings-links-here`
+- Work: Settings › AI keeps only an "Open Models window" link. Delete the old `ProvidersView` provider code once step models-providers-3 covers it, so there is one home.
+- Tests: ModelsProvidersSidebarTests, settingsHasOnlyTheLink
+- Size: M
 
 Then each window's own steps: `models-and-compute-window.md` Stage 6, `recipes-window.md` Stages 1 to 3,
 `training-window.md` Stage 6.

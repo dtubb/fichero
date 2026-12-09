@@ -144,7 +144,7 @@ it token-efficiently with fabel/opus?
 3. **Answered** (design lead 2026-10-04, applying the spec's lean): Yes, as a separate short task. **Agents/skills audit:** there are ~31 agents and ~138 skills loaded. Many overlap
    (multiple code-reviewers, multiple session-start variants, several planning skills). Worth a
    pass to cut the ones we never invoke — separate short task, listed as a follow-up below.
-4. **For the maintainer (#4911):** `check_docs_publication` finds new pages under
+4. **Answered** (the tree at 2026-11-30: `scripts/check_docs_publication.py` passes, so each of those pages is linked or allowlisted) **For the maintainer (#4911):** `check_docs_publication` finds new pages under
    `docs/user_manual/` (a "Getting Started"/"About this Manual"/"About this Book" cluster) not
    linked from the nav and not allowlisted — his own in-progress writing, not a defect. Should
    these be linked into the nav now even in draft form, moved out of the published `docs/` tree

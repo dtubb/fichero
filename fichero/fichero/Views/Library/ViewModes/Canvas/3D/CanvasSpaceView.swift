@@ -64,7 +64,7 @@ struct CanvasSpaceView: View {
     /// Saves an arranged board as ONE audited, undoable action (the host has the actions door).
     var saveSortArrangement: ((_ scope: String, _ rows: [CanvasItemLayout]) -> Void)?
 
-    @Environment(\.undoManager) var undoManager
+    @Environment(WindowSteps.self) var windowSteps: WindowSteps?
 
     @State var renderer = CanvasScene3DRenderer()
     @State var controller: CanvasInteractionController?
@@ -479,6 +479,7 @@ extension CanvasSpaceView {
             scopeId: scopeKey,
             selection: $selectedNodeIds
         )
+        controller.windowSteps = windowSteps
         // Weak, and the view's own callback dropped on close: the view holds the renderer and the
         // controller, so a strong capture either way kept every closed canvas alive (leaks, 2026-10-09).
         renderer.onIntent = { [weak controller] in controller?.dispatch($0) }

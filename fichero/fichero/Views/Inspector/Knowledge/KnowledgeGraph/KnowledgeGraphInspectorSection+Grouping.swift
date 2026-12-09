@@ -15,18 +15,13 @@ extension KnowledgeGraphInspectorSection {
 
     // Promoted `private` → internal: textDigestView (+Views) calls this from
     // InlineClaimEditor's `onSave`.
-    /// Splice a `ClaimStore.patch`-returned claim into THIS section's own
-    /// `claims` — never a reload (#4833). This section keeps its own scoped
-    /// copy (`loadState.claims`, resynced wholesale only on `changeToken`,
-    /// see the core file's `.onChange`), so a store-level splice alone does
-    /// not reach it; setting `claims[index]` here is what re-triggers the
-    /// EXISTING `.onChange(of: claims) { recomputeGrouped() }` pipeline —
-    /// itself a pure, local, no-network recomputation, not a fetch — so the
-    /// row, the digest sentence and (via `claimsById`) every other reader of
-    /// this section's claim lookup update from the ONE returned claim.
+    /// Splice a `ClaimStore.patch`-returned claim into the store's grouped read —
+    /// never a reload (#4833). `ClaimStore.patch` already splices it; this covers
+    /// a caller holding a claim it did not patch through the store. The change to
+    /// `claimStore.graphs` re-triggers `.onChange(of: claims) { recomputeGrouped() }`,
+    /// a local recomputation, not a fetch.
     func spliceUpdatedClaim(_ updated: Components.Schemas.KnowledgeClaim) {
-        guard let id = updated.id, let index = claims.firstIndex(where: { $0.id == id }) else { return }
-        claims[index] = updated
+        claimStore.graphs.splice(updated)
     }
 
     // Promoted `private` → internal: called from `body` in the core file.

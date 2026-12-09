@@ -945,3 +945,16 @@ def test_status_reports_the_days_alerts_per_landing_without_those_a_rule_answere
     assert st["per_landing_today"] == {"landings": 2, "alerts": 2, "auto": 1, "alerts_per_landing": 1.0, "auto_per_landing": 0.5}
     assert console.status(rows, [], today="2026-11-03")["per_landing_today"] == {"landings": 0, "alerts": 0, "auto": 0,
                                                                                   "alerts_per_landing": None, "auto_per_landing": None}
+
+
+def test_status_reports_the_pile_the_landing_rate_and_the_writers_with_the_last_capacity_reason():
+    """local.flow.writers-follow-the-checks (#6589): `builder status` shows the steps waiting to land (a check, a train or its landing),
+    what the trains land per hour, and the writers with the reason of the last `capacity` row; the rate is None with fewer than 10 trains."""
+    lanes = [{"id": "a", "cursor": 0, "steps": [{"step": "s0", "state": "done"}, {"step": "s1", "state": "train"}, {"step": "s2", "state": "queued"}]}]
+    trains = [{"event": "train", "result": "green", "seconds": 1800} for _ in range(10)]
+    cap = {"event": "capacity", "writers": 3, "was": 4, "reason": "pile", "detail": "writers 4 -> 3: pile: 2 step(s) wait to land"}
+    st = console.status([*trains, cap], lanes, today=DAY)
+    assert st["pace"]["pile"] == 2 and st["pace"]["landing_per_h"] is not None
+    assert st["pace"]["writers"] == 3 and st["pace"]["writers_why"] == cap["detail"]
+    st = console.status([], lanes, today=DAY)
+    assert st["pace"] == {"pile": 2, "landing_per_h": None, "writers": None, "writers_why": ""}

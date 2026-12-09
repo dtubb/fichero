@@ -22,8 +22,10 @@ from fichero_server.db.migrations.runner import (
     MigrationRunRecord,
     move_catalogue_narratives_on_open,
 )
-from fichero_server.models import Artifact, ContentRepresentation, DocType, Document
-from fichero_server.models.knowledge import MutationLog, ProvenanceKind
+from fichero_server.actions.registry import ActionContext, registry
+from fichero_server.api.routes.system import migrations as _registers_migration_actions  # noqa: F401
+from fichero_server.models import ActionAudit, Artifact, ContentRepresentation, DocType, Document
+from fichero_server.models.knowledge import KnowledgeClaimLink, ProvenanceKind
 
 NARRATIVE = "## Summary\n\nLetters of the Marshall family, 1890-1912, about the farm.\n"
 
@@ -53,9 +55,11 @@ def test_an_overwritten_folder_gets_a_description_reading_its_text_cleared_and_l
     db = _db(tmp_path)
     folder, art = _catalogued(db)
 
-    result = MigrationRunner(db).move_catalogue_narratives_to_descriptions()
+    ctx = ActionContext(actor="system", library_path=str(db.path.parent), is_bootstrap=True)
+    invoked = registry.invoke(db, "migration.run", {"command": "move_catalogue_narratives_to_descriptions"}, ctx)
+    result = invoked.result
 
-    assert result.migrated == 1 and result.details["moved_document_ids"] == [folder.id]
+    assert result["migrated"] == 1 and result["details"]["moved_document_ids"] == [folder.id]
     [reading] = _descriptions(db, folder.id)
     assert reading.content == NARRATIVE.strip()
     assert reading.derived_from_artifact_id == art.id
@@ -63,13 +67,17 @@ def test_an_overwritten_folder_gets_a_description_reading_its_text_cleared_and_l
     assert reading.provenance_kind is ProvenanceKind.workflow, "a machine's reading, never a person's"
     assert db.get(Document, folder.id).page_content is None
     # Recorded: the run summary and one mutation per change, so it can be reported and rolled back.
-    run_id = result.details["run_id"]
+    run_id = result["details"]["run_id"]
     [record] = db.query(MigrationRunRecord, run_id=run_id)
     assert record.migrated == 1
-    logged = {(m.entity_type, m.operation.value) for m in db.query(MutationLog, run_id=run_id)}
+    [audit] = db.query(ActionAudit, action_name="migration.run")
+    assert audit.id == invoked.audit_id and audit.target_ids == [run_id]
+    logged = {(m["entity_type"], m["operation"]) for m in audit.before["mutations"]}
     assert logged == {("ContentRepresentation", "create"), ("Document", "update")}
-    # And the log keeps what the text was, so a rollback brings it back.
-    MigrationRunner(db).rollback(run_id)
+    assert MigrationRunner(db).get_migration_status(run_id)["status"] == "completed"
+    # And the audit keeps what the text was, so the rollback action brings it back.
+    registry.invoke(db, "migration.rollback", {"run_id": run_id}, ctx)
+    assert MigrationRunner(db).get_migration_status(run_id)["status"] == "rolled_back"
     assert db.get(Document, folder.id).page_content == NARRATIVE
     assert _descriptions(db, folder.id) == []
 
@@ -120,7 +128,7 @@ def test_running_twice_changes_nothing_the_second_time(tmp_path):
     runner.move_catalogue_narratives_to_descriptions()
     snapshot = (
         db.get(Document, folder.id).model_dump(), db.get(Document, pdf.id).model_dump(),
-        len(db.query(ContentRepresentation)), len(db.query(MutationLog)), len(db.query(MigrationRunRecord)),
+        len(db.query(ContentRepresentation)), len(db.query(MigrationRunRecord)),
     )
 
     second = runner.move_catalogue_narratives_to_descriptions()
@@ -129,7 +137,7 @@ def test_running_twice_changes_nothing_the_second_time(tmp_path):
     assert second.audit_id is None
     assert (
         db.get(Document, folder.id).model_dump(), db.get(Document, pdf.id).model_dump(),
-        len(db.query(ContentRepresentation)), len(db.query(MutationLog)), len(db.query(MigrationRunRecord)),
+        len(db.query(ContentRepresentation)), len(db.query(MigrationRunRecord)),
     ) == snapshot
     assert second.details["left_file_document_ids"] == [pdf.id], "the file is still reported"
 
@@ -185,3 +193,59 @@ def test_a_library_opened_on_new_code_migrates_once_through_the_real_open(tmp_pa
         assert len(db.query(MigrationRunRecord)) == 1, "a second open changes nothing"
     finally:
         db_manager.close_database(package)
+
+
+def test_a_second_real_open_with_a_catalogued_file_writes_no_record_and_no_audit(tmp_path):
+    package = tmp_path / "File Project.fichero"
+    db = db_manager.get_database(package, create=True)
+    pdf, _ = _catalogued(db, doc_type=DocType.file, name="letter.pdf")
+    db_manager.close_database(package)
+
+    counts = []
+    for _ in range(3):
+        db = db_manager.get_database(package)
+        try:
+            counts.append((len(db.query(MigrationRunRecord)), len(db.query(ActionAudit, action_name="migration.run"))))
+            assert db.get(Document, pdf.id).page_content == NARRATIVE
+        finally:
+            db_manager.close_database(package)
+    assert counts[0] == counts[1] == counts[2]
+
+
+def _orphan_link(db: Database) -> KnowledgeClaimLink:
+    link = KnowledgeClaimLink(claim_id="gone-1", related_claim_id="gone-2", relation_type="supports")
+    db.save(link)
+    return link
+
+
+def test_a_dry_run_writes_one_audit_and_has_nothing_to_invert(tmp_path):
+    db = _db(tmp_path)
+    link = _orphan_link(db)
+    ctx = ActionContext(actor="system", library_path=str(db.path.parent), is_bootstrap=True)
+
+    invoked = registry.invoke(db, "migration.run", {"command": "repair_orphaned_claim_links", "dry_run": True}, ctx)
+
+    [audit] = db.query(ActionAudit, action_name="migration.run")
+    assert audit.id == invoked.audit_id
+    assert audit.before["mutations"] == []
+    assert db.get(KnowledgeClaimLink, link.id) is not None
+    from fichero_server.api.routes.system.migrations import _invert_migration_run
+
+    assert _invert_migration_run(audit.before, audit.after, ctx) is None
+
+
+def test_a_repair_run_is_one_audit_holding_its_mutations_and_status_reads_it(tmp_path):
+    db = _db(tmp_path)
+    link = _orphan_link(db)
+    ctx = ActionContext(actor="system", library_path=str(db.path.parent), is_bootstrap=True)
+
+    registry.invoke(db, "migration.run", {"command": "repair_orphaned_claim_links"}, ctx)
+
+    [audit] = db.query(ActionAudit, action_name="migration.run")
+    [mutation] = audit.before["mutations"]
+    assert mutation["entity_id"] == link.id and mutation["operation"] == "delete"
+    status = MigrationRunner(db).get_migration_status(audit.before["run_id"])
+    assert status is not None and status["status"] == "completed"
+
+    registry.invoke(db, "migration.rollback", {"run_id": audit.before["run_id"]}, ctx)
+    assert db.get(KnowledgeClaimLink, link.id) is not None

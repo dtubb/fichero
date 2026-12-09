@@ -44,9 +44,11 @@ def test_a_red_train_of_four_lands_three_and_sends_back_the_culprit_within_three
         assert f"swift-tests failed: {culprit}" in r.back[f"l/{culprit}"]["findings"]
         assert r.landed == [f"l/{h}" for h in "abcd" if h != culprit] and r.result == "red"
         assert r.extra_runs <= 3 == train.budget(4), (culprit, r.bisect)
-    w = World(bad={"c"})  # each chain runs to its own first red; the bisect re-runs only the red rung over prefixes, then it and the rungs after it over the rest
+    w = World(bad={"c"})  # each chain runs to its own first red; the red names no case, so it runs once on the base (local.reliable.
+    # compile-red-is-tried-on-base); the bisect re-runs only the red rung over prefixes, then it and the rungs after it over the rest
     w.go(["a", "b", "c", "d"])
-    assert [n for n, _ in w.runs] == ["build", "swift-tests", "unit", "swift-tests", "swift-tests", "swift-tests", "unit"]
+    assert w.runs[3] == ("swift-tests", ""), "the base first"
+    assert [n for n, _ in w.runs] == ["build", "swift-tests", "unit", "swift-tests", "swift-tests", "swift-tests", "swift-tests", "unit"]
 
 
 @pytest.mark.parametrize("n", [1, 2, 3, 5, 8])
@@ -269,7 +271,7 @@ def test_the_trains_swift_tests_are_red_only_for_cases_that_pass_on_the_base_whi
     assert not ok and "failing: SegmentToolTests.drawsABox()" in out and "2 known base reds left out" in out
     assert runs == [1], "the base ran once for its sha"
     ok, out = train.against_base(known, "RED as it was", "c" * 40, lambda: {"ok": False, "not_run": True})
-    assert not ok and out == "RED as it was", "a base that could not run judges nothing"
+    assert ok is None and "did not run" in out, "a base that could not run judges nothing: the rung is held"
 
 
 def test_when_the_rest_is_red_on_the_same_cases_as_the_prefix_no_step_is_sent_back():
@@ -382,6 +384,8 @@ def test_the_base_runs_only_the_suites_of_the_failing_cases():
     assert train.suites_of(["-[FicheroTests.SegmentToolTests testDraw]", "FicheroTests/CanvasTests/lasso()", "Other/x()"], "FicheroTests") == [
         "FicheroTests/CanvasTests", "FicheroTests/Other", "FicheroTests/SegmentToolTests"]
     assert train.suites_of(["a failure with no name"], "FicheroTests") is None
+    assert train.suites_of(["a failure with no name", "CanvasTests.lasso()"], "FicheroTests") == ["FicheroTests/CanvasTests"], \
+        "train-20261207-111304: one display name among readable names no longer leaves the base not run"
 
 
 def test_the_train_runs_the_owed_whole_dirs_once_and_is_red_only_for_cases_green_on_its_base(tmp_path, monkeypatch):
@@ -460,12 +464,30 @@ def test_the_python_rungs_run_while_the_swift_rungs_run_and_the_wall_time_is_the
     assert res.result == "green" and len(res.rungs) == len(names)
     assert spans["guards"][0] < spans["build"][1], "the guards started while the build ran"
     assert wall < 0.85 * sum(took.values()) and wall >= max(0.6, 0.7) - 0.05, "the longest chain, not the sum"
-    red = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), tid="t", side_by_side=True, rungs_for=lambda hs: names,
-                          rung=lambda n, c, only=(): (n not in ("unit", "swift-tests"), f"{n} red"))
+    red = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c" if hs else "base", {}), tid="t", side_by_side=True,
+                          rungs_for=lambda hs: names, rung=lambda n, c, only=(): (c == "base" or n not in ("unit", "swift-tests"), f"{n} red"))
     assert "red at swift-tests" in red.back["l/a"]["why"], "both chains red: the one that counts is the first in rung order"
     late = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), tid="t", side_by_side=True, rungs_for=lambda hs: names,
                            rung=rung, deadline=_t.time() + 0.15)
     assert late.result == "timeout", "the time limit holds over both chains"
+
+
+@pytest.mark.parametrize("side_by_side", [True, False])
+def test_a_rung_that_crashes_is_never_green_and_the_train_ends_with_the_error(side_by_side):
+    """local.train.rungs-side-by-side (train-20261203-023248: both chain threads died on a pruned pinned copy, `reds` stayed None
+    and three steps landed with Swift tests, security and perf never run): a rung that raises fails the train closed."""
+    names = ["build", "swift-tests", "guards", "whole-tests", "security", "perf"]
+
+    def rung(name, cand, only=()):
+        if name in ("swift-tests", "security"):
+            raise FileNotFoundError("/Users/Shared/fichero-pinned/pinned-dfed569")
+        return True, "ok"
+    with pytest.raises(FileNotFoundError):
+        train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: names, tid="t",
+                        side_by_side=side_by_side)
+    with pytest.raises(FileNotFoundError):
+        train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: names, tid="t",
+                        python_at_once=True)
 
 
 def test_a_second_train_stops_at_its_next_run_once_its_base_train_failed():
@@ -517,7 +539,7 @@ def test_a_swift_red_with_no_case_names_searches_the_swift_steps_alone_on_their_
     r = train.run_train([{"key": f"l/{h}", "head": h} for h in "abc"], merge=lambda hs: ("+".join(hs), {}), rung=rung,
                         rungs_for=lambda hs: ["build", "swift-tests"], tid="t", touches_swift=lambda h: h in ("b", "c"))
     assert set(r.back) == {"l/b"} and "no case names were read" in r.back["l/b"]["findings"]
-    assert [c for n, c, _o in seen if n == "swift-tests"][1:3] == ["c", "b"], "the Swift steps alone, newest first, never a prefix"
+    assert [c for n, c, _o in seen if n == "swift-tests"][1:4] == ["", "c", "b"], "green on the base once, then the Swift steps alone, newest first"
     assert not any(c in ("a", "a+b") for _n, c, _o in seen)
 
 
@@ -875,7 +897,7 @@ def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_en
         assert ok and (set(seen[-1]) - {"GET /old"} == set(rows)) is kept, (rows, seen[-1])
 
 
-def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, **cfg_kw):
+def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, **cfg_kw):
     """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
     import subprocess as sp
     from fichero_builder import check_tool, jail, journal, land_tool
@@ -902,7 +924,7 @@ def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, **cfg_kw):
         calls.append(c.build_remote)
         return swift_results.pop(0)
     monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
-    merge, rung, _ = train.real_runners(r, "integration", "pin", "t")
+    merge, rung, _ = train.real_runners(r, "integration", "pin", "t", **(real_kw or {}))
     return rung, head, calls
 
 
@@ -937,7 +959,8 @@ def test_a_check_that_did_not_run_is_held_not_red_for_every_rung(monkeypatch, tm
 def test_a_base_run_that_was_itself_cut_early_is_not_kept_as_covering_the_selection(tmp_path, monkeypatch):
     """Review of #6589: a base run cut early was kept as having run all 126 suites, so a later narrow batch on that base never ran the
     base (a base red in a suite that never ran was blamed on a step) and base-reds.json lost the cases that never ran. An early base
-    judges nothing: no kept run, no pruning, the candidate's red stands."""
+    is never kept and prunes nothing; train-20261207-111304: it still judges by the cases that ran and failed there (a 386 s base run
+    read as not run, train after train), and only one that failed no case judges nothing."""
     import json
 
     from fichero_builder import journal
@@ -949,9 +972,32 @@ def test_a_base_run_that_was_itself_cut_early_is_not_kept_as_covering_the_select
     ok, said, facts = train.swift_judge(r, "tail", "b7", "FicheroTests",
                                         lambda s: {"ok": False, "early": True, "failing": ["case 1 works"], "ran_failing": ["case 1 works"]},
                                         selection=sel, time_left=1000)
-    assert ok is False and "the base could not run" in said and not facts.get("base_red")
+    assert ok is None and facts.get("base_red") and not facts.get("base_not_run"), "the one case fails on the early base too: a base red"
     assert not list(tmp_path.glob("swift-base-b7-*.json")), "an early base run is never kept as covering the selection"
     assert "S100Tests/kept()" in json.loads((tmp_path / train.BASE_REDS).read_text()), "a case in a suite that never ran keeps its entry"
+    ok, said, facts = train.swift_judge({**r, "ran_failing": ["case 1 works", "case 2 works"]}, "tail", "b7", "FicheroTests",
+                                        lambda s: {"ok": False, "early": True, "failing": ["case 1 works"], "ran_failing": ["case 1 works"]},
+                                        selection=sel, time_left=1000)
+    assert ok is False and "RED: 1 case(s) fail on the candidate and pass on the base" in said and "failing: case 2 works" in said
+    assert not facts.get("base_not_run") and not list(tmp_path.glob("swift-base-b7-*.json"))
+    ok, said, facts = train.swift_judge(r, "tail", "b8", "FicheroTests", lambda s: {"ok": False, "early": True, "failing": ["x"], "ran_failing": []},
+                                        selection=sel, time_left=1000)
+    assert ok is None and "the base could not run" in said and facts["base_not_run"], "an early base that failed no case judges nothing"
+
+
+def test_a_base_swift_run_that_ran_no_suite_is_never_called_green():
+    """train-20261207-111304: a Swift red naming no case was tried on the base, whose own diff is empty: no suite ran in 1.6 s and the
+    row said `green: the red is the steps'`. It judges nothing and says so; the search goes on."""
+    def rung(name, cand, only=()):
+        if cand == "base":
+            rung.last = {"selection": "no suite affected"}
+            return True, "swift-tests: no Swift test suite the train's Swift diff can affect"
+        return (name != "swift-tests"), "swift-tests red, no case named"
+    rung.last = {}
+    res = train.run_train([{"key": "a/1", "head": "h1"}, {"key": "b/1", "head": "h2"}], merge=lambda hs: ("+".join(hs) or "base", {}), rung=rung,
+                          rungs_for=lambda hs: ["swift-tests"], tid="t", touches_swift=lambda h: True)
+    assert "swift-tests on the base: no suite ran there, it judges nothing: the search goes on" in res.bisect
+    assert not any("green: the red is the steps'" in b for b in res.bisect) and res.back, "the search went on and named a step"
 
 
 def test_an_empty_swift_selection_is_labelled_no_suite_affected():
@@ -1003,7 +1049,7 @@ def test_a_wide_swift_red_with_no_suite_read_runs_the_same_selection_once_on_the
     assert (tmp_path / [f.name for f in tmp_path.glob("swift-base-b2-*.json")][0]).exists(), "a green base run is kept too"
     ran.clear()
     ok, said, facts = train.swift_judge(r, "tail", "b3", "FicheroTests", base({"ok": False, "not_run": True}), selection=sel, time_left=1000)
-    assert ok is False and ran == [sel] and "the run ended early, see tail: the base could not run" in said and not facts.get("base_red")
+    assert ok is None and ran == [sel] and "the run ended early, see tail: the base could not run" in said and facts["base_not_run"]
     ran.clear()
     for s, left in ((sel + [f"FicheroTests/T{i}Tests" for i in range(check_tool.SWIFT_SELECT_MAX + 1 - len(sel))], 1000), (None, 1000), (sel, 50)):
         ok, _said, _facts = train.swift_judge(r, "tail", "b4", "FicheroTests", base({"ok": False, "failing": ["x"]}), selection=s, time_left=left)
@@ -1052,7 +1098,7 @@ def test_a_mixed_train_whose_swift_rung_is_not_run_lands_the_rest_after_its_rung
     r = go(unit_red={"b+c"})
     assert (r.result, r.landed, r.again, r.aside, r.back) == ("unresolved", [], ["l/a", "l/b", "l/c"], ["l/a"], {}), "red on the rest: all wait"
     r = go(app="abc")
-    assert (r.result, r.landed, r.again, r.aside) == ("cancelled", [], ["l/a", "l/b", "l/c"], []), "every step an app step: cancelled as before"
+    assert (r.result, r.landed, r.again, r.aside) == ("swift-held", [], ["l/a", "l/b", "l/c"], []), "every step an app step: swift-held (local.reliable.swift-held-is-its-own-result)"
     # the queue: the train row names the aside; the size memory and the recent results are untouched
     from test_train_queue import Trained
     from fichero_builder import queue
@@ -1118,3 +1164,357 @@ def test_an_empty_swift_selection_with_no_compiled_swift_file_skips_the_rung(mon
 def test_an_empty_swift_selection_over_compiled_swift_with_no_smoke_set_is_held_never_green(monkeypatch, tmp_path):
     ok, out, _row, ran = _empty_selection_rung(monkeypatch, tmp_path, "fichero/client/ContractIdentity.generated.swift")
     assert ran == [] and ok is None and "[check].swift_smoke" in out
+
+
+def test_a_diff_is_docs_only_when_every_path_is_docs_and_none_is_a_file_a_guard_reads():
+    """local.train.one-area-per-train: docs, app (any build path), other; an unreadable or empty diff is app."""
+    gi = {"check_agents": ["AGENTS.md", "fichero-server/src"], "check_spec": ["docs/contributor_manual", "scripts"]}
+    bp = ("fichero/",)
+    assert train.area_of(["docs/a.md", "README.md"], bp, gi) == "docs"
+    assert train.area_of(["docs/contributor_manual/specs/x.md"], bp, gi) == "docs", "the docs train runs the guards its diff touches"
+    assert train.area_of(["docs/a.md", "AGENTS.md"], bp, gi) == "other", "a file a guard reads is not docs"
+    assert train.area_of(["docs/a.md", "fichero/x.swift"], bp, gi) == "app"
+    assert train.area_of(["scripts/x.py"], bp, gi) == "other"
+    assert train.area_of(["fichero-server/src/fichero_server/resources/prompts/catalogue/x.md"], bp, gi) == "other", "a prompt the server loads is code"
+    assert train.area_of(["fichero/AGENTS.md"], bp, gi) == "app" and train.area_of(["docs/a.md", "fichero/AGENTS.md"], bp, gi) == "app"
+    assert train.area_of(None, bp, gi) == "app" and train.area_of([], bp, gi) == "app"
+
+
+# local.train.runner-trouble-is-not-red: [train].infra_is_not_red
+
+class InfraWorld(World):
+    """`whole-tests` proves nothing (its runner is unreachable) until `ok_on_retry`; every rung call is kept with its retry flag."""
+
+    def __init__(self, infra_runners=("imac:/g1", "air:/g"), **kw):
+        super().__init__(**kw)
+        self.infra_runners, self.calls = list(infra_runners), []
+
+    def rung(self, name, cand, only=(), retry=False):
+        self.calls.append((name, retry))
+        self.runs.append((name, cand))
+        self.rung_facts.last = {}
+        if name == "whole-tests":
+            runner = self.infra_runners[1 if retry else 0] if self.infra_runners else ""
+            if runner:
+                self.rung_facts.last = {"infra": "no check runner answered", "runner": runner}
+                return False, "NOT RUN: no check runner answered"
+        return True, "ok"
+
+    def go(self, heads, infra=True, names=("build", "whole-tests", "unit")):
+        steps = [{"key": f"l/{h}", "head": h} for h in heads]
+        self.rung_facts = type("F", (), {"last": {}})()
+        fn = self.rung
+        fn2 = lambda name, cand, **kw: fn(name, cand, **kw)  # noqa: E731
+        fn2.facts = self.rung_facts
+        return train.run_train(steps, merge=self.merge, rung=fn2, rungs_for=lambda hs: list(names), tid="t1", infra=infra)
+
+
+def test_an_unreachable_check_remote_on_the_whole_tests_rung_is_infra_with_one_retry_on_the_second_runner():
+    w = InfraWorld()
+    r = w.go(["a", "b", "c", "d"])
+    assert r.result == "infra" and not r.back and not r.landed and r.again == ["l/a", "l/b", "l/c", "l/d"]
+    assert [c for c in w.calls if c[0] == "whole-tests"] == [("whole-tests", False), ("whole-tests", True)], "one retry, no more"
+    assert r.runner == "air:/g" and "whole-tests" in r.why
+    cfg = train.Cfg()
+    assert train.size_after(4, r, cfg) == 4, "the size memory is left alone"
+    assert r.result in train.NO_VERDICT, "the queue leaves the recent list and the second-train gate's input alone"
+
+
+def test_a_retry_on_the_second_runner_that_answers_is_a_normal_green():
+    w = InfraWorld(infra_runners=())
+    assert w.go(["a", "b"]).result == "green"
+
+
+def test_a_rung_that_proves_nothing_is_red_with_the_key_off():
+    r = InfraWorld().go(["a", "b", "c", "d"], infra=False)
+    w_calls_once = lambda res: not res.runner  # noqa: E731
+    assert r.result == "unresolved" and w_calls_once(r), "off: today's behaviour, the rung is a red the search cannot place; no infra result"
+
+
+def test_a_build_row_with_exit_0_and_no_ratchet_row_is_never_red():
+    assert train.infra_of_build({"ok": False, "exit_code": 0, "stdout_tail": "** BUILD SUCCEEDED **"}), "exit 0 and red: infra"
+    assert train.infra_of_build({"ok": False, "exit_code": 65, "stdout_tail": "** BUILD SUCCEEDED **\nkilled"}), "BUILD SUCCEEDED with no reason: infra"
+    assert train.infra_of_build({"ok": False, "exit_code": 0, "warnings_grew": True, "stdout_tail": "new warning"}) == "", "a ratchet row naming a warning is red"
+    assert train.infra_of_build({"ok": False, "exit_code": 65, "stdout_tail": "x", "errors": "a.swift:1:1: error: boom"}) == "", "a compiler error is red"
+    assert train.infra_of_build({"ok": True, "exit_code": 0}) == ""
+
+
+def test_a_rung_past_the_train_limit_is_killed_with_its_children(tmp_path):
+    import os
+    import time
+    from fichero_builder import check_tool
+    pidfile = tmp_path / "child.pid"
+    check_tool.TRAIN_LIMIT.at = time.time() + 1.5
+    t0 = time.time()
+    try:
+        r = check_tool.run_command("limit", ["sh", "-c", f"sleep 300 & echo $! > {pidfile}; wait"], tmp_path, 300, {"PATH": os.environ["PATH"]}, as_jail=False)
+    finally:
+        check_tool.TRAIN_LIMIT.at = None
+    assert time.time() - t0 < 30 and r["timed_out"] and not r["ok"]
+    pid = int(pidfile.read_text())
+    time.sleep(0.5)
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
+
+
+def test_a_train_stopped_by_the_loop_is_interrupted_and_leaves_the_memory_alone():
+    w = World()
+    train.INTERRUPT.set()
+    try:
+        r = w.go(["a", "b", "c", "d"])
+    finally:
+        train.INTERRUPT.clear()
+    assert r.result == "interrupted" and not r.back and r.again == ["l/a", "l/b", "l/c", "l/d"]
+    assert train.size_after(4, r, train.Cfg()) == 4 and r.result in train.NO_VERDICT
+
+
+def test_an_unknown_rule_name_starts_no_train_and_alerts_once_over_three_turns(tmp_path, monkeypatch):
+    from test_train_queue import Trained
+    from fichero_builder import journal, queue
+    (tmp_path / "harness.toml").write_text('[check]\nautofix = ["no-such-class"]\n')
+    t = Trained(tmp_path, lambda: 1000.0, ["1", "2", "3", "4"], cfg=train.Cfg(min_steps=1, infra_is_not_red=True))
+    t.fake.procs.root = str(tmp_path)
+    alerts = []
+    monkeypatch.setattr(queue, "alert", lambda *a, **k: alerts.append(a) or "id")
+    monkeypatch.setattr(queue, "RULES_ALERT", [""])
+    for _ in range(3):
+        queue.train_when_due(t.fake.procs, None)
+    assert len(alerts) == 1 and "no-such-class" in alerts[0][2] and not t.trains, "one alert, no train, no row per attempt"
+    assert not [x for x in journal.read() if x["event"] == "train"]
+
+
+# local.train.python-rungs-at-once: [train].python_at_once
+
+def _at_once(rung, names, **kw):
+    return train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: list(names), tid="t",
+                           python_at_once=True, **kw)
+
+
+def test_five_python_rungs_of_a_minute_finish_in_under_ninety_seconds_on_five_slots():
+    import threading
+    import time as _t
+    names = ["guards", "whole-tests", "unit", "security", "perf"]
+    barrier = threading.Barrier(5, timeout=5)  # all five are in flight together, or the barrier breaks
+
+    def rung(name, cand, only=()):
+        barrier.wait()
+        return True, "ok"
+    t0 = _t.time()
+    res = _at_once(rung, names)
+    assert res.result == "green" and sorted(r["name"] for r in res.rungs) == sorted(names)
+    assert _t.time() - t0 < 5, "five rungs of 60 s on five slots: one rung's time, not the sum"
+
+
+def test_two_red_rungs_are_both_in_the_train_row_and_in_the_one_fix_brief():
+    res = _at_once(lambda n, c, only=(): (n not in ("guards", "unit"), f"{n} red"), ["guards", "whole-tests", "unit"])
+    assert sorted(r["name"] for r in res.rungs if not r["ok"] and r["phase"] == "train") == ["guards", "unit"]
+    brief = res.back["l/a"]["findings"]
+    assert "guards red" in brief and "unit red" in brief, brief
+
+
+def test_with_the_key_on_no_engine_test_may_fall_back_to_this_mac_and_with_it_off_one_may(monkeypatch, tmp_path):
+    from fichero_builder import check_tool
+    for key, expect in ((True, True), (False, False)):
+        seen = []
+
+        def unit(tree, files, cfg, everything=False, seen=seen):
+            seen.append(getattr(check_tool.TRAIN_LIMIT, "no_local", False))
+            return {"ok": True, "results": [{}], "stdout_tail": "ok"}
+        rung, head, _ = _real_rung(monkeypatch, tmp_path, [], real_kw={"python_at_once": key})
+        monkeypatch.setattr(check_tool, "unit", unit)
+        ok, _out = rung("unit", head)
+        assert ok is True and seen == [expect], (key, seen)
+        assert getattr(check_tool.TRAIN_LIMIT, "no_local", False) is False, "reset when the rung ends"
+
+
+def test_a_rung_with_no_runner_answering_is_not_run_never_run_on_this_mac_while_the_flag_is_set(monkeypatch, tmp_path):
+    from fichero_builder import check_tool, journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(check_tool, "_remote_run", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool.TRAIN_LIMIT, "no_local", True, raising=False)
+    res = check_tool._run("unit", ["true"], "/nonexistent", 5, check_tool.Config(remotes=("imac:/g1",), build_remote="imac:/g1"), remote=True)
+    assert res["not_run"] and res["infra"] and not res["ok"]
+
+
+def test_the_longest_rungs_start_first():
+    import threading
+    ran = {}
+
+    def rung(name, cand, only=()):
+        ran[threading.current_thread().name] = name
+        return True, "ok"
+    res = _at_once(rung, ["guards", "unit", "perf", "whole-tests"])
+    assert res.result == "green"
+    # the Swift chain is thread 0; the Python rungs are threads 1.. in start order
+    assert [ran[f"train-t-{i}"] for i in range(1, 5)] == ["whole-tests", "unit", "guards", "perf"]
+
+
+def test_a_rung_losing_its_runner_is_retried_once_and_the_train_is_not_red_for_it():
+    import threading
+    w = InfraWorld(infra_runners=())
+    calls = []
+
+    def rung(name, cand, only=(), retry=False):
+        calls.append((name, retry))
+        w.rung_facts.last = {"infra": "lost its runner", "runner": "air:/g"} if (name == "unit" and not retry) else {}
+        return (False, "NOT RUN") if (name == "unit" and not retry) else (True, "ok")
+    w.rung_facts = threading.local()  # as real_runners keeps it: the guards and unit rungs run at once
+    rung.facts = w.rung_facts
+    res = train.run_train([{"key": "l/a", "head": "a"}], merge=w.merge, rung=rung, rungs_for=lambda hs: ["guards", "unit"], tid="t", infra=True, python_at_once=True)
+    assert res.result == "green" and ("unit", False) in calls and ("unit", True) in calls and calls.count(("unit", True)) == 1
+
+
+def test_with_the_key_off_the_python_rungs_run_one_after_another():
+    import threading
+    live, peak, lock = [0], [0], threading.Lock()
+
+    def rung(name, cand, only=()):
+        with lock:
+            live[0] += 1
+            peak[0] = max(peak[0], live[0])
+        import time as _t
+        _t.sleep(0.03)
+        with lock:
+            live[0] -= 1
+        return True, "ok"
+    res = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: ["guards", "whole-tests", "unit"], tid="t")
+    assert res.result == "green" and peak[0] == 1
+    assert train.load({}).python_at_once is False and train.load({"train": {"python_at_once": True}}).python_at_once is True
+
+
+def _whole_tests_world(fail_times):
+    """whole-tests is red `fail_times` times on the full candidate (naming one timing case), green for the case alone."""
+    state = {"full": 0}
+
+    def rung(name, cand, only=()):
+        if name == "whole-tests" and "+" in cand:  # the full candidate, not one step alone
+            state["full"] += 1
+            if state["full"] <= fail_times:
+                return False, "RED: 1 case(s)\nfailing: tests/test_history_index.py::test_quick\n"
+        return True, "ok"
+    return rung
+
+
+def _run_whole(rung, touching=True):
+    return train.run_train([{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                           rungs_for=lambda hs: ["whole-tests"], tid="t3", touches_swift=lambda h: False, touches=lambda n, h, new: touching)
+
+
+def test_a_whole_tests_red_no_step_causes_alone_is_run_once_more_and_lands_with_one_flaky_row(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    r = _run_whole(_whole_tests_world(1))
+    assert r.result == "green" and r.landed == ["l/a", "l/b"] and not r.back
+    rows = [x for x in journal.read() if x.get("event") == "flaky"]
+    assert len(rows) == 1 and rows[0]["cases"] == ["tests/test_history_index.py::test_quick"] and rows[0]["rung"] == "whole-tests"
+    assert train.flaky_seen([]) == set(), "a pytest case is not put in the Swift base-red memory"
+
+
+def test_a_whole_tests_red_that_fails_twice_is_not_flaky(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    r = _run_whole(_whole_tests_world(2), touching=False)
+    assert r.result == "red" and set(r.back) == {"l/b"} and r.landed == ["l/a"], "red twice on the candidate, green on the prefix: the step that turns it red goes back"
+    assert not [x for x in journal.read() if x.get("event") == "flaky"]
+
+
+def test_a_red_row_tail_lists_every_failed_case_capped_at_twenty():
+    out = "RED\nfailing: " + ", ".join(f"t.py::c{i:02d}" for i in range(25)) + "\n" + "x" * 3000
+    row = train._row(lambda *a: None, "whole-tests", False, out, 1.0, "train", "c")
+    assert row["tail"].startswith("failing: t.py::c00") and "t.py::c19" in row["tail"] and "c20" not in row["tail"].split("\n")[0]
+    assert "(+5 more)" in row["tail"]
+
+
+def test_a_red_that_named_every_culprit_and_landed_the_rest_keeps_the_size(tmp_path):
+    cfg = train.Cfg(max_steps=6)
+    assert train.next_size(4, "red-landed", cfg) == 4 and train.next_size(4, "unresolved", cfg) == 2
+    assert train.next_size(4, "timeout", cfg) == 2 and train.next_size(4, "green", cfg) == 6
+    landed = train.Result(id="t", result="red", landed=["l/a"], back={"l/b": {}})
+    assert train.verdict(landed) == "red-landed" and train.size_after(4, landed, cfg) == 4
+    assert train.verdict(train.Result(id="t", result="red", back={"l/b": {}})) == "red" and train.verdict(train.Result(id="t", result="unresolved")) == "unresolved"
+
+
+
+class BaseWorld(World):
+    """`red` maps a rung to the output it gives when red; `on_base` says whether it is red on the base (the empty merge) too."""
+
+    def __init__(self, red, on_base, bad=()):
+        super().__init__(bad=bad)
+        self.red, self.on_base = dict(red), on_base
+
+    def rung(self, name, cand):
+        self.runs.append((name, cand))
+        if name in self.red and (cand or self.on_base) and (cand == "" or not self.bad or set(cand.split("+")) & self.bad):
+            return False, self.red[name]
+        return True, "ok"
+
+
+def test_a_build_red_that_is_red_on_the_base_too_sends_no_step_back():
+    """local.reliable.compile-red-is-tried-on-base (#7307; 2026-12-04 00:28-05:37 six steps went back for swift-tests saying the base
+    was not run, and 21 went back at build that week): a build red runs once on the base first; red there too, no step goes back."""
+    w = BaseWorld({"build": "error: cannot find 'Foo' in scope"}, on_base=True)
+    r = w.go(["a"])
+    assert ("build", "") in w.runs, "the base ran the build"
+    assert not r.back and r.again == ["l/a"] and r.result == "unresolved" and r.base_red, "a train of one step is not sent back"
+    w = BaseWorld({"build": "error: cannot find 'Foo' in scope"}, on_base=False, bad={"b"})
+    r = w.go(["a", "b"])
+    assert set(r.back) == {"l/b"} and r.landed == ["l/a"], "green on the base: the bisect blames the step"
+
+
+def test_a_whole_tests_red_naming_no_case_that_fails_to_collect_on_the_base_holds_the_train():
+    """local.reliable.compile-red-is-tried-on-base: a whole-tests red with no case names (a collection error) is tried on the base."""
+    out = "ERROR collecting fichero-server/tests/test_x.py\nImportError: cannot import name 'y'"
+    w = BaseWorld({"whole-tests": out}, on_base=True)
+    r = w.go(["a", "b"], names=("whole-tests",))
+    assert [c for n, c in w.runs if n == "whole-tests"].count("") == 1, "one base run"
+    assert not r.back and r.again == ["l/a", "l/b"] and r.result == "unresolved"
+
+
+
+def test_a_base_run_that_did_not_run_holds_the_rung_and_sends_no_step_back(tmp_path, monkeypatch):
+    """local.reliable.base-not-run-holds-the-train (#7307; train-20261204-213158 sent a step back with the base NOT RUN): a base run
+    that did not run judges nothing: the rung is held, no step goes back, the base result is not kept, one base-not-run row is written."""
+    import json
+
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    ok, said, facts = train.swift_judge({"ok": False, "failing": ["FooTests/a()"]}, "tail", "b9", "FicheroTests",
+                                        lambda suites: {"ok": False, "not_run": True})
+    assert ok is None and facts["base_not_run"] and "did not run" in said
+    assert not list(tmp_path.glob("swift-base-b9-*.json")), "the base result is not kept"
+    rows = [json.loads(x) for x in (tmp_path / "journal.jsonl").read_text().splitlines()] if (tmp_path / "journal.jsonl").exists() else []
+    rows = rows or [json.loads(x) for f in tmp_path.glob("*.jsonl") for x in f.read_text().splitlines()]
+    assert [r.get("state") for r in rows].count("base-not-run") == 1, rows
+
+    def rung(name, cand, only=()):
+        if name == "swift-tests" and "b" in cand.split("+"):
+            rung.last = {"base_not_run": True}
+            return None, said
+        return True, "ok"
+    rung.last = {}
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "ab"], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                        rungs_for=lambda hs: ["build", "swift-tests"], tid="t")
+    assert not r.back and r.again == ["l/a", "l/b"] and r.result == "unresolved" and r.base_red
+    assert any("the base did not run" in b for b in r.bisect)
+
+
+def test_overlap_min_green_defaults_to_four_and_zero_means_any_free_runner():
+    from fichero_builder import train
+    assert train.load({}).overlap_min_green == 4
+    assert train.load({"train": {"overlap": 2, "overlap_min_green": 0}}).overlap_min_green == 0
+
+
+def test_overlap_min_green_out_of_range_refuses():
+    import pytest
+    from fichero_builder import train
+    with pytest.raises(ValueError, match="overlap_min_green"):
+        train.load({"train": {"overlap_min_green": 6}})
+
+
+def test_two_steps_that_each_fail_the_same_case_alone_both_go_back_and_the_green_rest_lands():
+    """A red rest is bisected like the candidate (halves, then single steps); it does not end unresolved while it can still be split."""
+    red = "RED: 1 case(s) fail on the candidate and pass on the base b\nfailing: pkg/tests/test_seam.py::test_no_new\n"
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "abcd"], merge=lambda heads: ("+".join(heads), {}),
+                        rung=lambda name, cand, only=(): (not (name == "whole-tests" and {"b", "d"} & set(cand.split("+"))), red),
+                        rungs_for=lambda heads: ["whole-tests"], tid="t", touches=lambda n, h, names: False)
+    assert set(r.back) == {"l/b", "l/d"} and r.landed == ["l/a", "l/c"] and r.result == "red", r.bisect

@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, client, fleet, journal, load_profile, queue, review_page
+from fichero_builder import check_tool, client, fleet, journal, load_profile, machines, queue, review_page
 
 ROOT = Path.cwd()  # set by main: the checkout whose harness.toml the verbs read
 TOKEN = secrets.token_urlsafe(24)
@@ -102,7 +102,7 @@ def open_alerts(rows: list[dict]) -> list[dict]:
 
 def trains(rows: list[dict], n: int = 10) -> list[dict]:
     """The last `n` `train` rows, each with its steps, candidate, result and the steps sent back."""
-    return [{**{k: r.get(k) for k in ("id", "ts", "steps", "candidate", "result", "landed", "again", "extra_runs")}, "back": sorted(r.get("back") or {})}
+    return [{**{k: r.get(k) for k in ("id", "ts", "steps", "candidate", "result", "landed", "again", "extra_runs", "area")}, "back": sorted(r.get("back") or {})}
             for r in rows if r.get("event") == "train"][-n:]
 
 
@@ -149,11 +149,41 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
         "per_landing_today": per_landing(on),
         # local.train.console: a train is one row with its steps; the steps waiting for the next one beside it
         "trains": trains(rows),
+        "trains_today": {k: sum(1 for r in on if r.get("event") == "train" and r.get("result") == k) for k in ("infra", "interrupted", "red", "green")},  # infra and interrupted apart from reds
         "waiting_for_train": [f"{x['id']}/{st['step']}" for x in lanes for st in queue.live_steps(x) if st["state"] == "train"],
+        "pace": pace(rows, lanes),  # local.flow.writers-follow-the-checks: the pile, what the trains land, the writers and why
         "swift_down": check_tool.swift_down(),  # local.train.swift-down-holds-app-steps: the runner, the reason; None when Swift is up
+        "by_area": by_area(rows, lanes),
         "open_questions": [{"lane": x["id"], "step": st["step"], "question": st["waiting"]}  # #6855: a worker asked and its step waits
                            for x in lanes for st in x["steps"] if st.get("waiting") and st["state"] == "blocked"],
+        "capacity": machines.capacity_line(rows),  # #6887: the latest `capacity` row's slots running / declared per Mac, "" without one
     }
+
+
+def pace(rows: list[dict], lanes: list[dict]) -> dict:
+    """local.flow.writers-follow-the-checks (#6589): the steps waiting to land, the trains' landing rate per hour (None under
+    `queue.PACE_TRAINS` trains), and the writers with the reason of the last `capacity` row (None and "" when none was written)."""
+    pile = sum(1 for x in lanes for st in x["steps"] if st["state"] in queue.LAND_WAITING)  # as follow_capacity counts it
+    rate = queue.landing_rate(rows, queue.TRAIN_SIZE[0] or queue.TRAIN[0].max_steps)
+    cap = next((r for r in reversed(rows) if r.get("event") == "capacity" and r.get("writers") is not None), None)
+    return {"pile": pile, "landing_per_h": round(rate, 2) if rate else None,
+            "writers": cap["writers"] if cap else None, "writers_why": cap.get("detail", "") if cap else ""}
+
+
+def by_area(rows: list[dict], lanes: list[dict], now: float | None = None) -> dict:
+    """local.train.one-area-per-train: per area, the steps waiting for a train and the steps landed by trains in the last 24 hours, per hour
+    (a train row without an `area`, or any train with `[train].by_area` off, counts as "app")."""
+    now = now or time.time()
+    out: dict = {}
+    for x in lanes:
+        for st in queue.live_steps(x):
+            if st["state"] == "train":
+                out.setdefault(st.get("train_area", "app") if st.get("train_area_head") == st.get("head") else "app", {"waiting": 0, "landed_per_hour": 0.0})["waiting"] += 1
+    for r in rows:
+        if r.get("event") == "train" and r.get("landed") and now - _secs(r.get("ts", "")) <= 86400:
+            a = out.setdefault(r.get("area") or "app", {"waiting": 0, "landed_per_hour": 0.0})
+            a["landed_per_hour"] = round(a["landed_per_hour"] + len(r["landed"]) / 24, 2)
+    return out
 
 
 def per_landing(on: list[dict]) -> dict:
@@ -563,6 +593,8 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
     st["last_review"] = {k: reviews[-1].get(k) for k in ("ts", "sha", "ok", "detail")} if reviews else None
     st["heartbeat"] = ticks[-1]["ts"] if ticks else None
     vel = next((r for r in reversed(rows) if r.get("event") == "velocity"), None)
+    from fichero_builder import tip_watch
+    st["tip"] = tip_watch.status_lines(now, rows)  # last green tip and its age, the open escape, escapes in 7 days
     st["velocity"] = {"ts": vel["ts"], "hits": vel.get("hits", [])} if vel else None  # the velocity check's last run (builder.selftest)
     st["loop_on"] = bool(ticks) and now - time.mktime(time.strptime(ticks[-1]["ts"], "%Y-%m-%dT%H:%M:%S")) <= LOOP_STALE_S
     st["console"] = [r for r in rows if r.get("event") == "console" and not (r.get("who") == "auto" and r.get("verb") == "refresh")][-20:]  # #6504: the person's actions, not the timer's
@@ -581,7 +613,7 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
         st["lanes_note"] += f" · {st['live_sessions']} live session(s)"
     st["machines"] = MACHINES
     st["load_peak"] = load_profile.peak(journal.STATE / "load-profile.jsonl", now)  # #6887: what drove this Mac's last peak today
-    acquired = {(r.get("pid"), r.get("name")) for r in rows if r.get("event") == "lock" and r.get("state") == "acquired"}
+    acquired = {(r.get("pid"), r.get("name")) for r in rows if r.get("event") == "lock" and r.get("state") in ("acquired", "gave-up")}
     # a waiter that died (tmux crash 2026-11-08) never wrote `acquired`: its row is not a wait. flock is released by the kernel when
     # its holder dies, so a dead holder never blocks anyone; only a live waiter's row shows
     st["lock_waits"] = [dict(r) for r in rows if r.get("event") == "lock" and r.get("state") == "waiting" and (r.get("pid"), r.get("name")) not in acquired
@@ -1006,7 +1038,7 @@ ROADMAP_S = 3600
 def roadmap_refresh() -> None:
     """One read of the issues and the page's data; the day's first one also writes an `eta` row (each group's 14-day median date),
     so the page can show how the estimate moved."""
-    from fichero_builder import eta
+    from fichero_builder import burn, eta
     try:
         today = time.strftime("%Y-%m-%d")
         rows = journal.read_cached()
@@ -1015,10 +1047,12 @@ def roadmap_refresh() -> None:
             groups = roadmap.groups(roadmap.load(ROOT))
         except roadmap.Missing:
             groups = {}
-        v = eta.view(eta.fetch(ROOT), today, rows, groups)
+        issues = eta.fetch(ROOT)
+        v = eta.view(issues, today, rows, groups)
+        v["burn"] = burn.counts(issues, rows, today, queue.load())  # the per-milestone burn-down: open, closed this week, verdicts
         if not any(r.get("event") == "eta" and str(r.get("ts", ""))[:10] == today for r in rows):
             p50 = {g: e["14"]["p50"] for g, e in v["estimates"].items()}
-            journal.append("eta", p50=p50, line=eta.line(v["estimates"]))
+            journal.append("eta", p50=p50, line=eta.line(v["estimates"]), burn=burn.line(v["burn"]))
             v["made"].append({"day": today, "p50": p50})
         _ROADMAP.update(at=time.time(), data=v, error="")
     except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as e:

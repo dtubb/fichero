@@ -792,9 +792,16 @@ extension RecipeSetupStore {
 
     /// Read only `redoSteps` from the project's setup, leaving the answers on screen as they are.
     func loadRedoSteps() async {
-        guard case .ok(let success) = try? await client.api.getProjectSetupApiRecipesProjectGet(),
-              let saved = try? success.body.json else { return }
-        redoSteps = saved.redoSteps ?? []
+        do {
+            guard case .ok(let success) = try await client.api.getProjectSetupApiRecipesProjectGet() else {
+                NSLog("Fichero: reading the project's redo steps was refused")
+                return
+            }
+            redoSteps = try success.body.json.redoSteps ?? []
+        } catch {
+            if error.isCancellationError { return }
+            NSLog("Fichero: reading the project's redo steps failed: %@", String(describing: error))
+        }
     }
 
     /// Read what Start would run: on the whole project, or with `folderId` on that folder alone (its

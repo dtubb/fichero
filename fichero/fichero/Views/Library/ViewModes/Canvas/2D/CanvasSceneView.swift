@@ -83,7 +83,7 @@ struct CanvasSceneView: View {
     // These three are internal, not private, for the same reason as the resize
     // state above: `CanvasSceneView+Resize.swift` needs them and `private` is
     // FILE-scoped in Swift.
-    @Environment(\.undoManager) var undoManager
+    @Environment(WindowSteps.self) var windowSteps: WindowSteps?
 
     @State var renderer = CanvasOrtho2DRenderer()
     @State var controller: CanvasInteractionController?
@@ -388,6 +388,7 @@ struct CanvasSceneView: View {
             scopeId: scopeKey,
             selection: $selectedNodeIds
         )
+        controller.windowSteps = windowSteps
         // Weak, and the view's own callback dropped on close: the view holds the renderer and the
         // controller, so a strong capture either way kept every closed canvas alive (leaks, 2026-10-09).
         renderer.onIntent = { [weak controller] in controller?.dispatch($0) }
@@ -596,9 +597,6 @@ extension CanvasSceneView {
         CanvasDragLog.ended(id, dropTarget: target.map { "\($0)" })
         let modifiers: CanvasDropModifiers = optionHeld ? .forceLink : []
         controller?.dispatch(.dragEnded(id: id, position: world, dropTarget: target, modifiers: modifiers))
-        if target == nil, let controller, let origin = dragOriginWorld {
-            controller.registerMoveUndo(id: id, origin: origin, destination: world, undoManager: undoManager)
-        }
     }
 }
 
@@ -623,7 +621,8 @@ extension CanvasSceneView {
             }
         }
         let scope = scopeKey
-        Task { await layoutStore.saveLayout(folderId: scope, items: rows) }
+        let step = CanvasLayoutStep(name: CanvasLayoutStep.moveName(cards: moved.count), steps: windowSteps)
+        Task { await layoutStore.saveLayout(folderId: scope, items: rows, step: step) }
     }
 
     // MARK: - Arrange (#5302) and the context menu (#5632)

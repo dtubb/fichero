@@ -32,9 +32,9 @@ struct ActivityBottomPanelTests {
     func figures() {
         let history = ActivityHistoryFigures(minutes: minutes([10, 20]), byRuntime: ["this-mac": 30],
                                       todaySpendUsd: 0.5, todaySpendByProvider: ["OpenRouter": 0.42, "Gemini": 0.08])
-        let rows = [ActivityPaneFixture.row("r", .running), ActivityPaneFixture.row("f", .failed)]
+        let rows = [ActivityPaneFixture.row("r", .running, kind: .run, done: 30, total: 90), ActivityPaneFixture.row("f", .failed)]
         #expect(ActivityBottomPanel.figures(tab: .runs, history: history, rows: rows)
-            == "1 running · 0 waiting · 1 need you\n30 pages done in the last hour")
+            == "1 running · 0 waiting · 1 need you\n30 pages done by these runs")
         #expect(ActivityBottomPanel.figures(tab: .files, history: history, rows: rows) == "30 pages done · 0 failed in the last hour")
         #expect(ActivityBottomPanel.figures(tab: .cost, history: history, rows: rows)
             == "$0.50 today · OpenRouter $0.42 · Gemini $0.08\n20 tokens in the last hour")

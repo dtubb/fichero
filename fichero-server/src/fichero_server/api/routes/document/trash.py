@@ -1,4 +1,4 @@
-"""A project's Trash: what is in it and why, Put Back, and Empty Trash (`safety/trash.md`, #2077, #5243).
+"""A project's Trash: what is in it and why, Put Back, and Empty Trash (`safety/undo-trash-rollback.md`, #2077, #5243).
 
 Each project is one database, so its Trash is that database's soft-deleted documents
 (`safety.trash.one-per-project`). The routes live on the documents router
@@ -28,7 +28,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from fichero_server.api.routes.document.trash_storage import plan_trash_storage, remove_planned_files
-from fichero_server.models import ActionAudit, DocType, Document
+from fichero_server.models import ActionAudit, Document, DocumentListResponse
 
 FromFolderState = Literal["top", "live", "in-trash", "gone"]
 
@@ -40,14 +40,13 @@ class TrashMovedTo(BaseModel):
     transfer_id: str | None = Field(default=None, description="The transfer that moved them")
 
 
-class TrashItem(BaseModel):
-    id: str
-    name: str
-    doc_type: DocType
-    deleted_at: datetime | None
-    deleted_by: str | None
+class TrashItem(Document):
+    """A Trash row: the document as the folder listing returns it (its `deleted_at` and `deleted_by` are the
+    when and by whom), plus where it was from and why it is here."""
+
+    id: str  # required in the contract, as before TrashItem extended Document
+
     item_count: int = Field(description="How many things inside it were deleted with it")
-    from_folder_id: str | None = Field(description="The folder it was in")
     from_folder_path: str | None = Field(description="That folder's path, while the folder is live")
     from_folder_state: FromFolderState = Field(
         description="top: it was at the top of the project; live; in-trash: its folder is in the Trash too; gone"
@@ -58,14 +57,13 @@ class TrashItem(BaseModel):
     moved_on: datetime | None = None
     transfer_id: str | None = None
     why: str = Field(description="Why it is in the Trash, in words")
-    document: Document
 
 
-class TrashListResponse(BaseModel):
-    items: list[TrashItem]
-    count: int = Field(description="Items in this page")
+class TrashListResponse(DocumentListResponse):
+    """The folder listing's envelope (`items`, `count`, `withheld`) with the Trash's rows and a total."""
+
+    items: list[TrashItem]  # type: ignore[assignment]
     total: int = Field(description="Items in the Trash that this caller may see")
-    withheld: int = 0
 
 
 class PutBackResponse(BaseModel):
@@ -278,23 +276,19 @@ def trash_listing(
             to, on = None, None
             why = "Deleted" + (f" by {doc.deleted_by}" if doc.deleted_by else "")
         items.append(
-            TrashItem(
-                id=doc.id,
-                name=doc.name,
-                doc_type=doc.doc_type,
-                deleted_at=doc.deleted_at,
-                deleted_by=doc.deleted_by,
-                item_count=count,
-                from_folder_id=doc.parent_id,
-                from_folder_path=path,
-                from_folder_state=state,
-                from_where=where,
-                reason="taken_back" if doc.id in taken else "moved" if moved else "deleted",
-                moved_to_project=to.project if to else None,
-                moved_on=on,
-                transfer_id=taken[doc.id][2] if doc.id in taken else to.transfer_id if to else None,
-                why=why,
-                document=doc,
+            TrashItem.model_validate(
+                {
+                    **doc.model_dump(),
+                    "item_count": count,
+                    "from_folder_path": path,
+                    "from_folder_state": state,
+                    "from_where": where,
+                    "reason": "taken_back" if doc.id in taken else "moved" if moved else "deleted",
+                    "moved_to_project": to.project if to else None,
+                    "moved_on": on,
+                    "transfer_id": taken[doc.id][2] if doc.id in taken else to.transfer_id if to else None,
+                    "why": why,
+                }
             )
         )
     return TrashListResponse(items=items, count=len(items), total=len(tops), withheld=withheld)

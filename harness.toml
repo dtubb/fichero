@@ -67,7 +67,7 @@ pytest_config = "fichero-server/pyproject.toml"
 # manager 2026-11-02 (the Pro is CPU-bound): the engine pytest runs go to the M4 iMac, then the M1 Air (added 2026-11-03; each venv
 # synced by `builder machines sync`); a runner unreachable or under 5 GiB free = an alert and the next, then the run here; the build
 # rung and the guards that call git stay on the Pro
-remote = ["imac:~/fichero-gate", "imac:~/fichero-gate2", "imac:~/fichero-gate3", "imac:~/fichero-gate4", "imac:~/fichero-gate5", "imac:~/fichero-gate6", "m4:~/fichero-gate", "m4:~/fichero-gate2", "m4:~/fichero-gate3", "m4:~/fichero-gate4", "m4:~/fichero-gate5", "m4:~/fichero-gate6"]  # OWNER 2026-12-03: Swift only on the iMac and M4 Air; runners maxed (no M1 Air: heavy swap, no disk; no localhost)
+remote = ["imac:~/fichero-gate", "imac:~/fichero-gate2", "m4:~/fichero-gate", "m4:~/fichero-gate2", "pro-tester:~/fichero-gate"]  # manager 2026-12-07: the iMac down to 2 Python slots (gate3..gate6 out): it is the only Swift runner and reached load 108 with swap full at 10:10 while the M4 Air sat under 30% busy; the last 40 check rows all ran on the iMac. Earlier: manager 2026-12-06 17:20: the M4 Air (16 GB) down to 2 slots: at 6 slots plus a Swift build it reached load 22 with 4 GB free and its sshd stopped answering, which benched it twice. OWNER 2026-12-06: the Pro fichero-tester user too (own account, own GUI session, Xcode 27.2); OWNER 2026-12-03: Swift only on the iMac and M4 Air; runners maxed (no M1 Air: heavy swap, no disk; no localhost)
 # runner-cores (owner 2026-12-03: the iMac and the M4 Air, 10 cores each, sat at about 10% while work waited): every engine pytest rung
 # runs under pytest-xdist (--dist loadfile) where the venv has it: on a runner its cores minus pytest_runner_spare workers, here at most
 # pytest_workers. `builder machines sync <machine>` installs pytest-xdist into a runner venv (measure.TEST_PLUGINS).
@@ -84,7 +84,7 @@ swift_test_dir = "fichero/Tests/Unit"
 # runner failover (owner 2026-12-01): the Swift tests and the build rung try these in order; "local" is this Mac, only with local_fallback;
 # every one down holds the train (cancelled, every step waits again) with one alert, never a red
 # manager 2026-12-01 17:35: the iMac first (the owner's unlocked session); the M4 Air console was another user's locked session at 13:05
-build_remotes = ["m4:~/fichero-gate", "imac:~/fichero-gate"]  # manager 2026-12-04 21:10: iMac fichero-tester is a second Swift runner (M4 load 11, 16 trains cancelled); earlier: manager 2026-12-04 17:20: Swift only on the M4 Air fichero-tester; the iMac gates run as the owner's account (Removable Volumes deny, then the test host crashed in ContentView reading the owner's app state) until they move to the iMac fichero-tester
+build_remotes = ["imac:~/fichero-gate"]  # owner 2026-12-06 18:50: Swift on the iMac only; the Pro took 8+ min just to compile (Defender, media analysis) against the iMac's 11-min full run. Earlier: manager 2026-12-06 17:50: Swift on the iMac and the Pro only; the M4 Air (16 GB) dropped off the network twice under a Swift build, so it keeps 2 Python slots. Earlier: manager 2026-12-04 21:10: iMac fichero-tester is a second Swift runner (M4 load 11, 16 trains cancelled); earlier: manager 2026-12-04 17:20: Swift only on the M4 Air fichero-tester; the iMac gates run as the owner's account (Removable Volumes deny, then the test host crashed in ContentView reading the owner's app state) until they move to the iMac fichero-tester
 local_fallback = false  # OWNER 2026-12-03: Swift only on the iMac and M4 Air; runners maxed
 build_remote = "imac:~/fichero-gate"  # manager 2026-12-01 13:05: the M4 Air console is another user and locked, so xcodebuild tests NOT RUN (train-20261201-121144 stuck 50 min); the iMac is the owner's unlocked session. Was m4: manager 2026-11-30: iMac offline on Tailscale, owner: use the M4 Air (was imac; the Pro swapped 14 GB on Swift builds)
 runner_min_free_ram_gb = 1.5  # owner 2026-12-01: the M1 Air (8 GB) never met 4 and sat idle; free counts only free pages, not reclaimable; default 4
@@ -430,13 +430,13 @@ OMP_NUM_THREADS = "2"
 [check.perf]
 # #6600 Step 2.30: the engine perf rung (REPORT-ONLY until real batches have measured the budget). Runs on [check].build_remote, never on
 # the manager's Mac; figures judged against scripts/perf_baseline.json. A timeout is one alert row, never a red.
-enforce = false
+enforce = true  # owner 2026-12-06: perf blocks. The baseline has no figures yet, so timing is recorded, not compared; failed perf tests and left-behind disk are red
 timeout_s = 360   # the 6-minute budget
 # swift_test = "FicheroUITests/LaunchPerformanceUITests"   # #6600: left unset until run.swift-tests gives the build remote a GUI session; set, the app half runs it under /usr/bin/time -l on build_remote
 [check.security]
 # #6600 Step 2.30: the security rung (REPORT-ONLY). Reads only what is NEW in the batch. Runs in the scratch tree because semgrep
 # --baseline-commit and gitleaks need git history. osv-scanner stays OFF until lane deps-security clears the Dependabot alerts.
-enforce = false  # manager 2026-11-27 11:55: off until bandit/semgrep/gitleaks are installed on every runner (train-111606 went red only on "not installed on the runner"); was true  # owner 2026-11-27: a NEW finding in a step's added lines is red and goes back to that step (was report-only)
+enforce = true  # owner 2026-12-06: security blocks; bandit/semgrep/gitleaks verified on the iMac and the M4 Air. Was: manager 2026-11-27 11:55: off until bandit/semgrep/gitleaks are installed on every runner (train-111606 went red only on "not installed on the runner"); was true  # owner 2026-11-27: a NEW finding in a step's added lines is red and goes back to that step (was report-only)
 timeout_s = 720
 osv = false
 dirs = ["fichero-server/src", "fichero-cli/src", "fichero-mcp/src", "fichero-builder", "scripts", "fichero"]  # what the scanners and the waiver lints cover
@@ -598,6 +598,7 @@ researcher = { provider = "claude-code", model = "sonnet" }
 # owner 2026-11-18: a lane runs its worker on this role (`builder queue add --role maintainer-fable`); its handoff mark is 85 % of `context`
 maintainer-fable = { provider = "claude-code", model = "sonnet", context = 200000 }  # owner 2026-11-28: new week, the lanes on this role write with Sonnet; was claude-fable-5-2[1m] 1M (11-27)
 spec-fable = { provider = "claude-code", model = "opus", context = 200000 }  # owner 2026-11-30: no Fable this week; Opus writes specs
+reviewer-fable = { provider = "claude-code", model = "claude-fable-5-2[1m]", context = 1000000 }  # owner 2026-12-06: a Fable bug review of each spec when its milestone is done (#7311)
 
 [models.display]
 # the name the `Written-By:` trailer carries for each model alias a worker is started with (agent-profiles.trailer.one-line);

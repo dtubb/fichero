@@ -1673,6 +1673,9 @@ class Device(BaseModel):
     revoked: bool = False
 
 
+P256_ALGORITHM = "ecdsa-p256-sha256"
+
+
 class AccountClient(BaseModel):
     """One client acting for a person (multiuser-always-on, slice 1): a device, the app, the CLI or an MCP client.
 
@@ -1686,6 +1689,7 @@ class AccountClient(BaseModel):
     name: str
     host: str = ""
     public_key_pem: str
+    key_algorithm: str = P256_ALGORITHM  # crypto.signin.algorithm-per-key; an old row has none and is P-256
     created_at: datetime = Field(default_factory=utc_now)
     revoked_at: datetime | None = None
 
@@ -1846,6 +1850,7 @@ class SavedSearch(BaseModel):
 
     id: str = Field(default_factory=_new_id)
     query: str  # The search query text
+    name: str | None = None  # Sidebar name; the row shows the query when None
     is_smart_search: bool = True  # Whether to use semantic search
     filters: dict[str, Any] | None = None  # Optional filter parameters
     search_type: str = "hybrid"  # Type of search: semantic, fulltext, hybrid
@@ -2101,6 +2106,11 @@ class SharingHealth(BaseModel):
     tailnet_forward: Literal["ours", "foreign", "none", "unknown"]
     multiuser: bool
     paired_devices: int
+    #: The OpenSSL this engine's TLS runs on, e.g. "3.5.7" (`crypto.tls.sharing-reports-key-exchange`).
+    engine_openssl: str
+    #: Whether that OpenSSL can negotiate X25519MLKEM768. Python 3.12 cannot read the negotiated group from an accepted
+    #: connection, so the report says what the engine can do, not what each device used.
+    engine_hybrid_key_exchange_available: bool
 
 
 class HealthResponse(BaseModel):
@@ -2388,9 +2398,8 @@ class KnownLibrary(BaseModel):
     added_at: datetime = Field(default_factory=utc_now)
     last_accessed: datetime = Field(default_factory=utc_now)
 
-    # Backup configuration. Interval <= 0 keeps scheduled snapshots disabled,
-    # preserving current behavior until a library explicitly opts in.
-    snapshot_interval_seconds: float = 0.0
+    # Backup configuration. A snapshot is due every interval; <= 0 means the daily default.
+    snapshot_interval_seconds: float = 86400.0
     snapshot_retention_count: int = 10
     snapshot_offsite_path: str | None = None
 

@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import OSLog
 
-/// Observable domain store for library backups / snapshots (#2087).
+/// Observable domain store for library snapshots (#2087).
 ///
 /// Surfaces the point-in-time snapshot trail the backend exposes under
 /// `GET/POST/DELETE /api/storage/snapshots` (create / list / restore / delete),
@@ -16,9 +16,9 @@ import OSLog
 ///
 /// ponytail: holds `Components.Schemas.LibrarySnapshot` directly (no mirror
 /// struct) and lists ALL snapshots (no `library_name` filter) — the simplest
-/// thing that shows the backups. There is no schedule endpoint to drive a
+/// thing that shows the snapshots. There is no schedule endpoint to drive a
 /// schedule control, so the UI omits scheduling; the only background snapshotter
-/// is the engine's internal periodic task (`start_periodic_snapshot_task`),
+/// is the engine's internal daily task (`start_periodic_snapshot_task`),
 /// which is not user-configurable over HTTP.
 @MainActor
 @Observable
@@ -43,6 +43,23 @@ final class BackupStore {
 
     init(client: FicheroClient) {
         self.client = client
+    }
+
+    // MARK: - Why and when
+
+    /// Why a snapshot was taken. The engine sends prose, not a kind: the daily task's
+    /// "scheduled periodic snapshot" is daily; any reason starting "Before " (Empty Trash,
+    /// a permanent delete, an orphan cleanup, a migration) is taken ahead of a destructive
+    /// step; anything else was taken by hand.
+    static func origin(ofReason reason: String) -> LocalizedStringResource {
+        if reason == "scheduled periodic snapshot" { return "Daily" }
+        if reason.hasPrefix("Before ") { return "Before a destructive step" }
+        return "By hand"
+    }
+
+    /// The daily task skips a project until a day has passed since its newest snapshot.
+    static func nextDailyDue(newestSnapshot: Date?) -> Date? {
+        newestSnapshot?.addingTimeInterval(86_400)
     }
 
     // MARK: - Load
@@ -113,7 +130,7 @@ final class BackupStore {
     // MARK: - Restore (destructive — overwrites the live library)
 
     /// Restore a snapshot into its original library package. Destructive: the
-    /// live DuckDB / LanceDB are overwritten (the backend keeps a backup copy).
+    /// live DuckDB / LanceDB are overwritten (the backend keeps a copy of the replaced files).
     @discardableResult
     func restore(_ snapshotId: String) async -> Bool {
         restoringId = snapshotId

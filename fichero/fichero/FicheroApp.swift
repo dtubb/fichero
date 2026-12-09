@@ -378,6 +378,7 @@ struct FicheroApp: App {
         // during `.starting` / failures too — #startup-transport-ux S1) can
         // offer Retry without re-implementing `start()` (#3108).
         .environment(\.engineRetry, { await appDelegate.controller.retry() })
+        .environment(\.engineRestart, { try await appDelegate.controller.restart(reason: $0, whileStopped: $1) })
         // #4530: hand the app-scoped `openWindow` action to the delegate so
         // `applicationShouldHandleReopen` can reopen a window after the last
         // one closes. Captured while a window exists because that is the only
@@ -386,7 +387,9 @@ struct FicheroApp: App {
         .onAppear { appDelegate.openMainWindow = { openWindow(id: "main") } }
         .onAppear {
             SharedLibraryOpener.install(libraryManager: libraryManager)
-            SharingAddressFollower.install(appState: appState, backendService: backendService)
+            SharingAddressFollower.install(appState: appState) { reason in
+                try await appDelegate.controller.restart(reason: reason)
+            }
         }
         .task { await libraryManager.checkSharedRows() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -469,6 +472,11 @@ struct FicheroApp: App {
                     }
                 }
                 Divider()
+            }
+
+            // The Models & Cluster window has no commands of its own (a fourth `.newItem` replacement looped scenesDidChange).
+            CommandGroup(after: .windowList) {
+                Button(ModelsWindowModel.windowTitle) { openWindow(id: ModelsWindowModel.windowID) }
             }
 
             // File menu - Database/Library management
@@ -726,6 +734,8 @@ struct FicheroApp: App {
                 // grabbing FeatureManager.shared themselves, so the scene must inject it.
                 // A singleton is legitimate at the composition root — not in a pane.
                 .environment(FeatureManager.shared)
+                // The Settings panes that restart the engine read this; the main window's value does not reach here.
+                .environment(\.engineRestart, { try await appDelegate.controller.restart(reason: $0, whileStopped: $1) })
         }
     }
 }

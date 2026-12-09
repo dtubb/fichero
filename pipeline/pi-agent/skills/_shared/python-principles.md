@@ -88,3 +88,6 @@ pyproject.toml      # Package metadata, dependencies, tool config
 - `pathlib.Path` over string concatenation for filesystem paths.
 - Context managers (`with`) for resource cleanup.
 - Explicit is better than implicit. Name things for what they mean.
+
+## Never search the whole disk
+Never run `find /`, `grep -r` over a parent of the worktree, or any search outside the worktree you were given. Reports and briefs named as agent-work/status/briefs/... live in the integration checkout. Use `git grep` inside the worktree.

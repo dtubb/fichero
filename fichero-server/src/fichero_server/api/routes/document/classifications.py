@@ -51,7 +51,7 @@ _BUILTIN_SEEDS: list[tuple[ClassificationDimension, str, str, str | None]] = [
     (ClassificationDimension.document_prototype, "letter", "Letter", "#30D158"),
     (ClassificationDimension.document_prototype, "interview", "Interview", "#FF9500"),
     (ClassificationDimension.document_prototype, "primary_source", "Primary Source", "#5856D6"),
-    (ClassificationDimension.document_prototype, "research_workspace", "Research Workspace", "#0A84FF"),
+    (ClassificationDimension.document_prototype, "research_workspace", "Research Folder", "#0A84FF"),
     (ClassificationDimension.document_prototype, "room", "Room", "#BF5AF2"),
     (ClassificationDimension.document_prototype, "secondary_source", "Secondary Source", "#AF52DE"),
     (ClassificationDimension.document_prototype, "map", "Map", "#64D2FF"),

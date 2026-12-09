@@ -31,7 +31,8 @@ def test_kraken_loading_releases_an_idle_embedder(clean):
     assert held.closed and "m" not in embeddings._EMBEDDER_CACHE
 
 
-def test_kraken_loading_waits_while_an_embed_holds_the_embedder(clean):
+def test_kraken_loading_waits_while_an_embed_holds_the_embedder(clean, monkeypatch):
+    monkeypatch.setattr(kraken_runtime, "EMBED_FINISH_WAIT_SECONDS", 0.0)
     held = _Embedder()
     embeddings._EMBEDDER_CACHE["m"] = held
     embeddings._EMBEDDER_IN_USE["m"] = 1
@@ -137,3 +138,18 @@ def test_a_hand_started_embed_with_no_run_going_runs_at_once_7187(clean, monkeyp
     monkeypatch.setattr(embed_process, "load_text_embedding", lambda *a: _Embedder())
     embeddings._get_shared_embedder("m", "/nowhere")
     assert not kraken_runtime._RESIDENT
+
+
+def test_kraken_loads_the_moment_an_embed_lets_go_of_the_embedder_7208(clean):
+    """A page does not wait for the lane's next look (5 s) behind an embed that ends in a moment: it loads at once."""
+    import threading
+    import time
+
+    held = _Embedder()
+    embeddings._EMBEDDER_CACHE["m"] = held
+    embeddings._EMBEDDER_IN_USE["m"] = 1
+    threading.Timer(0.2, lambda: embeddings._EMBEDDER_IN_USE.pop("m")).start()
+    began = time.monotonic()
+    kraken_runtime._resident_locked("segment", "blla", lambda: "reader")
+    assert time.monotonic() - began < 2.0
+    assert held.closed and kraken_runtime._RESIDENT["segment"][1] == "reader"

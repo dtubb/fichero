@@ -54,6 +54,10 @@ nonisolated enum SegmentHierarchy {
         level <= .line ? 1 : 0.5
     }
 
+    /// A stroke of `points` screen points, in a space magnified by `zoom`: the width to set so it keeps its on-screen
+    /// width as the page zooms (a non-scaling stroke). The ONE rule for the image overlay and the PDF page.
+    static func onScreenWidth(_ points: CGFloat, zoom: CGFloat) -> CGFloat { points / max(zoom, 0.01) }
+
     /// The region's faint wash of its hue (no other level fills at rest; hover and selection do).
     static let regionWash = 0.1
 

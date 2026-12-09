@@ -290,6 +290,7 @@ refs), `run_comparison.py`/`model_comparison.py` (the Compare Models feature).
   cancelled/failed run can leave its documents at `processing` forever, never
   calling the completion path that flips status back (2026-07-29 review F2).
   Folded into #4312.
+- `workflows.run.condition-is-text-not-code` — **[OK]** a branch condition is evaluated by an allowlist AST walk (`workflows/safe_condition.py`): comparisons, `and`/`or`/`not`, arithmetic and literals only; a call, attribute, subscript or unknown name raises and the branch is false. A repeat of a string, list or tuple that would build more than 10,000 items is refused the same way, never allocated. Pinned by `fichero-server/tests/unit/workflows/test_workflows_safe_condition.py`.
 - `workflows.run.controls-are-fire-and-forget` — **[GAP]** (#4402) pause/resume/stop
   buttons fire the endpoint and apply no local state update, so Resume can
   appear to do nothing. Stop reaching a long call or a running page is owned by

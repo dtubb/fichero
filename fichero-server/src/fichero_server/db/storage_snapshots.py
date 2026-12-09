@@ -14,7 +14,7 @@ import json
 import logging
 import os
 import shutil
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from fichero_server.core.timeutil import utc_now
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -124,8 +124,8 @@ def _load_known_library_config(library_path: Path):
         registry_db.conn.close()
 
 
-def _list_scheduled_libraries():
-    """Return known libraries that opted into periodic snapshots."""
+def _list_known_libraries():
+    """Return every known library; each gets a daily snapshot unless its interval says otherwise."""
     from fichero_server.db import Database
     from fichero_server.models import KnownLibrary
 
@@ -139,7 +139,25 @@ def _list_scheduled_libraries():
     finally:
         registry_db.conn.close()
 
-    return [lib for lib in libraries if lib.snapshot_interval_seconds > 0]
+    return list(libraries)
+
+
+def _effective_interval(library) -> float:
+    """A stored interval <= 0 (every registry row written before the daily default) means daily."""
+    interval = library.snapshot_interval_seconds
+    return interval if interval > 0 else DAILY_SNAPSHOT_INTERVAL_SECONDS
+
+
+def _changed_since(library_path: Path, since: datetime) -> bool:
+    """True when the library's database file or its write-ahead log was written after `since` (plus the copy's own checkpoint)."""
+    # DuckDB keeps recent writes in fichero.duckdb.wal until a checkpoint, so the newer of the two files counts.
+    mtimes = [
+        f.stat().st_mtime for f in (library_path / "fichero.duckdb", library_path / "fichero.duckdb.wal") if f.exists()
+    ]
+    if not mtimes:
+        return False
+    modified = datetime.fromtimestamp(max(mtimes), tz=timezone.utc)
+    return modified > since + timedelta(seconds=SNAPSHOT_OWN_CHECKPOINT_GRACE_S)
 
 
 def _resolve_offsite_dir(
@@ -820,6 +838,11 @@ def _enforce_retention(
 #: (#5185). Long enough for an ordinary write; short enough that a request is answered.
 SNAPSHOT_WRITE_WAIT_S = 10.0
 
+#: One snapshot per project per day.
+DAILY_SNAPSHOT_INTERVAL_SECONDS = 86400.0
+#: A snapshot checkpoints the database after `created_at`; a write within this many seconds of it is not a change.
+SNAPSHOT_OWN_CHECKPOINT_GRACE_S = 60.0
+
 
 class SnapshotBusy(RuntimeError):
     """The library was mid-write for longer than a snapshot waits (#5185): no snapshot was taken,
@@ -894,9 +917,9 @@ def auto_snapshot_before_risky_operation(
 
 
 def has_scheduled_snapshots_enabled() -> bool:
-    """True when at least one known library opted into periodic snapshots."""
+    """True when at least one library is known; every known library is snapshotted daily."""
     try:
-        return any(_list_scheduled_libraries())
+        return any(_list_known_libraries())
     except Exception:
         logger.exception("Could not inspect scheduled snapshot configuration")
         return False
@@ -910,7 +933,7 @@ def run_due_scheduled_snapshots(
     current_time = now or utc_now()
     created: list["LibrarySnapshot"] = []
 
-    for library in _list_scheduled_libraries():
+    for library in _list_known_libraries():
         library_path = Path(nfc_path(library.path)).expanduser()
         if library_path.suffix != ".fichero":
             logger.warning("Skipping scheduled snapshot for non-library path: %s", library_path)
@@ -930,9 +953,11 @@ def run_due_scheduled_snapshots(
         )
         if latest_snapshot is not None:
             next_due_at = latest_snapshot.created_at + timedelta(
-                seconds=library.snapshot_interval_seconds
+                seconds=_effective_interval(library)
             )
             if next_due_at > current_time:
+                continue
+            if not _changed_since(library_path, latest_snapshot.created_at):
                 continue
 
         try:
@@ -962,7 +987,7 @@ async def periodic_snapshot_loop(
     interval = max(float(interval), 0.01)
 
     while True:
-        run_due_scheduled_snapshots()
+        await asyncio.to_thread(run_due_scheduled_snapshots)
         try:
             await asyncio.sleep(interval)
         except asyncio.CancelledError:
@@ -971,7 +996,7 @@ async def periodic_snapshot_loop(
 
 
 def start_periodic_snapshot_task() -> asyncio.Task[None] | None:
-    """Create the background periodic snapshot task when any library opted in."""
+    """Create the background periodic snapshot task when any library is known."""
     if not has_scheduled_snapshots_enabled():
         return None
     return asyncio.create_task(periodic_snapshot_loop())

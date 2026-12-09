@@ -114,6 +114,7 @@ def _head(worktree) -> str:
 
 PREDICT_TEST_S = 600  # the changed tests of a prediction get this long; a longer run is left to the ladder
 PREDICT_ROUNDS = 2 # a DONE sent back for a predicted red at most this many times in a step; the ladder judges the rest
+PREDICT_LOCK_S = 120  # #7272: a prediction waits this long for a lock (the guards lock another lane holds), then the ladder judges
 
 
 def merge_refusal(worktree, pinned, head: str = "HEAD") -> str:
@@ -130,6 +131,14 @@ def merge_refusal(worktree, pinned, head: str = "HEAD") -> str:
 
 
 def predict_red(root, worktree, head: str, pinned) -> str:
+    token = journal.WAIT_LIMIT.set(PREDICT_LOCK_S)  # #7272: a lock held longer is a `gave-up` row and a TimeoutError: "predict failed"
+    try:
+        return _predict_red(root, worktree, head, pinned)
+    finally:
+        journal.WAIT_LIMIT.reset(token)
+
+
+def _predict_red(root, worktree, head: str, pinned) -> str:
     """The cheap rungs of the ladder over `head` from the run's pinned copy (pinned-checks and diff-bound first, then queue.precheck: guards,
     contract-current, since-guards) and ruff on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
     the ladder still runs every rung. The precheck also runs `ready` and the since-guards (SwiftLint --since); with those green, the
@@ -334,7 +343,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     # owner 2026-11-27: which rules this run started on, provably (the feed's rules.json is rewritten every tick): on the worker row,
     # and on a refusal's line (the run log, which the session output keeps)
     started_on = {"rules": str(rules or Path(root) / "harness.toml"), "day_usd": spend.day_usd,
-                  "prices": hashlib.sha1(json.dumps(spend.prices, sort_keys=True).encode()).hexdigest()[:12]}
+                  "prices": hashlib.sha1(json.dumps(spend.prices, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:12]}
     bad = watcher.refusals(spend, kind, model, provider)
     if bad:
         for b in bad:

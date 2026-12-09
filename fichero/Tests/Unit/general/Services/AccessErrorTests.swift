@@ -1,5 +1,7 @@
 @testable import Fichero
+import FicheroAPIClient
 import Foundation
+import OpenAPIRuntime
 import Testing
 
 /// F5 taxonomy: every failure classifies to a distinct case with a next action,
@@ -271,5 +273,14 @@ struct AccessErrorTests {
                                            retry: { log.steps.append("retry") })
         #expect(try await cancelled.run(for: library) == false)
         #expect(log.steps.isEmpty, "a cancel grants nothing and retries nothing")
+    }
+
+    /// A refused import call keeps the engine's reason; with no body the status alone is kept.
+    @Test func importRefusalKeepsTheEnginesReason() async {
+        let body = UndocumentedPayload(body: HTTPBody(#"{"detail":"Ingest path is not in an allowed location."}"#))
+        let refused = await ImportServiceError.refused(403, body)
+        #expect(refused.errorDescription == "Ingest path is not in an allowed location.")
+        let bare = await ImportServiceError.refused(500, UndocumentedPayload())
+        #expect(bare.errorDescription == "Unexpected response from import service (status: 500)")
     }
 }

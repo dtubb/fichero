@@ -135,6 +135,19 @@ def resolve_branch(root, branch: str) -> str:
     return _git(root, "rev-parse", "--verify", "--end-of-options", f"refs/heads/{branch}^{{commit}}").strip()
 
 
+def review_base(root, branch: str, head: str = "") -> str:
+    """The sha a review (and a ladder) starts from: the local land branch's tip, or origin's tip of it when the local branch lags it
+    and `head` holds it. A step rebased onto a newer origin tip is judged without the commits that landed since it started
+    (#7322: a commit already on origin/integration with a wrong trailer failed every step whose recorded base predated it)."""
+    tip = resolve_branch(root, branch)
+    if head and tip:
+        r = subprocess.run([GIT, "-C", str(root), "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}^{{commit}}"], capture_output=True, text=True)
+        o = r.stdout.strip()
+        if o and o != tip and all(_gitb_ok(root, "merge-base", "--is-ancestor", x, y) for x, y in ((tip, o), (o, head))):
+            return o
+    return tip
+
+
 def write_verdict(store, root, base: str, head: str, allow_shadow=()) -> str:
     """Record READY for the exact range base..head in `store` (an owner-owned file); returns the range key."""
     base = _git(root, "rev-parse", "--verify", f"{base}^{{commit}}").strip()
@@ -153,7 +166,7 @@ def unreviewed(root, branch: str, head: str, store, base: str = "") -> list[str]
     """What stops a land: the range branch..head has no READY verdict for its exact commits, or `branch` is not an
     ancestor of head. Empty = clear."""
     try:
-        base = base or resolve_branch(root, branch)  # `builder landed` may pass origin's tip: a lagging local ref (2026-11-02)
+        base = base or review_base(root, branch, head)  # the base its review read (#7322): origin's tip when the local ref lags it
         if subprocess.run([GIT, "-C", str(root), "merge-base", "--is-ancestor", base, head], capture_output=True).returncode:
             return [f"{branch} is not an ancestor of {head[:10]}: land takes a fast-forward of the land branch only"]
         keys = commit_keys(root, base, head)
@@ -350,8 +363,8 @@ def gate(repo, head: str, pinned, verdicts, log) -> tuple[bool, str]:
     land_cfg = tomllib.loads((Path(pinned) / "harness.toml").read_text())["land"]
     branch = land_cfg["branch"]
     try:
-        base = resolve_branch(repo, branch)
         head = _git(repo, "rev-parse", "--verify", f"{head}^{{commit}}").strip()
+        base = review_base(repo, branch, head)  # 2026-12-07: the review's base, or a READY range read from origin's tip never matches a lagging local ref
     except RuntimeError as e:
         row(refused="ref", detail=str(e))
         return False, f"REFUSED: {e}"

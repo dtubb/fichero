@@ -11,6 +11,8 @@ from __future__ import annotations
 import ast
 import importlib
 import inspect
+import os
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +25,22 @@ from fichero_server.models import DocType, Document, FileType
 
 STEPS = ["page_crop", "deskew", "rotate", "split", "contrast", "yellowing", "sharpen", "stain_flatten", "ruled_lines", "bleed_through", "denoise", "binarise"]
 SRC = Path(__file__).resolve().parents[3] / "src" / "fichero_server"
+
+
+@pytest.fixture(autouse=True)
+def _basetemp_is_an_allowed_library_root(tmp_path_factory, monkeypatch):
+    """`test_package` lives under pytest's basetemp; the engine opens /tmp and /var/folders only, so a TMPDIR on another
+    disk made every `client` request here a 403 before the route ran (#7316)."""
+    # ponytail: one file only; every `client` test needs it, and the suite-wide home is the pinned tests/conftest.py.
+    roots = [r for r in (os.environ.get("FICHERO_LIBRARY_ALLOWED_ROOTS", "").strip(), str(tmp_path_factory.getbasetemp())) if r]
+    monkeypatch.setenv("FICHERO_LIBRARY_ALLOWED_ROOTS", os.pathsep.join(roots))
+
+
+@pytest.fixture(autouse=True)
+def _engine_temp_dir_is_this_tests_own(tmp_path_factory, monkeypatch):
+    """The editor writes under `tempfile.gettempdir()/fichero-image-edits`. With TMPDIR unset that is the shared /tmp,
+    where another user's copy of the folder made the rotate write a PermissionError (#7316)."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path_factory.mktemp("engine-tmp")))
 
 
 def _ruled(w=240, h=160) -> Image.Image:
@@ -120,6 +138,8 @@ def test_contrast_run_matches_the_clahe_function_it_wraps_and_the_old_factor_sti
 # --- the doors ---------------------------------------------------------------------------------------------------------
 
 def test_editor_rotate_route_reaches_the_rotate_step(client, db, monkeypatch):
+    """Read red on the base when TMPDIR was outside the engine's library roots and the rotate write hit a shared /tmp
+    folder; the two autouse fixtures above hold it (#7316)."""
     calls = _spy(monkeypatch, "rotate")
     doc = _doc(db)
     r = client.post(f"/api/images/{doc.id}/operations/rotate", json={"angle": 90, "expand": True, "page": 1})

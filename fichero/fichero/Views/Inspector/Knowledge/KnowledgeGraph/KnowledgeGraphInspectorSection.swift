@@ -28,9 +28,6 @@ let inspectorClaimsLogger = Logger(
 struct KnowledgeGraphInspectorSection: View {
     let documentId: String
     let documentScope: InspectorClaimDocumentScope
-    let entityService: EntityService
-    let artifactService: ArtifactService
-    let kgCurationService: KGCurationService
     /// Called when the user clicks the source-page arrow on an entity row.
     /// Receives the source page document id; ContentView decides how to
     /// navigate (typically: select the parent file in the grid). Optional
@@ -48,7 +45,7 @@ struct KnowledgeGraphInspectorSection: View {
     /// Observable claim store (#1862) — its `changeToken` bumps on every
     /// `claim.*` change event from the per-library change-stream, driving this
     /// section's resync. Replaces the retired `.ficheroClaim*` NotificationCenter
-    /// bus; the inspector still owns its grouped KG read (iterate, never replace).
+    /// bus; the store also owns the grouped KG read and every claim write (#3186).
     @Environment(ClaimStore.self) var claimStore
     // Promoted `private` → internal: spaceQuickLookPopover lives in +Views.
     /// Crop fetch seam for the Space-key source quick-look (#3449/#3425). Optional
@@ -61,7 +58,6 @@ struct KnowledgeGraphInspectorSection: View {
     @Environment(ClaimSourceNavigationState.self) var claimSourceNavigationState: ClaimSourceNavigationState?
     // The @State below are promoted `private` → internal: read/written from the
     // +Views / +Toolbar / +Actions extension files.
-    @State private var loadState = KnowledgeGraphInspectorLoadState()
     @State var claimSelection: Set<String> = []
     @State var claimSelectionAnchor: String?
     /// The claim whose source is shown in the Space-key quick-look popover.
@@ -75,24 +71,15 @@ struct KnowledgeGraphInspectorSection: View {
     @State var pendingDeleteConfirmation: PendingClaimDeleteConfirmation?
     @State var claimActionMessage: String?
     @State var pendingPruneConfirmation: PendingPruneConfirmation?
-    // Promoted `private` → internal (accessors read/written from +Actions,
-    // +Views, +Grouping). `loadState` itself stays private to this file.
-    var claims: [Components.Schemas.KnowledgeClaim] {
-        get { loadState.claims }
-        nonmutating set { loadState.claims = newValue }
+    // Read-only views of the store's grouped document read (#3186); the store
+    // owns the fetch and every write.
+    var graph: ClaimGraph {
+        claimStore.graphs.graph(for: ClaimGraphKey(documentId: documentId, includeChildren: includeChildren))
     }
-    var canonicalGroups: [Components.Schemas.KGEntityGroup] {
-        get { loadState.canonicalGroups }
-        nonmutating set { loadState.canonicalGroups = newValue }
-    }
-    var isLoading: Bool {
-        get { loadState.isLoading }
-        nonmutating set { loadState.isLoading = newValue }
-    }
-    var loadError: String? {
-        get { loadState.loadError }
-        nonmutating set { loadState.loadError = newValue }
-    }
+    var claims: [Components.Schemas.KnowledgeClaim] { graph.claims }
+    var canonicalGroups: [Components.Schemas.KGEntityGroup] { graph.groups }
+    var isLoading: Bool { graph.isLoading }
+    var loadError: String? { graph.loadError }
     // Promoted `private` → internal: setHidden (+Grouping) / kgFilterMenu (+Toolbar).
     /// Comma-joined raw values of EntityKinds the user has hidden from the
     /// KG list. Persisted across launches so the filter survives restarts.

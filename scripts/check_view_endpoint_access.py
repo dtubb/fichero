@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Observable-data-layer guardrail — flag Views that bypass an @Observable store.
 
-The rule (see docs/contributor_manual/architecture/fichero/observable_data_layer.md §1):
+The rule (see docs/contributor_manual/specs/harness/observable-data-layer.md):
 
     > A view never calls a backend endpoint. It observes an @Observable domain
     > store and renders what the store publishes. The store is the only endpoint
@@ -50,7 +50,7 @@ from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
 VIEWS_DIR = ROOT / "fichero" / "fichero" / "Views"
-RULE_DOC = "docs/contributor_manual/architecture/fichero/observable_data_layer.md"
+RULE_DOC = "docs/contributor_manual/specs/harness/observable-data-layer.md"
 
 # Filename substrings for the sanctioned AppKit bridges (display-only, not data
 # access) — these are allowed to touch the platform directly. See AGENTS.md
@@ -236,7 +236,7 @@ def main() -> int:
         print(
             "\nFix: bind an @Observable store (EntityStore is the reference) instead of "
             "calling the backend transport from the view.\n"
-            f"Rule: {RULE_DOC} §1.  If this is a genuinely new offender being staged for "
+            f"Rule: {RULE_DOC}.  If this is a genuinely new offender being staged for "
             "migration, add it to KNOWN_VIOLATIONS with its issue #."
         )
         return 1

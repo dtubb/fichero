@@ -185,11 +185,11 @@ against truth.
 
 ## Open questions
 
-1. **Where does a comparison live?** As an Explore view over two selections, or as a saved
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a saved node. **Where does a comparison live?** As an Explore view over two selections, or as a saved
    "comparison" node in the library that holds its proposed links? Recommendation: a saved node,
    because the links are work that must survive.
-2. **Normalise first?** Should cross-language search normalise old spelling by default when a
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: yes, and the result says so. **Normalise first?** Should cross-language search normalise old spelling by default when a
    normalised text exists? Recommendation: yes, and say so on the result.
-3. **The first method to build.** Recommendation: parallel passages and shared formulae
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **The first method to build.** Recommendation: parallel passages and shared formulae
    across languages, because the vectors already exist and it shows the whole
    propose-check-accept loop.

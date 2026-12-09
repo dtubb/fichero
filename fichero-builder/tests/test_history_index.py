@@ -85,22 +85,34 @@ def test_an_index_of_the_archive_months_and_the_hot_file_equals_one_of_the_singl
     assert history.query("SELECT raw FROM rows ORDER BY ts") == whole
 
 
+def _calibration_seconds() -> float:
+    """What a fixed loop of work costs here now (best of three): the bounds below are multiples of it, so a loaded runner stretches the
+    bound with the work (train-20261203-231432 and -235524 failed on fixed seconds under xdist)."""
+    best = float("inf")
+    for _ in range(3):
+        t = time.perf_counter()
+        sum(i * i for i in range(200_000))
+        best = min(best, time.perf_counter() - t)
+    return best
+
+
 def test_two_hundred_thousand_rows_index_once_then_a_pass_and_a_history_query_are_quick(state):
     with journal.path().open("w") as f:
         for i in range(200_000):
             day = 1 + i % 28
             f.write(json.dumps({"ts": f"2026-{10 + i % 2}-{day:02d}T10:{i % 60:02d}:00", "event": ("landed", "check", "alert", "cost")[i % 4],
                                 "lane": f"l{i % 9}", "step": "done", "ok": True, "seconds": i % 300, "usd": 0.5, "detail": "x" * 200}) + "\n")
+    unit = _calibration_seconds()
     t = time.time()
     assert history.update() == 200_000
     first = time.time() - t
     put(journal.path(), {"ts": "2026-11-28T12:00:00", "event": "check", "ok": False})
     t = time.time()
     assert history.update() == 1
-    assert time.time() - t < 0.2 + 0.5, "a pass reads only the new bytes"  # ponytail: slack for a loaded runner
+    assert time.time() - t < 0.2 + 50 * unit, "a pass reads only the new bytes"
     t = time.time()
     per_day = history.query("SELECT day, count(*) n FROM landed WHERE step = 'done' GROUP BY day ORDER BY day")
-    assert time.time() - t < 0.2 + 0.3 and sum(r["n"] for r in per_day) == 50_000
+    assert time.time() - t < 0.2 + 30 * unit and sum(r["n"] for r in per_day) == 50_000
     assert first < 60, f"the first build took {first:.1f} s"
 
 

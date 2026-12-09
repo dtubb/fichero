@@ -1,0 +1,180 @@
+# Code area -> the specs that own it. `roadmap check` lists an area whose `specs:` is empty (or names a file that is gone) as code-area-no-spec,
+# and a code directory under a `roots:` entry that has no area here as code-area-unmapped.
+roots:
+  - fichero-server/src/fichero_server
+  - fichero/fichero/Views
+areas:
+  - id: engine/actions
+    path: fichero-server/src/fichero_server/actions
+    specs: [source/sharing-two-macs.md, ui/research.md, ui/research-agent.md]
+  - id: engine/api
+    path: fichero-server/src/fichero_server/api
+    specs: [source/sharing-two-macs.md, ui/search.md, ui/research-agent.md]
+  - id: engine/bibliography
+    path: fichero-server/src/fichero_server/bibliography
+    specs: [ui/research-agent.md]
+  - id: engine/books
+    path: fichero-server/src/fichero_server/books
+    specs: []
+  - id: engine/checking
+    path: fichero-server/src/fichero_server/checking
+    specs: [source/wide-onboarding.md]
+  - id: engine/citations
+    path: fichero-server/src/fichero_server/citations
+    specs: []
+  - id: engine/core
+    path: fichero-server/src/fichero_server/core
+    specs: [ui/research-agent.md]
+  - id: engine/db
+    path: fichero-server/src/fichero_server/db
+    specs: [ui/search.md, source/sharing-two-macs.md]
+  - id: engine/editorial
+    path: fichero-server/src/fichero_server/editorial
+    specs: []
+  - id: engine/execution
+    path: fichero-server/src/fichero_server/execution
+    specs: [source/recipes-run.md]
+  - id: engine/finddocs
+    path: fichero-server/src/fichero_server/finddocs
+    specs: []
+  - id: engine/formats
+    path: fichero-server/src/fichero_server/formats
+    specs: [source/segment-metadata.md]
+  - id: engine/importers
+    path: fichero-server/src/fichero_server/importers
+    specs: [ui/research-agent.md]
+  - id: engine/integrations
+    path: fichero-server/src/fichero_server/integrations
+    specs: []
+  - id: engine/knowledge
+    path: fichero-server/src/fichero_server/knowledge
+    specs: [ui/research-agent.md, kg/kg-paragraph-realisation.md]
+  - id: engine/llm
+    path: fichero-server/src/fichero_server/llm
+    specs: [ui/research-agent.md]
+  - id: engine/loaders
+    path: fichero-server/src/fichero_server/loaders
+    specs: []
+  - id: engine/maintenance
+    path: fichero-server/src/fichero_server/maintenance
+    specs: []
+  - id: engine/mcp
+    path: fichero-server/src/fichero_server/mcp
+    specs: []
+  - id: engine/media
+    path: fichero-server/src/fichero_server/media
+    specs: [ui/research-agent.md, source/image-enhancement.md, source/image-preparation.md]
+  - id: engine/models
+    path: fichero-server/src/fichero_server/models
+    specs: [ui/search.md]
+  - id: engine/observability
+    path: fichero-server/src/fichero_server/observability
+    specs: []
+  - id: engine/recipes
+    path: fichero-server/src/fichero_server/recipes
+    specs: [source/models-chains-and-projects.md, source/sharing-two-macs.md, compute/training-and-evaluation.md]
+  - id: engine/remote_read
+    path: fichero-server/src/fichero_server/remote_read
+    specs: [transport/cryptography-policy.md]
+  - id: engine/resources
+    path: fichero-server/src/fichero_server/resources
+    specs: [source/attributes-and-prototypes.md]
+  - id: engine/retrieval
+    path: fichero-server/src/fichero_server/retrieval
+    specs: []
+  - id: engine/search
+    path: fichero-server/src/fichero_server/search
+    specs: [ui/search.md]
+  - id: engine/security
+    path: fichero-server/src/fichero_server/security
+    specs: [source/sharing-two-macs.md, transport/cryptography-policy.md, ui/research-agent.md]
+  - id: engine/training
+    path: fichero-server/src/fichero_server/training
+    specs: [compute/training-and-evaluation.md]
+  - id: engine/transfer
+    path: fichero-server/src/fichero_server/transfer
+    specs: [source/moving-between-projects.md]
+  - id: engine/workflows
+    path: fichero-server/src/fichero_server/workflows
+    specs: [source/sharing-two-macs.md, ui/automation.md, compute/training-and-evaluation.md]
+  - id: app/About
+    path: fichero/fichero/Views/About
+    specs: [ui/about.md, source/segment-editor-crud.md]
+  - id: app/Activity
+    path: fichero/fichero/Views/Activity
+    specs: [ui/activity-pane.md, ui/affordances-and-commands.md, architecture/one-path.md]
+  - id: app/Auth
+    path: fichero/fichero/Views/Auth
+    specs: []
+  - id: app/Capture
+    path: fichero/fichero/Views/Capture
+    specs: [ui/iphone-ipad.md, importer/capture-and-clip.md]
+  - id: app/Chat
+    path: fichero/fichero/Views/Chat
+    specs: [ui/research.md, ui/research-agent.md, ui/affordances-and-commands.md]
+  - id: app/Components
+    path: fichero/fichero/Views/Components
+    specs: [ui/affordances-and-commands.md, ui/search.md, source/segment-editor.md]
+  - id: app/Connect
+    path: fichero/fichero/Views/Connect
+    specs: [source/sharing-two-macs.md, ui/iphone-ipad.md, ui/modes-to-panes.md]
+  - id: app/Inspector
+    path: fichero/fichero/Views/Inspector
+    specs: [ui/affordances-and-commands.md, kg/kg-entity-inspector.md, architecture/one-path.md]
+  - id: app/Library
+    path: fichero/fichero/Views/Library
+    specs: [ui/search.md, ui/affordances-and-commands.md, ui/library-view-modes.md]
+  - id: app/LooveCoverage
+    path: fichero/fichero/Views/LooveCoverage
+    specs: [architecture/one-path.md]
+  - id: app/Models
+    path: fichero/fichero/Views/Models
+    specs: [ui/models-and-compute-window.md, ui/affordances-and-commands.md, harness/code-organization.md]
+  - id: app/ModelsWindow
+    path: fichero/fichero/Views/ModelsWindow
+    specs: [ui/models-and-compute-window.md, ui/affordances-and-commands.md, ui/research-agent.md]
+  - id: app/Onboarding
+    path: fichero/fichero/Views/Onboarding
+    specs: [source/wide-onboarding.md, source/models-chains-and-projects.md, source/sharing-two-macs.md]
+  - id: app/Preview
+    path: fichero/fichero/Views/Preview
+    specs: [ui/affordances-and-commands.md, source/image-enhancement.md, ui/preview-image-editing.md]
+  - id: app/Prototypes
+    path: fichero/fichero/Views/Prototypes
+    specs: [source/structured-data.md, source/attributes-and-prototypes.md]
+  - id: app/Reader
+    path: fichero/fichero/Views/Reader
+    specs: [ui/affordances-and-commands.md, ui/reader-view.md, architecture/one-path.md]
+  - id: app/SPARQLConsole
+    path: fichero/fichero/Views/SPARQLConsole
+    specs: [ui/modes-to-panes.md, ui/menus-and-commands.md]
+  - id: app/Segments
+    path: fichero/fichero/Views/Segments
+    specs: [ui/segment-editor.md, ui/affordances-and-commands.md, source/segment-editor.md]
+  - id: app/Settings
+    path: fichero/fichero/Views/Settings
+    specs: [source/sharing-two-macs.md, ai/cloud-permission-and-spend.md, ui/affordances-and-commands.md]
+  - id: app/Sharing
+    path: fichero/fichero/Views/Sharing
+    specs: [source/sharing-two-macs.md]
+  - id: app/Shell
+    path: fichero/fichero/Views/Shell
+    specs: [ui/search.md, ui/panes-workspaces.md, ui/affordances-and-commands.md]
+  - id: app/Sidebar
+    path: fichero/fichero/Views/Sidebar
+    specs: [ui/affordances-and-commands.md, ui/sidebar-crud.md, source/sharing-two-macs.md]
+  - id: app/Workflow
+    path: fichero/fichero/Views/Workflow
+    specs: [ui/workflows.md, ui/affordances-and-commands.md, architecture/one-path.md]
+  - id: mcp-server
+    path: fichero-mcp/src
+    specs: []
+  - id: cli
+    path: fichero-cli/src
+    specs: []
+  - id: builder
+    path: fichero-builder/fichero_builder
+    specs: [harness/building-fichero-locally.md, harness/builder-console.md, harness/dev-orchestration-harness.md]
+  - id: ios
+    path: fichero/fichero/FicheroApp_iOS.swift
+    specs: [transport/ios-sign-in.md]

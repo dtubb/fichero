@@ -19,6 +19,7 @@
 //  see it; only the source can.
 //
 
+@testable import Fichero
 import Foundation
 import Testing
 
@@ -135,13 +136,16 @@ struct CanvasSelectionVisualGuardTests {
         #expect(source.contains("if resizeHandle == nil, draggingNodeId == nil, !spaceHeld"))
     }
 
-    @Test("resizing is undoable, through the same UndoManager pattern a move uses")
+    @Test("resizing is one window step, saved through the audited layout action, with no UndoManager of its own")
     func resizeIsUndoable() throws {
         let controller = try appSource(controllerPath)
             + appSource("Views/Library/ViewModes/Canvas/Engine/CanvasInteractionController+Undo.swift")
-        #expect(controller.contains("func registerResizeUndo("))
-        #expect(controller.contains("undoManager.setActionName(\"Resize\")"))
-        #expect(try hostSource().contains("registerResizeUndo("))
+        #expect(controller.contains("stepName: \"Resize\""))
+        #expect(!controller.contains("registerResizeUndo"))
+        #expect(!controller.contains("registerMoveUndo"))
+        #expect(!controller.contains("undoManager"))
+        #expect(CanvasLayoutStep.moveName(cards: 1) == "Move")
+        #expect(CanvasLayoutStep.moveName(cards: 3) == "Move 3 Cards")
     }
 
     @Test("a resize persists through the exactly-one-row save, carrying the position with it")
@@ -152,7 +156,7 @@ struct CanvasSelectionVisualGuardTests {
         // slot has NO row yet: writing a size-only row would default x/y/z to
         // the origin and teleport the card there.
         #expect(controller.contains("case resize(id: String, size: CGSize, position: SIMD3<Double>)"))
-        #expect(controller.contains("await persistSingleRow(id: id, to: worldPosition, size: size, rollbackTo: nil)"))
+        #expect(controller.contains("await persistSingleRow(id: id, to: worldPosition, size: size, rollbackTo: nil, stepName: \"Resize\")"))
         // And a plain MOVE must not clear a size the user set.
         #expect(controller.contains("size: CGSize? = nil"))
     }

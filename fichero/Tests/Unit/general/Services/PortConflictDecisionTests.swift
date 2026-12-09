@@ -113,6 +113,40 @@ struct PortConflictDecisionTests {
         )
     }
 
+    @Test("Use it on a holder of another contract, or unreadable health, keeps the conflict (#6262)")
+    func useItRefusesAnotherContract() {
+        #expect(
+            EmbeddedBackendService.portConflictAction(holderPID: 4242, pendingChoice: .useIt, contractDiffers: true)
+                == .surfacePhase(pid: 4242)
+        )
+        #expect(
+            EmbeddedBackendService.portConflictAction(holderPID: 4242, pendingChoice: .stopIt, contractDiffers: true)
+                == .spawn, "Stop it still frees the port")
+        #expect(EngineSocketConflict.LiveEngine.unreadable.contractDiffers)
+    }
+
+    @Test("a differing contract with no choice made still surfaces the conflict (#6262)")
+    func otherContractWithoutChoiceSurfaces() {
+        #expect(
+            EmbeddedBackendService.portConflictAction(holderPID: 4242, pendingChoice: nil, contractDiffers: true)
+                == .surfacePhase(pid: 4242)
+        )
+    }
+
+    @Test("a port holder on another contract is worded as the socket's is, and Use it is not offered (#6262)")
+    func portHolderOtherContractIsWorded() {
+        let socket = EngineConflict.socket(pid: 71, version: "2026.10.26", owner: "dev external", contractDiffers: true)
+        let port = EngineConflict.port8765OtherContract(pid: 71, version: "2026.10.26", owner: "dev external")
+        #expect(port.sentence == socket.sentence)
+        #expect(!port.offersUseIt)
+        let error = BackendError.portHeldByOtherContract(pid: 71, version: "2026.10.26", owner: "dev external")
+        #expect(error.errorDescription == port.sentence)
+        let session = EngineSession()
+        session.markPortOtherContract(pid: 71, version: nil, owner: nil)
+        #expect(session.phase == .portConflict(pid: 71))
+        #expect(session.diagnosis == session.conflict.sentence)
+    }
+
     // MARK: - Diagnosis string
 
     @Test("portConflict error names the holding PID and the port")

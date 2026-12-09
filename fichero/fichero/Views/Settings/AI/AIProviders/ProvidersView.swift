@@ -17,6 +17,11 @@ struct ProvidersView: View {
     @AppStorage("window.listColumnWidth")
     private var listColumnWidth: Double = 280
 
+    /// `selected` opens the view with a provider's page showing (the split-view layout test does).
+    init(selected: Components.Schemas.ProviderResponse? = nil) {
+        _selectedProvider = State(initialValue: selected)
+    }
+
     var body: some View {
         PlatformHSplitView {
             VStack(alignment: .leading, spacing: 0) {
@@ -69,7 +74,7 @@ struct ProvidersView: View {
                     catalogEntry: catalog.first { $0.providerType == provider.providerType },
                     onUpdate: loadProviders
                 )
-                .frame(minWidth: 350)
+                .frame(minWidth: 350, idealWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack {
                     Image(systemName: "cpu")

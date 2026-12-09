@@ -608,7 +608,7 @@ page and peak memory.
 - `compute/jobs-and-fine-tuning.md` (Kraken "in its own environment by subprocess") and
   `compute/linux-server-image.md` ("on the Mac … still installed on request"): both predate the
   bundled, in-process Kraken (42a95db93).
-- `harness/engine-startup-lifecycle.md`: `engine.bundle-trim-litellm` is moot; the litellm package
+- `harness/engine-startup-lifecycle.md`: `engine.bundle-trim-litellm` now covers only botocore; the litellm package
   is gone and prices come from the vendored JSON.
 
 ## Future (ideas, not scheduled)

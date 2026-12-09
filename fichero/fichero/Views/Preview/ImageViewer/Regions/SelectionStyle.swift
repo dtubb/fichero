@@ -103,8 +103,15 @@ extension SelectionStyle {
         emphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor
     }
 
-    /// Light: the page under a selection must stay readable.
-    static func washAlpha(emphasized: Bool) -> CGFloat { emphasized ? 0.18 : 0.3 }
+    /// A very light tint: the selection is its outline, and the writing under it must stay legible (light, dark and a
+    /// dark, low-contrast scan alike).
+    static func washAlpha(emphasized: Bool) -> CGFloat { emphasized ? 0.05 : 0.08 }
+
+    /// The Reader's selected words on the page: lighter than a box's wash, since it sits right on the words.
+    static let linkedWashAlpha: CGFloat = 0.12
+
+    /// The selection's outline against a box's: slightly heavier, so the outline carries the selection.
+    static let selectionLineFactor: CGFloat = 1.5
 
     /// A selection in its region's hue (#6422): full strength in the pane being worked in with a key window, the hue
     /// desaturated otherwise (as Finder dims a selection, never replaced by the accent); the accent where the box has no
@@ -175,5 +182,28 @@ extension SelectionStyle {
         }
         return out
     }
+}
+#endif
+
+#if os(macOS) && DEBUG
+/// A selected line over writing, in the selection's own colours: the outline carries the selection and the very
+/// light wash leaves the text legible. A light page and a dark, low-contrast scan.
+#Preview("Selected line over text") {
+    let outline = Color(nsColor: SelectionStyle.stroke(emphasized: true))
+    let wash = Color(nsColor: SelectionStyle.wash(nil, emphasized: true))
+    let width = SelectionStyle.lineWidth(increaseContrast: false) * SelectionStyle.selectionLineFactor
+    VStack(spacing: 0) {
+        ForEach([(Color.white, Color.black), (Color(white: 0.12), Color(white: 0.55))], id: \.0) { scan, ink in
+            Text("the selected line stays readable under its outline")
+                .font(.system(size: 15, design: .serif))
+                .foregroundStyle(ink)
+                .padding(6)
+                .background(wash)
+                .overlay(Rectangle().stroke(outline, lineWidth: width))
+                .padding(14)
+                .background(scan)
+        }
+    }
+    .frame(width: 460)
 }
 #endif

@@ -2959,12 +2959,16 @@ Projects
   `MenuTerminologyBoundaryTests.testRunTheRecipeOnThisFolderIsOneComponent`, `testRecipeFolderScope`,
   `testProjectMenuDeclaresTheStageSectionsInRecipeOrder`, and
   `RecipeSetupStoreTests.folderPlanAndStartSendTheFolder`): one item, "Run the Recipe on This Folder…", in the
-  Project menu's Read section and in the library's and the sidebar's folder context menus (one component, one
-  label, one action). It acts on one folder: the clicked folder in a context menu (not a folder among several
-  selected); in the menu bar the one selected folder, or with nothing selected the folder the window shows; with
-  anything else the menu bar's item is disabled and says "Select one folder to run the recipe on", and a context
-  menu does not offer it. It reads the folder's Start plan (`folder_id`) and, when the plan can start, starts it
-  on that folder and opens the run in Activity, as Start does; when it cannot, Set Up… opens so the steps say why,
+  Project menu's Read section and in the library's and the sidebar's context menus (one component, one action).
+  It is offered on ANY selection, never hidden or greyed by its kind (#7223, #6411; owner 2026-12-05): one file or
+  PDF, several, a folder, a folder of folders. Its label says what it acts on: "Run the Recipe on This Folder…"
+  for one folder, "… on This Item…" for one other item, "… on These N Items…" for several. It acts on the clicked
+  row, or on the selection when the clicked row is in it (Finder semantics); in the menu bar on the selection, or
+  with nothing selected on the folder the window shows; with neither it is disabled and says "Select an item or a
+  folder to run the recipe on". One folder starts through the folder's Start plan (`folder_id`); any other
+  selection starts on the pages under it (`documents`, folders recursive; a selection with no pages is refused in
+  words). Run Step ▸ is offered beside it on every surface, including Project › Read › Reading ▸. When the plan
+  can start, it opens the run in Activity, as Start does; when it cannot, Set Up… opens so the steps say why,
   as Start does. Not seen: Set Up… then shows the whole project's plan, so a refusal only the folder has (a folder
   with no pages) is not on its screen.
 - `source.recipe.batch-at-archive-scale` — **[OK]** (#5540; rule 9 of `compute/jobs-and-fine-tuning.md`; built
@@ -5066,6 +5070,16 @@ Amended 2026-11-08 21:12 (the owner's one go during the spec pause; the builder'
 
 Engine first: the setting and its resolution, the question on the stage list, the job in the registry and its place in the assembled recipe. The Step's own work (the record it writes, stale entries, corrections) is Steps 9.1 to 9.3 of `kg/kg-entities-and-statements.md`. The app's Inspector row and setup question follow in the same step only if it stays under 25 files; otherwise they are cut as Step 4.2 before building.
 
+### Stage 5 — Nothing leaves this Mac unasked (milestone `Security and dependencies`)
+
+#### Step 5.1 — no resolver falls back to the cloud, the Set Up answer is the gate, Fichero's own fetches are listed (#5368, #5810)
+- Behaviours: `source.egress.no-silent-cloud-fallback`, `source.egress.setting-is-reachable`, `source.egress.fichero-own-fetches-listed`, `source.onboard.places-cap-projects`
+- Tests: fichero-server/tests/unit/api/test_chat_never_falls_back_to_the_cloud.py, fichero-server/tests/unit/recipes/test_places_cap_projects_5828.py
+- Size: M
+
+Placed here by `transport/cryptography-policy.md`, "Security build order". What each line still owes is in its own
+"Not yet" note; #5810 is cited by `source.onboard.places-cap-projects` for its engine half only.
+
 ## Open questions (with recommendations)
 
 Ruled 2026-10-01 (former questions 1-4):
@@ -5089,23 +5103,23 @@ Ruled 2026-10-01 (former questions 1-4):
   are marked "too close to call". Below the minimum it still runs and says its result is only
   indicative.
 
-5. **Where does the flagship's measurement come from?** It needs real pages of historical Spanish letters,
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Where does the flagship's measurement come from?** It needs real pages of historical Spanish letters,
    notarial and administrative records with ground truth that can be published. *Recommend:* the app's two
    heaviest users' corrected pages, measured privately, with the published `measurements.yaml`
    pointing at public IIIF pages of comparable material (or stating "private: N pages"), so no
    unpublished archive page leaves.
-6. **The catalogue's home.** *Recommend:* a `fichero-recipes` repository under the project's own
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. Creating the repository and the Zenodo mirror is the owner's act. **The catalogue's home.** *Recommend:* a `fichero-recipes` repository under the project's own
    GitHub organisation, mirrored to Zenodo by release, as HTR-United does for training sets.
-7. **Where the carbon figures come from.** There is no agreed per-page figure for cloud models.
+7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a small vendored table with sources, cloud "unknown", always labelled an estimate. **Where the carbon figures come from.** There is no agreed per-page figure for cloud models.
    *Recommend:* a small vendored table, like the price list, of chip power draws, GPU ratings and
    grid figures, with its sources cited; cloud "unknown" unless a provider publishes a figure;
    always labelled an estimate, and last but one in the ranking order, so a guess never outranks
    a measurement or a price.
-8. **The volume limits** (500 dollars, 30 days) at which a candidate is shown but not chosen.
+8. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: engine constants, shown in the explanation. **The volume limits** (500 dollars, 30 days) at which a candidate is shown but not chosen.
    *Recommend:* keep them as engine constants for now, shown in the explanation ("not chosen:
    about 7,500 dollars for 500,000 pages"), rather than a budget setting; revisit if people ask
    for a budget.
-9. **Two-page spreads: split into page documents, or mark page regions?** (#5452, #5427) Ruled so
+9. **Ruled** (manager 2026-11-30; the owner may change it): (b), the recommendation: page regions; the photograph stays one document. **Two-page spreads: split into page documents, or mark page regions?** (#5452, #5427) Ruled so
    far (2026-10-04): **a notebook corpus is not split**; its whole photographs stay the pages, and its
    recipe has no split step (Preview's one-page view, #5427, covers seeing one side). Open, with two
    options:
@@ -5122,28 +5136,28 @@ Ruled 2026-10-01 (former questions 1-4):
    Whichever is chosen, a split run on a spread that already has lines carries them over
    (`source.split.carries-readings-over`).
 
-10. **Keep arranged: arranged by what?** (#5480) Options: (a) the **project's structure**, the
+10. **Ruled** (manager 2026-11-30; the owner may change it): (a), the recommendation, for the first build. **Keep arranged: arranged by what?** (#5480) Options: (a) the **project's structure**, the
     folder mirrors the project's own folders in the sidebar (a document moved in the project moves
     its files); (b) **date**, year then month, from the document's date or, lacking one, the file's;
     (c) **a written rule**, a path pattern over metadata fields (`{collection}/{year}/{box}/{item}`).
     *Recommend (a)* for the first build: it needs no new setting, the person already arranges the
     project, and the folder then reads like the sidebar; (c) later as the Inspector's way to change
     it, with (b) as one shipped pattern.
-11. **Keep arranged: files moved by hand, and file names.** *Recommend:* a file the person moves by
+11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Keep arranged: files moved by hand, and file names.** *Recommend:* a file the person moves by
     hand stays where they put it and is recorded as placed by hand (Fichero never fights the
     person; Arrange Again offers to bring it back); files are renamed only to resolve a clash
     (`name 2.jpg`), never to a scheme, until a rule asks for one.
-12. **The five new purposes** (Statements, Translate or normalise, Gather quotations, Catalogue my
+12. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: all five are added. **The five new purposes** (Statements, Translate or normalise, Gather quotations, Catalogue my
     sources, Tables and forms; section 7b screen 2). *Recommend:* add all five as purposes (each is
     a reason someone starts a project, and checkboxes make extra purposes cheap); keep image
     clean-up, reading order, check, export and train as jobs on How it will be done, not purposes.
-13. **Hands.** No job tells hands apart today. *Recommend:* register a `tell-hands-apart` job (a
+13. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: setup does not mention hands until a `tell-hands-apart` job is registered. **Hands.** No job tells hands apart today. *Recommend:* register a `tell-hands-apart` job (a
     region or line property, with the topic's sentence) before setup offers it; until then setup
     does not mention hands.
-14. **Which jobs get a details screen** (section 7b screen 5). *Recommend* the five named (entity
+14. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the five named. **Which jobs get a details screen** (section 7b screen 5). *Recommend* the five named (entity
     kinds, translate or normalise, gazetteer, catalogue fields, table columns), each only when its
     job is ticked; everything else defaults and is changed in the Inspector.
-15. **The default location** (#5482). *Recommend:* `~/Documents/Fichero/<name>.fichero`, the folder
+15. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **The default location** (#5482). *Recommend:* `~/Documents/Fichero/<name>.fichero`, the folder
     made if missing, so projects sit together and inside the folder the sandbox already asks for;
     Choose… for anywhere else.
 
@@ -5161,7 +5175,7 @@ Ruled 2026-10-01 (former questions 1-4):
     Kurrent, Copperplate; others as their own lists grow), each with the Hugging Face tags it maps to;
     anything typed is kept as typed, and Not sure is an answer.
 
-19. **One translation language for readings and for statements, or two** (#7162, 2026-11-28). Open. The Translate stage
+19. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: one saved value, asked once, read by both Steps. **One translation language for readings and for statements, or two** (#7162, 2026-11-28). Open. The Translate stage
     already asks "Into which language?" for a page's reading; the owner's direction adds a translation language for names
     and statements. *Recommend:* one saved value, asked once, read by both Steps
     (`source.onboard.translation-language-is-asked`); a project that wants its readings in one language and its statements

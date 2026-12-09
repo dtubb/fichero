@@ -327,8 +327,8 @@ class TestDialectsAHandWrittenFileStandsInFor:
     def test_a_milestone_written_before_its_block_keeps_the_blocks_first_text(self):
         page = tei.read_pages(self._tei('<div><lb n="1"/><ab>first words <lb n="2"/>second line</ab></div>'))[0]
         lines = [s for s in page.segments if s.kind == "line"]
-        assert [l.readings[0][1] for l in lines] == ["first words", "second line"]
-        assert all(l.parent_ref for l in lines)
+        assert [ln.readings[0][1] for ln in lines] == ["first words", "second line"]
+        assert all(ln.parent_ref for ln in lines)
 
     def test_empty_milestones_are_not_lines(self):
         page = tei.read_pages(self._tei('<div><lb/><lb/><ab>one <lb/>two</ab></div>'))[0]
@@ -345,6 +345,18 @@ class TestDialectsAHandWrittenFileStandsInFor:
         assert "vg:letDesc" in page.foreign["tei"]["teiHeader"]
         data, report = write_page("tei", page)
         assert "teiHeader" in report.lost and b"letDesc" not in data
+
+    def test_a_stored_header_with_an_external_entity_does_not_read_the_file(self, tmp_path):
+        secret = tmp_path / "secret.txt"
+        secret.write_text("TOPSECRET-VALUE")
+        page = tei.read_pages(self._tei("<div><ab>hi</ab></div>"))[0]
+        page.foreign["tei"]["teiHeader"] = (
+            f'<!DOCTYPE teiHeader [<!ENTITY x SYSTEM "{secret}">]>'
+            '<teiHeader xmlns="http://www.tei-c.org/ns/1.0"><fileDesc><titleStmt><title>&x;</title>'
+            '</titleStmt><publicationStmt><p/></publicationStmt><sourceDesc><p/></sourceDesc>'
+            '</fileDesc></teiHeader>')
+        data, _ = write_page("tei", page)
+        assert b"TOPSECRET-VALUE" not in data
 
     def test_a_header_that_validates_is_written_back(self):
         page = tei.read_pages(self._tei("<div><ab>hi</ab></div>"))[0]

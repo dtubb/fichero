@@ -218,7 +218,7 @@ struct ActivityBottomPanel: View {
             let counts = "\(running) running · \(waiting) waiting · \(needYou) need you"
             // The page in view, in figures (`activity.foreground.one-glyph-not-words`, #6442).
             let inView = ActivityPane.inViewFigures(rows).map { " · \($0)" } ?? ""
-            return "\(counts)\(inView)\n\(done) pages done in the last hour"
+            return "\(counts)\(inView)\n\(ActivityPane.pagesDoneByRuns(rows)) pages done by these runs"
         case .files:
             return "\(done) pages done · \(failed) failed in the last hour"
         case .archived:

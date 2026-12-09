@@ -2773,7 +2773,7 @@ def _write_kg_rows(
     detected_language: str | None = None
     if page_excerpt:
         try:
-            from fichero_server.llm.lang_detect import detect_language as _detect
+            from fichero_server.llm.lang_detect import detected_language_name as _detect
             full = _detect(page_excerpt[:2000], default="")
             if full:
                 detected_language = full[:2].lower()  # "English"→"en", "Spanish"→"sp"

@@ -160,22 +160,18 @@ struct EnvironmentOptionalObservableGuardrailTests {
         "Views/Inspector/DisplayAttributesStrip.swift:57 ClaimStore->claimStore",
         // #4703 follow-up
         // #7101: line pins re-synced to source (+1, unrelated growth above them); #7186 branch: +1 more
-        "Views/Inspector/Document/DocumentInspector+Sections.swift:128 APIClient->apiClient",
+        "Views/Inspector/Document/DocumentInspector+Sections.swift:125 APIClient->apiClient",
         // #4703 follow-up
-        "Views/Inspector/Document/DocumentInspector+Sections.swift:129 StorageService->storageService",
+        "Views/Inspector/Document/DocumentInspector+Sections.swift:126 StorageService->storageService",
         // #4703 follow-up
         // #7101: line pins re-synced to source (+5, unrelated growth above them)
         "Views/Inspector/Document/DocumentInspector.swift:81 DocumentStore->documentStore",
         // #4703 follow-up
         "Views/Inspector/Document/DocumentInspector.swift:82 EntityService->entityService",
         // #4703 follow-up
-        "Views/Inspector/Document/DocumentInspector.swift:83 ArtifactService->artifactService",
+        "Views/Inspector/Document/DocumentInspector.swift:83 ClaimFocusState->claimFocusState",
         // #4703 follow-up
-        "Views/Inspector/Document/DocumentInspector.swift:84 KGCurationService->kgCurationService",
-        // #4703 follow-up
-        "Views/Inspector/Document/DocumentInspector.swift:85 ClaimFocusState->claimFocusState",
-        // #4703 follow-up
-        "Views/Inspector/Document/DocumentInspector.swift:97 KGFocusState->kgFocusState",
+        "Views/Inspector/Document/DocumentInspector.swift:95 KGFocusState->kgFocusState",
         // #4703 follow-up
         "Views/Inspector/Document/DocumentInspectorRelatedTab.swift:17 DocumentStore->documentStore",
         // #4703 follow-up
@@ -204,9 +200,9 @@ struct EnvironmentOptionalObservableGuardrailTests {
         // #4703 follow-up
         "Views/Inspector/Knowledge/EntityKindRow.swift:51 KGFocusState->kgFocusState",
         // #4703 follow-up
-        "Views/Inspector/Knowledge/KnowledgeGraph/KnowledgeGraphInspectorSection.swift:43 KGFocusState->kgFocusState",
+        "Views/Inspector/Knowledge/KnowledgeGraph/KnowledgeGraphInspectorSection.swift:40 KGFocusState->kgFocusState",
         // #4703 follow-up
-        "Views/Inspector/Knowledge/KnowledgeGraph/KnowledgeGraphInspectorSection.swift:52 ClaimStore->claimStore",
+        "Views/Inspector/Knowledge/KnowledgeGraph/KnowledgeGraphInspectorSection.swift:49 ClaimStore->claimStore",
         // #4703 follow-up
         "Views/Inspector/Notes/Annotations/AnnotationsInspectorPane.swift:12 AnnotationStore->annotationStore",
         // #4703 follow-up
@@ -241,7 +237,7 @@ struct EnvironmentOptionalObservableGuardrailTests {
         // #4703 follow-up
         "Views/Shell/Toolbar/ActivityStatusToolbarItem.swift:24 ActivityStore->activityStore",
         // #4703 follow-up
-        "Views/Shell/Toolbar/EngineStatusToolbarItem.swift:37 AppState->appState",
+        "Views/Shell/Toolbar/EngineStatusToolbarItem.swift:55 AppState->appState",
         // #4703 follow-up
         "Views/Shell/Toolbar/ModelChipToolbarItem.swift:25 AppState->appState",
         // #4703 follow-up

@@ -192,7 +192,7 @@ function Alerts({ alerts }) {
     <div class="what">${a.what}</div>
     <div class="actions" style="justify-content:flex-start">${(a.actions || []).map(x => html`<button class="btn" onClick=${() => act("alert", { id: a.id, action: x })}>${x}</button>`)}
       ${!(a.actions || []).length && html`<button class="btn" title="leave it: the alert is answered, nothing else changes" onClick=${() => act("alert", { id: a.id, action: "park" })}>park</button>`}
-      <button class="btn" title="answer it without acting: it moves to Resolved; a step still blocked behind it is parked" onClick=${() => act("alert", { id: a.id, action: "dismiss" })}>Dismiss</button></div>
+      <button class="btn" title="answer it without acting: it moves to Resolved; its step stays where it is" onClick=${() => act("alert", { id: a.id, action: "dismiss" })}>Dismiss</button></div>
   </div>`)}</div>`;
 }
 
@@ -461,6 +461,7 @@ function Machines({ st }) {
   const d = useApi("/api/machines", refetchKey(st));
   if (!d || !d.hosts) return html`<p class="muted">Machines: loading…</p>`;
   return html`<h2>Machines <span class="muted" style="font-weight:400">${d.slots_counted} slot(s) counted, ${d.parallel} at most</span></h2>
+    ${st.capacity ? html`<p class="muted">${st.capacity}</p>` : ""}
     <div class="wrap"><table><thead><tr><th>Host</th><th>Up</th><th>Gate dir</th><th>Cores</th><th>Load/core</th><th>Free RAM</th><th>Swap used</th><th>Free disk</th><th>Runs now</th><th>Slot</th></tr></thead><tbody>
     ${d.hosts.map(h => h.slots.map((s, i) => html`<tr class="row"><td>${i === 0 ? html`<b>${h.host}</b> <span class="muted">${h.in_use} of ${h.listed} in use</span>` : ""}</td>
       <td>${i === 0 ? html`<span class=${"pill " + (h.up ? "green" : "red")}>${h.up ? "up" : "down"}</span> <span class="muted">since <${Ago} ts=${h.since} /></span>` : ""}</td>
@@ -504,6 +505,7 @@ function Now({ st }) {
       ${[...d.trains].reverse().map(t => html`<tr class="row"><td class="mono">${t.id}</td><td><${Ago} ts=${t.ts} /></td><td class="mono">${(t.steps || []).join(", ")}</td>
         <td><span class=${"pill " + (t.result === "green" ? "green" : t.result ? "red" : "blue")}>${t.result || "running"}</span></td><td class="mono">${(t.landed || []).join(", ")}</td></tr>`)}</tbody></table></div>` : html`<p class="muted">No train yet.</p>`}
     ${d.waiting_for_train.length > 0 && html`<p class="muted">Waiting for the next train: <span class="mono">${d.waiting_for_train.join(", ")}</span></p>`}
+    ${d.pace && html`<p class="muted">${d.pace.pile} step(s) waiting to land${d.pace.landing_per_h != null ? html`, the trains land ${d.pace.landing_per_h} an hour` : ""}${d.pace.writers != null ? html`; writers ${d.pace.writers}: ${d.pace.writers_why}` : ""}</p>`}
     <h2>Check slots</h2><div class="wrap"><table><tbody>${d.slots.map(s => html`<tr class="row"><td class="mono">${s.slot}</td>
       <td>${s.held ? html`<span class="pill blue"><span class="dot blue pulse"></span>held</span>` : html`<span class="muted">free</span>`}</td><td>${s.name}</td><td class="mono muted">${s.holder}</td></tr>`)}</tbody></table></div>`;
 }
@@ -581,7 +583,9 @@ function Roadmap() {
         series=${[{ name: "days to zero (50%)", values: made.map(m => toDay(m.p50.all) == null ? null : toDay(m.p50.all) + Math.round((Date.parse(d.today) - Date.parse(m.day)) / 864e5)), color: "var(--orange)" }]} />`}
     </div>
     <table><tr><th>milestone</th><th>open</th><th>reaches zero</th></tr>
-      ${rows.map(([g, e]) => html`<tr class="row"><td class=${g === "all" ? "" : "mono"}>${g === "all" ? html`<b>The whole backlog</b>` : g}</td><td>${e.open}</td><td>${rng(e[win])}</td></tr>`)}</table>`;
+      ${rows.map(([g, e]) => html`<tr class="row"><td class=${g === "all" ? "" : "mono"}>${g === "all" ? html`<b>The whole backlog</b>` : g}</td><td>${e.open}</td><td>${rng(e[win])}</td></tr>`)}</table>
+    ${d.burn && Object.keys(d.burn).length > 0 && html`<h3>Burn-down</h3><table><tr><th>milestone</th><th>open</th><th>closed this week</th><th>verdicts</th></tr>
+      ${Object.entries(d.burn).map(([m, b]) => html`<tr class="row"><td class="mono">${m}</td><td>${b.open}</td><td>${b.closed_week}</td><td>${Object.entries(b.verdicts).map(([k, n]) => `${k} ${n}`).join(", ") || "none yet"}</td></tr>`)}</table>`}`;
 }
 
 // builder-console.history.all-time-index: the builder's history from the index; 30 days by default, 90 days and All a click away

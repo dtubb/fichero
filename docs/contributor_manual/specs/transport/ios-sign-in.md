@@ -217,16 +217,16 @@ puts a secret in a file a sync service copies (`sharing.synced-project-names-its
 
 *Ruled by the owner 2026-11-12 (questions 1 and 2):* the DMG builds get the shared keychain group too, so method 1 is not limited to TestFlight and App Store builds; passkeys use `tubb.ca` as the relying-party id, provided it asks nothing of the owner: the app's `webcredentials` entry is added to tubb.ca's apple-app-site-association (today it carries only `applinks`) by the site deploy. Question 5 (rotation) was left to the manager: the enrollment secret rotates every 30 days, renewed silently by the device while it is signed in, so nobody is asked anything. Question 3 the owner left open; the manager's default until the owner rules: the Mac must be unlocked to approve (the Allow sheet waits for unlock; nothing shows on the lock screen), since approving is a decision made at the Mac. Question 4 ruled by the owner: approve-on-Mac is for the owner's own devices only; other people sign in with their own accounts (username and password, later a passkey), never by an Allow sheet.
 
-1. **Keychain access group and team id** for method 1: the shared group (`<team id>.app.fichero.shared`) exists for the Dev
+1. **Answered** (owner 2026-11-12, the paragraph above: the DMG builds get the shared keychain group too) **Keychain access group and team id** for method 1: the shared group (`<team id>.app.fichero.shared`) exists for the Dev
    build only; the DMG builds carry none (`multiuser.owner-key-kept-locally-without-keychain-entitlement`, #6374). Method 1
    needs the group on the Mac AND the iOS App Store profile. Give the DMG builds the group, or ship method 1 for the App
    Store/TestFlight builds first?
-2. **Relying-party id for passkeys on `.ts.net`**: option (a) a static RP id on `tubb.ca` with every engine under it, or (b)
+2. **Answered** (owner 2026-11-12, the paragraph above: option (a), provided it asks nothing of the owner) **Relying-party id for passkeys on `.ts.net`**: option (a) a static RP id on `tubb.ca` with every engine under it, or (b)
    defer passkeys until the platforms allow a non-domain RP. (a) ties every private Mac to one public domain's AASA.
-3. **Does approve-on-Mac need the Mac unlocked?** Wait for unlock (safer, the person is there), or show the sheet on the
+3. **Ruled** (manager 2026-11-30; the owner may change it): the Mac must be unlocked to approve (the manager's default recorded above, kept). **Does approve-on-Mac need the Mac unlocked?** Wait for unlock (safer, the person is there), or show the sheet on the
    lock screen (faster, anyone at the Mac can press Allow)?
-4. **Method 2 with Multi-user on**: the owner's own devices only (this draft), or may the Allow sheet pick a person?
-5. **Rotation of the enrollment secret**: 30 days as drafted, or never (fewer rewrites, a leaked secret lives longer)?
+4. **Ruled** (manager 2026-11-30; the owner may change it): the owner's own devices only, as this draft has it. **Method 2 with Multi-user on**: the owner's own devices only (this draft), or may the Allow sheet pick a person?
+5. **Answered** (manager, recorded above on 2026-11-12: every 30 days, renewed silently) **Rotation of the enrollment secret**: 30 days as drafted, or never (fewer rewrites, a leaked secret lives longer)?
 
 ## Test matrix
 

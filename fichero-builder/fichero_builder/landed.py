@@ -9,6 +9,7 @@ that sha removed, the issues the range cites updated, and a final `done` row (sh
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import re
 import shlex
@@ -58,7 +59,8 @@ KEEP_NEWEST_PINS = 3  # local.pin.prune-keeps-live-pins (#6589): the newest pinn
 
 def pins_in_use(lanes: list[dict] | None = None) -> set[str]:
     """`pinned-<sha7>` names a live worker session or a queued step names: a step not landed or parked whose `pinned` (the copy its
-    session started from) or whose brief's `(base <sha>)` names one. A brief that cannot be read names none."""
+    session started from) or whose brief's `(base <sha>)` names one, and a running train's record (local.reliable.train-pin-is-in-use).
+    A brief or a record that cannot be read names none."""
     from fichero_builder import queue
 
     out: set[str] = set()
@@ -74,6 +76,10 @@ def pins_in_use(lanes: list[dict] | None = None) -> set[str]:
                 m = None
             if m:
                 out.add(f"pinned-{m.group(1)[:7]}")
+    for f in journal.STATE.glob("run-train-*.json"):  # the train's record lives until its row is written
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            if pin_ := json.loads(f.read_text()).get("pinned"):
+                out.add(str(pin_))
     return out
 
 

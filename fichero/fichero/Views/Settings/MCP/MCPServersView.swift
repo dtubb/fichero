@@ -69,6 +69,7 @@ struct MCPServersView: View {
                     server: server,
                     onUpdate: loadServers
                 )
+                .frame(minWidth: 350, idealWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ContentUnavailableView(
                     "No Server Selected",

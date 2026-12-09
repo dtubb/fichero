@@ -50,6 +50,9 @@ extension EngineConfig {
         // one the dev pre-action binds), so the Dev Local scheme can request UDS
         // with a plain `FICHERO_FORCE_UDS=1` and never hardcode a per-user path.
         if let flag = env["FICHERO_FORCE_UDS"], isTruthy(flag) {
+            // An engine this app did not spawn: make the fallback directory ours (0700) now, so another user cannot
+            // create it between this check and the dial. A directory that is not ours refuses the transport.
+            guard (try? prepareUDSDirectory(socketPath: udsSocketPath)) != nil else { return nil }
             return .uds(path: udsSocketPath)
         }
         return nil
@@ -226,9 +229,6 @@ extension EngineConfig {
             sandboxed: ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil,
             temporaryDirectory: NSTemporaryDirectory(), home: NSHomeDirectory(), bundleId: Bundle.main.bundleIdentifier
         )
-        // Fail loud rather than silently binding a truncated path: if even this is
-        // over the limit (pathological container prefix), that's a real bug.
-        assert(path.utf8.count <= 104, "UDS socket path exceeds sun_path limit: \(path)")
         return path
     }
 
@@ -236,11 +236,57 @@ extension EngineConfig {
     /// Unsandboxed (the Dev Local Debug build), `NSTemporaryDirectory()` is the user's `/var/folders/…/T/`, which no
     /// engine binds: the dev engine binds the container path (`start_dev_local_engine.sh`), and the app reached it only
     /// through a hand-made symlink (2026-11-28). Pure so both cases are tested.
-    nonisolated static func udsSocketPath(sandboxed: Bool, temporaryDirectory: String, home: String, bundleId: String?) -> String {
-        guard !sandboxed, let bundleId, !bundleId.isEmpty else {
-            return (temporaryDirectory as NSString).appendingPathComponent("fichero.sock")
+    ///
+    /// `sun_path` holds 104 bytes on macOS, and a long home (an external-disk home, a long container prefix) overflows
+    /// the container path. Then the socket falls back to `fichero.sock` in the user's own `/tmp/fichero-<uid>`
+    /// directory. `/tmp` is shared, so that directory is 0700 and its owner is checked by `prepareUDSDirectory` before
+    /// the engine binds. The name depends on the uid only, so the app, `start_fichero_server.sh` and
+    /// `fichero_cli/client.py` agree whatever "home" each one sees. A sandboxed build cannot create files in `/tmp`
+    /// without a temporary-exception entitlement, so there `prepareUDSDirectory` throws and the launch fails with that reason.
+    nonisolated static let udsSocketPathLimit = 104
+
+    nonisolated static func udsSocketPath(
+        sandboxed: Bool, temporaryDirectory: String, home: String, bundleId: String?, uid: uid_t = getuid()
+    ) -> String {
+        let preferred: String
+        if !sandboxed, let bundleId, !bundleId.isEmpty {
+            preferred = (home as NSString).appendingPathComponent("Library/Containers/\(bundleId)/Data/tmp/fichero.sock")
+        } else {
+            preferred = (temporaryDirectory as NSString).appendingPathComponent("fichero.sock")
         }
-        return (home as NSString).appendingPathComponent("Library/Containers/\(bundleId)/Data/tmp/fichero.sock")
+        if preferred.utf8.count <= udsSocketPathLimit { return preferred }
+        return "/tmp/fichero-\(uid)/fichero.sock"
+    }
+
+    enum UDSDirectoryError: Error, Equatable {
+        case notOwnerOnly(String)
+    }
+
+    /// Makes the fallback socket directory 0700 and refuses one that is a symlink, another user's, or open to others.
+    /// Any other socket path keeps its parent as before (the container `tmp` is private to the user).
+    static func prepareUDSDirectory(socketPath: String = udsSocketPath, uid: uid_t = getuid()) throws {
+        let dir = (socketPath as NSString).deletingLastPathComponent
+        guard dir == "/tmp/fichero-\(uid)" else { return }
+        if mkdir(dir, 0o700) != 0, errno != EEXIST { throw UDSDirectoryError.notOwnerOnly("\(dir): mkdir failed (errno \(errno))") }
+        guard isOwnerOnlyDirectory(dir, uid: uid) else {
+            throw UDSDirectoryError.notOwnerOnly("\(dir) is not a 0700 directory owned by this user")
+        }
+    }
+
+    /// Check-only form: false when the fallback directory exists but is a symlink, another user's, or open to others.
+    /// A socket path outside the fallback, or a fallback directory not made yet (nothing to dial), is trusted.
+    /// Every dial or adopt of a socket we did not just spawn asks this first.
+    nonisolated static func udsDirectoryTrusted(socketPath: String, uid: uid_t = getuid()) -> Bool {
+        let dir = (socketPath as NSString).deletingLastPathComponent
+        guard dir == "/tmp/fichero-\(uid)" else { return true }
+        var info = stat()
+        if lstat(dir, &info) != 0 { return errno == ENOENT }
+        return isOwnerOnlyDirectory(dir, uid: uid)
+    }
+
+    nonisolated private static func isOwnerOnlyDirectory(_ dir: String, uid: uid_t) -> Bool {
+        var info = stat()
+        return lstat(dir, &info) == 0 && (info.st_mode & S_IFMT) == S_IFDIR && info.st_uid == uid && info.st_mode & 0o077 == 0
     }
 
     /// Pure strategy → transport mapping, dependency-injected so all five cases

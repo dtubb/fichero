@@ -78,7 +78,9 @@ enum AppSource {
         // above it. When the variable names a checkout that holds the
         // landmark, that is the root; otherwise the walk below decides.
         if let checkout = environment["CI_PRIMARY_REPOSITORY_PATH"], !checkout.isEmpty {
-            let candidate = URL(fileURLWithPath: checkout).appendingPathComponent("fichero")
+            // The app target sits at <repo>/fichero/fichero (the Xcode project
+            // directory is itself named fichero).
+            let candidate = URL(fileURLWithPath: checkout).appendingPathComponent("fichero/fichero")
             var isDirectory: ObjCBool = false
             if FileManager.default.fileExists(
                 atPath: candidate.appendingPathComponent(landmark).path,
@@ -228,9 +230,10 @@ enum AppSource {
     /// passes every assertion it makes.
     static func swiftFiles(
         under subdirectory: String,
-        from filePath: String = #filePath
+        from filePath: String = #filePath,
+        environment: [String: String] = ProcessInfo.processInfo.environment
     ) throws -> [(path: String, code: String)] {
-        let root = try root(from: filePath)
+        let root = try root(from: filePath, environment: environment)
         let directory = root.appendingPathComponent(subdirectory)
         // Existence is checked SEPARATELY from enumeration, because
         // `enumerator(at:)` returns a perfectly good enumerator for a directory

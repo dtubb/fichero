@@ -212,3 +212,50 @@ def test_a_research_note_audits_a_digest_and_its_redo_restores_the_same_note(cli
     assert redo.status_code == 200, redo.text
     back = db.get(ResearchNote, note_id)
     assert back is not None and back.content == secret
+
+
+def test_a_browser_save_writes_one_audit_row_and_its_inverse_takes_the_document_back(client, db, monkeypatch):
+    """#4435: `POST /api/research/tools/browser-save` imports a page through `research.browser_save`: one audit row,
+    undone through the registry route by deleting the document it made."""
+    import os
+    import tempfile
+    from unittest.mock import AsyncMock, patch
+
+    from fichero_server.models import Document
+
+    monkeypatch.setenv(
+        "FICHERO_LIBRARY_ALLOWED_ROOTS",
+        os.pathsep.join(p for p in (os.environ.get("FICHERO_LIBRARY_ALLOWED_ROOTS", ""), tempfile.gettempdir()) if p),
+    )
+
+    class _Page:
+        content = b"<html><body>a saved page</body></html>"
+        headers = {"content-type": "text/html"}
+
+    patches = [
+        patch("fichero_server.api.routes.research.tools._is_sandbox_violation", AsyncMock(return_value=False)),
+        patch("fichero_server.api.routes.research.tools._is_safe_url", AsyncMock(return_value=(True, ""))),
+        patch("fichero_server.api.routes.research.tools._safe_http_get", AsyncMock(return_value=_Page())),
+    ]
+    for p in patches:
+        p.start()
+    try:
+        before = len(db.all(ActionAudit))
+        saved = client.post(
+            "/api/research/tools/browser-save",
+            json={"url": "https://example.com/archive/page.html", "project_id": "proj-1"},
+        )
+    finally:
+        for p in patches:
+            p.stop()
+
+    assert saved.status_code == 200 and saved.json()["success"] is True, saved.text
+    document_id = saved.json()["document_id"]
+    rows = db.all(ActionAudit)[before:]
+    assert [row.action_name for row in rows] == ["research.browser_save"]
+    assert db.get(Document, document_id).metadata["source_url"] == "https://example.com/archive/page.html"
+
+    undone = client.post(f"/api/actions/audit/{rows[0].id}/undo")
+    assert undone.status_code == 200, undone.text
+    gone = db.get(Document, document_id)
+    assert gone is None or gone.deleted_at is not None

@@ -594,15 +594,15 @@ to `ui/activity-pane.md`. `ai.where.ready-shows-the-pair` stays here: Ready show
 
 1. **Fallback across places.** *Ruled 2026-10-08:* another place only when that place is free (no
    cost), and only after asking the person, never silently (`ai.where.fallback-free-and-asked`).
-2. **Is a server on the person's own machine "leaving the Mac"?** *Recommend:* a third egress
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a third egress class, "your machine". **Is a server on the person's own machine "leaving the Mac"?** *Recommend:* a third egress
    class, "your machine", which a project that keeps its pages here may allow separately (a lab
    machine on Tailscale is not a company in another country).
-3. **Equivalents across builds.** *Recommend:* same weights in another quantisation is offered as
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Equivalents across builds.** *Recommend:* same weights in another quantisation is offered as
    an equivalent, labelled, and measured on its own; never ranked on the other build's score.
-4. **Hugging Face: Inference Providers or dedicated Endpoints?** *Recommend:* both, as two kinds of
+4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: both, as two kinds of place under the one token. Neither is on by default; each is under the spending caps. **Hugging Face: Inference Providers or dedicated Endpoints?** *Recommend:* both, as two kinds of
    place under the one token: providers by the token, endpoints by the hour with their cold start
    stated.
-5. **Where does this spec's milestone live?** It is filed under `ai-settings` with
+5. **Ruled** (manager 2026-11-30; the owner may change it): it stays under `ai-settings`. **Where does this spec's milestone live?** It is filed under `ai-settings` with
    `ai/local-runtimes.md`; if the maintainer prefers the `source-model` milestone (where #5582
    sits), the header changes and nothing else.
 

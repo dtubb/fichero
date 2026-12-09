@@ -148,8 +148,9 @@ paths are under `fichero-server/src/fichero_server/`, app paths under `fichero/f
   `test_graph_reasoning` (460). Callers to move: none in source.
   Test: gone; unchanged: the graph route tests under `tests/unit/kg/`.
 - `one-path.engine.one-match-scorer` [GAP] (#7174) — Entity matches are scored in `knowledge/dedupe.py`. Goes:
-  `knowledge/probabilistic_scorer.py` (160 lines; `kg/kg-confidence-and-provenance.md` says it "is called by nothing")
+  `<knowledge/probabilistic_scorer.py>` (160 lines; `kg/kg-confidence-and-provenance.md` says it "is called by nothing")
   with its test file `test_probabilistic_scorer` (202) and one import in `test_kg_untested_symbols`. Callers: none in source.
+  Built: deleted by #6766.
   Test: gone; unchanged: the dedupe tests under `tests/unit/kg/`.
 - `one-path.dead.engine-symbols-workflows-knowledge` [GAP] (#7174) — Goes: the 45 symbols with no reference in `workflows/`,
   `workflows/tools/`, `knowledge/`, `formats/` and `fichero_cli/` (529 lines; the review's appendix A), 19 of them
@@ -429,7 +430,7 @@ reset a test calls) stays with a one-line waiver; everything else goes with the 
 - `one-path.engine.one-undo-log` [GAP] (#7174) — Question 9. Undo is the action registry's
   (`POST /api/actions/audit/{id}/undo`). Goes by an existing ruling (`harness/audited-action-layer.md`:
   "`mutations.py::undo_mutation` is ruled to retire (2026-10-04)"): `MutationLog` (`models/knowledge.py:1721`) with
-  its undo route (`api/routes/kg/mutations.py:139`) and its 7 write sites. Waits for the answer: the entity-curation
+  its undo route (`POST /api/kg/mutations/{id}/undo`) and its 7 write sites. Waits for the answer: the entity-curation
   audit undo (`api/routes/kg/entity_curation.py:669`, `:812`). About 400 lines.
   Test: gone; unchanged: `tests/unit/api/test_action_undo.py`.
 - `one-path.engine.one-url-guard` [GAP] (#7174) — Question 13. A URL the engine fetches is judged by
@@ -943,37 +944,37 @@ before Stage 1 here, so nothing rises while it is lowered. Stage 4 steps start w
 Only where no spec names the path that stays. Each names the lines it decides and what each answer does; the number
 is the one the review used.
 
-1. **Does a generated CLI command or MCP tool count as a route's caller?** Decides the six `one-path.contract.*`
+1. **Ruled** (manager 2026-11-30; the owner may change it): the lean: yes for a route that wraps a registered action; no for the 13 whole modules the app never called, each of which needs an app caller, a hand-written command, a spec line or its removal. Where the app can reach an action both ways it uses the typed route. **Does a generated CLI command or MCP tool count as a route's caller?** Decides the six `one-path.contract.*`
    route lines and `one-path.contract.one-door-per-action`. Yes: the 260 operations are the agent surface and stay,
    each with a reason in the known-gaps file, and only the deprecated one goes. No: each needs an app caller, a
    hand-written command, a spec line or a removal. Either way: for an action the app can reach by typed route and by
    name, which door does the app use? Lean: yes for routes that wrap a registered action (they are the typed doors of
    the action surface); no for the 13 whole modules the app never called.
-2. **May the eight waived dead view files go** (`one-path.dead.waived-view-files`, 986 lines)? Lean: yes; nothing
+2. **Ruled** (manager 2026-11-30; the owner may change it): the lean: yes. **May the eight waived dead view files go** (`one-path.dead.waived-view-files`, 986 lines)? Lean: yes; nothing
    builds them and the Activity pane replaced the largest.
-3. **Is the legacy canvas "revert path" still wanted** (`one-path.app.one-canvas-renderer-2d`, `-3d`)? No control
+3. **Ruled** (manager 2026-11-30; the owner may change it): the lean: no; both go with their flags. **Is the legacy canvas "revert path" still wanted** (`one-path.app.one-canvas-renderer-2d`, `-3d`)? No control
    reaches it today. Lean: no; delete both with their flags.
-4. **Schedules and file triggers: keep as a feature or retire with the Automation menu**
+4. **Ruled** (manager 2026-11-30; the owner may change it): kept: `ui/automation.md` specifies schedules and triggers as a feature (dev tier, promoted after #4705's increment). They send through the one job queue, and the second scheduler's own run loop is what goes. **Schedules and file triggers: keep as a feature or retire with the Automation menu**
    (`one-path.engine.one-scheduler-and-watcher`)? Keep: they start at engine start and send through the job queue.
    Retire: 2,616 lines go. No lean: it is a product call.
-5. **Should the "OpenAPI models only" guard of the June reform plan be built**, with today's mirror types as its
+5. **Ruled** (manager 2026-11-30; the owner may change it): the lean: yes. **Should the "OpenAPI models only" guard of the June reform plan be built**, with today's mirror types as its
    baseline (`one-path.app.generated-types-only`)? Lean: yes.
-6. **Does "one route, one tool" hold for CLI commands as it does for MCP tools**
+6. **Ruled** (manager 2026-11-30; the owner may change it): the lean: yes. **Does "one route, one tool" hold for CLI commands as it does for MCP tools**
    (`one-path.cli.one-route-one-command`)? Lean: yes.
-7. **The seven unwired engine modules and the agent-consent sheet: finish or drop**, one answer each
+7. **Ruled** (manager 2026-11-30; the owner may change it): one test for each: a module that a spec's behaviour line names is finished by that spec's step and stays; a module no spec line names is dropped. The step lists which is which before it deletes anything. **The seven unwired engine modules and the agent-consent sheet: finish or drop**, one answer each
    (`one-path.leftovers.unwired-modules`).
-8. **Should macOS and iOS coordinators share one body by rule** (`one-path.dup.platform-twins`)? Lean: yes; the iOS
+8. **Ruled** (manager 2026-11-30; the owner may change it): the lean: yes. **Should macOS and iOS coordinators share one body by rule** (`one-path.dup.platform-twins`)? Lean: yes; the iOS
    twins already fell behind.
-9. **Does the entity-curation audit undo retire into the action registry's undo**, as `mutations.py` is ruled to
+9. **Ruled** (manager 2026-11-30; the owner may change it): the lean: yes, as `mutations.py` is already ruled to. **Does the entity-curation audit undo retire into the action registry's undo**, as `mutations.py` is ruled to
    (`one-path.engine.one-undo-log`)? Lean: yes.
 10. **Which launch-time migrations and legacy keys can go, and when may an engine migration be dropped**: a version
     stamp, or idempotent forever (`one-path.leftovers.app-launch-migrations`, `one-path.leftovers.engine-migrations`,
     and two symbols of `one-path.tests-only.engine-db`)?
-11. **`FICHERO_STREAM_ELEMENTWISE`: turn on and delete the flag, or delete it with its branch?
+11. **Ruled** (manager 2026-11-30; the owner may change it): `FICHERO_STREAM_ELEMENTWISE`: turned on and the flag deleted, as migration step 5 of `ui/activity-pane.md` already says. `FICHERO_EMBEDDINGS_INT8`: the flag and its quantise blocks go; the two columns stay unused until a schema step of their own removes them. **`FICHERO_STREAM_ELEMENTWISE`: turn on and delete the flag, or delete it with its branch?
     `FICHERO_EMBEDDINGS_INT8`: drop with its two columns** (`one-path.flags.engine-switches`)?
-12. **Does the engine's dev-worker door (`/api/workers`) go** now that the builder is its own package
+12. **Ruled** (manager 2026-11-30; the owner may change it): the lean: yes. **Does the engine's dev-worker door (`/api/workers`) go** now that the builder is its own package
     (`one-path.engine.builder-owns-workers`)? Lean: yes.
-13. **Are the route copy's two extra URL refusals wanted on every door** (`one-path.engine.one-url-guard`)? Lean: yes,
+13. **Ruled** (manager 2026-11-30; the owner may change it): the lean: yes. **Are the route copy's two extra URL refusals wanted on every door** (`one-path.engine.one-url-guard`)? Lean: yes,
     the one guard keeps the stricter rules.
-14. **Does `ClaimFocusState` fold into `KGFocusState`** (`one-path.app.one-focus-state`)? Lean: yes.
+14. **Ruled** (manager 2026-11-30; the owner may change it): the lean: yes. **Does `ClaimFocusState` fold into `KGFocusState`** (`one-path.app.one-focus-state`)? Lean: yes.
 15. **Does the compiled-out in-memory transport stay** (#5271; `one-path.leftovers.in-memory-transport`)?

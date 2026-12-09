@@ -28,6 +28,7 @@ class SavedSearchService {
     func saveSearch(
         query: String,
         isSmartSearch: Bool = true,
+        filters: [String: String]? = nil,
         searchType: String = "hybrid",
         sortBy: String = "relevance",
         sortDirection: String = "desc"
@@ -35,6 +36,7 @@ class SavedSearchService {
         let request = Components.Schemas.SavedSearchCreate(
             query: query,
             isSmartSearch: isSmartSearch,
+            filters: try filters.map { .init(additionalProperties: try Self.objectContainer($0)) },
             searchType: searchType,
             sortBy: sortBy,
             sortDirection: sortDirection
@@ -97,13 +99,14 @@ class SavedSearchService {
 
     /// Rename a saved search.
     func renameSavedSearch(_ id: String, newName: String) async throws -> SavedSearchAPI {
-        return try await updateSavedSearch(id, query: newName)
+        return try await updateSavedSearch(id, name: newName)
     }
 
     /// Update a saved search.
     func updateSavedSearch(
         _ id: String,
         query: String? = nil,
+        name: String? = nil,
         isSmartSearch: Bool? = nil,
         filters: [String: String]? = nil,
         searchType: String? = nil,
@@ -115,15 +118,12 @@ class SavedSearchService {
         // everything into additionalProperties silently dropped writes.
         var filtersPayload: Components.Schemas.SavedSearchUpdate.FiltersPayload?
         if let filters = filters {
-            let castFilters: [String: any Sendable] = filters.reduce(into: [:]) { acc, pair in
-                acc[pair.key] = pair.value
-            }
-            let container = try OpenAPIObjectContainer(unvalidatedValue: castFilters)
-            filtersPayload = .init(additionalProperties: container)
+            filtersPayload = .init(additionalProperties: try Self.objectContainer(filters))
         }
 
         let request = Components.Schemas.SavedSearchUpdate(
             query: query,
+            name: name,
             isSmartSearch: isSmartSearch,
             filters: filtersPayload,
             searchType: searchType,
@@ -145,7 +145,9 @@ class SavedSearchService {
             if let index = savedSearches.firstIndex(where: { $0.id == id }) {
                 if let newQuery = query {
                     savedSearches[index].query = newQuery
-                    savedSearches[index].name = newQuery  // name is usually same as query
+                }
+                if let newName = name {
+                    savedSearches[index].name = newName
                 }
                 if let newFolderPath = folderPath {
                     savedSearches[index].folderPath = newFolderPath
@@ -193,13 +195,21 @@ class SavedSearchService {
 
     // MARK: - Type Conversion
 
+    private static func objectContainer(_ filters: [String: String]) throws -> OpenAPIObjectContainer {
+        let cast: [String: any Sendable] = filters.reduce(into: [:]) { acc, pair in acc[pair.key] = pair.value }
+        return try OpenAPIObjectContainer(unvalidatedValue: cast)
+    }
+
     /// Convert generated type to app type
     private func convertToSavedSearchAPI(_ generated: Components.Schemas.SavedSearchResponse) -> SavedSearchAPI {
         SavedSearchAPI(
             id: generated.id,
             query: generated.query,
+            name: generated.name,
             isSmartSearch: generated.isSmartSearch,
-            filters: nil,
+            filters: generated.filters.map { payload in
+                payload.additionalProperties.value.compactMapValues { $0 as? String }
+            },
             searchType: generated.searchType,
             sortBy: generated.sortBy,
             sortDirection: generated.sortDirection,
@@ -212,11 +222,12 @@ class SavedSearchService {
     private func savedSearch(from api: SavedSearchAPI) -> SavedSearch {
         SavedSearch(
             id: api.id,
-            name: api.query,
+            name: api.name ?? api.query,
             query: api.query,
             // ponytail: backend filter mapping is still stringly; add typed
             // decode when the panel is wired back in.
             filters: SearchFilters(),
+            savedFilters: api.filters ?? [:],
             searchType: api.searchType,
             sortBy: api.sortBy,
             sortDirection: api.sortDirection,

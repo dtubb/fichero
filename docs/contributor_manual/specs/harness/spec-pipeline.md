@@ -171,7 +171,7 @@ second markdown-bullet parser — one parser, one bug surface.
 
 ## Open questions for the creative director
 
-1. `MILESTONE_PRIORITY`'s seed order (modes-to-panes, panes-workspaces, workflows, research,
+1. **Ruled** (manager 2026-11-30; the owner may change it): not ratified separately: the queue's order is `roadmap.yaml` and `build-order.md` now, and the seed list is only the fallback for a milestone neither names. `MILESTONE_PRIORITY`'s seed order (modes-to-panes, panes-workspaces, workflows, research,
    automation, kg-tables, kg-entity-inspector, kg-readable-representation, ui-test-harness,
    ui-testing-strategy) was given verbatim in the dispatch brief — ratify as-is, or reorder?
 2. **Answered** (design lead 2026-10-04, applying the spec's lean): Yes, the daily check runs strict once the backlog is worked down. Rule (f) (orphan open issues) defaults to INFO, `--strict` promotes to failure. Should the

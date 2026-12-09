@@ -25,15 +25,13 @@ api/routes/document/artifacts.py::_action_translate 1
 api/routes/document/artifacts.py::_delete_artifact_impl 2
 api/routes/document/artifacts.py::align_transcript_to_regions 1
 api/routes/document/compare_readings.py::_model_label 1
-api/routes/document/documents.py::import_file 1
 api/routes/document/documents.py::related_documents 2
-api/routes/entity/entities.py::delete_entity_impl 2
+api/routes/entity/entities.py::delete_entity_impl 1
 api/routes/entity/inspector.py::inspector 2
 api/routes/ingest/core.py::_apply_sidecar_renditions 1
 api/routes/ingest/core.py::_import_manifest_folder 1
 api/routes/ingest/core.py::_upsert_sidecar_entities 1
 api/routes/ingest/core.py::ingest_folder.do_background_ingest.on_document 2
-api/routes/kg/mutations.py::undo_mutation 1
 api/routes/kg/nlp_draft_purge.py::_action_purge_nlp_draft 2
 api/routes/kg/nlp_draft_purge.py::_emit_purge_changes 2
 api/routes/kg/predictions.py::apply_prediction_run 1

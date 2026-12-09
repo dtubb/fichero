@@ -1,5 +1,5 @@
 """Unit tests for scripts/check_store_wholesale_reload.py (pins the
-observable-data-layer / no-wholesale-list-rerender rule, #4824).
+spec: observable-data-layer, the no-wholesale-list-rerender rule, #4824).
 """
 from __future__ import annotations
 

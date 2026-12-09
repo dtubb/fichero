@@ -32,7 +32,7 @@ def settings(library: Path) -> dict[str, float]:
 
 def settings_hash(cards: list[dict[str, Any]]) -> str:
     """The step's settings as one short hash: the cards the try ran, their models and answers, in a fixed order."""
-    return hashlib.sha1(json.dumps(cards, sort_keys=True, default=str).encode()).hexdigest()[:16]
+    return hashlib.sha1(json.dumps(cards, sort_keys=True, default=str).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 def page_record(db: Any, library: Path, page_id: str, copy_page_id: str, *, card_ids: list[str], hash_: str) -> dict[str, Any]:

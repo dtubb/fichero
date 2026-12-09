@@ -191,3 +191,17 @@ def test_a_train_cleared_done_step_alone_raises_no_check_stall(stalled):
     _set(False, state="done", head="h1", entered_at=1000.0, train_cleared="train-1")
     assert queue.check_stall(now=1000.0 + queue.CHECK_STALL_S + 1) is None
     assert not [r for r in journal.read() if r["event"] == "alert"]
+
+
+def test_the_paused_done_alert_names_what_waits_behind_it(st):
+    (st / "b2").write_text("brief 2")
+    queue.add("m2", "/w/m2", "2", str(st / "b2"), [8])
+    _set(True, state="done", head="h1")
+    lanes = queue.load()
+    lanes[1]["steps"][0].update(state="train", train_wait_land="train-x", train_after=["m1/1"])
+    queue.save(lanes)
+    fake = Fake()
+    fake.procs.ahead_of_origin = lambda lane: True
+    queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
+    (a,) = [r for r in journal.read() if r["event"] == "alert" and "paused with a DONE head" in r["what"]]
+    assert "m2/2 wait behind it" in a["what"]

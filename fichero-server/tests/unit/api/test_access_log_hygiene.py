@@ -36,7 +36,7 @@ def test_failures_on_noisy_paths_still_log():
 def test_everything_else_still_logs():
     f = _QuietSteadyStateAccessLog()
     assert f.filter(_record("/api/documents/abc", 200)) is True
-    assert f.filter(_record("/api/documents/import", 200)) is True
+    assert f.filter(_record("/api/documents/import-batch", 200)) is True
 
 
 def test_malformed_records_pass_through():

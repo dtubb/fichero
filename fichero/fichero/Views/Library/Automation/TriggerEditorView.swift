@@ -78,7 +78,7 @@ struct TriggerEditorView: View {
                 maxConcurrent: $maxConcurrent,
                 error: error
             )
-            .frame(minWidth: 350, idealWidth: 400, maxWidth: 500)
+            .frame(minWidth: 350, idealWidth: 400, maxWidth: 500, maxHeight: .infinity)
 
             TriggerEditorPreviewPanel(
                 name: name,
@@ -95,7 +95,7 @@ struct TriggerEditorView: View {
                 maxConcurrent: maxConcurrent,
                 batchDelaySeconds: batchDelaySeconds
             )
-            .frame(minWidth: 300, idealWidth: 350)
+            .frame(minWidth: 300, idealWidth: 350, maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationTitle(isEditing ? "Edit Trigger" : "New Trigger")
         .toolbar {

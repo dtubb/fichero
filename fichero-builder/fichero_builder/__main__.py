@@ -118,7 +118,7 @@ def main(argv=None) -> int:
     rv.add_argument("--changed-since", help="list: only items whose verdict was set after this ts (2026-11-24T10:00:00)")
     rv.add_argument("--repo-dir", default=str(Path.cwd())), rv.add_argument("--report", help="check: the report file (default review-<area>.md in the review worktree)")
     rv.add_argument("--base", help="start: the commit the review worktree is made from (default origin/<[land].branch>)"), rv.add_argument("--scope", default="", help="start: what the review covers, in the brief")
-    rv.add_argument("--milestone", help="approve: the milestone the issues are filed in"), rv.add_argument("--spec", help="approve: the review's spec, relative to the worktree")
+    rv.add_argument("--milestone", help="start: fetch this milestone's issues into the brief; approve: the milestone the issues are filed in"), rv.add_argument("--spec", help="start: fetch the issues of this spec's milestone into the brief; approve: the review's spec, relative to the worktree")
     rv.add_argument("--after", default="", help="approve: the build-order line the milestone goes after (default last)"), rv.add_argument("--desc", default="", help="approve: the build-order line's text")
     rv.add_argument("--written-by", default="", help="start, approve: the Written-By trailer's text (the model and harness, from the brief)")
     rv.add_argument("--gh", default="gh"), rv.add_argument("--enqueue", action="store_true", help="approve: after the spec commit has landed, queue the milestone's steps (builder milestone M --enqueue)")
@@ -163,8 +163,9 @@ def main(argv=None) -> int:
     gw = sub.add_parser("github-watch", help="one pass over GitHub (the tests and security workflows on the land branch, Xcode Cloud, the release branch's reds as info): alerts for what failed")
     gw.add_argument("--root", default=str(Path.cwd()), help="the checkout holding harness.toml; gh runs from it")
     gw.add_argument("--state", help="where the journal lives (default: the owner's journal dir)")
-    q = sub.add_parser("queue", help="one long-running worker per lane, fed step by step: no action prints the steps; add; run (the owner-side loop; push only with --push); pause (no new step is fed); stop (the worker commits what is green and its session ends; the tree is kept); resume; hold-trains (the train running finishes, none starts: a hand landing or a restart waits for it; release-trains ends it)")
-    q.add_argument("action", nargs="?", choices=["add", "run", "pause", "resume", "tell", "stop", "move", "park", "unpark", "drop", "landed", "moved", "said-done", "hold-trains", "release-trains"])
+    q = sub.add_parser("queue", help="one long-running worker per lane, fed step by step: no action prints the steps; add; run (the owner-side loop; push only with --push); pause (no new step is fed); stop (the worker commits what is green and its session ends; the tree is kept); resume; hold-trains (the train running finishes, none starts: a hand landing or a restart waits for it; release-trains ends it); train-size N (the next train's size; editing train-memory.json by hand has no effect)")
+    q.add_argument("action", nargs="?", choices=["add", "run", "pause", "resume", "tell", "stop", "move", "park", "unpark", "drop", "landed", "moved", "said-done", "hold-trains", "release-trains", "train-size"])
+    q.add_argument("size", nargs="?", type=int, help="train-size: the next train's size (the loop reads it each tick)")
     q.add_argument("--to", type=int, help="move: the step's new index in the lane's steps (below the cursor = next; past the end = last); with no --step, the lane's new index among the lanes")
     q.add_argument("--grace", type=float, default=300.0, help="stop: seconds the worker has to commit what is green before its session is closed")
     q.add_argument("--text", help="tell: the finding to put into the lane's live session"), q.add_argument("--file", help="tell: read the finding from this file")
@@ -263,8 +264,8 @@ def main(argv=None) -> int:
     ln.add_argument("--gh", default="gh"), ln.add_argument("--state")
     od = sub.add_parser("order", help="the owner's build order (JSON {order, parked}) as one commit on branch build-order, queued as a tiny batch the loop lands")
     od.add_argument("--file", required=True), od.add_argument("--root", default=str(Path.cwd())), od.add_argument("--state")
-    rm = sub.add_parser("roadmap", help="the roadmap as data: `check` refuses a milestone in no phase, in two, or not in build-order.md or on GitHub, and a phase with no exit; `questions` lists the owner's unanswered questions")
-    rm.add_argument("what", choices=("check", "questions")), rm.add_argument("--root", default=str(Path.cwd())), rm.add_argument("--gh", default="gh")
+    rm = sub.add_parser("roadmap", help="the roadmap as data: `check` refuses a milestone in no phase, in two, or not in build-order.md or on GitHub, and a phase with no exit; `areas` prints a `Spec: <area>` title per code area with no spec; `questions` lists the owner's unanswered questions")
+    rm.add_argument("what", choices=("check", "questions", "areas")), rm.add_argument("--root", default=str(Path.cwd())), rm.add_argument("--gh", default="gh")
     rm.add_argument("--json", action="store_true"), rm.add_argument("--all", action="store_true", help="questions: answered ones too"), rm.add_argument("--state")
     tb = sub.add_parser("triage-bulk", help="the backlog triage in bulk: `plan` reads only; `apply` closes the next 50 with evidence, a tenth reviewed by a second model; `undo BATCH` reopens a batch")
     tb.add_argument("what", choices=("plan", "judge", "apply", "recheck", "undo")), tb.add_argument("batch", nargs="?", default="")
@@ -304,6 +305,9 @@ def main(argv=None) -> int:
     w.add_argument("--root", default=str(Path.cwd())), w.add_argument("--session", default="harness")
     w.add_argument("--tick", type=float, default=30.0)
     w.add_argument("--state", help="where the journal, patches, ladder and verdicts live (default: the owner's journal dir)")
+    bn = sub.add_parser("burn", help="the burn-down: `add <milestone>` makes the lane burn-<milestone> with its [loop].only entry and first step (spec-1 when the milestone has no spec in the builder's format, else burn-1); `add '(none)'` is the pass over issues with no milestone; `owner` lists the awaiting-owner issues; `counts` prints each burn milestone's open and closed-this-week counts and verdicts")
+    bn.add_argument("what", choices=["add", "owner", "counts"]), bn.add_argument("milestone", nargs="?", default="")
+    bn.add_argument("--root", default=str(Path.cwd())), bn.add_argument("--gh", default="gh"), bn.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     st = sub.add_parser("steps", help="file one issue per build-order step of an APPROVED spec under its milestone; a second run updates")
     st.add_argument("--spec", required=True), st.add_argument("--gh", default="gh"), st.add_argument("--dry-run", action="store_true")
     st.add_argument("--state", help="where the journal lives (default: the owner's journal dir)")
@@ -322,6 +326,10 @@ def main(argv=None) -> int:
             return 2
         return check_tool.run_routed(args[2:], Path.cwd(), check_tool.load(check_tool.pinned_root(Path.cwd())))
     a = ap.parse_args(args)
+    if a.cmd == "burn":
+        from fichero_builder import burn
+
+        return burn.main(a)
     if a.cmd == "milestone":
         import tomllib
 
@@ -343,19 +351,28 @@ def main(argv=None) -> int:
         if not a.spec:
             print("REFUSED: --spec is needed when the milestone is named")
             return 1
+        if not Path(a.spec).is_absolute():  # --spec is read against --repo-dir, never the cwd
+            a.spec = str(Path(a.repo_dir) / a.spec)
+        if not Path(a.spec).is_file():
+            print(f"REFUSED: the spec {a.spec} is not a file (--spec is read against --repo-dir)")
+            return 1
         order = milestone.build_order(a.spec, root=a.repo_dir)
         planned = milestone.plan(milestone.list_issues(a.name, gh=a.gh, cwd=str(a.repo_dir)), order, milestone.spec_slug(a.spec))
         planned = {**planned, "clusters": milestone.split_big(planned["clusters"])}
         rules_doc = tomllib.loads((Path(a.repo_dir) / "harness.toml").read_text())
         base = a.base or resolve(a.repo_dir, "origin/" + rules_doc.get("land", {}).get("branch", ""))
         rules = rules_doc.get("brief", {}).get("rules", "")
-        written = milestone.write_briefs(planned, out=a.out, repo_dir=a.repo_dir, base=base, rules=rules,
-                                         fetch=lambda n: brief_tool.fetch_issue(n, gh=a.gh), cluster=brief_tool.cluster_for(a.repo_dir, need_tests="check" in rules_doc),
-                                         spec_path=a.spec, binary=codemap.owner_binary(a.repo_dir), lane=queue.slug(a.name) if a.enqueue else "")
+        try:
+            written = milestone.write_briefs(planned, out=a.out, repo_dir=a.repo_dir, base=base, rules=rules,
+                                             fetch=lambda n: brief_tool.fetch_issue(n, gh=a.gh), cluster=brief_tool.cluster_for(a.repo_dir, need_tests="check" in rules_doc),
+                                             spec_path=a.spec, binary=codemap.owner_binary(a.repo_dir), lane=queue.slug(a.name) if a.enqueue else "", queued=milestone.queued_steps(queue.slug(a.name)) if a.enqueue else ())
+        except brief_tool.Refused as e:
+            print(f"REFUSED: {e}")
+            journal.append("milestone", refused="brief", detail=str(e))
+            return 1
         for c, p in zip(planned["clusters"], written):
             print(f"Step {c['step']}: {', '.join('#%d' % i['number'] for i in c['issues'])} -> {p}")
         if a.enqueue:
-            journal.STATE = Path(a.state) if a.state else journal.STATE
             workroot = rules_doc.get("jail", {}).get("workroot", "")
             lane = queue.slug(a.name)
             for c, p in zip(planned["clusters"], written):

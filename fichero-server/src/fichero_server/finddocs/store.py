@@ -69,9 +69,9 @@ def proposals(db: Any, folder_id: str | None = None, *, superseded: bool = True)
     from fichero_server.models import Artifact
 
     rows = [a for a in db.query(Artifact, artifact_type=ARTIFACT_TYPE) if a.model == MODEL]
+    if folder_id is not None:  # another folder's proposal is never read: one unreadable one blocks only its own folder
+        rows = [a for a in rows if isinstance(a.data, dict) and a.data.get("folder_id") == folder_id]
     found = [DocumentsProposal.model_validate(a.data) for a in rows]
-    if folder_id is not None:
-        found = [p for p in found if p.folder_id == folder_id]
     if not superseded:
         found = [p for p in found if p.state != "superseded"]
     return sorted(found, key=lambda p: (p.created_at or "", p.id), reverse=True)

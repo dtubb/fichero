@@ -39,6 +39,7 @@ extension PDFPageView.Coordinator {
     /// claim-source sweeps, so the three never clear each other.
     func applyOCRBoxes(to view: PDFView) {
         guard let page = view.currentPage else { return }
+        boxesDrawnAtScale = view.scaleFactor
         for existing in page.annotations where existing.userName == Self.ocrBoxAnnotationName {
             page.removeAnnotation(existing)
         }
@@ -66,7 +67,7 @@ extension PDFPageView.Coordinator {
             // A segment with its own shapes is drawn AS them -- outline, baseline, points -- as on an image.
             let shown = box.segmentId.flatMap { emphasis[$0] } ?? .rest
             if let shaped = PDFShapeAnnotations.make(
-                for: box, on: page, userName: Self.ocrBoxAnnotationName, emphasis: shown
+                for: box, on: page, scale: view.scaleFactor, userName: Self.ocrBoxAnnotationName, emphasis: shown
             ) {
                 shaped.forEach(page.addAnnotation)
                 continue
@@ -100,7 +101,7 @@ extension PDFPageView.Coordinator {
                 annotation.interiorColor = SelectionStyle.regionColour(look.hue, opacity: look.wash)
             }
             let border = PDFBorder()
-            border.lineWidth = look.width
+            border.lineWidth = SegmentHierarchy.onScreenWidth(look.width, zoom: view.scaleFactor)
             if uncertain {
                 border.style = .dashed
                 border.dashPattern = [3, 2]
@@ -109,14 +110,19 @@ extension PDFPageView.Coordinator {
             annotation.userName = Self.ocrBoxAnnotationName
             page.addAnnotation(annotation)
         }
-        // The ONE selection's box on this page (picked here, in the Inspector or the Reader): its handles
-        // in Edit Segments, an outline otherwise -- swept with the boxes.
-        if let selected = owner.segmentEditing.selected {
-            let marks = owner.segmentEditing.isEditing
-                ? PDFShapeAnnotations.handles(for: selected.box, on: page, scale: view.scaleFactor, userName: Self.ocrBoxAnnotationName)
-                : PDFShapeAnnotations.selectionOutline(for: selected.box, on: page, userName: Self.ocrBoxAnnotationName)
-            marks.forEach(page.addAnnotation)
-        }
+        addSelectionMarks(on: page, view: view)
+    }
+
+    /// The ONE selection's box on this page (picked here, in the Inspector or the Reader): its handles
+    /// in Edit Segments, an outline otherwise -- swept with the boxes.
+    private func addSelectionMarks(on page: PDFPage, view: PDFView) {
+        guard let selected = owner.segmentEditing.selected else { return }
+        let scale = view.scaleFactor
+        let name = Self.ocrBoxAnnotationName
+        let marks = owner.segmentEditing.isEditing
+            ? PDFShapeAnnotations.handles(for: selected.box, on: page, scale: scale, userName: name)
+            : PDFShapeAnnotations.selectionOutline(for: selected.box, on: page, scale: scale, userName: name)
+        marks.forEach(page.addAnnotation)
     }
 
     static let ocrBoxAnnotationName = "fichero.ocr-box"

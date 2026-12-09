@@ -135,6 +135,10 @@ struct ReaderToolbar: View {
     var regionsEnabled: Binding<Bool>?
     /// Show Lines: the line segments on the page (`SegmentHierarchy.shows`).
     var linesEnabled: Binding<Bool>?
+    /// Show Baselines: the baseline under each line (the image overlay's; nil leaves it out of the menu).
+    var baselinesEnabled: Binding<Bool>?
+    /// Show Selection: the page's highlight of what is selected (the image overlay's; nil leaves it out).
+    var selectionEnabled: Binding<Bool>?
     /// Draw each recognised word's text INSIDE its box (2026-08-31).
     var inlineTextEnabled: Binding<Bool>?
     /// "Show Order Numbers": the reading number on each line (the Preview's Display menu).
@@ -237,7 +241,8 @@ struct ReaderToolbar: View {
     private var whatToShowMenu: some View {
         let switches = SourceShowSwitches(
             image: imageEnabled, annotations: annotationsEnabled, wordBoxes: textBoxesEnabled, regions: regionsEnabled,
-            lines: linesEnabled, inlineText: inlineTextEnabled, orderNumbers: orderNumbersEnabled,
+            lines: linesEnabled, baselines: baselinesEnabled, selection: selectionEnabled,
+            inlineText: inlineTextEnabled, orderNumbers: orderNumbersEnabled,
             boundingBoxes: boundingBoxesEnabled, shadeByOrder: shadeByOrderEnabled, regionLegend: regionLegend
         )
         return PaneMetadataButton(help: LocalizedStringKey(ToolbarFollowsContent.whatToShowReason(hasSwitches: switches.hasSwitches)

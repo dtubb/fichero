@@ -247,7 +247,8 @@ def _action_source_setting_set(
         )
         db.save(node)
         target_ids = [node.id]
-        document_ids = [node.id]
+        # a fact stated on a folder reaches the pages below: the change event names them so a window showing one re-reads it
+        document_ids = sorted(db._collect_folder_descendants(node.id))
 
     address = {"level": params.level, "key": params.key, "target_id": params.target_id}
     spec = ChangeSpec(
@@ -327,7 +328,8 @@ def _action_source_setting_clear(
         setattr(node, f"{params.key}_meta", None)
         db.save(node)
         target_ids = [node.id]
-        document_ids = [node.id]
+        # a fact stated on a folder reaches the pages below: the change event names them so a window showing one re-reads it
+        document_ids = sorted(db._collect_folder_descendants(node.id))
 
     address = {"level": params.level, "key": params.key, "target_id": params.target_id}
     spec = ChangeSpec(

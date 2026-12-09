@@ -34,6 +34,11 @@ struct ActivityJobNode: Identifiable, Equatable {
     let startedBy: String?
     /// What a running row works on now, by name (#5561).
     let workingOn: String?
+    /// What a run or step works on and its files (`target`, `items`), and a run's steps done of all (#7224, #7118).
+    var target: String?
+    var items = 0
+    var stepsDone = 0
+    var stepsTotal = 0
     let done: Int
     let total: Int
     let failed: Int
@@ -67,6 +72,10 @@ struct ActivityJobNode: Identifiable, Equatable {
         finishedAt = tree.finishedAt.flatMap(parseEngineDate)
         startedBy = tree.startedBy
         workingOn = tree.workingOn
+        target = tree.target
+        items = tree.items ?? 0
+        stepsDone = tree.stepsDone ?? 0
+        stepsTotal = tree.stepsTotal ?? 0
         done = tree.done
         total = tree.total
         failed = tree.failed ?? 0

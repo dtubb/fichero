@@ -28,4 +28,4 @@ This subtree is the SwiftUI mac, iPad, and iOS app. The app renders UI, owns win
 - App layout and current surfaces: [README.md](README.md)
 - SwiftUI conventions: [../docs/contributor_manual/swiftui-development-standards.md](../docs/contributor_manual/swiftui-development-standards.md)
 - OpenAPI round-trip contract: [../docs/contributor_manual/openapi-and-clients.md](../docs/contributor_manual/openapi-and-clients.md)
-- Observable data layer: [../docs/contributor_manual/architecture/fichero/observable_data_layer.md](../docs/contributor_manual/architecture/fichero/observable_data_layer.md)
+- Observable data layer: [../docs/contributor_manual/specs/harness/observable-data-layer.md](../docs/contributor_manual/specs/harness/observable-data-layer.md)

@@ -127,6 +127,13 @@ The logic lives in `scripts/release_guard.py` (one subcommand per point) so it i
   package (Test: `fichero-server/tests/unit/scripts/test_release_guard.py::test_watchdog_prints_a_progress_line_a_minute_naming_the_busy_child_and_the_package_size`). A failed or
   killed TestFlight part is marked FAILED and the run goes on to the remaining parts (the other
   TestFlight, then the publish if requested); the run still exits non-zero. *Test:* `fichero-server/tests/unit/scripts/test_release_guard.py`.
+- `release.lane.mac-testflight-exports-then-altool` — **[OK]** the Mac TestFlight step exports with
+  `destination` `export` into a local directory (log `mac-export.log`), then uploads the pkg with `xcrun altool
+  --upload-package` and the ASC key variables (`APP_STORE_CONNECT_KEY_ID`, `_ISSUER_ID`, `_KEY_PATH`) (log `mac-upload.log`); a non-zero exit or no
+  `UPLOAD SUCCEEDED` line fails the step naming the log, and the pkg is deleted after a good upload. The iOS step keeps
+  its single `exportArchive` upload (`exportArchive` with destination `upload` stalled three times on the 1.16 GB pkg,
+  2026-12-05). *Test:*
+  `fichero-server/tests/unit/scripts/test_release_scripts.py::test_the_mac_testflight_step_exports_locally_then_uploads_with_altool`.
 - `release.lane.asc-key-materialised` — **[OK]** the preflight refuses an App Store Connect
   `.p8` that is missing; one that is an iCloud dataless placeholder is read once to download it
   and re-checked. *Test:* `fichero-server/tests/unit/scripts/test_release_guard.py`.
@@ -609,6 +616,17 @@ its own Build order.
 - Behaviours: `release.mas.sandboxed-build`
 - Tests: fichero-server/tests/unit/scripts/test_check_mac_app_store_target.py, fichero-server/tests/unit/scripts/test_embed_phase_one_engine_for_dmg_and_mas_3982.py
 - Size: M
+
+### Stage 6 — signing lines of two companion specs (milestone `Security and dependencies`)
+
+#### Step 6.1 — the DMG's engine is signed with the sandboxed entitlements; the App Store build has no channel (#5741, #5121)
+- Behaviours: `signing.dmg-engine-sandboxed-entitlements`, `signing.rung-2-proved-by-one-notarization`, `channel.app-store-has-no-channel`
+- Tests: fichero-server/tests/unit/scripts/test_resign_engine_entitlement_keys.py, fichero-server/tests/unit/scripts/test_check_mac_app_store_target.py
+- Size: M
+
+The `signing.*` lines are in `testing/xcode-build-configs.md` and the `channel.*` line in
+`harness/release-channels-and-feature-tiers.md`; neither spec has a build order, and this lane signs and publishes
+what they describe.
 
 ## Future (ideas, not scheduled)
 - (#4255) Trademark notice is in LICENSING.md:20; formal wordmark registration is an external legal step, not code.

@@ -75,11 +75,11 @@ for search by every variant.
 
 ## Open questions
 
-1. **Where it is hosted.** Recommendation: GitHub Pages under the project's organisation first; an
+1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: GitHub Pages under the project's organisation first. Publishing stays an explicit act of the owner. **Where it is hosted.** Recommendation: GitHub Pages under the project's organisation first; an
    institution in Chocó later if one will host it.
-2. **The thresholds for "recently dead" and "living"** (100 and 25 years above). Recommendation:
+2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: 100 and 25 years, set per project. **The thresholds for "recently dead" and "living"** (100 and 25 years above). Recommendation:
    those, set per project, agreed with the community before publishing.
-3. **Community notes channel:** a form that files into the project, or plain email. Recommendation:
+3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: email first. **Community notes channel:** a form that files into the project, or plain email. Recommendation:
    email first (no server), a form later.
 
 ## Future (ideas, not scheduled)

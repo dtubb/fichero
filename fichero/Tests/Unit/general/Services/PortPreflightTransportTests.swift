@@ -51,6 +51,16 @@ struct PortPreflightTransportTests {
         }
     }
 
+    @Test("a long home still yields a UDS path the pre-flight skips and sun_path holds")
+    func longHomeSocketPathFits() {
+        let home = "/Volumes/Fichero Dev Disk/home/fichero-tester/with/a/very/long/extra/prefix/to/overflow"
+        let path = EngineConfig.udsSocketPath(
+            sandboxed: false, temporaryDirectory: "/var/folders/xx/T/", home: home, bundleId: "app.fichero.fichero"
+        )
+        #expect(path.utf8.count <= EngineConfig.udsSocketPathLimit)
+        #expect(!EmbeddedBackendService.portPreflightApplies(transportMode: .uds(path: path)))
+    }
+
     /// The shipping configuration, tied to the strategy that produces it. This
     /// is the assertion that would have caught the bug: `.releaseEmbedded` is
     /// what a Release macOS build with no configured host resolves to, and it

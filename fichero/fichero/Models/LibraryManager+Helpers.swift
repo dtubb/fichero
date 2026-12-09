@@ -79,7 +79,7 @@ extension LibraryManager {
         // The two moments a launch is measured by (maintainer, 2026-09-28: "then you know when it's
         // ready"): the front library usable, then every open library loaded. A load parked on a
         // grant returns at once; that is not "ready", so it says so.
-        if loadedLibraryIds.contains(front.id) {
+        if isLoaded(front.id) {
             LaunchProfile.milestone("front library ready")
         } else {
             LaunchProfile.milestone("front library load deferred", detail: front.displayName)
@@ -301,7 +301,7 @@ extension LibraryManager {
     private func dropLocalLibraryForRemoteHost() {
         let local = openLibraries.filter { $0.id == Self.globalLibraryId || $0.id == currentLibraryId }
         let ids = Set(local.map(\.id))
-        openLibraries.removeAll { ids.contains($0.id) }
+        removeOpenLibraries(ids)
         // Never fall to another LOCAL library (a guest Mac has several): only a library of the host, else none.
         let hosts = openLibraries.filter { $0.url.path == RemoteAccessConfig.pairedLibraryPath }.map(\.id)
         currentLibraryId = GuestLibraryChoice.current(after: currentLibraryId, dropped: ids, hostLibraries: hosts)
@@ -329,12 +329,25 @@ extension LibraryManager {
             replaced.activityStore.stop()
             replaced.changeStream.stop()
         }
-        openLibraries.removeAll { $0.id == Self.globalLibraryId }
+        removeOpenLibraries([Self.globalLibraryId])
         openLibraries.insert(library, at: 0)
         currentLibraryId = library.id
-        loadedLibraryIds.removeAll()
-        loadingLibraryIds.removeAll()
+        libraryLoadStates = libraryLoadStates.filter { $0.value == .awaitingGrant }
         libraryManagerLogger.info("Adopted paired remote library: \(remoteURL.path, privacy: .public)")
+    }
+
+    /// The one way a project leaves the open list: its security scope stops, its load state and retry count go, and it
+    /// is taken out (`engine.library-scope-stopped-on-every-removal`). Callers keep their own follow-up (saved list,
+    /// current library, undo steps).
+    func removeOpenLibraries(_ ids: Set<UUID>) {
+        for library in openLibraries where ids.contains(library.id) {
+            library.stopAccessingSecurityScope()
+        }
+        for id in ids {
+            libraryLoadStates.removeValue(forKey: id)
+            libraryLoadRetryAttempts.removeValue(forKey: id)
+        }
+        openLibraries.removeAll { ids.contains($0.id) }
     }
 
     /// Starts a library load immediately when the backend is ready, otherwise
@@ -352,20 +365,20 @@ extension LibraryManager {
 
     /// The post-ready grant sweep finished — every persisted bookmark the
     /// engine will ever accept has now been re-sent. Any library still gated
-    /// on `libraryIdsAwaitingGrant` is stuck on a pre-auth grant failure
+    /// in `.awaitingGrant` is stuck on a pre-auth grant failure
     /// (the 401 race, 2026-08-21): clear the gates and rerun the loads.
     /// The engine already holds every library's grant, because it was spawned with them (#5228). A
     /// library's pre-ready grant attempt fails against the not-yet-authenticated engine and parks its
     /// load until the post-ready grant sweep, which put the whole sweep in front of the first load.
     /// Nothing is waiting on a grant here, so nothing is parked; `backendDidBecomeReady` loads them.
     func engineHoldsLibraryGrants() {
-        libraryIdsAwaitingGrant.removeAll()
+        libraryLoadStates = libraryLoadStates.filter { $0.value != .awaitingGrant }
     }
 
     func grantSweepDidComplete() {
-        guard !libraryIdsAwaitingGrant.isEmpty else { return }
-        let stuck = libraryIdsAwaitingGrant
-        libraryIdsAwaitingGrant.removeAll()
+        let stuck = Set(libraryLoadStates.filter { $0.value == .awaitingGrant }.keys)
+        guard !stuck.isEmpty else { return }
+        libraryLoadStates = libraryLoadStates.filter { $0.value != .awaitingGrant }
         for library in openLibraries where stuck.contains(library.id) {
             libraryManagerLogger.info(
                 "Grant sweep unstuck deferred library load: \(library.displayName)"
@@ -387,8 +400,8 @@ extension LibraryManager {
     func askForLoadOnEngineReady(_ library: LibraryReference, engineReady: Bool) async {
         guard Self.windowShouldAskForLoad(
             engineReady: engineReady,
-            loaded: loadedLibraryIds.contains(library.id),
-            loading: loadingLibraryIds.contains(library.id)
+            loaded: isLoaded(library.id),
+            loading: loadState(for: library.id) == .loading
         ) else { return }
         await loadLibraryDataIfNeeded(for: library)
     }
@@ -404,7 +417,7 @@ extension LibraryManager {
     /// The open-time sandbox grant threw, so its engineWork leg will never clear the gate: clear it here, so the
     /// window's re-ask loads the library and the load reports its own failure (#7078).
     func grantDidFail(for library: LibraryReference) {
-        libraryIdsAwaitingGrant.remove(library.id)
+        clearLoadState(.awaitingGrant, for: library.id)
     }
 
     /// Initialize the backend database and load app data once per library.
@@ -415,16 +428,16 @@ extension LibraryManager {
         // grant's own engineWork re-enters here once it lands; until then this
         // path (restore / backendDidBecomeReady iterating open libraries) must not
         // read the package first and lose the #3773 race.
-        guard !libraryIdsAwaitingGrant.contains(library.id) else {
+        guard loadState(for: library.id) != .awaitingGrant else {
             libraryManagerLogger.info(
                 "Deferring library load until sandbox grant completes: \(library.displayName)"
             )
             return
         }
 
-        guard !loadedLibraryIds.contains(library.id),
-              !loadingLibraryIds.contains(library.id) else {
-            return
+        switch loadState(for: library.id) {
+        case .loaded, .loading, .awaitingGrant: return
+        case .notLoaded, .failed: break
         }
         // A remote host serves only its own library (#6555): never load the guest's local one against it.
         guard GuestLibraryChoice.mayLoad(
@@ -432,8 +445,8 @@ extension LibraryManager {
             pairedPath: RemoteAccessConfig.pairedLibraryPath
         ) else { return }
 
-        loadingLibraryIds.insert(library.id)
-        defer { loadingLibraryIds.remove(library.id) }
+        setLoadState(.loading, for: library.id)
+        defer { clearLoadState(.loading, for: library.id) }
 
         // Ensure the .fichero package exists on disk (mkdir + Info.plist). Moved
         // off LibraryManager.shared's synchronous init so it no longer runs before
@@ -479,6 +492,9 @@ extension LibraryManager {
                 """
             )
             // The host refused this library: another try sends the same path (#6555). Stop, and say so.
+            setLoadState(
+                .failed(Self.loadFailureReason(error: store.error, isConnected: store.isConnected)), for: library.id
+            )
             if GuestLibraryChoice.isLibraryRefusal(store.error) { guestLibraryProblem = .refused; return }
             scheduleLoadRetry(for: library)
             return
@@ -492,7 +508,7 @@ extension LibraryManager {
         // files dropped on the library land at the ROOT, which the sidebar and
         // the library pane both show, so there is nothing for an Inbox to
         // rescue. The function is gone with the call.
-        loadedLibraryIds.insert(library.id)
+        setLoadState(.loaded, for: library.id)
         librariesLoadVersion += 1
     }
 

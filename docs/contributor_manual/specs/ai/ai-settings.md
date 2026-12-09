@@ -279,6 +279,19 @@ one thing that reads as unexplained plumbing today is exactly `settings.mlx-runt
 status`'s gap: a green dot that doesn't mean "ready" is worse than a toggle, because it
 looks like a fact rather than a choice.
 
+## Build order
+
+The spec is DRAFT; the guard reads this section as warnings. Only the step the milestone `Security and dependencies`
+asks for is written (`transport/cryptography-policy.md`, "Security build order"); the rest of the spec's open bullets
+are not yet cut into steps.
+
+### Stage 1 — Local-only, and key status that matches a call
+
+#### Step 1.1 — the local-only switch and its indicator; key status reads the keys a call uses; a remote engine is never sent the app's keys; a key is never logged (#2063, #5369, #4820, #4821)
+- Behaviours: `settings.local-only-mode`, `keys.status-sees-supplied-keys`, `keys.add-provider-uses-the-one-store`, `keys.remote-engine-not-app-business`, `keys.key-never-in-logs`
+- Tests: to write: the switch writes the local-only setting and the indicator follows it; a key-status read reports a key the app supplied; a key entered in Add Provider is not written to the engine keychain; `supplyProviderKeysToEngine()` returns before supplying when the engine is remote. Written, for `keys.key-never-in-logs`: `fichero-server/tests/unit/security/test_provider_key_never_logged_4821.py`, `fichero-server/tests/unit/security/test_keychain_logs_never_leak_to_spec.py`; what is left is the line's tag, which stays [PARTIAL] until its citations give full paths and the app half has a Swift test
+- Size: M
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -464,7 +477,7 @@ issue superseded, never close it myself); posted as verify-close above.
 1. **Answered** (design lead 2026-10-04, applying the spec's lean): Before: the provider runtime-state work is small and the catalog unification builds on it. Does P1's schema work (`runtime_state`/`requires_runtime`/`service_state` on
    `ProviderResponse`) ship before or after the P2 catalog unification, given they touch
    overlapping response shapes?
-2. Does Embeddings get its own provider row (matching every other capability) once
+2. **Ruled** (manager 2026-11-30; the owner may change it): yes: Embeddings gets a provider row like every other capability once `settings.one-catalog-unification` lands (one catalogue, one path). Does Embeddings get its own provider row (matching every other capability) once
    `settings.one-catalog-unification` lands, or stay a Defaults-tab-only setting with no row
    of its own (`LocalModelsSettingsView`'s "yet" suggests a row was always the plan)?
 3. **Answered** (design lead 2026-10-04, applying the spec's lean): The per-call LangChain visibility belongs to a backend observability milestone. `settings.health-observability` (#4327) is broad (providers + tiers + tools + per-call
@@ -474,7 +487,7 @@ issue superseded, never close it myself); posted as verify-close above.
    months — do they get closed once `settings.one-catalog-unification` supersedes them, or
    do they carry distinct scope (e.g. #1200's OpenRouter-specific filters) that survives the
    unification?
-5. **Recorded request, not decided here** (from the source-model spec work, branch
+5. **Ruled** (manager 2026-11-30; the owner may change it): yes, one card shape for every catalogue entry, embedding models included. `source/models-chains-and-projects.md` owns the card (`source.model.*`); this spec's catalogue reads it and adds no second shape. **Recorded request, not decided here** (from the source-model spec work, branch
    `spec/page-model`, `specs/source/models-chains-and-projects.md` — not in this tree): every
    catalogue entry should take one "model card" shape — what a model takes in and gives out,
    the languages/scripts/periods it suits, local-or-cloud, and a licence class — INCLUDING
@@ -483,7 +496,7 @@ issue superseded, never close it myself); posted as verify-close above.
    (`:37,42,283`) — there is no catalogue row, model card, or UI surface for choosing an
    embedding model today, exactly as the request describes. Whether/how this folds into
    `settings.one-catalog-unification` above is not decided here.
-5. Is the three-tab target (Defaults · Providers · Advanced) still right, or does Embeddings
+5. **Ruled** (manager 2026-11-30; the owner may change it): the three tabs stay. The Embeddings row sits under Providers, and Downloads retires as planned. Is the three-tab target (Defaults · Providers · Advanced) still right, or does Embeddings
    getting a provider row change what "Downloads retiring" even means?
 
 ## K. Provider keys (folded from `ai/provider-keys.md`, 2026-10-04)
@@ -706,23 +719,23 @@ Hard-gate: `keys.settings-save-survives-relaunch`, `keys.remove-survives-relaunc
 
 ### Open questions
 
-1. Does the app-side fix (`saveAPIKey`/`removeAPIKey` also writing/removing
+1. **Ruled** (manager 2026-11-30; the owner may change it): yes (one path): the engine's own legacy keychain write is removed in the step that lands the app-side fix, not in a later pass. Does the app-side fix (`saveAPIKey`/`removeAPIKey` also writing/removing
    `ProviderKeyStore`) fully retire the engine's own legacy-keychain write path
    (`provider_keys.py:143-148`'s own docstring already says the app-supplied POST should be
    memory-only), or does that engine-side cleanup wait for a separate pass?
-2. `keys.untested-provider-reports-not-verified`: does "not verified" ever get its own real
+2. **Ruled** (manager 2026-11-30; the owner may change it): "not verified" is the floor and stays true of any provider with no probe. A probe is written when a provider is next touched, OpenRouter first (#4816); none is promised. `keys.untested-provider-reports-not-verified`: does "not verified" ever get its own real
    probe over time (starting with OpenRouter, per #4816's fix), or does the provider list
    grow faster than probes can be written, making "not verified" a permanent honest floor for
    most entries?
-3. Should `anthropic`'s format-only check be reclassified as "not verified" too, since it
+3. **Ruled** (manager 2026-11-30; the owner may change it): yes, it reads "not verified": a check that makes no network call has verified nothing. The format check stays as input validation. Should `anthropic`'s format-only check be reclassified as "not verified" too, since it
    makes no network call, or does prefix-validity count as a legitimate lightweight probe
    distinct from the `else` branch's true no-check?
-4. `keys.argv-exposure` (#4818): stdin-based `security` invocation, or move off shelling out
+4. **Ruled** (manager 2026-11-30; the owner may change it): the Swift side is the one writer (`ProviderKeyStore`); the engine stops shelling out to `security` and its keychain write is removed once #4815 lands. `keys.argv-exposure` (#4818): stdin-based `security` invocation, or move off shelling out
    to `/usr/bin/security` entirely in favor of a Swift-side write only (the app already owns
    `SecItem` calls directly in `ProviderKeyStore.swift`) — does the engine need to write a
    keychain item at all once #4815 lands, or does #4815's fix make the engine-side Keychain
    write dead code?
-5. `keys.launch-supplies-to-engine`/`keys.remote-engine-not-app-business`: worth a dedicated
+5. **Ruled** (manager 2026-11-30; the owner may change it): folded into the regression test #4815 already calls for. `keys.launch-supplies-to-engine`/`keys.remote-engine-not-app-business`: worth a dedicated
    Swift test now, or fold into the same regression test #4815 already calls for?
 
 ### Legacy milestone note
@@ -945,18 +958,18 @@ a ruling.
    control is now the same popover idiom the step inspector uses (not a `Menu`), rendering
    `SharedModelRow`; its `Choose Model` right-click menu item opens the same popover. Not seen
    on screen yet, per that commit's own disclaimer.
-2. **Settings' scope** — Settings manages keys/catalog (a superset job). Confirm it reuses the shared
+2. **Ruled** (manager 2026-11-30; the owner may change it): confirmed: Settings reuses the shared row only and keeps its own filter, sort and add controls. **Settings' scope** — Settings manages keys/catalog (a superset job). Confirm it reuses the shared
    ROW only, keeping its filter/sort/add chrome — not that it collapses into the picker.
-3. **Cost everywhere?** — should the island show per-million cost too (it shows tier/family today), or
+3. **Ruled** (manager 2026-11-30; the owner may change it): cost is shown where a budget is decided: the workflow bar and Settings. The island keeps tier and family. The card fields (what it suits, local or cloud, licence class) arrive with the model card of question 5 above. **Cost everywhere?** — should the island show per-million cost too (it shows tier/family today), or
    is cost a workflow-bar/settings concern where budget matters most? **Candidate answer recorded,
    not decided here** (from the source-model spec work, branch `spec/page-model`, `specs/source/
    models-chains-and-projects.md` — not in this tree): a row could show what a "model card" knows
    — what it suits (languages/scripts/periods), whether it's local or cloud, and a licence class —
    alongside or instead of price/capability/provider. See `ai-settings.md`'s own Open Question 5
    for the model-card shape this candidate answer depends on.
-4. **Node vs step pickers** — the workflow NODE pickers (`ModelPicker`, `NodeProviderModelSelector`)
+4. **Ruled** (manager 2026-11-30; the owner may change it): one component for both (one path); a node passes its extra parameters to it as options. **Node vs step pickers** — the workflow NODE pickers (`ModelPicker`, `NodeProviderModelSelector`)
    and the workflow BAR picker — one component for both, or do nodes need more (provider+model+params)?
-5. **How does the island offer role defaults?** (`models.role-defaults-always-offered`) The island is
+5. **Ruled** (manager 2026-11-30; the owner may change it): the island stays the editor of the default: picking a role shows what it resolves to and changes that value. No separate role-alias control is added. **How does the island offer role defaults?** (`models.role-defaults-always-offered`) The island is
    verified to store only a resolved concrete `(provider, model)` pair — it IS where $medium/
    $visionMedium get their value, so it cannot itself hold a role-alias sentinel the way the node
    popover's `aliasOptions` do. Does picking "$medium" from the island mean "show me what $medium

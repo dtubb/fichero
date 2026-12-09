@@ -200,7 +200,7 @@ UI test, not missing labels.
 - **Answered** (design lead 2026-10-04, applying the spec's lean): Yes, the copyright is single-sourced in the same build configuration as the version. **Copyright single-sourcing (#3234).** The bundle `NSHumanReadableCopyright` is still empty in all
   configs, so the Swift AGPL fallback is what ships. Folding copyright into the same xcconfig as
   `MARKETING_VERSION` (deferred with #3234) would make the bundle branch live again.
-- **Help menu.** A Help menu with a website/docs link is the conventional home for the repo link; the
+- **Ruled** (manager 2026-11-30; the owner may change it): its own surface: the Help menu and its website link belong to `ui/menus-and-commands.md`; About only shows the link. **Help menu.** A Help menu with a website/docs link is the conventional home for the repo link; the
   app registers none today. In scope for About, or its own surface?
 - **Answered** (design lead 2026-10-04, applying the spec's lean): Yes, create the `about` GitHub milestone to match the spec. **Milestone name.** This spec declares `Milestone: about`; confirm/create the matching GitHub
   milestone before flipping to APPROVED (spec name == milestone name == test tag).
