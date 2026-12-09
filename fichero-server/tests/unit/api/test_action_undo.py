@@ -869,3 +869,41 @@ class TestASetIsUndoneWhole:
 
         assert db.get(Document, doc.id).name == "v1"
         assert _audit(db, step.audit_id).undone is False
+
+
+class TestTwoUndosOfOneStep:
+    def test_two_concurrent_undos_of_one_row_leave_one_winner_and_one_already_undone(self, db, spy_emit):
+        """`safety.undo.marked-inside-the-transaction`: the undone mark is read and written inside the same
+        transaction, so of two undos racing for one row exactly one runs the inverse; the other is refused
+        `already-undone` (409) and the inverse is not applied twice."""
+        import threading
+
+        from fichero_server.actions.undo import UndoRefused, undo_set
+
+        doc = Document(name="v0", doc_type=DocType.file)
+        db.save(doc)
+        step = _rename(db, doc, "v1")
+        start = threading.Barrier(2)
+        outcomes: list[object] = []
+
+        def attempt():
+            start.wait()
+            try:
+                outcomes.append(undo_set(db, [step.audit_id], _ctx()))
+            except UndoRefused as refused:
+                outcomes.append(refused)
+
+        threads = [threading.Thread(target=attempt) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=60)
+
+        refused = [o for o in outcomes if isinstance(o, UndoRefused)]
+        assert len(outcomes) == 2
+        assert len(refused) == 1
+        assert (refused[0].status_code, refused[0].reason) == (409, "already-undone")
+        inverses = [r for r in db.query(ActionAudit) if getattr(r, "inverse_of", None) == step.audit_id]
+        assert len(inverses) == 1
+        assert db.get(Document, doc.id).name == "v0"
+        assert _audit(db, step.audit_id).undone is True
