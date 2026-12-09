@@ -1149,6 +1149,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             if s["state"] == "sent" and end == "gone" and _now() - s.get("entered_at", 0) < QUICK_GONE_S:
                 WORKER_CLI_AT[0] = 0.0  # gone at once: the next tick probes the worker's CLI (a revoked sign-in holds every lane)
             if s["state"] == "sent":
+                procs.kill_run(lane)  # the session is gone: its old window and process tree go before a new one starts
                 s["restarts"] += 1
                 if s["restarts"] > RESTARTS:
                     return start_error_block(block, lane, s, f"the worker ended {end!r} {s['restarts']} times on this step", procs.last_output(lane))
@@ -3010,7 +3011,7 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
         j = jail.load(root)
         if j is None or not j.user:
             return None
-        acts = [int(x) for x in tmux_as_worker(j, "display-message", "-p", "-t", f"={lane['id']}", "#{window_activity}").split() if x.isdigit()]
+        acts = [int(x) for x in tmux_as_worker(j, "display-message", "-p", "-t", window_target(lane["id"]), "#{window_activity}").split() if x.isdigit()]
         return float(max(acts)) if acts else None
 
     def nudge(lane, text):
@@ -4962,6 +4963,15 @@ def descendants(table: str, roots: list[int]) -> list[int]:
     return out
 
 
+TMUX_SESSION = "harness"  # the session the builder creates for the workers' windows (run.run, harness_start)
+
+
+def window_target(name: str) -> str:
+    """A lane's window by name. A bare `=name` is a SESSION name to tmux and answers "" with rc 0 (2026-12-09: every quiet lane read
+    as silent and was restarted); the session-qualified form names the window."""
+    return f"{TMUX_SESSION}:={name}"
+
+
 def kill_pids(j, pids: list[int]) -> None:
     """KILL these processes as the jail user. The seam the tests replace."""
     if pids:
@@ -5049,7 +5059,7 @@ def silent_run(j, lane: dict, silent_s: float) -> str:
         log_idle = now - (Path(j.workroot) / f"run-{lane['id']}.log").stat().st_mtime
     except OSError:
         log_idle = silent_s  # no log at all: nothing was ever written
-    acts = [int(x) for x in tmux_as_worker(j, "display-message", "-p", "-t", f"={lane['id']}", "#{window_activity}").split() if x.isdigit()]
+    acts = [int(x) for x in tmux_as_worker(j, "display-message", "-p", "-t", window_target(lane["id"]), "#{window_activity}").split() if x.isdigit()]
     pane_idle = now - max(acts) if acts else float("inf")
     if log_idle < silent_s or pane_idle < silent_s:
         return ""
@@ -5060,6 +5070,9 @@ def kill_run(j, lane: dict) -> None:
     """KILL every process of the jail user whose command line holds the lane's feed (the run and the shell that started it)."""
     if j is not None and j.user and lane.get("feed"):
         subprocess.run([j.sudo, "-n", "-u", j.user, "/usr/bin/pkill", "-KILL", "-f", "--", f"--feed {lane['feed']}"], capture_output=True, timeout=30)
+    if j is not None and j.user and not lane.get("host"):  # local.run.one-pane-per-lane: a restart starts in a fresh window, so the old ones go now
+        for w in worker_windows(j, lane["id"]):
+            reap_window(j, w)
 
 
 def pid_alive(pid) -> bool:
@@ -5165,7 +5178,7 @@ def real_procs(root) -> Procs:
     def ns(lane: dict, step: dict | None = None) -> types.SimpleNamespace:
         brief = brief_of(step) if step else ""  # a fix brief after a gone session (run.loop-fix-rounds)
         tree = (step or {}).get("land_tree") or lane["worktree"]  # an external lane's batch is taken from its land-<lane> snapshot
-        return types.SimpleNamespace(worktree=tree, name=lane["id"], pinned=str(root), root=str(root), kind="claude", session="harness",
+        return types.SimpleNamespace(worktree=tree, name=lane["id"], pinned=str(root), root=str(root), kind="claude", session=TMUX_SESSION,
                                      tick=30.0, issues=step["issues"] if step else [], brief=brief, ids=[], repo=repo,
                                      maintainer=_approved(step, "maintainer") or bool(lane.get("maintainer")), **content_approvals(step, tree, land_tool.resolve_branch(repo, branch) or f"origin/{branch}"),
                                      external=lane.get("kind") == "external",
