@@ -221,7 +221,7 @@ final class NoteStore: ObservableDomainStore {
         switch event.verb {
         case "deleted":
             let gone = Set(event.noteIds)
-            notes.removeAll { gone.contains($0.id) }
+            notes.removeAll { $0.id.map(gone.contains) ?? false }
         case "created", "updated":
             spliceNamedRows(event.noteIds)
         default:
@@ -237,7 +237,8 @@ final class NoteStore: ObservableDomainStore {
                 let rows = try await self.noteService.fetch(ids: ids)
                 guard self.scope == scopeAtRequest else { return }  // superseded by another scope
                 for row in rows {
-                    if let index = self.notes.firstIndex(where: { $0.id == row.id }) {
+                    guard let rowId = row.id else { continue }
+                    if let index = self.notes.firstIndex(where: { $0.id == rowId }) {
                         self.notes[index] = row
                     } else if Self.belongs(row, to: scopeAtRequest) {
                         self.notes.insert(row, at: 0)

@@ -171,23 +171,31 @@ class ArtifactService {
         }
     }
 
-    /// The artifacts a change event named, in ONE request (`GET /api/artifacts/?ids=`). An id the engine no
+    private static let idsPerRequest = 100
+
+    /// The artifacts a change event named (`GET /api/artifacts/?ids=`), in requests of at most `idsPerRequest` ids
+    /// so a long id list keeps the URL short and no row is cut by the page limit. An id the engine no
     /// longer has is simply absent from the answer.
     func getArtifacts(ids: [String]) async throws -> [Artifact] {
-        guard !ids.isEmpty else { return [] }
-        let response = try await client.api.listAllArtifactsApiArtifactsGet(
-            query: .init(ids: ids, limit: 500),
-        )
-
-        switch response {
-        case .ok(let okResponse):
-            return try okResponse.body.json.items.map { convertToArtifact($0) }
-        case .unprocessableContent(let error):
-            let detail = try? error.body.json
-            throw ArtifactServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ArtifactServiceError.unexpectedResponse(statusCode)
+        var found: [Artifact] = []
+        var start = 0
+        while start < ids.count {
+            let chunk = Array(ids[start..<min(start + Self.idsPerRequest, ids.count)])
+            start += Self.idsPerRequest
+            let response = try await client.api.listAllArtifactsApiArtifactsGet(
+                query: .init(ids: chunk, limit: Self.idsPerRequest),
+            )
+            switch response {
+            case .ok(let okResponse):
+                found += try okResponse.body.json.items.map { convertToArtifact($0) }
+            case .unprocessableContent(let error):
+                let detail = try? error.body.json
+                throw ArtifactServiceError.serverError(detail?.detail?.description ?? "Validation error")
+            case .undocumented(let statusCode, _):
+                throw ArtifactServiceError.unexpectedResponse(statusCode)
+            }
         }
+        return found
     }
 
     /// Update an artifact's editable fields (content, reviewed flag).
