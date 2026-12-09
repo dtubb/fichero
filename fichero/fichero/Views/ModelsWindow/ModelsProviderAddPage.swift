@@ -13,6 +13,7 @@ struct ModelsProviderAddPage: View {
     @State private var testResult: String?
     @State private var isWorking = false
     @State private var saved = false
+    @FocusState private var keyFocused: Bool
 
     var body: some View {
         let words = ModelsProviderRules.addWords(for: row)
@@ -25,6 +26,9 @@ struct ModelsProviderAddPage: View {
             if row.takesKey {
                 Section("Key") {
                     SecureField("Paste your API key", text: $key)
+                        .focused($keyFocused)
+                        .onSubmit { Task { await saveTypedKey() } }
+                        .onChange(of: keyFocused) { _, focused in if !focused { Task { await saveTypedKey() } } }
                         .accessibilityIdentifier("models.add.key")
                     if let url = row.keyURL.flatMap(URL.init(string:)) {
                         Link("Get a key from \(row.name)", destination: url)
@@ -33,19 +37,19 @@ struct ModelsProviderAddPage: View {
             }
             Section {
                 HStack {
-                    Button(row.takesKey ? "Save to Keychain" : "Add \(row.name)") {
-                        Task { await save() }
+                    if !row.takesKey {
+                        Button("Add \(row.name)") { Task { await save() } }
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(isWorking || saved)
+                            .accessibilityIdentifier("models.add.save")
                     }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(isWorking || saved || !ModelsProviderRules.canSave(row, key: key))
-                    .accessibilityIdentifier("models.add.save")
                     if row.takesKey {
                         Button("Test") { Task { await test() } }
                             .disabled(isWorking || !saved)
                             .accessibilityIdentifier("models.add.test")
                     }
                 }
-                if saved { Text("\(row.name) is added.") }
+                if saved { Text(row.takesKey ? "Key saved. \(row.name) is added." : "\(row.name) is added.") }
                 if let testResult { Text(testResult).foregroundStyle(.secondary) }
                 if let failure = store.failure { Text(failure).foregroundStyle(.red) }
             }
@@ -55,6 +59,12 @@ struct ModelsProviderAddPage: View {
         .frame(maxWidth: .infinity)
         .navigationTitle("Add \(row.name)")
         .accessibilityIdentifier("models.providers.add")
+    }
+
+    /// A key is saved on Return or on leaving the field; an empty field or an already-added provider does nothing.
+    private func saveTypedKey() async {
+        guard row.takesKey, !saved, !isWorking, ModelsProviderRules.canSave(row, key: key) else { return }
+        await save()
     }
 
     private func save() async {
