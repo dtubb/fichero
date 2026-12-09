@@ -9,7 +9,6 @@ import json
 import subprocess
 import sys
 from datetime import timedelta
-
 from fichero_server.core.timeutil import utc_now
 from fichero_server.execution import jobs
 from fichero_server.workflows import activity_models
@@ -475,3 +474,17 @@ def test_apple_intelligence_is_a_provider_and_a_model_on_a_mac_that_has_it(db):
     assert not row["loaded"] and row["licence"] == "Apple" and row["account"] is None
     off = activity_models.models(db, held=[], installed=[], apple_intelligence=False)
     assert not [m for m in off if m["provider"] == "Apple Intelligence"]
+
+
+def test_the_models_answer_folds_in_providers_catalog_and_clusters(client, app_db, monkeypatch):
+    monkeypatch.setattr(activity_models, "models", lambda db, **kw: [])
+    monkeypatch.setattr(activity_models, "places", lambda *a, **k: [])
+    app_db.set_setting("hpc.clusters", json.dumps({"acenet": {"cluster_id": "acenet", "name": "ACENET"}}))
+    body = client.get("/api/activity/models").json()
+    assert [c["name"] for c in body["clusters"]["items"]] == ["ACENET"]
+    assert body["catalog"]["count"] == len(body["catalog"]["items"]) > 0
+    types = {p["provider_type"] for p in body["providers"]["items"]}
+    assert {"kraken", "whisper"} <= types
+    alone = client.get("/api/providers").json()
+    assert body["providers"]["items"] == alone["items"]
+    assert body["catalog"] == client.get("/api/providers/catalog").json()
