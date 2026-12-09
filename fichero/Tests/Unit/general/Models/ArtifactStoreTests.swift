@@ -276,9 +276,9 @@ final class ArtifactStoreTests: XCTestCase {
         let store = await Self.storeWithTwoArtifacts()
         var fresh = Self.artifactJSON(id: "art-2", documentId: "doc-1")
         fresh["content"] = "edited elsewhere"
+        let body = try JSONSerialization.data(withJSONObject: ["items": [fresh], "count": 1])
         MockTransportURLProtocol.reset([
-            Stub(pathContains: "/api/artifacts", method: "GET", status: 200,
-                 body: try! JSONSerialization.data(withJSONObject: ["items": [fresh], "count": 1]))
+            Stub(pathContains: "/api/artifacts", method: "GET", status: 200, body: body)
         ])
 
         store.apply(try Self.event("artifact.updated", artifactIds: ["art-2"], documentIds: ["doc-1"]))
@@ -295,11 +295,11 @@ final class ArtifactStoreTests: XCTestCase {
     /// An `artifact.created` event for the current scope adds the named row.
     func testACreatedEventAppendsTheNamedRow() async throws {
         let store = await Self.storeWithTwoArtifacts()
+        let body = try JSONSerialization.data(withJSONObject: [
+            "items": [Self.artifactJSON(id: "art-3", documentId: "doc-1")], "count": 1
+        ])
         MockTransportURLProtocol.reset([
-            Stub(pathContains: "/api/artifacts", method: "GET", status: 200,
-                 body: try! JSONSerialization.data(withJSONObject: [
-                    "items": [Self.artifactJSON(id: "art-3", documentId: "doc-1")], "count": 1
-                 ]))
+            Stub(pathContains: "/api/artifacts", method: "GET", status: 200, body: body)
         ])
 
         store.apply(try Self.event("artifact.created", artifactIds: ["art-3"], documentIds: ["doc-1"]))
