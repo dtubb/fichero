@@ -82,6 +82,7 @@ class Config:
     local_fallback: bool = False        # the "local" entry may build on this Mac (under the build lock and the disk floor)
     local_min_free_gb: float = 20       # less free than this on this Mac: the local fallback does not run
     routes_file: str = ""               # an OpenAPI JSON at head whose paths are the engine's routes (the guard-data-added-routes rule)
+    bound_exclude: tuple = ()           # globs (fnmatch) of paths the diff bound does not count, e.g. contract snapshots; with `generated`, Generated/ folders and *.generated.*
     generated: tuple = ()               # generated files a rebase may re-bake itself (the contract identity): never hand-merged
     rebake: tuple = ()                  # argv run in the worktree to re-bake them from the merged sources ("{python}" = [check].python)
     rebake_issue: str = ""              # the issue a re-bake commit cites, e.g. "#4705"
@@ -181,7 +182,7 @@ def load(root) -> Config:
         contract_guards=tuple(c.get("contract_guards", d.contract_guards)), since_guards=dict(c.get("since_guards", {})),
         whole_tests=dict(c.get("whole_tests", {})), spec_dir=c.get("spec_dir", d.spec_dir), check_paths=tuple(c.get("check_paths", d.check_paths)), red_paths=tuple(c.get("red_paths", d.red_paths)), test_globs=tuple(c.get("test_globs", d.test_globs)),
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
-        max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
+        bound_exclude=tuple(c.get("bound_exclude", d.bound_exclude)), max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)),
         build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
@@ -2518,6 +2519,13 @@ def _changes(root, since: str, head: str, *extra: str) -> list[tuple[str, str, s
     return out
 
 
+def _bound_excluded(path: str, cfg: Config) -> bool:
+    """A path the diff bound leaves out: `[check].generated`, a `Generated/` folder, `*.generated.*`, or a `[check].bound_exclude` glob."""
+    parts = path.split("/")
+    return (path in cfg.generated or "Generated" in parts[:-1] or ".generated." in parts[-1]
+            or any(fnmatch.fnmatchcase(path, g) for g in cfg.bound_exclude))
+
+
 def diff_bound(root, since: str, head: str, cfg: Config, maintainer: bool = False) -> dict:
     """The diff since the item's start stays inside a size bound (files and added+removed lines). A maintainer batch is
     not bound (owner 2026-11-02: the bound is for a jailed worker's range; review splits a big batch by size); its row
@@ -2527,15 +2535,19 @@ def diff_bound(root, since: str, head: str, cfg: Config, maintainer: bool = Fals
         return {**_git(root, "diff", "--numstat", f"{since}...{head}"), "name": "diff-bound"}
     r = _git(root, "rev-parse", "--short", head)  # a typed shell of the result
     rows = [ln.split("\t") for ln in out if ln.count("\t") == 2]
+    skipped = [r for r in rows if _bound_excluded(r[2], cfg)]  # generated output and contract snapshots are not the step's own work
+    rows = [r for r in rows if r not in skipped]
+    skipped_lines = sum(int(a) + int(d) for a, d, _ in skipped if a.isdigit() and d.isdigit())
     lines = sum(int(a) + int(d) for a, d, _ in rows if a.isdigit() and d.isdigit())
+    note = f" (+{len(skipped)} generated files, {skipped_lines} lines, not counted)" if skipped else ""
     msg = ""
     if len(rows) > cfg.max_files:
-        msg = f"diff bound: {len(rows)} files, over {cfg.max_files}"
+        msg = f"diff bound: {len(rows)} files, over {cfg.max_files}{note}"
     elif lines > cfg.max_lines:
-        msg = f"diff bound: {lines} lines, over {cfg.max_lines}"
+        msg = f"diff bound: {lines} lines, over {cfg.max_lines}{note}"
     if maintainer:
-        return {**r, "name": "diff-bound", "ok": True, "stdout_tail": f"maintainer batch, not bound: {len(rows)} files, {lines} lines", "stderr_tail": ""}
-    return {**r, "name": "diff-bound", "ok": not msg, "stderr_tail": msg}
+        return {**r, "name": "diff-bound", "ok": True, "stdout_tail": f"maintainer batch, not bound: {len(rows)} files, {lines} lines{note}", "stderr_tail": ""}
+    return {**r, "name": "diff-bound", "ok": not msg, "stdout_tail": f"{len(rows)} files, {lines} lines{note}", "stderr_tail": msg}
 
 
 def data_only(root, since: str, head: str, f: str) -> bool:

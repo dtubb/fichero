@@ -529,6 +529,7 @@ Spec-change: owner 2026-11-20.
   does not say it; the fix brief sent after a NOT RED ON BASE refusal does not say it; and the rung does not check that
   the declaring commit touches tests only. Serves: reliable.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
+- `local.diff-bound-skips-generated` [OK] (2026-12-09: observable-data-layer s2 was ~2,565 changed lines of which ~860 were regenerated contract snapshots; the code-organization 0.1 part 2 step was 405,910 lines, 403,000 of them `Generated/Types.swift` and `Client.swift`) — `check_tool.diff_bound` counts neither files nor lines of a path in `[check].generated`, under a `Generated/` folder, named `*.generated.*`, or matching a `[check].bound_exclude` glob (harness.toml lists the contract snapshots); the row still reports the excluded count (`+N generated files, M lines, not counted`). Test: `fichero-builder/tests/test_diff_bound_generated.py`.
 - `local.diff-bound-splits-the-step` [GAP] (#6589) — a batch over the diff bound is split by the loop, not sent back to a
   person: a core that fits the bound stays the step, and the rest becomes a new step `<lane>-part2` queued behind it on
   the same lane, each with its own tests. Today `check_tool.diff_bound` only refuses with the count. Acceptance: a

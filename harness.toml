@@ -2,6 +2,8 @@
 # Fichero is the first project; another project carries its own harness.toml with the same keys.
 [check]
 max_files = 40  # owner 2026-11-24: steps carry 3-5 related bugs, so a batch passes the 25 files one bug needed
+bound_exclude = ["fichero-server/tests/contracts/openapi.json", "fichero-server/tests/contracts/endpoints.json",
+                 "docs/contributor_manual/api-reference/openapi.json", "*/Sources/FicheroAPIClient/openapi.json"]  # manager: contract snapshots are regenerated, not written
 max_lines = 2500  # owner 2026-11-24 + 2026-11-28: steps carry 3-5 related owner bugs (the #7111 batch is 2337 lines), so a batch passes the 1500 lines one bug needed
 reuse_fix_verdicts = true  # manager 2026-11-30: a fix round keeps the green rungs its commits cannot change (builder-speed review, sink 3); first of five switches, one a week, each measured before and after with `builder rung-stats --flow`
 # The jail user's own tools, copied into the workroot by the owner-side set-up (nothing is read from the owner's home).
