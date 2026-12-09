@@ -1025,6 +1025,40 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("get-model-run-settings")
+    def activity_get_model_run_settings_get(
+        ctx: typer.Context,
+        id: str = typer.Option(..., '--id', help='Id.'),
+    ) -> None:
+        """Get Model Run Settings (GET /api/activity/models/run-settings)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/activity/models/run-settings"
+            params = {
+                "id": id,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("put-model-run-settings")
+    def activity_put_model_run_settings_put(
+        ctx: typer.Context,
+        id: str = typer.Option(..., '--id', help="the model's id in the models answer (it carries its place)"),
+        values: str = typer.Option(..., '--values', help='knob -> value; null puts the knob on Auto (Reset to Auto sends every knob null) JSON.'),
+    ) -> None:
+        """Put Model Run Settings (PUT /api/activity/models/run-settings)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/activity/models/run-settings"
+            params = None
+            payload = _build_json_payload({
+                "id": id,
+                "values": values,
+            }, {
+                "id": {'type': 'string', 'minLength': 1, 'title': 'Id', 'description': "the model's id in the models answer (it carries its place)", 'x-cli-required': True},
+                "values": {'additionalProperties': True, 'type': 'object', 'title': 'Values', 'description': 'knob -> value; null puts the knob on Auto (Reset to Auto sends every knob null)', 'x-cli-required': True},
+            }, required=True)
+            return client.request("PUT", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
     @target_app.command("get-run-settings")
     def activity_get_run_settings_get(
         ctx: typer.Context,
@@ -14011,6 +14045,22 @@ def register_generated_openapi_commands(
             return client.request("PATCH", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("search-cloud-models")
+    def providers_search_cloud_models_get(
+        ctx: typer.Context,
+        q: Optional[str] = typer.Option(None, '--q', help='every word must be in the provider, id or name, ignoring case and accents.'),
+        refresh: Optional[bool] = typer.Option(None, '--refresh/--no-refresh', help="read every provider's list again instead of the one kept for an hour."),
+    ) -> None:
+        """Search Cloud Models (GET /api/providers/search/cloud-models)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/providers/search/cloud-models"
+            params = {
+                "q": q,
+                "refresh": refresh,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("delete-providers")
     def providers_delete_providers_delete(
         ctx: typer.Context,
@@ -14120,6 +14170,18 @@ def register_generated_openapi_commands(
             return client.request("DELETE", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("get-account")
+    def providers_get_account_get(
+        ctx: typer.Context,
+        provider_type: str = typer.Argument(..., help='Provider Type'),
+    ) -> None:
+        """Get Provider Account (GET /api/providers/{provider_type}/account)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/providers/{provider_type}/account"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("delete-api-key")
     def providers_delete_api_key_delete(
         ctx: typer.Context,
@@ -14163,6 +14225,18 @@ def register_generated_openapi_commands(
             endpoint_path = f"/api/providers/{provider_type}/api-key/status"
             params = None
             return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("probe-account")
+    def providers_probe_account_post(
+        ctx: typer.Context,
+        provider_type: str = typer.Argument(..., help='Provider Type'),
+    ) -> None:
+        """Probe Provider Account (POST /api/providers/{provider_type}/probe)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/providers/{provider_type}/probe"
+            params = None
+            return client.request("POST", endpoint_path, params=params)
         invoke(ctx, op_call)
 
     @target_app.command("test-connection")

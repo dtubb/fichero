@@ -739,6 +739,32 @@
       },
       {
         "method": "GET",
+        "path": "/activity/models/run-settings",
+        "operation_id": "get_model_run_settings_api_activity_models_run_settings_get",
+        "summary": "Get Model Run Settings",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "ModelRunSettingsResponse"
+      },
+      {
+        "method": "PUT",
+        "path": "/activity/models/run-settings",
+        "operation_id": "put_model_run_settings_api_activity_models_run_settings_put",
+        "summary": "Put Model Run Settings",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "ModelRunSettingsBody",
+        "response_model": "ModelRunSettingsResponse"
+      },
+      {
+        "method": "GET",
         "path": "/activity/models/run-settings/{runtime}",
         "operation_id": "get_run_settings_api_activity_models_run_settings__runtime__get",
         "summary": "Get Run Settings",
@@ -9647,6 +9673,27 @@
         "response_model": "ProviderRefResponse"
       },
       {
+        "method": "GET",
+        "path": "/providers/search/cloud-models",
+        "operation_id": "search_cloud_models_api_providers_search_cloud_models_get",
+        "summary": "Search Cloud Models",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "q",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "refresh",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "request_model": null,
+        "response_model": "CloudModelSearchResponse"
+      },
+      {
         "method": "DELETE",
         "path": "/providers/{provider_id}",
         "operation_id": "delete_provider_api_providers__provider_id__delete",
@@ -9720,6 +9767,18 @@
         "response_model": "fichero_server__api__routes__ai__providers__DeletedResponse"
       },
       {
+        "method": "GET",
+        "path": "/providers/{provider_type}/account",
+        "operation_id": "get_provider_account_api_providers__provider_type__account_get",
+        "summary": "Get Provider Account",
+        "path_params": [
+          "provider_type"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "ProviderAccountResponse"
+      },
+      {
         "method": "DELETE",
         "path": "/providers/{provider_type}/api-key",
         "operation_id": "delete_provider_api_key_api_providers__provider_type__api_key_delete",
@@ -9754,6 +9813,18 @@
         "query_params": [],
         "request_model": null,
         "response_model": "APIKeyStatusResponse"
+      },
+      {
+        "method": "POST",
+        "path": "/providers/{provider_type}/probe",
+        "operation_id": "probe_provider_account_api_providers__provider_type__probe_post",
+        "summary": "Probe Provider Account",
+        "path_params": [
+          "provider_type"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "ProviderAccountResponse"
       },
       {
         "method": "POST",

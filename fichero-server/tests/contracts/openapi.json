@@ -1178,7 +1178,7 @@
           "activity"
         ],
         "summary": "Activity Models",
-        "description": "The Models tree (`activity.window.models-tree`, `activity.resources.everything-measured`, #6588): every model this\nproject used today, the engine holds now or this Mac has installed, by place (this Mac, remote, cloud) and provider,\nloaded or not, active or not, its memory where measured, today's pages, calls and seconds; and every place set up.",
+        "description": "The Models tree (`activity.window.models-tree`, `activity.resources.everything-measured`, #6588): every model this\nproject used today, the engine holds now or this Mac has installed, by place (this Mac, remote, cloud) and provider,\nloaded or not, active or not, its memory where measured, today's pages, calls and seconds; every place set up; and the\nproviders list, the catalog and the clusters list, so the window reads one route (`models.window.one-list`).",
         "operationId": "activity_models_api_activity_models_get",
         "responses": {
           "200": {
@@ -1320,6 +1320,133 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/activity/models/run-settings": {
+      "get": {
+        "tags": [
+          "activity",
+          "activity"
+        ],
+        "summary": "Get Model Run Settings",
+        "description": "One model's run settings, kept per model per place (`models.run-settings.per-model`, #6588): each knob of its kind,\nnull where it is on Auto, and each knob's bounds. 404 for a model not in the list or one the engine reads none for.",
+        "operationId": "get_model_run_settings_api_activity_models_run_settings_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelRunSettingsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "activity",
+          "activity"
+        ],
+        "summary": "Put Model Run Settings",
+        "description": "Set (a value) or put on Auto (null) the knobs sent; the others keep their value. 422 in words for a value out of range.",
+        "operationId": "put_model_run_settings_api_activity_models_run_settings_put",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelRunSettingsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelRunSettingsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           }
         }
       }
@@ -37289,6 +37416,64 @@
         }
       }
     },
+    "/api/providers/search/cloud-models": {
+      "get": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Search Cloud Models",
+        "description": "The cloud providers' own model lists, filtered for the window's search (`models.search.over-every-model`, #6588).\nEach list is the provider's live answer kept for an hour in this process; `refresh` asks again. A provider with no\nkey is in `skipped`, one that failed is in `errors` with the reason: neither is left out silently.",
+        "operationId": "search_cloud_models_api_providers_search_cloud_models_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "every word must be in the provider, id or name, ignoring case and accents",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "every word must be in the provider, id or name, ignoring case and accents"
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "read every provider's list again instead of the one kept for an hour",
+              "default": false,
+              "title": "Refresh"
+            },
+            "description": "read every provider's list again instead of the one kept for an hour"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudModelSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/providers/models/{provider_type}": {
       "get": {
         "tags": [
@@ -37568,6 +37753,94 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIKeyStatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/providers/{provider_type}/probe": {
+      "post": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Probe Provider Account",
+        "description": "Ask a cloud provider about its account now: key accepted, balance and limits where its API offers them.\nThe answer is kept ten minutes and rides on the place in the models answer. 404 for an unknown or local provider.",
+        "operationId": "probe_provider_account_api_providers__provider_type__probe_post",
+        "parameters": [
+          {
+            "name": "provider_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderAccountResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/providers/{provider_type}/account": {
+      "get": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Get Provider Account",
+        "description": "The last probe of the provider if it is under ten minutes old, else null. Reads no network.",
+        "operationId": "get_provider_account_api_providers__provider_type__account_get",
+        "parameters": [
+          {
+            "name": "provider_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderAccountResponse",
+                  "nullable": true,
+                  "title": "Response Get Provider Account Api Providers  Provider Type  Account Get"
                 }
               }
             }
@@ -62714,6 +62987,21 @@
           "this_mac": {
             "$ref": "#/components/schemas/ThisMac",
             "nullable": true
+          },
+          "providers": {
+            "$ref": "#/components/schemas/ProviderListResponse",
+            "nullable": true,
+            "description": "the providers list (`GET /api/providers`), read by the engine into this answer"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/ProviderCatalogListResponse",
+            "nullable": true,
+            "description": "the providers catalog (`GET /api/providers/catalog`), read into this answer"
+          },
+          "clusters": {
+            "$ref": "#/components/schemas/HpcClusterListResponse",
+            "nullable": true,
+            "description": "the clusters list (`GET /api/hpc/clusters`), read into this answer"
           }
         },
         "type": "object",
@@ -62773,6 +63061,11 @@
             "$ref": "#/components/schemas/ModelFailure",
             "nullable": true,
             "description": "the newest no-credit, key-refused or rate-limited failure today on one of its models; null when none"
+          },
+          "probe": {
+            "$ref": "#/components/schemas/ProviderAccountResponse",
+            "nullable": true,
+            "description": "the provider's account from its last probe (balance and limits where its API offers them); null before one"
           }
         },
         "type": "object",
@@ -73038,6 +73331,92 @@
           "audit_id"
         ],
         "title": "CloudCapsChanged"
+      },
+      "CloudModelHit": {
+        "properties": {
+          "provider_type": {
+            "type": "string",
+            "title": "Provider Type"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "input_cost_per_million": {
+            "type": "number",
+            "nullable": true,
+            "title": "Input Cost Per Million"
+          },
+          "output_cost_per_million": {
+            "type": "number",
+            "nullable": true,
+            "title": "Output Cost Per Million"
+          },
+          "max_input_tokens": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Max Input Tokens"
+          },
+          "supports_vision": {
+            "type": "boolean",
+            "title": "Supports Vision",
+            "default": false
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider_type",
+          "model_id",
+          "full_name"
+        ],
+        "title": "CloudModelHit",
+        "description": "One model in a cloud provider's own list (`models.search.over-every-model`)."
+      },
+      "CloudModelSearchResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CloudModelHit"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "errors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Errors",
+            "description": "a provider whose list could not be read, with the reason in words"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "description": "providers with no key stored: their lists need one"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "count"
+        ],
+        "title": "CloudModelSearchResponse"
       },
       "CloudOffer": {
         "properties": {
@@ -93673,6 +94052,18 @@
             "title": "Licence",
             "default": ""
           },
+          "cost": {
+            "type": "string",
+            "title": "Cost",
+            "description": "what it costs, in words, as its card states it ('Free, on this Mac'); empty: not stated (#6588)",
+            "default": ""
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url",
+            "description": "the page of its own source its card links; empty: none (#6588)",
+            "default": ""
+          },
           "open_licence": {
             "type": "boolean",
             "title": "Open Licence"
@@ -94945,6 +95336,65 @@
         ],
         "title": "ModelResultResponse",
         "description": "Result from a single model in a comparison run."
+      },
+      "ModelRunSettingsBody": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id",
+            "description": "the model's id in the models answer (it carries its place)"
+          },
+          "values": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Values",
+            "description": "knob -> value; null puts the knob on Auto (Reset to Auto sends every knob null)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "values"
+        ],
+        "title": "ModelRunSettingsBody"
+      },
+      "ModelRunSettingsResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "kraken, yolo, mlx or cloud: which knobs the model has"
+          },
+          "settings": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Settings",
+            "description": "every knob of its kind; null where it is on Auto"
+          },
+          "bounds": {
+            "additionalProperties": {
+              "items": {},
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Bounds",
+            "description": "per knob: its kind (int, float, choice) and its low and high, or the words allowed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "settings",
+          "bounds"
+        ],
+        "title": "ModelRunSettingsResponse"
       },
       "ModelRunsOn": {
         "properties": {
@@ -99882,6 +100332,68 @@
         ],
         "title": "ProvenanceLayer",
         "description": "Where on a page the claim's source text lives.\n\nMarginalia and interlinear annotations were added by later readers and\ncarry different evidentiary weight than the main text. ``main_text``\nis the default; PDF-bbox heuristics (top/bottom margin offsets) flip\nto ``marginalia`` or ``footnote``."
+      },
+      "ProviderAccountResponse": {
+        "properties": {
+          "provider_type": {
+            "type": "string",
+            "title": "Provider Type"
+          },
+          "account": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "needs-key",
+              "not-reachable"
+            ],
+            "title": "Account"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "what the probe found, in words"
+          },
+          "balance_usd": {
+            "type": "number",
+            "nullable": true,
+            "title": "Balance Usd",
+            "description": "credit left, where the provider's API offers it; null otherwise"
+          },
+          "limit_usd": {
+            "type": "number",
+            "nullable": true,
+            "title": "Limit Usd",
+            "description": "the key's spend limit, where the API offers it"
+          },
+          "used_usd": {
+            "type": "number",
+            "nullable": true,
+            "title": "Used Usd",
+            "description": "what the key has spent, where the API offers it"
+          },
+          "rate_limits": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Rate Limits",
+            "description": "the rate limits the provider named, as it names them"
+          },
+          "probed_at": {
+            "type": "string",
+            "title": "Probed At",
+            "description": "when the provider was asked, ISO 8601 UTC"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider_type",
+          "account",
+          "note",
+          "probed_at"
+        ],
+        "title": "ProviderAccountResponse",
+        "description": "A cloud provider's account as its API shows it (`models.row.account-from-a-probe`, `models.row.credit-and-limits`)."
       },
       "ProviderCatalogListResponse": {
         "properties": {

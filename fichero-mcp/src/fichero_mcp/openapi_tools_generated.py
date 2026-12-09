@@ -453,7 +453,7 @@ def fichero_activity_get_metrics_summary(
 
 def fichero_activity_models(
 ) -> Any:
-    "Activity Models\n\nThe Models tree (`activity.window.models-tree`, `activity.resources.everything-measured`, #6588): every model this\nproject used today, the engine holds now or this Mac has installed, by place (this Mac, remote, cloud) and provider,\nloaded or not, active or not, its memory where measured, today's pages, calls and seconds; and every place set up.\n\nRoute: GET /api/activity/models (toolset `activity`; reads)."
+    "Activity Models\n\nThe Models tree (`activity.window.models-tree`, `activity.resources.everything-measured`, #6588): every model this\nproject used today, the engine holds now or this Mac has installed, by place (this Mac, remote, cloud) and provider,\nloaded or not, active or not, its memory where measured, today's pages, calls and seconds; every place set up; and the\nproviders list, the catalog and the clusters list, so the window reads one route (`models.window.one-list`).\n\nRoute: GET /api/activity/models (toolset `activity`; reads)."
     return _rt.call("GET", "/api/activity/models")
 
 
@@ -463,6 +463,23 @@ def fichero_activity_load_model(
 ) -> Any:
     "Load Model\n\nLoad ONE model into memory now: 409 when it is loaded or does not fit this Mac (the engine's words for the fit), 422\nwhere the engine loads it only when a step uses it.\n\nRoute: POST /api/activity/models/load (toolset `activity`; changes data, as the agent account when one exists)."
     return _rt.call("POST", "/api/activity/models/load", json=_rt.body({"id": id}))
+
+
+def fichero_activity_get_model_run_settings(
+    *,
+    id: Annotated[str, Field(description='Id')],
+) -> Any:
+    "Get Model Run Settings\n\nOne model's run settings, kept per model per place (`models.run-settings.per-model`, #6588): each knob of its kind,\nnull where it is on Auto, and each knob's bounds. 404 for a model not in the list or one the engine reads none for.\n\nRoute: GET /api/activity/models/run-settings (toolset `activity`; reads)."
+    return _rt.call("GET", "/api/activity/models/run-settings", params={"id": id})
+
+
+def fichero_activity_put_model_run_settings(
+    *,
+    id: Annotated[str, Field(description="the model's id in the models answer (it carries its place)")],
+    values: Annotated[dict[str, Any], Field(description='knob -> value; null puts the knob on Auto (Reset to Auto sends every knob null)')],
+) -> Any:
+    'Put Model Run Settings\n\nSet (a value) or put on Auto (null) the knobs sent; the others keep their value. 422 in words for a value out of range.\n\nRoute: PUT /api/activity/models/run-settings (toolset `activity`; changes data, as the agent account when one exists).'
+    return _rt.call("PUT", "/api/activity/models/run-settings", json=_rt.body({"id": id, "values": values}))
 
 
 def fichero_activity_get_run_settings(
@@ -6592,6 +6609,15 @@ def fichero_providers_update_ref(
     return _rt.call("PATCH", f"/api/providers/refs/{ref_id}", json=_rt.body({"enabled": enabled, "sort_order": sort_order}))
 
 
+def fichero_providers_search_cloud_models(
+    *,
+    q: Annotated[Optional[str], Field(description='every word must be in the provider, id or name, ignoring case and accents')] = None,
+    refresh: Annotated[Optional[bool], Field(description="read every provider's list again instead of the one kept for an hour")] = None,
+) -> Any:
+    "Search Cloud Models\n\nThe cloud providers' own model lists, filtered for the window's search (`models.search.over-every-model`, #6588).\nEach list is the provider's live answer kept for an hour in this process; `refresh` asks again. A provider with no\nkey is in `skipped`, one that failed is in `errors` with the reason: neither is left out silently.\n\nRoute: GET /api/providers/search/cloud-models (toolset `providers`; reads)."
+    return _rt.call("GET", "/api/providers/search/cloud-models", params={"q": q, "refresh": refresh})
+
+
 def fichero_providers_delete(
     *,
     provider_id: Annotated[str, Field(description='Provider Id')],
@@ -6649,6 +6675,14 @@ def fichero_providers_remove_model_from(
     return _rt.call("DELETE", f"/api/providers/{provider_id}/models/{model_id}")
 
 
+def fichero_providers_get_account(
+    *,
+    provider_type: Annotated[str, Field(description='Provider Type')],
+) -> Any:
+    'Get Provider Account\n\nThe last probe of the provider if it is under ten minutes old, else null. Reads no network.\n\nRoute: GET /api/providers/{provider_type}/account (toolset `providers`; reads).'
+    return _rt.call("GET", f"/api/providers/{provider_type}/account")
+
+
 def fichero_providers_delete_api_key(
     *,
     provider_type: Annotated[str, Field(description='Provider Type')],
@@ -6672,6 +6706,14 @@ def fichero_providers_check_api_key_status(
 ) -> Any:
     'Check Api Key Status\n\nCheck if API key exists for a provider type.\n\nRoute: GET /api/providers/{provider_type}/api-key/status (toolset `providers`; reads).'
     return _rt.call("GET", f"/api/providers/{provider_type}/api-key/status")
+
+
+def fichero_providers_probe_account(
+    *,
+    provider_type: Annotated[str, Field(description='Provider Type')],
+) -> Any:
+    'Probe Provider Account\n\nAsk a cloud provider about its account now: key accepted, balance and limits where its API offers them.\nThe answer is kept ten minutes and rides on the place in the models answer. 404 for an unknown or local provider.\n\nRoute: POST /api/providers/{provider_type}/probe (toolset `providers`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/providers/{provider_type}/probe")
 
 
 def fichero_providers_test_connection(
@@ -10002,6 +10044,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_activity_get_metrics_summary", "activity", "GET", "/api/activity/metrics/summary", fichero_activity_get_metrics_summary),
     GeneratedTool("fichero_activity_models", "activity", "GET", "/api/activity/models", fichero_activity_models),
     GeneratedTool("fichero_activity_load_model", "activity", "POST", "/api/activity/models/load", fichero_activity_load_model),
+    GeneratedTool("fichero_activity_get_model_run_settings", "activity", "GET", "/api/activity/models/run-settings", fichero_activity_get_model_run_settings),
+    GeneratedTool("fichero_activity_put_model_run_settings", "activity", "PUT", "/api/activity/models/run-settings", fichero_activity_put_model_run_settings),
     GeneratedTool("fichero_activity_get_run_settings", "activity", "GET", "/api/activity/models/run-settings/{runtime}", fichero_activity_get_run_settings),
     GeneratedTool("fichero_activity_put_run_settings", "activity", "PUT", "/api/activity/models/run-settings/{runtime}", fichero_activity_put_run_settings),
     GeneratedTool("fichero_activity_unload_model", "activity", "POST", "/api/activity/models/unload", fichero_activity_unload_model),
@@ -10633,15 +10677,18 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_providers_add_ref", "providers", "POST", "/api/providers/refs", fichero_providers_add_ref),
     GeneratedTool("fichero_providers_delete_ref", "providers", "DELETE", "/api/providers/refs/{ref_id}", fichero_providers_delete_ref),
     GeneratedTool("fichero_providers_update_ref", "providers", "PATCH", "/api/providers/refs/{ref_id}", fichero_providers_update_ref),
+    GeneratedTool("fichero_providers_search_cloud_models", "providers", "GET", "/api/providers/search/cloud-models", fichero_providers_search_cloud_models),
     GeneratedTool("fichero_providers_delete", "providers", "DELETE", "/api/providers/{provider_id}", fichero_providers_delete),
     GeneratedTool("fichero_providers_get", "providers", "GET", "/api/providers/{provider_id}", fichero_providers_get),
     GeneratedTool("fichero_providers_update", "providers", "PATCH", "/api/providers/{provider_id}", fichero_providers_update),
     GeneratedTool("fichero_providers_list_models", "providers", "GET", "/api/providers/{provider_id}/models", fichero_providers_list_models),
     GeneratedTool("fichero_providers_add_model_to", "providers", "POST", "/api/providers/{provider_id}/models", fichero_providers_add_model_to),
     GeneratedTool("fichero_providers_remove_model_from", "providers", "DELETE", "/api/providers/{provider_id}/models/{model_id}", fichero_providers_remove_model_from),
+    GeneratedTool("fichero_providers_get_account", "providers", "GET", "/api/providers/{provider_type}/account", fichero_providers_get_account),
     GeneratedTool("fichero_providers_delete_api_key", "providers", "DELETE", "/api/providers/{provider_type}/api-key", fichero_providers_delete_api_key),
     GeneratedTool("fichero_providers_set_api_key", "providers", "POST", "/api/providers/{provider_type}/api-key", fichero_providers_set_api_key),
     GeneratedTool("fichero_providers_check_api_key_status", "providers", "GET", "/api/providers/{provider_type}/api-key/status", fichero_providers_check_api_key_status),
+    GeneratedTool("fichero_providers_probe_account", "providers", "POST", "/api/providers/{provider_type}/probe", fichero_providers_probe_account),
     GeneratedTool("fichero_providers_test_connection", "providers", "POST", "/api/providers/{provider_type}/test", fichero_providers_test_connection),
     GeneratedTool("fichero_reading_at_scale_start", "reading-at-scale", "POST", "/api/reading-at-scale", fichero_reading_at_scale_start),
     GeneratedTool("fichero_reading_at_scale_job_status", "reading-at-scale", "GET", "/api/reading-at-scale/jobs/{job_id}", fichero_reading_at_scale_job_status),
