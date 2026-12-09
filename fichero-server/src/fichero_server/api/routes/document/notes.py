@@ -118,6 +118,7 @@ def _emit_note_change_ctx(
     *,
     event_type: str,
     document_ids: list[str],
+    note_ids: list[str],
 ) -> None:
     if not ctx.library_path:
         return
@@ -125,6 +126,7 @@ def _emit_note_change_ctx(
         ctx.library_path,
         type=event_type,
         document_ids=document_ids,
+        note_ids=note_ids,
         actor=ctx.actor,
         origin_window=ctx.origin_window,
         origin_user=ctx.actor,
@@ -139,6 +141,7 @@ def _emit_note_change_spec(ctx: "ActionContext", spec: "ChangeSpec") -> None:
         ctx,
         event_type=spec.emit_type,
         document_ids=list(spec.document_ids),
+        note_ids=list(spec.note_ids),
     )
 
 
@@ -412,6 +415,7 @@ def create_note_link(
             }
             if i
         ],
+        note_ids=[note_id, request.target_note_id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
@@ -454,6 +458,7 @@ def delete_note_link(
             }
             if i
         ],
+        note_ids=[note_id, target_note_id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
@@ -615,6 +620,7 @@ def _action_create_note(
         # The id is all the undo needs; the whole row put the body in the audit chain (#5057).
         after={"id": note.id},
         emit_type="note.created",
+        note_ids=[note.id],
         document_ids=_note_scope_document_ids(note),
         emit_fn=_emit_note_change_spec,
     )
@@ -639,6 +645,7 @@ def _action_update_note(
         before=before,
         after=after,
         emit_type="note.updated",
+        note_ids=[note.id],
         document_ids=_note_scope_document_ids(note),
         emit_fn=_emit_note_change_spec,
     )
@@ -665,6 +672,7 @@ def _action_delete_note(
         before=before,
         after=None,
         emit_type="note.deleted",
+        note_ids=[params.note_id],
         document_ids=document_ids,
         emit_fn=_emit_note_change_spec,
     )
@@ -694,6 +702,7 @@ def _action_restore_note(
         before=before,
         after=after,
         emit_type="note.updated" if before else "note.created",
+        note_ids=[note.id],
         document_ids=_note_scope_document_ids(note),
     )
     return after, spec

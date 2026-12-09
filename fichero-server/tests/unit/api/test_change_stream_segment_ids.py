@@ -62,7 +62,7 @@ def _build_fixture_event() -> ChangeEvent:
 
 
 class TestChangeIdListsTuple:
-    def test_declares_every_old_kind_plus_segment_and_pass(self):
+    def test_declares_every_old_kind_plus_segment_pass_and_the_row_domains(self):
         """source.events.segment-ids. `CHANGE_ID_LISTS` is the one place a
         new kind is added -- pin its membership so nobody edits `emit_change`
         by hand again without also touching the tuple."""
@@ -70,6 +70,7 @@ class TestChangeIdListsTuple:
             "entity_ids", "claim_ids", "document_ids", "artifact_ids",
             "citation_ids", "reference_ids", "interpretation_ids",
             "segment_ids", "pass_ids",
+            "note_ids", "annotation_ids", "action_ids", "research_ids",
         )
 
     def test_tuple_matches_changeevent_changespec_and_emit_change_exactly(self):
@@ -389,3 +390,70 @@ class TestCrossLanguageContractFixture:
         written = json.loads(actual)
         for name in CHANGE_ID_LISTS:
             assert written[name], name
+
+
+#: The list a `<domain>.<verb>` event fills, per domain (#4427,
+#: `observable.change-events-carry-item-ids`).
+DOMAIN_ID_LIST = {
+    "artifact": "artifact_ids",
+    "note": "note_ids",
+    "annotation": "annotation_ids",
+    "action": "action_ids",
+    "research": "research_ids",
+    "claim": "claim_ids",
+    "citation": "citation_ids",
+    "reference": "reference_ids",
+    "interpretation": "interpretation_ids",
+}
+
+
+#: A claim-suppression rule hides claims at read time and changes no claim row, so
+#: its `claim.updated` has no claim id to name.
+EXEMPT_FILES = {"api/routes/kg/curation_rules.py"}
+
+
+def _emitters_missing_their_list() -> list[str]:
+    """Every `emit_change(...)` / `ChangeSpec(...)` call whose literal event type
+    names a domain in `DOMAIN_ID_LIST` and passes no keyword for that domain's list."""
+    import ast
+
+    root = Path(change_stream.__file__).resolve().parents[1]
+    missing: list[str] = []
+    for path in sorted(root.rglob("*.py")):
+        if str(path.relative_to(root)) in EXEMPT_FILES:
+            continue
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            name = getattr(func, "id", getattr(func, "attr", None))
+            if name not in ("emit_change", "ChangeSpec"):
+                continue
+            keywords = {k.arg: k.value for k in node.keywords if k.arg}
+            type_node = keywords.get("type") or keywords.get("emit_type")
+            if type_node is None or any(k.arg is None for k in node.keywords):
+                continue
+            literals: list[str] = []
+            for sub in ast.walk(type_node):
+                if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+                    literals.append(sub.value)
+                elif isinstance(sub, ast.JoinedStr):
+                    literals.append(
+                        "".join(v.value for v in sub.values if isinstance(v, ast.Constant))
+                    )
+            for literal in literals:
+                list_name = DOMAIN_ID_LIST.get(literal.split(".")[0])
+                if list_name and list_name not in keywords:
+                    missing.append(f"{path.relative_to(root)}:{node.lineno} {literal} lacks {list_name}")
+    return sorted(set(missing))
+
+
+class TestEveryEmitterOfADomainFillsItsList:
+    def test_every_literal_domain_event_passes_its_domains_id_list(self):
+        """observable.change-events-carry-item-ids. A store of a domain updates the
+        rows an event names; an emitter that names none leaves it nothing to update."""
+        assert _emitters_missing_their_list() == []
+
+    def test_the_domain_map_names_only_declared_lists(self):
+        assert set(DOMAIN_ID_LIST.values()) <= set(CHANGE_ID_LISTS)

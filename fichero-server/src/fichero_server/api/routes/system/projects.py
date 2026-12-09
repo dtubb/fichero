@@ -64,7 +64,7 @@ async def create_project(
     emit_change(
         x_fichero_library_path,
         type="research.created",
-        entity_ids=[project.id],
+        research_ids=[project.id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
@@ -125,7 +125,7 @@ async def patch_project(
     emit_change(
         x_fichero_library_path,
         type="research.updated",
-        entity_ids=[project.id],
+        research_ids=[project.id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
@@ -155,7 +155,7 @@ def delete_project(
     emit_change(
         x_fichero_library_path,
         type="research.deleted",
-        entity_ids=[project_id],
+        research_ids=[project_id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
@@ -219,7 +219,7 @@ def include_item(
     emit_change(
         x_fichero_library_path,
         type="research.updated",
-        entity_ids=[project_id, request.target_id],
+        research_ids=[project_id, request.target_id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
@@ -250,7 +250,7 @@ async def remove_inclusion(
     emit_change(
         x_fichero_library_path,
         type="research.updated",
-        entity_ids=[project_id, inclusion_id],
+        research_ids=[project_id, inclusion_id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
