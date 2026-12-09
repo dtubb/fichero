@@ -13,6 +13,8 @@ final class ModelsWindowStore {
     let finder: ModelFinderStore
     /// The installed row Delete was pressed on, waiting for the person's yes.
     var pendingDelete: ActivityModelEntry?
+    /// Several rows Delete was pressed on: one confirmation for all (Activity's rule for several rows).
+    var pendingDeletes: [ActivityModelEntry] = []
     /// The engine's 409 words naming the steps that use the row Delete was pressed on; set, the next yes deletes anyway.
     var deleteWarning: String?
     var errorMessage: String?
@@ -105,6 +107,28 @@ final class ModelsWindowStore {
             deleteWarning = nil
             pendingDelete = row
         default: break
+        }
+    }
+
+    /// A verb pressed on the rows it applies to (`ModelsWindowModel.targets`): Unload once for them all; Delete asks once,
+    /// for one row or several.
+    func press(_ verb: String, rows: [ActivityModelEntry]) async {
+        switch verb {
+        case "Unload": if !rows.isEmpty { await unloadIdle() }
+        case "Delete" where rows.count == 1: await press(rows[0])
+        case "Delete": deleteWarning = nil; pendingDeletes = rows
+        default: break
+        }
+    }
+
+    /// The person said yes to deleting several rows: each in turn. A row a step of the open project uses stops there with
+    /// its alert naming the steps (`confirmDelete`); the rows after it are not deleted.
+    func confirmDeleteMany() async {
+        let rows = pendingDeletes
+        pendingDeletes = []
+        for row in rows {
+            await confirmDelete(row)
+            if pendingDelete != nil { return }
         }
     }
 
