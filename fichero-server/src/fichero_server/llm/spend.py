@@ -338,8 +338,35 @@ def assumed(library: str, now: datetime | None = None) -> tuple[int, float]:
     return int(data.get("assumed_calls", 0)), float(data.get("assumed_usd", 0.0))
 
 
-def _book(library: str, usd: float, now: datetime | None = None, *, assumed_price: bool = False) -> None:
+def _by_provider(library: str, provider: str, now: datetime | None = None) -> tuple[float, float]:
+    """`(this month, in all)` booked for `provider` in the project at `library`: calls booked without a provider count in the project's totals only."""
+    try:
+        raw = json.loads((_recipe_dir(library) / LEDGER).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0.0, 0.0
+    entry = (raw.get("by_provider") or {}).get(provider.strip().lower()) if isinstance(raw, dict) else None
+    if not isinstance(entry, dict):
+        return 0.0, 0.0
+    month = float(entry.get("usd", 0.0)) if entry.get("month") == _month(now) else 0.0
+    return month, float(entry.get("total_usd", 0.0))
+
+
+def provider_spend_usd(library: str, provider: str) -> tuple[float, float]:
+    """`(this month, in all)` that cloud calls to `provider` have booked in the project at `library`."""
+    return _by_provider(library, provider)
+
+
+def _book(library: str, usd: float, now: datetime | None = None, *, assumed_price: bool = False,
+          provider: str | None = None) -> None:
     data = _ledger(library, now)
+    try:
+        by_provider = dict((json.loads((_recipe_dir(library) / LEDGER).read_text(encoding="utf-8")).get("by_provider")) or {})
+    except (OSError, ValueError, AttributeError):
+        by_provider = {}
+    if provider:
+        key = provider.strip().lower()
+        month, total = _by_provider(library, key, now)
+        by_provider[key] = {"month": _month(now), "usd": round(month + usd, 6), "total_usd": round(total + usd, 6)}
     calls, assumed_usd = int(data.get("assumed_calls", 0)), float(data.get("assumed_usd", 0.0))
     if assumed_price:
         calls, assumed_usd = calls + 1, assumed_usd + usd
@@ -348,7 +375,7 @@ def _book(library: str, usd: float, now: datetime | None = None, *, assumed_pric
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps({"month": _month(now), "usd": round(float(data.get("usd", 0.0)) + usd, 6),
                                "day": _day(now), "day_usd": round(daily_booked_usd(library, now) + usd, 6),
-                               "total_usd": round(total_booked_usd(library) + usd, 6),
+                               "total_usd": round(total_booked_usd(library) + usd, 6), "by_provider": by_provider,
                                "assumed_calls": calls, "assumed_usd": round(assumed_usd, 6)}), encoding="utf-8")
     os.replace(tmp, path)
 
@@ -496,7 +523,7 @@ async def holding(config, library: str | None, *, input_tokens: int | None = Non
         with _LOCK:
             _RESERVED[library] = max(0.0, _RESERVED.get(library, 0.0) - worst)
             if spent:
-                _book(library, spent, assumed_price=unpriced and estimated)
+                _book(library, spent, assumed_price=unpriced and estimated, provider=getattr(config, "provider", None))
 
 
 def plan_line(library: str, *, estimate_usd: float | None, cloud_models: list[tuple[str, str]] | None = None,
@@ -593,9 +620,9 @@ def hold_again(library: str, usd: float) -> None:
         _RESERVED[library] = _RESERVED.get(library, 0.0) + usd
 
 
-def settle_batch(library: str, held: float, spent_usd: float) -> None:
+def settle_batch(library: str, held: float, spent_usd: float, provider: str | None = None) -> None:
     """A batch ended: let go of its hold and book what its lines were billed."""
     with _LOCK:
         _RESERVED[library] = max(0.0, _RESERVED.get(library, 0.0) - held)
         if spent_usd:
-            _book(library, spent_usd)
+            _book(library, spent_usd, provider=provider)
