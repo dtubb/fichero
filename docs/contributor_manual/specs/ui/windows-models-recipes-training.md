@@ -181,19 +181,21 @@ window's panes (`modes-to-panes.md`). The lines stay; the container they are dra
 - Behaviours: the `models.providers.*` lines above
 - Size: S
 
-#### Step 2.2 — Provider rows, search and the foot button (#TBD)
-- Behaviours: `models.providers.in-sidebar`, `models.providers.find`, `models.providers.add-button-at-sidebar-foot`
-- Tests: ModelsProvidersSidebarTests (to write)
+#### Step 2.2 — Provider rows, search, foot button, add page, provider page (built in part, #6588)
+- Behaviours: `models.providers.in-sidebar`, `models.providers.find`, `models.providers.add-button-at-sidebar-foot`, `models.providers.add`, `models.providers.detail`
+- Tests: ModelsProvidersSidebarTests, ModelsProvidersAddTests, ModelsProvidersDetailTests, ProviderDetailSplitLayoutTests
+- Built: see the `[PARTIAL]` lines above. Not built: spend, a server URL for Ollama and LM Studio, the remaining rows of step models-providers-3.
+
+#### Step models-providers-3 — The window embeds no Settings form (#6588)
+- Behaviours: `models.providers.in-sidebar`
+- Work: drop the `aiSettings` sidebar item, so `ModelsPaneView` no longer embeds `AISettingsView`. Every runtime (Whisper, Kraken, MLX, spaCy, Apple Vision, Apple Intelligence, Ollama, LM Studio) and every cluster is a provider row with its own page.
+- Tests: ModelsProvidersSidebarTests, everyProviderIsARowWithItsState; a source check that `ModelsPaneView` does not name `AISettingsView`
 - Size: M
 
-#### Step 2.3 — The add page (#TBD)
-- Behaviours: `models.providers.add`
-- Tests: ModelsProvidersAddTests (to write)
-- Size: M
-
-#### Step 2.4 — The provider page with the key, then the old code goes (#TBD)
-- Behaviours: `models.providers.detail`, `models.providers.settings-links-here`
-- Tests: ModelsProvidersDetailTests (to write)
+#### Step models-providers-4 — Settings keeps one link; the old provider code goes (#6588)
+- Behaviours: `models.providers.settings-links-here`
+- Work: Settings › AI keeps only an "Open Models window" link. Delete the old `ProvidersView` provider code once step models-providers-3 covers it, so there is one home.
+- Tests: ModelsProvidersSidebarTests, settingsHasOnlyTheLink
 - Size: M
 
 Then each window's own steps: `models-and-compute-window.md` Stage 6, `recipes-window.md` Stages 1 to 3,
