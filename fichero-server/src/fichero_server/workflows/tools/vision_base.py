@@ -92,6 +92,7 @@ except ImportError:
     pass
 
 # Import from llm_base - the parent layer
+from fichero_server.llm import cloud_pages  # noqa: E402
 from fichero_server.workflows.tools.llm_base import (  # noqa: E402
     # Port and config definitions
     BASE_INPUT_PORTS,
@@ -4397,10 +4398,12 @@ async def process_vision(
             else context if isinstance(context, str)
             else None
         )
-        final_prompt = (
-            f"{thinking_preamble}{build_context_section(file_context, input_metadata)}"
-            f"{prompt}{ref_section}{output_constraint}"
-        )
+        # The instructions every page shares come first and the page's own context last, so the shared part is a prefix
+        # the provider can cache (`recipes-run.speed.cloud-prompt-cached`).
+        shared = f"{thinking_preamble}{prompt}{ref_section}{output_constraint}"
+        page_context = build_context_section(file_context, input_metadata)
+        final_prompt = f"{shared}\n\n{page_context}" if page_context else shared
+        cloud_pages.shared_prefix.set(shared)  # this page's task only: gather copies the context per page
         results: list = []
         texts: list = []
         values: list = []

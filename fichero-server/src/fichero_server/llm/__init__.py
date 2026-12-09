@@ -2963,7 +2963,9 @@ async def vision(
     model = get_langchain_model(config)
 
     # Build multimodal message content (LangChain format)
-    content = [{"type": "text", "text": prompt}]
+    from fichero_server.llm.cloud_pages import text_blocks
+
+    content = text_blocks(prompt, config.provider)  # the step's shared instructions first, marked for the providers that cache by marker (#7336)
     for img in images:
         content.append({"type": "image_url", "image_url": {"url": img}})
 

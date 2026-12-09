@@ -996,10 +996,10 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   about 12.8k tokens a page, 92 pages in about 30 minutes. Cloud review is at least 5 times faster at the same or lower
   cost. Test (to write): test_cloud_in_flight_7336 (8 requests in flight against a fake
   provider; a 429 lowers the number and every page still finishes).
-- `recipes-run.speed.cloud-prompt-cached` — **[GAP]** (#7336) the instructions, glossary and examples shared by every page are
+- `recipes-run.speed.cloud-prompt-cached` — **[PARTIAL]** (#7336; built: the shared instructions open every page's prompt and `vision` marks them `cache_control` for Anthropic and OpenRouter, `test_cloud_prompt_cache_marker_7336.py`; left: Cost shows the cached tokens' saving for a run measured on a real provider) the instructions, glossary and examples shared by every page are
   sent as a cacheable prefix (Anthropic `cache_control`; OpenRouter passes it through; Gemini's implicit caching keeps the
   prefix first), and the cached tokens and their saving show in Cost. Baseline: the same instructions are resent on every
-  page, nothing cached. Test (to write): test_cloud_prompt_cache_marker_7336 (the marker is
+  page, nothing cached. Test: test_cloud_prompt_cache_marker_7336 (the marker is
   on the shared prefix, never on the page's own part).
 - `recipes-run.speed.one-call-many-outputs` — **[GAP]** (#7336) the four Normalise and Translate outputs (expanded, regularised,
   modernised, English) come from one request per page, or per few pages, returning all four as structured fields; short
