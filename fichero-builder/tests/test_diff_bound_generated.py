@@ -47,3 +47,15 @@ def test_own_lines_over_the_bound_still_fail_and_name_the_excluded_count(tmp_pat
     r = _repo(tmp_path, {"src/a.py": 200, "Sources/Generated/Types.swift": 50})
     d = check_tool.diff_bound(r, "main", "work", check_tool.Config(**CFG))
     assert not d["ok"] and "200 lines, over 100" in d["stderr_tail"] and "+1 generated files, 50 lines" in d["stderr_tail"]
+
+
+def test_the_committed_harness_toml_excludes_the_four_contract_snapshots():
+    import tomllib
+    from pathlib import Path
+    toml = next(p for p in Path(__file__).resolve().parents if (p / "harness.toml").is_file()) / "harness.toml"
+    cfg = check_tool.Config(bound_exclude=tuple(tomllib.loads(toml.read_text())["check"]["bound_exclude"]))
+    for path in ("fichero-server/tests/contracts/openapi.json", "fichero-server/tests/contracts/endpoints.json",
+                 "docs/contributor_manual/api-reference/openapi.json",
+                 "fichero/fichero-api-client/Sources/FicheroAPIClient/openapi.json"):
+        assert check_tool._bound_excluded(path, cfg), path
+    assert not check_tool._bound_excluded("fichero-server/src/app.py", cfg)
