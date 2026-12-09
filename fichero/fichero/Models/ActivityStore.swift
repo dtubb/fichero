@@ -162,9 +162,9 @@ final class ActivityStore: ChangeEventConsumer {
     /// asked again, their row shows the run alone.
     var runsWithoutTree: Set<String> = []
     var treeFetchesInFlight: Set<String> = []
-    /// One pending tree read per run, restarted by each frame of a burst.
-    @ObservationIgnored var pendingTreeReads: [String: Task<Void, Never>] = [:]
-    let treeReadDelay: Duration = .milliseconds(300)
+    @ObservationIgnored var pendingTreeReads: [String: Task<Void, Never>] = [:]  // one per run (`scheduleTreeRead`)
+    @ObservationIgnored var lastTreeReadAt: [String: ContinuousClock.Instant] = [:]
+    let treeReadDelay: Duration = .milliseconds(300), treeReadInterval: Duration = .seconds(1)
     /// The log of a row and the rows under it (#5561), newest last, keyed by
     /// the row's job id: one key patched, and only when it changed.
     var jobLogs: [String: [ActivityJobLogLine]] = [:]
