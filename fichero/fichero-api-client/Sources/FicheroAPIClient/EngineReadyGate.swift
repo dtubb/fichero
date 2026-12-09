@@ -65,6 +65,12 @@ public final class EngineReadyGate: @unchecked Sendable {
                     continuation.resume(returning: true)
                     return
                 }
+                // A task cancelled before it got here ran `onCancel` with nothing registered yet: do not register.
+                if Task.isCancelled {
+                    lock.unlock()
+                    continuation.resume(returning: false)
+                    return
+                }
                 waiters[id] = continuation
                 timers[id] = Task { [weak self] in
                     try? await Task.sleep(for: bound)

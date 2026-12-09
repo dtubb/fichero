@@ -75,6 +75,24 @@ final class EngineReadyGateTests: XCTestCase {
         XCTAssertEqual(dials.all, [])
     }
 
+    func testATaskCancelledBeforeTheWaitThrowsCancellationAtOnceAndNeverDials() async throws {
+        let gate = EngineReadyGate(open: false)
+        let dials = Dials()
+        let middleware = EngineReadyMiddleware(gate: gate, bound: .seconds(30))
+        let started = ContinuousClock.now
+        let pending = Task {
+            while !Task.isCancelled { await Task.yield() }
+            return try await send("/api/chains", through: middleware, dials: dials)
+        }
+        pending.cancel()
+        do {
+            _ = try await pending.value
+            XCTFail("expected cancellation")
+        } catch is CancellationError {}
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(5), "a cancelled request is not held for the bound")
+        XCTAssertEqual(dials.all, [])
+    }
+
     func testAnOpenGateIsTheDefault() {
         let isOpen = EngineReadyGate().isOpenNow
         XCTAssertTrue(isOpen, "tests and callers that never close the gate are not held")
