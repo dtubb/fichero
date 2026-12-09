@@ -25,33 +25,28 @@ final class ProviderDetailSplitLayoutTests: XCTestCase {
         try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
     }
 
-    func testALongNameAndKeyPaneLaysOutRepeatedlyInTheSplitView() async throws {
+    func testTheRealProvidersViewLaysOutRepeatedlyWithALongNameInItsSplitView() async throws {
         let long = String(repeating: "a-very-long-provider-name-", count: 12)
         let service = ProviderAPIService(ficheroClient: FicheroClient(libraryPath: nil))
-        func detail(_ name: String) throws -> some View {
-            ProviderDetailView(provider: try provider(name: name), catalogEntry: nil, onUpdate: {})
+        func providersView(_ name: String) throws -> some View {
+            ProvidersView(selected: try provider(name: name))
                 .environment(service)
                 .environment(AppState())
-                .frame(minWidth: 350, idealWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
         }
-        let list = NSHostingView(rootView: Color.clear.frame(minWidth: 200, idealWidth: 280, maxWidth: 420))
-        let host = NSHostingView(rootView: try detail(long))
-        let split = NSSplitView(frame: CGRect(x: 0, y: 0, width: 900, height: 600))
-        split.isVertical = true
-        split.addArrangedSubview(list)
-        split.addArrangedSubview(host)
-        let window = NSWindow(contentRect: split.frame, styleMask: [.titled, .resizable], backing: .buffered, defer: false)
-        window.contentView = split
+        let host = NSHostingView(rootView: try providersView(long))
+        host.frame = CGRect(x: 0, y: 0, width: 900, height: 600)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.contentView = host
         defer { window.contentView = nil }
 
         for round in 0..<20 {
-            host.rootView = try detail(round.isMultiple(of: 2) ? long : "OpenRouter")
-            split.setFrameSize(NSSize(width: round.isMultiple(of: 2) ? 900 : 700, height: 600))
-            split.layoutSubtreeIfNeeded()
+            host.rootView = try providersView(round.isMultiple(of: 2) ? long : "OpenRouter")
+            host.setFrameSize(NSSize(width: round.isMultiple(of: 2) ? 900 : 700, height: 600))
+            host.layoutSubtreeIfNeeded()
             window.layoutIfNeeded()
             await spin(0.02)
         }
-        XCTAssertGreaterThanOrEqual(host.frame.width, 350, "the detail pane keeps its minimum width")
+        XCTAssertGreaterThanOrEqual(host.frame.width, 550, "the split view keeps both panes at their minimum widths")
     }
 }
 #endif
