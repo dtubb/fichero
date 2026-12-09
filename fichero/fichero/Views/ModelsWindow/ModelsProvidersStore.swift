@@ -23,7 +23,8 @@ final class ModelsProvidersStore {
             let added = try await service.listProviders()
             rows = Self.rows(catalog: catalog, added: added)
             failure = nil
-        } catch is CancellationError {
+        } catch where error.isCancellationError {
+            // A dropped read (the view's task restarted), bare or inside the OpenAPI `ClientError`: not a failure.
             return
         } catch {
             failure = error.inWords
