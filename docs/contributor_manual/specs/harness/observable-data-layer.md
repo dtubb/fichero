@@ -141,10 +141,18 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `fichero/Tests/Unit/general/Models/AnnotationStoreTests.swift::testACreatedEventFetchesTheNamedAnnotationByIdAndSplicesIt`.
 - `observable.kg-stores-splice-events` — **[PARTIAL]** (#7235) `ClaimStore`, `CitationStore`, `ReferenceStore` and
   `InterpretationStore` apply a `created`, `updated`, `merged` or `linked` event to the named rows alone. *Built:*
-  `ClaimStore.apply` removes the claims a `deleted` event names. *Not built:* the other verbs reload the scope.
+  an event carries `row_kind`; the claim, citation, reference, interpretation and action lists take repeated `ids`;
+  each store's `apply` fetches the named ids in one request and splices them, and removes the ids a `deleted` event
+  names (a `merged` event also drops the named ids the server no longer returns). `CitationStore` has one `row_kind`
+  ("citation") for inbound, outbound and usage rows. *Not built:* `kg/curation_rules.py` emits `claim.updated`
+  without `claim_ids`, so `ClaimStore` only bumps `changeToken` for it. *Not tested:* Swift tests exist for
+  `CitationStore` only (`fichero/Tests/Unit/general/Models/CitationStoreSpliceTests.swift`); the claim, reference and
+  interpretation splices have none.
 - `observable.change-stream-applies-granularly` — **[PARTIAL]** (#7236) no store's `apply(_:)` reloads its scope for
-  an event that names its rows. The last two, `ActionStore.apply` and `ResearchStore.apply`, splice, and the
-  allowlist holds no `apply` entry.
+  an event that names its rows. *Built:* `ActionStore.apply` and `ResearchStore.apply` splice (research by
+  `row_kind`: project, plan, task, step, source, note, checklist), and the allowlist holds no `apply` entry
+  (`fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py::test_real_allowlist_holds_no_apply_entry`).
+  *Not tested:* no Swift test covers the action or research splice.
 
 ### A mutator splices
 
