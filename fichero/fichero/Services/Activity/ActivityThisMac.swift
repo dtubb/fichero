@@ -71,7 +71,10 @@ struct ActivityThisMac: Equatable, Sendable {
     }
 
     /// Explains the two figures: the Mac's, and Fichero's share of it.
-    static let help = String(localized: "Mac memory and Mac load are for the whole Mac, every app on it. Fichero is only what this app, its engine and their helper processes hold in memory.")
+    static let help = String(localized: """
+        Mac memory and Mac load are for the whole Mac, every app on it. \
+        Fichero is only what this app, its engine and their helper processes hold in memory.
+        """)
 
     /// Gigabytes (2^30) to one decimal, "11.8".
     static func gigabytes(_ bytes: Int) -> String { String(format: "%.1f", Double(bytes) / Double(1 << 30)) }

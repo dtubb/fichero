@@ -56,3 +56,14 @@ struct ModelsTreeView: View {
         Binding(get: { expansion.isOpen(provider, in: item) }, set: { expansion.set(provider, open: $0, in: item) })
     }
 }
+
+#Preview("The model list as a tree") {
+    @Previewable @State var selection: ActivityModelEntry.ID?
+    @Previewable @State var expansion = ModelsProviderTree.Expansion()
+    return ModelsTreeView(
+        item: .allModels,
+        rows: [ActivityModelEntry(id: "a", name: "Foundation Models", place: .thisMac, provider: "Apple Intelligence"),
+               ActivityModelEntry(id: "s", name: "small", place: .thisMac, provider: "MLX", memoryBytes: 1_000_000_000)],
+        selection: $selection, expansion: $expansion, openProvider: { _ in }, press: { _ in })
+        .frame(width: 600, height: 300)
+}
