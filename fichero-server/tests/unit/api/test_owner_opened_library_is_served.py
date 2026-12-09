@@ -226,3 +226,52 @@ def test_a_persisted_package_replaced_by_a_symlink_is_not_reloaded(home_project,
     _restart_engine(monkeypatch)
 
     assert _jobs(owner, home_project).status_code == 403
+
+
+# --- #3982: the App Store build runs this engine with HOME set to the app's container ------------
+# WHY: the sandboxed engine's Path.home() is the app's container data folder, not the person's
+# home. A project in the container's Application Support (the default library) and one in the
+# person's real Documents must both be served with no registry add, and another app's container
+# must still be refused.
+
+
+@pytest.fixture
+def container_home(tmp_path, monkeypatch, app_db):
+    real_home = tmp_path / "person"
+    container = real_home / "Library" / "Containers" / "app.fichero.fichero" / "Data"
+    container.mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: container))
+    monkeypatch.setattr(path_security, "_real_home", lambda: real_home)
+    real_roots = path_security.ingest_allowed_roots
+    monkeypatch.setattr(
+        path_security,
+        "ingest_allowed_roots",
+        lambda: [root for root in real_roots() if not real_home.resolve().is_relative_to(root.resolve())],
+    )
+    monkeypatch.setattr(path_security, "_OPENED_PACKAGES", set())
+    global_db = Database(path=tmp_path / "global.fichero" / "fichero.duckdb")
+    app.dependency_overrides[get_global_database] = lambda: global_db
+    monkeypatch.setattr(registry, "get_global_database", lambda: global_db)
+    monkeypatch.setattr(registry, "_OWNER_OPENED_LOADED", False)
+    try:
+        yield real_home, container
+    finally:
+        app.dependency_overrides.pop(get_global_database, None)
+        db_manager.close_all()
+        global_db.conn.close()
+
+
+def test_a_project_under_the_container_home_is_served(container_home):
+    real_home, container = container_home
+    owner = TestClient(app)
+    in_support = container / "Library" / "Application Support" / "Fichero" / "Default.fichero"
+    in_documents = real_home / "Documents" / "Mine.fichero"
+    other_app = real_home / "Library" / "Containers" / "com.other.app" / "Data" / "Documents" / "X.fichero"
+    for package in (in_support, in_documents, other_app):
+        package.mkdir(parents=True)
+
+    assert _jobs(owner, in_support).status_code == 200
+    assert _jobs(owner, in_documents).status_code == 200
+    refused = _jobs(owner, other_app)
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "library_outside_allowed_locations"
