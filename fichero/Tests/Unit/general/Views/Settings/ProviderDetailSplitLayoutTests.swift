@@ -75,7 +75,9 @@ final class ProviderDetailSplitLayoutTests: XCTestCase {
 
         for round in 0..<20 {
             host.rootView = page(round.isMultiple(of: 2) ? longModels : [])
-            split.setFrameSize(NSSize(width: round.isMultiple(of: 2) ? 900 : 700, height: 600))
+            // The Models window never goes under `ModelsWindow`'s `minWidth: 900`; a plain NSSplitView does not
+            // honour the page's SwiftUI minimum, so the widths stay inside the window's own range.
+            split.setFrameSize(NSSize(width: round.isMultiple(of: 2) ? 900 : 1100, height: 600))
             split.layoutSubtreeIfNeeded()
             window.layoutIfNeeded()
             await spin(0.02)
