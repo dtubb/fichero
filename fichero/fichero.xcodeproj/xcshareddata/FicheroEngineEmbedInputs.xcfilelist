@@ -424,6 +424,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/llm/places.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/prompt_fragments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/prompts.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/provider_batch.py
+$(SRCROOT)/../fichero-server/src/fichero_server/llm/provider_status.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/provider_validation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/providers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/re_ask_lines.py
