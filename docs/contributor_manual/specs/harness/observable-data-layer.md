@@ -149,10 +149,10 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `CitationStore` only (`fichero/Tests/Unit/general/Models/CitationStoreSpliceTests.swift`); the claim, reference and
   interpretation splices have none.
 - `observable.change-stream-applies-granularly` — **[PARTIAL]** (#7236) no store's `apply(_:)` reloads its scope for
-  an event that names its rows. *Built:* `ActionStore.apply` and `ResearchStore.apply` splice (research by
-  `row_kind`: project, plan, task, step, source, note, checklist), and the allowlist holds no `apply` entry
-  (`fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py::test_real_allowlist_holds_no_apply_entry`).
-  *Not tested:* no Swift test covers the action or research splice.
+  an event that names its rows. The last two, `ActionStore.apply` and `ResearchStore.apply`, splice, and the
+  allowlist holds no `apply` entry. *Built:* research events splice by `row_kind` (project, plan, task, step, source,
+  note, checklist); `fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py::test_real_allowlist_holds_no_apply_entry`
+  holds the allowlist. *Not built:* no Swift test covers the action or research splice.
 
 ### A mutator splices
 
