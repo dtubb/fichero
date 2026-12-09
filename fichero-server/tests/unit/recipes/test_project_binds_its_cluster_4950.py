@@ -42,14 +42,12 @@ def test_a_cluster_that_is_not_a_string_is_refused_in_words():
 def _clusters(monkeypatch, owner=True):
     from fichero_server.api.routes.ai import hpc
     from fichero_server.api.routes.auth import accounts
-    from fichero_server.db import app as app_db
 
     def check(request):
         if not owner:
             raise HTTPException(status_code=403, detail="owner access required")
 
     monkeypatch.setattr(accounts, "_require_owner_or_bootstrap", check)
-    monkeypatch.setattr(app_db, "get_app_db", lambda: None)
     monkeypatch.setattr(hpc, "_load_clusters", lambda db: {"rq-1": {"name": "Rorqual", "cluster_id": "rq-1"}})
 
 

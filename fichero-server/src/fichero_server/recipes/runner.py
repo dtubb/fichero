@@ -1815,17 +1815,25 @@ def _held_for_inputs(cards: list[dict[str, Any]], steps: list[dict[str, Any]], i
                      ) -> tuple[list[str], dict[str, str]]:
     """(the pages whose inputs are there, {page: the step it waits for}) (`recipes-run.steps.a-page-waits-for-its-inputs`):
     a page that an earlier step this one takes from failed on, or is itself waiting on, is held back, named for the step
-    that failed it. A card queued before cards declared their inputs takes from every card before it."""
+    that failed it. A take is met by any one of its givers (its kinds joined by "|", as `_blocked` reads it): a page is held
+    for a take only when every step that gives it failed the page or holds it (#5684: Names reads Read's lines when Correct
+    failed). A card queued before cards declared their inputs takes from every card before it."""
     card = cards[index]
-    kinds = {k for take in card["takes"] for k in take.split("|")} if "takes" in card else None
+    before = list(zip(cards[:index], steps[:index]))
+    if "takes" in card:
+        takes = [[(c, s) for c, s in before if set(take.split("|")).intersection(c.get("gives") or ())]
+                 for take in card["takes"]]
+    else:
+        takes = [[given] for given in before]
     waiting: dict[str, str] = {}
-    for c, s in zip(cards[:index], steps[:index]):
-        if kinds is not None and not kinds.intersection(c.get("gives") or ()):
-            continue
-        for page in s.get("failed_ids") or []:
-            waiting.setdefault(page, ", ".join(c["steps"]))
-        for page, cause in (s.get("waiting_on") or {}).items():
-            waiting.setdefault(page, cause)
+    for givers in takes:
+        missing: list[dict[str, str]] = []
+        for c, s in givers:
+            gone = {page: ", ".join(c["steps"]) for page in s.get("failed_ids") or []}
+            missing.append({**(s.get("waiting_on") or {}), **gone})
+        for page, cause in (missing[0] if missing else {}).items():
+            if all(page in m for m in missing[1:]):
+                waiting.setdefault(page, cause)
     held = {d: waiting[d] for d in documents if d in waiting}
     return [d for d in documents if d not in held], held
 

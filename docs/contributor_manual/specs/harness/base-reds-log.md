@@ -30,3 +30,13 @@ names the fix commit and what in it the test checks; a test still red names what
   `OSLogStore(scope: .currentProcessIdentifier).getEntries`, with or without a position and after a 2-second wait. Waits
   on the train's failure line: a thrown `nilError` (the runner has no login session; where the test runs is a decision) or
   the `XCTAssertTrue` failing (the line was not in the store yet).
+
+## 2026-12-09: the Activity one-window red (red on integration 2026-12-07 until 13:07)
+
+- `ActivityWindowSelectionStateTests.testActivityIsOneWindowThePanePlusTheInspector`: fixed by `4b96d402cc`, on
+  integration from the train merge `701fbda4d3` (2026-12-07 13:07). `835a7e8233` (2026-12-06) made the Models & Cluster
+  scene remove its commands, so 11 of the 14 scenes carry `.commandsRemoved()` and 3 replace `.newItem`; the test still
+  asked for `sceneCount - 4` and 4. Those are the two failures in the 2026-12-07 11:52 train base fixture
+  (`fichero-builder/tests/fixtures/swift-test-20261207-115231-imac.log`). That commit makes the test ask for
+  `sceneCount - 3` and 3. The test's assertions, run with `swift` against the source on integration `e13325be5c`, record
+  no failure; against `a5710d2c06` (the 11:52 base) they record those two.
