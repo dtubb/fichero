@@ -63,7 +63,7 @@ def _build_fixture_event() -> ChangeEvent:
 
 
 class TestChangeIdListsTuple:
-    def test_declares_every_old_kind_plus_segment_and_pass(self):
+    def test_declares_every_old_kind_plus_segment_pass_and_the_row_domains(self):
         """source.events.segment-ids. `CHANGE_ID_LISTS` is the one place a
         new kind is added -- pin its membership so nobody edits `emit_change`
         by hand again without also touching the tuple."""
