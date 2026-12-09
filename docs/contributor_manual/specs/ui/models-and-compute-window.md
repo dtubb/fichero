@@ -261,7 +261,9 @@ filters Activity by `model:`.
   by name, provider, place or licence, every word needed, ignoring case and accents; the finder's Search Online reaches
   further (cards, Hugging Face, Zenodo and the cloud providers' lists: by name, job, script, language or period) through
   the one `find-models` job (`models.search.is-the-finder`), not a second catalogue. *Test:*
-  `ModelsWindowLayoutTests.swift::searchOverTheList`. **Built:** the filter over the models answer's rows. **Not built:**
+  `ModelsWindowLayoutTests.swift::searchOverTheList`. **Built:** the filter over the models answer's rows; in the Models & Cluster
+  window the field is the toolbar's search at the top right (`ModelsPaneView(searchInToolbar:)`), while the pane mounted in
+  the shell window keeps its bottom field (#3163). **Not built:**
   the cloud providers' model lists and a search by job, script, language or period over rows that are not cards.
 - `models.apple-intelligence.is-a-provider-and-a-model` — **[OK]** (#6588, owner 2026-11-24: "missing today") on a Mac where
   the engine can run Apple Intelligence (the fm-bridge present, macOS 26 with Apple Intelligence on:

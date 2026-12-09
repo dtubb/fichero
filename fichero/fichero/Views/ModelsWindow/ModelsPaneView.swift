@@ -4,6 +4,9 @@ import SwiftUI
 /// the one table and the Inspector, drawn from `ModelsWindowModel` over the engine's one models answer. It decides nothing:
 /// the sections, the order, the badges and the Inspector's lines are the model's.
 struct ModelsPaneView: View {
+    /// The Models & Cluster window's own search, in its toolbar at the top right; the pane mounted in the shell window keeps
+    /// its bottom field, because there the one toolbar search is ContentView's (#3163).
+    var searchInToolbar = false
     @Environment(LibraryManager.self) private var libraryManager
     @Environment(AppState.self) private var appState
     @State private var answer = ActivityModelsAnswer()
@@ -48,11 +51,13 @@ struct ModelsPaneView: View {
             // pane's own bottom field, never a second `.searchable` (#3163).
             content
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    PaneFilterBar {
-                        PaneFilterField(text: $search, prompt: "Search models", accessibilityID: "models.search") {
-                            Text("Nothing to filter yet")
+                    if !searchInToolbar {
+                        PaneFilterBar {
+                            PaneFilterField(text: $search, prompt: "Search models", accessibilityID: "models.search") {
+                                Text("Nothing to filter yet")
+                            }
+                            .frame(maxWidth: 260)
                         }
-                        .frame(maxWidth: 260)
                     }
                 }
                 .inspector(isPresented: $showsInspector) { inspector.inspectorColumnWidth(min: 240, ideal: 300, max: 420) }
@@ -73,6 +78,7 @@ struct ModelsPaneView: View {
                     .accessibilityIdentifier("models.toolbar.inspector")
             }
         }
+        .modifier(ToolbarSearch(enabled: searchInToolbar, text: $search))
         .background {
             Color.clear.sheet(isPresented: $addsModel) {
                 ModelsAddByAddressSheet(store: store) { addsModel = false; item = .bookmarked }
@@ -293,6 +299,20 @@ struct ModelsPaneView: View {
         let gate = FeatureManager.shared.isSettingsModelsTabEnabled
         sidebarGroups = ModelsWindowModel.sidebar(answer.models, modelsTabEnabled: gate, otherMacs: clusters.map(\.name))
         rows = item.map { ModelsWindowModel.search(ModelsWindowModel.rows($0, in: answer.models), query: search) } ?? []
+    }
+}
+
+/// `.searchable` in the toolbar only where asked: a `.searchable` cannot be switched off by a flag.
+private struct ToolbarSearch: ViewModifier {
+    let enabled: Bool
+    @Binding var text: String
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.searchable(text: $text, placement: .toolbar, prompt: "Search models")
+        } else {
+            content
+        }
     }
 }
 
