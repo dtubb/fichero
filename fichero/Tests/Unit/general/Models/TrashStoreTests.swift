@@ -60,9 +60,13 @@ private enum TrashJSON {
         "page", "page-12.jpg", fromWhere: "Box 3 / Letters", reason: "moved", why: "Moved to Istmina on 10 Oct 2026"
     )
 
+    /// What `POST /api/actions/invoke` answers for `document.restore`: the audit row and the put-back sentence.
     static let putBack = """
-    {"restored_document_ids": ["page"], "folder_id": "sources", "folder_name": "Sources", "into_sources": true,
-     "folder_in_trash_id": "folder", "message": "Put back in Sources: its folder is in the Trash."}
+    {"ok": true, "audit_id": "audit-1", "changed_domains": ["document"],
+     "result": {"restored_document_ids": ["page"],
+                "put_back": {"restored_document_ids": ["page"], "folder_id": "sources", "folder_name": "Sources",
+                             "into_sources": true, "folder_in_trash_id": "folder",
+                             "message": "Put back in Sources: its folder is in the Trash."}}}
     """
 
     static let preview = """
@@ -158,10 +162,36 @@ struct TrashStoreTests {
 
         let said = await store.putBack(["page"])
 
-        #expect(TrashMockURLProtocol.requests.last == "POST /api/documents/page/restore")
+        #expect(TrashMockURLProtocol.requests.last == "POST /api/actions/invoke")
         #expect(said == "Put back in Sources: its folder is in the Trash.")
         #expect(store.notice == "Put back in Sources: its folder is in the Trash.")
         #expect(store.entries.map(\.id) == ["folder"])
+    }
+
+    @Test("safety.trash.put-back: Put Back of a selection is ONE named step on the window's stack")
+    func putBackOfASelectionIsOneStep() async {
+        // WHY: ⌘Z must take the whole selection back to the Trash in one press, not item by item.
+        let store = makeStore { TrashJSON.list([TrashJSON.folder, TrashJSON.moved]) }
+        await store.load()
+        let steps = WindowSteps()
+
+        await store.putBack(["folder", "page"], steps: steps)
+
+        #expect(TrashMockURLProtocol.requests.filter { $0 == "POST /api/actions/invoke" }.count == 2)
+        #expect(steps.canUndo)
+        #expect(steps.undoName == "Put Back 2 Items")
+        #expect(store.entries.isEmpty)
+    }
+
+    @Test("safety.trash.put-back: one item is a step named for one item")
+    func putBackOfOneItemIsNamedForOne() async {
+        let store = makeStore { TrashJSON.list([TrashJSON.moved]) }
+        await store.load()
+        let steps = WindowSteps()
+
+        await store.putBack(["page"], steps: steps)
+
+        #expect(steps.undoName == "Put Back Item")
     }
 
     @Test("safety.trash.empty-names-moved-items: Empty Trash asks first, naming the moved items, then empties")

@@ -7,9 +7,10 @@ import SwiftUI
 struct TrashPane: View {
     let store: TrashStore
 
+    @Environment(WindowSteps.self) private var windowSteps: WindowSteps?
     @State private var selection = Set<String>()
 
-    private var target: TrashActionsTarget { TrashActionsTarget(store: store, selection: selection) }
+    private var target: TrashActionsTarget { TrashActionsTarget(store: store, selection: selection, steps: windowSteps) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -77,7 +78,7 @@ struct TrashPane: View {
             }
         }
         .contextMenu(forSelectionType: String.self) { ids in
-            PutBackButton(target: TrashActionsTarget(store: store, selection: ids))
+            PutBackButton(target: TrashActionsTarget(store: store, selection: ids, steps: windowSteps))
             Divider()
             EmptyTrashButton(store: store)
         }

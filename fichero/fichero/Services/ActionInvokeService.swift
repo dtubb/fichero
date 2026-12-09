@@ -63,7 +63,8 @@ extension ActionLibraryService {
                 resultListStrings: ActionInvokeResult.listStrings(json.result.value),
                 resultIdPairs: ActionInvokeResult.idPairs(json.result.value),
                 resultIntegers: ActionInvokeResult.integers(json.result.value),
-                resultStrings: ActionInvokeResult.strings(json.result.value)
+                resultStrings: ActionInvokeResult.strings(json.result.value),
+                resultObjectStrings: ActionInvokeResult.objectStrings(json.result.value)
             )
             invokeLogger.info("invokeAction(\(name)) ok — audit \(result.auditId)")
             return result
@@ -249,6 +250,16 @@ struct ActionInvokeResult: Decodable {
 
     /// Each top-level string in the answer, by key (`region_id` from `segment.group_lines`).
     var resultStrings: [String: String] = [:]
+
+    /// The string fields of each top-level object in the answer, by key (`put_back.message` from `document.restore`).
+    var resultObjectStrings: [String: [String: String]] = [:]
+
+    static func objectStrings(_ value: Any?) -> [String: [String: String]] {
+        guard let object = value as? [String: (any Sendable)?] else { return [:] }
+        return object.compactMapValues { entry in
+            (entry as? [String: (any Sendable)?])?.compactMapValues { $0 as? String }
+        }
+    }
 
     /// The answer's top-level lists of string pairs; empty for anything that is not an object.
     static func idPairs(_ value: Any?) -> [String: [[String]]] {
