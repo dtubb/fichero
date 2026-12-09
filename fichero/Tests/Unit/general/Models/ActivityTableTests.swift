@@ -396,6 +396,33 @@ final class ActivityTableTests: XCTestCase {
         XCTAssertLessThanOrEqual(store.refreshToken, tokenBefore + 1)
     }
 
+    func testActivityWindowTable_aStreamThatNeverPausesRereadsTheTreeOnceASecond() async throws {
+        // WHY (#7329, `activity.run.tree-children-load-when-opened`): updates coalesce to one a second. A frame every 100 ms
+        // for 1.6 s must show the row before the stream stops, and read its tree at most twice, not sixteen times.
+        let store = Self.storeWithMockTransport()
+        MockTransportURLProtocol.reset([
+            Stub(pathContains: "/api/activity/jobs/run-a", method: "GET", status: 200,
+                 body: Self.treeJSON(id: "run-a", runState: "running"))
+        ])
+        _ = try await loadedTree(store, "run-a")
+        MockTransportURLProtocol.reset([
+            Stub(pathContains: "/api/activity/jobs/run-a", method: "GET", status: 200,
+                 body: Self.treeJSON(id: "run-a", runState: "running"))
+        ])
+        for index in 0..<16 {
+            store.applyActivityEvent(ActivityItem(
+                id: "act-\(index)", type: "node_completed", level: "info",
+                timestamp: "2026-10-04T12:00:00Z", message: "Entities done", threadId: "run-a"
+            ))
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let during = MockTransportURLProtocol.recorded().compactMap(\.url?.path)
+        XCTAssertGreaterThanOrEqual(during.count, 1, "the row is read while the stream is still going")
+        try await Task.sleep(for: .milliseconds(1500))
+        let all = MockTransportURLProtocol.recorded().compactMap(\.url?.path)
+        XCTAssertLessThanOrEqual(all.count, 3, "at most one read a second, not one per frame: \(all.count)")
+    }
+
     // MARK: - Pause and Stop on a row (activity.pause.per-job)
 
     func testActivityWindowTable_pauseOnAStepRowSetsThatOneRowsState() async throws {
