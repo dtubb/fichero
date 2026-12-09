@@ -123,6 +123,15 @@ enum ModelsProviderRules {
         return (added.filter { $0.state.needsYou } + added.filter { !$0.state.needsYou }, kept.filter { !$0.isAdded })
     }
 
+    /// The sidebar's provider rows split by where they run (owner 2026-12-09): Local holds the catalog's local entries
+    /// (runtimes and built-ins), Cloud the rest, each the added rows (needing you first) and, while searching, the available
+    /// ones too. The catalog's own `isLocal` flag decides; nothing else.
+    static func sidebarSplit(_ rows: [Row], query: String) -> (local: [Row], cloud: [Row]) {
+        let found = groups(rows, query: query)
+        let shown = found.added + (query.trimmingCharacters(in: .whitespaces).isEmpty ? [] : found.available)
+        return (shown.filter(\.isLocal), shown.filter { !$0.isLocal })
+    }
+
     /// What the provider page offers for the key, by the row's state: nothing for a provider that takes none, Replace and
     /// Remove with a key saved, Save without one.
     static func keyActions(_ row: Row) -> [String] {
