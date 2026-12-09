@@ -118,25 +118,42 @@ final class ReferenceStore: ObservableDomainStore {
 
     nonisolated var changeDomain: String { "reference" }
 
-    /// Apply one `reference.*` change event. A delete with known `reference_ids`
-    /// is a cheap in-place removal; any other reference event refreshes the
-    /// current scope via the debouncer (events carry no `document_ids`, so we
-    /// can't cheaply tell whether the edited reference is in this bibliography).
+    /// Apply one `reference.*` change event. A delete removes the named ids in place. A create or update fetches
+    /// the document's bibliography restricted to the named ids (the server drops references that are not in this
+    /// document's bibliography) and splices the rows in place, replacing `selfRef` when it is named. An event that
+    /// names no id changes nothing.
     func apply(_ event: ChangeEvent) {
-        guard currentDocumentId != nil else { return }
+        guard let scope = currentDocumentId, !event.referenceIds.isEmpty else { return }
         switch event.verb {
         case "deleted":
             let removed = Set(event.referenceIds)
-            if !removed.isEmpty {
-                references.removeAll { $0.id.map(removed.contains) ?? false }
-                if let selfId = selfRef?.id, removed.contains(selfId) { selfRef = nil }
-            } else {
-                scheduleReload()
-            }
+            references.removeAll { $0.id.map(removed.contains) ?? false }
+            if let selfId = selfRef?.id, removed.contains(selfId) { selfRef = nil }
         case "created", "updated":
-            scheduleReload()
+            spliceNamedRows(event.referenceIds, scope: scope)
         default:
             break
+        }
+    }
+
+    /// Fetch the named rows in one request and put each into `references` in place; never reassigns the list.
+    private func spliceNamedRows(_ ids: [String], scope: String) {
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let resp = try await self.entityService.listDocumentCitations(documentId: scope, ids: ids)
+                guard self.currentDocumentId == scope else { return }  // superseded by another selection
+                for row in resp.references {
+                    if let index = self.references.firstIndex(where: { $0.id == row.id }) {
+                        self.references[index] = row
+                    } else {
+                        self.references.append(row)
+                    }
+                }
+                if let named = resp._self { self.selfRef = named }
+            } catch {
+                self.log.error("Failed to fetch the references a change event named: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 }

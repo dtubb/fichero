@@ -63,13 +63,6 @@
     "issue": 4824
   },
   {
-    "file": "fichero/fichero/Models/ReferenceStore.swift",
-    "method": "apply",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 scheduleReload() on change-stream events, class-wide pattern (events carry no reference_ids to splice a create/update by)",
-    "issue": 4824
-  },
-  {
     "file": "fichero/fichero/Models/UsersStore.swift",
     "method": "createUser",
     "class": "violation",
