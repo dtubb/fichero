@@ -13,7 +13,7 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from fichero_server.security.keychain import get_api_key
 from fichero_server.llm.providers import get_provider_info
@@ -757,6 +757,67 @@ APPLE_BUILTIN_MODELS: list[ModelResponse] = [
         mode="chat",
     ),
 ]
+
+
+class CloudModelHit(BaseModel):
+    """One model in a cloud provider's own list (`models.search.over-every-model`)."""
+
+    provider_type: str
+    model_id: str
+    full_name: str
+    input_cost_per_million: Optional[float] = None
+    output_cost_per_million: Optional[float] = None
+    max_input_tokens: Optional[int] = None
+    supports_vision: bool = False
+    description: Optional[str] = None
+
+
+class CloudModelSearchResponse(BaseModel):
+    items: list[CloudModelHit]
+    count: int
+    errors: dict[str, str] = Field(default_factory=dict, description="a provider whose list could not be read, with the reason in words")
+    skipped: list[str] = Field(default_factory=list, description="providers with no key stored: their lists need one")
+
+
+def _search_words(text: str) -> str:
+    import unicodedata
+
+    return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+
+
+#: The providers whose list is public: every other one asks for the key a call uses.
+_LIST_NEEDS_NO_KEY = ("openrouter", "huggingface")
+
+
+@router.get("/search/cloud-models", response_model=CloudModelSearchResponse)
+async def search_cloud_models(
+    q: str = Query("", description="every word must be in the provider, id or name, ignoring case and accents"),
+    refresh: bool = Query(False, description="read every provider's list again instead of the one kept for an hour"),
+) -> CloudModelSearchResponse:
+    """The cloud providers' own model lists, filtered for the window's search (`models.search.over-every-model`, #6588).
+    Each list is the provider's live answer kept for an hour in this process; `refresh` asks again. A provider with no
+    key is in `skipped`, one that failed is in `errors` with the reason: neither is left out silently."""
+    if refresh:
+        _live_catalog_cache.clear()
+    types = [p for p in _LIVE_CATALOG_FETCHERS if p in _LIST_NEEDS_NO_KEY or get_api_key(p)]
+    skipped = [p for p in _LIVE_CATALOG_FETCHERS if p not in types]
+    results = await asyncio.gather(*(_LIVE_CATALOG_FETCHERS[p]() for p in types), return_exceptions=True)
+    words = _search_words(q).split()
+    items: list[CloudModelHit] = []
+    errors: dict[str, str] = {}
+    for provider, found in zip(types, results):
+        if isinstance(found, BaseException):
+            errors[provider] = f"{type(found).__name__}: {found}"
+            continue
+        for m in found:
+            hay = _search_words(f"{provider} {m.get('model_id', '')} {m.get('full_name', '')}")
+            if all(w in hay for w in words):
+                items.append(CloudModelHit(
+                    provider_type=provider, model_id=m["model_id"], full_name=m.get("full_name") or m["model_id"],
+                    input_cost_per_million=m.get("input_cost_per_million"), output_cost_per_million=m.get("output_cost_per_million"),
+                    max_input_tokens=m.get("max_input_tokens"), supports_vision=bool(m.get("supports_vision")),
+                    description=m.get("description")))
+    return CloudModelSearchResponse(items=items, count=len(items), errors=errors, skipped=skipped)
 
 
 @router.get("/models/{provider_type}", response_model=ModelListResponse)
