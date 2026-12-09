@@ -96,11 +96,12 @@ enum FocusedTextResponder {
 // MARK: - ⌘⇧Z (menu audit 2026-09-17)
 
 /// Where ⌘⇧Z should land — the Redo counterpart of `UndoRoute`/`UndoRoutingPolicy`:
-/// a focused text editor's typing, or the key window's steps (#5658). The image editor's
-/// undo chain (#4409) has no recorded redo step, so that route is absent rather than faked.
+/// a focused text editor's typing, the image editor's undone steps (#7260), or the key window's steps (#5658).
 enum RedoRoute: Equatable {
     /// A text editor has focus — its own undo manager owns ⌘⇧Z.
     case focusedTextEditor
+    /// No text focus; the mounted image editor puts back the edit step ⌘Z last dropped (#7260).
+    case imageEdit
     /// No text focus; the key window's step stack has a step to put back (#5658).
     case windowStep
     /// Nothing to redo — the menu item is disabled.
@@ -112,11 +113,13 @@ enum RedoRoutingPolicy {
     static func route(
         isTextEditing: Bool,
         textRedoAvailable: Bool,
+        imageEditRedoAvailable: Bool = false,
         windowRedoAvailable: Bool = false
     ) -> RedoRoute {
         if isTextEditing {
             return textRedoAvailable ? .focusedTextEditor : .none
         }
+        if imageEditRedoAvailable { return .imageEdit }
         return windowRedoAvailable ? .windowStep : .none
     }
 }

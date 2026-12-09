@@ -95,12 +95,13 @@ struct UndoLastActionButton: View {
 
 // MARK: - Redo (menu audit 2026-09-17)
 
-/// ⌘⇧Z — typing in a focused field first, then the key window's steps (#5658): it puts back what
+/// ⌘⇧Z — typing in a focused field first, then the image editor's dropped step (#7260), then the key window's steps (#5658): it puts back what
 /// ⌘Z in this window took back, by the rows that undo wrote. Disabled while one of the window's
 /// calls is out.
 @MainActor
 struct RedoLastActionButton: View {
     @FocusedValue(\.windowSteps) private var windowSteps
+    @FocusedValue(\.imageEditRedoAction) private var imageEditRedoAction
 
     var body: some View {
         Button(redoTitle) {
@@ -116,11 +117,13 @@ struct RedoLastActionButton: View {
         return RedoRoutingPolicy.route(
             isTextEditing: FocusedTextResponder.isEditing,
             textRedoAvailable: FocusedTextResponder.canRedo,
+            imageEditRedoAvailable: imageEditRedoAction?.isEnabled == true,
             windowRedoAvailable: windowSteps?.canRedo == true
         )
     }
 
     private var redoTitle: String {
+        if route == .imageEdit { return "Redo Edit" }
         guard route == .windowStep, let name = windowSteps?.redoName else { return "Redo" }
         return "Redo \(name)"
     }
@@ -131,6 +134,8 @@ struct RedoLastActionButton: View {
             return
         case .focusedTextEditor:
             FocusedTextResponder.redo()
+        case .imageEdit:
+            imageEditRedoAction?.run()
         case .windowStep:
             windowSteps?.redo()
         }
