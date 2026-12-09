@@ -709,6 +709,8 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
                  "runs_on": runs_on, "chosen_place": step.get("place")}
         if (how := how_it_works(job)) is not None:
             entry["how"] = how
+        if settings.get("cheaper_later"):  # "cheaper, later": the provider's batch, about half the price, answered within a day
+            entry["cheaper_later"] = True
         if job == "split-pages":
             if pin.get("builtin") != "page-splitter":
                 skip(sid, f"{label}: {name} cuts pages with the built-in page splitter only, not {pin}",
@@ -925,14 +927,20 @@ def place_on_huggingface(sendable: bool, *, pages_may_leave: bool, cap_usd: floa
     return {"place": "this-mac", "target": None, "why": why}
 
 
+BATCH_JOBS = frozenset({"read-a-line", "read-a-page"})
+
+
 def goes_as_provider_batch(run: dict[str, Any], pages: int) -> bool:
     """`compute.recipe.cloud-batch-above-threshold` (#5940): a read on a cloud model whose provider has a batch API, with
     one reader, over at least the threshold's pages, goes as one batch; the plan places it so and the sheet prices it so."""
     from fichero_server.llm.provider_batch import goes_as_batch
     from fichero_server.remote_read.cloud_batch import CLIENTS
 
-    return (run.get("job") in ("read-a-line", "read-a-page") and run.get("provider_override") in CLIENTS
-            and not run.get("readers") and goes_as_batch(pages, waiting=False))
+    if run.get("provider_override") not in CLIENTS or run.get("readers"):
+        return False
+    if run.get("cheaper_later"):  # the step's own "cheaper, later" (`recipes-run.speed.cloud-batch-api`): at any size
+        return run.get("job") in BATCH_JOBS | {"translate-transliterate-normalise"}
+    return run.get("job") in BATCH_JOBS and goes_as_batch(pages, waiting=False)
 
 
 def place_runs(runs: list[dict[str, Any]], pages: int, *, cloud_allowed: bool, bound_cluster: str | None = None,

@@ -1005,9 +1005,9 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   modernised, English) come from one request per page, or per few pages, returning all four as structured fields; short
   pages and line-level jobs are packed several to a request up to a token budget. Baseline: four steps, each reading all
   92 pages. Test: test_one_call_four_outputs_7336.
-- `recipes-run.speed.cloud-batch-api` — **[GAP]** (#7336) a run may choose the provider's batch API (Anthropic Message
+- `recipes-run.speed.cloud-batch-api` — **[PARTIAL]** (#7336; built: a step setting `cheaper_later` sends its runs to the provider's batch at any size, Normalise and Translate included, `test_cloud_batch_api_7336.py`; left: Activity's waiting-on-the-provider row and the cap counting the batch price for these runs, not checked) a run may choose the provider's batch API (Anthropic Message
   Batches, OpenAI Batch, about half the price, results within hours) as "cheaper, later"; Activity shows the step as waiting
-  on the provider, and the cap counts the batch price. Baseline: no batch path. Test (to write):
+  on the provider, and the cap counts the batch price. Baseline: no batch path. Test:
   test_cloud_batch_api_7336.
 - `recipes-run.speed.reruns-only-what-changed` — **[GAP]** (#7329 until its own issue is filed) Tie Text to Lines runs only on pages whose lines or text
   changed, and the embedder does not wait for Kraken on other pages. Baseline: Tie Text to Lines re-runs every page; its
