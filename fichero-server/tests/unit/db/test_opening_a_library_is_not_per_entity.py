@@ -73,7 +73,8 @@ def test_one_library_opening_does_not_block_another(tmp_path, monkeypatch):
 
     mgr = manager_module.DatabaseManager()
     fast, slow = tmp_path / "Fast.fichero", tmp_path / "Slow.fichero"
-    fast.mkdir(); slow.mkdir()
+    fast.mkdir()
+    slow.mkdir()
     monkeypatch.setenv("FICHERO_SKIP_DEFAULT_WORKFLOWS", "1")
     monkeypatch.setenv("FICHERO_SKIP_DERIVATIVE_RESUME", "1")
     mgr.get_database(fast)  # already open
