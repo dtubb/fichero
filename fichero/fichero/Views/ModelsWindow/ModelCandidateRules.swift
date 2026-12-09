@@ -28,13 +28,13 @@ enum ModelCandidateRules {
         case usableNow, bookmarked, found
     }
 
-    /// Whether a candidate can be used at once: on this Mac or shipped, and not refused.
     /// The steps Use for… offers a usable card (`models.row.use-for-a-step`): the open project's steps of the job the
     /// window's cards were found for, in the recipe's order; none for a card not usable now.
     static func useForSteps(_ steps: [(id: String, job: String)], job: String, facts: Facts) -> [String] {
         isUsableNow(facts) ? steps.filter { $0.job == job }.map(\.id) : []
     }
 
+    /// Whether a candidate can be used at once: on this Mac or shipped, and not refused.
     static func isUsableNow(_ facts: Facts) -> Bool {
         facts.refused == nil && (facts.availability == .ships || facts.availability == .installed)
     }
