@@ -1361,9 +1361,11 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   A rerun in the step search runs the whole file of each failing case, not its node id, in its own whole-tests package (its folder
   and config) and without `-x`; it is red only when a selected case fails, green only when no case is red or each selected case is
   shown `PASSED`, and NOT RUN (held) when it executes no case, times out, cannot place a file or does not show the selected cases;
-  a run is finished only when every selected package ran (`green_runs` reports `complete`), so a base that stopped at its first red
-  package judges nothing (#7325). Tests: `fichero-builder/tests/test_swift_not_run.py::test_green_runs_says_whether_every_selected_package_ran`,
-  `::test_a_base_run_that_stopped_at_its_first_red_package_judges_nothing`,
+  a run is finished only when every selected package ran (`green_runs` reports `complete`), so a base that stopped at a red package
+  judges every candidate red except one that lies in a package the base never reached (that one is held, "did not run"; each
+  failing file is placed in its package the way `rerun_files` does, and a file no package holds is held too) (#7325). Tests: `fichero-builder/tests/test_swift_not_run.py::test_green_runs_says_whether_every_selected_package_ran`,
+  `::test_a_base_run_that_stopped_at_its_first_red_package_judges_nothing_in_a_package_it_never_reached`,
+  `::test_a_base_red_in_the_same_package_the_candidate_is_red_in_is_a_known_red_though_a_later_package_did_not_run`,
   `::test_a_whole_file_rerun_runs_the_files_in_their_package_and_a_run_of_no_case_is_not_run_never_red`,
   `::test_a_whole_file_rerun_judges_the_selected_cases_only_and_proves_them_passing`, `::test_concurrent_reruns_share_no_flag`.
 - `local.train.guards-on-candidate` [OK] (#6589; built 2026-11-26) — a train runs, once on its candidate, the guards its combined diff

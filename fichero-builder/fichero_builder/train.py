@@ -1193,11 +1193,21 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 b = check_tool.green_runs(btree, [], dirs, cfg, 1800)
                 bfail = ci.failing("\n".join((x.get("stdout_tail") or "") for x in b.get("runs") or [b]))
                 if not b.get("ok") and b.get("complete") is False:  # a red package stopped the later ones: the base did not run them all
+                    # ids of a whole dir are package-relative (`tests/test_x.py::t`); a whole FILE runs engine-shaped, root-relative
                     pyfiles = [d for d in dirs if d.endswith(".py")]
-                    unrun = [*check_tool._by_package(pyfiles), *(d for d in dirs if not d.endswith(".py"))][len(b.get("runs") or []):]
-                    unrun = [x for g in unrun for x in ([g] if isinstance(g, str) else g)]
-                    if any(f.split("::")[0] == u or f.startswith(u.rstrip("/") + "/") for f in failing for u in unrun):
-                        return {"ok": False, "failing": []}  # a candidate red lies in a package the base never reached: unjudged
+                    ordered = [*(("file", x) for g in check_tool._by_package(pyfiles) for x in g), *(("dir", d) for d in dirs if not d.endswith(".py"))]
+                    nran = len(b.get("runs") or [])
+                    ran_groups = len(check_tool._by_package(pyfiles))
+                    unrun_files = {x for k, x in ordered if k == "file"} if nran < ran_groups else set()
+                    unrun_dirs = [d for k, d in ordered if k == "dir"][max(0, nran - ran_groups):]
+
+                    def unjudged(f: str) -> bool:
+                        if f in unrun_files:
+                            return True
+                        homes = [d for d in dirs if not d.endswith(".py") and (Path(btree) / Path(d).parent / f).is_file()]
+                        return not homes and f not in pyfiles or any(d in unrun_dirs for d in homes)
+                    if any(unjudged(c.split("::")[0]) for c in failing):
+                        return {"ok": False, "failing": []}  # a candidate red may lie in a package the base never reached: unjudged
                 return {"ok": bool(b.get("ok")), "failing": bfail}
             finally:
                 if btree:
