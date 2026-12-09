@@ -77,13 +77,6 @@
     "issue": 4824
   },
   {
-    "file": "fichero/fichero/Models/ResearchStore.swift",
-    "method": "apply",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 scheduleReload() on change-stream events, class-wide pattern",
-    "issue": 4824
-  },
-  {
     "file": "fichero/fichero/Models/UsersStore.swift",
     "method": "createUser",
     "class": "violation",
