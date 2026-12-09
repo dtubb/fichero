@@ -85,11 +85,62 @@ def _cluster_names(app_db: Any = None) -> dict[str, str]:
         return {}
 
 
+def _resident_bytes(pid: int) -> int | None:
+    """One process's resident set (libproc `proc_pidinfo`, PROC_PIDTASKINFO), in-process; None when it cannot be read."""
+    import ctypes
+
+    class TaskInfo(ctypes.Structure):
+        _fields_ = [(n, ctypes.c_uint64) for n in ("virtual", "resident", "user", "system", "tuser", "tsystem")] + [
+            (n, ctypes.c_int32) for n in ("policy", "faults", "pageins", "cow", "sent", "received", "mach", "unix",
+                                          "csw", "threads", "running", "priority")]
+
+    info = TaskInfo()
+    try:
+        got = ctypes.CDLL("libproc.dylib").proc_pidinfo(pid, 4, 0, ctypes.byref(info), ctypes.sizeof(info))
+    except (OSError, AttributeError):
+        return None
+    return int(info.resident) if got == ctypes.sizeof(info) else None
+
+
+def _child_pids(pid: int) -> list[int]:
+    import ctypes
+
+    buf = (ctypes.c_int * 1024)()
+    try:
+        got = ctypes.CDLL("libproc.dylib").proc_listchildpids(pid, buf, ctypes.sizeof(buf))
+    except (OSError, AttributeError):
+        return []
+    return [buf[i] for i in range(max(got, 0) // ctypes.sizeof(ctypes.c_int)) if buf[i] > 0]
+
+
+def fichero_resident_bytes(pid: int | None = None) -> int | None:
+    """What the engine and every process it started hold in memory (RSS summed down the process tree); None when this
+    platform cannot say. The app's own share is added by the app."""
+    import os
+    import sys
+
+    if sys.platform != "darwin":
+        return None
+    seen: set[int] = set()
+    todo = [pid or os.getpid()]
+    total = 0
+    while todo:
+        current = todo.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        total += _resident_bytes(current) or 0
+        todo.extend(_child_pids(current))
+    return total or None
+
+
 def this_mac(db: "Database", *, memory: tuple[int | None, int | None] | None = None,
-             load: float | None = None, gpu: str | None = None) -> dict[str, Any]:
+             load: float | None = None, gpu: str | None = None, fichero: int | None = None) -> dict[str, Any]:
     """This Mac, measured (`activity.resources.everything-measured`, decision 42): memory used of its total (the kernel's
     share free of the physical memory), the processor's load (the last minute's load average over its cores), and each
-    lane's jobs running now (this project's) of its width, and its GPU's name. What nothing measures is None, never 0."""
+    lane's jobs running now (this project's) of its width, and its GPU's name. The load is a share of ALL the Mac's cores,
+    capped at 100 (a load average above the core count means work waiting, not a share). `fichero_bytes` is the engine's
+    own tree's RSS, not the Mac's. What nothing measures is None, never 0."""
     import os
 
     from fichero_server.execution import jobs as job_queue
@@ -108,9 +159,9 @@ def this_mac(db: "Database", *, memory: tuple[int | None, int | None] | None = N
             load = os.getloadavg()[0]
         except OSError:
             load = None
-    from fichero_server.core.cores import cores_available
+    from fichero_server.core.background_compute import host_cpu_count
     from fichero_server.db import activity_queries
-    cores = cores_available()[0]
+    cores = host_cpu_count()  # every core the Mac has, not the performance cores a run may use
     busy: dict[str, int] = {}
     job_queue._ensure(db)
     for kind in activity_queries.running_job_kinds(db):
@@ -120,7 +171,8 @@ def this_mac(db: "Database", *, memory: tuple[int | None, int | None] | None = N
     if gpu is None:
         gpu = _gpu_name()
     return {"memory_used_bytes": used, "memory_total_bytes": total, "gpu": gpu or None,
-            "processor_percent": round(100 * load / cores, 1) if load is not None and cores else None,
+            "processor_percent": min(100.0, round(100 * load / cores, 1)) if load is not None and cores else None,
+            "fichero_bytes": fichero if fichero is not None else fichero_resident_bytes(),
             "lanes": [{"lane": lane, "busy": busy.get(lane, 0), "width": width}
                       for lane, width in job_queue.LANES.items()]}
 

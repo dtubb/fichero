@@ -1877,7 +1877,8 @@ class ThisMac(BaseModel):
 
     memory_used_bytes: Optional[int] = None
     memory_total_bytes: Optional[int] = None
-    processor_percent: Optional[float] = Field(default=None, description="the last minute's load over its cores, %")
+    processor_percent: Optional[float] = Field(default=None, description="the last minute's load over all its cores, % (capped at 100)")
+    fichero_bytes: Optional[int] = Field(default=None, description="memory the engine and its child processes hold (RSS); null when not measured")
     gpu: Optional[str] = Field(default=None, description="the GPU as the chip names it; null when nothing names it")
     lanes: list[LaneLoad] = Field(default_factory=list)
 
