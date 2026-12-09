@@ -59,3 +59,35 @@ def test_tracked_and_new_untracked_sources_are_listed(repo):
     sources = embed.real_engine_sources()
     assert "fichero-server/src/fichero_server/api/routes.py" in sources
     assert "fichero-server/src/fichero_server/api/new_route.py" in sources
+
+
+_LOCK = Path(__file__).resolve().parents[3] / "uv.lock"
+
+
+def _lock_dependents() -> dict[str, set[str]]:
+    """Package name -> the locked packages that depend on it."""
+    import tomllib
+
+    dependents: dict[str, set[str]] = {}
+    for package in tomllib.loads(_LOCK.read_text())["package"]:
+        for dep in package.get("dependencies", []):
+            dependents.setdefault(dep["name"], set()).add(package["name"])
+    return dependents
+
+
+def test_litellm_is_not_in_the_lock():
+    """If this fails, the 84 MB pricing-only package is back in the shipped engine (#3929)."""
+    import tomllib
+
+    names = {p["name"] for p in tomllib.loads(_LOCK.read_text())["package"]}
+    assert "litellm" not in names
+
+
+def test_botocore_is_pulled_only_by_the_bedrock_provider():
+    """botocore stays because the Bedrock provider (`init_chat_model("bedrock:...")`) imports
+    langchain-aws -> boto3 -> botocore. If this fails, another package now pulls botocore or
+    boto3 into the bundle (#3929): name it before accepting it."""
+    dependents = _lock_dependents()
+    assert dependents["botocore"] == {"boto3", "s3transfer"}
+    assert dependents["boto3"] == {"langchain-aws"}
+    assert dependents["s3transfer"] == {"boto3"}
