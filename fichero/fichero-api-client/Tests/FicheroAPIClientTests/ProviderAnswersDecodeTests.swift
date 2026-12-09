@@ -1,6 +1,6 @@
+@testable import FicheroAPIClient
 import Foundation
 import XCTest
-@testable import FicheroAPIClient
 
 /// The engine's real `GET /api/providers/catalog` and `GET /api/providers` answers (contract fixtures captured from
 /// the route functions) decode into the generated types the Models window reads (#6588).
