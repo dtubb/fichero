@@ -1,6 +1,6 @@
+@testable import Fichero
 import FicheroAPIClient
 import Foundation
-@testable import Fichero
 import Testing
 
 /// `models.providers.in-sidebar`, `models.providers.find` (#6588): the engine's real answers (contract fixtures
