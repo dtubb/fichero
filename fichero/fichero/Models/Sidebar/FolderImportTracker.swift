@@ -53,6 +53,21 @@ final class FolderImportTracker {
         if case .failed = entry(folderId).state { entry(folderId).state = nil }
     }
 
+    /// What a folder's sidebar row draws: the spinner while its import runs, the error mark once it failed, nothing
+    /// otherwise. The row reads this and nothing else.
+    enum RowMark: Equatable {
+        case spinner
+        case errorMark(reason: String)
+    }
+
+    func rowMark(for folderId: String) -> RowMark? {
+        switch entry(folderId).state {
+        case .importing: return .spinner
+        case .failed(let reason): return .errorMark(reason: reason)
+        case nil: return nil
+        }
+    }
+
     func isImporting(_ folderId: String) -> Bool { entry(folderId).state == .importing }
 
     func error(for folderId: String) -> String? {

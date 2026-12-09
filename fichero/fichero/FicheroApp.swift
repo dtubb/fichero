@@ -299,6 +299,13 @@ struct FicheroApp: App {
             return
         }
 
+        // A folder or file dropped on the Dock icon (#4182): import it like a window drop.
+        // Before this, every URL that reached here was opened as a library folder.
+        if !DroppedURLs.classify([url]).importURLs.isEmpty {
+            importAppOpenedURL(url)
+            return
+        }
+
         // Check if this library is already open
         if let existingLibrary = libraryManager.openLibraries.first(where: { $0.url == url }) {
             logger.info("Library already open: \(existingLibrary.displayName)")
@@ -312,6 +319,35 @@ struct FicheroApp: App {
 
         // Safari model: just switch the current window, don't open new ones
         // App auto-activates on URL handling
+    }
+
+    /// Import a URL the system opened in the app (Dock drop) into the current library, with the
+    /// batches and the copy mode a content-pane drop uses (#4182). The engine announces each
+    /// created document, so the sidebar fills as the import runs; the trailing refresh covers a
+    /// dropped change stream.
+    private func importAppOpenedURL(_ url: URL) {
+        let library = libraryManager.currentLibraryId.flatMap { libraryManager.getLibrary(id: $0) }
+            ?? libraryManager.globalLibrary
+        guard let library else {
+            logger.error("Dock drop import failed: no target library")
+            return
+        }
+        let inboxId = library.documentStore.collections.first(where: {
+            $0.name == "Inbox" && $0.parentId == nil && $0.docType == .folder
+        })?.id
+        let batches = DroppedURLs.appOpenImportBatches(url, inboxId: inboxId)
+        Task { @MainActor in
+            do {
+                for batch in batches {
+                    _ = try await library.importService.importFiles(
+                        batch.urls, mode: .copy, parentId: batch.parentId
+                    )
+                }
+            } catch {
+                logger.error("Dock drop import failed: \(String(describing: error))")
+            }
+            await library.documentStore.refresh()
+        }
     }
 
     /// The shared library-window root + its environment. Used by BOTH the

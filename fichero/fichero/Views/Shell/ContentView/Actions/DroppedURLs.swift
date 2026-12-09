@@ -19,6 +19,16 @@ struct DroppedURLs {
         }
     }
 
+    /// The import batches for a URL the system hands the app to open (a folder or
+    /// file dropped on the Dock icon, Open With). Same classification and same
+    /// batching as a drop on the content pane at the library root, so the two
+    /// make the same request (#4182). A library package or a remote URL yields none.
+    static func appOpenImportBatches(_ url: URL, inboxId: String?) -> [LibraryRootImportBatch] {
+        ContentView.contentDropBatches(
+            urls: classify([url]).importURLs, browsedFolderId: nil, inboxId: inboxId
+        )
+    }
+
     /// Fichero library packages to open in a window.
     let libraryURLs: [URL]
     /// Files on disk to hand to the importer.
