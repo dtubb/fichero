@@ -394,14 +394,14 @@ lines name, in the spec given.
 
 ### Stage 3 — sign-in keys of more than one algorithm; certificate rotation
 
-#### Step 3.1 — every key records its algorithm; the engine accepts three
+#### Step 3.1 — every key records its algorithm; the engine accepts ML-DSA-65 only
 - Behaviours: `crypto.signin.algorithm-per-key`
-- Tests: fichero-server/tests/unit/security/ test_sign_in_key_algorithms (to write)
+- Tests: fichero-server/tests/unit/security/ test_sign_in_key_algorithms
 - Size: M
 
 #### Step 3.2 — a signed-in client replaces its key
 - Behaviours: `crypto.signin.rekey-over-a-session`
-- Tests: fichero-server/tests/unit/security/ test_sign_in_key_algorithms (to write)
+- Tests: fichero-server/tests/unit/security/ test_sign_in_key_algorithms
 - Depends on: 3.1
 - Size: M
 
