@@ -157,7 +157,7 @@ final class AnnotationServiceTests: XCTestCase {
     func testAnnotationStoreFiltersChangeEventsByLoadedScope() throws {
         let source = try Self.appSource("Models/AnnotationStore.swift")
 
-        XCTAssertTrue(source.contains("guard eventTouchesLoadedScope(event) || event.verb == \"deleted\" || event.verb == \"updated\" else { return }"))
+        XCTAssertTrue(source.contains("guard eventTouchesLoadedScope(event) else { return }"))
         XCTAssertTrue(source.contains("case .document(let id), .page(let id), .folder(let id):"))
         XCTAssertTrue(source.contains("return ids.contains(id)"))
     }

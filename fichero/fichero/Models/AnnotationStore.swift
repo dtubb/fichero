@@ -186,7 +186,16 @@ final class AnnotationStore: ObservableDomainStore {
     /// insert a new row at the top when the event touches the loaded scope). An event that names no row
     /// changes nothing.
     func apply(_ event: ChangeEvent) {
-        guard eventTouchesLoadedScope(event) || event.verb == "deleted" || event.verb == "updated" else { return }
+        // A deleted or updated row may be held while the event names another scope; a created row needs the scope.
+        if event.verb == "deleted" || event.verb == "updated" {
+            applyNamedRows(event)
+            return
+        }
+        guard eventTouchesLoadedScope(event) else { return }
+        applyNamedRows(event)
+    }
+
+    private func applyNamedRows(_ event: ChangeEvent) {
         changeToken &+= 1
         guard !event.annotationIds.isEmpty else { return }
         switch event.verb {
