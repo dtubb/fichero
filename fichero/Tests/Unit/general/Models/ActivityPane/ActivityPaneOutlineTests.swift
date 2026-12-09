@@ -189,7 +189,7 @@ struct ActivityPaneRecipeStepsTests {
                                                                   stage("t-review", name: "Review the Reading")])
         let transcribe = run("transcribe", thread: "t-read", children: [
             Fix.row("t-read-step", .running, kind: .step, name: "Read",
-                    children: [Fix.page("p-a", .done, doc: "a"), Fix.page("p-b", .running, doc: "b")])])
+                    children: [Fix.page("p-a", .running, doc: "a"), Fix.page("p-b", .running, doc: "b")])])
         let alone = run("alone", thread: "t-alone")
         let listed = ActivityPane.underRecipeRuns([recipe, transcribe, run("review", thread: "t-review"), alone])
         let shown = ActivityPane.stepOutline(listed)

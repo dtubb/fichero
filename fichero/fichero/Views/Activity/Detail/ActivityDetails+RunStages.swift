@@ -128,7 +128,7 @@ extension ActivityDetails {
         var seen = Set<String>()
         return entries.sorted { $0.order.lexicographicallyPrecedes($1.order) }.map { entry in
             // Two runs of one stage (Review 1, Review 2) are two cards: a card's id is never another's.
-            guard !seen.insert(entry.card.id).inserted else {
+            guard seen.insert(entry.card.id).inserted else {
                 return entry.card.with(id: "\(entry.card.id)#\(entry.order[1])")
             }
             return entry.card
