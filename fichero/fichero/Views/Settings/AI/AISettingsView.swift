@@ -20,8 +20,8 @@ struct AISettingsView: View {
     @Environment(\.openWindow) var openWindow
     let featureManager = FeatureManager.shared
 
-    /// Where this view is drawn: Settings keeps Advanced and a link; the Models & Cluster window holds the rest
-    /// (`models.settings.window-replaces-ai-panes`).
+    /// Where this view is drawn: Settings only. The Models & Cluster window embeds none of it: its sidebar rows are the
+    /// providers (`models.providers.in-sidebar`, #6588).
     let placement: AISettingsPlacement
 
     @State var store = AISettingsStore()
@@ -72,7 +72,7 @@ struct AISettingsView: View {
                 }
                 .formStyle(.grouped)
             } else {
-                if placement == .settings { modelsMovedLink }
+                modelsMovedLink
                 if tabs.count > 1 {
                     Picker("", selection: $selectedTab) {
                         ForEach(tabs, id: \.self) { Text($0.title).tag($0) }
@@ -142,18 +142,15 @@ enum AISettingsTab: Hashable, CaseIterable {
     var resolved: AISettingsTab { self == .localLLM ? .providers : self }
 }
 
-/// Where each AI tab is drawn (`models.settings.window-replaces-ai-panes`, #6588): the Models & Cluster window holds the
-/// providers, the defaults and the downloads; Settings keeps Advanced and a link to the window. Every tab is in exactly one.
+/// Where each AI tab is drawn (`models.providers.settings-links-here`, #6588): Settings, until the window has rows for the
+/// defaults, the downloads and the clusters; the window embeds none of them.
 enum AISettingsPlacement: Equatable {
-    case settings, window
+    case settings
 
-    /// `modelsTabEnabled` is the build tier's gate (`FeatureManager.isSettingsModelsTabEnabled`): when off, the window draws
-    /// Defaults only, as Settings did.
+    /// `modelsTabEnabled` is the build tier's gate (`FeatureManager.isSettingsModelsTabEnabled`): when off, Settings draws
+    /// Defaults and Advanced only.
     func tabs(modelsTabEnabled: Bool) -> [AISettingsTab] {
-        switch self {
-        case .settings: [.advanced]
-        case .window: modelsTabEnabled ? [.defaults, .providers, .downloads] : [.defaults]
-        }
+        modelsTabEnabled ? [.defaults, .providers, .downloads, .advanced] : [.defaults, .advanced]
     }
 }
 

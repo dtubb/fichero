@@ -264,11 +264,11 @@ extension AISettingsView {
         }
     }
 
-    /// Settings' link to the window that now holds the providers, defaults and downloads.
+    /// Settings' link to the window whose sidebar rows are the providers.
     @ViewBuilder
     var modelsMovedLink: some View {
         HStack {
-            Text("Defaults, and where this build has them providers, keys and downloads, are in Models & Cluster.")
+            Text("Every provider is a row in the Models & Cluster window, where you find, add and set up its key.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Spacer()

@@ -128,7 +128,7 @@ find and add one.
 - `models.providers.in-sidebar` — **[PARTIAL]** (#6588; app) a Providers section lists every provider as its own row: the local
   runtimes (Apple Vision, Apple Intelligence, Kraken, MLX, spaCy, Whisper, Ollama, LM Studio), the cloud providers, the
   clusters and Hugging Face. A row carries its state in words and a mark: "Key saved", "Needs a key", "Off", or an error
-  badge. No tabs and no embedded Settings form. *Built:* `ModelsProviderRules` and the sidebar's provider rows from the catalog, with each state in words; error states arrive with the provider page (step 2.4). *Test (to write):* ModelsProvidersSidebarTests, everyProviderIsARowWithItsState.
+  badge. No tabs and no embedded Settings form. *Built:* `ModelsProviderRules` and the sidebar's provider rows from the catalog, with each state in words; error states arrive with the provider page (step 2.4). *Built (models-providers-3):* the window's sidebar has no Settings item and `ModelsPaneView` embeds neither `AISettingsView` nor `ProvidersView`; the engine's catalog already lists Whisper, Kraken, MLX, spaCy, Apple Vision, Apple Intelligence, Ollama, LM Studio, Hugging Face and the cloud providers. *Not built:* a row for each cluster. *Tests:* ModelsProvidersSidebarTests, everyProviderIsARowWithItsState, theWindowEmbedsNoSettingsForm.
 - `models.providers.find` — **[PARTIAL]** (#6588; app) the sidebar's search finds providers too, including ones not added yet
   (the engine's catalog), in two groups: "Added" and "Available". An empty search says what was searched. *Built:* the search splits rows into Added and Available, and the Add Provider page lists both. *Test (to write):*
   ModelsProvidersSidebarTests, searchFindsAvailableProvidersGroupedAddedAndAvailable.
@@ -143,7 +143,7 @@ find and add one.
   of any length lays out in the window's `NSSplitView` without an exception (the #7337 crash). *Built:* `ModelsProviderPage` (state, where it runs, the key: save, replace, remove, test, and the provider's models), in a form of its own width. *Not built:* spend. *Tests:* ModelsProvidersDetailTests (the key actions by state, where it runs); ProviderDetailSplitLayoutTests (a long page lays out repeatedly in an `NSSplitView`).
 - `models.providers.key-entry-never-relayouts` — **[GAP]** (#7337, #6447, #5628; app) the key can be typed, pasted, saved and tested in a provider's page without the window relayouting forever (AppKit's "too many Update Constraints passes" abort). Every pane of a split view (`PlatformHSplitView`) is sized by a minimum, an ideal and a maximum width, never by its content, and long status, error and caption text wraps. *Test:* ProviderDetailSplitLayoutTests (the real `ProvidersView`, with a long-named provider selected, lays out repeatedly in its own split view).
 - `models.providers.settings-links-here` — **[GAP]** (#6588; app) Settings › AI keeps one link, "Open Models window". The old
-  `ProvidersView` and `AISettingsView` provider code is deleted once the window covers it: no two homes. *Not built:* `AISettingsView` also holds the defaults per kind of work, the downloads and clusters, which have no row yet; the provider code goes when they do. *Test (to write):*
+  `ProvidersView` and `AISettingsView` provider code is deleted once the window covers it: no two homes. *Built (models-providers-3):* Settings › AI draws the defaults, providers, downloads and Advanced itself (`AISettingsPlacement.settings`) and carries the "Open Models & Cluster…" link. *Not built:* the defaults, downloads and clusters have no row in the window yet; the Settings provider code goes when they do (step models-providers-4). *Test (to write):*
   ModelsProvidersSidebarTests, settingsHasOnlyTheLink (a source check that the provider views are gone).
 
 #### What the person sees (providers)
@@ -186,7 +186,7 @@ window's panes (`modes-to-panes.md`). The lines stay; the container they are dra
 - Tests: ModelsProvidersSidebarTests, ModelsProvidersAddTests, ModelsProvidersDetailTests, ProviderDetailSplitLayoutTests
 - Built: see the `[PARTIAL]` lines above. Not built: spend, a server URL for Ollama and LM Studio, the remaining rows of step models-providers-3.
 
-#### Step models-providers-3 — The window embeds no Settings form (#6588)
+#### Step models-providers-3 — The window embeds no Settings form (#6588, built; cluster rows not built)
 - Behaviours: `models.providers.in-sidebar`
 - Work: drop the `aiSettings` sidebar item, so `ModelsPaneView` no longer embeds `AISettingsView`. Every runtime (Whisper, Kraken, MLX, spaCy, Apple Vision, Apple Intelligence, Ollama, LM Studio) and every cluster is a provider row with its own page.
 - Tests: ModelsProvidersSidebarTests, everyProviderIsARowWithItsState; a source check that `ModelsPaneView` does not name `AISettingsView`

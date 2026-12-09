@@ -168,9 +168,7 @@ struct ModelsPaneView: View {
 
     /// The cards for a Models item, else the one table over the models answer.
     @ViewBuilder private var content: some View {
-        if item == .aiSettings {
-            AISettingsView(placement: .window)
-        } else if item == .addProvider {
+        if item == .addProvider {
             findProviderPage
         } else if case .providerPage(let type) = item {
             providerPage(type)
