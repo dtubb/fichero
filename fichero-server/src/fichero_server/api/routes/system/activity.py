@@ -42,6 +42,9 @@ from fichero_server.api.main import get_library_database, get_library_database_f
 from fichero_server.api.routes.auth.accounts import _require_authenticated_or_bootstrap, _require_owner_or_bootstrap
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
 from fichero_server.db import Database, committed
+from fichero_server.db.app import AppDatabase
+from fichero_server.api.routes.ai.hpc import HpcClusterListResponse
+from fichero_server.api.routes.ai.providers import ProviderCatalogListResponse, ProviderListResponse, get_app_database
 from fichero_server.workflows.activity import (
     Activity,
     ActivityFilter,
@@ -1911,13 +1914,25 @@ class ActivityModelsResponse(BaseModel):
     trained: list[TrainedModel] = Field(default_factory=list, description="the models trained in this project")
     places: list[ActivityPlace] = Field(default_factory=list, description="every place set up, used or not")
     this_mac: Optional[ThisMac] = None
+    providers: Optional[ProviderListResponse] = Field(
+        default=None, description="the providers list (`GET /api/providers`), read by the engine into this answer")
+    catalog: Optional[ProviderCatalogListResponse] = Field(
+        default=None, description="the providers catalog (`GET /api/providers/catalog`), read into this answer")
+    clusters: Optional[HpcClusterListResponse] = Field(
+        default=None, description="the clusters list (`GET /api/hpc/clusters`), read into this answer")
 
 
 @router.get("/models", response_model=ActivityModelsResponse)
-async def activity_models(db: Database = Depends(get_library_database)) -> ActivityModelsResponse:
+async def activity_models(
+    db: Database = Depends(get_library_database),
+    app_db: AppDatabase = Depends(get_app_database),
+) -> ActivityModelsResponse:
     """The Models tree (`activity.window.models-tree`, `activity.resources.everything-measured`, #6588): every model this
     project used today, the engine holds now or this Mac has installed, by place (this Mac, remote, cloud) and provider,
-    loaded or not, active or not, its memory where measured, today's pages, calls and seconds; and every place set up."""
+    loaded or not, active or not, its memory where measured, today's pages, calls and seconds; every place set up; and the
+    providers list, the catalog and the clusters list, so the window reads one route (`models.window.one-list`)."""
+    from fichero_server.api.routes.ai.hpc import cluster_list_answer
+    from fichero_server.api.routes.ai.providers import catalog_answer, provider_list_answer
     from fichero_server.workflows.activity_models import add_credit, models, places, this_mac, trained_rows
 
     listed = await asyncio.to_thread(places)
@@ -1926,7 +1941,10 @@ async def activity_models(db: Database = Depends(get_library_database)) -> Activ
     return ActivityModelsResponse(models=[ActivityModel(**m) for m in found],
                                   trained=[TrainedModel(**t) for t in await asyncio.to_thread(trained_rows, db)],
                                   places=[ActivityPlace(**p) for p in listed],
-                                  this_mac=ThisMac(**await asyncio.to_thread(this_mac, db)))
+                                  this_mac=ThisMac(**await asyncio.to_thread(this_mac, db)),
+                                  providers=await asyncio.to_thread(provider_list_answer, app_db),
+                                  catalog=await asyncio.to_thread(catalog_answer),
+                                  clusters=await asyncio.to_thread(cluster_list_answer, app_db))
 
 
 class RunSettingsBody(BaseModel):
