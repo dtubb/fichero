@@ -270,8 +270,10 @@ def provider_list_answer(app_db: AppDatabase) -> ProviderListResponse:
     def spent(provider_type: str) -> tuple[float | None, float | None]:
         return spend.provider_spend_usd(library, provider_type) if library else (None, None)
 
-    items = [
-        ProviderResponse(
+    def row(p: Provider) -> ProviderResponse:
+        month_usd, total_usd = spent(p.provider_type.value)
+        state = provider_status.state_of(p.provider_type.value)
+        return ProviderResponse(
             id=p.id,
             name=p.name,
             provider_type=p.provider_type.value,
@@ -285,13 +287,13 @@ def provider_list_answer(app_db: AppDatabase) -> ProviderListResponse:
                 True if p.id in synthetic_ids else has_api_key(p.provider_type.value)
             ),
             created_at=p.created_at.isoformat(),
-            spend_usd_this_month=spent(p.provider_type.value)[0],
-            spend_usd_total=spent(p.provider_type.value)[1],
-            needs_credit=provider_status.state_of(p.provider_type.value) == provider_status.NEEDS_CREDIT,
-            over_limit=provider_status.state_of(p.provider_type.value) == provider_status.OVER_LIMIT,
+            spend_usd_this_month=month_usd,
+            spend_usd_total=total_usd,
+            needs_credit=state == provider_status.NEEDS_CREDIT,
+            over_limit=state == provider_status.OVER_LIMIT,
         )
-        for p in [*configured, *synthetic]
-    ]
+
+    items = [row(p) for p in [*configured, *synthetic]]
 
     items.sort(key=lambda item: item.sort_order)
     return ProviderListResponse(
