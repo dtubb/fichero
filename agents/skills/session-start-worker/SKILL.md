@@ -83,8 +83,8 @@ bug/feature comes before or alongside the implementation, never after.
    Directed-By: Daniel Tubb <dtubb@me.com>"
    ```
    Codex workers use `user.name="Codex"`. Place any docs you write in `docs/`
-   (AGENTS.md → Docs Placement; public pages go in `mkdocs.yml` nav), agent scratch
-   in `agent-work/`, crud → `git rm`.
+   (AGENTS.md → Docs Placement; public pages go in `mkdocs.yml` nav), keep working notes
+   out of the repo (durable facts go into the specs), crud → `git rm`.
 8. Push branch.
 9. Report completion to the manager; the manager closes the issue once the branch is reviewed and integrated.
 

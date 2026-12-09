@@ -84,9 +84,9 @@ Unserialized runs have crashed the build machine (a 56 GB XCUITest incident):
 Coverage is on in the mac and iPad test plans. The ratchet (`scripts/check_coverage_ratchet.py`) fails any run where line coverage drops below `coverage-baseline.json` minus tolerance and only moves via a deliberate `--update-baseline` commit:
 
     # engine
-    coverage run -m pytest fichero-server/tests/unit && coverage json -o agent-work/coverage/engine.json
+    coverage run -m pytest fichero-server/tests/unit && coverage json -o build/coverage/engine.json
     # swift (after a plan run with coverage)
-    xcrun xccov view --report --json Result.xcresult > agent-work/coverage/swift.json
+    xcrun xccov view --report --json Result.xcresult > build/coverage/swift.json
     python3 scripts/check_coverage_ratchet.py
 
 Every change ships with tests in the same commit — edge cases, undo paths, and side effects, not just the happy path (write the failing test first for a bug). Reviewers check the coverage delta and the ratchet output. Would more tests have caught more issues? Then more tests.

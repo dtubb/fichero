@@ -1,9 +1,9 @@
 # Findings Carried From Deleted Working Notes
 
-The tracked working notes under `agent-work/` (reviews, status files, handoffs, old plans and experiment output) were
-read against the specs in November 2026 and deleted, all but six that a spec line still reads (the code-organisation
-review, the segment editor review, the reading-levels look, the compute-per-engine review, the image-preparation
-review and the July 2026 context-menu plan).
+The tracked working notes (reviews, status files, handoffs, old plans and experiment output) were
+read against the specs in November 2026 and deleted. The last six (the code-organisation review, the segment editor
+review, the reading-levels look, the compute-per-engine review, the image-preparation review and the July 2026
+context-menu plan) were folded into their specs on 2026-12-09, and the working-notes folder was removed.
 Most were already carried by a spec, by a test or by the code.
 This page holds what was recorded nowhere else: measurements a choice rests on, constraints on work that is not built,
 and directions the notes attribute to the maintainer.

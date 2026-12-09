@@ -1226,9 +1226,9 @@ step that made the 2026-11-29 update.
 
 ---
 
-## 15. Spec coverage: deleted `agent-work/` files and code
+## 15. Spec coverage: deleted working notes and code
 
-`code-audit-2` landed on 2026-11-28 in 15 commits under #115: 429 paths ever existed under `agent-work/`, 6 remain,
+`code-audit-2` landed on 2026-11-28 in 15 commits under #115: 429 paths ever existed in the working-notes folder, 6 remained (folded into their specs and deleted on 2026-12-09),
 about 205 were deleted in this cleanup. Its one "folded" output is
 `docs/contributor_manual/design/carried-from-working-notes.md` (398 lines, about 20 findings), which says of itself
 "nothing here is a behaviour line", plus four small spec edits. This audit read about 45 of the deleted design, spec,
@@ -1242,7 +1242,7 @@ contract decision rather than a layout.
 
 ### 15.1 Decisions with no spec home, or a partial one
 
-| # | Area | Deleted file (under `agent-work/`) | Commit | The decision or design | Spec it should go in | Phase |
+| # | Area | Deleted file (in the working-notes folder) | Commit | The decision or design | Spec it should go in | Phase |
 |---|---|---|---|---|---|---|
 | 1 | Sharing | `superpowers/specs/2026-07-14-sharing-always-on-design.md` | 7bb7f4de76 | Sharing is always on with no enable toggle; whole libraries only; "Share this library" is one action that does its own setup; an empty share set refuses connections; the two owner rows merge | `transport/multiuser-always-on.md` (owner resolution is there; "whole libraries only" and the one action are not) | after 1.0 |
 | 2 | Sign-in | `superpowers/specs/2026-07-14-keychain-and-share-sheet-design.md` | 3dbab6748b | A synced enrolment secret mints per-device tokens; per-device revocation survives; invitations weighed against a co-present QR code | `transport/ios-sign-in.md` (partly) | after 1.0 |

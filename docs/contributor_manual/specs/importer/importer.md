@@ -47,10 +47,8 @@ job that has one; a step that needs a new way in adds a thin entry that calls th
 - Lightroom and DEVONthink: linked originals carry a bookmark, and one "locate folder" relinks everything
   under it.
 - Earlier documents this spec replaces (kept for history, not to be worked from):
-  `agent-work/design/legacy-10-import-review.md`,
-  `agent-work/proposals/2026-05-30-milestone-audit-importers.md`,
-  `agent-work/proposals/2026-05-31-reality-check-importers.md`,
-  `agent-work/proposals/maps-import-survey-2026-05-15.md`.
+  four working notes, since deleted: the legacy import review, the milestone audit of 2026-05-30, the
+  reality check of 2026-05-31 and the maps import survey of 2026-05-15.
 
 ## Behaviors
 

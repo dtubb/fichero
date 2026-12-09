@@ -176,7 +176,7 @@ spec owns how a client dials the engine.
 Hard-gate: `transport.same-result` (the cross-transport invariant) + `transport.uitest-owns`
 (the harness depends on it).
 
-## Housekeeping (from the agent-work source)
+## Housekeeping (from the working-note source)
 
 - The superseded standalone `transport-tests/` duplicate is **already removed** (after
   `f915441f7`), so there is no dead copy to delete — the gated

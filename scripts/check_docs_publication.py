@@ -24,7 +24,7 @@ names one that is not there fails.
 
 A NEW unlinked page fails this check. That is the point: publishing is a decision,
 not a side effect of putting a file in a folder. Anything that must never be public
-belongs outside docs/ (agent scratch -> agent-work/, priority spine -> agents/).
+belongs outside docs/ (working notes -> outside the repo, their findings -> the specs; priority spine -> agents/).
 
 ponytail: regex over mkdocs.yml, not a yaml parse — pyyaml is not stdlib and the nav
 is a flat list of `key: path.md` lines. Guardrails stay cheap enough for every worker.

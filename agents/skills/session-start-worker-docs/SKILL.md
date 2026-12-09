@@ -90,12 +90,12 @@ Serve **your** worktree; a serve rooted in `~/code/fichero` shows him stale docs
 
 - `docs/` — all durable documentation. Public pages go in `mkdocs.yml` `nav`;
   `docs/contributor_manual/` is excluded from the build and takes no `nav` line.
-- `agent-work/` — agent scratch: session notes, audits, QA logs, proposals. Never
-  in `docs/`, never in the build.
+- Working notes (session notes, audits, QA logs, proposals) — never in the repo: they go to the
+  manager's folder `~/.local/state/fichero-builder/manager/`, or back to the manager in your report.
 - crud or superseded material → `git rm` it.
 
-Rule of thumb: point-in-time, dated, "what I found" → `agent-work/`. Durable "how
-the system works" → `docs/`.
+Rule of thumb: point-in-time, dated, "what I found" → a working note outside the repo, its durable
+findings into the spec that owns them. Durable "how the system works" → `docs/`.
 
 Anything under `docs/` becomes a **public page** — mkdocs builds every `.md` in
 `docs_dir` whether or not it appears in `nav`. Agent/manager planning does not

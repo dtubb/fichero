@@ -18,8 +18,8 @@ cadence:
 
 ## React to worker signals (don't poll)
 
-- Workers comment each commit on its issue and add a line to the run's log under `agent-work/status/`; read the log and
-  the issue comments, and check for `agent-work/STOP` between workers.
+- Workers comment each commit on its issue and add a line to the run's log under `~/.local/state/fichero-builder/manager/logs/`; read the log and
+  the issue comments, and check for a `STOP` file in that folder between workers.
 - A blocked issue is a design wall (e.g. a `needs-design` keystone) — surface to
   Daniel or route to a frontier/design pass.
 

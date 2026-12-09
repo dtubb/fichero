@@ -245,8 +245,7 @@ notes survive even if a later re-date reshuffles the local files.
 
 ## Updates reach the user and install
 
-Grounded in a read-only Sparkle update review, 2026-09-19 (`agent-work/spec-pipeline/
-sparkle-update-review-2026-09-19.md`), requested after the maintainer reported Sparkle SAW an
+Grounded in a read-only Sparkle update review, 2026-09-19 (a working note, since deleted), requested after the maintainer reported Sparkle SAW an
 update and FAILED to install it. Every behavior below cites #4901, the one issue this review's
 evidence backs.
 

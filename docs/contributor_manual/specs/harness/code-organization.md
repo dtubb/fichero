@@ -7,7 +7,7 @@
 
 > **Status: APPROVED by the owner 2026-11-14 (the six rulings in the last section folded into the bullets they decide;
 > owner request 2026-11-14: a spec for how the code is organised and kept tidy, and a review of the tree against it; the
-> review is `agent-work/reviews/code-organization-review-2026-11-14.md`, the first-wave briefs, G0, V1, G1, G2, P1 and S5, were run and are deleted; what each built is in the bullets below).**
+> review's first-wave briefs, G0, V1, G1, G2, P1 and S5, were run and are deleted; what each built is in the bullets below, and the review's map of where each file goes is the section "Where each file goes", folded 2026-12-09 when the review itself was deleted).**
 > Tags: **[OK]** built and enforced · **[PARTIAL]** a guard exists, the rule is wider than it checks · **[GAP]** a rule with no
 > guard. Issues: #1944 (folders), #1945 (dead files), #1941 (Xcode registration), #4446 (lint ratchet), #1915 (comment
 > hygiene), #3040 (shell size), #2569 (routes grouping), #2566 (engine package reorg), #6318 (`--since` guards).
@@ -103,7 +103,7 @@ ratchet of Step 1.3 is the oldest unbuilt guard that would have stopped a measur
   `CLA.md`, `CODE_OF_CONDUCT.md`), repo-wide config (`mkdocs.yml`, `features.yaml`, `harness.toml`, `ruff.toml`,
   `.swiftlint.yml`, `coverage-baseline.json`, `requirements-docs.txt`, `.python-version`) and the product and tooling
   directories (`fichero/`, `fichero-server/`, `fichero-cli/`, `fichero-mcp/`, `fichero-builder/`, `scripts/`, `docs/`,
-  `agents/`, `agent-work/`, `test-fixtures/`, `icons/`, `web/`, `pipeline/` until its removal). Nothing else: a new file
+  `agents/`, `test-fixtures/`, `icons/`, `web/`, `pipeline/` until its removal). Nothing else: a new file
   at the root is misplaced. Not built: `AGENTS.md` lists the rule, no guard reads the root (#1944; issue to file under
   this milestone). Test (to write): guard `check_repo_root` with the allowlist above and a `--self-test`.
   Test: fichero-server/tests/unit/scripts/test_check_file_placement.py (`check_file_placement` whole-tree mode, baselined in KNOWN_VIOLATIONS; `--since` judges each new file).
@@ -427,7 +427,7 @@ Measured 2026-12-06 at `0e202ecd25` (a text scan of names and imports; the compi
 | The client package | `fichero/fichero-api-client`, tools version 5.9, macOS 26 and iOS 27, one library `FicheroAPIClient`, the OpenAPI generator as a build plugin, seven remote packages (the generator, runtime, URLSession and AsyncHTTPClient transports, `swift-http-types`, `async-http-client`, `swift-nio`); the project names it as its one local package (`XCLocalSwiftPackageReference`, `relativePath = "fichero-api-client"`) beside Sparkle |
 
 An earlier trial is the evidence for the cost of each try: branch `wip/host-less-logic-tests` (`1b0ffbb3f3`,
-`fichero/fichero-logic/`) built the same 306 files in place through a symlink, as a second module named like the app,
+a `fichero-logic` folder beside the app) built the same 306 files in place through a symlink, as a second module named like the app,
 with 207 test files (about 1,249 tests, 16 in 100 of the tests it counted). It reached 1,900 of 1,934 compile steps
 and stopped on two kinds of miss: a member declared in a file left out (`DroppedURLs.swift`), and a member whose
 module the file did not import (`OpenAPIRuntime` in `EntityTableRow.swift`), which is `MemberImportVisibility`, a
@@ -615,6 +615,123 @@ A move is a move: no behaviour changes in the batch that moves a file.
   `check_swift_layer_direction --list` prints no file the scan calls free; `check_swift_hostless_share` baseline
   raised again.
 
+## Where each file goes (review of 2026-11-14, checked again 2026-12-09)
+
+The review of the tree against these rules named a home for every misplaced file. This is its map, kept because Stage 2
+moves files by it. Each row was checked against the tree at `24a6cc5c53` on 2026-12-09 (`ls` and a word-boundary search);
+what the first wave already did is left out. A move is a `git mv` in one commit with every importer repointed and no
+alias left (`AGENTS.md` rule 0); a Swift move inside `fichero/fichero` needs no project edit (the root is synchronized)
+and `scripts/check_xcode_registration.py` proves it after. A file that section H sends to the core module skips this
+map and moves once, to the package.
+
+Done since the review: the 18 shim modules under `api/routes/` are gone (Step 2.1; none carries a `sys.modules`
+alias today); five of the six test-only Swift types are deleted with their tests (Step 1.5); the generator range is
+capped (Step 1.4); the folder allowlist carries counts and fails on a rise.
+
+Engine, Step 2.2 (18 modules still sit loose at the root of `fichero_server/` beside `__init__.py` and `__main__.py`):
+
+| Module | Home |
+|---|---|
+| `export_service.py`, `page_export.py`, `kept_export.py`, `catalogue_sheet.py` | a new `export/` package (`tests/unit/export/` exists already) |
+| `histdate.py`, `feast_days.py` | `knowledge/dates/` |
+| `bookmarks.py` | `models/` and `db/` |
+| `tool_context.py` | `workflows/tools/` |
+| `sync_folder.py` | `importers/` |
+| `sharing_host_file.py` | `security/` |
+| `startup_warnings.py`, `errors.py` | `core/` |
+| `image_op_job.py`, `_pdfium_probe.py` | `media/` |
+| `canvas_picture.py`, `spatial_arrange.py` | a `canvas/` package |
+| `split_carry.py` | `recipes/` |
+| `verification_targets.py` | `checking/` |
+| `api/routes/` root: `training.py`, `evaluation.py` | `api/routes/training/` |
+| `api/routes/` root: `workers.py` | `api/routes/system/` |
+| `api/routes/` root: `find_documents.py`, `sync_folders.py`, `reading_at_scale.py` | `api/routes/document/` |
+| `api/routes/` root: `check.py` | a `checking` resource folder |
+| `api/` root: `uds_claim.py`, `uds_peer.py`, `uds_transport.py`, `tcp_transport.py`, `transport_diagnostics.py`, `client_presence.py` | `api/transport/` |
+| `core/egress.py`, `core/tls.py` | `security/` |
+| `core/no_model_in_get.py` | `api/` |
+
+Request and response shapes declared inside route modules (128 modules at the review; `system/recipes.py` 115 classes,
+`document/documents.py` 61, `document/segments.py` 54) belong in `models/<resource>.py`, one resource per batch, riding
+with the split of Step 2.7; `check_schema_names_are_unique` and `check_openapi_shadow_types` keep the names stable.
+
+Engine tests, Step 2.3 (folders under `tests/unit/` that mirror no package):
+
+| Folder | Becomes |
+|---|---|
+| `jobs/` (tests `execution`) | `execution/` |
+| `kg/` | `knowledge/` |
+| `transport/` | `security/` |
+| `check/` | `checking/` |
+| `harness/` | `workflows/`, or `fichero-builder/tests/` for what tests the Builder |
+| the 24 test files loose in `tests/unit/` (`test_perf_*`, `test_memory_ratchet`, `test_query_ratchet_*` among them) | `tests/perf/` or `tests/unit/core/` |
+| `tests/unit/api/test_6085_one_listing.py` (the one number-first name) | renamed with the number as a suffix |
+
+`seams/`, `activity/` and `packaging/` mirror no package either and had no home named; the batch decides each.
+
+Swift, Step 2.4 (`Models/` 354 and `Services/` 220 loose files today): one subfolder per feature prefix, tests
+mirroring. At the review the largest prefixes were, in `Models/`: Segment 22, Workflow 20, Recipe 17, Document 15,
+Activity 15, Library 11, Inspector 11, Sidebar 10; in `Services/`: Workflow 13, Pairing 12, Entity 12, Activity 11,
+Engine 10, Annotation 10, Action 10, Research 9. A `<Service>Types.swift` bundle sits beside its service (ruling 2).
+
+Swift, Step 2.5 and the small folders:
+
+| Files | Home |
+|---|---|
+| `Views/Components/`: `SegmentAttributeMenu`, `SegmentVerbMenu`, `SourceDirectionMenu` | `Views/Segments/` |
+| `Views/Components/`: `ReadingOrderList` (and `+Unordered`), `ReadingOrderPicker` | `Views/Reader/` |
+| `Views/Components/`: `NodeClassPicker` | `Views/Inspector/Knowledge/` |
+| `Views/Components/`: `ProviderLogoView` | `Views/Settings/AI/` |
+| `Views/Components/`: `LibraryAccessDeniedView`, `LibraryImageView` | `Views/Library/` |
+| `Views/Components/`: `BackendRootGate` and `BackendConnection/` | `Views/Connect/` |
+| `Views/Library/`: `LibraryThumbnail*`, `TextPreviewThumbnail`, `ThumbnailPrefetchLedger`, `EntityThumbnailView` | `Views/Library/Thumbnails/` |
+| `Views/Library/`: `LibraryOutline*` | `Views/Library/Outline/` |
+| `Views/Library/`: `IIIFImport`, `LocateOriginals`, `ProjectTransferSheet`, `SyncedHostAskSheet`, `DocumentPickerSheet` | `Views/Library/Sheets/` |
+| `Views/Library/`: `BlankProposalsLine`, `HiddenPagesLine`, `ShowThroughOnlyLine`, `ProposedDocumentsInItems` | `Views/Library/Notices/` |
+| `Views/Library/`: `*PreviewCatalog` | `Views/Library/Previews/` |
+| `Views/Library/`: `TrashPane` | `Views/Sidebar/Trash/` |
+| `Views/Models/` (`ModelFinderView`, `CandidateFitLabel`) | `Views/Onboarding/ModelFinder/` |
+| `Views/Prototypes/` (`PrototypeEditorSheet`) | `Views/Inspector/Project/` |
+| `Views/SPARQLConsole/` (one file) | `Views/Library/ViewModes/Graph/` |
+| `Views/Auth/` (one file) | `Views/Settings/Sharing/Access/` |
+| `Views/LooveCoverage/` (three files) | `Views/Settings/AI/Coverage/` |
+| `App/NewLibraryPanel.swift` | `Views/Onboarding/FirstRun/` |
+| `Views/Shell/`: the `Pane*` files | `Views/Shell/PaneHead/` or a `Views/Shell/Panes/`; the notice and alert files → `Views/Shell/Alert/` |
+| `Views/Preview/`: `EditorView` (and `+PDFPages`) | `Views/Preview/ImageEditor/`; the `Folder*Preview` and `PreviewFolderView*` files → `Views/Preview/Folder/` |
+| `Views/Shell/Toolbar/`: the `WorkflowBar*` family | `Views/Shell/Toolbar/WorkflowBar/` |
+| `Views/Shell/ContentView/`: `ContentView+State*`, `ContentView+Search*`, the `Sidebar*` observer, routing and scope files | `ContentView/State/`, `ContentView/Search/`, `ContentView/Sidebar/` |
+
+What stays in `Views/Components/` is the primitives: `FlowLayout`, `MarkdownText`, `StatusBadge`, `SplittablePane`,
+`SkeletonPlaceholder`, `RubberBand`, `FrameAnimation`, `MiniToolbar*`, `PaneFilter*`, `DragPreviewLabel`,
+`MacPlainTextEditor`, `FicheroWebView`. `LibraryWindow` is a `Scene` and stays in `App/`.
+
+Names, Step 2.6: the platform-suffix outliers are `DocumentKGWebPaneCoordinatoriOS.swift` and
+`FullScreenImagePreviewIOSOnly.swift` (ruling 4: `IOS`, `MacOS`); `Views/Workflow/Library/` is the workflow picker and
+collides with `Views/Library/`, so it becomes `Views/Workflow/Picker/`; each `FocusedCommandButtons+*.swift` declares 9
+to 26 button types under an extension name and becomes a folder of one-type files under
+`App/Menus/FocusedCommands/<Verb>/`; the route module `api/routes/auth/authz.py` is renamed `access.py` so it stops
+sharing a stem with `security/authz.py`. A new ratchet's data file is named `<tool>_<what>_baseline.json`.
+
+Sizes, Step 2.7 and the Swift twin: a package's `__init__.py` becomes a re-export door over a `core.py` (`db/`,
+`llm/`); a route module over the line becomes a package per resource (for segments, the readings and
+conversion modules that sit beside it already move in with it); `api/main.py` keeps wiring only. In Swift, `SpaceSceneView.swift`
+(1,170 lines under an inline `swiftlint:disable file_length`) splits into `+Camera`, `+Gestures` and `+Nodes`, and
+`FicheroApp.swift` (956) first loses its two debug surfaces (the coverage report and the SPARQL console).
+
+Dead-file candidates the first wave left, all with a `KNOWN_VIOLATIONS` waiver: `SimpleWorkflowView.swift` and
+`WorkflowExecutionView.swift` are named by no other Swift file; `WorkflowChainListView.swift` (with its parts folder)
+is named only by `WorkflowArchitectureBoundaryTests.swift`, and its `ChainDetailContent` is also used by
+`ChainEditorView.swift`, so that one file would move to `Views/Workflow/Editor/`; `ScrollWheelZoom.swift` is named only in a comment
+of `CanvasScrollPan.swift` and its types are used only inside the file; `media/image_prep_samples.py`
+has no importer in the engine or its tests. The decision on them is the open question below.
+
+## Open questions
+
+1. **The dead workflow views** (`SimpleWorkflowView`, `WorkflowExecutionView`, `WorkflowChainListView` with its parts),
+   `ScrollWheelZoom.swift` and `media/image_prep_samples.py`: delete, or keep for a planned use? They are outside ruling 3 (they are reached by
+   nothing, not by a test only). Recommendation: delete them in one batch with the boundary test's mention and their
+   waivers, moving `ChainDetailContent` beside `ChainEditorView`; nothing in a spec's Build order names them.
+
 ## Build order
 
 How a lane works this build order (2026-12-06). The milestone is in tier 1, worked by one lane beside the feature lanes,
@@ -712,7 +829,7 @@ Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py, 
 - Size: S
 Tests: fichero-server/tests/unit/scripts/test_check_dead_files.py, <fichero-server/tests/unit/scripts/test_check_floor.py>
 
-### Stage 2 — the tree (one review batch per step; the review names the files)
+### Stage 2 — the tree (one batch per step; "Where each file goes" names the files)
 
 #### Step 2.1 — shims out of `api/routes`
 - Behaviours: `code-org.folders.python-no-shim-modules`

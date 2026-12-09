@@ -424,10 +424,10 @@ The full table, with a line reference for every claim, is in the working note
   cluster routes), #1806 #2178 #2181 #4069 (Parquet and Hugging Face export), #4947 #4948
   (training sets, model cards). A legacy milestone named "Settings - Models & Providers - HPC"
   holds #31 and #4621.
-- **Three design plans**, in the gitignored working folder `agent-work/design/`: the live
+- **Three design plans**, working notes since deleted: the live
   Slurm connection (2026-09-02), resumable library sync and the server in a container
-  (2026-09-06), and fine-tuning on a cluster (2026-09-06). They are plans: no behaviour ids, no
-  tests, not in this manual. This set supersedes them and keeps their conclusions where the
+  (2026-09-06), and fine-tuning on a cluster (2026-09-06). They were plans: no behaviour ids, no
+  tests, not in this manual. This set superseded them and keeps their conclusions where the
   evidence still holds.
 
 ## One of each thing: the duplicate paths, and the ruling proposed for each

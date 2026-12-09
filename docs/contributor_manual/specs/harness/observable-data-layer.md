@@ -38,7 +38,7 @@ The stores are the `@Observable` classes under `fichero/fichero/Models/` (78 at 
 - Server-sent events for the change stream, the pattern the workflow-run stream already used.
 - The original architecture document for the stores and the stream is deleted; this spec is the rule and the only
   list of what is still owed.
-- No plan or status note on this subject is left in `agent-work/`. `agent-work/source-model/recon-slice-2.md`
+- No plan or status note on this subject is left anywhere in the tree. The working note `recon-slice-2.md`
   (deleted earlier) is where the one-tuple id-list design came from; it is built (`CHANGE_ID_LISTS`).
 - Closed issues counted as built here, after reading the code: #6309 (the hub's key), #4825 and #4906 (the two view
   guardrails went green), #4348 (a failed refresh keeps its rows), #1973 (a change-event storm coalesces into one

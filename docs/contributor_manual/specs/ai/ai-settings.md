@@ -462,7 +462,7 @@ assumed from the milestone's age:**
 6. Paragraph-wrapping with no orphaned last-lines — **built**: `document_view.html`'s
    `text-wrap: var(--reader-text-wrap, pretty)`, its own comment naming #3684 as the tracker
    and "pretty" (no-orphan) as the on-target default.
-7. A short design doc — **produced** in July 2026 as a working note under `agent-work/` (a different
+7. A short design doc — **produced** in July 2026 as a working note outside `docs/` (a different
    place than the issue's own `docs/superpowers/specs/` suggestion — a location detail, not a
    substance gap). The note is since deleted; what it decided is items 1 to 6 above.
 

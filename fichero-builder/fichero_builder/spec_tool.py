@@ -34,7 +34,7 @@ def brief(issue: dict, root) -> str:
     return "\n".join([
         "You are the spec-writer in the dev harness. Build on what exists; extend and combine, never start over. "
         f"1. Find what is already written: the specs under {SPECS}/ that touch this behaviour, and the older plans, "
-        "handoffs and notes (agent-work/ and the like) that describe it. "
+        "handoffs and notes those specs cite for it (working notes are no longer kept in the repo). "
         "2. Find what is already built: read the code that does it today, in the app, the engine and the builder "
         "(jcodemunch search by what the code does, not by name), and its tests. "
         "3. Write the spec as the one place for this behaviour: what is there (tagged OK or PARTIAL, citing the "

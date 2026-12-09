@@ -215,7 +215,7 @@ merged (2026-10-25): the merged ids are listed under "Merged ids" at the end of 
   timeout) backs off with jitter and is looked at again, up to four times; a 4xx other than 402/429 stops the item
   at once as `failed`; 402/429 is `rate-limited` and the fallback list moves on. Test: `pipeline/tests/test_coder.py::test_worker_window_command_names_session_dir`.
 - `pipeline.messages` [OK] — the runner sends a worker its next issue, a check's failure text, a
-  verdict or the maintainer's answer with `tell` (lifted from `agent-work/status/briefs/tell.sh`: tmux send-keys,
+  verdict or the maintainer's answer with `tell` (lifted from an earlier `tell.sh` working script: tmux send-keys,
   text, pause, C-m); the send is not trusted: delivery is confirmed by a new user turn in the session log within
   30 s, else C-m goes again (three times) and the page flags the worker "message not delivered" (three lanes sat
   idle for hours on 2026-10-25 with text left in the input box); long text goes in a brief file the message points
@@ -503,7 +503,7 @@ merged (2026-10-25): the merged ids are listed under "Merged ids" at the end of 
 - Round 2 (#6101), with a gate wrapper: Qwen 3.8 needed three agent runs (29 min, about US$0.56) and never
   committed its own work; Claude Sonnet through Pi passed first time (5.5 min, about US$1.12); the two diffs match
   (an items envelope, contract files regenerated). Pi itself worked throughout: the coder is not the problem.
-  Salvage (the patch, the gate scripts, the contract check) is in `agent-work/trial2/bernstein-salvage/`.
+  Salvage (the patch, the gate scripts, the contract check) was kept in an untracked working folder and is not in the repository.
 
 ## Build order
 

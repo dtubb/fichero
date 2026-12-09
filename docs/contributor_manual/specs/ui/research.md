@@ -600,7 +600,7 @@ again and deleted in November 2026:
   chat-tools loop is wired and default-ON (not "planned", as the older
   `agent_chat_as_user.md` states) — verified directly against current
   `chat.py:561-588` rather than trusted as-is.
-- `agent-work/design/in-app-agent-parity-plan.md` — origin of the read-parity +
+- The in-app agent parity plan (a working note, since deleted) — origin of the read-parity +
   allowlisted-write shape (`CHAT_WRITE_ALLOWLIST`) now folded into `research.agent-audited-tools`.
 - The Research lane's status log (a working note, since deleted) — status log for the Swift-parallel-safe subset
   (`ToolCall`/`ToolCallCard`, `SourceLedgerEntry`, the Plan tab) that is now simply "what

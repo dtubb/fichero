@@ -53,8 +53,8 @@ The files this will live in are named in each family file. The frame it extends 
 the app: the Library's view modes (`fichero/fichero/App/ViewDisplayMode.swift`,
 `Views/Library/ViewModes/`), the
 knowledge-graph views (`Views/Library/ViewModes/Graph/`), the engine's graph, search, vector and
-export routes (`fichero-server/src/fichero_server/api/routes/`). The inventory, with paths, is
-`agent-work/dh-layer/what-exists.md`.
+export routes (`fichero-server/src/fichero_server/api/routes/`). The inventory, with paths, was a
+working note (since deleted); `meaning.md` "What exists" keeps its summary.
 
 ## The files
 

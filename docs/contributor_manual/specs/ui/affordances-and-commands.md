@@ -287,7 +287,7 @@ over a clean look that hides what can be done. Ten rules hold everything below.
 
 ## Old work read (2026-11-28; the notes are in git history, `git show <sha>^:<path>`)
 
-`agent-work/` was removed on 2026-11-28. Each note is cited as path@sha, the sha being the commit that
+The working-notes folder was emptied on 2026-11-28 and removed on 2026-12-09. Each note is cited as path@sha, the sha being the commit that
 deleted it. What still matters from each:
 
 - `agent-work/status/2026-08-02-drop-path-table.md@aba41bfb0c` — a drop's meaning was inferred by the
@@ -312,7 +312,8 @@ deleted it. What still matters from each:
   (a hidden gesture, `affordances.gestures.have-a-visible-twin`).
 - `agent-work/superpowers/specs/2026-07-24-context-menu-run-workflow-targets-design.md@7bb7f4de76` and
   `agent-work/plans/2026-07-24-context-menu-run-workflow-targets.md@b6e91e7476` — the clicked-target
-  rule (a click inside the selection acts on the selection; outside it, on that row). Kept:
+  rule (a click inside the selection acts on the selection; outside it, on that row), now
+  `workflows.bar.context-menu-run-resolves-the-clicked-row` in `workflows.md`. Kept:
   `affordances.context.empty-space-is-the-container` is its third case (a click on no row).
 - `agent-work/design/preview-toolbars-and-regions.md@772a64cbb2` — the owner's rulings of 2026-08-29:
   two floating mini-toolbars, no "…" overflow for zoom or annotation tools, the Annotate and Edit tools

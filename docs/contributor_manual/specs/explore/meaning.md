@@ -36,7 +36,7 @@ in the bundle's scikit-learn: PCA, t-SNE, k-means, HDBSCAN; labels from the dist
 keywords and entities of a group (class-based TF-IDF, the approach BERTopic made standard),
 computed locally.
 
-## What exists (detail in `agent-work/dh-layer/what-exists.md`)
+## What exists (from an inventory note, since deleted)
 
 Vectors for passages, entities and claims in three LanceDB tables, each stamped with its model.
 A related-documents route (`GET /documents/{id}/related`) and similar-entity lookups. A search

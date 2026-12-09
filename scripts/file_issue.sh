@@ -95,7 +95,7 @@ case "$LANE" in backend|client:swiftui|docs) ;; *) echo "error: --lane must be b
 # --- resolve + validate milestone (must be OPEN) ---
 if [ "$MILESTONE" = "auto" ]; then
   MILESTONE="$(route "$TITLE" "$BODY")"
-  [ -n "$MILESTONE" ] || { echo "error: could not auto-route. Re-run with --milestone \"Name\" (see agent-work/2026-07-03-milestone-consolidation-plan.md §5)." >&2; exit 3; }
+  [ -n "$MILESTONE" ] || { echo "error: could not auto-route. Re-run with --milestone \"Name\"" >&2; exit 3; }
   echo "auto-routed to milestone: $MILESTONE" >&2
 fi
 state="$(gh api "repos/$REPO/milestones?state=all&per_page=100" --paginate -q ".[] | select(.title==\"$MILESTONE\") | .state" 2>/dev/null || true)"

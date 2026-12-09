@@ -38,7 +38,7 @@ Nine legacy GitHub milestones (UX - Library & Reading Surface, Library View, Lib
 Icons/List/Spatial/Canvas/Column Browser & Columns, Library - Engine, UX - Representations)
 held roughly 101 open issues about exactly this surface with no spec behind any of them — this
 spec is that surface's home, per the legacy-milestones ledger
-(`agent-work/spec-pipeline/legacy-milestones-ledger.md`, row 1 of the burn-down).
+(a working note since deleted, row 1 of its burn-down).
 
 Surfaces: `ViewDisplayMode` (`App/ViewDisplayMode.swift`), `LibraryView
 +ContentBranches.swift` (`libraryRowsOrEmptyState`, the one dispatch switch),

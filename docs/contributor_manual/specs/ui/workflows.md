@@ -379,6 +379,19 @@ refs), `run_comparison.py`/`model_comparison.py` (the Compare Models feature).
   verbs the bar shows is a pure function of the current selection against each
   workflow's server-declared `accepted_inputs`, computed in `WorkflowBarPolicy`
   with no SwiftUI (`WorkflowBar.swift:8-12`). Pinned: `WorkflowBarPolicyTests`.
+- `workflows.bar.context-menu-run-resolves-the-clicked-row` — **[OK]** (#4419, #4396, #4552) Run Workflow from a
+  Sidebar or Library context menu runs on targets worked out by one pure rule (`WorkflowRunTargetResolver`, no
+  SwiftUI), and both menus call it before they show the submenu. A right-click inside the selection runs on the whole
+  selection; outside it, on the clicked row alone, and the menu says the selection was set aside. A file row is its
+  own target whether or not the loaded documents hold it (a row of another library resolves). A folder row expands to
+  its descendant files at any depth; a folder whose children are not loaded, or that is empty, resolves to its own id
+  and the engine expands it. A page row is that page only, never its parent or sibling pages; a PDF row is the PDF.
+  A file selected together with its folder is counted once, and the order is the same on every call. The sidebar's
+  own selection and the window's document selection are never joined: several targets run only when the clicked row
+  belongs to the selection that supplies the others. A clicked row never resolves to nothing, so the submenu never
+  disappears; a run on more than one document states its count in the menu, and all targets go in one request.
+  Pinned: `fichero/Tests/Unit/general/Models/WorkflowRunTargetResolverTests.swift`,
+  `fichero/Tests/Unit/general/Models/WorkflowContextMenuTargetsTests.swift`.
 - `workflows.bar.unsaved-sequence-is-run-steps` — **[GAP]** (#4797; owner 2026-11-28) the sequence a person
   assembles in the bar and has not saved is titled "Run steps…"; saving it makes a Recipe; no label, menu item or
   tooltip of the bar says "chain" or "workflow". *Test (to write):* WorkflowBarWordsTests,
@@ -720,7 +733,7 @@ Swift.
 
 ## Sources folded in
 
-Per the manager's instruction to fold still-true design content from agent-work
+Per the manager's instruction to fold still-true design content from the working-note
 files triaged `MERGE-INTO-SPEC → Workflows` in
 `INVENTORY_mode_specs.md` §3/§5, and to list which are now superseded (a report
 only when written; the tracked notes named here were read again and deleted in November 2026):
@@ -761,23 +774,17 @@ only when written; the tracked notes named here were read again and deleted in N
   folded**: it is the earlier sibling of the text-workflows report, covering the same
   class of tool-execution defects (already fixed/committed per its own account) rather
   than surface design.
-- The July 2026 context-menu run-workflow design (a working note, since deleted)
-  — **folded conceptually, not as a numbered behavior**: it specified "Run
-  Workflow" from a Sidebar/Library context menu using a pure target resolver
-  (clicked target vs. selection, folders contributing direct children only).
-  The resolver exists (`fichero/fichero/Models/WorkflowRunTargetResolver.swift`)
-  and has since changed: a folder expands to its descendant files at any depth.
-  It belongs to the workflow bar's selection-projection behavior family
-  (`workflows.bar.selection-projected-through-accepted-inputs`); no numbered
-  behavior states the resolver's rule — flagged for the `workflows.bar.*`
-  section's next revision.
+- The July 2026 context-menu run-workflow design and its implementation plan (working notes, since deleted)
+  — **folded** as `workflows.bar.context-menu-run-resolves-the-clicked-row`. The plan was built, and the rule has
+  since changed from the plan's: a folder expands to its descendant files at any depth (the plan said direct
+  children only), an empty or unloaded folder resolves to itself (the plan offered no action), and the two
+  selection domains are never joined.
 
 Not folded (per the inventory's own "not reviewed line-by-line" budget note):
 the manual-capability-reference and grand-sweep notes (read in November 2026 and deleted;
-neither left Workflows design to fold) and
-`agent-work/design/view-unification-notes.md` — these came up in the original
-broad grep as cross-cutting UI surveys, not Workflows-specific; worth a second
-pass in a future revision of this spec, not read this session.
+neither left Workflows design to fold) and the view-unification notes (deleted in
+November 2026) — these came up in the original broad grep as cross-cutting UI
+surveys, not Workflows-specific, and were not read for this spec.
 
 ## Issue map (milestone `workflows` #293, redone 2026-09-18 after the truncated-fetch bug
 was fixed — see `scripts/spec_pipeline.py`'s `GH_ISSUE_FETCH_LIMIT`)

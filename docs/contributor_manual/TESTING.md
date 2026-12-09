@@ -236,9 +236,9 @@ top-20 least-covered production files, and only moves via a deliberate
 
 ```bash
 # engine
-coverage run -m pytest fichero-server/tests/unit && coverage json -o agent-work/coverage/engine.json
+coverage run -m pytest fichero-server/tests/unit && coverage json -o build/coverage/engine.json
 # swift (after a plan run with coverage)
-xcrun xccov view --report --json Result.xcresult > agent-work/coverage/swift.json
+xcrun xccov view --report --json Result.xcresult > build/coverage/swift.json
 python3 scripts/check_coverage_ratchet.py
 ```
 

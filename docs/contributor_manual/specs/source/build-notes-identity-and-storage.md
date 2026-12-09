@@ -50,8 +50,8 @@ The three-way parity test (route, MCP, generated command) covers the two new fie
 `interpretation_ids`). With no segment list, a segment edit could only say "this document
 changed", and a window would redraw a whole page.
 
-**What the engine worker's reading found (2026-09-19; file and line in
-`agent-work/source-model/recon-slice-2.md`), and what it means.**
+**What the engine worker's reading found (2026-09-19; file and line were in
+the working note `recon-slice-2.md`, since deleted), and what it means.**
 
 - **Adding the two lists to `ChangeSpec` does nothing by itself.** `ActionRegistry._emit`
   (`actions/registry.py`, about lines 284 to 291) passes the id lists to `emit_change` through a
@@ -530,7 +530,7 @@ edits is refused one by one; there is no merge. (Foundation, morning question 15
 Rewritten 2026-09-20 against the code of slices 1 to 5 as committed on `spec/page-model`.
 Claims about existing code are graded VERIFIED (read on disk) or INFERRED.
 
-### Corrected 2026-09-20 after the build lane's recon (`agent-work/source-model/recon-slice-6.md`)
+### Corrected 2026-09-20 after the build lane's recon (the working note `recon-slice-6.md`, since deleted)
 
 The recon checked these notes against the code and found them wrong in six places. Each was
 verified again on disk by the spec author before the notes were changed; one of the recon's own
@@ -1202,7 +1202,7 @@ image overlay, `RegionInteractionLayer` and `PDFPageWithToolbar` take their geom
    `OCRGeometryOverlay.hoveredBox` skip a box with no area, so a placeholder can never be hit
    or hovered. Nothing depends on hitting a zero-width box today.
 4c. **The readers that address a box by position: ten, confirmed by the app lane's reading**
-   (`agent-work/source-model/recon-app-slice-A-stage-2.md`), none of which needs to change
+   (the working note `recon-app-slice-A-stage-2.md`, since deleted), none of which needs to change
    under point 4. They include `AnnotationMarkRendering.wordIndices` and
    `promoteSelectedWords`. `ArtifactPanel+Regions.swift` is **out of scope**: it is the
    Inspector's view of one artifact's own boxes, not a view of a source's segments, and stays

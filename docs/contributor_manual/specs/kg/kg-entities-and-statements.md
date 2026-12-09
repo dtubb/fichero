@@ -6,8 +6,8 @@
 > catalogue entry and the authority sheets come from them, and how the statements and the
 > graph views read.
 >
-> Design-led (Testing Constitution). **Status: DRAFT** (2026-10-29), written from the review in
-> `agent-work/status/briefs/kg-review-2026-10-29.md` and the test-box data. This is the OVERVIEW of the
+> Design-led (Testing Constitution). **Status: DRAFT** (2026-10-29), written from the knowledge graph
+> review of that day (a working note, since deleted) and the test-box data. This is the OVERVIEW of the
 > knowledge graph: what it is for, how names and statements are made, reviewed, joined to the
 > catalogue and shown. The detail specs stand and are cited, never restated: `kg-tables.md` (the
 > Entities and Claims tables, CRUD, rules that survive re-import), `kg-entity-inspector.md` (one
@@ -396,8 +396,8 @@ own build stage (Stage 6). The lenses below are the data they read.
 ### F2. Before building
 
 - `kg.build.step-zero-checks-the-map` — **[GAP]** (#6283; owner, 2026-10-29) before any other
-  step, a builder confirms the review's map (`agent-work/status/briefs/kg-review-2026-10-29.md`,
-  sections 2 to 7: what is built and where, what is stale, how extraction runs) against the
+  step, a builder confirms the review's map as this spec states it (the review note is deleted;
+  its sections 2 to 7 were: what is built and where, what is stale, how extraction runs) against the
   current code and a real library, read-only, and corrects this spec's tags and the review where
   they are wrong, in one commit, before building on them; the test pins that every module and
   route the spec names exists and that the duplicate stores of section G are the ones in the code.

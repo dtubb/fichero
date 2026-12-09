@@ -18,7 +18,7 @@
 > `../export/exporter.md`, #6806) and the published site's tiles (`../export/public-site.md`,
 > `../export/open-standards-profile.md`, #3177) all point here for how pixels are asked for and
 > answered. The earlier design note is `../../architecture/portable-workflows-and-archival-format.md`
-> (the archival format is IIIF + W3C annotations); no older plan under `agent-work/` holds an
+> (the archival format is IIIF + W3C annotations); no older working note held an
 > IIIF design (searched 2026-11-21).
 
 ## Intent

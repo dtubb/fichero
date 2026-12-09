@@ -11,7 +11,7 @@ and writes down a workflow × model matrix of what actually happened.
         --library ~/scratch/Scratch.fichero \
         --doc 77dd3c89 --pass-name apple \
         --workflows "Transcribe,Clean Up Text" \
-        --out agent-work/design/workflow-exercise/apple.json
+        --out ~/scratch/workflow-exercise/apple.json
 
 A "pass" = one model configuration (the library AI defaults are set BEFORE
 invoking this script, via `fichero settings set`). The script only runs and

@@ -18,7 +18,7 @@
 
 ## Intent (the design)
 
-The development pipeline — agent-work note → spec → milestone + issues → issue hygiene →
+The development pipeline — working note → spec → milestone + issues → issue hygiene →
 issue to worker → review → test pinned to spec → retag — happens today because someone
 remembers each hand-off. `scripts/spec_pipeline.py` turns it into a state machine: it reads
 every spec behavior, cross-checks it against GitHub issues and the test tree in one batched
@@ -99,6 +99,8 @@ second markdown-bullet parser — one parser, one bug surface.
   list print, INFO only, never fails. Pinned by
   `test_spec_pipeline.py::test_agent_work_triages_folded_historical_untriaged`,
   `test_spec_pipeline.py::test_agent_work_missing_dir_is_info_only`.
+  The folder itself was retired on 2026-12-09 (its last notes folded into their specs), so on this tree the
+  subcommand prints the no-directory line; it stays only until the subcommand is removed.
 - `pipeline.not-in-gate` — **[OK]** the script is named `spec_pipeline.py`, not
   `check_*.py`, so `verify_all.sh`'s auto-discovery of `check_*.py` scripts never picks it up
   — a network-dependent check cannot silently enter the offline gate. Pinned by

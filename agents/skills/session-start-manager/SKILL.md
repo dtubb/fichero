@@ -38,7 +38,7 @@ Manager-only session start. This lane coordinates; it does not implement product
      touch the integration checkout, never `.claude/worktrees/`; review its diff and test-verify before merging.
    Also see `docs/VERIFY.md` (what verify checks) — its failures auto-file to the
    right milestone, which `/choose-next` then picks up.
-3. Check the run's log under `agent-work/status/` if work is in flight.
+3. Check the run's log under `~/.local/state/fichero-builder/manager/logs/` if work is in flight.
 4. Decide:
    - what is blocked
    - what is ready for review
@@ -63,7 +63,7 @@ implementation. Don't skip straight to a worker prompt on an unspecced issue.
 - Enforce two AGENTS.md rules on every dispatch and merge: **Commit Attribution**
   (each agent commits as itself, committer stays the human, credit Daniel via
   `Directed-By`) and **Docs Placement** (all docs in `docs/`, public pages in
-  `mkdocs.yml` nav; agent scratch in `agent-work/`; crud → `git rm`). When committing a
+  `mkdocs.yml` nav; working notes outside the repo in `~/.local/state/fichero-builder/manager/`, durable facts in the specs; crud → `git rm`). When committing a
   worker's leftover changes yourself, attribute to the worker, not the manager.
 - Gate the **integration branch**, not individual lane branches in
   isolation — a lane can pass `--fast` alone and still break a guardrail

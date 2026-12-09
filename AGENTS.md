@@ -174,7 +174,8 @@ removed; nothing had used them since early September):
 - **Subagents (the `subagent` / `Agent` tool)** for any bounded task that reports back within the turn
   (context-isolated, no plumbing), on the model the maintainer names (sonnet by default). One worker at a time
   in a worktree, unless their files are disjoint. A long piece of work is a chain of subagent calls from the
-  interactive session, logged to a file under `agent-work/status/` and stoppable by a `agent-work/STOP` file.
+  interactive session, logged to a file under the manager's folder outside the repo
+  (`~/.local/state/fichero-builder/manager/logs/`) and stoppable by a `STOP` file in that folder.
 - A worktree for work that must not touch the integration checkout is made by hand under
   `~/code/fichero-worktrees/<name>`, **from the branch's HEAD sha** (`git worktree add <path> <sha>`), never
   from stale local `main` or `origin/main`, which would miss unpushed commits. Right after `worktree add`, set its
@@ -278,7 +279,7 @@ A worker is given one issue, or an ordered list of them. For each: smallest corr
 (red, then green) → commit-only (`Fixes #n`, authored as itself) → the next. It never stops-and-waits
 between issues; the manager reviews each diff and gates. A design wall is recorded on the issue and the
 worker moves on to the next. Completion is the commit and a comment on the issue, and a line in the run's
-log under `agent-work/status/`; there is no inbox.
+log under `~/.local/state/fichero-builder/manager/logs/`; there is no inbox.
 
 **Every worker uses jcodemunch + ponytail.** Navigate code via the jcodemunch MCP
 (`search_symbols`/`get_file_outline`/`get_symbol_source`/`find_references`/
@@ -675,15 +676,15 @@ out of `nav` is still public at its URL, just unlinked (`/ROADMAP/`, `/CLAUDE/` 
 `/archive/` all shipped this way before anyone noticed). So:
 
 - **`docs/`** — durable documentation you are content to publish; anything added here is public, except what `mkdocs.yml` `exclude_docs` names (`docs/contributor_manual/` and `docs/contributors.md`: kept for the agents, never built).
-- **`agent-work/`** — AGENT scratch, never part of `docs/` or the build: session notes, handoffs, QA logs, reviews, audits, design explorations, proposals.
+- **working notes** — never in the repo. Session notes, handoffs, QA logs, briefs and reports live in the manager's folder outside it (`~/.local/state/fichero-builder/manager/`, under `briefs`, `handoffs`, `reports`, `logs`). What a note establishes (a behaviour, a measured number with its source, a decision, an open question with a recommendation) is written into the spec that owns it, under `docs/contributor_manual/specs/`. The old `agent-work/` folder was retired on 2026-12-09 with its last notes folded into their specs: do not make it again.
 - **`agents/`** — the harness: skills, prompts, `agents/ROADMAP.md` (the priority spine). Operational planning, not documentation.
 - **delete** — pure crud or superseded material: `git rm` it.
 
 `scripts/check_docs_publication.py` enforces this: every built page must be reachable
 from `nav` or listed in `scripts/check_docs_publication_allowlist.json` (a deliberate
-decision to publish an unlinked page). When unsure between `docs/` and `agent-work/`:
-point-in-time "what I found" material is agent-work, durable "how it works" reference
-is `docs/`; anything that must never be public goes outside `docs/` entirely.
+decision to publish an unlinked page). When unsure: point-in-time "what I found" material is a
+working note outside the repo, and its durable findings go into a spec; durable "how it works"
+reference is `docs/`; anything that must never be public goes outside `docs/` entirely.
 
 ### Authorship model — who writes which manual
 
@@ -719,21 +720,17 @@ Nothing new lands at the repo root. Root holds only governance docs (`AGENTS.md`
 product/tooling directories below. A new note, report, or plan at the root is
 misplaced — no exceptions.
 
-**Agent scratch → `agent-work/`.** Never the repo root, never `docs/`.
+**Agent scratch stays out of the repo.** Never the repo root, never `docs/`, and no scratch folder in the tree.
 
 | What you are writing | Where |
 |---|---|
-| Status / handoff / session notes | `agent-work/status/` |
-| Plans, sequencing, dispatch batches | `agent-work/plans/` |
-| Specs and design explorations | `agent-work/specs/` |
-| Reviews, audits, QA logs, validation reports | `agent-work/reviews/` |
+| Status / handoff / session notes, run logs | `~/.local/state/fichero-builder/manager/` (`handoffs`, `logs`) |
+| Briefs, sequencing, dispatch batches | `~/.local/state/fichero-builder/manager/` (`briefs`) |
+| Reviews, audits, QA logs, validation reports | `~/.local/state/fichero-builder/manager/` (`reports`); the findings that stand go into the spec |
+| A behaviour, a design, a decision, a measured number, an open question | the spec that owns it, under `docs/contributor_manual/specs/` (one spec per feature, `_TEMPLATE.md` form) |
 
-A `FOO_STATUS.md` belongs in `agent-work/status/`; one at the root is wrong by
-construction.
-
-`agent-work/` is listed in `.gitignore`, so a note that is worth keeping must be
-added deliberately: `git add -f agent-work/status/<file>.md`. Scratch you do not
-add stays local, which is the point.
+A `FOO_STATUS.md` at the root is wrong by construction, and so is a plan or review file parked anywhere in the
+tree: the specs are the one source of truth, and a note that is not in a spec is not kept in the repo.
 
 **Builder and manager files.** The worktrees folder holds worktrees only. Manager briefs, handoffs, reports and
 build logs live in the builder's state dir, under `manager/{briefs,handoffs,reports,logs}`. Everything else the builder writes

@@ -100,14 +100,14 @@ def main() -> int:
         # Argless mode (the all-guardrails sweep): arm only when the standard
         # artifact locations exist. Without artifacts this is explicitly
         # NOT-ARMED, not silently green — the line below says so.
-        default_engine = ROOT / "agent-work" / "coverage" / "engine.json"
-        default_swift = ROOT / "agent-work" / "coverage" / "swift.json"
+        default_engine = ROOT / "build" / "coverage" / "engine.json"
+        default_swift = ROOT / "build" / "coverage" / "swift.json"
         args.engine_json = default_engine if default_engine.is_file() else None
         args.swift_json = default_swift if default_swift.is_file() else None
         if not args.engine_json and not args.swift_json:
             print(
                 "coverage ratchet: NOT ARMED — no coverage artifacts at "
-                "agent-work/coverage/{engine,swift}.json. Produce them "
+                "build/coverage/{engine,swift}.json. Produce them "
                 "(coverage json / xccov view --report --json) or pass "
                 "--engine-json/--swift-json."
             )

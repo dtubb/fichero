@@ -6,7 +6,7 @@
 > Design-led (Testing Constitution). **Status: DRAFT rev 2, 2026-10-18 — revised after review 94 (slice order, UDS only, the launch secret, verified peer); awaiting review.**
 >
 > **Scope (owner, 2026-10-18):** on the same Mac, local clients (the app, the CLI, MCP) connect over the local socket file (UDS) ONLY, never loopback TCP. Loopback/TCP is for the network side (a paired device through Sharing) only. A Linux/Windows server, a web front end and a Mac client/server split are LATER: out of scope, not built here.
-> Written from the owner ruling of 2026-10-18 (`agent-work/status/briefs/multiuser-always-on-2026-10-18.md`)
+> Written from the owner ruling of 2026-10-18 (recorded then in a working note, since deleted)
 > and a read of the code on `m-sharing-p1`. It SUPERSEDES the 2026-10-18 #3331 ruling in `library-sharing.md` (now `source/sharing-two-macs.md` §12)
 > (access enforced only while Multi-user is on): there is no switch any more. Every [GAP] names its
 > `(not yet written: …)` test. Companion: `source/sharing-two-macs.md` (pairing, Sharing switch, transport),

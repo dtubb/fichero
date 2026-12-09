@@ -64,8 +64,8 @@ Earlier documents, now folded in or kept as the manual:
 - `docs/contributor_manual/guide/05-actions-audit-and-undo.md` — the contributor manual page.
 - `docs/contributor_manual/action-registry.md`, `docs/contributor_manual/architecture/action_layer.md`,
   `docs/contributor_manual/architecture/agent_chat_as_user.md` — reference and architecture notes.
-- Removed from the tree earlier, in git history: `agent-work/proposals/duckdb-write-audit-2026-05-15.md`,
-  `agent-work/audit-1112-raw-sql-bypasses.md`, `agent-work/status/2026-08-03-claim-write-paths.md`.
+- Removed from the tree earlier, in git history: three working notes, `duckdb-write-audit-2026-05-15.md`,
+  `audit-1112-raw-sql-bypasses.md` and `2026-08-03-claim-write-paths.md`.
 
 ## Behaviors
 

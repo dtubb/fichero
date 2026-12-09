@@ -58,8 +58,6 @@ sample_code/
 # Local HTR/OCR sample library, filled by scripts/fetch_sample_corpus.py
 sample_corpus/
 
-# Real archival corpus — kept out of the open-source tree (engineering notes stay)
-agent-work/icanh-clean/source/
 
 # Legacy paths still seen in historical docs
 old_tools/
@@ -94,7 +92,6 @@ default.profraw
 .session-end-complete
 .claude/scheduled_tasks.lock
 CONTINUE.md
-agent-work/.cascade.lock
 
 # Autoloop run logs — regenerable, not version-controlled
 .claude/loop-logs/
@@ -118,7 +115,8 @@ fichero-server/logs/
 fichero-server/dist/
 fichero-server/build/
 
-# internal agent scratch (local only)
+# Retired 2026-12-09: nothing is tracked here and nothing new goes here (AGENTS.md, Docs Placement). The line stays
+# so that an old local copy in a checkout, which may hold private scratch and archive material, is never committed.
 agent-work/
 HISTORY.md
 HISTORY*.md
