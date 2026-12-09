@@ -48,5 +48,39 @@ final class ProviderDetailSplitLayoutTests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(host.frame.width, 550, "the split view keeps both panes at their minimum widths")
     }
+
+    /// `models.providers.detail`: the Models window's provider page with a long name, a long summary and many long
+    /// model names lays out repeatedly beside a list in a real `NSSplitView`.
+    func testTheModelsWindowProviderPageLaysOutRepeatedlyWithLongContent() async throws {
+        let long = String(repeating: "a-very-long-provider-name-", count: 12)
+        let row = ModelsProviderRules.rows(
+            catalog: [.init(type: "openai", name: long, summary: long, isLocal: false, isBuiltin: false, hasKey: true)],
+            added: [.init(type: "openai", enabled: true, hasKey: true, error: nil)]
+        )[0]
+        let store = ModelsProvidersStore(service: ProviderAPIService(ficheroClient: FicheroClient(libraryPath: nil)))
+        func page(_ models: [String]) -> some View {
+            ModelsProviderPage(row: row, store: store, models: models)
+                .frame(minWidth: 350, idealWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
+        }
+        let longModels = (0..<30).map { "\(long)-\($0)" }
+        let list = NSHostingView(rootView: Color.clear.frame(minWidth: 200, idealWidth: 280, maxWidth: 420))
+        let host = NSHostingView(rootView: page(longModels))
+        let split = NSSplitView(frame: CGRect(x: 0, y: 0, width: 900, height: 600))
+        split.isVertical = true
+        split.addArrangedSubview(list)
+        split.addArrangedSubview(host)
+        let window = NSWindow(contentRect: split.frame, styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.contentView = split
+        defer { window.contentView = nil }
+
+        for round in 0..<20 {
+            host.rootView = page(round.isMultiple(of: 2) ? longModels : [])
+            split.setFrameSize(NSSize(width: round.isMultiple(of: 2) ? 900 : 700, height: 600))
+            split.layoutSubtreeIfNeeded()
+            window.layoutIfNeeded()
+            await spin(0.02)
+        }
+        XCTAssertGreaterThanOrEqual(host.frame.width, 350, "the provider page keeps its minimum width")
+    }
 }
 #endif
