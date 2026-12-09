@@ -159,6 +159,11 @@ def _catalog_response(info) -> ProviderCatalogResponse:
 @router.get("/catalog", response_model=ProviderCatalogListResponse)
 def list_provider_catalog() -> ProviderCatalogListResponse:
     """List all available providers from the catalog, sorted by sort_order."""
+    return catalog_answer()
+
+
+def catalog_answer() -> ProviderCatalogListResponse:
+    """The catalog answer, shared by `/catalog` and the one models answer (`models.window.one-list`)."""
     result = [_catalog_response(info) for info in list_catalog_providers()]
     result.sort(key=lambda x: x.sort_order)
     return ProviderCatalogListResponse(items=result, count=len(result))
@@ -248,6 +253,11 @@ def list_providers(
     app_db: AppDatabase = Depends(get_app_database),
 ) -> ProviderListResponse:
     """List the user's providers, with the on-device runtimes always present."""
+    return provider_list_answer(app_db)
+
+
+def provider_list_answer(app_db: AppDatabase) -> ProviderListResponse:
+    """The providers answer, shared by `GET /api/providers` and the one models answer (`models.window.one-list`)."""
     configured = app_db.list_providers()
     synthetic = always_present_local_providers(configured)
     synthetic_ids = {p.id for p in synthetic}

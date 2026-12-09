@@ -189,6 +189,11 @@ async def list_clusters(
     app_db: AppDatabase = Depends(get_app_database),
 ) -> HpcClusterListResponse:
     """List configured HPC cluster connections."""
+    return cluster_list_answer(app_db)
+
+
+def cluster_list_answer(app_db: AppDatabase) -> HpcClusterListResponse:
+    """The clusters answer, shared by `/clusters` and the one models answer (`models.window.one-list`)."""
     clusters = _load_clusters(app_db)
     items = [
         _to_response(HpcClusterConfig.from_dict(raw))
