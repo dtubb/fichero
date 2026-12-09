@@ -247,6 +247,15 @@ class ProviderCatalogResponse(BaseModel):
     logo_asset: Optional[str]  # Bundled image asset name (e.g., "Providers/OpenAI")
     color: str  # Color name for SwiftUI
     sort_order: int  # Display order (lower = first)
+    takes_api_base: bool = False
+    """True for a server the person runs and points Fichero at (Ollama, LM Studio, a local OpenAI-compatible server): the add sheet asks for its address."""
+    default_api_base: Optional[str] = None
+    """The address to offer for such a server; null when the provider takes none."""
+    price_per_mtok_in: Optional[float] = None
+    """US$ per million input tokens of the default model; null when it has no listed price (a local provider is free, not unpriced: see `is_local`)."""
+    price_per_mtok_out: Optional[float] = None
+    what_it_does: str = ""
+    """One line saying what the provider is for."""
 
 
 class ProviderCatalogListResponse(BaseModel):
@@ -270,6 +279,13 @@ class ProviderResponse(BaseModel):
     place: str = "provider"
     """Where this row's models run, by its address (`llm.places.place_of`, #5586): `this_mac`,
     `own_machine` (a server at an address off this Mac: "your machine") or `provider`."""
+    spend_usd_this_month: Optional[float] = None
+    """What cloud calls to this provider booked this UTC month in the open project; null when no project is open."""
+    spend_usd_total: Optional[float] = None
+    needs_credit: bool = False
+    """The provider's last call was refused for want of credit (402 or credit words); cleared by an answered call or a new key."""
+    over_limit: bool = False
+    """The provider's last call was refused for a rate or quota limit."""
 
 
 class ProviderListResponse(BaseModel):
@@ -277,6 +293,8 @@ class ProviderListResponse(BaseModel):
 
     items: list[ProviderResponse]
     count: int
+    cloud_allowed: Optional[bool] = None
+    """Whether the open project lets its pages go to a cloud model (Set Up's answer, else the app's); null when no project is open."""
 
 
 class ModelResponse(BaseModel):

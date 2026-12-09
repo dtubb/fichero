@@ -137,7 +137,20 @@ def delete_provider_api_key_impl(provider_type: str) -> None:
     delete_api_key(provider_type)
 
 
-@router.post("/{provider_type}/api-key")
+class ProviderKeyError(BaseModel):
+    """The body of a refused key request: `{"detail": "<why, in words>"}`, as FastAPI's HTTPException writes it."""
+
+    detail: str
+
+
+@router.post(
+    "/{provider_type}/api-key",
+    responses={
+        400: {"model": ProviderKeyError, "description": "The key's format is not valid for this provider, or the provider is local"},
+        404: {"model": ProviderKeyError, "description": "No such provider type"},
+        503: {"model": ProviderKeyError, "description": "The keychain is not available"},
+    },
+)
 def set_provider_api_key(  # plain def (#5257): FastAPI runs it off the event loop
     provider_type: str,
     request: APIKeyRequest,
