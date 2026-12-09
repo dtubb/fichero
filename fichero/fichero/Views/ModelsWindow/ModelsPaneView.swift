@@ -134,7 +134,12 @@ struct ModelsPaneView: View {
                 .accessibilityIdentifier("models.sidebar.providerPage.\(row.type)")
         }
         if let failure = providers?.failure {
-            Text("Providers could not be read: \(failure)").font(.caption).foregroundStyle(.red)
+            Text("Providers could not be read: \(failure)")
+                .font(.caption).foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .help(failure)
+                .accessibilityIdentifier("models.sidebar.providers.failure")
         } else if providers != nil, groups.added.isEmpty, search.isEmpty {
             Text("No providers yet").font(.caption).foregroundStyle(.secondary)
         }
