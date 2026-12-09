@@ -3280,23 +3280,36 @@ def disk_floor_alerts(procs: Procs) -> None:
 
 
 CYCLES_SEEN: set = set()
+STUCK_TOLD: set = set()  # the `train-stuck` texts already alerted: one alert a stuck set
 
 
 def _after_no_cycle(waiting: list) -> dict:
     """{key: the keys it rides after} among the waiting steps, with every train_after cycle broken: the oldest step of a cycle (lowest
-    train_since) rides first, one `train-after-cycle` row per cycle found."""
+    train_since) rides first, one `train-after-cycle` row per cycle found. A stacked step and its base are one node (a stack rides as
+    one, so its members' edges are the stack's edges): a cycle through a stack is a cycle too."""
     since = {f"{x['id']}/{s['step']}": s.get("train_since", 0) for x, s in waiting}
     after = {k: set(s.get("train_after") or ()) & set(since) for (x, s), k in zip(waiting, since)}
+    node = {k: f"{x['id']}/{s['stacked_on']}" if s.get("stacked_on") else k for (x, s), k in zip(waiting, since)}
+    for _ in since:  # a stack of stacks: each key resolves to the bottom base
+        node = {k: node.get(n, n) for k, n in node.items()}
     while True:
-        cycle = _a_cycle(after)
+        members: dict = {}
+        for k, n in node.items():
+            members.setdefault(n, set()).add(k)
+        graph = {n: {node[a] for k in ks for a in after[k]} - {n} for n, ks in members.items()}
+        cycle = _a_cycle(graph)
         if not cycle:
             return after
-        oldest = min(cycle, key=lambda k: since[k])
-        after[oldest] -= set(cycle)
-        if frozenset(cycle) not in CYCLES_SEEN:
-            CYCLES_SEEN.add(frozenset(cycle))
-            journal.append("queue", lane=oldest.split("/")[0], step=oldest.split("/", 1)[1], state="train-after-cycle", other=", ".join(sorted(cycle)),
-                           detail=f"{' -> '.join(cycle)} each rode after the next: {oldest}, the oldest, rides first")
+        oldest = min(cycle, key=lambda n: min(since[k] for k in members[n]))
+        gone = set().union(*(members[n] for n in cycle))
+        for k in members[oldest]:
+            after[k] -= gone
+        keys = sorted(gone)
+        if frozenset(keys) not in CYCLES_SEEN:
+            CYCLES_SEEN.add(frozenset(keys))
+            first = min(members[oldest], key=lambda k: since[k])
+            journal.append("queue", lane=first.split("/")[0], step=first.split("/", 1)[1], state="train-after-cycle", other=", ".join(keys),
+                           detail=f"{' -> '.join(cycle)} each rode after the next (a stack counts as one): {oldest}, the oldest, rides first")
 
 
 def _a_cycle(after: dict) -> list:
@@ -3621,6 +3634,11 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     held_waiting = [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in held and not p[1].get('stacked_on') and not after.get(f"{p[0]['id']}/{p[1]['step']}", set()) & keys]
     waiting = _under_first([(x, s) for x, s in waiting if f"{x['id']}/{s['step']}" not in held
                             and not (after.get(f"{x['id']}/{s['step']}", set()) - held) & keys])  # it merges after the step it conflicts with
+    if keys and not waiting and not held_waiting:  # steps wait and none can board: what rides after is a loop, or leans on a step that cannot board
+        why = ", ".join(sorted(keys)) + " wait for a train and none can board: " + "; ".join(f"{k} rides after {', '.join(sorted(v & keys))}" for k, v in sorted(after.items()) if v & keys)
+        if why not in STUCK_TOLD:
+            STUCK_TOLD.add(why)
+            alert("-", "train-stuck", why, str(journal.STATE / "journal.jsonl"), [])
     # local.train.swift-down-probe-train (2026-12-05 10:44-14:35: 18 steps waited, every one an app step or after one, and only a train
     # carrying an app step runs Swift): the oldest app step boards alone as a probe, on a timer or when nothing else can board
     if held_waiting and not base_tid and (why := check_tool.swift_probe_train_due(TRAIN[0].swift_probe_min, len(waiting), len(held_waiting))):

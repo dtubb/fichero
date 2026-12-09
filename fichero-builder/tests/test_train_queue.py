@@ -1378,3 +1378,43 @@ def test_steps_left_unresolved_together_board_alone_next_and_a_step_red_alone_go
     assert {tr[0] for tr in t.trains[1:4]} == {"l1/1", "l2/2", "l3/3"}
     sent = [r for r in journal.read() if r.get("state") == "train-sent-back"]
     assert {r["lane"] for r in sent} == {"l1", "l3"} and "alone in it" in sent[0]["detail"], "the base-red one is never sent back"
+
+
+def _stack_cycle_lanes(tmp):
+    """2026-12-08 01:45-02:40: engine 1.3 stacked on 1.4; 1.4 rides after importer 1.3 and 1.4; importer 1.3 and 1.4 ride after engine 1.3."""
+    for lid, n in (("le", "4"), ("le", "3"), ("li", "5"), ("li", "6")):
+        (tmp / f"b{n}").write_text(n)
+        queue.add(lid, f"/w/{lid}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    e, i = lanes
+    e["cursor"] = 1
+    e["steps"][0].update(state="train", head="h4", train_since=1.0, train_after=["li/5", "li/6"])
+    e["steps"][1].update(state="train", head="h3", train_since=2.0, stacked_on="4", stack_base="h4")
+    i["steps"][0].update(state="train", head="h5", train_since=3.0, train_after=["le/3"])
+    i["steps"][1].update(state="train", head="h6", train_since=4.0, train_after=["le/3"])
+    queue.save(lanes)
+
+
+def test_a_cycle_through_a_stack_and_its_base_is_broken_and_a_train_boards(world):
+    tmp, _clock = world
+    _stack_cycle_lanes(tmp)
+    taken = []
+    fake = Fake()
+    fake.procs.train_run = lambda spec, tid, **k: taken.append([x["key"] for x in spec]) or train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec])
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, None)
+    assert taken and taken[0][:2] == ["le/4", "le/3"], "the stack (the oldest node) rides first, the base ahead of the step on it"
+    assert [r for r in journal.read() if r.get("state") == "train-after-cycle"]
+
+
+def test_waiting_steps_that_none_can_board_raise_one_alert_naming_the_cycle(world, monkeypatch):
+    tmp, _clock = world
+    _stack_cycle_lanes(tmp)
+    monkeypatch.setattr(queue, "_after_no_cycle", lambda waiting: {f"{x['id']}/{s['step']}": set(s.get("train_after") or ()) for x, s in waiting})
+    fake = Fake()
+    fake.procs.train_run = lambda spec, tid, **k: pytest.fail("no train can board")
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, None)
+    queue.train_when_due(fake.procs, None)
+    rows = [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "train-stuck"]
+    assert len(rows) == 1 and "le/4" in rows[0]["what"] and "li/5" in rows[0]["what"]
