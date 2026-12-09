@@ -46,7 +46,7 @@ def test_registry_emit_passes_the_spec_row_kind(monkeypatch):
         row_kind="citation",
     )
     registry._emit(_ctx(), spec)
-    assert [e.row_kind for e in captured] == ["usage"]
+    assert [e.row_kind for e in captured] == ["citation"]
 
 
 @pytest.mark.parametrize("kind", ["project", "plan", "task", "step"])
