@@ -206,11 +206,15 @@ filters Activity by `model:`.
   *Also built:* the Account, Using now and Last failed lines are the Inspector's (`ModelsWindowModel.inspectorLines`), and a
   row's button is in its context menu (`ModelsTreeView`).
   *Tests:* ModelsProviderTreeTests.
-- `models.window.places-in-order` — **[OK]** (#6588; app) the sidebar has one Places section. Its rows, in order: This Mac,
-  Remote, Cloud, then each other Mac (a paired or cluster Mac), one row per machine. There is no separate This Mac section;
-  the This Mac summary line stays at the top of the sidebar. Selecting a place shows the models at that place, in the same
-  provider tree as This Mac's list (`models.window.list-is-a-tree`). *Built:* the section order and the other-Mac rows from the
-  clusters set up for this Mac. *Test:* ModelsWindowLayoutTests, placesOrder.
+- `models.window.places-in-order` — **[PARTIAL]** (#6588; app; owner 2026-12-09) the sidebar is grouped by where a model
+  runs (`models.window.providers-and-models-in-the-sidebar`), and each of those sections opens with its place's row: Local
+  with every local model, Shared Fichero Projects with every shared model and then each other Mac sharing its Fichero
+  Projects with this one (one row per machine), Cloud with every cloud model. There is no separate This Mac section; the
+  This Mac summary line stays at the top of the sidebar. Selecting a place shows the models at that place, in the same
+  provider tree as This Mac's list (`models.window.list-is-a-tree`). *Built:* the place rows in their sections and the
+  other-Mac rows after Shared's place row (`ModelsWindowModel.sidebar(otherMacs:)`). *Not built:* the list of Macs sharing
+  with this one, so Shared draws its empty words; clusters are no longer drawn as other Macs (they have their own
+  section). *Test:* ModelsWindowLayoutTests, placesOrder.
 - `models.window.one-list` — **[PARTIAL]** (#6588; built: `GET /api/activity/models` with place › provider › model,
   `loaded`, `active`, memory, today's pages and calls, `this_mac`; not built: size on disk, `fits_here`, `account`, the
   card's licence, failures today, the Mac's GPU) the window reads ONE engine list, the models answer grown by the columns
@@ -264,16 +268,24 @@ filters Activity by `model:`.
 
 ### A3. Providers and Models in the sidebar, search over every model, add a model, and the window replaces Settings' AI panes (owner 2026-11-24)
 
-- `models.window.providers-and-models-in-the-sidebar` — **[PARTIAL]** (#6588, owner 2026-11-24) the sidebar has two sections
-  beside Places and Work: **Models** (All Models: every model, local and cloud, then Usable now, Bookmarked,
-  Found) and **Providers** (one item per provider the one list names: the local runtimes Kraken, MLX, Apple Vision and
-  Apple Intelligence first, then the cloud providers, each by name, each badged with its rows needing you). Each item
-  lists its own rows; the Inspector of a row says what it does, its size, where it runs and its cost. Acceptance: with
-  Kraken and Apple Intelligence on this Mac and an Anthropic model without a key, Providers lists Apple Intelligence,
-  Kraken, Anthropic in that order, Anthropic badged 1; All Models lists all three models; a provider item lists only its
-  own. *Test:* `ModelsWindowLayoutTests.swift::providersSection`, `allModelsAndProviderRows`, `inspectorSaysRunsOnAndCost`.
-  **Built:** `ModelsWindowModel.providers`, `Item.provider`, `Item.allModels`, the Providers section in
-  `ModelsWindowModel.sidebar`, the Inspector's Runs on and Cost lines, tested there. **Not built:** a cloud model's price (the
+- `models.window.providers-and-models-in-the-sidebar` — **[PARTIAL]** (#6588, owner 2026-11-24, regrouped by the owner
+  2026-12-09) under the This Mac line the sidebar has **Models** (All Models: every model, local and cloud, then Usable
+  now, Bookmarked, Found), then one section per kind of place a model runs, in this order: **Local** (this Mac's runtimes
+  and built-ins: Ollama, LM Studio, MLX, Kraken, Apple Intelligence and the like), **Shared Fichero Projects** (other
+  Macs whose Fichero Server shares with this one; drawn with a short empty line when there are none), **Cloud** (the cloud
+  API providers: OpenAI, Anthropic, OpenRouter, Google and the like) and **Clusters** (one row per cluster set up, such as
+  ACENET's, then Hugging Face Jobs, then Add a Cluster…), then Setup and Work; Add Provider stays at the sidebar's foot.
+  A provider goes in Local or Cloud by the catalog's own local flag, nothing new from the Fichero Server. The split says
+  how the work runs: a cloud provider answers one call at a time for a step that runs on this Mac, while a cluster (Hugging
+  Face Jobs included, so it is a cluster row and not a cloud one) is sent the whole recipe, runs every step there and sends
+  the results back. Each of the four sections carries a one-line footer saying so. Each row lists its own models or opens
+  its own page in the detail pane; the Inspector of a row says what it does, its size, where it runs and its cost.
+  *Test:* `ModelsWindowLayoutTests.swift::sections`, `placesOrder`, `providersSection`, `sectionHints`,
+  `huggingFaceJobsIsACluster`, `allModelsAndProviderRows`, `inspectorSaysRunsOnAndCost`;
+  `ModelsProvidersSidebarTests.swift::providersSplitIntoLocalAndCloudByTheCatalogsFlag`.
+  **Built:** `ModelsWindowModel.Section` (order, titles, footers), `ModelsWindowModel.sidebar`,
+  `ModelsProviderRules.sidebarSplit`, `Item.huggingFaceJobs` with its page (`ModelsHuggingFaceJobsPage`), the Inspector's
+  Runs on and Cost lines, tested there. **Not built:** a cloud model's price (the
   models answer carries none; ui-5 and cards-1), whether the project allows cloud use drawn on a cloud row, "what it does".
 - `models.search.over-every-model` — **[PARTIAL]** (#6588, owner 2026-11-24) the window's search field filters the list shown
   by name, provider, place or licence, every word needed, ignoring case and accents; the finder's Search Online reaches
