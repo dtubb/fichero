@@ -175,7 +175,7 @@ struct SettingsView: View {
         case .inspectorView:
             InspectorViewSettingsPane()
         case .aiModels:
-            AISettingsView()
+            SettingsAIView()
         case .knowledge:
             KnowledgeSettingsView()
         case .mcp:

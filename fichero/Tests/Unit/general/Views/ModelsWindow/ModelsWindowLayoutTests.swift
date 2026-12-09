@@ -14,10 +14,12 @@ struct ModelsWindowLayoutTests {
     private let keyless = ActivityModelEntry(id: "cloud|Anthropic|claude", name: "claude", place: .cloud,
                                              provider: "Anthropic", account: .needsKey)
 
-    @Test("the sidebar has five sections, Models, Providers, This Mac, Places and Work, each item in the section it belongs to")
+    @Test("the sidebar has Models, Providers, Setup, This Mac, Places, Work and Clusters, each item in its section")
     func sections() {
-        #expect(ModelsWindowModel.items.map(\.section) == [.models, .thisMac, .places, .work])  // Providers is drawn from the list
-        #expect(ModelsWindowModel.Section.allCases.map(\.title) == ["Models", "Providers", "This Mac", "Places", "Work"])
+        // Providers and Clusters are drawn from lists
+        #expect(ModelsWindowModel.items.map(\.section) == [.models, .setup, .thisMac, .places, .work])
+        let titles = ["Models", "Providers", "Setup", "This Mac", "Places", "Work", "Clusters"]
+        #expect(ModelsWindowModel.Section.allCases.map(\.title) == titles)
         for entry in ModelsWindowModel.items {
             #expect(entry.items.allSatisfy { $0.section == entry.section })
         }
@@ -103,12 +105,12 @@ struct ModelsWindowLayoutTests {
         let all = [keyless, kraken, apple, broken, idle]
         #expect(ModelsWindowModel.providers(in: all) == ["Apple Intelligence", "Kraken", "MLX", "Anthropic"])
         let sidebar = ModelsWindowModel.sidebar(all)
-        #expect(sidebar.map(\.section) == [.models, .providers, .thisMac, .places, .work])
+        #expect(sidebar.map(\.section) == [.models, .providers, .setup, .thisMac, .places, .work])
         let providers = sidebar[1].entries
         #expect(providers.map(\.title) == ["Apple Intelligence", "Kraken", "MLX", "Anthropic"])
         #expect(providers.first { $0.title == "MLX" }?.badge == 1)
         #expect(providers.first { $0.title == "Anthropic" }?.badge == 1)
-        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [4, 0, 1, 2, 2])
+        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [4, 0, 2, 1, 2, 2])
     }
 
     @Test("All Models lists every model, local and cloud; a provider item lists its own, needing-you first")

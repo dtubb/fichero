@@ -142,9 +142,8 @@ find and add one.
   content: the key (replace, remove, test; states: none saved, saved, error), its models, where it runs, spend. Content
   of any length lays out in the window's `NSSplitView` without an exception (the #7337 crash). *Built:* `ModelsProviderPage` (state, where it runs, the key: save, replace, remove, test, and the provider's models), in a form of its own width. *Not built:* spend. *Tests:* ModelsProvidersDetailTests (the key actions by state, where it runs); ProviderDetailSplitLayoutTests (a long page lays out repeatedly in an `NSSplitView`).
 - `models.providers.key-entry-never-relayouts` — **[GAP]** (#7337, #6447, #5628; app) the key can be typed, pasted, saved and tested in a provider's page without the window relayouting forever (AppKit's "too many Update Constraints passes" abort). Every pane of a split view (`PlatformHSplitView`) is sized by a minimum, an ideal and a maximum width, never by its content, and long status, error and caption text wraps. *Test:* ProviderDetailSplitLayoutTests (the real `ProvidersView`, with a long-named provider selected, lays out repeatedly in its own split view).
-- `models.providers.settings-links-here` — **[GAP]** (#6588; app) Settings › AI keeps one link, "Open Models window". The old
-  `ProvidersView` and `AISettingsView` provider code is deleted once the window covers it: no two homes. *Built (models-providers-3):* Settings › AI draws the defaults, providers, downloads and Advanced itself (`AISettingsPlacement.settings`) and carries the "Open Models & Cluster…" link. *Not built:* the defaults, downloads and clusters have no row in the window yet; the Settings provider code goes when they do (step models-providers-4). *Test (to write):*
-  ModelsProvidersSidebarTests, settingsHasOnlyTheLink (a source check that the provider views are gone).
+- `models.providers.settings-links-here` — **[PARTIAL]** (#6588; app) Settings › AI keeps one link, "Open Models window". The old
+  `ProvidersView` and `AISettingsView` provider code is deleted once the window covers it: no two homes. *Built (models-providers-3):* Settings › AI draws the defaults, providers, downloads and Advanced itself (`AISettingsPlacement.settings`) and carries the "Open Models & Cluster…" link. *Built (models-providers-4):* the window's sidebar has a Setup section with Defaults (the AI defaults, with Generation and Prompt) and Downloads, and a Clusters section with a row for each cluster and an Add a Cluster button; each opens its page in the detail pane from the view code moved out of Settings (`AISettingsView`, `LocalModelsSettingsView`, `ModelsClusterPage`); Settings › AI has no tabs and carries the "Open Models & Cluster…" link (`SettingsAIView`). *Not built (models-providers-5):* the old `ProvidersView` list and `ProviderDetailView` still sit under the link in Settings, because the provider pages do not yet carry the local runtimes' own controls (download, provisioning, start and stop); they go when those do. *Tests:* AISettingsPlacementTests (the rows, the cluster row, the link, the tier gate). The build tier's gate (`isSettingsModelsTabEnabled`) still hides the Downloads row and the Settings providers list.
 
 #### What the person sees (providers)
 
@@ -192,10 +191,16 @@ window's panes (`modes-to-panes.md`). The lines stay; the container they are dra
 - Tests: ModelsProvidersSidebarTests, everyProviderIsARowWithItsState
 - Size: M
 
-#### Step models-providers-4 — Settings keeps one link; the old provider code goes (#6588)
+#### Step models-providers-4 — Defaults, Downloads and cluster rows; Settings has no tabs (#6588, built)
 - Behaviours: `models.providers.settings-links-here`
-- Work: Settings › AI keeps only an "Open Models window" link. Delete the old `ProvidersView` provider code once step models-providers-3 covers it, so there is one home.
-- Tests: ModelsProvidersSidebarTests, settingsHasOnlyTheLink
+- Work: the window's sidebar gains Defaults, Downloads and a row for each cluster, each page moved out of Settings (not copied); Settings › AI loses its tabs.
+- Tests: AISettingsPlacementTests, ModelsWindowLayoutTests
+- Size: M
+
+#### Step models-providers-5 — The old provider code goes (#6588)
+- Behaviours: `models.providers.settings-links-here`
+- Work: the provider pages carry the local runtimes' controls (model download, provisioning, start and stop) and spend, then delete `ProvidersView`, `ProviderDetailView` and `ProviderSettingsRow`, so Settings › AI is the link alone. Never remove a control the app still needs.
+- Tests: to write with the step
 - Size: M
 
 Then each window's own steps: `models-and-compute-window.md` Stage 6, `recipes-window.md` Stages 1 to 3,

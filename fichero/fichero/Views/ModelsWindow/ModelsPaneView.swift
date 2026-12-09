@@ -5,6 +5,7 @@ import SwiftUI
 /// the sections, the order, the badges and the Inspector's lines are the model's.
 struct ModelsPaneView: View {
     @Environment(LibraryManager.self) private var libraryManager
+    @Environment(AppState.self) private var appState
     @State private var answer = ActivityModelsAnswer()
     @State private var item: ModelsWindowModel.Item? = .usableNow
     @State private var search = ""
@@ -17,7 +18,9 @@ struct ModelsPaneView: View {
     @State private var selection: ActivityModelEntry.ID?
     @State private var showsInspector = true
     @State private var addsModel = false
-    @State private var addressText = ""
+    /// The clusters set up for this Mac: one sidebar row each (`models.providers.settings-links-here`).
+    @State private var clusters: [HpcSignInService.Cluster] = []
+    @State private var addsCluster = false
 
     /// The derived lists are worked out when the answer or the item changes, not on each redraw.
     @State private var rows: [ActivityModelEntry] = []
@@ -68,44 +71,23 @@ struct ModelsPaneView: View {
                     .accessibilityIdentifier("models.toolbar.inspector")
             }
         }
-        .background { Color.clear.sheet(isPresented: $addsModel) { addSheet } }
+        .background {
+            Color.clear.sheet(isPresented: $addsModel) {
+                ModelsAddByAddressSheet(store: store) { addsModel = false; item = .bookmarked }
+            }
+        }
+        .background {
+            Color.clear.sheet(isPresented: $addsCluster) {
+                AddClusterSheet(service: appState.hpcSignInService) { Task { await loadClusters() } }
+            }
+        }
+        .task { await loadClusters() }
         .task { await ModelsAnswerStore.shared.watch(libraryManager) }
         .task { await openStore() }
         .onChange(of: ModelsAnswerStore.shared.answers, initial: true) { refresh() }
         .onChange(of: item) { refresh() }
         .onChange(of: search) { refresh() }
         .accessibilityIdentifier("models.pane")
-    }
-
-    // MARK: Add by id or URL
-
-    /// One field for a Hugging Face id or address (or a Zenodo address); the engine reads it and keeps the card.
-    private var addSheet: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Add a model by id or URL").font(.headline)
-            TextField("Hugging Face id or address, or a Zenodo address", text: $addressText)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("models.add.address")
-            if let message = store?.errorMessage { Text(message).foregroundStyle(.red) }
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { addsModel = false }
-                Button("Add") {
-                    Task {
-                        if await store?.addByAddress(addressText) == true {
-                            addressText = ""
-                            addsModel = false
-                            item = .bookmarked
-                        }
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(ModelsWindowModel.addAddress(addressText) == nil)
-                .accessibilityIdentifier("models.add.confirm")
-            }
-        }
-        .padding(20)
-        .frame(width: 460)
     }
 
     // MARK: Sidebar
@@ -124,6 +106,7 @@ struct ModelsPaneView: View {
                     }
                 }
             }
+            ModelsClusterSection(clusters: clusters) { addsCluster = true }
         }
         .navigationSplitViewColumnWidth(min: 190, ideal: 220)
         // The macOS sidebar footer: Add Provider opens the find-and-add page in the detail pane
@@ -154,6 +137,8 @@ struct ModelsPaneView: View {
         }
     }
 
+    private func loadClusters() async { clusters = await appState.hpcSignInService.listClusters() }
+
     /// This Mac's own line at the top of the sidebar, from `this_mac` of the answer.
     private var thisMacLine: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -172,6 +157,16 @@ struct ModelsPaneView: View {
             findProviderPage
         } else if case .providerPage(let type) = item {
             providerPage(type)
+        } else if item == .defaults {
+            AISettingsView()
+        } else if item == .downloads {
+            LocalModelsSettingsView()
+        } else if case .cluster(let id) = item {
+            if let cluster = clusters.first(where: { $0.id == id }) {
+                ModelsClusterPage(cluster: cluster, service: appState.hpcSignInService)
+            } else {
+                ContentUnavailableView("This cluster is not set up.", systemImage: "server.rack")
+            }
         } else if let list = item?.candidateList {
             if let store {
                 VStack(spacing: 0) {
@@ -296,7 +291,8 @@ struct ModelsPaneView: View {
     private func refresh() {
         let fresh = ModelsAnswerStore.shared.answer(for: libraryIds)
         if fresh != answer { answer = fresh }
-        sidebarGroups = ModelsWindowModel.sidebar(answer.models)
+        let gate = FeatureManager.shared.isSettingsModelsTabEnabled
+        sidebarGroups = ModelsWindowModel.sidebar(answer.models, modelsTabEnabled: gate)
         rows = item.map { ModelsWindowModel.search(ModelsWindowModel.rows($0, in: answer.models), query: search) } ?? []
     }
 }
