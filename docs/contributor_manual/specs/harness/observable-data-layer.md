@@ -122,13 +122,15 @@ Each of these is two live paths doing one job. The first stage keeps one and del
 
 ### A change names its rows
 
-- `observable.change-events-carry-item-ids` — **[PARTIAL]** (#4427) a change event names the items it touched, not
+- `observable.change-events-carry-item-ids` — **[OK]** (#4427) a change event names the items it touched, not
   only their documents, so a store can update those rows alone. *Built:* `ChangeEvent` carries one typed list per
   kind from the one tuple `CHANGE_ID_LISTS` (entity, claim, document, artifact, citation, reference, interpretation,
-  segment, pass); the artifact create, update and delete routes fill `artifact_ids`. *Not built:* note, annotation,
-  action and research events have no list, and no test says every emitter of a domain fills its list. *Tests:*
-  `fichero-server/tests/unit/api/test_change_stream_segment_ids.py`,
-  `fichero-server/tests/unit/api/test_routes_artifacts.py`.
+  segment, pass, note, annotation, action, research), mirrored in `ChangeEvent` on the app side; the artifact, note,
+  annotation, action and research routes fill their list, and a scan test fails when an emitter of a domain names no
+  row. One exemption: `kg/curation_rules.py` emits `claim.updated` for suppression rules, which are not claim rows,
+  so those events carry no `claim_ids`. *Tests:* `fichero-server/tests/unit/api/test_change_stream_segment_ids.py`,
+  `fichero-server/tests/unit/api/test_routes_artifacts.py`,
+  `fichero/Tests/Unit/general/Transport/ChangeEventIdListsContractTests.swift`.
 - `observable.document-scoped-stores-splice-events` — **[PARTIAL]** (#7234) `ArtifactStore`, `AnnotationStore` and
   `NoteStore` apply a `created` or `updated` event by fetching the named rows in one request and splicing them, with
   no scope reload. *Built:* `ArtifactStore.apply` drops the rows a `deleted` event names in place. *Not built:* the
