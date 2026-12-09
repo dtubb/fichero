@@ -367,6 +367,20 @@ Tests for `distill.reasoning.*` and `distill.set.keeps-reasons`:
   the default only for the scope where it is no worse than the teacher by more than the project's bar (asked in setup;
   one point of the kind's unit until then, labelled), recorded on its card. This is the second arm of the one gate
   (`distill.gate.one-rule`).
+- `distill.adopt.not-slower-beyond-margin` — **[GAP]** (#5337, #5941; owner, 2026-12-08, the learning loop) a new model is used only if it beats
+  the old one on the held-out set by the one gate (`distill.gate.one-rule`) and is not slower than it by more than a stated margin (the
+  project's, set in setup, 25% a page until then, labelled); the comparison (both errors, both speeds, the verdict) is logged on the
+  card and the run. A model that fails either part is kept as an experiment and is not used. *Test (to write):*
+  test_worse_or_slower_model_is_not_switched_in_5941.py (a worse one, a better but slower one, and a better one: only the last is used;
+  the first two are kept as experiments).
+- `distill.record.teacher-student-score` — **[GAP]** (#5337, #5941; owner, 2026-12-08) distilling a cloud model's readings (Sonnet, Haiku,
+  Gemini) into a small local model records the teacher, the student and the held-out score on the student's card and in the run's log
+  (`distill.train.card-names-teacher` names the teacher; this line adds the score and the log). *Test (to write):*
+  test_distillation_records_teacher_student_score_5941.py.
+- `distill.cost.teacher-less-over-time` — **[GAP]** (#5941; owner, 2026-12-08: the goal is a Mac Ultra that trains and runs these locally)
+  the cost per page of a step, split into cloud teacher calls and local work, is logged per run and shown with the loop's row, so a
+  falling teacher share is visible; the training runs in Activity like any run and writes the perf record (`recipes-run.speed.perf-record`).
+  *Test (to write):* test_cost_per_page_split_is_logged_5941.py.
 - `distill.retrain.must-beat` — **[GAP]** (#5337) a retrained student replaces the old one only if it passes the one
   gate against it on the same held-out pages (`distill.gate.one-rule`).
 - `distill.cascade.small-first` — **[GAP]** (#5338) a run uses the student first and sends

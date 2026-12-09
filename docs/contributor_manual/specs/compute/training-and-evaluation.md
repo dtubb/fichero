@@ -319,6 +319,13 @@ Every evaluation keeps, beside its totals, the material to see what went wrong:
 - `training.propose.greyed-until-enough` — **[GAP]** (#5536, #5440) a row below its kind's minimum is greyed
   with its count and how many more it needs, in the readiness sentence's form (`bakeoff.readiness`); it is
   offered again when there are enough.
+- `training.propose.at-threshold` — **[GAP]** (#5440, #5941; owner, 2026-12-08, the learning loop) when a step has gathered its kind's
+  threshold of new corrections since its last training (a number per kind, 200 lines for a Kraken reader to start; boxes for YOLO, units
+  for normalise), Fichero offers "Train a better reader for this project" (named for the step), saying the time, the place (this
+  Mac, an Ultra, Hugging Face Jobs, the cluster) and the cost, as the sheet does (`training.place.cost-before-train`); nothing runs until
+  the person agrees. It covers Kraken's segmenter and reader, YOLO, the vision readers (an MLX LoRA on a small open model), and review,
+  normalise and translate by distilling a cloud model (`distill.teacher.*`). *Test (to write):* test_proposal_appears_at_threshold_5941.py
+  (199 new lines: no offer; 200: one offer with time, place and cost; after Train, the count restarts).
 - `training.propose.names-tagger` — **[GAP]** (#5536, #5556) the names row trains spaCy on confirmed mentions
   on this Mac or on Hugging Face, or a Create ML word tagger, and is scored by precision and recall per kind. The set it
   trains on, the trainer and the pages that count are `kg.teach.names-set-from-corrections`,
@@ -358,7 +365,8 @@ Every evaluation keeps, beside its totals, the material to see what went wrong:
 - `training.place.compared` — **[GAP]** (#5440) every place is a row with fits, time, cost and what leaves
   the Mac; a place that cannot run the job is greyed with why, never hidden; the default row is the cheapest
   that fits and says why in one sentence; this Mac is never the default
-  (`compute.tune.local-mlx-shown-never-default`).
+  (`compute.tune.local-mlx-shown-never-default`; a Mac that cannot train in good time and an Ultra that can follow
+  `training.place.small-mac-offers-remote`).
 - `training.place.this-mac-gentle` — **[PARTIAL]** (#5397) training on this Mac is a row with its time;
   Kraken readers are built (`compute.tune.on-this-mac`); YOLO, spaCy and a small LoRA on this Mac are not.
 - `training.place.other-macs` — **[GAP]** (#5238) the person's other Macs reached over Tailscale (an M4 with
@@ -367,6 +375,15 @@ Every evaluation keeps, beside its totals, the material to see what went wrong:
 - `training.place.hf-priced-first` — **[PARTIAL]** (#5398) the Hugging Face row shows the hardware's hourly
   price and an estimated time before Train; built: the price is read at start
   (`compute.job.costs-shown-where-known`); not shown before.
+- `training.place.small-mac-offers-remote` — **[GAP]** (#5440, #5642; owner, 2026-12-08) on a Mac that cannot train in good time (8 to 16
+  GB, no Ultra), training and big runs are offered on Hugging Face Jobs or the cluster by default, with where, how long and the cost
+  (Hugging Face Jobs is paid: its price shows and it needs the person's OK, inside the project cap, `training.cost.app-and-project-caps`);
+  ACENET is free on the allocation but queued, so its row shows the expected wait beside Hugging Face Jobs' price and total time, and
+  the person picks; the default is ACENET when its wait is shorter than the Hugging Face Jobs total, else Hugging Face Jobs with its
+  price. The trained model comes back and runs locally. The place is chosen per Mac from the same measured calibration as the
+  runner's settings (`recipes-run.speed.calibrated-per-place`). This is the one default rule; it replaces "cheapest that fits" in
+  `training.place.compared` for a Mac that cannot train in good time. *Test (to write):* test_small_mac_default_place_5440.py (a fake
+  8 GB Mac with a short ACENET wait picks ACENET; a long wait picks Hugging Face Jobs with its price; a 192 GB Mac picks itself).
 - `training.place.slurm` — **[GAP]** (#5642) ACENET or any Slurm cluster is a row with GPU hours against the
   allocation (`compute.hpc.plan-before-send`).
 - `training.place.provider-fine-tune` — **[GAP]** (#5440) a provider's fine-tuning (OpenAI; Gemini on Vertex)
