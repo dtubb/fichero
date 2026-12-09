@@ -124,9 +124,9 @@ extension AppSignInTests {
         let message = SignInMessage.rekeyBytes(
             engineID: "e", clientID: "client-1", nonce: "n", expiresAt: 5, newPublicKeyPEM: sent.newPublicKeyPEM)
         #expect(old.publicKey.isValidSignature(try #require(Data(base64Encoded: sent.oldSignature)), for: message))
-        #expect(keys.key.publicKey.pemRepresentation == sent.newPublicKeyPEM)
-        #expect(keys.key.publicKey.rawRepresentation != old.publicKey.rawRepresentation)
-        #expect(keys.key.publicKey.isValidSignature(try #require(Data(base64Encoded: sent.newSignature)), for: message))
+        #expect(keys.current.publicKey.pemRepresentation == sent.newPublicKeyPEM)
+        #expect(keys.current.publicKey.rawRepresentation != old.publicKey.rawRepresentation)
+        #expect(keys.current.publicKey.isValidSignature(try #require(Data(base64Encoded: sent.newSignature)), for: message))
     }
 
     @Test("a failed re-key leaves the old key in place and drops the staged one")
@@ -137,7 +137,7 @@ extension AppSignInTests {
         transport.rekeyRefusal = 401
         let service = AppSignInService(transport: transport, keys: keys, clients: MemoryClientID("client-1"))
         await #expect(throws: SignInRefusal.refused(statusCode: 401)) { try await service.rekey() }
-        #expect(keys.key.publicKey.rawRepresentation == old.publicKey.rawRepresentation)
+        #expect(keys.current.publicKey.rawRepresentation == old.publicKey.rawRepresentation)
         #expect(keys.staged == nil)
     }
 
@@ -200,17 +200,17 @@ private final class FakeTransport: SignInTransport, @unchecked Sendable {
 }
 
 private final class FixedKey: OwnerKeyProviding, @unchecked Sendable {
-    private(set) var key: MLDSA65.PrivateKey
+    private(set) var current: MLDSA65.PrivateKey
     private(set) var staged: MLDSA65.PrivateKey?
-    init(_ key: MLDSA65.PrivateKey) { self.key = key }
-    func loadOrCreate() throws -> MLDSA65.PrivateKey { key }
+    init(_ initial: MLDSA65.PrivateKey) { self.current = initial }
+    func loadOrCreate() throws -> MLDSA65.PrivateKey { current }
     func stageReplacement() throws -> MLDSA65.PrivateKey {
         let next = MLDSA65.PrivateKey()
         staged = next
         return next
     }
     func confirmReplacement() throws {
-        if let staged { key = staged }
+        if let staged { current = staged }
         staged = nil
     }
     func discardReplacement() { staged = nil }
