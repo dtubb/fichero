@@ -42,8 +42,9 @@ final class AppleScriptSurfaceTests: XCTestCase {
     func testEveryCocoaCommandClassExistsInSource() throws {
         let sdef = try Self.sdef()
         let services = try AppSource.root().appendingPathComponent("Services")
-        let sources = try FileManager.default
-            .contentsOfDirectory(at: services, includingPropertiesForKeys: nil)
+        // Recursive: the generated verbs' one class lives in Services/AppleScript/.
+        let walker = try XCTUnwrap(FileManager.default.enumerator(at: services, includingPropertiesForKeys: nil))
+        let sources = try walker.compactMap { $0 as? URL }
             .filter { $0.pathExtension == "swift" }
             .map { try String(contentsOf: $0, encoding: .utf8) }
             .joined(separator: "\n")

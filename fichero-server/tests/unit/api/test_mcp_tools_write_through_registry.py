@@ -15,6 +15,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from _scan_files import scan_rglob
+
 MODULE_PATH = (
     Path(__file__).parents[3]
     / "src"
@@ -217,7 +219,7 @@ def _route_inputs() -> tuple[set[str], set[str], set[str]]:
     scan = _load_route_scan()
     route_names: set[str] = set()
     bare_names: set[str] = set()
-    for path in sorted(_ROUTES.rglob("*.py")):
+    for path in sorted(scan_rglob(_ROUTES, "*.py")):
         _, bare = scan.scan_file(path)
         tree = ast.parse(path.read_text(encoding="utf-8"))
         route_names |= {fn.name for fn in scan.find_route_functions(tree)}
