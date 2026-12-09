@@ -211,7 +211,8 @@ struct ModelsPaneView: View {
             if let store {
                 VStack(spacing: 0) {
                     if let message = store.errorMessage { Text(message).foregroundStyle(.red).padding(6) }
-                    ModelCandidatesListView(store: store, list: list, search: search, item: item ?? .usableNow, expansion: $expansion)
+                    ModelCandidatesListView(store: store, list: list, search: search, item: item ?? .usableNow,
+                                            expansion: $expansion, setup: libraryManager.openLibraries.first?.recipeSetupStore)
                 }
             } else {
                 ContentUnavailableView("Open a project to find models for its steps.", systemImage: "magnifyingglass")

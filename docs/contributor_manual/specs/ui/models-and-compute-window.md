@@ -248,8 +248,10 @@ filters Activity by `model:`.
   never under Usable now. Acceptance: with Kraken installed, a bookmarked HF reader not downloaded and OpenRouter without
   credit, Usable now lists Kraken's cards and no OpenRouter card; Bookmarked lists the HF reader as "After download". *Test
   (to write):* the window's Usable now equals the candidates route's usable set for a seeded store. **Built:** the acceptance's three cards through `ModelCandidateRules` in `ModelCandidateRulesTests.swift::acceptanceLists`; **Not built:** the equality against the route's own answer.
-- `models.row.use-for-a-step` — **[PARTIAL]** (#5611, #5612; built: `POST /api/recipes/candidates/use` sets a step's
-  reader as a project override "chosen by you", and Set Up's step menu calls it; not built: the window's verb) Use for…
+- `models.row.use-for-a-step` — **[OK]** (#5611, #5612; built: `POST /api/recipes/candidates/use` sets a step's
+  reader as a project override "chosen by you", and Set Up's step menu calls it; built 2026-12-09: the window's Use for…
+  menu on a usable card (`ModelCandidatesListView`, `ModelCandidateRules.useForSteps`, tested in
+  `ModelCandidateRulesTests.useForSteps`) through `RecipeSetupStore.useCandidate`) Use for…
   on a usable card offers the open project's steps that take its kind and sets it as that step's model; the Start plan
   shows it at once.
 
