@@ -223,9 +223,8 @@ filters Activity by `model:`.
   `fichero-server/tests/unit/api/test_activity_models_6588.py` (extend: each new field; "—" for what nothing measures). **Built:** `size_bytes`, `licence`, `fits_here` with `needs_bytes`, `fits_note` and `unload_to_fit`, `account`, `using_now`, `last_failed` on each model and `gpu` on `this_mac`, read by `ActivityModelEntry`; tested in `test_activity_models_6588.py`. **Also built (2026-12-09):** the window draws every one of them: Size, Memory and
   Fits here in the table; Memory, Fits here with its note, Licence, Account, Using now, Today (pages and calls) and Last
   failed in the Inspector (`ModelsWindowModel.inspectorLines`, tested in `ModelsWindowLayoutTests.inspectorLines`); the GPU
-  on the This Mac line. **Not built (needs engine):** the providers catalog and the clusters list folded into the one
-  answer; the window still reads them beside it for the sidebar's provider and cluster rows.
-- `models.window.columns-and-verbs-are-activitys` — **[OK]** (#6588) the column menu, the kept widths, the verb pattern
+  on the This Mac line. **Also built:** the same answer folds in `providers` (the providers list), `catalog` (the add sheet's catalogue) and `clusters` (the clusters list), made by the builders the routes use (`providers.catalog_answer`, `providers.provider_list_answer`, `hpc.cluster_list_answer`), tested in `fichero-server/tests/unit/api/test_models_one_list_6588.py`. **Not built:** the window still reads the providers and clusters lists beside the answer for the sidebar's provider and cluster rows.
+- `models.window.columns-and-verbs-are-activitys` — **[PARTIAL]** (#6588) the column menu, the kept widths, the verb pattern
   (one row button = the fix or the state verb; the rest in the context menu) and the Mail rule for several rows are
   Activity's (`activity.pane.columns-from-the-header`, `activity.pane.fix-button-has-words`). *Test:* `ModelsWindowVerbsTests.swift`. **Built:** the row's one button as a rule (`ModelsWindowModel.button`), tested in `ModelsWindowLayoutTests.swift`. **Also built:** `ModelsTreeView` is a `Table` of `ModelsTreeNode` rows (disclosure per provider) whose header
   menu shows and hides Where, Size, Memory and Fits, its columns kept in `models.pane.columns` (written only on a real
@@ -293,8 +292,8 @@ filters Activity by `model:`.
   the one `find-models` job (`models.search.is-the-finder`), not a second catalogue. *Test:*
   `ModelsWindowLayoutTests.swift::searchOverTheList`. **Built:** the filter over the models answer's rows; in the Models & Cluster
   window the field is the toolbar's search at the top right (`ModelsPaneView(ownWindow:)`), while the pane mounted in
-  the shell window keeps its bottom field (#3163). **Not built:**
-  the cloud providers' model lists and a search by job, script, language or period over rows that are not cards.
+  the shell window keeps its bottom field (#3163); `GET /api/providers/search/cloud-models?q=&refresh=` searches the cloud providers' model lists by name or id (the same lists and 1 h cache the provider pages read, with `skipped` and `errors` named), tested in `fichero-server/tests/unit/api/test_cloud_model_search_6588.py`. **Not built:**
+  a search by job, script, language or period over rows that are not cards.
 - `models.apple-intelligence.is-a-provider-and-a-model` — **[OK]** (#6588, owner 2026-11-24: "missing today") on a Mac where
   the engine can run Apple Intelligence (the fm-bridge present, macOS 26 with Apple Intelligence on:
   `local_model_choice.apple_intelligence_in_this_build`), the models answer lists a This Mac row "Foundation Models" under the
@@ -318,7 +317,7 @@ filters Activity by `model:`.
   `ModelsWindowStore.addByAddress` sends it and reloads, a refusal shows the engine's words, and the card lists under
   Bookmarked. The route's test and the Swift test have not been run in the worker's environment (the route test needs a
   library location the worker lacks; the app is not built there). **Not built:** a provider's model id by address (a cloud
-  model is added on the provider's page), a Zenodo record that is not in the kept listing, the cloud price on the card.
+  model is added on the provider's page; the route says so in words), a Zenodo record that is not in the kept listing, the cloud price on the card.
 - `models.cards.richer-and-more` — **[PARTIAL]** (#6588, owner 2026-11-24) the catalogue's cards (`recipes/seed/cards.yaml`) say
   what a model does, its size, where it runs and its cost, and cover more models, Apple Intelligence's included, offered
   where its jobs fit. *Test:* `fichero-server/tests/unit/recipes/test_every_card_states_its_facts_6588.py` (cards-1).
@@ -328,8 +327,8 @@ filters Activity by `model:`.
   (read 2026-11-24): the Kraken readers CATMuS Print, CATMuS Gothic Print, TRIDIS v2 and Sophro Mhiro on Zenodo, and the MLX
   readers Qwen3-VL 8B and Gemma 3 4B on the Hub. They state no memory, so they are `offered_only`: `assemble._choose` drops every
   `offered_only` card before it ranks, so the rules never choose one; they are offered to compare only. Apple Intelligence's card and the cloud cards the finder makes carry a cost in words and a link to
-  Apple's or the provider's models page. **Not built:** a card shown with these facts in the window (the finder's
-  `ModelCandidate` does not carry `cost` or `source_url` yet); the cloud providers' current vision models as their own cards
+  Apple's or the provider's models page. **Built (cards-2):** the finder's `ModelCandidate` carries its card's `cost` and `source_url`, tested in `fichero-server/tests/unit/recipes/test_candidate_carries_cost_and_link_6588.py`. **Not built:** a card shown with these facts in the window (the finder's
+  `ModelCandidate` now carries both, below); the cloud providers' current vision models as their own cards
   with prices (cloud cards come from the person's provider rows); measured accuracy (it is the person's, from a bake-off, so the
   seed holds none); a CER for TRIDIS v2 and Sophro Mhiro (their cards give a range and a percentage, not one CER); Pixtral
   (its Hub card states no licence).
@@ -396,11 +395,11 @@ toolbar's search field, whose results are listed in the sidebar instead (questio
   `runtime.status-from-the-endpoint`) a place's Account column comes from the same lookup a call uses (keys the app
   supplies included) and from a real probe; today key status ignores app-supplied keys and no Swift code reads the
   runtimes endpoint, so a row can read ready with nothing behind it. *Test (to write, in `fichero-server/tests/unit/api/`):* a
-  stub probe that refuses gives "Not reachable"; an app-supplied key reads Ready; no key reads Needs key. **Built:** a cloud or remote model row carries its place's `account` (`test_a_cloud_model_carries_its_places_account`); `places()` in `GET /api/activity/models` carries `account` (another Mac from a probe of its address, a cloud provider from `llm.get_api_key`, a cluster null), tested in `fichero-server/tests/unit/api/test_activity_models_6588.py::test_a_places_account_comes_from_a_probe_and_the_key_a_call_uses`; **Not built:** only `ActivityModelEntry.account` reads it (no view), and the probe is a reachability check of the address, not a model-list request.
+  stub probe that refuses gives "Not reachable"; an app-supplied key reads Ready; no key reads Needs key. **Built:** a cloud or remote model row carries its place's `account` (`test_a_cloud_model_carries_its_places_account`); `places()` in `GET /api/activity/models` carries `account` (another Mac from a probe of its address, a cloud provider from `llm.get_api_key`, a cluster null), tested in `fichero-server/tests/unit/api/test_activity_models_6588.py::test_a_places_account_comes_from_a_probe_and_the_key_a_call_uses`; **Not built:** only `ActivityModelEntry.account` reads it (no view), and the probe of another Mac's address is a reachability check. **Also built:** `POST /api/providers/{type}/probe` and `GET /api/providers/{type}/account` run a real probe of a cloud provider's key (`workflows/provider_account.py`), keep its answer 10 minutes, and run it on adding a provider; the place's `probe` carries it, and a refused key reads Needs key; tested in `fichero-server/tests/unit/api/test_provider_account_probe_6588.py`.
 - `models.row.credit-and-limits` — **[PARTIAL]** (#6675, #6354) a provider that answered no credit, a key limit or a rate
   limit shows it in Account in the provider's words (redacted), with the dead mark's seconds left and the calls in flight
   of its cap; the row's button is Open provider page; the paused runs are listed under Using now with Continue.
-  *Test:* `ModelsRowAccountTests.swift` (a `no-credit` failure and a dead mark render those words and that button). **Built:** each cloud place in the answer carries `calls_in_flight`, `calls_cap` and `credit` (the newest no-credit, key-refused or rate-limited failure today on one of its models: words, kind, button), tested in `test_activity_models_6588.py::test_a_cloud_place_says_its_calls_in_flight_and_the_credit_a_failure_named`. **Not built:** the dead mark's seconds left (the engine keeps no provider-wide mark between runs), the paused runs under Using now, the Account cell and `ModelsRowAccountTests.swift`.
+  *Test:* `ModelsRowAccountTests.swift` (a `no-credit` failure and a dead mark render those words and that button). **Built:** each cloud place in the answer carries `calls_in_flight`, `calls_cap` and `credit` (the newest no-credit, key-refused or rate-limited failure today on one of its models: words, kind, button), tested in `test_activity_models_6588.py::test_a_cloud_place_says_its_calls_in_flight_and_the_credit_a_failure_named`. **Also built:** the place's `probe` carries `balance`, `limit`, `used` and `rate_limits` where the provider's API offers them (`balance` is null where no API does), tested in `test_provider_account_probe_6588.py`. **Not built:** the dead mark's seconds left (the engine keeps no provider-wide mark between runs), the paused runs under Using now, the Account cell and `ModelsRowAccountTests.swift`.
 - `models.engine.provider-answers` — **[OK]** (#6588) the engine's provider answers carry what the window reads, so no view guesses: the catalog entry says `takes_api_base` and `default_api_base` (Ollama, LM Studio, the local OpenAI-compatible server; the one address calls use), `price_per_mtok_in` / `price_per_mtok_out` of its default model (null when unlisted or local) and a one-line `what_it_does`; each configured provider carries `spend_usd_this_month` and `spend_usd_total` (booked per provider in the project's cloud-spend ledger, null with no project open), `needs_credit` (its last call answered 402 or named credit) and `over_limit` (a rate or quota refusal), both cleared by an answered call or a new key; the providers answer carries the open project's `cloud_allowed`; `POST /api/providers/{type}/api-key` declares its 400, 404 and 503 as `{"detail": str}`. *Test:* `fichero-server/tests/unit/api/test_providers_models_window_6588.py`. Showing these (the add sheet's address, the provider page's spend, the badge) is owned by the lines above.
 - `models.row.using-now-and-last-failed` — **[PARTIAL]** (#6588, #6354) Using now lists the Activity rows in flight on this
   model or place; Last failed shows the newest `failure` on it today with its fix button; Show in Activity filters by it.
@@ -414,7 +413,7 @@ toolbar's search field, whose results are listed in the sidebar instead (questio
 - `models.row.unmeasured-is-dash` — **[OK]** (#6588; `activity.resources.everything-measured` owns it) what nothing
   measures is "—", never 0. *Test:* `fichero-server/tests/unit/api/test_activity_models_6588.py`.
 
-- `models.manage.load-and-unload` — **[GAP]** (#6588, owner 2026-11-19) the window loads a downloaded model into memory now
+- `models.manage.load-and-unload` — **[PARTIAL]** (#6588, owner 2026-11-19) the window loads a downloaded model into memory now
   and unloads a loaded one (one model, not only the idle ones), refused with the reason when it does not fit
   (`models.row.fits-here`); the work happens as a row in Activity. **Built:** `POST /api/activity/models/unload` and `POST /api/activity/models/load` take `{id}` (a row's id in the models answer) and act on that one model (`workflows/model_hold.py`; actions `models.unload_model` and `models.load_model`): Kraken's readers, the search embedder and the YOLO layout model unload; the search embedder loads; 404 for an unknown id, 409 when the model is not loaded, a page is reading with it, it is loaded already or does not fit (the row's `fits_note`), 422 where the engine holds or loads it only through its own runtime. Tested in `fichero-server/tests/unit/api/test_model_load_unload_6588.py`. The held state is each row's `loaded`. **Not built:** unloading an MLX or other served model by itself (the server stops as a whole, `release_served_models`), loading a Kraken reader or a served model ahead of a step, the window's Load button.
 - `models.manage.add-a-model` — **[PARTIAL]** (#6588, #5460, #6747, owner 2026-11-19) the window adds a model: search Hugging
@@ -530,14 +529,14 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
 
 ### G. A model's run settings
 
-- `models.run-settings.per-model` — **[GAP]** (#6588, #6351, #5370) a model's Inspector has Run Settings for the place
+- `models.run-settings.per-model` — **[PARTIAL]** (#6588, #6351, #5370) a model's Inspector has Run Settings for the place
   it runs on, showing only what its runtime has: Kraken, the largest image side, lines at once, device, threads and
   precision; YOLO, image size, pages at once, device and confidence; an MLX model, the quantised build, the largest image
   side, context and output length; a cloud model, calls at once. Each shows the measured default with its reason ("Auto:
   1,800 px on this Mac's 8 GB", from `runtime.kraken.page-shrinks-to-fit`; "Auto: GPU",
   `runtime.pytorch.device-chosen`), a changed value is kept per model per place, a value that cannot run here is refused
   in words, Reset returns to Auto, and every run records the settings it used. The engine owns the settings, their
-  bounds and the defaults (one read and one audited, undoable write); the window draws what it is given. **Built:** for
+  bounds and the defaults (one read and one audited, undoable write); the window draws what it is given. **Built (per model):** `GET /api/activity/models/run-settings?id=` and `PUT /api/activity/models/run-settings` (`{id, settings}`; null resets a knob to Auto) answer and keep a model's settings per model per place, each knob with its bounds, refused with 422 in words outside them, written by the audited action `models.set_model_run_settings` (`llm/model_run_settings.py`), tested in `fichero-server/tests/unit/api/test_model_run_settings_6588.py`. **Not built (per model):** the measured Auto default per model, "every run records the settings it used", and refusing a value this Mac cannot run. **Built (Kraken):** for
   Kraken only, `GET /api/activity/models/run-settings/{runtime}` answers `defaults` (each knob's engine value on this Mac
   and its reason, `llm/model_run_settings.py` `defaults`) and `script_heights` (the line finder's network height and base
   per script, #6752, read-only, `script_heights`), tested in `fichero-server/tests/unit/llm/test_model_run_settings_6588.py`;
