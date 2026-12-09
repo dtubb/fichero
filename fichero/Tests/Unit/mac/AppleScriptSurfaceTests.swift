@@ -200,4 +200,30 @@ final class ActionIntentsTypedEntitiesTests: XCTestCase {
         XCTAssertLessThan(confirm.lowerBound, invoke.lowerBound)
     }
 }
+
+/// `audit.applescript-is-a-door-onto-the-action-layer` (#5262): every generated engine verb runs the one
+/// `FicheroActionCommand`, which sends the action through `POST /api/actions/invoke`. Source scan.
+final class ActionVerbsRunThroughInvokeTests: XCTestCase {
+
+    private func source(_ name: String) throws -> String {
+        try String(contentsOf: try AppSource.root().appendingPathComponent(name), encoding: .utf8)
+    }
+
+    func testGeneratedVerbsAreBoundToTheOneActionCommand() throws {
+        let sdef = try source("Fichero.sdef")
+        let generated = try XCTUnwrap(sdef.range(of: "BEGIN GENERATED ACTION VERBS"))
+        let bound = sdef[generated.upperBound...].components(separatedBy: "<cocoa class=\"FicheroActionCommand\"/>")
+        XCTAssertGreaterThan(bound.count, 50)
+        XCTAssertTrue(try source("Services/AppleScript/FicheroActionCommand.swift").contains("@objc(FicheroActionCommand)"))
+    }
+
+    func testTheActionCommandInvokesThroughTheBridgeNotAHandWrittenRoute() throws {
+        let command = try source("Services/AppleScript/FicheroActionCommand.swift")
+        XCTAssertTrue(command.contains("ActionVerbTable.actionForVerb[verb]"))
+        XCTAssertTrue(command.contains("AppleScriptBridge.shared.invokeAction(name: action"))
+        let bridge = try source("Services/AppleScriptSupport.swift")
+        XCTAssertTrue(bridge.contains("invokeActionApiActionsInvokePost"))
+        XCTAssertTrue(bridge.contains("xFicheroClient: \"applescript\""))
+    }
+}
 #endif
