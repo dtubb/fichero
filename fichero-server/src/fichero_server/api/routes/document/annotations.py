@@ -286,11 +286,15 @@ async def list_annotations(
     kind: AnnotationKind | None = Query(default=None),
     tag: str | None = Query(default=None),
     min_rating: int | None = Query(default=None, ge=1, le=5),
+    ids: list[str] | None = Query(default=None, description="only these row ids (a change event's annotation_ids)"),
     db: Database = Depends(get_library_database),
 ) -> AnnotationListResponse:
     from fichero_server.knowledge.trash_visibility import visible_annotations  # noqa: PLC0415
 
     rows = visible_annotations(db, db.query(Annotation))  # out of view with a trashed document
+    if ids is not None:
+        wanted = set(ids)
+        rows = [r for r in rows if r.id in wanted]
     if document_id is not None:
         rows = [
             r

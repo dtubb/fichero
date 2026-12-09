@@ -487,6 +487,27 @@ class TestListAllArtifacts:
         assert data["count"] == 1
         assert data["items"][0]["step_name"] == "node-2"
 
+    def test_ids_filter_returns_only_the_named_rows(self, client, db):
+        doc = _make_doc(db)
+        rows = [Artifact(document_id=doc.id, artifact_type="transcription") for _ in range(3)]
+        for a in rows:
+            db.save(a)
+        r = client.get(f"/api/artifacts/?ids={rows[0].id}&ids={rows[2].id}")
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["count"] == 2
+        assert {i["id"] for i in data["items"]} == {rows[0].id, rows[2].id}
+
+    def test_artifacts_page_ids_filter(self, db):
+        doc = _make_doc(db)
+        rows = [Artifact(document_id=doc.id, artifact_type="transcription") for _ in range(3)]
+        for a in rows:
+            db.save(a)
+        items, total = db.artifacts_page(ids=[rows[1].id, "no-such-id"], limit=10)
+        assert total == 1
+        assert [i.id for i in items] == [rows[1].id]
+        assert db.artifacts_page(ids=[], limit=10)[1] == 0
+
     def test_artifacts_page_rejects_bad_bounds(self, db):
         import pytest
 

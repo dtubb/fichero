@@ -189,11 +189,15 @@ async def list_notes(
     folder_id: str | None = Query(default=None),
     linked_structure_node_id: str | None = Query(default=None),
     q: str | None = Query(default=None, description="full-text body search"),
+    ids: list[str] | None = Query(default=None, description="only these row ids (a change event's note_ids)"),
     db: Database = Depends(get_library_database),
 ) -> NoteListResponse:
     from fichero_server.knowledge.trash_visibility import visible_notes  # noqa: PLC0415
 
     rows = visible_notes(db, db.query(Note))  # out of view with a trashed document
+    if ids is not None:
+        wanted = set(ids)
+        rows = [r for r in rows if r.id in wanted]
     if kind is not None:
         rows = [r for r in rows if r.kind == kind]
     if tag is not None:
