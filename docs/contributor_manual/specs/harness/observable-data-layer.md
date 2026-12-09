@@ -131,11 +131,14 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   so those events carry no `claim_ids`. *Tests:* `fichero-server/tests/unit/api/test_change_stream_segment_ids.py`,
   `fichero-server/tests/unit/api/test_routes_artifacts.py`,
   `fichero/Tests/Unit/general/Transport/ChangeEventIdListsContractTests.swift`.
-- `observable.document-scoped-stores-splice-events` — **[PARTIAL]** (#7234) `ArtifactStore`, `AnnotationStore` and
+- `observable.document-scoped-stores-splice-events` — **[OK]** (#7234) `ArtifactStore`, `AnnotationStore` and
   `NoteStore` apply a `created` or `updated` event by fetching the named rows in one request and splicing them, with
-  no scope reload. *Built:* `ArtifactStore.apply` drops the rows a `deleted` event names in place. *Not built:* the
-  `created` and `updated` verbs still call `scheduleReload()` in all three (the list symptoms of #1961 and #1970).
-  *Tests:* `fichero/Tests/Unit/general/Models/ArtifactStoreTests.swift::testADeletedEventRemovesTheNamedRowInPlaceWithNoRefetch`.
+  no scope reload. *Built:* `GET /api/artifacts/`, `/api/notes` and `/api/annotations` take repeated `ids`; each
+  store's `apply` drops the rows a `deleted` event names, and fetches and splices (replace in place, or insert a
+  row of the current scope) the rows a `created` or `updated` event names; an event that names no row changes
+  nothing. *Tests:* `fichero/Tests/Unit/general/Models/ArtifactStoreTests.swift::testAnUpdatedEventSplicesTheNamedRowFromOneByIdsFetch`,
+  `fichero/Tests/Unit/general/Models/NoteStoreTests.swift::testACreatedEventFetchesTheNamedNoteByIdAndSplicesIt`,
+  `fichero/Tests/Unit/general/Models/AnnotationStoreTests.swift::testACreatedEventFetchesTheNamedAnnotationByIdAndSplicesIt`.
 - `observable.kg-stores-splice-events` — **[PARTIAL]** (#7235) `ClaimStore`, `CitationStore`, `ReferenceStore` and
   `InterpretationStore` apply a `created`, `updated`, `merged` or `linked` event to the named rows alone. *Built:*
   `ClaimStore.apply` removes the claims a `deleted` event names. *Not built:* the other verbs reload the scope.

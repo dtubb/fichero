@@ -290,4 +290,47 @@ final class NoteStoreTests: XCTestCase {
 
         XCTAssertEqual(store.notes.count, 1, "a failed delete must not remove the row")
     }
+
+    // MARK: - apply: events splice the rows they name (#7234)
+
+    private static func noteEvent(_ type: String, noteIds: [String]) throws -> ChangeEvent {
+        let payload: [String: Any] = ["type": type, "actor": "test", "note_ids": noteIds]
+        return try JSONDecoder().decode(ChangeEvent.self, from: JSONSerialization.data(withJSONObject: payload))
+    }
+
+    /// A `note.created` event for a note of the current scope fetches that one note by id and inserts it:
+    /// one request, filtered by the id, no scope list fetch.
+    func testACreatedEventFetchesTheNamedNoteByIdAndSplicesIt() async throws {
+        let store = await Self.storeScopedToDocument("doc-1")
+        let list = try JSONSerialization.data(withJSONObject: [
+            "items": [try JSONSerialization.jsonObject(with: Self.noteJSON(id: "n7", documentId: "doc-1"))],
+            "count": 1
+        ])
+        MockTransportURLProtocol.reset([Stub(pathContains: "/api/notes", method: "GET", status: 200, body: list)])
+
+        store.apply(try Self.noteEvent("note.created", noteIds: ["n7"]))
+        for _ in 0..<50 where MockTransportURLProtocol.recorded().isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        try await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertEqual(store.notes.map(\.id), ["n7"])
+        let requests = MockTransportURLProtocol.recorded()
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertTrue(requests.first?.url?.query?.contains("ids=n7") == true)
+    }
+
+    /// A `note.deleted` event drops the named row in place and fetches nothing.
+    func testADeletedEventRemovesTheNamedNoteWithNoFetch() async throws {
+        let store = await Self.storeScopedToDocument("doc-1")
+        MockTransportURLProtocol.reset([
+            Stub(pathContains: "/api/notes", method: "POST", status: 200, body: Self.noteJSON(id: "n1", documentId: "doc-1"))
+        ])
+        _ = try await store.createForDocument("doc-1", body: "x")
+        MockTransportURLProtocol.reset([])
+
+        store.apply(try Self.noteEvent("note.deleted", noteIds: ["n1"]))
+        try await Task.sleep(for: .seconds(1))
+
+        XCTAssertTrue(store.notes.isEmpty)
+        XCTAssertEqual(MockTransportURLProtocol.recorded().count, 0)
+    }
 }
