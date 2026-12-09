@@ -345,3 +345,9 @@ class TestNamingAReloadIsNotCallingOne:
             cwd=root, capture_output=True, text=True, check=False,
         )
         assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_real_allowlist_holds_no_apply_entry():
+    """Every store applies change events by splicing the named rows; none may reload wholesale from `apply`."""
+    real = json.loads((_SCRIPT.parent / "store_wholesale_reload_allowlist.json").read_text(encoding="utf-8"))
+    assert [e["file"] for e in real if e["method"] == "apply"] == []
