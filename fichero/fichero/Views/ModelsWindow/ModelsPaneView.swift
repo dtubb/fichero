@@ -10,6 +10,10 @@ struct ModelsPaneView: View {
     @State private var search = ""
     /// The verbs over the first open project's engine; nil until a project is open.
     @State private var store: ModelsWindowStore?
+    /// The provider rows of the sidebar, from the first open project's engine.
+    @State private var providers: ModelsProvidersStore?
+    /// Providers added from the add page this session: it stays up for their Test.
+    @State private var addedHere: Set<String> = []
     @State private var selection: ActivityModelEntry.ID?
     @State private var showsInspector = true
     @State private var addsModel = false
@@ -111,7 +115,8 @@ struct ModelsPaneView: View {
             Section { thisMacLine }
             ForEach(sidebarGroups, id: \.section) { group in
                 Section(group.section.title) {
-                    ForEach(group.entries, id: \.item) { entry in
+                    if group.section == .providers { providerRows }
+                    ForEach(group.entries.filter { $0.item.isProviderModelsGroup == false }, id: \.item) { entry in
                         Label(entry.title, systemImage: entry.icon)
                             .badge(entry.badge)
                             .tag(entry.item)
@@ -121,6 +126,32 @@ struct ModelsPaneView: View {
             }
         }
         .navigationSplitViewColumnWidth(min: 190, ideal: 220)
+        // The macOS sidebar footer: Add Provider opens the find-and-add page in the detail pane
+        // (`models.providers.add-button-at-sidebar-foot`).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Button { item = .addProvider } label: { Label(ModelsProviderRules.addButtonTitle, systemImage: "plus") }
+                .buttonStyle(.borderless)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .accessibilityIdentifier("models.sidebar.addProvider.button")
+        }
+    }
+
+    /// Every provider the engine's catalog names that the person has added, with its state; the ones not added are found
+    /// through search or the Add Provider page (`models.providers.in-sidebar`, `models.providers.find`).
+    @ViewBuilder private var providerRows: some View {
+        let groups = ModelsProviderRules.groups(providers?.rows ?? [], query: search)
+        ForEach(groups.added + (search.isEmpty ? [] : groups.available)) { row in
+            Label(row.name, systemImage: "shippingbox")
+                .badge(row.state.needsYou ? Text(row.state.words) : Text?.none)
+                .tag(ModelsWindowModel.Item.providerPage(row.type))
+                .accessibilityIdentifier("models.sidebar.providerPage.\(row.type)")
+        }
+        if let failure = providers?.failure {
+            Text("Providers could not be read: \(failure)").font(.caption).foregroundStyle(.red)
+        } else if providers != nil, groups.added.isEmpty, search.isEmpty {
+            Text("No providers yet").font(.caption).foregroundStyle(.secondary)
+        }
     }
 
     /// This Mac's own line at the top of the sidebar, from `this_mac` of the answer.
@@ -137,8 +168,10 @@ struct ModelsPaneView: View {
 
     /// The cards for a Models item, else the one table over the models answer.
     @ViewBuilder private var content: some View {
-        if item == .aiSettings {
-            AISettingsView(placement: .window)
+        if item == .addProvider {
+            findProviderPage
+        } else if case .providerPage(let type) = item {
+            providerPage(type)
         } else if let list = item?.candidateList {
             if let store {
                 VStack(spacing: 0) {
@@ -153,6 +186,46 @@ struct ModelsPaneView: View {
         }
     }
 
+    // MARK: Providers
+
+    /// The find-and-add page: every provider, Added then Available, by the search (`models.providers.find`).
+    private var findProviderPage: some View {
+        let groups = ModelsProviderRules.groups(providers?.rows ?? [], query: search)
+        return List {
+            Section("Added") { providerLines(groups.added, empty: "Nothing added matches.") }
+            Section("Available") { providerLines(groups.available, empty: "Nothing available matches.") }
+        }
+        .accessibilityIdentifier("models.providers.find")
+    }
+
+    @ViewBuilder private func providerLines(_ rows: [ModelsProviderRules.Row], empty: String) -> some View {
+        if rows.isEmpty {
+            Text(search.isEmpty ? empty : "No provider matches \u{201C}\(search)\u{201D}.").foregroundStyle(.secondary)
+        }
+        ForEach(rows) { row in
+            Button { item = .providerPage(row.type) } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.name)
+                    Text("\(row.summary) · \(row.state.words)").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    /// One provider's page: the add page when it is not added (`models.providers.add`), else its own page.
+    @ViewBuilder private func providerPage(_ type: String) -> some View {
+        if let row = providers?.rows.first(where: { $0.type == type }), let providers {
+            if row.isAdded, !addedHere.contains(type) {
+                ModelsProviderPage(row: row, store: providers, models: answer.models.filter { $0.provider == row.name }.map(\.name))
+            } else {
+                ModelsProviderAddPage(row: row, store: providers) { addedHere.insert(type) }
+            }
+        } else {
+            ContentUnavailableView("This provider is not in the catalog.", systemImage: "questionmark.circle")
+        }
+    }
+
     private var deleting: Binding<Bool> {
         Binding(get: { store?.pendingDelete != nil }, set: { if !$0 { store?.pendingDelete = nil } })
     }
@@ -162,6 +235,9 @@ struct ModelsPaneView: View {
         guard let library = libraryManager.openLibraries.first else { return }
         let made = ModelsWindowStore(client: library.ficheroClient, finder: library.modelFinderStore)
         store = made
+        let madeProviders = ModelsProvidersStore(service: library.providerService)
+        providers = madeProviders
+        await madeProviders.load()
         await made.finder.load(library.recipeSetupStore.finderQuery(job: ModelFinderStore.readingJob))
     }
 

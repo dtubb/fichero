@@ -1,0 +1,138 @@
+import Foundation
+
+/// The rules of the Models and Cluster window's Providers section, apart from any view (`models.providers.in-sidebar`,
+/// `models.providers.find`, `models.providers.add-button-at-sidebar-foot`, #6588): which provider rows exist, the words of
+/// each row's state, and how search splits them into Added and Available.
+enum ModelsProviderRules {
+    /// What the sidebar needs of one catalog entry; the engine's catalog answer is mapped into this at the edge.
+    struct CatalogLine: Equatable, Sendable {
+        let type: String
+        let name: String
+        let summary: String
+        let isLocal: Bool
+        /// Built into macOS (Apple Vision, Apple Intelligence): nothing to configure.
+        let isBuiltin: Bool
+        let hasKey: Bool
+        var keyURL: String?
+        var readsPictures = false
+    }
+
+    /// What the sidebar needs of one provider the person has added.
+    struct AddedLine: Equatable, Sendable {
+        let type: String
+        let enabled: Bool
+        let hasKey: Bool
+        /// The engine's words when this provider's state could not be read or its last test failed.
+        let error: String?
+    }
+
+    enum State: Equatable, Sendable {
+        case keySaved, needsKey, off, ready, notAdded
+        case error(String)
+
+        var words: String {
+            switch self {
+            case .keySaved: "Key saved"
+            case .needsKey: "Needs a key"
+            case .off: "Off"
+            case .ready: "Ready"
+            case .notAdded: "Not added"
+            case .error(let why): "Error: \(why)"
+            }
+        }
+
+        var needsYou: Bool {
+            switch self {
+            case .needsKey, .error: true
+            default: false
+            }
+        }
+    }
+
+    struct Row: Equatable, Sendable, Identifiable {
+        let type: String
+        let name: String
+        let summary: String
+        let isAdded: Bool
+        let state: State
+        /// A cloud provider: it takes a key, which the add page asks for.
+        let takesKey: Bool
+        let keyURL: String?
+        let readsPictures: Bool
+        let isLocal: Bool
+        var id: String { type }
+    }
+
+    /// One row per catalog entry, in the catalog's order. A provider not added is `.notAdded`; an added one is an error
+    /// when it carries one, off when disabled, "needs a key" when it is a cloud provider with no key, "key saved" with a
+    /// key, and "ready" when it takes none (a local runtime or a built-in).
+    static func rows(catalog: [CatalogLine], added: [AddedLine]) -> [Row] {
+        let addedByType = Dictionary(added.map { ($0.type, $0) }, uniquingKeysWith: { first, _ in first })
+        return catalog.map { line in
+            guard let mine = addedByType[line.type] else {
+                return row(line, added: false, state: .notAdded)
+            }
+            let state: State
+            if let error = mine.error {
+                state = .error(error)
+            } else if !mine.enabled {
+                state = .off
+            } else if line.isLocal || line.isBuiltin {
+                state = .ready
+            } else {
+                state = mine.hasKey ? .keySaved : .needsKey
+            }
+            return row(line, added: true, state: state)
+        }
+    }
+
+    private static func row(_ line: CatalogLine, added: Bool, state: State) -> Row {
+        Row(type: line.type, name: line.name, summary: line.summary, isAdded: added, state: state,
+            takesKey: !line.isLocal && !line.isBuiltin, keyURL: line.keyURL, readsPictures: line.readsPictures, isLocal: line.isLocal)
+    }
+
+    /// The words of the add page (`models.providers.add`): what the provider is, what it costs, what it reads.
+    static func addWords(for row: Row) -> AddWords {
+        AddWords(
+            what: row.summary,
+            cost: row.isLocal ? "Runs on this Mac: no cost." : "Billed by \(row.name) to your account, by use.",
+            reads: row.readsPictures ? "Reads page pictures and text." : "Reads text only.")
+    }
+
+    struct AddWords: Equatable, Sendable {
+        let what: String
+        let cost: String
+        let reads: String
+    }
+
+    /// Whether Save is offered: a provider that takes a key needs one typed (spaces around it do not count); any other adds
+    /// with nothing typed.
+    static func canSave(_ row: Row, key: String) -> Bool {
+        !row.takesKey || !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The rows split into Added and Available by a query: every word must be in the name, the type or the summary,
+    /// ignoring case and accents; an empty query keeps every row. Added rows needing the person come first.
+    static func groups(_ rows: [Row], query: String) -> (added: [Row], available: [Row]) {
+        let words = query.split(separator: " ").map(String.init)
+        let kept = rows.filter { row in
+            let text = [row.name, row.type, row.summary].joined(separator: " ")
+            return words.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        }
+        let added = kept.filter(\.isAdded)
+        return (added.filter { $0.state.needsYou } + added.filter { !$0.state.needsYou }, kept.filter { !$0.isAdded })
+    }
+
+    /// What the provider page offers for the key, by the row's state: nothing for a provider that takes none, Replace and
+    /// Remove with a key saved, Save without one.
+    static func keyActions(_ row: Row) -> [String] {
+        guard row.takesKey, row.isAdded else { return [] }
+        return row.state == .needsKey ? ["Save to Keychain"] : ["Replace Key", "Remove Key", "Test"]
+    }
+
+    /// Where the provider runs, in words.
+    static func whereItRuns(_ row: Row) -> String { row.isLocal ? "On this Mac" : "In the cloud, by \(row.name)" }
+
+    /// The Add Provider button's words at the sidebar's foot.
+    static let addButtonTitle = "Add Provider"
+}
