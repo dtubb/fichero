@@ -5,6 +5,7 @@ import SwiftUI
 /// the sections, the order, the badges and the Inspector's lines are the model's.
 struct ModelsPaneView: View {
     @Environment(LibraryManager.self) private var libraryManager
+    @Environment(AppState.self) private var appState
     @State private var answer = ActivityModelsAnswer()
     @State private var item: ModelsWindowModel.Item? = .usableNow
     @State private var search = ""
@@ -17,6 +18,9 @@ struct ModelsPaneView: View {
     @State private var selection: ActivityModelEntry.ID?
     @State private var showsInspector = true
     @State private var addsModel = false
+    /// The clusters set up for this Mac: one sidebar row each (`models.providers.settings-links-here`).
+    @State private var clusters: [HpcSignInService.Cluster] = []
+    @State private var addsCluster = false
     @State private var addressText = ""
 
     /// The derived lists are worked out when the answer or the item changes, not on each redraw.
@@ -69,6 +73,12 @@ struct ModelsPaneView: View {
             }
         }
         .background { Color.clear.sheet(isPresented: $addsModel) { addSheet } }
+        .background {
+            Color.clear.sheet(isPresented: $addsCluster) {
+                AddClusterSheet(service: appState.hpcSignInService) { Task { await loadClusters() } }
+            }
+        }
+        .task { await loadClusters() }
         .task { await ModelsAnswerStore.shared.watch(libraryManager) }
         .task { await openStore() }
         .onChange(of: ModelsAnswerStore.shared.answers, initial: true) { refresh() }
@@ -124,6 +134,7 @@ struct ModelsPaneView: View {
                     }
                 }
             }
+            clusterRows
         }
         .navigationSplitViewColumnWidth(min: 190, ideal: 220)
         // The macOS sidebar footer: Add Provider opens the find-and-add page in the detail pane
@@ -154,6 +165,22 @@ struct ModelsPaneView: View {
         }
     }
 
+    /// One row per cluster and the button that adds one (`models.providers.settings-links-here`).
+    @ViewBuilder private var clusterRows: some View {
+        Section(ModelsWindowModel.Section.clusters.title) {
+            ForEach(clusters) { cluster in
+                Label(cluster.name, systemImage: ModelsWindowModel.Item.cluster(cluster.id).icon)
+                    .tag(ModelsWindowModel.Item.cluster(cluster.id))
+                    .accessibilityIdentifier("models.sidebar.\(ModelsWindowModel.Item.cluster(cluster.id).identifier)")
+            }
+            Button { addsCluster = true } label: { Label("Add a Cluster…", systemImage: "plus") }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("models.sidebar.addCluster")
+        }
+    }
+
+    private func loadClusters() async { clusters = await appState.hpcSignInService.listClusters() }
+
     /// This Mac's own line at the top of the sidebar, from `this_mac` of the answer.
     private var thisMacLine: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -172,6 +199,16 @@ struct ModelsPaneView: View {
             findProviderPage
         } else if case .providerPage(let type) = item {
             providerPage(type)
+        } else if item == .defaults {
+            AISettingsView()
+        } else if item == .downloads {
+            LocalModelsSettingsView()
+        } else if case .cluster(let id) = item {
+            if let cluster = clusters.first(where: { $0.id == id }) {
+                ModelsClusterPage(cluster: cluster, service: appState.hpcSignInService)
+            } else {
+                ContentUnavailableView("This cluster is not set up.", systemImage: "server.rack")
+            }
         } else if let list = item?.candidateList {
             if let store {
                 VStack(spacing: 0) {

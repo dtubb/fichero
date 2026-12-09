@@ -12,15 +12,17 @@ enum ModelsWindowModel {
     /// The sidebar's sections: Models (every model, then the found cards), Providers (every provider, local and cloud), then
     /// over the one list This Mac, Places, Work (`models.window.providers-and-models-in-the-sidebar`).
     enum Section: String, CaseIterable, Sendable {
-        case models, providers, thisMac, places, work
+        case models, providers, setup, thisMac, places, work, clusters
 
         var title: String {
             switch self {
             case .models: "Models"
             case .providers: "Providers"
+            case .setup: "Setup"
             case .thisMac: "This Mac"
             case .places: "Places"
             case .work: "Work"
+            case .clusters: "Clusters"
             }
         }
     }
@@ -32,6 +34,9 @@ enum ModelsWindowModel {
         /// One provider's page by its catalog type, and the find-and-add page (`models.providers.*`, #6588).
         case providerPage(String)
         case addProvider
+        /// The AI defaults page, the local downloads page and one cluster's page by its id (`models.providers.settings-links-here`).
+        case defaults, downloads
+        case cluster(String)
         case thisMac
         case place(ActivityModelEntry.Place)
         case runningNow
@@ -60,6 +65,8 @@ enum ModelsWindowModel {
             switch self {
             case .allModels, .usableNow, .bookmarked, .found: .models
             case .provider, .providerPage, .addProvider: .providers
+            case .defaults, .downloads: .setup
+            case .cluster: .clusters
             case .thisMac: .thisMac
             case .place: .places
             case .runningNow, .failedToday: .work
@@ -72,6 +79,9 @@ enum ModelsWindowModel {
             case .provider(let name): name
             case .providerPage(let type): type
             case .addProvider: ModelsProviderRules.addButtonTitle
+            case .defaults: "Defaults"
+            case .downloads: "Downloads"
+            case .cluster(let id): id
             case .usableNow: "Usable now"
             case .bookmarked: "Bookmarked"
             case .found: "Found"
@@ -87,6 +97,9 @@ enum ModelsWindowModel {
             case .allModels: "cpu"
             case .provider, .providerPage: "shippingbox"
             case .addProvider: "plus"
+            case .defaults: "slider.horizontal.3"
+            case .downloads: "arrow.down.circle"
+            case .cluster: "server.rack"
             case .usableNow: "checkmark.circle"
             case .bookmarked: "bookmark"
             case .found: "magnifyingglass"
@@ -104,6 +117,9 @@ enum ModelsWindowModel {
             case .provider(let name): "provider.\(name)"
             case .providerPage(let type): "providerPage.\(type)"
             case .addProvider: "addProvider"
+            case .defaults: "defaults"
+            case .downloads: "downloads"
+            case .cluster(let id): "cluster.\(id)"
             case .usableNow: "usableNow"
             case .bookmarked: "bookmarked"
             case .found: "found"
@@ -118,6 +134,7 @@ enum ModelsWindowModel {
     /// Every item, by section, in the sidebar's order.
     static let items: [(section: Section, items: [Item])] = [
         (.models, [.allModels, .usableNow, .bookmarked, .found]),
+        (.setup, [.defaults, .downloads]),
         (.thisMac, [.thisMac]),
         (.places, [.place(.remote), .place(.cloud)]),
         (.work, [.runningNow, .failedToday])
@@ -176,6 +193,7 @@ enum ModelsWindowModel {
         case .allModels: rows = models
         case .provider(let name): rows = models.filter { $0.provider == name }
         case .providerPage, .addProvider: rows = []  // drawn from the provider catalog, not the models answer
+        case .defaults, .downloads, .cluster: rows = []  // their own pages, not the models answer
         case .thisMac: rows = models.filter { $0.place == .thisMac }
         case .place(let place): rows = models.filter { $0.place == place }
         case .runningNow: rows = models.filter { $0.active || !$0.usingNow.isEmpty }

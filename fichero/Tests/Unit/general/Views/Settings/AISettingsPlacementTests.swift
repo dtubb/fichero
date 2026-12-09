@@ -1,25 +1,35 @@
 @testable import Fichero
 import Testing
 
-/// `models.settings.window-replaces-ai-panes` (#6588): nothing a person could do in Settings' AI panes is lost, because every
-/// tab is drawn in exactly one place, and Settings keeps a link to the window.
+/// `models.providers.settings-links-here` (#6588): the AI defaults, the downloads and every cluster are rows of the Models &
+/// Cluster window, each in one place, and Settings keeps the link that opens the window.
 struct AISettingsPlacementTests {
-    @Test("Settings draws every AI tab once; the window draws none")
-    func everyTabHasOnePlace() {
-        let shown = AISettingsPlacement.settings.tabs(modelsTabEnabled: true)
-        #expect(shown == [.defaults, .providers, .downloads, .advanced])
-        #expect(Set(shown).count == shown.count)
-        #expect(AISettingsTab.allCases.map(\.resolved).allSatisfy { shown.contains($0) })
+    @Test("Defaults and Downloads are the window's Setup rows, each with its words and its own id")
+    func setupRows() {
+        let setup = ModelsWindowModel.items.first { $0.section == .setup }
+        #expect(setup?.items == [.defaults, .downloads])
+        #expect([ModelsWindowModel.Item.defaults, .downloads].map(\.title) == ["Defaults", "Downloads"])
+        #expect([ModelsWindowModel.Item.defaults, .downloads].map(\.identifier) == ["defaults", "downloads"])
+        #expect([ModelsWindowModel.Item.defaults, .downloads].allSatisfy { $0.section == .setup && !$0.icon.isEmpty })
     }
 
-    @Test("the dropped Local LLM tab still resolves to the providers tab")
-    func oldSelectionResolves() {
-        #expect(AISettingsTab.localLLM.resolved == .providers)
-        #expect(AISettingsPlacement.settings.tabs(modelsTabEnabled: true).contains(AISettingsTab.localLLM.resolved))
+    @Test("a cluster is its own row in the Clusters section, drawn from the cluster list, not the models answer")
+    func clusterRow() {
+        let row = ModelsWindowModel.Item.cluster("hpc-1")
+        #expect(row.section == .clusters)
+        #expect(row.identifier == "cluster.hpc-1")
+        #expect(ModelsWindowModel.rows(row, in: []).isEmpty)
+        #expect(ModelsWindowModel.items.flatMap(\.items).contains(row) == false)
     }
 
-    @Test("with the build tier's models-tab gate off, Settings draws Defaults and Advanced only")
-    func gateOff() {
-        #expect(AISettingsPlacement.settings.tabs(modelsTabEnabled: false) == [.defaults, .advanced])
+    @Test("the setup rows list no model, so they draw no badge")
+    func setupRowsListNoModels() {
+        #expect(ModelsWindowModel.badge(.defaults, in: []) == 0)
+        #expect(ModelsWindowModel.badge(.downloads, in: []) == 0)
+    }
+
+    @Test("Settings keeps one link, which opens the Models window")
+    func settingsKeepsTheLink() {
+        #expect(SettingsAIView.linkTitle == "Open Models & Cluster…")
     }
 }

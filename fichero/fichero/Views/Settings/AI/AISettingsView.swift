@@ -4,7 +4,8 @@ import SwiftUI
 
 // MARK: - AI Settings
 
-/// Settings for AI providers, defaults, and local model downloads.
+/// The AI defaults page of the Models & Cluster window: which model for each task, language, generation and prompt.
+/// Providers, downloads and clusters are their own sidebar rows (`models.providers.settings-links-here`, #6588).
 ///
 /// The AI defaults (the persisted settings) live in an `@Observable`
 /// `AISettingsStore` this view OBSERVES — the view no longer owns that state or
@@ -20,17 +21,7 @@ struct AISettingsView: View {
     @Environment(\.openWindow) var openWindow
     let featureManager = FeatureManager.shared
 
-    /// Where this view is drawn: Settings only. The Models & Cluster window embeds none of it: its sidebar rows are the
-    /// providers (`models.providers.in-sidebar`, #6588).
-    let placement: AISettingsPlacement
-
     @State var store = AISettingsStore()
-    @State private var selectedTab: AISettingsTab
-
-    init(placement: AISettingsPlacement = .settings) {
-        self.placement = placement
-        _selectedTab = State(initialValue: placement.tabs(modelsTabEnabled: true)[0])
-    }
 
     // Model lists per category
     @State var textModels: [ModelInfo] = []
@@ -45,14 +36,6 @@ struct AISettingsView: View {
     @State var visionSmallModels: [ModelInfo] = []
     @State var visionMediumModels: [ModelInfo] = []
     @State var visionLargeModels: [ModelInfo] = []
-
-    private var effectiveSelectedTab: AISettingsTab {
-        let resolved = selectedTab.resolved
-        return tabs.contains(resolved) ? resolved : tabs[0]
-    }
-
-    /// The tabs drawn here; Models & Providers and Downloads stay behind the build tier's `isSettingsModelsTabEnabled`.
-    private var tabs: [AISettingsTab] { placement.tabs(modelsTabEnabled: featureManager.isSettingsModelsTabEnabled) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -72,28 +55,7 @@ struct AISettingsView: View {
                 }
                 .formStyle(.grouped)
             } else {
-                modelsMovedLink
-                if tabs.count > 1 {
-                    Picker("", selection: $selectedTab) {
-                        ForEach(tabs, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal)
-                    .padding(.top, 8)
-                }
-                switch effectiveSelectedTab {
-                case .defaults:
-                    defaultsTab
-                case .providers, .localLLM:
-                    // `.localLLM` still resolves, so a persisted selection or a
-                    // deep link from before #4503 lands on Models & Providers
-                    // rather than on nothing.
-                    providersTab
-                case .downloads:
-                    downloadsTab
-                case .advanced:
-                    advancedTab
-                }
+                defaultsTab
             }
 
             if let error = store.errorMessage {
@@ -110,47 +72,11 @@ struct AISettingsView: View {
             await store.load()
             await loadModelLists()
         }
-        // Returning to Defaults refreshes the provider/model lists: a model added on the Providers tab shows at once.
-        .onChange(of: selectedTab) { _, tab in
-            if tab == .defaults { Task { await store.load() } }
-        }
         .onChange(of: store.defaults) {
             Task {
                 await store.save()
             }
         }
-    }
-}
-
-enum AISettingsTab: Hashable, CaseIterable {
-    case defaults
-    case providers
-    case downloads
-    case localLLM
-    case advanced
-
-    var title: String {
-        switch self {
-        case .defaults: "Defaults"
-        case .providers, .localLLM: "Models & Providers"
-        case .downloads: "Downloads"
-        case .advanced: "Advanced"
-        }
-    }
-
-    /// `.localLLM` is gone (#4503): a persisted selection or an old deep link resolves to the providers tab.
-    var resolved: AISettingsTab { self == .localLLM ? .providers : self }
-}
-
-/// Where each AI tab is drawn (`models.providers.settings-links-here`, #6588): Settings, until the window has rows for the
-/// defaults, the downloads and the clusters; the window embeds none of them.
-enum AISettingsPlacement: Equatable {
-    case settings
-
-    /// `modelsTabEnabled` is the build tier's gate (`FeatureManager.isSettingsModelsTabEnabled`): when off, Settings draws
-    /// Defaults and Advanced only.
-    func tabs(modelsTabEnabled: Bool) -> [AISettingsTab] {
-        modelsTabEnabled ? [.defaults, .providers, .downloads, .advanced] : [.defaults, .advanced]
     }
 }
 
