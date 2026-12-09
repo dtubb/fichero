@@ -147,7 +147,9 @@ the other deleted; Stage 1 does that before anything else is built on the import
   *Not built:* the Inspector's click-to-seek, and the subtitle file still also imports as a document of its own.
 - `importer.spreadsheet-import-reachable-from-app` — **[PARTIAL]** (#4210) a spreadsheet of records imports from
   Data ▸ Import…. *Built:* the engine's reader and its action `import.xlsx`
-  (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`). *Not built:* nothing in the Mac client calls it.
+  (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`); File ▸ Import… on a spreadsheet reads it first and
+  the person picks a document per record or one for the file (`ImportService+Spreadsheet.swift`). *Not built:* a
+  column-mapping panel; only that per-record / one-document choice exists.
 
 ### PDFs
 
@@ -180,11 +182,14 @@ the other deleted; Stage 1 does that before anything else is built on the import
   error mark, reveal) is untested, and a corpus import answers no folder id. Tracked with the Dock drop, the
   same step.
 - `import.dock-drop-folder-reliable` — **[PARTIAL]** (#4182) a folder dropped on the Dock icon imports like one
-  dropped on the window and the sidebar updates live. *Built:* the app takes the URL. *Not built:* no test, and
-  it does not go through the same call as a window drop.
-- `importer.remote-folder-upload` — **[GAP]** (#4579) a client on another machine sends a whole folder and gets
-  the same folder of pages a local drop gives. Still wanted: it is the only way a phone or a second Mac imports
-  more than loose files. Built as an entry to the one set importer, not a new importer.
+  dropped on the window and the sidebar updates live. *Built:* the app takes the URL and imports it through the same batches as a window drop
+  (`DroppedURLs.appOpenImportBatches`; `ExternalFileDropLoaderBehaviorTests`). *Not built:* the row's live
+  update on a Dock drop is not exercised by a UI test.
+- `importer.remote-folder-upload` — **[PARTIAL]** (#4579) a client on another machine sends a whole folder and gets
+  the same folder of pages a local drop gives. *Built:* `POST /api/documents/import-folder-upload` rebuilds the
+  tree under a temp folder from the parts' relative paths and runs `import.folder` on it
+  (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`). *Not built:* no client (app, CLI)
+  calls it yet.
 
 ### After a page lands
 
