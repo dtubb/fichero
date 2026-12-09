@@ -66,3 +66,14 @@ def test_add_provider_writes_the_app_store_only(monkeypatch):
     assert provider_keys.supplied_api_key("openai") == "sk-added"
     assert written == []
     assert not hasattr(routes, "set_api_key") and not hasattr(routes, "delete_api_key")
+
+
+def test_after_a_restart_the_apps_resupply_reads_the_key_again(monkeypatch):
+    _keychain_says(monkeypatch, ProviderKeyState.ABSENT)
+    provider_keys.supply_api_key("openai", "sk-1")
+    assert provider_keys.has_api_key("openai") is True
+    provider_keys._SUPPLIED.clear()  # a new engine process starts with nothing supplied
+    assert provider_keys.has_api_key("openai") is False
+    provider_keys.supply_api_key("openai", "sk-1")  # the app re-supplies from its Keychain at connect
+    assert provider_keys.supplied_api_key("openai") == "sk-1"
+    assert provider_keys.has_api_key("openai") is True
