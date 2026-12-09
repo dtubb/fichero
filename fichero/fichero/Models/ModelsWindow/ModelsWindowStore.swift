@@ -144,7 +144,7 @@ final class ModelsWindowStore {
                 path: .init(modelType: type, modelId: id), query: .init(confirm: anyway ? true : nil))
             switch response {
             case .ok: errorMessage = nil
-            case .unprocessableContent: errorMessage = "The engine would not delete \(row.name)."
+            case .unprocessableContent: errorMessage = "The Fichero Server would not delete \(row.name)."
             case .undocumented(let code, let payload):
                 if code == 409, !anyway, let words = await Self.engineWords(payload.body) {
                     deleteWarning = words

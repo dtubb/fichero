@@ -307,7 +307,7 @@ extension ModelsWindowModel {
 
     /// What the window says when the engine refuses an address: the engine's own words, else the status.
     static func addRefusal(code: Int, engineWords: String?) -> String {
-        engineWords ?? "The engine could not add this model (HTTP \(code))."
+        engineWords ?? "The Fichero Server could not add this model (HTTP \(code))."
     }
 
     /// A failure's first action in the verbs' words; nil for an action the window has no word for.
