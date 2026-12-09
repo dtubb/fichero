@@ -195,3 +195,20 @@ class TestNotesIdsFilter:
         assert r.status_code == 200, r.text
         assert {n["id"] for n in r.json()["items"]} == {made[0], made[2]}
         assert client.get("/api/notes?ids=no-such").json()["items"] == []
+
+
+class TestAnnotationsIdsFilter:
+    def test_ids_returns_only_the_named_annotations(self, client, db):
+        from fichero_server.models import DocType, Document  # noqa: PLC0415
+
+        doc = Document(name="d", path="/tmp/d.pdf", doc_type=DocType.file)
+        db.save(doc)
+        made = [
+            client.post(
+                "/api/annotations", json={"document_id": doc.id, "kind": "note", "text": f"t{i}"}
+            ).json()["id"]
+            for i in range(3)
+        ]
+        r = client.get(f"/api/annotations?ids={made[1]}")
+        assert r.status_code == 200, r.text
+        assert [a["id"] for a in r.json()["items"]] == [made[1]]
