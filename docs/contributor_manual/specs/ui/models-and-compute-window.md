@@ -105,8 +105,14 @@ model, a provider without credit, a place not reachable), remembered per window:
 - **Work** — Running now (every model with a page or call in flight, from Activity's rows), Failed today (every failure
   whose cause is a model or a place, from `failure.kind`), Downloads.
 
-This Mac's own row sits at the top of the sidebar (not a section): "This Mac · 16 GB · 9.2 GB used · Apple M-series
-GPU · memory pressure normal", from `this_mac` of the models answer.
+This Mac's own row sits at the top of the sidebar (not a section), from `this_mac` of the models answer. Its first line
+says what each number is: "Mac memory 11.8 of 16.0 GB used · Mac load: busy · Apple M1 Pro". Memory is the whole Mac's;
+the load is a word (idle, light, busy, very busy) from the one-minute load average as a share of every core, capped at
+100, never a percent above it. A second line, "Fichero: 1.2 GB", is what this app, the engine and their child processes
+hold in memory (resident size: the engine's tree from `this_mac.fichero_bytes`, the app's own added by the app). The row's
+help explains the difference between the Mac's figures and Fichero's share. Tests:
+`fichero-server/tests/unit/api/test_activity_models_6588.py::test_this_macs_load_is_capped_at_all_cores_and_fichero_share_is_measured`,
+`ActivityResourcesMeasuredTests.macWordsAreHonest` (Swift, unrun).
 
 ### Centre (the one table)
 
