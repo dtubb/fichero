@@ -363,7 +363,6 @@
  "trigger_schedule_api_schedules__schedule_id__trigger_post 400",
  "try_stage_api_recipes_stages__stage__try_post 402",
  "try_stage_api_recipes_stages__stage__try_post 404",
- "undo_batch_image_operation_api_images_batch_apply__batch_id__undo_post 404",
  "update_chain_api_chains__chain_id__put 404",
  "update_conversation_api_chat_conversations__conversation_id__put 403",
  "update_conversation_api_chat_conversations__conversation_id__put 404",
