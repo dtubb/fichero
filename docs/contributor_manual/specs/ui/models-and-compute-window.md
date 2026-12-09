@@ -232,11 +232,12 @@ filters Activity by `model:`.
 
 ### A2. Search, bookmark, and what a recipe can reach (owner 2026-11-18)
 
-- `models.search.is-the-finder` — **[PARTIAL]** (#5611, #5612, #5970; built in the engine and in Set Up: the `find-models`
+- `models.search.is-the-finder` — **[OK]** (#5611, #5612, #5970; built in the engine and in Set Up: the `find-models`
   job on the search lane (`recipes/discovery.py` `search_online`, `search_online_for_step`: Zenodo's Kraken repository,
   HTR-United, Hugging Face), what it finds kept in the model store's `discovery/` folder (`keep_hub`, `found_for` per
   language), served as cards by `GET /api/recipes/candidates` with `runs_here`, `cannot_run_because` and `runs_on`, and
-  Set Up's finder with "Searching online…" (`ModelFinderStore.searchOnline`); built in the window, untested by any view test: its Search field and its Found item) the window's search IS the recipe finder's job: one search, one kept result, one card shape; nothing is
+  Set Up's finder with "Searching online…" (`ModelFinderStore.searchOnline`); built in the window: its Search field and its Found item, tested over the route's captured answer in
+  `ModelsWindowCandidatesAnswerTests.theSearchIsTheFinder`) the window's search IS the recipe finder's job: one search, one kept result, one card shape; nothing is
   searched twice and no second catalogue exists.
 - `models.bookmark.kept-not-added` — **[PARTIAL]** (#5460, #6588) a found card is BOOKMARKED, never "added": Bookmark keeps
   the card in the one kept list (`discovery/`, a `bookmarked` mark beside `found_for`) without downloading it, so it
@@ -245,13 +246,15 @@ filters Activity by `model:`.
   `fichero-server/tests/unit/recipes/`):* a bookmarked card outlives a search that no longer finds it; a card a step uses
   refuses Remove Bookmark with the step named. **Built:** `discovery.bookmark` / `remove_bookmark` and `keep_hub` keeping a bookmarked card, tested in `fichero-server/tests/unit/recipes/test_bookmark_kept_not_added_5460.py`; The routes `POST` and `DELETE /api/recipes/candidates/bookmark` (404 for a card no search found, 409 naming the step for a card a step uses), tested in `fichero-server/tests/unit/recipes/test_bookmark_route_5460.py`; both need an editor or the owner (a viewer gets 403, `source.rights.a-viewer-cannot-spend-keys-or-network`), tested in `fichero-server/tests/unit/security/test_holds_close_6320.py::test_a_viewer_does_not_add_or_bookmark_a_model_card`. `GET /api/recipes/candidates` says on each card `bookmarked` and `bookmark_key` (the key the two routes take), and `discovery.hub_cards` lists a bookmarked card whichever languages are asked, so a card no search finds any more is still listed; this holds for the rules' own list too (a kept card found for German can be ranked for a project in another language), tested in `fichero-server/tests/unit/recipes/test_candidates_say_bookmarked_6588.py`. The app's pure rules for a card's list, one verb and Usable words (`ModelCandidateRules`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelCandidateRulesTests.swift`. The window's Models section (Usable now, Bookmarked, Found), its Search field and its Search Online button, and each card's one verb through `ModelsWindowStore`, are written but have no test of their own (no view test runs them), so the tag stays [PARTIAL]. Delete of an installed row (`model_type` and `model_id` on the models answer, tested in `fichero-server/tests/unit/api/test_activity_models_6588.py`) asks first, then calls the delete route with `confirm=true`. **Also built (2026-12-09):** the bookmark glyph on a bookmarked card (`ModelCandidatesListView`). **Not built:** a per-model
   Unload (the engine has only unload-idle) and a Load verb (the engine has no load route).
-- `models.window.shows-what-a-recipe-can-reach` — **[PARTIAL]** (#6588, #5976, #5974) the default item, Usable now, is
+- `models.window.shows-what-a-recipe-can-reach` — **[OK]** (#6588, #5976, #5974) the default item, Usable now, is
   exactly the set of cards Set Up could give a step this minute (`GET /api/recipes/candidates`, every step, filtered to
   `runs_here` true or a reachable `runs_on` with a key and credit); a card that cannot run says why in the finder's own
   words ("No runtime in this build", "Needs a key at <Provider>", "Too big for this Mac"), under Found or Bookmarked,
   never under Usable now. Acceptance: with Kraken installed, a bookmarked HF reader not downloaded and OpenRouter without
   credit, Usable now lists Kraken's cards and no OpenRouter card; Bookmarked lists the HF reader as "After download". *Test
-  (to write):* the window's Usable now equals the candidates route's usable set for a seeded store. **Built:** the acceptance's three cards through `ModelCandidateRules` in `ModelCandidateRulesTests.swift::acceptanceLists`; **Not built:** the equality against the route's own answer.
+  (to write):* the window's Usable now equals the candidates route's usable set for a seeded store. **Built:** the acceptance's three cards through `ModelCandidateRules` in `ModelCandidateRulesTests.swift::acceptanceLists`; **Built (2026-12-09):** the equality against the route's own answer: `ModelsWindowCandidatesAnswerTests.usableNowEqualsTheRoutesUsableSet`
+  over `fichero-server/tests/contracts/fixtures/model_candidates.json`, captured from `GET /api/recipes/candidates` with a
+  seeded store (an MLX reader complete here, a bookmarked HF reader not downloaded, the built-in cards).
 - `models.row.use-for-a-step` — **[OK]** (#5611, #5612; built: `POST /api/recipes/candidates/use` sets a step's
   reader as a project override "chosen by you", and Set Up's step menu calls it; built 2026-12-09: the window's Use for…
   menu on a usable card (`ModelCandidatesListView`, `ModelCandidateRules.useForSteps`, tested in
