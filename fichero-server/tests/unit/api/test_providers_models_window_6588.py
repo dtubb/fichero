@@ -1,4 +1,4 @@
-"""The engine's side of the Models & Cluster window (#6588, specs/ui/models-and-compute-window.md): what the add sheet, the
+"""The engine's side of the Models & Cluster window (#6588, docs/contributor_manual/specs/ui/models-and-compute-window.md): what the add sheet, the
 provider page and the sidebar read from `/api/providers`, `/api/providers/catalog` and the key route."""
 
 from __future__ import annotations
