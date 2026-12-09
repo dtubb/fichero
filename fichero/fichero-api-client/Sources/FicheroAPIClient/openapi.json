@@ -4901,6 +4901,21 @@
               "nullable": true,
               "title": "Min Rating"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "only these row ids (a change event's annotation_ids)",
+              "title": "Ids"
+            },
+            "description": "only these row ids (a change event's annotation_ids)"
           }
         ],
         "responses": {
@@ -15075,6 +15090,21 @@
               "title": "Q"
             },
             "description": "full-text body search"
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "only these row ids (a change event's note_ids)",
+              "title": "Ids"
+            },
+            "description": "only these row ids (a change event's note_ids)"
           }
         ],
         "responses": {
@@ -16021,6 +16051,21 @@
               "title": "Step Name"
             },
             "description": "Filter by producing workflow node id (#4313)"
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these artifact ids (a change event's artifact_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these artifact ids (a change event's artifact_ids)"
           },
           {
             "name": "limit",

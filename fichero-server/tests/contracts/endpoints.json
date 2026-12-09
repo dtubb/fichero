@@ -1122,6 +1122,11 @@
             "type": "string"
           },
           {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          },
+          {
             "name": "kind",
             "required": false,
             "type": "string"
@@ -1238,6 +1243,11 @@
             "name": "artifact_type",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
           },
           {
             "name": "limit",
@@ -8800,6 +8810,11 @@
             "name": "folder_id",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
           },
           {
             "name": "kind",
