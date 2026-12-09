@@ -10,16 +10,15 @@ enum ModelsWindowModel {
     static let windowTitle = "Models & Cluster"
 
     /// The sidebar's sections: Models (every model, then the found cards), Providers (every provider, local and cloud), then
-    /// over the one list This Mac, Places, Work (`models.window.providers-and-models-in-the-sidebar`).
+    /// over the one list Places and Work (`models.window.providers-and-models-in-the-sidebar`, `models.window.places-in-order`).
     enum Section: String, CaseIterable, Sendable {
-        case models, providers, setup, thisMac, places, work, clusters
+        case models, providers, setup, places, work, clusters
 
         var title: String {
             switch self {
             case .models: "Models"
             case .providers: "Providers"
             case .setup: "Setup"
-            case .thisMac: "This Mac"
             case .places: "Places"
             case .work: "Work"
             case .clusters: "Clusters"
@@ -37,7 +36,8 @@ enum ModelsWindowModel {
         /// The AI defaults page, the local downloads page and one cluster's page by its id (`models.providers.settings-links-here`).
         case defaults, downloads
         case cluster(String)
-        case thisMac
+        /// Another Mac (a paired or cluster Mac) by its name: one row per machine, after This Mac, Remote and Cloud.
+        case otherMac(String)
         case place(ActivityModelEntry.Place)
         case runningNow
         case failedToday
@@ -67,8 +67,7 @@ enum ModelsWindowModel {
             case .provider, .providerPage, .addProvider: .providers
             case .defaults, .downloads: .setup
             case .cluster: .clusters
-            case .thisMac: .thisMac
-            case .place: .places
+            case .place, .otherMac: .places
             case .runningNow, .failedToday: .work
             }
         }
@@ -85,7 +84,7 @@ enum ModelsWindowModel {
             case .usableNow: "Usable now"
             case .bookmarked: "Bookmarked"
             case .found: "Found"
-            case .thisMac: "This Mac"
+            case .otherMac(let name): name
             case .place(let place): place.title
             case .runningNow: "Running now"
             case .failedToday: "Failed today"
@@ -103,7 +102,7 @@ enum ModelsWindowModel {
             case .usableNow: "checkmark.circle"
             case .bookmarked: "bookmark"
             case .found: "magnifyingglass"
-            case .thisMac: "desktopcomputer"
+            case .otherMac: "desktopcomputer"
             case .place(let place): place.icon
             case .runningNow: "play.circle"
             case .failedToday: "exclamationmark.triangle"
@@ -123,7 +122,7 @@ enum ModelsWindowModel {
             case .usableNow: "usableNow"
             case .bookmarked: "bookmarked"
             case .found: "found"
-            case .thisMac: "thisMac"
+            case .otherMac(let name): "otherMac.\(name)"
             case .place(let place): "place.\(place.rawValue)"
             case .runningNow: "runningNow"
             case .failedToday: "failedToday"
@@ -135,8 +134,7 @@ enum ModelsWindowModel {
     static let items: [(section: Section, items: [Item])] = [
         (.models, [.allModels, .usableNow, .bookmarked, .found]),
         (.setup, [.defaults, .downloads]),
-        (.thisMac, [.thisMac]),
-        (.places, [.place(.remote), .place(.cloud)]),
+        (.places, [.place(.thisMac), .place(.remote), .place(.cloud)]),
         (.work, [.runningNow, .failedToday])
     ]
 
@@ -154,14 +152,16 @@ enum ModelsWindowModel {
     }
 
     /// The sidebar over the one list: each section's items with their badges, the Providers section after Models with one
-    /// item per provider the list names (local runtimes first, then cloud, each by name).
+    /// item per provider the list names (local runtimes first, then cloud, each by name). Places lists This Mac, Remote, Cloud,
+    /// then `otherMacs` (a paired or cluster Mac each), in that order.
     /// `modelsTabEnabled` is the build tier's gate (`FeatureManager.isSettingsModelsTabEnabled`): when off, the Downloads row is not drawn.
     static func sidebar(
-        _ models: [ActivityModelEntry], modelsTabEnabled: Bool = true
+        _ models: [ActivityModelEntry], modelsTabEnabled: Bool = true, otherMacs: [String] = []
     ) -> [(section: Section, entries: [SidebarEntry])] {
         var result: [(section: Section, entries: [SidebarEntry])] = []
         for group in items(modelsTabEnabled: modelsTabEnabled) {
-            result.append((section: group.section, entries: group.items.map {
+            let items = group.section == .places ? group.items + otherMacs.map { Item.otherMac($0) } : group.items
+            result.append((section: group.section, entries: items.map {
                 SidebarEntry(item: $0, title: $0.title, icon: $0.icon, badge: badge($0, in: models))
             }))
             if group.section == .models {
@@ -202,7 +202,7 @@ enum ModelsWindowModel {
         case .provider(let name): rows = models.filter { $0.provider == name }
         case .providerPage, .addProvider: rows = []  // drawn from the provider catalog, not the models answer
         case .defaults, .downloads, .cluster: rows = []  // their own pages, not the models answer
-        case .thisMac: rows = models.filter { $0.place == .thisMac }
+        case .otherMac(let name): rows = models.filter { $0.place == .remote && $0.provider == name }
         case .place(let place): rows = models.filter { $0.place == place }
         case .runningNow: rows = models.filter { $0.active || !$0.usingNow.isEmpty }
         case .failedToday: rows = models.filter { $0.lastFailed != nil }
