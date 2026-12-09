@@ -186,8 +186,10 @@ the other deleted; Stage 1 does that before anything else is built on the import
   (`DroppedURLs.appOpenImportBatches`; `ExternalFileDropLoaderBehaviorTests`). *Not built:* the row's live
   update on a Dock drop is not exercised by a UI test.
 - `importer.remote-folder-upload` — **[PARTIAL]** (#4579) a client on another machine sends a whole folder and gets
-  the same folder of pages a local drop gives. *Built:* `POST /api/documents/import-folder-upload` rebuilds the
-  tree under a temp folder from the parts' relative paths and runs `import.folder` on it
+  the same folder of pages a local drop gives. Still wanted: it is the only way a phone or a second Mac imports
+  more than loose files. Built as an entry to the one set importer, not a new importer.
+  *Built:* `POST /api/documents/import-folder-upload` rebuilds the tree under a temp folder from the parts'
+  relative paths and runs `import.folder` on it
   (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`). *Not built:* no client (app, CLI)
   calls it yet.
 
