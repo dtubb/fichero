@@ -142,7 +142,7 @@ def _swift_name(operation_id: str) -> str:
 def _client_called_operations(parity) -> list:
     """The operations (from the parity script's list) the app's Swift sources call as `client.api.<operation>(`."""
     called: set[str] = set()
-    for path in _SWIFT_APP_SOURCES.rglob("*.swift"):
+    for path in scan_files.scan_rglob(_SWIFT_APP_SOURCES, "*.swift"):
         called.update(_SWIFT_CALL.findall(path.read_text(encoding="utf-8", errors="ignore")))
     operations = parity._operations(json.loads(parity.CANONICAL_OPENAPI.read_text(encoding="utf-8")))
     return [operation for operation in operations if _swift_name(operation.operation_id) in called]
