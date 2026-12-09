@@ -130,6 +130,16 @@ enum ModelsProviderRules {
         return row.state == .needsKey ? ["Save to Keychain"] : ["Replace Key", "Remove Key", "Test"]
     }
 
+    /// The local runtime's own controls a provider page carries (`models.providers.settings-links-here`): the app's managed
+    /// runtimes (`ManagedLocalRuntime`) show their downloadable models; MLX also its runtime provisioning and its services'
+    /// Start and Stop. Any other provider, none.
+    enum RuntimeControls: Equatable, Sendable { case none, models, runtimeAndModels }
+
+    static func runtimeControls(_ row: Row) -> RuntimeControls {
+        guard row.isLocal, ManagedLocalRuntime.contains(row.type) else { return .none }
+        return row.type == "omlx" ? .runtimeAndModels : .models
+    }
+
     /// Where the provider runs, in words.
     static func whereItRuns(_ row: Row) -> String { row.isLocal ? "On this Mac" : "In the cloud, by \(row.name)" }
 
