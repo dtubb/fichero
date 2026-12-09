@@ -368,6 +368,10 @@ def create_provider_impl(
 
     if request.api_key:
         set_api_key(request.provider_type, request.api_key)
+        if not info.is_local:  # a provider just added: ask its account now (`models.row.account-from-a-probe`)
+            from fichero_server.workflows import provider_account
+
+            provider_account.probe_later(request.provider_type)
 
     return provider, created
 

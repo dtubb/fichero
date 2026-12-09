@@ -44,6 +44,7 @@ from fichero_server.actions.registry import ActionContext, ChangeSpec, action, r
 from fichero_server.db import Database, committed
 from fichero_server.db.app import AppDatabase
 from fichero_server.api.routes.ai.hpc import HpcClusterListResponse
+from fichero_server.api.routes.ai.provider_keys import ProviderAccountResponse
 from fichero_server.api.routes.ai.providers import ProviderCatalogListResponse, ProviderListResponse, get_app_database
 from fichero_server.workflows.activity import (
     Activity,
@@ -1871,6 +1872,8 @@ class ActivityPlace(BaseModel):
     calls_cap: Optional[int] = Field(default=None, description="how many calls to it may be in flight (lowered by an in-flight-budget answer); null off the cloud")
     credit: Optional[ModelFailure] = Field(
         default=None, description="the newest no-credit, key-refused or rate-limited failure today on one of its models; null when none")
+    probe: Optional[ProviderAccountResponse] = Field(
+        default=None, description="the provider's account from its last probe (balance and limits where its API offers them); null before one")
 
 
 class LaneLoad(BaseModel):

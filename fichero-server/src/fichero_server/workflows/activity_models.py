@@ -254,10 +254,17 @@ def places(probe: Any = reachable) -> list[dict[str, Any]]:
     unique = {(p, v): (a, e) for p, v, a, e in found}
     from fichero_server.workflows import circuit_breaker
 
-    return [{"place": p, "provider": v, "account": unique[(p, v)][0], "egress": unique[(p, v)][1],
-             "calls_in_flight": circuit_breaker.calls_in_flight(kinds[(p, v)]) if (p, v) in kinds else None,
-             "calls_cap": circuit_breaker.provider_cap(kinds[(p, v)]) if (p, v) in kinds else None, "credit": None}
-            for p, v in sorted(unique, key=lambda pv: (order[pv[0]], pv[1].lower()))]
+    from fichero_server.workflows import provider_account
+
+    listed = [{"place": p, "provider": v, "account": unique[(p, v)][0], "egress": unique[(p, v)][1],
+               "calls_in_flight": circuit_breaker.calls_in_flight(kinds[(p, v)]) if (p, v) in kinds else None,
+               "calls_cap": circuit_breaker.provider_cap(kinds[(p, v)]) if (p, v) in kinds else None, "credit": None,
+               "probe": provider_account.kept(kinds[(p, v)]) if (p, v) in kinds else None}
+              for p, v in sorted(unique, key=lambda pv: (order[pv[0]], pv[1].lower()))]
+    for place in listed:  # a probe that was answered says more than the key's presence: a refused key is not "ready"
+        if place["probe"] and place["account"] == "ready":
+            place["account"] = place["probe"]["account"]
+    return listed
 
 
 #: The failure kinds that say a provider cannot be used now, the words of `models.row.credit-and-limits`.
