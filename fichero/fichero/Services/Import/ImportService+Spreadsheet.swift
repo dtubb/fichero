@@ -49,8 +49,8 @@ extension ImportService {
             body: .json(.init(path: url.path, parentId: parentId, dryRun: dryRun))
         )
         switch response {
-        case .ok(let ok):
-            return try SpreadsheetRecords(responseData: JSONEncoder().encode(try ok.body.json))
+        case .ok(let okResponse):
+            return try SpreadsheetRecords(responseData: JSONEncoder().encode(try okResponse.body.json))
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ImportServiceError.serverError(detail?.detail?.description ?? "Validation error")

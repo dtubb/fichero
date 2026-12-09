@@ -239,20 +239,7 @@ private struct SidebarDropAlertsModifier: ViewModifier {
                     set: { sidebarState.importReportMessage = $0 }
                 )
             ))
-            .alert(
-                "Import Spreadsheet",
-                isPresented: Binding(
-                    get: { sidebarState.spreadsheetOffer != nil },
-                    set: { if !$0 { sidebarState.spreadsheetOffer = nil } }
-                ),
-                presenting: sidebarState.spreadsheetOffer
-            ) { offer in
-                Button("A Document per Record") { Task { await answerSpreadsheet(offer, true) } }
-                Button("One Document") { Task { await answerSpreadsheet(offer, false) } }
-                Button("Cancel", role: .cancel) {}
-            } message: { offer in
-                Text(offer.records.offerMessage(fileName: offer.url.lastPathComponent))
-            }
+            .spreadsheetOfferAlert(sidebarState: sidebarState, answer: answerSpreadsheet)
             .modifier(sidebarMessageAlert(
                 title: "Alias Can’t Be Opened",
                 fallback: "The original item can’t be found.",
@@ -382,6 +369,28 @@ extension View {
                 // Log but don't show error - user cancelled or other benign issue
                 sidebarExtLogger.debug("File import cancelled or failed: \(error.localizedDescription)")
             }
+        }
+    }
+}
+
+private extension View {
+    /// The "Import Spreadsheet" question: a document per record, one document, or cancel (#4210).
+    func spreadsheetOfferAlert(
+        sidebarState: SidebarState, answer: @escaping @MainActor (SpreadsheetImportOffer, Bool) async -> Void
+    ) -> some View {
+        alert(
+            "Import Spreadsheet",
+            isPresented: Binding(
+                get: { sidebarState.spreadsheetOffer != nil },
+                set: { if !$0 { sidebarState.spreadsheetOffer = nil } }
+            ),
+            presenting: sidebarState.spreadsheetOffer
+        ) { offer in
+            Button("A Document per Record") { Task { await answer(offer, true) } }
+            Button("One Document") { Task { await answer(offer, false) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { offer in
+            Text(offer.records.offerMessage(fileName: offer.url.lastPathComponent))
         }
     }
 }

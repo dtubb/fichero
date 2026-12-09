@@ -299,13 +299,6 @@ struct FicheroApp: App {
             return
         }
 
-        // A folder or file dropped on the Dock icon (#4182): import it like a window drop.
-        // Before this, every URL that reached here was opened as a library folder.
-        if !DroppedURLs.classify([url]).importURLs.isEmpty {
-            importAppOpenedURL(url)
-            return
-        }
-
         // Check if this library is already open
         if let existingLibrary = libraryManager.openLibraries.first(where: { $0.url == url }) {
             logger.info("Library already open: \(existingLibrary.displayName)")
@@ -319,35 +312,6 @@ struct FicheroApp: App {
 
         // Safari model: just switch the current window, don't open new ones
         // App auto-activates on URL handling
-    }
-
-    /// Import a URL the system opened in the app (Dock drop) into the current library, with the
-    /// batches and the copy mode a content-pane drop uses (#4182). The engine announces each
-    /// created document, so the sidebar fills as the import runs; the trailing refresh covers a
-    /// dropped change stream.
-    private func importAppOpenedURL(_ url: URL) {
-        let library = libraryManager.currentLibraryId.flatMap { libraryManager.getLibrary(id: $0) }
-            ?? libraryManager.globalLibrary
-        guard let library else {
-            logger.error("Dock drop import failed: no target library")
-            return
-        }
-        let inboxId = library.documentStore.collections.first(where: {
-            $0.name == "Inbox" && $0.parentId == nil && $0.docType == .folder
-        })?.id
-        let batches = DroppedURLs.appOpenImportBatches(url, inboxId: inboxId)
-        Task { @MainActor in
-            do {
-                for batch in batches {
-                    _ = try await library.importService.importFiles(
-                        batch.urls, mode: .copy, parentId: batch.parentId
-                    )
-                }
-            } catch {
-                logger.error("Dock drop import failed: \(String(describing: error))")
-            }
-            await library.documentStore.refresh()
-        }
     }
 
     /// The shared library-window root + its environment. Used by BOTH the
@@ -451,7 +415,7 @@ struct FicheroApp: App {
                 // What the quit left unfinished: one alert, nothing runs until the person chooses (#6584).
                 .modifier(StoppedAtQuitAlertModifier(libraryManager: libraryManager, engineReady: appState.isBackendRunning))
                 .onOpenURL { url in
-                    handleOpenURL(url)
+                    openOrImport(url)
                 }
                 // #2381: Option-at-launch surfaces the remote-host connection
                 // chooser over the main window. A normal launch never sets this,
@@ -775,6 +739,47 @@ struct FicheroApp: App {
                 .environment(FeatureManager.shared)
                 // The Settings panes that restart the engine read this; the main window's value does not reach here.
                 .environment(\.engineRestart, { try await appDelegate.controller.restart(reason: $0, whileStopped: $1) })
+        }
+    }
+}
+
+extension FicheroApp {
+    /// A folder or file dropped on the Dock icon (#4182) imports like a window drop; every other URL
+    /// was, and still is, handled by `handleOpenURL`.
+    fileprivate func openOrImport(_ url: URL) {
+        if DroppedURLs.classify([url]).importURLs.isEmpty {
+            handleOpenURL(url)
+        } else {
+            importAppOpenedURL(url)
+        }
+    }
+
+    /// Import a URL the system opened in the app (Dock drop) into the current library, with the
+    /// batches and the copy mode a content-pane drop uses (#4182). The engine announces each
+    /// created document, so the sidebar fills as the import runs; the trailing refresh covers a
+    /// dropped change stream.
+    private func importAppOpenedURL(_ url: URL) {
+        let library = libraryManager.currentLibraryId.flatMap { libraryManager.getLibrary(id: $0) }
+            ?? libraryManager.globalLibrary
+        guard let library else {
+            logger.error("Dock drop import failed: no target library")
+            return
+        }
+        let inboxId = library.documentStore.collections.first(where: {
+            $0.name == "Inbox" && $0.parentId == nil && $0.docType == .folder
+        })?.id
+        let batches = DroppedURLs.appOpenImportBatches(url, inboxId: inboxId)
+        Task { @MainActor in
+            do {
+                for batch in batches {
+                    _ = try await library.importService.importFiles(
+                        batch.urls, mode: .copy, parentId: batch.parentId
+                    )
+                }
+            } catch {
+                logger.error("Dock drop import failed: \(String(describing: error))")
+            }
+            await library.documentStore.refresh()
         }
     }
 }

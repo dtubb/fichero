@@ -51,21 +51,8 @@ extension SidebarView {
         // no-op. That missing routing was the broken-import root cause.
         let parentId = importDestinationFolderId(in: library)
 
-        // A spreadsheet is read first and the person chooses a document per row or one for the file (#4210).
-        var urls = urls
-        if let sheet = urls.first(where: ImportService.isSpreadsheet) {
-            urls.removeAll(where: { $0 == sheet })
-            do {
-                let records = try await library.importService.spreadsheetRecords(sheet, parentId: parentId, dryRun: true)
-                sidebarState.spreadsheetOffer = SpreadsheetImportOffer(
-                    url: sheet, parentId: parentId, mode: mode, records: records
-                )
-            } catch {
-                logger.error("Spreadsheet read failed: \(error)")
-                sidebarState.dropErrorMessage = "Import failed: \(error.localizedDescription)"
-            }
-            if urls.isEmpty { return }
-        }
+        let urls = await offerSpreadsheets(in: urls, library: library, parentId: parentId, mode: mode)
+        if urls.isEmpty { return }
 
         logger.info("Importing \(urls.count) files to library: \(library.displayName)")
         do {
@@ -98,27 +85,6 @@ extension SidebarView {
         // (#4522). `SidebarObservers` rebuilds the caches from the store
         // change, so the explicit call was a third rebuild of the same data.
         // Only when live delivery is down (#4522): a connected stream already added each imported row in place.
-        await library.documentStore.refreshUnlessLiveDelivery(streamConnected: library.changeStream.isConnected)
-    }
-
-    /// The person's answer to the spreadsheet offer: a document per row, one document for the file, or neither.
-    func answerSpreadsheetOffer(_ offer: SpreadsheetImportOffer, perRecord: Bool) async {
-        sidebarState.spreadsheetOffer = nil
-        guard let library = creationLibrary else { return }
-        do {
-            if perRecord {
-                _ = try await library.importService.spreadsheetRecords(
-                    offer.url, parentId: offer.parentId, dryRun: false
-                )
-            } else {
-                _ = try await library.importService.importFiles(
-                    [offer.url], mode: offer.mode, parentId: offer.parentId
-                )
-            }
-        } catch {
-            logger.error("Spreadsheet import failed: \(error)")
-            sidebarState.dropErrorMessage = "Import failed: \(error.localizedDescription)"
-        }
         await library.documentStore.refreshUnlessLiveDelivery(streamConnected: library.changeStream.isConnected)
     }
 
