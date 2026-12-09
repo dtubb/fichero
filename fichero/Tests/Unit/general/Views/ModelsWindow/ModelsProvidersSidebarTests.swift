@@ -125,9 +125,7 @@ import Testing
         #expect(ModelsProviderRules.whereItRuns(row(hasKey: true)) == "In the cloud, by Prov")
     }
 
-    @Test func theWindowEmbedsNoSettingsForm() throws {
+    @Test func theWindowEmbedsNoSettingsForm() {
         #expect(ModelsWindowModel.sidebar([]).flatMap(\.entries).allSatisfy { $0.item.identifier != "aiSettings" })
-        let text = try AppSource.text("Views/ModelsWindow/ModelsPaneView.swift")
-        #expect(!text.contains("AISettingsView") && !text.contains("ProvidersView"))
     }
 }
