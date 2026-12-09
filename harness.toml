@@ -68,7 +68,7 @@ pytest_config = "fichero-server/pyproject.toml"
 # manager 2026-11-02 (the Pro is CPU-bound): the engine pytest runs go to the M4 iMac, then the M1 Air (added 2026-11-03; each venv
 # synced by `builder machines sync`); a runner unreachable or under 5 GiB free = an alert and the next, then the run here; the build
 # rung and the guards that call git stay on the Pro
-remote = ["imac:~/fichero-gate", "imac:~/fichero-gate2", "m4:~/fichero-gate", "m4:~/fichero-gate2", "pro-tester:~/fichero-gate"]  # manager 2026-12-07: the iMac down to 2 Python slots (gate3..gate6 out): it is the only Swift runner and reached load 108 with swap full at 10:10 while the M4 Air sat under 30% busy; the last 40 check rows all ran on the iMac. Earlier: manager 2026-12-06 17:20: the M4 Air (16 GB) down to 2 slots: at 6 slots plus a Swift build it reached load 22 with 4 GB free and its sshd stopped answering, which benched it twice. OWNER 2026-12-06: the Pro fichero-tester user too (own account, own GUI session, Xcode 27.2); OWNER 2026-12-03: Swift only on the iMac and M4 Air; runners maxed (no M1 Air: heavy swap, no disk; no localhost)
+remote = ["imac:~/fichero-gate", "imac:~/fichero-gate2", "imac:~/fichero-gate3", "pro-tester:~/fichero-gate"]  # OWNER 2026-12-09: the M4 Air is off the runner list; its two slots go to the iMac (gate3, one more Python slot). Earlier: manager 2026-12-07: the iMac down to 2 Python slots (gate3..gate6 out): it is the only Swift runner and reached load 108 with swap full at 10:10 while the M4 Air sat under 30% busy; the last 40 check rows all ran on the iMac. Earlier: manager 2026-12-06 17:20: the M4 Air (16 GB) down to 2 slots: at 6 slots plus a Swift build it reached load 22 with 4 GB free and its sshd stopped answering, which benched it twice. OWNER 2026-12-06: the Pro fichero-tester user too (own account, own GUI session, Xcode 27.2); OWNER 2026-12-03: Swift only on the iMac and M4 Air; runners maxed (no M1 Air: heavy swap, no disk; no localhost)
 # runner-cores (owner 2026-12-03: the iMac and the M4 Air, 10 cores each, sat at about 10% while work waited): every engine pytest rung
 # runs under pytest-xdist (--dist loadfile) where the venv has it: on a runner its cores minus pytest_runner_spare workers, here at most
 # pytest_workers. `builder machines sync <machine>` installs pytest-xdist into a runner venv (measure.TEST_PLUGINS).
@@ -528,7 +528,6 @@ follow_min_s = 1800
 # dev-workflows.run.measure: test machines `builder measure` ships a lane's commit to (ssh host, the gate dir with venv/)
 imac = { ssh = "imac", dir = "~/fichero-gate", min_free_gb = 5 }
 m1air = { ssh = "air", dir = "~/fichero-gate", min_free_gb = 5 }   # the owner's M1 Air: any time
-m4air = { ssh = "m4", dir = "~/fichero-gate", min_free_gb = 5 }    # the M4 Air: gate runner since 2026-11-09 (headless; ~/fichero-gate -> /Volumes/Fichero Dev Disk/fichero-gate), a GUI session for the app  # owner 2026-11-23: the M4 Air is away; kept for the perf-sweep table, not a check runner
 
 [queue]
 # `builder queue run` (dev-workflows.tool.queue): how many `builder work` processes run at once; the ladder is one at a time regardless.
