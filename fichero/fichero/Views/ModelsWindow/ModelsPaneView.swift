@@ -116,17 +116,24 @@ struct ModelsPaneView: View {
         List(selection: $item) {
             Section { thisMacLine }
             ForEach(sidebarGroups, id: \.section) { group in
-                Section(group.section.title) {
-                    if group.section == .providers { providerRows }
-                    ForEach(group.entries.filter { $0.item.isProviderModelsGroup == false }, id: \.item) { entry in
+                Section {
+                    ForEach(group.entries, id: \.item) { entry in
+                        if entry.item == .huggingFaceJobs { clusterRows }
                         Label(entry.title, systemImage: entry.icon)
                             .badge(entry.badge)
                             .tag(entry.item)
                             .accessibilityIdentifier("models.sidebar.\(entry.item.identifier)")
                     }
+                    sectionTail(group.section, isEmpty: group.entries.count <= 1)
+                } header: {
+                    Text(group.section.title)
+                } footer: {
+                    if let hint = group.section.hint {
+                        Text(hint).font(.caption).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("models.sidebar.\(group.section.rawValue).hint")
+                    }
                 }
             }
-            ModelsClusterSection(clusters: clusters) { addsCluster = true }
         }
         .navigationSplitViewColumnWidth(min: 190, ideal: 220)
         // The macOS sidebar footer: Add Provider opens the find-and-add page in the detail pane
@@ -140,25 +147,47 @@ struct ModelsPaneView: View {
         }
     }
 
-    /// Every provider the engine's catalog names that the person has added, with its state; the ones not added are found
-    /// through search or the Add Provider page (`models.providers.in-sidebar`, `models.providers.find`).
-    @ViewBuilder private var providerRows: some View {
-        let groups = ModelsProviderRules.groups(providers?.rows ?? [], query: search)
-        ForEach(groups.added + (search.isEmpty ? [] : groups.available)) { row in
+    /// What a section adds after its fixed rows: Local and Cloud their catalog providers, Shared its empty words when no
+    /// other Mac shares with this one, Clusters the Add a Cluster… button.
+    @ViewBuilder private func sectionTail(_ section: ModelsWindowModel.Section, isEmpty: Bool) -> some View {
+        switch section {
+        case .local, .cloud: providerRows(section)
+        case .shared:
+            if isEmpty, let words = section.emptyWords {
+                Text(words).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("models.sidebar.shared.empty")
+            }
+        case .clusters: ModelsClusterSection.addButton { addsCluster = true }
+        default: EmptyView()
+        }
+    }
+
+    /// One row per cluster set up for this Mac (ACENET's from the cluster list), before Hugging Face Jobs.
+    private var clusterRows: some View { ModelsClusterSection(clusters: clusters) }
+
+    /// The providers the engine's catalog names that the person has added, with their state, in Local or Cloud by the
+    /// catalog's local flag; the ones not added are found through search or the Add Provider page
+    /// (`models.providers.in-sidebar`, `models.providers.find`).
+    @ViewBuilder private func providerRows(_ section: ModelsWindowModel.Section) -> some View {
+        let split = ModelsProviderRules.sidebarSplit(providers?.rows ?? [], query: search)
+        let rows = section == .local ? split.local : split.cloud
+        ForEach(rows) { row in
             Label(row.name, systemImage: "shippingbox")
                 .badge(row.state.needsYou ? Text(row.state.words) : Text?.none)
                 .tag(ModelsWindowModel.Item.providerPage(row.type))
                 .accessibilityIdentifier("models.sidebar.providerPage.\(row.type)")
         }
-        if let failure = providers?.failure {
+        if section == .cloud, let failure = providers?.failure {
             Text("Providers could not be read: \(failure)")
                 .font(.caption).foregroundStyle(.red)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
                 .help(failure)
                 .accessibilityIdentifier("models.sidebar.providers.failure")
-        } else if providers != nil, groups.added.isEmpty, search.isEmpty {
-            Text("No providers yet").font(.caption).foregroundStyle(.secondary)
+        } else if providers != nil, rows.isEmpty, search.isEmpty {
+            Text(section == .local ? "No local provider added yet" : "No cloud provider added yet")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -206,6 +235,10 @@ struct ModelsPaneView: View {
                 ModelsClusterPage(cluster: cluster, service: appState.hpcSignInService)
             } else {
                 ContentUnavailableView("This cluster is not set up.", systemImage: "server.rack")
+            }
+        case .huggingFaceJobs:
+            ModelsHuggingFaceJobsPage(keyRow: providers?.rows.first { $0.type == ModelsHuggingFaceJobsPage.providerType }) {
+                item = .providerPage(ModelsHuggingFaceJobsPage.providerType)
             }
         case .candidates(let list):
             if let store {
@@ -321,7 +354,7 @@ struct ModelsPaneView: View {
         let fresh = ModelsAnswerStore.shared.answer(for: libraryIds)
         if fresh != answer { answer = fresh }
         let gate = FeatureManager.shared.isSettingsModelsTabEnabled
-        sidebarGroups = ModelsWindowModel.sidebar(answer.models, modelsTabEnabled: gate, otherMacs: clusters.map(\.name))
+        sidebarGroups = ModelsWindowModel.sidebar(answer.models, modelsTabEnabled: gate, otherMacs: [])
         rows = item.map { ModelsWindowModel.search(ModelsWindowModel.rows($0, in: answer.models), query: search) } ?? []
     }
 }

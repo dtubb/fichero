@@ -9,21 +9,44 @@ enum ModelsWindowModel {
     /// The scene's title, which the Window menu lists.
     static let windowTitle = "Models & Cluster"
 
-    /// The sidebar's sections: Models (every model, then the found cards), Providers (every provider, local and cloud), then
-    /// over the one list Places and Work (`models.window.providers-and-models-in-the-sidebar`, `models.window.places-in-order`).
+    /// The sidebar's sections (`models.window.providers-and-models-in-the-sidebar`, `models.window.places-in-order`, owner
+    /// 2026-12-09): Models (every model, then the found cards), then by where a model runs: Local (this Mac), Shared Fichero
+    /// Projects (another Mac's Fichero Server), Cloud (one call at a time for a step run here), Clusters (a whole recipe sent
+    /// off), then Setup and Work.
     enum Section: String, CaseIterable, Sendable {
-        case models, providers, setup, places, work, clusters
+        case models, local, shared, cloud, clusters, setup, work
 
         var title: String {
             switch self {
             case .models: "Models"
-            case .providers: "Providers"
-            case .setup: "Setup"
-            case .places: "Places"
-            case .work: "Work"
+            case .local: "Local"
+            case .shared: "Shared Fichero Projects"
+            case .cloud: "Cloud"
             case .clusters: "Clusters"
+            case .setup: "Setup"
+            case .work: "Work"
             }
         }
+
+        /// The section's short footer: what running there means. Cloud answers a step's calls one at a time while the step
+        /// runs here; a cluster takes the whole recipe and sends the results back.
+        var hint: String? {
+            switch self {
+            case .local: "Runs on this Mac. Nothing leaves it."
+            case .shared: "Another Mac's Fichero Server runs the step and sends the answer back."
+            case .cloud: "Answers one call at a time for a step run on this Mac."
+            case .clusters: "Runs a whole recipe there and sends the results back."
+            case .models, .setup, .work: nil
+            }
+        }
+
+        /// What an empty section says: Shared is drawn even when no other Mac shares with this one.
+        var emptyWords: String? {
+            self == .shared ? "No other Mac shares its Fichero Projects with this one yet." : nil
+        }
+
+        /// The section a catalog provider's row goes in, by the catalog's own local flag.
+        static func forProvider(isLocal: Bool) -> Section { isLocal ? .local : .cloud }
     }
 
     /// A sidebar item: a grouping over the one list.
@@ -36,7 +59,9 @@ enum ModelsWindowModel {
         /// The AI defaults page, the local downloads page and one cluster's page by its id (`models.providers.settings-links-here`).
         case defaults, downloads
         case cluster(String)
-        /// Another Mac (a paired or cluster Mac) by its name: one row per machine, after This Mac, Remote and Cloud.
+        /// Hugging Face Jobs: a cluster row, since a whole recipe is sent there, not a cloud provider's (owner 2026-12-09).
+        case huggingFaceJobs
+        /// Another Mac sharing its Fichero Projects with this one, by its name: one row per machine in Shared.
         case otherMac(String)
         case place(ActivityModelEntry.Place)
         case runningNow
@@ -61,13 +86,17 @@ enum ModelsWindowModel {
             }
         }
 
-        var section: Section {
+        /// The item's section; nil for a provider's, which is Local or Cloud by the catalog's flag
+        /// (`Section.forProvider(isLocal:)`), and for the find-and-add page, which the sidebar's foot opens.
+        var section: Section? {
             switch self {
             case .allModels, .usableNow, .bookmarked, .found: .models
-            case .provider, .providerPage, .addProvider: .providers
+            case .provider, .providerPage, .addProvider: nil
             case .defaults, .downloads: .setup
-            case .cluster: .clusters
-            case .place, .otherMac: .places
+            case .cluster, .huggingFaceJobs: .clusters
+            case .place(.thisMac): .local
+            case .place(.remote), .otherMac: .shared
+            case .place(.cloud): .cloud
             case .runningNow, .failedToday: .work
             }
         }
@@ -81,6 +110,7 @@ enum ModelsWindowModel {
             case .defaults: "Defaults"
             case .downloads: "Downloads"
             case .cluster(let id): id
+            case .huggingFaceJobs: "Hugging Face Jobs"
             case .usableNow: "Usable now"
             case .bookmarked: "Bookmarked"
             case .found: "Found"
@@ -99,6 +129,7 @@ enum ModelsWindowModel {
             case .defaults: "slider.horizontal.3"
             case .downloads: "arrow.down.circle"
             case .cluster: "server.rack"
+            case .huggingFaceJobs: "square.stack.3d.up"
             case .usableNow: "checkmark.circle"
             case .bookmarked: "bookmark"
             case .found: "magnifyingglass"
@@ -119,6 +150,7 @@ enum ModelsWindowModel {
             case .defaults: "defaults"
             case .downloads: "downloads"
             case .cluster(let id): "cluster.\(id)"
+            case .huggingFaceJobs: "huggingFaceJobs"
             case .usableNow: "usableNow"
             case .bookmarked: "bookmarked"
             case .found: "found"
@@ -138,6 +170,7 @@ enum ModelsWindowModel {
         case providerPage(String)
         case defaults, downloads
         case cluster(String)
+        case huggingFaceJobs
         case candidates(ModelCandidateRules.List)
         case table
     }
@@ -152,17 +185,31 @@ enum ModelsWindowModel {
         case .defaults: .defaults
         case .downloads: .downloads
         case .cluster(let id): .cluster(id)
+        case .huggingFaceJobs: .huggingFaceJobs
         default: item?.candidateList.map(Detail.candidates) ?? .table
         }
     }
 
-    /// Every item, by section, in the sidebar's order.
+    /// Every fixed item, by section, in the sidebar's order. Each where-it-runs section opens with its place's row (every model
+    /// there); the view adds the catalog's providers to Local and Cloud and the set-up clusters to Clusters.
     static let items: [(section: Section, items: [Item])] = [
         (.models, [.allModels, .usableNow, .bookmarked, .found]),
+        (.local, [.place(.thisMac)]),
+        (.shared, [.place(.remote)]),
+        (.cloud, [.place(.cloud)]),
+        (.clusters, [.huggingFaceJobs]),
         (.setup, [.defaults, .downloads]),
-        (.places, [.place(.thisMac), .place(.remote), .place(.cloud)]),
         (.work, [.runningNow, .failedToday])
     ]
+
+    /// A place row's words in its where-it-runs section: every model there.
+    static func placeRowTitle(_ place: ActivityModelEntry.Place) -> String {
+        switch place {
+        case .thisMac: "Every local model"
+        case .remote: "Every shared model"
+        case .cloud: "Every cloud model"
+        }
+    }
 
     /// `items` for a build tier: with the models-tab gate off, Downloads is not a row.
     static func items(modelsTabEnabled: Bool) -> [(section: Section, items: [Item])] {
@@ -177,27 +224,20 @@ enum ModelsWindowModel {
         let badge: Int
     }
 
-    /// The sidebar over the one list: each section's items with their badges, the Providers section after Models with one
-    /// item per provider the list names (local runtimes first, then cloud, each by name). Places lists This Mac, Remote, Cloud,
-    /// then `otherMacs` (a paired or cluster Mac each), in that order.
+    /// The sidebar over the one list: each section's fixed items with their badges, in `Section`'s order. Shared lists its
+    /// place row, then `otherMacs` (a Mac sharing its Fichero Projects with this one each). The catalog's provider rows and
+    /// the set-up clusters are the view's, split by `ModelsProviderRules.sidebarSplit`.
     /// `modelsTabEnabled` is the build tier's gate (`FeatureManager.isSettingsModelsTabEnabled`): when off, the Downloads row is not drawn.
     static func sidebar(
         _ models: [ActivityModelEntry], modelsTabEnabled: Bool = true, otherMacs: [String] = []
     ) -> [(section: Section, entries: [SidebarEntry])] {
-        var result: [(section: Section, entries: [SidebarEntry])] = []
-        for group in items(modelsTabEnabled: modelsTabEnabled) {
-            let items = group.section == .places ? group.items + otherMacs.map { Item.otherMac($0) } : group.items
-            result.append((section: group.section, entries: items.map {
-                SidebarEntry(item: $0, title: $0.title, icon: $0.icon, badge: badge($0, in: models))
-            }))
-            if group.section == .models {
-                let entries = providers(in: models).map {
-                    SidebarEntry(item: .provider($0), title: $0, icon: Item.provider($0).icon, badge: badge(.provider($0), in: models))
-                }
-                result.append((section: .providers, entries: entries))
-            }
+        items(modelsTabEnabled: modelsTabEnabled).map { group in
+            let items = group.section == .shared ? group.items + otherMacs.map { Item.otherMac($0) } : group.items
+            return (section: group.section, entries: items.map { item in
+                let title = if case .place(let place) = item { placeRowTitle(place) } else { item.title }
+                return SidebarEntry(item: item, title: title, icon: item.icon, badge: badge(item, in: models))
+            })
         }
-        return result
     }
 
     /// Every provider the one list names, This Mac's first, then remote, then cloud, each place's by name.
@@ -227,7 +267,7 @@ enum ModelsWindowModel {
         case .allModels: rows = models
         case .provider(let name): rows = models.filter { $0.provider == name }
         case .providerPage, .addProvider: rows = []  // drawn from the provider catalog, not the models answer
-        case .defaults, .downloads, .cluster: rows = []  // their own pages, not the models answer
+        case .defaults, .downloads, .cluster, .huggingFaceJobs: rows = []  // their own pages, not the models answer
         case .otherMac(let name): rows = models.filter { $0.place == .remote && $0.provider == name }
         case .place(let place): rows = models.filter { $0.place == place }
         case .runningNow: rows = models.filter { $0.active || !$0.usingNow.isEmpty }
