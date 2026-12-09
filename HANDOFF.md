@@ -1,18 +1,20 @@
-# Handoff: bug-7337 and models-providers-1 on lane-app-bugs
+# Handoff: app-bugs lane (generation 3 -> 4)
 
-## Items
-- #7337 done. Fix 9043110-era commits: every HSplitView child has min/ideal/max width (ProvidersView, MCPServersView, ScheduleEditorView, TriggerEditorView, WorkflowDiagramPreview); provider captions/errors wrap. Spec line `models.providers.key-entry-never-relayouts` (Spec-change trailer on its Test clause edit).
-- Reviewer finding 1 fixed (f442da745e): `ProvidersView(selected:)` init; `ProviderDetailSplitLayoutTests` drives the real ProvidersView. Never seen failing on the base (workers cannot build): the manager should run it on base and head.
-- #6588 partial: long-page layout test of `ModelsProviderPage` added (1115dca908), spec updated (883233f4f2).
+## State
+- Branch lane-app-bugs, based on origin/integration (the land branch; never rebase onto main), 13 commits ahead before this one, no merge commits.
+- #7085 fix is already in the history (recipes.py worth_only / cap exemption). #6588 provider views done up to 65fdff1f7c.
+- Generation 3 added no code. Ran: scripts/check_agent_commits_authored_as_claude.py -> OK. ruff: no .py files in the diff.
 
-## Left (WAITING on acceptance text for new sidebar rows)
-- Spend on the provider page; sidebar rows for defaults, downloads, clusters; deleting old ProvidersView/AISettingsView provider code; `settingsHasOnlyTheLink` test.
-- No test covers the frame changes in MCPServersView, ScheduleEditorView, TriggerEditorView, WorkflowDiagramPreview.
+## WAITING (maintainer ruling needed)
+- Remaining #6588 items: sidebar rows for defaults, downloads and clusters. Spec 26d4b7e669 keeps the old Settings provider code until those rows exist, and they have no acceptance text. Do not start without a ruling.
 
-## Commands run
-- Guards via precheck: last red was root HANDOFF.md placement; this file is requested by the loop and may be flagged again, remove it in a final commit if so.
-- Swift tests: none run.
+## Not verified
+- The second guard named in generation 2 notes was never identified; find it in scripts/ if needed.
+- tests/unit/recipes/test_finder_never_hides_a_fitting_card_7085.py was red (KeyError 'items', "Rejected library path ... failed_check=roots"), probably a sandbox path-roots mismatch. Unconfirmed. Run from fichero-server/ with the /Users/Shared/... path: `PYTHONPATH=src /Users/Shared/fichero-worker/venv/bin/python -m pytest <file> -q`.
+- swift-check not run.
+
+## Next
+- If no ruling: `git fetch origin && git rebase origin/integration`, re-run guards, print DONE with the WAITING list.
 
 ## Do not
-- Do not amend, squash or push; do not rebase onto main (land branch is origin/integration).
-- Rebase with `-i` needs GIT_SEQUENCE_EDITOR; plain `rebase -f` ignores it.
+- No empty commits, amend, push, or rebase onto main.
