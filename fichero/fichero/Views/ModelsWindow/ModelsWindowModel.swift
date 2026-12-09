@@ -294,6 +294,15 @@ enum ModelsWindowModel {
     }
 
     /// The row the Inspector shows: the selected id among the item's listed rows; nil when none is selected or it is not listed.
+    /// The verbs a model row takes in the context menu, in order (`models.window.columns-and-verbs-are-activitys`).
+    static let rowVerbs = ["Unload", "Delete"]
+
+    /// Activity's Mail rule for several rows selected: a verb is offered when ANY selected row's one button is it, and it
+    /// applies to those rows only, skipping the rest.
+    static func targets(of verb: String, in rows: [ActivityModelEntry]) -> [ActivityModelEntry] {
+        rows.filter { button(for: $0) == verb }
+    }
+
     static func selectedRow(_ id: ActivityModelEntry.ID?, in rows: [ActivityModelEntry]) -> ActivityModelEntry? {
         id.flatMap { id in rows.first { $0.id == id } }
     }
