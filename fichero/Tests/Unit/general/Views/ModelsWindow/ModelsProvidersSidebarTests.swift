@@ -73,6 +73,24 @@ import Testing
         #expect(ModelsWindowModel.detail(for: .allModels) == .table)
         #expect(ModelsWindowModel.detail(for: nil) == .table)
     }
+
+    /// Owner 2026-12-09: the sidebar splits the catalog's providers by its own local flag, Local then Cloud; the ones not
+    /// added show only while searching.
+    @Test func providersSplitIntoLocalAndCloudByTheCatalogsFlag() {
+        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [
+            .init(type: "apple_vision", enabled: true, hasKey: false, error: nil),
+            .init(type: "anthropic", enabled: true, hasKey: false, error: nil),
+            .init(type: "ollama", enabled: true, hasKey: false, error: nil)
+        ])
+        let split = ModelsProviderRules.sidebarSplit(rows, query: "")
+        #expect(split.local.map(\.type) == ["apple_vision", "ollama"])
+        #expect(split.cloud.map(\.type) == ["anthropic"])
+        let searched = ModelsProviderRules.sidebarSplit(rows, query: "cloud")
+        #expect(searched.local.isEmpty)
+        #expect(searched.cloud.map(\.type) == ["anthropic", "openai"])
+        #expect(ModelsWindowModel.Section.forProvider(isLocal: true) == .local)
+        #expect(ModelsWindowModel.Section.forProvider(isLocal: false) == .cloud)
+    }
 }
 
 /// `models.providers.add` (#6588): the words of the add page and when Save is offered.
@@ -107,24 +125,6 @@ import Testing
         #expect(ModelsProviderRules.canSave(row("ollama", local: true), key: ""))
         #expect(ModelsProviderRules.canSave(row("apple_vision", local: true, builtin: true), key: ""))
         #expect(!row("apple_vision", local: true, builtin: true).takesKey)
-    }
-
-    /// Owner 2026-12-09: the sidebar splits the catalog's providers by its own local flag, Local then Cloud; the ones not
-    /// added show only while searching.
-    @Test func providersSplitIntoLocalAndCloudByTheCatalogsFlag() {
-        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [
-            .init(type: "apple_vision", enabled: true, hasKey: false, error: nil),
-            .init(type: "anthropic", enabled: true, hasKey: false, error: nil),
-            .init(type: "ollama", enabled: true, hasKey: false, error: nil)
-        ])
-        let split = ModelsProviderRules.sidebarSplit(rows, query: "")
-        #expect(split.local.map(\.type) == ["apple_vision", "ollama"])
-        #expect(split.cloud.map(\.type) == ["anthropic"])
-        let searched = ModelsProviderRules.sidebarSplit(rows, query: "cloud")
-        #expect(searched.local.isEmpty)
-        #expect(searched.cloud.map(\.type) == ["anthropic", "openai"])
-        #expect(ModelsWindowModel.Section.forProvider(isLocal: true) == .local)
-        #expect(ModelsWindowModel.Section.forProvider(isLocal: false) == .cloud)
     }
 }
 
