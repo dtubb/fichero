@@ -449,6 +449,38 @@ def _emitters_missing_their_list() -> list[str]:
     return sorted(set(missing))
 
 
+class TestNoteAndActionRoutesNameTheirRows:
+    """POST /api/notes and POST /api/actions emit events whose id lists name
+    the created row (observable.change-events-carry-item-ids)."""
+
+    def _capture(self, monkeypatch) -> list[ChangeEvent]:
+        captured: list[ChangeEvent] = []
+        monkeypatch.setattr(
+            change_stream._change_hub, "emit",
+            lambda lib, event: captured.append(event) or 1,
+        )
+        return captured
+
+    def test_note_create_names_the_note(self, client, monkeypatch):
+        captured = self._capture(monkeypatch)
+        r = client.post("/api/notes", json={"title": "t", "body": "b", "kind": "zettel"})
+        assert r.status_code == 200, r.text
+        events = [e for e in captured if e.type == "note.created"]
+        assert len(events) == 1
+        assert events[0].note_ids == [r.json()["id"]]
+
+    def test_action_create_names_the_action(self, client, monkeypatch):
+        captured = self._capture(monkeypatch)
+        r = client.post("/api/actions", json={
+            "name": "A", "description": "d", "category": "custom", "tags": [],
+            "icon": "square", "node_template": {}, "nodes": [], "edges": [], "author": "",
+        })
+        assert r.status_code == 200, r.text
+        events = [e for e in captured if e.type == "action.created"]
+        assert len(events) == 1
+        assert events[0].action_ids == [r.json()["id"]]
+
+
 class TestEveryEmitterOfADomainFillsItsList:
     def test_every_literal_domain_event_passes_its_domains_id_list(self):
         """observable.change-events-carry-item-ids. A store of a domain updates the
