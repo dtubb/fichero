@@ -53,6 +53,29 @@ struct UndoableChangeTests {
         #expect(UndoableChange.register(["a2"], named: "No window", service: FakeEngine(), steps: nil) == nil)
     }
 
+    @Test("a run, an agent or an App Intent passes no window, so its change registers no step and the person's stack stays as it was")
+    func aChangeWithoutAWindowIsNotInAnyStack() async throws {
+        let steps = WindowSteps()
+        let engine = FakeEngine()
+        steps.register(["mine"], named: "My Move", engine: engine)
+
+        var ran = 0
+        let answer = try await UndoableChange.run(named: "Agent Rename", service: engine, steps: nil, {
+            ran += 1
+            return "agent-row"
+        }, auditIds: { [$0] })
+        try await UndoableChange.batch(
+            ["n1", "n2"], named: { UndoableChange.named("Delete", count: $0, one: "Note", many: "Notes") },
+            service: engine, steps: nil, change: { note in ran += 1; return ["row-\(note)"] }
+        )
+
+        #expect(answer == "agent-row" && ran == 3, "the changes themselves ran")
+        #expect(steps.undoName == "My Move", "the window's stack holds only the person's step")
+        steps.undo()
+        await settle(steps)
+        #expect(engine.sets == [["mine"]], "⌘Z took back only the person's step, never the agent's rows")
+    }
+
     @Test("a step over several things counts them (undo.naming.counts)")
     func namesCount() {
         #expect(UndoableChange.named("Delete", count: 1, one: "Note", many: "Items") == "Delete Note")
