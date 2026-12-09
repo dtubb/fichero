@@ -10,7 +10,9 @@ final class ProviderAnswersDecodeTests: XCTestCase {
         var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         while !FileManager.default.fileExists(atPath: dir.appendingPathComponent("fichero-server").path) {
             let parent = dir.deletingLastPathComponent()
-            guard parent != dir else { throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: "no fichero-server above \(#filePath)"]) }
+            guard parent != dir else {
+                throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: "no fichero-server above \(#filePath)"])
+            }
             dir = parent
         }
         let url = dir.appendingPathComponent("fichero-server/tests/contracts/fixtures/\(name).json")
