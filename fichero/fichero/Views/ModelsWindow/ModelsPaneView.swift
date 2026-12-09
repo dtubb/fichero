@@ -121,7 +121,7 @@ struct ModelsPaneView: View {
         // The macOS sidebar footer: Add Provider opens the find-and-add page in the detail pane
         // (`models.providers.add-button-at-sidebar-foot`).
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button { item = .addProvider } label: { Label(ModelsProviderRules.addButtonTitle, systemImage: "plus") }
+            Button { item = ModelsWindowModel.addButtonItem } label: { Label(ModelsProviderRules.addButtonTitle, systemImage: "plus") }
                 .buttonStyle(.borderless)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
@@ -175,21 +175,18 @@ struct ModelsPaneView: View {
 
     /// The cards for a Models item, else the one table over the models answer.
     @ViewBuilder private var content: some View {
-        if item == .addProvider {
-            findProviderPage
-        } else if case .providerPage(let type) = item {
-            providerPage(type)
-        } else if item == .defaults {
-            AISettingsView()
-        } else if item == .downloads {
-            LocalModelsSettingsView()
-        } else if case .cluster(let id) = item {
+        switch ModelsWindowModel.detail(for: item) {
+        case .findProvider: findProviderPage
+        case .providerPage(let type): providerPage(type)
+        case .defaults: AISettingsView()
+        case .downloads: LocalModelsSettingsView()
+        case .cluster(let id):
             if let cluster = clusters.first(where: { $0.id == id }) {
                 ModelsClusterPage(cluster: cluster, service: appState.hpcSignInService)
             } else {
                 ContentUnavailableView("This cluster is not set up.", systemImage: "server.rack")
             }
-        } else if let list = item?.candidateList {
+        case .candidates(let list):
             if let store {
                 VStack(spacing: 0) {
                     if let message = store.errorMessage { Text(message).foregroundStyle(.red).padding(6) }
@@ -198,8 +195,7 @@ struct ModelsPaneView: View {
             } else {
                 ContentUnavailableView("Open a project to find models for its steps.", systemImage: "magnifyingglass")
             }
-        } else {
-            table
+        case .table: table
         }
     }
 

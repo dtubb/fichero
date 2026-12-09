@@ -62,6 +62,17 @@ import Testing
     @Test func theFootButtonHasItsWords() {
         #expect(ModelsProviderRules.addButtonTitle == "Add Provider")
     }
+
+    /// `models.providers.add-button-at-sidebar-foot`: the foot button selects Add Provider, which is the find-and-add page in
+    /// the detail pane (no sheet); picking a provider there shows its page.
+    @Test func theFootButtonOpensTheAddPage() {
+        #expect(ModelsWindowModel.addButtonItem == .addProvider)
+        #expect(ModelsWindowModel.detail(for: ModelsWindowModel.addButtonItem) == .findProvider)
+        #expect(ModelsWindowModel.detail(for: .providerPage("openai")) == .providerPage("openai"))
+        #expect(ModelsWindowModel.detail(for: .usableNow) == .candidates(.usableNow))
+        #expect(ModelsWindowModel.detail(for: .allModels) == .table)
+        #expect(ModelsWindowModel.detail(for: nil) == .table)
+    }
 }
 
 /// `models.providers.add` (#6588): the words of the add page and when Save is offered.
