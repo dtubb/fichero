@@ -199,7 +199,8 @@ struct EngineReadinessProbe {
             // rather than letting the caller infer "never started" from silence.
             // Built as one String first: an OSLogMessage cannot be assembled by
             // concatenation, and the whole detail is safe to log publicly.
-            let detail = "nonce \(health.nonce ?? "none") is not ours (\(expectedNonce)); responder PID \(health.pid.map(String.init) ?? "unknown")"
+            let detail = "nonce \(health.nonce ?? "none") is not ours (\(expectedNonce)); "
+                + "responder PID \(health.pid.map(String.init) ?? "unknown")"
             probeLogger.warning(
                 "readiness: health=200 but \(detail, privacy: .public) → identityMismatch"
             )
