@@ -151,9 +151,16 @@ struct ModelsPaneView: View {
     private var thisMacLine: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("This Mac").font(.headline)
-            Text(answer.thisMac.map { "\($0.words)\($0.gpu.map { " · \($0)" } ?? "")" } ?? "—")
-                .font(.caption).foregroundStyle(.secondary)
+            if let mac = answer.thisMac {
+                Text("\(mac.macWords)\(mac.gpu.map { " · \($0)" } ?? "")")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text(mac.ficheroWords(appBytes: ActivityThisMac.appResidentBytes()))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("—").font(.caption).foregroundStyle(.secondary)
+            }
         }
+        .help(ActivityThisMac.help)
         .accessibilityIdentifier("models.sidebar.mac")
     }
 
