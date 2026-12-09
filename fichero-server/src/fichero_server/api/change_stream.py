@@ -136,7 +136,7 @@ class ChangeEvent(BaseModel):
     action_ids: list[str] = Field(default_factory=list)
     research_ids: list[str] = Field(default_factory=list)
     #: Which of a domain's row kinds the ids name, for a domain whose store holds
-    #: several lists: `citation` or `usage` for a citation event, `plan`, `checklist`,
+    #: several lists: `citation` for a citation event, `plan`, `checklist`,
     #: `source`, `note`, `task`, `project` or `step` for a research event. None for a
     #: domain with one row kind (#7235, #7236).
     row_kind: str | None = None

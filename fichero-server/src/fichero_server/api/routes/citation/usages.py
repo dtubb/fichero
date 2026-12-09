@@ -33,6 +33,7 @@ async def list_citation_usages(
     target_document_id: str | None = Query(default=None),
     reference_id: str | None = Query(default=None),
     stance: str | None = Query(default=None),
+    ids: list[str] | None = Query(default=None, description="Only these citation ids (a change event's citation_ids)"),
     db: Database = Depends(get_library_database),
 ) -> CitationUsageListResponse:
     """List body-pass citation usages extracted by ``citation_usage_extract``."""
@@ -43,6 +44,8 @@ async def list_citation_usages(
     if target_document_id is not None:
         filters["target_document_id"] = target_document_id
     rows = db.query(DocumentCitation, **filters)
+    if ids is not None:
+        rows = [c for c in rows if c.id in set(ids)]
 
     # Batch-lookup claims: collect all claim_ids, then query_in once instead of N+1 gets.
     claim_ids = set()

@@ -1211,6 +1211,7 @@ def list_claims_impl(
     include_descendants: bool = True,
     source_language: str | None = None,
     source_type: SourceType | None = None,
+    ids: list[str] | None = None,
     limit: int = 200,
     offset: int = 0,
 ) -> list[KnowledgeClaim]:
@@ -1224,14 +1225,18 @@ def list_claims_impl(
 
     # A statement resting only on pages in the Trash is out of view (`safety.trash.dependants-go-with-their-source`).
     trashed = trashed_document_ids(db)
-    if not trashed and not any((q, entity_id, curated_only, curation_state, claim_type, epistemic_status, source_document_id,
+    if ids is not None:
+        # A change event names rows: read those rows alone, then the filters below narrow them. An empty list matches nothing.
+        claims = visible_claims(db, db.query_in(KnowledgeClaim, "id", list(ids)) if ids else [], trashed)
+    elif not trashed and not any((q, entity_id, curated_only, curation_state, claim_type, epistemic_status, source_document_id,
                                 source_language, source_type)):
         # Nothing hides a statement and nothing narrows the list: the page is one bounded read in table order, the slice
         # `db.all` gave (perf-optimize 2026-11-27: 6,000 statements were hydrated to answer 500; a project has 50,000).
         # ponytail: a filtered list, or one with a page in the Trash, still reads the whole table; the rules live in Python
         # (`visible_claims` and the filters below) until they are written as SQL.
         return [_resolved_claim_copy(c) for c in db.query_page(KnowledgeClaim, limit=limit, offset=offset, order_by="rowid")]
-    claims = visible_claims(db, db.all(KnowledgeClaim), trashed)
+    else:
+        claims = visible_claims(db, db.all(KnowledgeClaim), trashed)
 
     # Apply filters
     if q:
@@ -1276,6 +1281,7 @@ async def list_claims(
     include_descendants: Annotated[bool, Query()] = True,
     source_language: Annotated[str | None, Query()] = None,
     source_type: Annotated[SourceType | None, Query()] = None,
+    ids: Annotated[list[str] | None, Query(description="Only these claim ids (a change event's claim_ids)")] = None,
     limit: Annotated[int, Query(ge=1, le=25000)] = 200,
     offset: Annotated[int, Query(ge=0)] = 0,
     db: Database = Depends(get_library_database),
@@ -1301,6 +1307,7 @@ async def list_claims(
         include_descendants=include_descendants,
         source_language=source_language,
         source_type=source_type,
+        ids=ids,
         limit=limit,
         offset=offset,
     )

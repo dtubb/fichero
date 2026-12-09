@@ -3,7 +3,7 @@
 from fichero_server.core.timeutil import utc_now
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from fichero_server.api.auth import action_context
@@ -137,9 +137,12 @@ async def create_search_source(
 @off_loop
 def list_search_sources(
     project_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
     db: Database = Depends(get_library_database),
 ) -> ResearchNotesListResponse:
     items = db.query(SearchSource, project_id=project_id)
+    if ids is not None:
+        items = [s for s in items if s.id in set(ids)]
     return ResearchNotesListResponse(items=items, count=len(items))
 
 
@@ -249,9 +252,12 @@ async def create_note(
 async def list_notes(
     project_id: str,
     task_id: str | None = None,
+    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
     db: Database = Depends(get_library_database),
 ) -> list[ResearchNote]:
     notes = db.query(ResearchNote, project_id=project_id)
+    if ids is not None:
+        notes = [n for n in notes if n.id in set(ids)]
     if task_id is not None:
         notes = [n for n in notes if n.task_id == task_id]
     items = sorted(notes, key=lambda n: n.created_at, reverse=True)
@@ -384,9 +390,12 @@ async def create_checklist(
 )
 async def list_checklists(
     project_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
     db: Database = Depends(get_library_database),
 ) -> ResearchNotesListResponse:
     items = db.query(ResearchChecklist, project_id=project_id)
+    if ids is not None:
+        items = [c for c in items if c.id in set(ids)]
     return ResearchNotesListResponse(items=items, count=len(items))
 
 

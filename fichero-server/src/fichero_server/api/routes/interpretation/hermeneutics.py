@@ -4,7 +4,7 @@ from fichero_server.core.timeutil import utc_now
 from datetime import datetime, timezone
 from typing import Any, TypeVar
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from fichero_server.api.main import get_library_database, get_library_database_for_write
@@ -434,9 +434,13 @@ async def list_interpretations(
     claim_id: str | None = None,
     document_id: str | None = None,
     act: InterpretiveActType | None = None,
+    ids: list[str] | None = Query(default=None, description="Only these interpretation ids (a change event's interpretation_ids)"),
     db: Database = Depends(get_library_database),
 ) -> InterpretationListResponse:
     rows = db.all(Interpretation)
+    if ids is not None:
+        wanted = set(ids)
+        rows = [r for r in rows if r.id in wanted]
     if framework_id is not None:
         rows = [r for r in rows if r.framework_id == framework_id]
     if claim_id is not None:
