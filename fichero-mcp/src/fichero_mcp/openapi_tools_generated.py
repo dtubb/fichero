@@ -2445,6 +2445,16 @@ def fichero_documents_import_files_together(
     return _rt.call("POST", "/api/documents/import-batch", params={"parent_id": parent_id}, files=_rt.multipart(fields, uploads))
 
 
+def fichero_documents_import_folder_upload(
+    *,
+    parent_id: Annotated[Optional[str], Field(description='Parent Id')] = None,
+    fields: Annotated[Optional[dict[str, str]], Field(description='Multipart text fields, name to value.')] = None,
+    uploads: Annotated[Optional[dict[str, str]], Field(description='Multipart files: form field name to a file path on the machine this MCP server runs on.')] = None,
+) -> Any:
+    "Import Folder Upload\n\nImport a folder from a client that cannot name a path the engine can read (multipart, one\n`files` part each, the part's filename the file's path inside the folder, `Top/sub/a.jpg`).\nThe tree is rebuilt under a temp folder with its relative paths, so files of one name in\ndifferent folders do not collide, and imported as a local folder drop is.\n\nRoute: POST /api/documents/import-folder-upload (toolset `documents`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", "/api/documents/import-folder-upload", params={"parent_id": parent_id}, files=_rt.multipart(fields, uploads))
+
+
 def fichero_documents_pages_in_icloud(
     *,
     folder_id: Annotated[Optional[str], Field(description="only this folder's pages")] = None,
@@ -10194,6 +10204,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_documents_create_group", "documents", "POST", "/api/documents/groups", fichero_documents_create_group),
     GeneratedTool("fichero_documents_ungroup", "documents", "POST", "/api/documents/groups/{group_id}/ungroup", fichero_documents_ungroup),
     GeneratedTool("fichero_documents_import_files_together", "documents", "POST", "/api/documents/import-batch", fichero_documents_import_files_together),
+    GeneratedTool("fichero_documents_import_folder_upload", "documents", "POST", "/api/documents/import-folder-upload", fichero_documents_import_folder_upload),
     GeneratedTool("fichero_documents_pages_in_icloud", "documents", "GET", "/api/documents/in-icloud", fichero_documents_pages_in_icloud),
     GeneratedTool("fichero_documents_missing_originals", "documents", "GET", "/api/documents/missing-originals", fichero_documents_missing_originals),
     GeneratedTool("fichero_documents_backfill_pdf_pages", "documents", "POST", "/api/documents/pdfs/backfill-pages", fichero_documents_backfill_pdf_pages),

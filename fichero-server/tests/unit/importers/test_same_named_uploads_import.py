@@ -84,3 +84,33 @@ def test_a_layout_file_that_names_its_image_pairs_with_that_image(db, client):
     holders = {p.document_id for p in db.all(SegmentPass)}
     assert ids["ELIT_WAN_00130_001r.jpg"] in holders
     assert ids["other.jpg"] not in holders
+
+
+def _drop_folder(client, files: list[tuple[str, bytes]]):
+    return client.post(
+        "/api/documents/import-folder-upload",
+        files=[("files", (name, data, "application/octet-stream")) for name, data in files],
+    )
+
+
+def test_an_uploaded_folder_keeps_its_folders_and_same_named_files_in_different_folders(db, client):
+    """#4579: a remote folder drop equals a local one: folder rows, and `a/p.jpg` beside `b/p.jpg`."""
+    response = _drop_folder(client, [("Box/a/p.jpg", _jpeg(10)), ("Box/b/p.jpg", _jpeg(200)), ("Box/top.jpg", _jpeg(90))])
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["folder_id"]
+    top = db.get(Document, body["folder_id"])
+    assert top.name == "Box"
+    names = {d.id: d.name for d in db.all(Document)}
+    assert sorted(n for n in names.values() if n.endswith(".jpg")) == ["p.jpg", "p.jpg", "top.jpg"]
+    folders = {d.name: d for d in db.all(Document) if d.name in ("a", "b")}
+    assert set(folders) == {"a", "b"}
+    assert all(f.parent_id == top.id for f in folders.values())
+    assert {d.parent_id for d in db.all(Document) if d.name == "p.jpg"} == {folders["a"].id, folders["b"].id}
+
+
+def test_an_uploaded_folder_refuses_a_path_that_climbs_or_is_absolute(db, client):
+    for bad in ("Box/../x.jpg", "/etc/x.jpg", "x.jpg"):
+        assert _drop_folder(client, [(bad, _jpeg(10))]).status_code == 422, bad
+    assert _drop_folder(client, [("A/x.jpg", _jpeg(1)), ("B/y.jpg", _jpeg(2))]).status_code == 422

@@ -3539,6 +3539,22 @@
         "response_model": "ImportBatchResponse"
       },
       {
+        "method": "POST",
+        "path": "/documents/import-folder-upload",
+        "operation_id": "import_folder_upload_api_documents_import_folder_upload_post",
+        "summary": "Import Folder Upload",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "parent_id",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "ImportFolderUploadResponse"
+      },
+      {
         "method": "GET",
         "path": "/documents/in-icloud",
         "operation_id": "pages_in_icloud_api_documents_in_icloud_get",
