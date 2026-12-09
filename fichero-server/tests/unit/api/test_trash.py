@@ -156,6 +156,17 @@ class TestTheListingIsTheFolderListingsShape:
         assert issubclass(route.response_model, DocumentListResponse)
 
 
+    def test_the_http_answer_carries_the_four_columns_beside_the_folder_listings_fields(self, db, client):
+        folder = _doc(db, "Letters", kind=DocType.folder)
+        _delete(db, _doc(db, "p.jpg", folder))
+
+        body = client.get("/api/documents/trash").json()
+
+        row = body["items"][0]
+        assert (body["count"], body["withheld"], body["total"]) == (1, 0, 1)
+        assert (row["name"], row["from_where"], row["deleted_by"], row["why"]) == ("p.jpg", "Letters", "ana", "Deleted by ana")
+        assert row["deleted_at"] is not None
+
     def test_the_contract_requires_the_rows_id(self):
         """The generated Swift client reads `id` as non-optional only while the schema requires it."""
         from fichero_server.api.routes.document.trash import TrashItem
@@ -276,6 +287,18 @@ class TestEmptyTrash:
         assert db.get(Document, keep.id) is not None
         assert [c.text for c in db.all(KnowledgeClaim)] == ["on a live page"]
         assert _trash(db).total == 0
+
+    def test_the_snapshot_before_emptying_says_before_so_settings_files_it_as_a_destructive_step(self, db, monkeypatch):
+        reasons: list[str] = []
+        monkeypatch.setattr(
+            "fichero_server.api.routes.document.documents.auto_snapshot_before_risky_operation",
+            lambda path, reason="", **_k: reasons.append(reason),
+        )
+        _delete(db, _doc(db, "p.jpg"))
+
+        registry.invoke(db, "document.empty_trash", {}, _ctx())
+
+        assert [r.startswith("Before ") for r in reasons] == [True]
 
     def test_no_snapshot_no_empty(self, db, monkeypatch):
         from fichero_server.db.storage_snapshots import SnapshotRefused
