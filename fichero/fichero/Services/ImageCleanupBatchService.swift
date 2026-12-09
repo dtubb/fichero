@@ -40,11 +40,11 @@ struct CleanupPreview: Equatable {
     let samples: [CleanupPreviewPage]
 }
 
-/// What the sheet needs from the engine: one preview, one apply, one undo.
+/// What the sheet needs from the engine: one preview, one apply, one undo (the set undo over the rows the apply wrote).
 @MainActor protocol ImageCleanupBatching {
     func preview(folderId: String, step: CleanupStep) async throws -> CleanupPreview
     func apply(folderId: String, step: CleanupStep) async throws -> String
-    func undo(batchId: String) async throws
+    func undo(batchId: String, pageIds: [String]) async throws
 }
 
 struct ImageCleanupBatchService: ImageCleanupBatching {
@@ -70,9 +70,14 @@ struct ImageCleanupBatchService: ImageCleanupBatching {
         return try JSONDecoder().decode(Components.Schemas.BatchResponse.self, from: data).batchId
     }
 
-    func undo(batchId: String) async throws {
-        _ = try await apiClient.api.undoBatchImageOperationApiImagesBatchApplyBatchIdUndoPost(
-            path: .init(batchId: batchId)).ok
+    /// The batch's rows are each page's newest live `image.set_operations` row; they go back together through
+    /// `POST /api/actions/audit/undo`, all or none. A page edited since refuses the whole set.
+    func undo(batchId: String, pageIds: [String]) async throws {
+        let log = try await apiClient.api.listAuditLogApiActionsAuditGet(query: .init(limit: 500)).ok.body.json
+        let rows = log.items.filter { $0.actionName == "image.set_operations" && !$0.undone && $0.inverseOf == nil }
+        let auditIds = pageIds.compactMap { page in rows.first { $0.targetIds.contains(page) }?.id }
+        guard auditIds.count == pageIds.count else { throw CleanupBatchError.rowsNotFound(batchId) }
+        _ = try await apiClient.api.undoSetApiActionsAuditUndoPost(body: .json(.init(auditIds: auditIds))).ok
     }
 
     private func request(folderId: String, step: CleanupStep) throws -> Components.Schemas.BatchImageApplyRequest {
@@ -84,4 +89,4 @@ struct ImageCleanupBatchService: ImageCleanupBatching {
     }
 }
 
-enum CleanupBatchError: Error, Equatable { case unknownStep(String) }
+enum CleanupBatchError: Error, Equatable { case unknownStep(String), rowsNotFound(String) }

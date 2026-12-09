@@ -230,13 +230,6 @@ class BatchImageApplyRequest(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict, description="the step's settings, for an operation that adds a chain step")
 
 
-class BatchImageUndoResponse(BaseModel):
-    batch_id: str
-    deleted_child_ids: list[str]
-    #: Pages whose chain lost the step this batch added.
-    removed_step_document_ids: list[str] = Field(default_factory=list)
-
-
 class BatchApplyPreviewItem(BaseModel):
     document_id: str
     name: str
@@ -927,6 +920,11 @@ def _render_and_append(
     """Render ``op`` against the source image, stamp the derived preview path +
     timestamp, and append it to the chain. Shared by crop/rotate/enhance/
     remove_background so the render→append sequence lives in one place."""
+    return _append_operation(db, document_id, _render_op(document_id, source_path, op, page))
+
+
+def _render_op(document_id: str, source_path: Path, op: dict[str, Any], page: int) -> dict[str, Any]:
+    """Render ``op`` against the source image and stamp its derived preview path, timestamp and recipe card."""
     base = _load_source_image(source_path, page=page)
     derived = _apply_operation(base, op)
     op["derived_path"] = _write_derived_image(document_id, page, derived)
@@ -934,7 +932,7 @@ def _render_and_append(
     # The recipe on the row, as a rendition's `steps` row has it: the operation, its settings (`params`), the card, and for a
     # batch the `batch_id` (`prep.derived-image-records-its-recipe`).
     op.setdefault("card", {"method": str((op.get("params") or {}).get("method") or op.get("op")), "model_id": None})
-    return _append_operation(db, document_id, op)
+    return op
 
 
 def crop_image_impl(
@@ -1304,7 +1302,7 @@ async def batch_apply_image_operation(
         )
         try:
             if operation_request is None:
-                await asyncio.to_thread(_append_batch_step, db, image, request, batch.batch_id)
+                await asyncio.to_thread(_append_batch_step, db, image, request, batch.batch_id, ctx)
                 item.inputs["chain_document_id"] = image.id
                 item.status = BatchItemStatus.COMPLETED
                 item.completed_at = datetime.now(timezone.utc)
@@ -1372,38 +1370,16 @@ async def batch_apply_image_operation(
     return BatchResponse.from_batch(batch, include_items=True)
 
 
-def _append_batch_step(db: Database, image: Document, request: BatchImageApplyRequest, batch_id: str) -> None:
-    source_path, page = _resolve_source_and_page(db, image, 1)
-    step = {**_chain_step(request), "page": page, "who": "person", "batch_id": batch_id}
-    _render_and_append(db, image.id, source_path, step, page)
-
-
-@router.post("/batch-apply/{batch_id}/undo", response_model=BatchImageUndoResponse)
-async def undo_batch_image_operation(
-    batch_id: str,
-    db: Database = Depends(get_library_database_for_write),
-    ctx: "ActionContext" = Depends(action_context),
-) -> BatchImageUndoResponse:
-    """Reverse every completed derived child recorded by an image batch."""
-    batch = await get_batch_manager(db).get_batch(batch_id)
-    if batch is None or batch.workflow_id != "image.batch_apply":
-        raise HTTPException(status_code=404, detail="Image batch not found")
-    child_ids = [
-        child_id
-        for item in batch.items
-        for child_id in item.inputs.get("child_ids", [])
-    ]
-    stepped = [item.inputs["chain_document_id"] for item in batch.items if item.inputs.get("chain_document_id")]
-    for document_id in stepped:  # a chain batch: the step it added leaves each page's chain, the other steps stay
-        kept = [op for op in _chain_ops_snapshot(db, document_id) if op.get("batch_id") != batch_id]
-        await asyncio.to_thread(set_operations_impl, db, document_id, kept)
-    for child_id in child_ids:
-        child = db.get(Document, child_id)
-        if child and child.deleted_at is None:
-            await asyncio.to_thread(
-                registry.invoke, db, "document.delete", {"doc_id": child_id}, ctx
-            )
-    return BatchImageUndoResponse(batch_id=batch_id, deleted_child_ids=child_ids, removed_step_document_ids=stepped)
+def _append_batch_step(
+    db: Database, image: Document, request: BatchImageApplyRequest, batch_id: str, ctx: "ActionContext"
+) -> None:
+    """Add the batch's stamped step to a page's chain as the audited `image.set_operations`, so the set undo takes it back."""
+    _, page = _resolve_source_and_page(db, image, 1)
+    step = {**_chain_step(request), "page": page, "who": "person", "batch_id": batch_id, "created_at": utc_now().isoformat()}
+    step.setdefault("card", {"method": str((step.get("params") or {}).get("method") or step.get("op")), "model_id": None})
+    registry.invoke(
+        db, "image.set_operations", {"document_id": image.id, "operations": [*_chain_ops_snapshot(db, image.id), step]}, ctx
+    )
 
 
 @router.post("/crops/batch", response_model=ImageBatchCropResponse)

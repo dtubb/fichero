@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,13 @@ from PIL import Image
 from fichero_server.api.routes.workflow import batch as batch_routes
 from fichero_server.models import DocType, Document, FileType
 from fichero_server.execution.batch import BatchManager
+
+
+@pytest.fixture(autouse=True)
+def engine_temp_dir_is_this_tests_own(tmp_path_factory, monkeypatch):
+    """The editor writes under `tempfile.gettempdir()/fichero-image-edits`; with TMPDIR unset that is the shared /tmp,
+    where another user's copy of the folder makes the write a PermissionError (#7316)."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path_factory.mktemp("engine-tmp")))
 
 
 def _image(db, folder: Document, name: str) -> Document:
@@ -70,9 +78,10 @@ def test_batch_crop_creates_one_child_per_image_and_undo_restores_all(
     assert [db.get(Document, source.id).model_dump(mode="json") for source in sources] == source_rows
     assert [_hash(source) for source in sources] == source_hashes
 
-    undone = client.post(f"/api/images/batch-apply/{payload['batch_id']}/undo")
-    assert undone.status_code == 200
-    assert set(undone.json()["deleted_child_ids"]) == set(child_ids)
+    # The batch is taken back by the one undo, over the rows its own answer names; its old route is gone.
+    assert client.post(f"/api/images/batch-apply/{payload['batch_id']}/undo").status_code in (404, 405)
+    undone = client.post("/api/actions/audit/undo", json={"audit_ids": applied.headers["X-Fichero-Audit-Ids"].split(",")})
+    assert undone.status_code == 200, undone.text
     assert all(db.get(Document, child_id).deleted_at is not None for child_id in child_ids)
 
 

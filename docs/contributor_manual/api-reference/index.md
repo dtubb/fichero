@@ -754,9 +754,8 @@ its required `document_ids`, returning `ImageBatchCropResponse` with children.
 
 `POST /api/images/batch-apply` applies one crop or split spec to all images in
 a required folder (`BatchImageApplyRequest`) and returns `BatchResponse` with
-per-item state. `POST /api/images/batch-apply/{batch_id}/undo` reverses its
-completed derived children and returns `BatchImageUndoResponse`; unknown or
-non-image batch ids return `404`.
+per-item state. Its answer names the audit rows it wrote in `X-Fichero-Audit-Ids`;
+`POST /api/actions/audit/undo` over those rows takes the whole batch back.
 
 !!! note
     This is a static render of the committed contract schema. For live,

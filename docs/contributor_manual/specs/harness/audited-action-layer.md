@@ -182,6 +182,7 @@ Earlier documents, now folded in or kept as the manual:
   classed by-design with that reason; `undo_mutation` goes in step 1.2. The behaviour is [OK]
   when the guard reports no violation. Pinned:
   `fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py`.
+  Was: `undo_mutation` is deleted (`undo.one-path.one-engine-door`, #7255).
 - `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
   `api/routes/` writes outside a registered action without a recorded class and reason.
   `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 341 of 566 mutating
