@@ -3,7 +3,7 @@ import SwiftUI
 /// The Models and Cluster window (`models.window.is-activitys-shape`, #6588): one `Window` scene, opened from the Window menu.
 struct ModelsWindow: View {
     var body: some View {
-        ModelsPaneView(searchInToolbar: true)
+        ModelsPaneView(ownWindow: true)
             .navigationTitle(ModelsWindowModel.windowTitle)
             .frame(minWidth: 900, minHeight: 480)
             .accessibilityIdentifier("models.window")
