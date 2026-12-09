@@ -1001,10 +1001,10 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   prefix first), and the cached tokens and their saving show in Cost. Baseline: the same instructions are resent on every
   page, nothing cached. Test: test_cloud_prompt_cache_marker_7336 (the marker is
   on the shared prefix, never on the page's own part).
-- `recipes-run.speed.one-call-many-outputs` — **[GAP]** (#7336) the four Normalise and Translate outputs (expanded, regularised,
+- `recipes-run.speed.one-call-many-outputs` — **[PARTIAL]** (#7336; built: on a cloud model the levels of Normalise and Translate are read in one request per page returning JSON keyed by level, each level's run taking its own, a missing key fails that page, `test_one_call_four_outputs_7336.py`; left: several short pages or lines packed to a request up to a token budget) the four Normalise and Translate outputs (expanded, regularised,
   modernised, English) come from one request per page, or per few pages, returning all four as structured fields; short
   pages and line-level jobs are packed several to a request up to a token budget. Baseline: four steps, each reading all
-  92 pages. Test (to write): test_one_call_four_outputs_7336.
+  92 pages. Test: test_one_call_four_outputs_7336.
 - `recipes-run.speed.cloud-batch-api` — **[GAP]** (#7336) a run may choose the provider's batch API (Anthropic Message
   Batches, OpenAI Batch, about half the price, results within hours) as "cheaper, later"; Activity shows the step as waiting
   on the provider, and the cap counts the batch price. Baseline: no batch path. Test (to write):

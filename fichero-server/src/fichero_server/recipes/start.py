@@ -54,6 +54,26 @@ LEVEL_PROMPTS = {
 }
 _LEVEL_TAIL = (" Use the existing transcription as context where it is given; read the image where it is silent. "
                "Return only the text, line by line.")
+
+
+def _level_prompt(target: str) -> str | None:
+    """What the model is asked for one level (or a translation `translation:<code>`); None for a level Fichero lacks."""
+    from fichero_server.recipes.answers import TRANSLATION_PREFIX
+
+    if target.startswith(TRANSLATION_PREFIX):
+        from fichero_server.recipes.names import language_name
+
+        return f"Translate this page into {language_name(target[len(TRANSLATION_PREFIX):])}." + _LEVEL_TAIL
+    return LEVEL_PROMPTS[target] + _LEVEL_TAIL if target in LEVEL_PROMPTS else None
+
+
+def together_for(asked: list[str]) -> list[dict] | None:
+    """The levels one page is read at in a single request (`recipes-run.speed.one-call-many-outputs`): each with its key
+    and prompt. Fewer than two readings are a plain run."""
+    group = [{"key": t, "prompt": p} for t in asked if (p := _level_prompt(t))]
+    return group if len(group) > 1 else None
+
+
 #: Kraken finds the lines and the step's vision model (a cloud or MLX pin) reads each one (the line reader).
 READ_LINES_WITH_A_MODEL = "read_lines_kraken_vision"
 #: Apple Vision as a line finder only, for print and typescript: its lines, none of its text (#5451).
@@ -757,21 +777,19 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
             from fichero_server.recipes.answers import TRANSLATION_PREFIX, normalise_levels
 
             asked, _ = normalise_levels(settings.get("target") or ["regularised"])
+            together = together_for(asked)  # every level run knows the others: one request per page answers them all
             for target in asked:
                 run = entry
                 if target.startswith(TRANSLATION_PREFIX):
-                    from fichero_server.recipes.names import language_name
-
-                    language = target[len(TRANSLATION_PREFIX):]
-                    config = {"reading_kind": "translation", "reading_level": None,
-                              "prompt": f"Translate this page into {language_name(language)}." + _LEVEL_TAIL}
-                    run = {**entry, "translation": language}  # the run belongs to the Translate stage, not Normalise (#6452)
+                    config = {"reading_kind": "translation", "reading_level": None, "prompt": _level_prompt(target)}
+                    run = {**entry, "translation": target[len(TRANSLATION_PREFIX):]}  # the run belongs to the Translate stage, not Normalise (#6452)
                 elif target in LEVEL_PROMPTS:
-                    config = {"reading_kind": "transcription", "reading_level": target,
-                              "prompt": LEVEL_PROMPTS[target] + _LEVEL_TAIL}
+                    config = {"reading_kind": "transcription", "reading_level": target, "prompt": _level_prompt(target)}
                 else:
                     skip(sid, f"{label}: Fichero has no level {target!r} to write", None)
                     continue
+                if together:
+                    config["together"] = together
                 runs.append({**run, "tool_config": {"analyze": config}})
             continue
         if job == "find-names-tag-words" and [str(k).casefold() for k in settings.get("kinds") or []] == [NO_KINDS]:

@@ -2958,6 +2958,26 @@ async def vision(
                 _LLM_RESULT_CACHE[_cache_key] = result
         return result
 
+    # Every reading of a step's levels from one request for the page, on a cloud model (#7336).
+    if not _runs_on_this_mac(config):
+        from fichero_server.llm.cloud_pages import read_together
+
+        asked: list[str] = []
+
+        async def _ask(combined: str) -> str:
+            asked.append(combined)
+            return await vision(images, combined, config, language=language, recognition_only_ok=recognition_only_ok)
+
+        try:
+            mine = await read_together(_ask, prompt, images, (config.provider, config.model))
+        except ValueError:  # an answer that was no good is not kept: the page's retry asks again
+            with _LLM_RESULT_CACHE_LOCK:
+                for combined in asked:
+                    _LLM_RESULT_CACHE.pop(_vision_cache_key(config, combined, images), None)
+            raise
+        if mine is not None:
+            return mine
+
     # Get LangChain model
     await _ensure_managed_local_provider_ready(config, capability="vision")
     model = get_langchain_model(config)
