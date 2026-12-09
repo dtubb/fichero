@@ -96,20 +96,20 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
         for query in [staged.baseQuery, staged.localQuery] { SecItemDelete(query as CFDictionary) }
     }
 
-    private func attributes(for key: MLDSA65.PrivateKey) -> [String: Any] {
+    private func attributes(for signer: MLDSA65.PrivateKey) -> [String: Any] {
         [
-            kSecValueData as String: key.integrityCheckedRepresentation,
+            kSecValueData as String: signer.integrityCheckedRepresentation,
             kSecAttrDescription as String: Self.algorithm,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock
         ]
     }
 
-    private func add(_ key: MLDSA65.PrivateKey) throws {
-        var status = SecItemAdd(baseQuery.merging(attributes(for: key)) { $1 } as CFDictionary, nil)
+    private func add(_ signer: MLDSA65.PrivateKey) throws {
+        var status = SecItemAdd(baseQuery.merging(attributes(for: signer)) { $1 } as CFDictionary, nil)
         if status == errSecDuplicateItem { throw KeychainError.status(status) }  // another device or process won: load it
         if Self.needsLocalFallback(status) {
             Self.logger.warning("No keychain entitlement (OSStatus \(status)): the owner key is kept on this Mac only, not synced")
-            status = SecItemAdd(localQuery.merging(attributes(for: key)) { $1 } as CFDictionary, nil)
+            status = SecItemAdd(localQuery.merging(attributes(for: signer)) { $1 } as CFDictionary, nil)
         }
         guard status == errSecSuccess else {
             Self.logger.error("Could not store the owner key: OSStatus \(status)")
@@ -118,10 +118,10 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
     }
 
     /// Replaces the stored item's key and algorithm in one update.
-    private func overwrite(with key: MLDSA65.PrivateKey) throws {
-        var status = SecItemUpdate(baseQuery as CFDictionary, attributes(for: key) as CFDictionary)
+    private func overwrite(with signer: MLDSA65.PrivateKey) throws {
+        var status = SecItemUpdate(baseQuery as CFDictionary, attributes(for: signer) as CFDictionary)
         if status == errSecItemNotFound || Self.needsLocalFallback(status) {
-            status = SecItemUpdate(localQuery as CFDictionary, attributes(for: key) as CFDictionary)
+            status = SecItemUpdate(localQuery as CFDictionary, attributes(for: signer) as CFDictionary)
         }
         guard status == errSecSuccess else {
             Self.logger.error("Could not replace the owner key: OSStatus \(status)")
