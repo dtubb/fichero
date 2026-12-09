@@ -205,7 +205,7 @@ filters Activity by `model:`.
   was found. *Built:* `ModelsTreeView` and `ModelsProviderTree` (the groups, the totals, the per-row memory of closed groups).
   *Also built:* the Account, Using now and Last failed lines are the Inspector's (`ModelsWindowModel.inspectorLines`), and a
   row's button is in its context menu (`ModelsTreeView`).
-  *Tests:* ModelsProviderTreeTests.
+  *Tests:* ModelsProviderTreeTests. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProviderTreeTests.swift`.
 - `models.window.places-in-order` — **[PARTIAL]** (#6588; app; owner 2026-12-09) the sidebar is grouped by where a model
   runs (`models.window.providers-and-models-in-the-sidebar`), and each of those sections opens with its place's row: Local
   with every local model, Shared Fichero Projects with every shared model and then each other Mac sharing its Fichero
@@ -230,7 +230,7 @@ filters Activity by `model:`.
   Activity's (`activity.pane.columns-from-the-header`, `activity.pane.fix-button-has-words`). *Test:* `ModelsWindowVerbsTests.swift`. **Built:** the row's one button as a rule (`ModelsWindowModel.button`), tested in `ModelsWindowLayoutTests.swift`. **Also built:** `ModelsTreeView` is a `Table` of `ModelsTreeNode` rows (disclosure per provider) whose header
   menu shows and hides Where, Size, Memory and Fits, its columns kept in `models.pane.columns` (written only on a real
   change, #7184); the context menu offers Unload and Delete over the selection by the Mail rule (`ModelsWindowModel.targets`),
-  Delete of several asking once (`ModelsWindowStore.pendingDeletes`). Tested in `ModelsWindowLayoutTests.verbsOverSeveralRows`.
+  Delete of several asking once (`ModelsWindowStore.pendingDeletes`). Tested in `ModelsWindowLayoutTests.verbsOverSeveralRows`. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift`.
 - `models.window.needs-you-badge` — **[PARTIAL]** (#6588) each sidebar item is badged with its rows needing you (broken,
   no credit, needs key, not reachable), and those rows sort first. *Test:* `ModelsWindowNeedsYouTests.swift`. **Built:** the count and the sort (`ModelsWindowModel.badge`, `needsYouFirst`), tested in `ModelsWindowLayoutTests.swift`. **Also built:** the badge drawn on each sidebar item (`ModelsWindowModel.sidebar`), tested in `ModelsWindowSceneTests.swift`. **Not built:** a "no credit" row, which the engine does not yet report.
 
@@ -242,7 +242,7 @@ filters Activity by `model:`.
   language), served as cards by `GET /api/recipes/candidates` with `runs_here`, `cannot_run_because` and `runs_on`, and
   Set Up's finder with "Searching online…" (`ModelFinderStore.searchOnline`); built in the window: its Search field and its Found item, tested over the route's captured answer in
   `ModelsWindowCandidatesAnswerTests.theSearchIsTheFinder`) the window's search IS the recipe finder's job: one search, one kept result, one card shape; nothing is
-  searched twice and no second catalogue exists.
+  searched twice and no second catalogue exists. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowCandidatesAnswerTests.swift`.
 - `models.bookmark.kept-not-added` — **[PARTIAL]** (#5460, #6588) a found card is BOOKMARKED, never "added": Bookmark keeps
   the card in the one kept list (`discovery/`, a `bookmarked` mark beside `found_for`) without downloading it, so it
   survives the next search letting it go; Download fetches a bookmarked card; Remove Bookmark lets it go when it is not
@@ -258,13 +258,13 @@ filters Activity by `model:`.
   credit, Usable now lists Kraken's cards and no OpenRouter card; Bookmarked lists the HF reader as "After download". *Test
   (to write):* the window's Usable now equals the candidates route's usable set for a seeded store. **Built:** the acceptance's three cards through `ModelCandidateRules` in `ModelCandidateRulesTests.swift::acceptanceLists`; **Built (2026-12-09):** the equality against the route's own answer: `ModelsWindowCandidatesAnswerTests.usableNowEqualsTheRoutesUsableSet`
   over `fichero-server/tests/contracts/fixtures/model_candidates.json`, captured from `GET /api/recipes/candidates` with a
-  seeded store (an MLX reader complete here, a bookmarked HF reader not downloaded, the built-in cards).
+  seeded store (an MLX reader complete here, a bookmarked HF reader not downloaded, the built-in cards). *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelCandidateRulesTests.swift`.
 - `models.row.use-for-a-step` — **[OK]** (#5611, #5612; built: `POST /api/recipes/candidates/use` sets a step's
   reader as a project override "chosen by you", and Set Up's step menu calls it; built 2026-12-09: the window's Use for…
   menu on a usable card (`ModelCandidatesListView`, `ModelCandidateRules.useForSteps`, tested in
   `ModelCandidateRulesTests.useForSteps`) through `RecipeSetupStore.useCandidate`) Use for…
   on a usable card offers the open project's steps that take its kind and sets it as that step's model; the Start plan
-  shows it at once.
+  shows it at once. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelCandidateRulesTests.swift`.
 
 ### A3. Providers and Models in the sidebar, search over every model, add a model, and the window replaces Settings' AI panes (owner 2026-11-24)
 

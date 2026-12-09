@@ -136,7 +136,7 @@ find and add one.
   ModelsProvidersSidebarTests, searchFindsAvailableProvidersGroupedAddedAndAvailable; ModelsProvidersEngineAnswersTests, aNotAddedOpenRouterIsFoundBySearchAsAvailable (a provider not added, such as OpenRouter, is found from the engine's real catalog).
 - `models.providers.add-button-at-sidebar-foot` — **[OK]** (#6588; owner 2026-12-08; app) the sidebar has an "Add Provider"
   button at its foot (a + with its label, the macOS sidebar footer). It opens the find-and-add page in the detail pane,
-  never a sheet. *Built:* the button in the sidebar's bottom inset selects the find page; it opens the add page with step 2.3. The item-to-page rule is `ModelsWindowModel.detail(for:)`. *Test:* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage.
+  never a sheet. *Built:* the button in the sidebar's bottom inset selects the find page; it opens the add page with step 2.3. The item-to-page rule is `ModelsWindowModel.detail(for:)`. *Test:* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift`.
 - `models.providers.add` — **[PARTIAL]** (#6588; app) picking an available provider, or the foot button, opens the add flow in the
   detail pane: what the provider is, what it costs, what it reads, then the key (paste, Save to Keychain, Test) on the same
   page. A provider that needs no key (a local runtime) shows Add only. *Built:* `ModelsProviderAddPage` in the detail pane (what it is, cost, what it reads, key field, Save to Keychain through `setAPIKey`, Test after saving) and `ModelsProviderRules.addWords`/`canSave`. *Not built:* a server URL for Ollama and LM Studio. *Tests:* ModelsProvidersAddTests (the words, when Save is offered).
