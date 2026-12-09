@@ -189,10 +189,14 @@ filters Activity by `model:`.
 
 ### A. The window and its bones
 
-- `models.window.is-activitys-shape` — **[PARTIAL]** (#6588, #4307) the window is a `NavigationSplitView` with a source
+- `models.window.is-activitys-shape` — **[OK]** (#6588, #4307) the window is a `NavigationSplitView` with a source
   list (Models: All Models, Usable now, Bookmarked, Found; Providers; Places, Work), the one table and the Inspector, laid out by a pane kind (`PaneKind.models`) so a main
   window can show it as a pane; the toolbar leads with Activity's run controls; the bottom bar is the filter.
-  *Test:* `ModelsWindowLayoutTests.swift` (the three sections, the pane kind, the Inspector follows the selection). **Built:** the sidebar's three sections and the rule that groups the one list under each item (`ModelsWindowModel`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift`. **Also built:** the `Window` scene "Models & Cluster" (Window menu, id `models-cluster`), `PaneKind.models`, `ModelsPaneView` (the `NavigationSplitView`, the one table of size, memory, fits here, account, using now and last failed, and the Inspector), reading the one list through `ModelsAnswerStore`, which Activity's Models tree shares. Tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift` (the window id and title, the pane kind, the sidebar from the model, the needs-you sort, the Inspector following the selection, the shared store) and `ActivityWindowSelectionStateTests.swift` (the scene is a `Window` that removes its commands; the main scene's Window menu opens it). **Also written, without a view test:** the Models section (Usable now the default item, Bookmarked, Found), its Search field and a button column on the rows. **Not built:** the This Mac row's pressure, the run controls, the filter and the column menu.
+  *Test:* `ModelsWindowLayoutTests.swift` (the three sections, the pane kind, the Inspector follows the selection). **Built:** the sidebar's three sections and the rule that groups the one list under each item (`ModelsWindowModel`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift`. **Also built:** the `Window` scene "Models & Cluster" (Window menu, id `models-cluster`), `PaneKind.models`, `ModelsPaneView` (the `NavigationSplitView`, the one table of size, memory, fits here, account, using now and last failed, and the Inspector), reading the one list through `ModelsAnswerStore`, which Activity's Models tree shares. Tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift` (the window id and title, the pane kind, the sidebar from the model, the needs-you sort, the Inspector following the selection, the shared store) and `ActivityWindowSelectionStateTests.swift` (the scene is a `Window` that removes its commands; the main scene's Window menu opens it). **Also written, without a view test:** the Models section (Usable now the default item, Bookmarked, Found), its Search field and a button column on the rows. **Also built (2026-12-09):** in the Models & Cluster window the toolbar leads with Activity's run controls
+  (`ActivityRunControlsBar`) and ends with the search (the owner's ruling: the filter is the toolbar's search there; the
+  pane in a main window keeps the bottom field); the This Mac line carries Activity's own pressure row
+  (`ActivityMacStateRow` over the open project's `ActivityStore.machine`); the column menu is
+  `models.window.columns-and-verbs-are-activitys`.
 - `models.window.list-is-a-tree` — **[OK]** (#6588; app) the list of This Mac, a place, a provider, All Models and Usable now is
   hierarchical, like Finder's list view: one disclosure row per provider or runtime (Apple Intelligence, Kraken, MLX, spaCy),
   its models nested under it, in the Name, Where, Size, Memory and Fits columns. A provider's row shows the totals the engine
@@ -266,7 +270,7 @@ filters Activity by `model:`.
   further (cards, Hugging Face, Zenodo and the cloud providers' lists: by name, job, script, language or period) through
   the one `find-models` job (`models.search.is-the-finder`), not a second catalogue. *Test:*
   `ModelsWindowLayoutTests.swift::searchOverTheList`. **Built:** the filter over the models answer's rows; in the Models & Cluster
-  window the field is the toolbar's search at the top right (`ModelsPaneView(searchInToolbar:)`), while the pane mounted in
+  window the field is the toolbar's search at the top right (`ModelsPaneView(ownWindow:)`), while the pane mounted in
   the shell window keeps its bottom field (#3163). **Not built:**
   the cloud providers' model lists and a search by job, script, language or period over rows that are not cards.
 - `models.apple-intelligence.is-a-provider-and-a-model` — **[OK]** (#6588, owner 2026-11-24: "missing today") on a Mac where

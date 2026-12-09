@@ -1,12 +1,14 @@
+import FicheroAPIClient
 import SwiftUI
 
 /// The Models and Cluster window's pane (`models.window.is-activitys-shape`, #6588): a source list (This Mac, Places, Work),
 /// the one table and the Inspector, drawn from `ModelsWindowModel` over the engine's one models answer. It decides nothing:
 /// the sections, the order, the badges and the Inspector's lines are the model's.
 struct ModelsPaneView: View {
-    /// The Models & Cluster window's own search, in its toolbar at the top right; the pane mounted in the shell window keeps
-    /// its bottom field, because there the one toolbar search is ContentView's (#3163).
-    var searchInToolbar = false
+    /// True in the Models & Cluster window: its toolbar leads with Activity's run controls and ends with the search, at the
+    /// top right. The pane mounted in the shell window keeps its bottom field and no run controls, because there the one
+    /// toolbar search and the run controls are ContentView's (#3163).
+    var ownWindow = false
     @Environment(LibraryManager.self) private var libraryManager
     @Environment(AppState.self) private var appState
     @State private var answer = ActivityModelsAnswer()
@@ -57,7 +59,7 @@ struct ModelsPaneView: View {
             // pane's own bottom field, never a second `.searchable` (#3163).
             content
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if !searchInToolbar {
+                    if !ownWindow {
                         PaneFilterBar {
                             PaneFilterField(text: $search, prompt: "Search models", accessibilityID: "models.search") {
                                 Text("Nothing to filter yet")
@@ -84,7 +86,10 @@ struct ModelsPaneView: View {
                     .accessibilityIdentifier("models.toolbar.inspector")
             }
         }
-        .modifier(ToolbarSearch(enabled: searchInToolbar, text: $search))
+        .toolbar {
+            if ownWindow { ToolbarItem(placement: .navigation) { ActivityRunControlsBar() } }
+        }
+        .modifier(ToolbarSearch(enabled: ownWindow, text: $search))
         .background {
             Color.clear.sheet(isPresented: $addsModel) {
                 ModelsAddByAddressSheet(store: store) { addsModel = false; item = .bookmarked }
@@ -159,6 +164,11 @@ struct ModelsPaneView: View {
 
     private func loadClusters() async { clusters = await appState.hpcSignInService.listClusters() }
 
+    /// The Mac's state as the first open project's engine last sent it (Activity's store); nil before any answer.
+    private var machineState: Components.Schemas.MachineState? {
+        (libraryManager.openLibraries.first ?? libraryManager.globalLibrary)?.activityStore.machine
+    }
+
     /// This Mac's own line at the top of the sidebar, from `this_mac` of the answer: the whole Mac's memory and load (every
     /// app on it) first, then Fichero's share of it on its own line, so neither reads as Fichero's own.
     private var thisMacLine: some View {
@@ -169,6 +179,11 @@ struct ModelsPaneView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Text("Of that, \(mac.ficheroWords(appBytes: ActivityThisMac.appResidentBytes()))")
                     .font(.caption).foregroundStyle(.secondary)
+                // The Mac's pressure, heat, paging, power and the models the engine holds: Activity's own row.
+                if let machine = machineState {
+                    ActivityMacStateRow(readings: ActivityPopoverSummary.macReadings(
+                        machine, processCpuPercent: nil, cpuCount: ProcessInfo.processInfo.activeProcessorCount))
+                }
             } else {
                 Text("—").font(.caption).foregroundStyle(.secondary)
             }
