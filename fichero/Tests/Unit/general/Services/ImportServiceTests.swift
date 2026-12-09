@@ -46,7 +46,9 @@ struct ImportServiceTests {
         }
         #expect(!ImportService.isSpreadsheet(URL(fileURLWithPath: "/Drop/a.csv")))
 
-        let answer = Data(#"{"records":[{"nombre":"Carta 1","fecha":"1901"},{"nombre":"Carta 2","_unmapped":{}}],"count":2,"dry_run":true}"#.utf8)
+        let answer = Data(
+            #"{"records":[{"nombre":"Carta 1","fecha":"1901"},{"nombre":"Carta 2","_unmapped":{}}],"count":2,"dry_run":true}"#.utf8
+        )
         let records = try SpreadsheetRecords(responseData: answer)
         #expect(records.count == 2)
         #expect(records.sample == ["fecha: 1901, nombre: Carta 1", "nombre: Carta 2"])
