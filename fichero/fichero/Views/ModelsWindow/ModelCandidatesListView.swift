@@ -43,7 +43,15 @@ struct ModelCandidatesListView: View {
     private func cardRow(_ entry: ModelsWindowStore.Entry) -> some View {
         let card = entry.card
         return HStack {
-            Text(card.name).frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 4) {
+                Text(card.name)
+                // A bookmarked card is kept, not added (`models.bookmark.kept-not-added`): the glyph says so.
+                if entry.facts.bookmarked {
+                    Image(systemName: "bookmark.fill").foregroundStyle(.secondary).help("Bookmarked: kept in your list")
+                        .accessibilityLabel("Bookmarked")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(card.size).frame(width: 90, alignment: .leading)
             Text(ModelCandidateRules.usableWords(entry.facts)).frame(width: 190, alignment: .leading)
             if let verb = ModelCandidateRules.verb(entry.facts) {
