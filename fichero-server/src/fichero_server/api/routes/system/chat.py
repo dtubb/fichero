@@ -153,9 +153,6 @@ class ChatRequest(BaseModel):
     max_kg_claims: int = Field(default=12, ge=0, le=100)
     provider: Optional[str] = None  # e.g., "openai", "anthropic", "ollama"
     model: Optional[str] = None  # e.g., "gpt-4o-mini", "claude-3-haiku"
-    # Ids of `pending` tool calls of this conversation: run the confirmed ones, drop the declined ones.
-    confirm_tool_calls: list[str] = Field(default_factory=list)
-    decline_tool_calls: list[str] = Field(default_factory=list)
 
     model_config = ConfigDict(extra="allow")
 
@@ -182,7 +179,7 @@ class ToolCall(BaseModel):
     actor: str
     audit_id: str | None = None
     is_mutation: bool | None = None
-    status: str = "ok"  # pending (held for the person's confirm) | running | ok | error | declined
+    status: str = "ok"  # pending | running | ok | error (Swift ToolCall.Status)
 
 
 class ChatResponse(BaseModel):
@@ -610,9 +607,9 @@ def _build_history_messages(
 # live chat handler. The loop is the DEFAULT chat path (#2067 — the Research
 # surface chats with the library through audited tools); FICHERO_CHAT_TOOLS=0
 # is the kill switch back to the single-shot RAG path. The agent is offered
-# every registered action; a read runs, a call to any other action is held as a
-# `pending` tool call until the person confirms it on a later turn (`_settle_held_calls`).
-# A model/provider that cannot bind tools degrades
+# read parity (every `read_only=True` action) PLUS a small explicit write
+# allowlist (`chat_tools.CHAT_WRITE_ALLOWLIST`); every OTHER mutation is refused
+# (recorded, never invoked). A model/provider that cannot bind tools degrades
 # gracefully to single-shot inside `_run_chat_tools_loop` rather than failing
 # the turn.
 
@@ -643,16 +640,17 @@ async def _run_chat_tools_loop(
     config: Any = None,
     may_read: Any = None,
 ) -> tuple[str, list[ToolCall]]:
-    """Run the bounded chat-tools agent loop.
+    """Run the bounded chat-tools agent loop (read parity + selected writes).
 
-    Binds :func:`chat_agent_tools` as tools, then loops: ask the model; if it emits
-    tool calls, dispatch each read through the audited ``dispatch_tool_call`` choke
-    point and hold every other call as a ``pending`` tool call (not run); feed
-    results back; repeat until the model returns a final text answer or the
-    iteration cap is hit.
+    Binds the read-only actions PLUS the explicit write allowlist
+    (:func:`chat_agent_tools`) as tools, then loops: ask the model; if it emits
+    tool calls, dispatch each allowed one (a read, or an allowlisted write)
+    through the audited ``dispatch_tool_call`` choke point and refuse any
+    off-allowlist mutation; feed results back; repeat until the model returns a
+    final text answer or the iteration cap is hit.
 
     Returns ``(final_text, tool_calls)`` — ``tool_calls`` records every call the
-    model made (dispatched reads and held changes) for the ``ToolCallCard``
+    model made (dispatched calls and refused mutations) for the ``ToolCallCard``
     UI. Any tool call that fails to resolve or dispatch is recorded as an error
     tool_call rather than aborting the whole chat turn.
     """
@@ -662,6 +660,7 @@ async def _run_chat_tools_loop(
         chat_agent_tools,
         dispatch_tool_call,
         is_read_only_action,
+        is_write_allowed,
         resolve_action_name,
     )
     from fichero_server.actions.registry import ActionNotFoundError  # noqa: PLC0415
@@ -746,10 +745,13 @@ async def _run_chat_tools_loop(
                 )
                 continue
 
-            # A change is held, not run: the person confirms it in the transcript (EPIC #1848).
+            # Read-parity + selected-writes gate (EPIC #1848): a read-only
+            # action, or a mutation on the explicit write allowlist, may be
+            # dispatched. Every OTHER mutation is refused (recorded, never
+            # invoked).
             read_ok = is_read_only_action(canonical)
             is_mutation = not read_ok
-            if not read_ok:
+            if not read_ok and not is_write_allowed(canonical):
                 tool_calls.append(
                     ToolCall(
                         id=call_id,
@@ -757,21 +759,22 @@ async def _run_chat_tools_loop(
                         params=args,
                         actor=actor,
                         is_mutation=True,
-                        status="pending",
+                        status="error",
                     )
                 )
                 convo.append(
                     ToolMessage(
                         content=(
-                            f"held: '{canonical}' changes data; nothing has run. It runs only "
-                            "after the person confirms it. Tell them what it will change."
+                            f"denied: '{canonical}' mutates state and is not on the "
+                            "chat write allowlist"
                         ),
                         tool_call_id=call_id,
                     )
                 )
                 continue
 
-            # A read — dispatch through the audited choke point.
+            # Allowed call (read, or an allowlisted write) — dispatch through
+            # the audited choke point.
             try:
                 result = dispatch_tool_call(
                     db,
@@ -820,57 +823,6 @@ async def _run_chat_tools_loop(
 
     text = getattr(response, "content", "") if response is not None else ""
     return text, tool_calls
-
-
-def _settle_held_calls(
-    db: Database, conv: Conversation, request: ChatRequest, ctx: ActionContext, may_read: Any
-) -> tuple[list[ToolCall], list[str]]:
-    """Run the held calls this request confirms and drop the ones it declines.
-
-    Only a ``pending`` tool call stored on this conversation's assistant messages is touched; an id that
-    is not held, or is already settled, does nothing. A confirmed call goes through ``dispatch_tool_call``
-    as the signed-in person, so ``registry.invoke`` audits it and refuses it when their role may not run it.
-    Returns the settled calls and one note per call for the model.
-    """
-    from fichero_server.actions.chat_tools import dispatch_tool_call  # noqa: PLC0415
-
-    confirm, decline = set(request.confirm_tool_calls), set(request.decline_tool_calls)
-    settled: list[ToolCall] = []
-    notes: list[str] = []
-    if not confirm and not decline:
-        return settled, notes
-    for message in conv.messages:
-        for held in message.get("tool_calls") or []:
-            call_id = held.get("id")
-            if held.get("status") != "pending" or call_id not in confirm | decline:
-                continue
-            if call_id in decline:
-                held["status"] = "declined"
-                notes.append(f"The person declined '{held['action_name']}'; it did not run.")
-            else:
-                try:
-                    result = dispatch_tool_call(
-                        db,
-                        held["action_name"],
-                        held.get("params") or {},
-                        actor=ctx.actor or "chat",
-                        origin_window=ctx.origin_window,
-                        run_id=ctx.run_id,
-                        library_path=ctx.library_path,
-                        may_read=may_read,
-                    )
-                    held["status"], held["audit_id"] = "ok", result.audit_id
-                    notes.append(
-                        f"The person confirmed '{held['action_name']}'; it ran: {json.dumps(result.result, default=str)}"
-                    )
-                except Exception as exc:  # noqa: BLE001 - a refused or failed change is reported, not raised
-                    logger.warning("confirmed chat tool call failed: %s -> %s", held["action_name"], exc)
-                    held["status"] = "error"
-                    notes.append(f"The person confirmed '{held['action_name']}'; it failed: {exc}")
-            settled.append(ToolCall(**held))
-    if settled:
-        conv.messages = list(conv.messages)  # reassigned so the edited dicts are saved
-    return settled, notes
 
 
 @router.post("")
@@ -940,7 +892,6 @@ async def _chat(request: ChatRequest, db: Database, ctx: ActionContext, may_read
     )
 
     # Add user message
-    settled, held_notes = _settle_held_calls(db, conv, request, ctx, may_read)
     conv.messages.append({"role": "user", "content": request.message})
     conv.updated_at = utc_now()
 
@@ -1019,7 +970,6 @@ async def _chat(request: ChatRequest, db: Database, ctx: ActionContext, may_read
     messages = [
         SystemMessage(content=_build_chat_system_prompt(bool(context_docs))),
         *history_messages,
-        *[SystemMessage(content=note) for note in held_notes],
         HumanMessage(content=user_prompt),
     ]
 
@@ -1037,11 +987,7 @@ async def _chat(request: ChatRequest, db: Database, ctx: ActionContext, may_read
         response_text = message_text(response.content)
 
     # Add assistant message
-    assistant_message: dict[str, Any] = {"role": "assistant", "content": response_text}
-    if held := [c.model_dump() for c in tool_calls if c.status == "pending"]:
-        assistant_message["tool_calls"] = held  # kept so a later turn can confirm or decline them
-    conv.messages.append(assistant_message)
-    tool_calls = settled + tool_calls
+    conv.messages.append({"role": "assistant", "content": response_text})
     conv.updated_at = utc_now()
 
     # Save conversation to database

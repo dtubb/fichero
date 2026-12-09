@@ -69996,20 +69996,6 @@
             "type": "string",
             "nullable": true,
             "title": "Model"
-          },
-          "confirm_tool_calls": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Confirm Tool Calls"
-          },
-          "decline_tool_calls": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Decline Tool Calls"
           }
         },
         "additionalProperties": true,
