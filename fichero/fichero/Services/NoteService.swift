@@ -146,6 +146,16 @@ final class NoteService {
         }
     }
 
+    /// The notes a change event named, in ONE request (`GET /api/notes?ids=`). Leaves the service's own
+    /// list alone: the store splices the answer.
+    func fetch(ids: [String]) async throws -> [NoteItem] {
+        guard !ids.isEmpty else { return [] }
+        syncLibraryPath()
+        let response = try await client.api.listNotesApiNotesGet(.init(query: .init(ids: ids)))
+        guard case .ok(let okResponse) = response else { throw NoteServiceError.unexpectedResponse }
+        return try okResponse.body.json.items.map { try note(from: $0) }
+    }
+
     func load(linkedDocumentId: String) async {
         await load(query: .init(linkedDocumentId: linkedDocumentId))
     }
