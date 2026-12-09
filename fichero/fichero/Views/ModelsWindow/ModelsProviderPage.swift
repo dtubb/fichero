@@ -9,6 +9,9 @@ struct ModelsProviderPage: View {
     let store: ModelsProvidersStore
     /// The names of the models the engine lists under this provider.
     let models: [String]
+    /// The on-device runtimes' store (`AppState.localInferenceStore`): a managed local runtime's page draws its downloads,
+    /// provisioning and services from it. Nil draws none.
+    var localInference: LocalInferenceStore?
     @State private var key = ""
     @State private var testResult: String?
     @State private var isWorking = false
@@ -39,6 +42,11 @@ struct ModelsProviderPage: View {
                     if let failure = store.failure { Text(failure).foregroundStyle(.red) }
                 }
             }
+            if let localInference, ModelsProviderRules.runtimeControls(row) != .none {
+                let full = ModelsProviderRules.runtimeControls(row) == .runtimeAndModels
+                LocalRuntimeModelsView(store: localInference, providerType: row.type, showRuntime: full, showServices: full,
+                                       modelsTitle: "On-Device Models", hidesEmptyCatalog: false)
+            }
             Section("Models") {
                 if models.isEmpty {
                     Text("None listed yet.").foregroundStyle(.secondary)
@@ -50,6 +58,9 @@ struct ModelsProviderPage: View {
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
         .navigationTitle(row.name)
+        .task(id: row.type) {
+            if ModelsProviderRules.runtimeControls(row) != .none { await localInference?.load() }
+        }
         .accessibilityIdentifier("models.provider.page")
     }
 

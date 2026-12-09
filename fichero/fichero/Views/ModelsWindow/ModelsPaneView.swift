@@ -251,7 +251,8 @@ struct ModelsPaneView: View {
     @ViewBuilder private func providerPage(_ type: String) -> some View {
         if let row = providers?.rows.first(where: { $0.type == type }), let providers {
             if row.isAdded, !addedHere.contains(type) {
-                ModelsProviderPage(row: row, store: providers, models: answer.models.filter { $0.provider == row.name }.map(\.name))
+                ModelsProviderPage(row: row, store: providers, models: answer.models.filter { $0.provider == row.name }.map(\.name),
+                                   localInference: appState.localInferenceStore)
             } else {
                 ModelsProviderAddPage(row: row, store: providers) { addedHere.insert(type) }
             }

@@ -131,6 +131,22 @@ import Testing
         #expect(ModelsProviderRules.keyActions(row(local: true, hasKey: false)).isEmpty)
     }
 
+    /// `models.providers.settings-links-here`: a managed local runtime's page carries its own controls, MLX its runtime too.
+    @Test func aManagedRuntimesPageCarriesItsControls() {
+        func local(_ type: String, local: Bool = true) -> ModelsProviderRules.Row {
+            ModelsProviderRules.rows(
+                catalog: [.init(type: type, name: type, summary: "", isLocal: local, isBuiltin: false, hasKey: false)],
+                added: [.init(type: type, enabled: true, hasKey: false, error: nil)]
+            )[0]
+        }
+        #expect(ModelsProviderRules.runtimeControls(local("omlx")) == .runtimeAndModels)
+        #expect(ModelsProviderRules.runtimeControls(local("kraken")) == .models)
+        #expect(ModelsProviderRules.runtimeControls(local("spacy")) == .models)
+        #expect(ModelsProviderRules.runtimeControls(local("whisper")) == .models)
+        #expect(ModelsProviderRules.runtimeControls(local("ollama")) == ModelsProviderRules.RuntimeControls.none)
+        #expect(ModelsProviderRules.runtimeControls(local("openai", local: false)) == ModelsProviderRules.RuntimeControls.none)
+    }
+
     @Test func whereItRunsIsInWords() {
         #expect(ModelsProviderRules.whereItRuns(row(local: true, hasKey: false)) == "On this Mac")
         #expect(ModelsProviderRules.whereItRuns(row(hasKey: true)) == "In the cloud, by Prov")
