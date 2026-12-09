@@ -7,7 +7,7 @@ struct SettingsAIView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.openWindow) private var openWindow
 
-    static let linkTitle = "Open Models & Cluster…"
+    nonisolated static let linkTitle = "Open Models & Cluster…"
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,4 +27,10 @@ struct SettingsAIView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
+}
+
+#Preview("Settings AI") {
+    SettingsAIView()
+        .environment(AppState())
+        .frame(width: 560, height: 420)
 }

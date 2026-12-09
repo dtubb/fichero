@@ -21,7 +21,6 @@ struct ModelsPaneView: View {
     /// The clusters set up for this Mac: one sidebar row each (`models.providers.settings-links-here`).
     @State private var clusters: [HpcSignInService.Cluster] = []
     @State private var addsCluster = false
-    @State private var addressText = ""
 
     /// The derived lists are worked out when the answer or the item changes, not on each redraw.
     @State private var rows: [ActivityModelEntry] = []
@@ -72,7 +71,11 @@ struct ModelsPaneView: View {
                     .accessibilityIdentifier("models.toolbar.inspector")
             }
         }
-        .background { Color.clear.sheet(isPresented: $addsModel) { addSheet } }
+        .background {
+            Color.clear.sheet(isPresented: $addsModel) {
+                ModelsAddByAddressSheet(store: store) { addsModel = false; item = .bookmarked }
+            }
+        }
         .background {
             Color.clear.sheet(isPresented: $addsCluster) {
                 AddClusterSheet(service: appState.hpcSignInService) { Task { await loadClusters() } }
@@ -85,37 +88,6 @@ struct ModelsPaneView: View {
         .onChange(of: item) { refresh() }
         .onChange(of: search) { refresh() }
         .accessibilityIdentifier("models.pane")
-    }
-
-    // MARK: Add by id or URL
-
-    /// One field for a Hugging Face id or address (or a Zenodo address); the engine reads it and keeps the card.
-    private var addSheet: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Add a model by id or URL").font(.headline)
-            TextField("Hugging Face id or address, or a Zenodo address", text: $addressText)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("models.add.address")
-            if let message = store?.errorMessage { Text(message).foregroundStyle(.red) }
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { addsModel = false }
-                Button("Add") {
-                    Task {
-                        if await store?.addByAddress(addressText) == true {
-                            addressText = ""
-                            addsModel = false
-                            item = .bookmarked
-                        }
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(ModelsWindowModel.addAddress(addressText) == nil)
-                .accessibilityIdentifier("models.add.confirm")
-            }
-        }
-        .padding(20)
-        .frame(width: 460)
     }
 
     // MARK: Sidebar
@@ -134,7 +106,7 @@ struct ModelsPaneView: View {
                     }
                 }
             }
-            clusterRows
+            ModelsClusterSection(clusters: clusters) { addsCluster = true }
         }
         .navigationSplitViewColumnWidth(min: 190, ideal: 220)
         // The macOS sidebar footer: Add Provider opens the find-and-add page in the detail pane
@@ -162,20 +134,6 @@ struct ModelsPaneView: View {
             Text("Providers could not be read: \(failure)").font(.caption).foregroundStyle(.red)
         } else if providers != nil, groups.added.isEmpty, search.isEmpty {
             Text("No providers yet").font(.caption).foregroundStyle(.secondary)
-        }
-    }
-
-    /// One row per cluster and the button that adds one (`models.providers.settings-links-here`).
-    @ViewBuilder private var clusterRows: some View {
-        Section(ModelsWindowModel.Section.clusters.title) {
-            ForEach(clusters) { cluster in
-                Label(cluster.name, systemImage: ModelsWindowModel.Item.cluster(cluster.id).icon)
-                    .tag(ModelsWindowModel.Item.cluster(cluster.id))
-                    .accessibilityIdentifier("models.sidebar.\(ModelsWindowModel.Item.cluster(cluster.id).identifier)")
-            }
-            Button { addsCluster = true } label: { Label("Add a Cluster…", systemImage: "plus") }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("models.sidebar.addCluster")
         }
     }
 
