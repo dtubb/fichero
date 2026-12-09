@@ -383,7 +383,7 @@ final class ClaimStore: ObservableDomainStore {
             do {
                 let rows = try await self.entityService.listClaims(limit: max(ids.count, 1), ids: ids)
                 guard self.scope == requested else { return }  // superseded by another selection
-                ClaimSplice.apply(rows, ids: ids, dropsMissing: dropsMissing, scope: requested, into: &self.claims, graphs: self.graphs)
+                ClaimSplice.apply(rows, dropsMissingOf: dropsMissing ? ids : nil, scope: requested, into: &self.claims, graphs: self.graphs)
             } catch {
                 self.log.error("Failed to fetch the claims a change event named: \(error.localizedDescription, privacy: .public)")
             }

@@ -24,7 +24,8 @@ final class CitationStoreSpliceTests: XCTestCase {
             SpliceTransport.Stub(pathContains: "/outbound", body: SpliceTransport.list([]))
         ])
 
-        store.apply(try SpliceTransport.event("citation.created", ["citation_ids": ["c1"], "document_ids": ["doc-1"], "row_kind": "citation"]))
+        let payload: [String: Any] = ["citation_ids": ["c1"], "document_ids": ["doc-1"], "row_kind": "citation"]
+        store.apply(try SpliceTransport.event("citation.created", payload))
         try await SpliceTransport.settle(requests: 3)
 
         XCTAssertEqual(store.inbound.compactMap(\.id), ["c1"])
