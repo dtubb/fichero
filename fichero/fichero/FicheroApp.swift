@@ -211,8 +211,7 @@ struct FicheroApp: App {
         // rather than being spelled out both here and in
         // `currentEngineProvisioningInputs`, with nothing forcing the two to agree.
         let interactiveLaunch = !(env["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
-            || env["XCODE_RUNNING_FOR_PLAYGROUNDS"] == "1"
-            || isRunningXCTests()
+            || env["XCODE_RUNNING_FOR_PLAYGROUNDS"] == "1" || isRunningXCTests()
             || suppressesBootSideEffectsForUITesting())
         // Nothing but the health check dials the engine until it has answered health (`engine.launch.no-engine-call-before-ready`);
         // `EngineReadinessProbe` opens the gate.
