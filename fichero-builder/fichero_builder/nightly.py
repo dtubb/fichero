@@ -188,6 +188,19 @@ class Runners:
 
 
 def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> bool:
+    """The nightly's parts (`_run_parts`) with the tip run (tip_full) beside them: it starts on its own thread, nothing in the parts waits
+    for it, and the night's process ends only after it (a red case is a base red and a step, never a red night)."""
+    tip = threading.Thread(target=tip_full.run, args=(r.tip, sha, night, r.tree), name="tip-full") if r.tip else None
+    if tip:
+        tip.start()
+    try:
+        return _run_parts(cfg, r, sha, night, alert)
+    finally:
+        if tip:
+            tip.join()
+
+
+def _run_parts(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> bool:
     """The nightly of one frozen sha: check and DMG together, then the smoke, then the publish and the text, only if all green.
     A red part: nothing is published and ONE alert names the part. Returns whether it published."""
     def row(state, detail=""):
@@ -207,8 +220,6 @@ def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str],
         journal.append("nightly", state=f"{name}-{'green' if rc == 0 else 'red'}", night=night, sha=sha, detail=red_detail(out) if rc else out[-300:], log=log)
     first = (("check", r.check), ("dmg", r.dmg)) + ((("ci", lambda s: r.ci(s, night)),) if r.ci else ())  # hosted CI beside the local verify
     ts = [threading.Thread(target=part, args=(n, f)) for n, f in first]
-    if r.tip:  # beside the parts, never one of them: a red case is a base red and a step, not a red night
-        ts.append(threading.Thread(target=tip_full.run, args=(r.tip, sha, night, r.tree)))
     [t.start() for t in ts]
     [t.join() for t in ts]
     if any(rc for rc, _ in results.values()):
