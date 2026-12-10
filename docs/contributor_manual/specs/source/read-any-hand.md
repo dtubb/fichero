@@ -137,6 +137,10 @@ index, the scribe sets and the date interval do not exist yet.
     puts it: this Mac, a cloud call, or the whole recipe on a cluster or on Hugging Face Jobs, inside the recipe's
     caps and its allow-cloud settings, with the results coming back the same way. If it is not in the recipe it is
     something the person chooses to run later, on a selection, in the place they pick.
+12. **Four answers** (2026-12-09). The same scribe is built before dating from the hand. A hand's reader is compared
+    only with the cloud readers the person has already set up in the Models window, inside their caps; nothing new is
+    signed up for. The three hand steps are in a recipe for handwritten material by default, on this Mac, and can be
+    taken out. A person with no cloud reader sees "not compared: your pages stay on this Mac", with no nudge.
 
 ## Prior art / best practices (what the field has, and what it has not)
 
@@ -783,15 +787,17 @@ not restate: one gesture, one queue and one progress line (`correct.ui.one-gestu
   test_plain_words_guard.py (a sentence with a listed word fails; every stage's sentence renders with its figures).
 - `hands.journey.compared-with-readers-they-could-use` — **[GAP]** (#5440 → #7388) engine. When a hand's reader is
   measured, the readers the person could otherwise use are run on the same held-out pages by the same scorer: the
-  specialist readers on this Mac or free to download for the script, and the cloud readers the project has allowed,
-  only under the project's cloud answer and cap (`llm/egress.py` `require_project_yes`, `recipes/cloud_cap.py`). A
-  cloud reader the project has not allowed is listed as "not compared: your pages stay on this Mac", and nothing is
-  sent to find out. The sentence says "as good as or better than" only where the difference is beyond the project's
+  specialist readers on this Mac or free to download for the script, and only those cloud readers the person has
+  already set up in the Models window, inside their caps and the project's cloud answer (`llm/egress.py`
+  `require_project_yes`, `recipes/cloud_cap.py`). Nothing new is signed up for, no key is asked for and no reader is
+  suggested for the comparison (owner 2026-12-09). A person who has set up no cloud reader, or whose project keeps
+  its pages on this Mac, sees one line, "not compared: your pages stay on this Mac", with no nudge to allow the cloud
+  and no figure borrowed from elsewhere; nothing is sent to find out. The sentence says "as good as or better than" only where the difference is beyond the project's
   noise band on the report half; otherwise it says which reader is better and by how much, or "too close to tell". A
   reading made for the comparison is kept as a reading of that page and reused, never run twice
   (`training.ab.same-pages-one-scorer`). *Test (to write):* test_hand_compared_with_other_readers.py (a project that
-  said no to the cloud makes no request and lists the cloud reader as not compared; a difference inside the noise band
-  reads "too close to tell").
+  said no to the cloud makes no request and shows the one not-compared line; a cloud reader that is not set up in
+  Models is never run or named; a difference inside the noise band reads "too close to tell").
 - `hands.journey.asks-for-the-lines-that-teach-most` — **[GAP]** (#6280 → #7389) engine. For a hand that is not read
   well the answer carries an ask: a number of lines and the lines themselves, taken from the step's one queue
   (`correct.ui.least-sure-first`) and spread over at least ten pages so that the silent draw has pages to set aside.
@@ -875,8 +881,8 @@ and the rulings of `compute/remote-compute.md`.
   (`source.train.caps-apply-to-training`, `llm/egress.py`). A step that is not in the recipe never runs by itself:
   the person runs it later, on a selection (pages, a folder, a hand), in the place they pick, with its plan and price
   shown before it starts (`training.place.cost-before-train`), as one audited action. A recipe assembled for
-  handwritten material has the three steps by default, on this Mac, and the person can take any of them out or put
-  it back as with any step (`wide.ready.adding-a-step-is-on-its-stage-page`). *Test (to write):*
+  handwritten material has the three steps by default, on this Mac (owner 2026-12-09), and the person can take any of
+  them out or put it back as with any step (`wide.ready.adding-a-step-is-on-its-stage-page`). *Test (to write):*
   test_hand_step_by_itself_or_later.py (a step in the recipe on a priced place runs by itself inside the cap and is
   held in words past it; a step not in the recipe starts only by the person's action on a selection, with a place).
 - `hands.recipe.each-step-on-the-place-they-choose` — **[GAP]** (#5238 → #7394) engine. Each of the three steps can
@@ -1168,6 +1174,8 @@ App.
 
 ### Stage 3 — The same scribe, and the hand's part of a date (beside the journey)
 
+Ruled by the owner on 2026-12-09: the same scribe (Step 3.1) is built before dating from the hand (Step 3.2).
+
 #### Step 3.1 — The same scribe: hand sets proposed across the archive, with evidence, measured (#7359)
 - Behaviours: `hands.scribe.same-hand-proposed-with-evidence`, `hands.scribe.measured-on-known-writers`, `hands.scribe.years-apart-reported`
 - Tests: test_same_scribe_proposals.py, test_same_scribe_measured.py
@@ -1310,35 +1318,36 @@ other notice here is a status line in its pane.
 
 ## Open questions for the owner
 
-1. **Rank the two results that sit beside reading.** (a) The same scribe (section K) and (b) the hand's part of a
-   date (section L) share the hand index of Step 2.2. Recommended order: (a) then (b), because (b)'s strongest reason
-   is (a)'s accepted sets, and (a) has the clearer public measure; both after the journey (Steps 2.7 to 2.11). The
-   owner may rank either above Stage 2's later steps.
-2. **Are the five thresholds the right ones for the internal bar?** The table in the Intent sets them (10% at 50 lines
+1. **Are the five thresholds the right ones for the internal bar?** The table in the Intent sets them (10% at 50 lines
    on half the hands, 5% at 400 on three in four; at or under the best specialist and cloud readers; calibration error
    0.05 and trusted coverage 70%; 7.5 seconds a page in 24 GB; a fifth less error from redundancy). Recommended: keep
    them until Stage 0's report, then fix them in the registered protocol before the claim round; they may be tightened
    then, never loosened after a blind row exists.
-3. **Who corrects the private hands' held-out pages?** The internal bar needs 8 private hands with person-checked
+2. **Who corrects the private hands' held-out pages?** The internal bar needs 8 private hands with person-checked
    held-out pages (about 400 pool lines and 5 held-out pages in each half per hand). Ruled by the manager on
    2026-11-30: the benchmark takes what exists and says "not enough checked yet" until then. Recommended: keep that,
    and count the private track as short rather than fill it with model-checked pages.
-4. **Which frontier model for the ceiling and the builder's cloud baseline?** Ruled by the manager on 2026-11-30: the
+3. **Which frontier model for the ceiling and the builder's cloud baseline?** Ruled by the manager on 2026-11-30: the
    one the cloud bake-off ranks first on print, named in the price table before the run; the run is paid and starts
    only when a person starts it. Part 2 is stronger against two cloud models from two providers. Recommended: two,
    inside the same 25 USD cap for Stage 0, and a separate cap the owner sets for the claim round.
-5. **What does a person who allowed no cloud reader see in the comparison?** This spec compares with the specialist
-   readers on the Mac and lists each cloud reader as "not compared: your pages stay on this Mac". Recommended: that,
-   with no nudge to allow the cloud; the other reading shows the builder's own figure for that cloud reader on a
-   similar public hand, labelled as not theirs.
-6. **Ruled** (owner 2026-12-09): the claim round's report is not published. This is a feature of the app, not a
+4. **Ruled** (owner 2026-12-09): the claim round's report is not published. This is a feature of the app, not a
    publication: no preprint, no public report, no board; `hands.claim.published-report` is retired, and the proof is
    what a person sees about their own hands (section M).
-7. **Ruled** (owner 2026-12-09): how far "automatic" goes. Teaching, measuring and switching are recipe steps. If a
+5. **Ruled** (owner 2026-12-09): how far "automatic" goes. Teaching, measuring and switching are recipe steps. If a
    step is in the recipe it runs by itself, wherever the recipe puts it (this Mac, a cloud call, or the recipe on a
    cluster or on Hugging Face Jobs), inside the recipe's caps and allow-cloud settings. If it is not in the recipe it
    is something the person chooses to run later, on a selection, in the place they pick (section N).
-8. **Answered** (owner 2026-11-21): the unit of "one in ten" is the page for readings, the decision for names, pairs
+6. **Ruled** (owner 2026-12-09): the same scribe (section K, Step 3.1) is built before dating from the hand (section
+   L, Step 3.2); both come after the journey.
+7. **Ruled** (owner 2026-12-09): a hand's reader is compared only with the cloud readers the person has already set
+   up in the Models window, inside their caps; nothing new is signed up for
+   (`hands.journey.compared-with-readers-they-could-use`).
+8. **Ruled** (owner 2026-12-09): the three hand steps are in a recipe for handwritten material by default, on this
+   Mac, and can be taken out (`hands.recipe.runs-by-itself-or-later`).
+9. **Ruled** (owner 2026-12-09): a person with no cloud reader sees "not compared: your pages stay on this Mac", with
+   no nudge and no figure borrowed from another collection.
+10. **Answered** (owner 2026-11-21): the unit of "one in ten" is the page for readings, the decision for names, pairs
    and claims.
-9. **Answered** (owner 2026-11-21): adapters are pooled across consenting projects; lines only from openly licensed
+11. **Answered** (owner 2026-11-21): adapters are pooled across consenting projects; lines only from openly licensed
    material; a corpus ruled local stays local.
