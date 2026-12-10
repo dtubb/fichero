@@ -377,7 +377,7 @@ enum AuthError: LocalizedError, Equatable {
             }
         case .createOwner(let statusCode):
             switch statusCode {
-            case 403: return "Owner setup must run on the same Mac as Fichero Server."
+            case 403: return "Owner setup must run on the same Mac as the engine."
             case 409: return "That username is already taken."
             case 404: return "Multi-user login is not enabled on this server."
             default: return "Could not create the owner account (error \(statusCode))."

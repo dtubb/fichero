@@ -87,7 +87,7 @@ final class ModelDownloads {
             case .ok(let success):
                 let started = try success.body.json
                 guard let jobId = started.jobId else {
-                    states[key] = .failed("Could not download \(name): Fichero Server queued no job to follow.")
+                    states[key] = .failed("Could not download \(name): the engine queued no job to follow.")
                     return
                 }
                 jobIds[key] = jobId
@@ -95,7 +95,7 @@ final class ModelDownloads {
                 follow(key, jobId: jobId)
             case .unprocessableContent(let error):
                 let detail = (try? error.body.json)?.detail?.description
-                states[key] = .failed("Could not download \(name): \(detail ?? "Fichero Server refused the request").")
+                states[key] = .failed("Could not download \(name): \(detail ?? "the engine refused the request").")
             case .undocumented(let code, let payload):
                 let detail = await EngineErrorDetail.message(from: payload) ?? "HTTP \(code)"
                 states[key] = .failed("Could not download \(name): \(detail)")

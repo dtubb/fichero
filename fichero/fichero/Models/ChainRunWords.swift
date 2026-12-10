@@ -7,7 +7,7 @@ enum ChainRunWords {
     static let noProject = "Open a project to run a chain."
 
     /// The engine answered 404 to the step route: it is older than this app, or the chain was removed.
-    static let engineCannot = "Fichero Server can't run this chain. It may be older than this app, or the chain was removed. "
+    static let engineCannot = "The engine can't run this chain. It may be older than this app, or the chain was removed. "
         + "Update Fichero and try again."
 
     /// The engine stopped answering the chain's status polls (#6602): the chain may still be running there.

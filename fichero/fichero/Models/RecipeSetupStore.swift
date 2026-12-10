@@ -279,7 +279,7 @@ final class RecipeSetupStore {
                 await loadRedoSteps()  // the steps a folder can run again are the saved recipe's, read now (#6744)
                 return true
             case .unprocessableContent(let error):
-                errorMessage = (try? error.body.json)?.detail?.description ?? "Fichero Server refused to save this setup"
+                errorMessage = (try? error.body.json)?.detail?.description ?? "The engine refused to save this setup"
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body) ?? "Could not save this setup (HTTP \(code))"
             }
@@ -440,7 +440,7 @@ final class RecipeSetupStore {
             saved = try JSONDecoder().decode(Components.Schemas.AssembledRecipe.self, from: recipeJSON)
         } catch {
             NSLog("Fichero: reading the recipe the engine saved failed: %@", String(describing: error))
-            errorMessage = "Could not read the recipe Fichero Server saved: \(error.inWords)"
+            errorMessage = "Could not read the recipe the engine saved: \(error.inWords)"
             return
         }
         guard let current = recipe else {
@@ -680,7 +680,7 @@ extension RecipeSetupStore {
             case .unprocessableContent(let error):
                 recipe = nil
                 // The engine's declared sentence (#5813: "This project has no material yet: …").
-                errorMessage = refusalWords((try? error.body.json)?.detail.sentence, fallback: "Fichero Server refused these answers")
+                errorMessage = refusalWords((try? error.body.json)?.detail.sentence, fallback: "The engine refused these answers")
             case .undocumented(let code, let body):
                 recipe = nil
                 errorMessage = await EngineErrorDetail.message(from: body) ?? "Could not assemble a recipe (HTTP \(code))"

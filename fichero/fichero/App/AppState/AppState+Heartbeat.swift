@@ -51,7 +51,7 @@ extension AppState {
             }
         case .authRejected:
             heartbeatFailureCount = 0
-            engine.markAuthRejected("Fichero Server is running but rejected this app's credentials.")
+            engine.markAuthRejected("The engine is running but rejected this app's credentials.")
             logger.warning("Backend heartbeat: auth rejected — flipping authBroken")
         case .notResponding:
             await noteHeartbeatFailure(reason: "engine not responding")

@@ -48,7 +48,7 @@ final class EmbeddingChangeStore {
             case .ok(let success):
                 current = try success.body.json
             case .unprocessableContent:
-                errorMessage = "Fichero Server would not use that search model for this project."
+                errorMessage = "The engine would not use that search model for this project."
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body) ?? "Could not choose the search model (HTTP \(code))."
             }
@@ -70,7 +70,7 @@ final class EmbeddingChangeStore {
             case .ok(let success):
                 plan = try success.body.json
             case .unprocessableContent:
-                errorMessage = "Fichero Server does not know that search model."
+                errorMessage = "The engine does not know that search model."
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body) ?? "Could not work out the plan (HTTP \(code))."
             }
@@ -94,7 +94,7 @@ final class EmbeddingChangeStore {
             case .ok(let success):
                 started = try success.body.json
             case .unprocessableContent:
-                errorMessage = "Fichero Server did not accept the request."
+                errorMessage = "The engine did not accept the request."
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body) ?? "Could not start the run (HTTP \(code))."
             }

@@ -31,7 +31,7 @@ final class TopicStore {
         guard topics.isEmpty else { return }
         do {
             guard case .ok(let success) = try await client.api.listTopicsApiTopicsGet() else {
-                errorMessage = "Fichero Server did not give the explanations."
+                errorMessage = "The engine did not give the explanations."
                 return
             }
             for topic in try success.body.json.items { topics[topic.id] = topic }

@@ -21,7 +21,7 @@ struct LibraryAccessGrant {
         init(importURL: URL) {
             directoryURL = importURL
             message = "Fichero may not read \u{201C}\(importURL.lastPathComponent)\u{201D}: it is outside the folders "
-                + "this Mac's Fichero Server may read. Choose it, or a folder holding it, to grant access."
+                + "this Mac's engine may read. Choose it, or a folder holding it, to grant access."
             prompt = "Grant Access"
         }
 
@@ -43,7 +43,7 @@ struct LibraryAccessGrant {
         init(libraryURL: URL) {
             directoryURL = libraryURL
             message = "Fichero may not open \u{201C}\(libraryURL.deletingPathExtension().lastPathComponent)\u{201D}: it is "
-                + "outside the folders this Mac's Fichero Server may open. Choose the project, or a folder holding it, "
+                + "outside the folders this Mac's engine may open. Choose the project, or a folder holding it, "
                 + "to grant access."
             prompt = "Grant Access"
         }

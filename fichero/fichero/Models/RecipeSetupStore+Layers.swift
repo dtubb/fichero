@@ -40,7 +40,7 @@ extension RecipeSetupStore {
                 return true
             case .unprocessableContent(let error):
                 errorMessage = (try? error.body.json)?.detail?.description
-                    ?? (remove ? "Fichero Server would not remove the \(layer) layer" : "Fichero Server would not add the \(layer) layer")
+                    ?? (remove ? "The engine would not remove the \(layer) layer" : "The engine would not add the \(layer) layer")
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body)
                     ?? "Could not change the project's layers (HTTP \(code))"
@@ -75,7 +75,7 @@ extension RecipeSetupStore {
             recipe = try Self.convert(saved, to: Components.Schemas.AssembledRecipe.self)
         } catch {
             if error.isCancellationError { return }
-            errorMessage = "Could not read the recipe Fichero Server saved: \(error.localizedDescription)"
+            errorMessage = "Could not read the recipe the engine saved: \(error.localizedDescription)"
         }
     }
 

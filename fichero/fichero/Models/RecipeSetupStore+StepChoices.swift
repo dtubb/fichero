@@ -13,7 +13,7 @@ extension RecipeSetupStore {
     /// would leave the step "not in the plan"), then read the plan again.
     func turnOn(_ menu: StepChoiceMenu) async {
         guard let question = menu.turnOnAnswer, let value = menu.turnOnValue else {
-            errorMessage = "Fichero Server's way to turn this step on could not be read. Turn it on in Set Up."
+            errorMessage = "The engine's way to turn this step on could not be read. Turn it on in Set Up."
             return
         }
         removedJobs.removeAll { $0 == menu.job }
@@ -39,7 +39,7 @@ extension RecipeSetupStore {
                 }
                 readerChanged()
             case .unprocessableContent(let error):
-                errorMessage = (try? error.body.json)?.detail?.description ?? "Fichero Server would not take this step back."
+                errorMessage = (try? error.body.json)?.detail?.description ?? "The engine would not take this step back to Set Up's pick."
             case .undocumented(let code, _):
                 errorMessage = "Could not take this step back to Set Up's pick (HTTP \(code))."
             }
