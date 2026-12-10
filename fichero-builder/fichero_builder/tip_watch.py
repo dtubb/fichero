@@ -151,14 +151,37 @@ def _record(env: Env, st: dict, tip: str, rungs: list, now: float) -> None:
     reds = sorted({c for r in _red(rungs) for c in r.cases})
     whole = next((r for r in rungs if r.name == WHOLE), None)
     env.row("tip", sha=tip, ok=not reds and all(r.ok for r in rungs), counts=whole.counts if whole else {}, reds=reds, new=[c for c in reds if c not in st.get("reds", [])])
-    st["reds"] = reds
+    st["reds_before"], st["reds"] = st.get("reds", []), reds
     if rungs and all(r.ok for r in rungs):
         _green(tip, now, whole.counts if whole else {})
 
 
 def _green(tip: str, now: float, counts: dict) -> None:
     f = state_file().with_name(GREEN)
-    f.write_text(json.dumps({"sha": tip, "time": now, "counts": counts}))
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"sha": tip, "time": now, "counts": counts}))
+    os.replace(tmp, f)
+
+
+def whole_green() -> str:
+    """The sha of the last tip whose every rung, the whole-suite one included, was green; "" when none was: the only lower bound a whole-suite bisect may use."""
+    try:
+        return json.loads(state_file().with_name(GREEN).read_text()).get("sha", "")
+    except (OSError, ValueError):
+        return ""
+
+
+def _new_whole_cases(rung: Rung, st: dict) -> tuple:
+    """The whole-suite rung's failing cases that are neither on the base-reds list (pytest-base-reds.json) nor red at the previous cycle: the only
+    ones that may open an escape. Any other rung keeps its cases."""
+    if rung.name != WHOLE:
+        return rung.cases
+    from fichero_builder import check_tool
+    try:
+        known = set(json.loads((state_file().parent / check_tool.BASE_REDS_FILE).read_text()))
+    except (OSError, ValueError):
+        known = set()
+    return tuple(c for c in rung.cases if c not in known and c not in st.get("reds_before", []))
 
 
 def _red(rs: list) -> list:
@@ -191,6 +214,7 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
         return "not-run"
     if not (reds := _red(rungs)):
         st.update(last_green=tip, green_at=now, not_run=0, watched=tip)
+        st.pop("whole_alerted", None)
         write(st)
         return "green"
     again = [(r, env.rerun(tip, r.name)) for r in reds]
@@ -204,9 +228,21 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
         st["not_run"] = st.get("not_run", 0) + 1
         write(st)
         return "not-run"
+    for r in still:
+        r.cases = _new_whole_cases(r, st)
+    if not (still := [r for r in still if r.cases]):  # only known base reds, or reds the previous cycle already had: recorded in the tip row, no escape
+        write(st)
+        return "known-red"
     rung = still[0]
-    if st.get("last_green"):
-        found = env.bisect(st["last_green"], tip, rung.name)
+    base = whole_green() if rung.name == WHOLE else st.get("last_green", "")
+    if rung.name == WHOLE and not base:  # no tip was ever green at this rung: nobody can be blamed for it
+        if not st.get("whole_alerted"):
+            st["whole_alerted"] = True
+            env.alert(f"the tip {tip[:9]} is red at {WHOLE} ({', '.join(rung.cases)[:160]}) and no tip was ever green there: no landing is blamed, no area held, nothing reverted")
+        write(st)
+        return "known-red"
+    if base:
+        found = env.bisect(base, tip, rung.name)
     else:  # no green tip to search from: the whole history is not probed rung by rung; the escape is filed against the tip
         found = {"step": "", "lane": "", "area": "", "landing": tip, "exposed": [tip]}
     esc = {"step": found.get("step", ""), "rung": rung.name, "cases": list(rung.cases), "landings_exposed": list(found.get("exposed", [])),

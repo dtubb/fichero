@@ -140,13 +140,18 @@ def test_first_red_finds_the_break_seeded_in_the_third_of_five_landings_and_the_
     assert tip_watch.step_of("unrelated", ["s3"]) == ""
 
 
-def test_the_whole_suite_rung_red_is_one_escape_with_a_tip_row_and_no_tip_green_file():
+def _whole_green(sha="g0"):
+    (journal.STATE / "tip-green.json").write_text('{"sha": "%s", "time": 1, "counts": {}}' % sha)
+
+
+def test_the_whole_suite_rung_red_is_one_escape_with_a_tip_row_and_a_tip_green_file_only_from_a_green():
     tip_watch.write({"last_green": "g0"})
+    _whole_green()
     f = Fake(results=[Rung("unit", True, runner="imac"), Rung(tip_watch.WHOLE, False, ("t/test_a.py::test_x",), "imac", counts={"passed": 99, "failed": 1})])
     assert tip_watch.cycle(ON, f.env(), now=1000) == "escape"
     tip = next(r for r in f.rows if r["event"] == "tip")
     assert (tip["sha"], tip["ok"], tip["reds"], tip["new"], tip["counts"]) == ("t1", False, ["t/test_a.py::test_x"], ["t/test_a.py::test_x"], {"passed": 99, "failed": 1})
-    assert not (journal.STATE / "tip-green.json").exists() and tip_watch.read()["reds"] == ["t/test_a.py::test_x"]
+    assert tip_watch.read()["reds"] == ["t/test_a.py::test_x"]
 
 
 def test_a_red_already_red_at_the_previous_cycle_is_not_new_and_a_green_tip_writes_tip_green_json():
@@ -173,3 +178,19 @@ def test_the_whole_suite_rung_reads_cases_and_counts_and_is_bisected_with_one_pr
     assert tip_watch.first_red(["l1", "l2", "l3"], tip_watch.whole_is_red(probe, lambda sha: (0, ""), rung.cases)) == 1
     assert tip_watch.whole_is_red(None, lambda sha: (1, "x"), ("c",))("l1") is True, "no probe: the whole suite runs at each landing"
     assert tip_watch.whole_rung(lambda sha: (1, "guard x failed\n"), "imac", "t").cases == ("verify-all --full",)
+
+
+def test_a_whole_suite_red_with_no_whole_green_or_only_base_reds_holds_nothing_and_reverts_nothing():
+    f = Fake(results=[Rung(tip_watch.WHOLE, False, ("t/test_a.py::test_x",), "imac")])
+    env = f.env()
+    env.bisect = lambda *a: pytest.fail("no landing is blamed for a red the whole rung never saw green")
+    tip_watch.write({"last_green": "g0"})  # a green the whole rung never checked
+    assert tip_watch.cycle(ON, env, now=1) == "known-red"
+    assert not f.held and not f.fixes and "escape" not in tip_watch.read() and len(f.alerts) == 1
+    tip_watch.write({**tip_watch.read(), "watched": "old", "reds": []})
+    assert tip_watch.cycle(ON, env, now=2) == "known-red" and len(f.alerts) == 1, "one alert, not one per cycle"
+    _whole_green()
+    (journal.STATE / "pytest-base-reds.json").write_text('{"t/test_a.py::test_x": {}}')
+    tip_watch.write({"last_green": "g0", "watched": "old"})
+    assert tip_watch.cycle(ON, env, now=3) == "known-red" and not f.held and not f.fixes and not f.reverts
+    assert tip_watch.held_areas() == set()
