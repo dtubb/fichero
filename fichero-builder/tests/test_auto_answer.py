@@ -41,7 +41,10 @@ def test_a_question_a_ruling_covers_is_sent_back_with_the_answer(state):
     (journal.STATE / "manager" / "rulings.md").write_text("2026-11-28: the workflow editor is off screen")
     aid = _question(state)
     prompts = []
-    ask = lambda root, prompt, model: prompts.append((prompt, model)) or "ACTION: send-back\nTEXT: out of scope, the editor is off screen (ruling 2026-11-28)"
+
+    def ask(root, prompt, model):
+        prompts.append((prompt, model))
+        return "ACTION: send-back\nTEXT: out of scope, the editor is off screen (ruling 2026-11-28)"
     assert answer_session.sweep(state / "root", ask=ask) == [aid]
     assert "workflow canvas" in prompts[0][0] and "off screen" in prompts[0][0] and prompts[0][1] == "opus"
     row = _rows("answer")[0]
@@ -52,7 +55,9 @@ def test_a_question_a_ruling_covers_is_sent_back_with_the_answer(state):
 
 def test_a_question_nothing_covers_is_written_for_the_owner_and_its_step_parks(state):
     aid = _question(state)
-    ask = lambda root, prompt, model: "ACTION: none\nTEXT: no ruling names it"
+
+    def ask(root, prompt, model):
+        return "ACTION: none\nTEXT: no ruling names it"
     assert answer_session.sweep(state / "root", ask=ask) == [aid]
     assert "is the workflow canvas in scope?" in (journal.STATE / "manager" / "questions-pending.md").read_text()
     lane = queue.load()[0]
@@ -63,7 +68,9 @@ def test_a_question_nothing_covers_is_written_for_the_owner_and_its_step_parks(s
 def _guard_alert(state, old: str, new: str, same_as_integration=False):
     repo = state / "wt"
     subprocess.run(["git", "init", "-q", "-b", "integration", str(repo)], check=True)
-    g = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=a", "-c", "user.email=a@b", *a], check=True, capture_output=True)
+
+    def g(*a):
+        return subprocess.run(["git", "-C", str(repo), "-c", "user.name=a", "-c", "user.email=a@b", *a], check=True, capture_output=True)
     (repo / "base.json").write_text(old)
     g("add", "."), g("commit", "-qm", "base")
     g("update-ref", "refs/remotes/origin/integration", "HEAD")
@@ -81,7 +88,9 @@ def _guard_alert(state, old: str, new: str, same_as_integration=False):
 
 def test_a_ratchet_lowered_guard_data_alert_is_approved_by_itself(state):
     aid = _guard_alert(state, '{"baseline": 45}\n', '{"baseline": 44}\n')
-    no_model = lambda *a: pytest.fail("a guard-data alert needs no session")
+
+    def no_model(*a):
+        pytest.fail("a guard-data alert needs no session")
     assert answer_session.sweep(state / "root", ask=no_model) == [aid]
     assert _rows("answer")[0]["action"] == "approve"
     assert queue.load()[0]["steps"][0].get("approve_guard_data")
