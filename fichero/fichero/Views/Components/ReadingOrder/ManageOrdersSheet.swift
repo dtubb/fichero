@@ -59,7 +59,9 @@ struct ManageOrdersSheet: View {
                     .textFieldStyle(.plain)
                     .accessibilityIdentifier("manageOrderName-\(row.name)")
                     .onSubmit { commitRename(row) }
+                    #if os(macOS)
                     .onExitCommand { drafts[row.id] = nil }
+                    #endif
             } else {
                 Text(row.name)
                     .help("The as-written order keeps its name: the engine finds the page's own order by it")
