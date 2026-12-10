@@ -3501,20 +3501,21 @@ SWIFT_BENCH_S = 7200  # local.check.swift-runner-benched: a machine's Swift runn
 def swift_benched(now: float | None = None) -> dict:
     """local.check.swift-runner-benched: {machine: why} for each machine (the host before ':') whose last swift-tests row with a runner
     is NOT RUN for a runner fault, younger than SWIFT_BENCH_S. 2026-12-06: the iMac's TCC deny failed gate, gate2, gate3, gate5 and gate6
-    in turn, 10-37 min each, each right after a canary there said fit; the fault is the machine's, so all its slots wait, then one real run."""
+    in turn, 10-37 min each, each right after a canary there said fit; the fault is the machine's, so all its slots wait, then one real run
+    or a fit canary there newer than the fault row (2026-12-09: the canary passed twice and the bench held the train back)."""
     now = time.time() if now is None else now
     last = {}
     for r in journal.read():
         if r.get("event") == "check" and r.get("rung") == "swift-tests" and r.get("runner"):
             last[r["runner"].partition(":")[0]] = r
-    out = {}
+    out, canaries = {}, swift_canary_read()  # a fit canary newer than the fault is a real Swift run there: the bench is lifted
     for m, r in last.items():
         if r.get("state") == "not-run" and r.get("runner_fault"):
             try:
                 at = time.mktime(time.strptime(r.get("ts", "")[:19], "%Y-%m-%dT%H:%M:%S"))
             except ValueError:
                 continue
-            if now - at < SWIFT_BENCH_S:
+            if now - at < SWIFT_BENCH_S and not any(c.get("fit") and c.get("at", 0) > at for h, c in canaries.items() if h.partition(":")[0] == m):
                 out[m] = f"{r['runner']}: {r.get('reason', '')} at {r['ts'][11:16]}"
     return out
 
