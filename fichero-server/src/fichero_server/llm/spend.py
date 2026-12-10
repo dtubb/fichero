@@ -445,10 +445,10 @@ def _cap_stop(library: str, worst: float, why: str) -> dict:
     booked, total, today = booked_usd(library), total_booked_usd(library), daily_booked_usd(library)
     return {"words": f"Paused at the cloud spend cap: a call could cost up to ${worst:.2f} and {why}",
             "caps": caps_now(library),
-            "needed_cap_usd": needed_cap_usd(booked, worst) if cap is not None and booked + worst > cap + 1e-9 else None,
-            "needed_day_cap_usd": (needed_cap_usd(today, worst)
+            "needed_cap_usd": raised_cap_usd(cap, booked, worst) if cap is not None and booked + worst > cap + 1e-9 else None,
+            "needed_day_cap_usd": (raised_cap_usd(day_cap, today, worst)
                                      if day_cap is not None and today + worst > day_cap + 1e-9 else None),
-            "needed_project_cap_usd": (needed_cap_usd(total, worst)
+            "needed_project_cap_usd": (raised_cap_usd(project_cap, total, worst)
                                        if project_cap is not None and total + worst > project_cap + 1e-9 else None)}
 
 
@@ -571,6 +571,13 @@ def needed_cap_usd(spent_usd: float, estimate_usd: float) -> float:
     """The smallest whole-cent cap under which this run's estimate fits what is already booked.
     The best estimate itself, no margin (maintainer's ruling 2026-10-30; the estimate's own accuracy is #6294)."""
     return math.ceil(round((spent_usd + estimate_usd) * 100, 6)) / 100
+
+
+def raised_cap_usd(cap_usd: float, spent_usd: float, estimate_usd: float) -> float:
+    """The cap a refused call or run is offered, a step up from `cap_usd`: the estimate rounded up to a whole dollar, at least one
+    dollar, and never less than what the estimate needs on top of what is booked, in whole dollars (not 0.2 cents)."""
+    step = max(1, math.ceil(round(estimate_usd, 6)))
+    return float(max(cap_usd + step, math.ceil(round(spent_usd + estimate_usd, 6))))
 
 
 # --- a provider batch (`compute.recipe.cloud-batch-consent-and-cost`, #5940) ----------------------------------------

@@ -39,7 +39,7 @@ def test_a_monthly_cap_names_the_figures_and_offers_raise_once_and_settings(tmp_
     assert r.cap_usd == 1.0 and r.spent_usd == pytest.approx(0.9) and r.estimate_usd == 0.2
     assert "$1.00 a month" in r.words
     assert _kinds(r) == ["raise-to", "over-cap-once", "open-settings"]
-    assert r.fixes[0].usd == pytest.approx(1.1) and r.fixes[2].control == "settings.ai.cloudCaps"
+    assert r.fixes[0].usd == 2.0  # a whole-dollar step, not 0.1 over (#6588) and r.fixes[2].control == "settings.ai.cloudCaps"
 
 
 def test_the_scope_is_the_app_when_the_app_cap_is_what_refused(tmp_path, _no_app_caps):

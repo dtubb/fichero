@@ -522,7 +522,7 @@ def test_a_step_run_paused_at_a_cap_is_marked_on_its_recipe_run_until_it_goes_on
         assert said["stopped_at_cap"] is True
         assert "capped at $1.00 a month" in said["reason"]
         # the plan's estimate may fit while one call's worst case does not: the stop names the cap that lets that call through
-        assert said["stopped_needs_cap_usd"] == 1.04
+        assert said["stopped_needs_cap_usd"] == 2.0  # the cap plus a whole dollar (#6588)
         assert said["stopped_needs_project_cap_usd"] is None
         spend.forget_cap_stop("thread-cap-1")  # Resume
         assert runner.status(db, recipe)["stopped_at_cap"] is False

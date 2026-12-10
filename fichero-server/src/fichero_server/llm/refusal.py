@@ -49,9 +49,11 @@ class CloudRefusalError(BaseModel):
 
 def for_cap(*, kind: str, scope: str, project: str | None, cap_usd: float, spent_usd: float, estimate_usd: float, words: str) -> CloudRefusal:
     """A cap refusal and its fixes: raise the cap it names, run past it once, or open the caps in Settings."""
-    from fichero_server.llm.spend import needed_cap_usd
+    from fichero_server.llm.spend import raised_cap_usd
 
-    fixes = [CloudRefusalFix(kind="raise-to", usd=needed_cap_usd(spent_usd, estimate_usd)),
+    raised = raised_cap_usd(cap_usd, spent_usd, estimate_usd)
+    words = f"{words} Raising the cap to ${raised:,.0f} lets it through."
+    fixes = [CloudRefusalFix(kind="raise-to", usd=raised),
              CloudRefusalFix(kind="over-cap-once"),
              CloudRefusalFix(kind="open-settings", control=CAP_CONTROL)]
     return CloudRefusal(kind=kind, scope=scope, project=project, cap_usd=cap_usd, spent_usd=spent_usd,
