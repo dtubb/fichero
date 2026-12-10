@@ -5,13 +5,16 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
 KEYS = {"every_min"}
+WHOLE = "whole-suite"  # the rung that runs `verify-all --full` (the WHOLE Python suite and the guards) on the tip, on the nightly's check runner
+GREEN = "tip-green.json"  # {sha, time, counts} of the last tip whose every rung was green
 STATE = "tip-watch.json"
 FIX_MIN = 120.0   # a fix not green in this long makes the revert step
 NOT_RUN_LIMIT = 2  # cycles in a row with no full result: one alert, and the train takes the scanners and perf back
@@ -40,6 +43,7 @@ class Rung:
     cases: tuple = ()  # failing cases of a red
     runner: str = ""
     why: str = ""
+    counts: dict = field(default_factory=dict)  # the whole-suite rung's passed and failed totals
 
 
 @dataclass
@@ -126,6 +130,37 @@ def wake(cfg: Cfg, now: float) -> bool:
     return bool(e) and not e.get("revert") and now - e["at"] >= FIX_MIN * 60
 
 
+def counts_of(out: str) -> dict:
+    return {k: sum(int(n) for n in re.findall(rf"\b(\d+) {k}\b", out)) for k in ("passed", "failed")}
+
+
+def whole_rung(whole: Callable[[str], tuple], runner: str, sha: str) -> Rung:
+    """The whole-suite rung of `sha`: `whole(sha)` is verify-all --full's (rc, output); a red names the failing pytest ids, or the run itself."""
+    from fichero_builder import ci
+    rc, out = whole(sha)
+    return Rung(WHOLE, rc == 0, () if rc == 0 else tuple(ci.failing(out)) or ("verify-all --full",), runner, counts=counts_of(out))
+
+
+def whole_is_red(probe: Callable | None, whole: Callable[[str], tuple], cases: tuple) -> Callable[[str], bool]:
+    """The bisect's test of one landing: the first failing case alone in its own clone; with no probe, the whole suite."""
+    return (lambda sha: bool(probe(sha, cases[0]))) if probe and cases and "::" in cases[0] else (lambda sha: whole(sha)[0] != 0)
+
+
+def _record(env: Env, st: dict, tip: str, rungs: list, now: float) -> None:
+    """The cycle's `tip` journal row (reds, and those not red at the previous cycle), and tip-green.json when every rung ran green."""
+    reds = sorted({c for r in _red(rungs) for c in r.cases})
+    whole = next((r for r in rungs if r.name == WHOLE), None)
+    env.row("tip", sha=tip, ok=not reds and all(r.ok for r in rungs), counts=whole.counts if whole else {}, reds=reds, new=[c for c in reds if c not in st.get("reds", [])])
+    st["reds"] = reds
+    if rungs and all(r.ok for r in rungs):
+        _green(tip, now, whole.counts if whole else {})
+
+
+def _green(tip: str, now: float, counts: dict) -> None:
+    f = state_file().with_name(GREEN)
+    f.write_text(json.dumps({"sha": tip, "time": now, "counts": counts}))
+
+
 def _red(rs: list) -> list:
     return [r for r in rs if r.ok is False]
 
@@ -146,6 +181,7 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
     st["watched"], st["watched_at"] = tip, now
     rungs = counted(env.run_all(tip, st.get("last_green", "")))
     env.row("tip-watch", sha=tip, rungs=[{"rung": r.name, "ok": r.ok, "runner": r.runner, "why": r.why} for r in rungs])
+    _record(env, st, tip, rungs, now)
     if lost := [r for r in rungs if r.ok is None]:  # NOT RUN: last-green does not move; retried next cycle
         st["not_run"] = st.get("not_run", 0) + 1
         if st["not_run"] == NOT_RUN_LIMIT:
@@ -200,6 +236,7 @@ def _open_escape(cfg: Cfg, env: Env, st: dict, now: float) -> str:
         return "waiting"
     st["watched_at"] = now
     rungs = counted(env.run_all(tip, st.get("last_green", "")))
+    _record(env, st, tip, rungs, now)
     if rungs and all(r.ok for r in rungs):
         env.row("escape-closed", sha=tip, step=esc["step"])
         st.update(last_green=tip, green_at=now, not_run=0, watched=tip)
@@ -230,14 +267,19 @@ def _age_s(row: dict, now: float) -> float:
         return 0.0
 
 
-def real_env(repo, branch: str, pinned: str, deadline_s: float, lanes: Callable[[], list], front_step: Callable, tell: Callable) -> Env:
+def real_env(repo, branch: str, pinned: str, deadline_s: float, lanes: Callable[[], list], front_step: Callable, tell: Callable,
+             whole: Callable[[str], tuple] | None = None, probe: Callable | None = None, check_runner: str = "") -> Env:
     """The env over the runners: every rung of train.RUNG_ORDER through `train.real_runners` (never this Mac: `infra` makes check_tool.TRAIN_LIMIT
     forbid the local fallback), each cut at one cycle; a rung that proves nothing, runs out of time or fails to start is NOT RUN. A green rung's runner is known only when the rung names it
     (facts carry one for infra); the localhost rule is exact for fakes and for rungs that name theirs.
     ponytail: the rungs run over last-green...tip as a train's would, not over an empty base; a base that is gone falls to the whole tip."""
     from fichero_builder import journal, land_tool, train
 
+    seen: dict = {}  # tip sha -> the whole-suite rung's failing cases, for the bisect's probe
+
     def run(sha: str, name: str, base: str = "") -> Rung:
+        if name == WHOLE:
+            return whole_rung(whole, check_runner, sha)
         try:
             _m, rung, _f = train.real_runners(repo, branch, pinned, f"tip-{sha[:8]}", time.time() + deadline_s, base=base or sha, scans=True,
                                               infra=True, python_at_once=True)
@@ -253,12 +295,20 @@ def real_env(repo, branch: str, pinned: str, deadline_s: float, lanes: Callable[
         return land_tool.resolve_branch(repo, branch)
 
     def run_all(sha: str, last: str) -> list:
-        return [run(sha, n, last) for n in train.RUNG_ORDER]
+        rungs = [run(sha, n, last) for n in train.RUNG_ORDER]
+        if whole:  # the whole Python suite and the guards: a train runs only the dirs a step owes, so this is the rung that sees an unseen red
+            try:
+                rungs.append(whole_rung(whole, check_runner, sha))
+            except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as e:
+                rungs.append(Rung(WHOLE, None, (), check_runner, f"{type(e).__name__}: {e}"[:200]))
+            seen[sha] = rungs[-1].cases
+        return rungs
 
     def bisect(last: str, tipsha: str, name: str) -> dict:
         r = train._git(repo, "rev-list", "--first-parent", "--reverse", f"{last}..{tipsha}" if last else tipsha)
         landings = r.stdout.split()
-        sha = landings[first_red(landings, lambda x: run(x, name, last).ok is False)] if landings else tipsha
+        is_red = whole_is_red(probe, whole, seen.get(tipsha, ())) if name == WHOLE else (lambda x: run(x, name, last).ok is False)
+        sha = landings[first_red(landings, is_red)] if landings else tipsha
         msg = train._git(repo, "log", "-1", "--format=%B", sha).stdout
         step = step_of(msg, [s["step"] for x in lanes() for s in x["steps"]])
         lane = next((x["id"] for x in lanes() for s in x["steps"] if s["step"] == step), "") if step else ""

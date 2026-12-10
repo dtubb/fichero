@@ -138,3 +138,38 @@ def test_first_red_finds_the_break_seeded_in_the_third_of_five_landings_and_the_
     assert tip_watch.first_red(landings, red) == 2 and len(probes) <= 3
     assert tip_watch.step_of("train: merge of lane/s3-fix and s3", ["s3", "s3-fix", "s9"]) == "s3-fix"
     assert tip_watch.step_of("unrelated", ["s3"]) == ""
+
+
+def test_the_whole_suite_rung_red_is_one_escape_with_a_tip_row_and_no_tip_green_file():
+    tip_watch.write({"last_green": "g0"})
+    f = Fake(results=[Rung("unit", True, runner="imac"), Rung(tip_watch.WHOLE, False, ("t/test_a.py::test_x",), "imac", counts={"passed": 99, "failed": 1})])
+    assert tip_watch.cycle(ON, f.env(), now=1000) == "escape"
+    tip = next(r for r in f.rows if r["event"] == "tip")
+    assert (tip["sha"], tip["ok"], tip["reds"], tip["new"], tip["counts"]) == ("t1", False, ["t/test_a.py::test_x"], ["t/test_a.py::test_x"], {"passed": 99, "failed": 1})
+    assert not (journal.STATE / "tip-green.json").exists() and tip_watch.read()["reds"] == ["t/test_a.py::test_x"]
+
+
+def test_a_red_already_red_at_the_previous_cycle_is_not_new_and_a_green_tip_writes_tip_green_json():
+    tip_watch.write({"last_green": "g0", "reds": ["t/test_a.py::test_x"]})
+    f = Fake(results=[Rung(tip_watch.WHOLE, False, ("t/test_a.py::test_x", "t/test_b.py::test_y"), "imac")])
+    tip_watch.cycle(ON, f.env(), now=1000)
+    assert next(r for r in f.rows if r["event"] == "tip")["new"] == ["t/test_b.py::test_y"]
+    g = Fake(tip="t2", results=[Rung(tip_watch.WHOLE, True, (), "imac", counts={"passed": 100, "failed": 0})])
+    tip_watch.write({})
+    assert tip_watch.cycle(ON, g.env(), now=2000) == "green"
+    import json
+    assert json.loads((journal.STATE / "tip-green.json").read_text()) == {"sha": "t2", "time": 2000, "counts": {"passed": 100, "failed": 0}}
+    assert tip_watch.read()["reds"] == []
+
+
+def test_the_whole_suite_rung_reads_cases_and_counts_and_is_bisected_with_one_probe_per_landing():
+    calls = []
+    out = "FAILED tests/unit/test_a.py::test_x - assert 0\n1 failed, 99 passed in 5s\n"
+    rung = tip_watch.whole_rung(lambda sha: (calls.append(("whole", sha)) or (1, out)), "imac", "tipsha")
+    assert (rung.name, rung.ok, rung.cases, rung.runner, rung.counts) == (tip_watch.WHOLE, False, ("tests/unit/test_a.py::test_x",), "imac", {"passed": 99, "failed": 1})
+    probe = lambda sha, c: calls.append(("probe", sha, c)) or sha in ("l2", "l3")  # noqa: E731
+    assert tip_watch.whole_is_red(probe, lambda sha: (0, ""), rung.cases)("l2") is True
+    assert ("probe", "l2", "tests/unit/test_a.py::test_x") in calls and ("whole", "l2") not in calls
+    assert tip_watch.first_red(["l1", "l2", "l3"], tip_watch.whole_is_red(probe, lambda sha: (0, ""), rung.cases)) == 1
+    assert tip_watch.whole_is_red(None, lambda sha: (1, "x"), ("c",))("l1") is True, "no probe: the whole suite runs at each landing"
+    assert tip_watch.whole_rung(lambda sha: (1, "guard x failed\n"), "imac", "t").cases == ("verify-all --full",)
