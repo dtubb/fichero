@@ -1,0 +1,104 @@
+"""local.release.close-after-owner-test: a release labels and lists the issues it carries; the owner's OK closes them (unless the spec
+line is still [BROKEN] or [GAP]); a not-OK queues a fix step on the lane that landed it."""
+from __future__ import annotations
+
+import subprocess
+
+import pytest
+
+from fichero_builder import journal, queue, release_issues, review_page
+
+SPEC = "docs/contributor_manual/specs/harness/x.md"
+
+
+def _git(repo, *a):
+    return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, text=True, check=True).stdout
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r = tmp_path / "r"
+    (r / "docs/contributor_manual/specs/harness").mkdir(parents=True)
+    _git(tmp_path, "init", "-q", str(r))
+    (r / SPEC).write_text("- `a.one` [OK] (#7)\n- `a.two` [GAP] (#9)\n")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-qm", "base")
+    _git(r, "tag", "v1")
+    for n, subject in ((7, "fix(a): one"), (8, "fix(a): two")):
+        (r / f"f{n}").write_text("x")
+        _git(r, "add", "-A")
+        _git(r, "commit", "-qm", f"{subject} (#{n})\n\nFixes #{n}\n")
+    return r
+
+
+class GH:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, *a):
+        self.calls.append(a)
+        return 0, ""
+
+
+def test_a_release_labels_comments_and_lists_each_issue_it_carries(repo):
+    gh, rows = GH(), []
+    monkey = review_page.add
+    out = release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=gh, add=lambda *a, **k: rows.append((a, k)) or monkey(*a, **k))
+    assert len(out) == 2
+    assert ("issue", "edit", "7", "--add-label", "in-release-2026.12.10") in gh.calls
+    assert any(c[:3] == ("issue", "comment", "8") and "In dev release 2026.12.10: " in c[4] and "fix(a): two" in c[4] for c in gh.calls)
+    items = {i["id"]: i for i in review_page.load()["items"]}
+    assert set(items) == {"rel-2026.12.10-7", "rel-2026.12.10-8"}
+    assert items["rel-2026.12.10-7"]["area"] == "x" and items["rel-2026.12.10-7"]["release"] == "2026.12.10" and items["rel-2026.12.10-7"]["how"]
+    again = release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=gh)
+    assert all("already exists" in x for x in again)
+
+
+def test_a_release_with_no_earlier_tag_is_refused(repo):
+    _git(repo, "tag", "-d", "v1")
+    with pytest.raises(ValueError, match="no previous release tag"):
+        release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=GH())
+
+
+def _listed(n, release="2026.12.10"):
+    review_page.add(f"rel-{release}-{n}", title="t", issue=f"https://github.com/o/r/issues/{n}", release=release)
+
+
+def test_ok_closes_the_issue_with_a_comment_naming_the_release(repo, monkeypatch):
+    gh = GH()
+    monkeypatch.setattr(review_page, "_gh", gh)
+    monkeypatch.setattr(release_issues, "ROOT", repo)
+    monkeypatch.setattr(release_issues, "_gh", gh)
+    _listed(7)
+    review_page.set_item("rel-2026.12.10-7", status="works")
+    close = next(c for c in gh.calls if c[:2] == ("issue", "close"))
+    assert close[2] == "7" and "2026.12.10" in close[4] and "works" in close[4]
+
+
+def test_ok_on_an_issue_whose_spec_line_is_still_gap_comments_what_is_left_and_stays_open(repo, monkeypatch):
+    gh = GH()
+    monkeypatch.setattr(review_page, "_gh", gh)
+    monkeypatch.setattr(release_issues, "ROOT", repo)
+    monkeypatch.setattr(release_issues, "_gh", gh)
+    _listed(9)
+    review_page.set_item("rel-2026.12.10-9", status="works")
+    assert not any(c[:2] == ("issue", "close") for c in gh.calls)
+    assert any(c[:3] == ("issue", "comment", "9") and "a.two [GAP]" in c[4] for c in gh.calls)
+
+
+def test_not_ok_with_a_note_queues_a_fix_step_on_the_lane_that_landed_the_issue(repo, monkeypatch, tmp_path):
+    gh = GH()
+    monkeypatch.setattr(review_page, "_gh", gh)
+    monkeypatch.setattr(release_issues, "_gh", gh)
+    queue.add("ln", str(tmp_path / "wt"), "1.1", str(tmp_path / "b"), [7])
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        lanes[0]["steps"][0]["state"] = "landed"
+        queue.save(lanes)
+    _listed(7)
+    review_page.set_item("rel-2026.12.10-7", status="bug", note="the button does nothing")
+    steps = {s["step"]: s for s in queue.load()[0]["steps"]}
+    assert "fix-7-1" in steps and steps["fix-7-1"]["issues"] == [7]
+    from pathlib import Path
+    assert "the button does nothing" in Path(steps["fix-7-1"]["brief"]).read_text()

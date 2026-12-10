@@ -51,7 +51,7 @@ def _check_status(status: str) -> None:
 
 
 def add(item_id: str, title: str = "", area: str = "", build: str = "", how: list[str] | None = None, why: str = "", issue: str = "",
-        status: str = "to-test", order: int | None = None, now: str = "") -> dict:
+        status: str = "to-test", order: int | None = None, now: str = "", release: str = "") -> dict:
     """A new item; the order defaults to one above the highest, so it lists first among the to-test."""
     if not ID.fullmatch(item_id or ""):
         raise ValueError(f"id {item_id!r} is not a word of lowercase letters, digits, dots and dashes")
@@ -63,6 +63,8 @@ def add(item_id: str, title: str = "", area: str = "", build: str = "", how: lis
         raise ValueError(f"review item {item_id} already exists")
     item = {"id": item_id, "title": title.strip(), "area": area, "build": build, "how": list(how or []), "why": why, "issue": issue, "status": status,
             "note": "", "order": max([int(i.get("order", 0)) for i in data["items"]] + [0]) + 1 if order is None else int(order), "added": (now or _now())[:10]}
+    if release:
+        item["release"] = release  # the dev release that carries the issue: a verdict on it closes or reworks the issue
     data["items"].append(item)
     _save(data)
     return item
@@ -88,6 +90,12 @@ def set_item(item_id: str, status: str | None = None, note: str | None = None, n
     _save(data)
     if broke or noted:
         act(item, broke)
+    if item.get("release") and item.get("issue"):
+        from fichero_builder import release_issues
+        if status == "works":
+            journal.append("review-verdict", item=item["id"], status=status, issue=item["issue"], detail=release_issues.close_on_ok(item))
+        elif (broke or noted) and item.get("status") in ("bug", "polish"):
+            journal.append("review-verdict", item=item["id"], status=item["status"], issue=item["issue"], detail=f"fix step {release_issues.fix_step(item) or 'none: no lane landed it'}")
     return item
 
 
