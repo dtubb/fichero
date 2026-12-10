@@ -67,8 +67,6 @@ class _AppBackedClient:
 
 def _install_cli_app_client(monkeypatch, app_db: AppDatabase, tmp_path):
     monkeypatch.setenv("FICHERO_DISABLE_AUTH", "0")
-    monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", tmp_path / "cli-session.json")
-    monkeypatch.setattr(client_module, "_TOKEN_PATH", tmp_path / ".api-key")
 
     import fichero_server.api.main as api_main
     from fichero_server.api.routes.auth.accounts import get_app_database
