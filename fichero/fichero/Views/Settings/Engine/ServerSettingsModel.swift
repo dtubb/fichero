@@ -62,7 +62,7 @@ final class ServerAdvancedModel {
             try await switchHost(
                 stored, draft,
                 draft == ServerSettingsText.shownAddress(stored: stored)
-                    ? "The engine did not answer." : "That address did not answer, so the previous one is back.")
+                    ? "Fichero Server did not answer." : "That address did not answer, so the previous one is back.")
         } catch {
             self.error = error.localizedDescription
         }
