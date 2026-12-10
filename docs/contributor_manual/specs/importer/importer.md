@@ -201,10 +201,12 @@ the other deleted; Stage 1 does that before anything else is built on the import
   drops the oldest first (`fichero-server/tests/unit/api/test_edited_image_cache_is_bounded.py`).
 - `importer.scale.thumbnail-alias-costs-no-space` — **[OK]** a page's thumbnail is one file with two names, so the
   second name costs nothing (`fichero-server/tests/unit/db/test_thumbnail_alias_sync.py`).
-- `importer.segmentation-automatic-no-toggle` — **[OK]** (#4822) a page image with no lines gets a `segment-lines`
-  job queued at import, with no setting; the job runs Kraken's segmenter and saves the page's `regions` artifact. A
-  page that already has a regions artifact or a line segment gets none, and an engine where Kraken is not installed or
-  its libraries do not load queues none and the import goes on (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
+- `importer.segmentation-automatic-no-toggle` — **[OK]** (#4822) a page image that can be segmented gets its
+  line segmentation queued at import, with no setting to turn on. Today nothing at import calls the segmenter.
+  Still wanted: lines are what reading, correction and training all stand on.
+  *Built:* a page image with no regions artifact and no line segment gets a `segment-lines` job at import that runs
+  Kraken's segmenter; a page with lines gets none; an engine where Kraken is not installed or does not load queues
+  none (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
 - `importer.nlp-auto-at-import` — **[PARTIAL]** (#4830) draft entities are made from a page's text at import.
   *Built:* the draft pass and its rules, below. *Not built:* it is off (`_DEFAULT_ENABLED` is false in
   `fichero-server/src/fichero_server/importers/nlp_draft.py`) and stays off until a person can purge the drafts
@@ -235,12 +237,14 @@ the other deleted; Stage 1 does that before anything else is built on the import
 ### Progress and scale
 
 - `importer.bulk-import-activity-visible` — **[OK]** (#3308) a running import shows its progress in Activity
-  as one row that moves, not one event per file: at 100,000 pages it makes one started and one completed row and
-  a progress frame every fifth page (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
+  as one row that moves, not one event per file. *Built:* the coalescing
+  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`); at 100,000 pages one started and one completed
+  row and a progress frame every fifth page.
 - `importer.scale.prepare-pages-counts-what-lands` — **[OK]** (#3308) the "Prepare pages" row counts a page
-  when its thumbnail lands, so the count moves through the whole wait; a page with text is counted by its thumbnail
-  and not again by its embed, and stays pending until the embed ends. A PDF's pages are still counted as their
-  text is embedded (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
+  when its thumbnail lands, so the count moves through the whole wait. *Built:* for a page with no text, and for an
+  image with text (its embed does not count it again; it stays pending until the embed ends)
+  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). *Not built:* a PDF's pages are counted as their
+  text is embedded.
 - `importer.scale.five-thousand-pages-budget` — **[PARTIAL]** (#7264) a folder of 5,000 page images linked from a
   solid-state disk is all rows within 5 minutes, shows its first thumbnail within a minute, has every thumbnail
   within 20 minutes, keeps the engine under 1.5 GB and adds under 1 GB to the project. *Built:* the soak script
