@@ -1046,8 +1046,10 @@ its basis, and it learns from the project's booked costs (`designer.budget.estim
 - `designer.budget.refusal-offers-the-fix` [PARTIAL] (#6295) — a Start refused for the cap says, in plain words,
   which cap refused (the project cap or the monthly cap), what the estimate is, what that cap leaves, and which step costs most; and the refusal carries typed fixes
   the app shows as buttons in the Budget block, each one press, with **both** cap fields editable in place on the
-  same screen (the maintainer's ruling, 2026-10-30): **Raise the cap to $N** (N = the estimate, rounded up to the
-  dollar, with no margin; the cap that is refusing, project or monthly);
+  same screen (the maintainer's ruling, 2026-10-30): **Raise the cap to $N** (N = the refusing cap, project or monthly, raised by
+  the estimate rounded up to a whole dollar, at least one dollar, and never below what is already spent plus the estimate,
+  rounded up: a whole-dollar step, never a figure to the cent, `spend.raised_cap_usd`; the refusal's words say "Raising the
+  cap to $N lets it through."; the Start plan's own line is unchanged);
   **Change the model for <step>** (opens the one finder on that step, `designer.rank.finder-for-every-model-step`,
   the cheaper candidates first with their cost a page); **Run fewer pages** (the number of pages that fit what
   the cap leaves, sent as a Start of the first N pages in Finder order, the maintainer's ruling, 2026-10-30: the
