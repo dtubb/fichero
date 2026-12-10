@@ -207,7 +207,8 @@ extension LibraryView {
         .contentShape(Rectangle())
         .help(ToolbarFollowsContent.trashReason(selectionCount: selection.count, showingEntities: isShowingEntitiesCollection)
               ?? "Move the selection to the Trash")
-        .disabled(isShowingEntitiesCollection || selection.isEmpty || libraryTrash != nil)
+        .disabled(isShowingEntitiesCollection || selection.isEmpty)
+        .disabled(libraryTrash != nil)
 
         Spacer()
     }
