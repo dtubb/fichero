@@ -214,3 +214,17 @@ final class SidebarItemIndexTests: XCTestCase {
         return documents
     }
 }
+
+/// #7249 — the sidebar group is rebuilt only for inputs `buildLibraryGroup` reads.
+/// Source-inspection (precedent: `SidebarWorkflowVirtualTreeTests`): the builder needs a live LibraryReference.
+final class SidebarBuildOnceTests: XCTestCase {
+    func testNoWorkflowObserverRebuildsTheGroup() throws {
+        let builder = try String(
+            contentsOf: try AppSource.root().appendingPathComponent("Models/SidebarItemBuilder.swift"), encoding: .utf8)
+        XCTAssertFalse(builder.contains("workflowStore"), "the group reads the workflow store: the observer is needed again")
+        let observers = try String(
+            contentsOf: try AppSource.root().appendingPathComponent("Views/Sidebar/Components/SidebarObservers.swift"),
+            encoding: .utf8)
+        XCTAssertFalse(observers.contains("reason: \\"workflows\\""), "a workflow change rebuilt an identical sidebar group (#7249)")
+    }
+}
