@@ -73,22 +73,6 @@ enum AppSource {
         from filePath: String = #filePath,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) throws -> URL {
-        // Xcode Cloud checks the repo out at $CI_PRIMARY_REPOSITORY_PATH and
-        // can run the tests from a copy whose #filePath has no `fichero/Models`
-        // above it. When the variable names a checkout that holds the
-        // landmark, that is the root; otherwise the walk below decides.
-        if let checkout = environment["CI_PRIMARY_REPOSITORY_PATH"], !checkout.isEmpty {
-            // The app target sits at <repo>/fichero/fichero (the Xcode project
-            // directory is itself named fichero).
-            let candidate = URL(fileURLWithPath: checkout).appendingPathComponent("fichero/fichero")
-            var isDirectory: ObjCBool = false
-            if FileManager.default.fileExists(
-                atPath: candidate.appendingPathComponent(landmark).path,
-                isDirectory: &isDirectory
-            ), isDirectory.boolValue {
-                return candidate.resolvingSymlinksInPath()
-            }
-        }
         // Resolve symlinks FIRST (2026-08-22): on macOS /tmp is a symlink to
         // /private/tmp, so a checkout gated from a snapshot worktree under
         // /tmp handed #filePath one spelling while directory sweeps produced
@@ -110,6 +94,23 @@ enum AppSource {
             directory = directory.deletingLastPathComponent()
         }
 
+        // Only when the walk found nothing: Xcode Cloud checks the repo out at
+        // $CI_PRIMARY_REPOSITORY_PATH and can run the tests from a copy whose
+        // #filePath has no `fichero/Models` above it. The walk goes first so a
+        // runner that sets the variable to a tree the test account cannot read
+        // never redirects a checkout that holds the test file itself.
+        if let checkout = environment["CI_PRIMARY_REPOSITORY_PATH"], !checkout.isEmpty {
+            // The app target sits at <repo>/fichero/fichero (the Xcode project
+            // directory is itself named fichero).
+            let candidate = URL(fileURLWithPath: checkout).appendingPathComponent("fichero/fichero")
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(
+                atPath: candidate.appendingPathComponent(landmark).path,
+                isDirectory: &isDirectory
+            ), isDirectory.boolValue {
+                return candidate.resolvingSymlinksInPath()
+            }
+        }
         throw NotFound(startedFrom: start.path, landmark: landmark)
     }
 
