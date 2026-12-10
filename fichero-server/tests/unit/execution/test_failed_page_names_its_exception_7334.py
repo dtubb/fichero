@@ -19,3 +19,15 @@ def test_a_failed_job_without_a_kept_error_serves_the_failure_as_before():
     failure = jobs.failed_failure(jobs.failed_reason("read-a-page", KeyError("x")), None)
     assert failure.exception_type is None
 
+
+
+def test_the_listed_failed_row_carries_the_kept_exception(db):
+    """The snapshot the jobs answer is built from hands a failed row its kept error type and text, not null and empty."""
+    import json as _json
+    jobs._ensure(db)
+    db.execute("INSERT INTO jobs (id, kind, subject, state, reason, attempts, created_at, finished_at, detail) "
+               "VALUES ('j1', 'read-a-page', 's', 'failed', 'Something went wrong in Fichero', 1, now(), now(), ?)",
+               [_json.dumps({"error": "boom text", "error_type": "KeyError"})])
+    row = next(r for r in jobs.snapshot(db) if r["id"] == "j1")
+    failure = jobs.failed_failure(row["reason"], row.get("detail"))
+    assert failure.exception_type == "KeyError" and failure.detail == "boom text"
