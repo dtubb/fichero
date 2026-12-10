@@ -733,11 +733,9 @@ Owed with their steps: a model row's own button (Step 1.1), `models.cluster.test
 1. **Where do Allow cloud and the cloud spending caps live?** Ruled by the owner on 2026-12-09: in the window. All of
    the AI settings move out of Settings into the Models window; Settings › AI keeps only the link
    (`models.settings.keeps-preferences`). This replaces the 2026-11-18 spec line and the manager's 2026-11-30 ruling.
-2. **The Shared Fichero Projects section: this release or later?** It needs a new Fichero Server route listing the Macs
-   sharing with this one (Step 3.3); nothing feeds the section today, so it always shows its empty line.
-   **Recommended:** later, after sharing between two Macs is itself solid (`transport/sharing-two-macs.md`). Until then
-   keep the section with its one empty line, so the grouping reads the same on every Mac; Steps 3.3 and 3.4 stay last in
-   Stage 3 and block nothing.
+2. **The Shared Fichero Projects section: this release or later?** Ruled by the owner on 2026-12-09: now. Step 3.3
+   (the Fichero Server route listing the Macs sharing with this one) and Step 3.4 (the rows and Connect a Mac) are built
+   with the rest of Stage 3, not held for later.
 3. **Is the loop drawn here or in the Training window?** The manager's default of 2026-11-26
    (`models.loop.drawn-in-training`) is the Training window, with this window linking to it; the owner has not
    confirmed. **Recommended:** confirm the default; this window stays about models and places.
