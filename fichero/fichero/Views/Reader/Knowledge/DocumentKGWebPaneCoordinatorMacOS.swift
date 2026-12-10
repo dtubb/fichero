@@ -83,6 +83,10 @@ final class DocumentKGWebPaneCoordinatorMacOS: NSObject, WKNavigationDelegate, W
     /// here if it is shown (#5171).
     private var followedStore: SegmentStore?
     private let segmentChains = ObserverChains()
+    /// The library whose claim and entity stores this Reader follows, and the pending debounced refresh (#1857).
+    private weak var followedKnowledgeLibrary: LibraryManager.LibraryReference?
+    private let knowledgeChains = ObserverChains()
+    private var knowledgeRefreshTask: Task<Void, Never>?
 
     init(parent: DocumentKGWebPane) {
         self.parent = parent
@@ -102,6 +106,28 @@ final class DocumentKGWebPaneCoordinatorMacOS: NSObject, WKNavigationDelegate, W
                 guard let self else { return }
                 let moved = new.filter { old[$0.key] != $0.value }.keys
                 Task { for pageId in moved { await Self.refreshIfShown(pageId, in: self.webView) } }
+            }
+        )
+    }
+
+    /// A claim or entity edit made anywhere reaches the stores by the engine's change stream; the page is
+    /// told once, 300 ms after the last change, to re-read and redraw in place -- never a reload (#1857).
+    func followKnowledgeStores() {
+        guard let library, followedKnowledgeLibrary !== library else { return }
+        followedKnowledgeLibrary = library
+        knowledgeChains.reset()
+        knowledgeChains.observe(
+            signature: { [weak library] in
+                [library?.claimStore.changeToken ?? 0, library?.entityStore.rowsRevision ?? 0]
+            },
+            onChange: { [weak self] in
+                guard let self else { return }
+                self.knowledgeRefreshTask?.cancel()
+                self.knowledgeRefreshTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .milliseconds(300))
+                    guard !Task.isCancelled, let self else { return }
+                    self.webView?.evaluateJavaScript(DocumentKGPaneRoute.refreshKnowledgeScript)
+                }
             }
         )
     }
