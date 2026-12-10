@@ -6480,14 +6480,21 @@ class Database(DatabaseEmbeddingMixin):
             if table_name in self._lance_tables():
                 table = self.lance.open_table(table_name)
                 data = self._coerce_vectors_to_existing_schema(table_name, table, data)
+                replaced = False
                 if replace:
+                    rows_before = table.count_rows()
                     for row in data:
                         key = row.get(key_field)
                         if key is None:
                             continue
                         safe_key = str(key).replace("'", "''")
                         table.delete(f"{key_field} = '{safe_key}'")
+                    replaced = table.count_rows() < rows_before
                 table.add(data)
+                if replaced:
+                    # A re-embed that replaced a row leaves the old row's table version on disk; compact now, not at
+                    # the next interval, so the repair does not grow the vector table (#4617).
+                    self.compact_vectors(table_name)
             else:
                 # EXPLICIT types for columns that are all-None in the first
                 # batch: letting arrow infer them pins the column to Null and
