@@ -153,40 +153,33 @@ def _split_pdf_pages(
     output_format: str,
     compression_quality: int,
 ) -> tuple[list[str], list[dict[str, Any]]]:
-    try:
-        import fitz  # type: ignore[import-not-found]
-        from PIL import Image
-    except ImportError as exc:  # pragma: no cover - depends on local extras
-        raise RuntimeError("PDF splitting requires PyMuPDF and Pillow") from exc
+    from fichero_server.media.pdf_render import PdfPages
 
     ext = _extension_for_format(output_format)
-    doc = fitz.open(source)
     zoom = max(72, min(600, int(pdf_dpi))) / 72
-    matrix = fitz.Matrix(zoom, zoom)
     outputs: list[str] = []
     parts: list[dict[str, Any]] = []
-    for index, page in enumerate(doc, start=1):
-        pix = page.get_pixmap(matrix=matrix, alpha=False)
-        image = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-        output_path = output_root / f"{source.stem}_page_{index:03d}.{ext}"
-        _save_image(
-            image,
-            output_path,
-            output_format=output_format,
-            compression_quality=compression_quality,
-        )
-        outputs.append(str(output_path))
-        parts.append(
-            {
-                "part": index,
-                "page": index,
-                "bbox": [0, 0, pix.width, pix.height],
-                # A rendered PDF page is its OWN frame, so the part fills it.
-                "source_size": [pix.width, pix.height],
-                "output_file": str(output_path),
-            }
-        )
-    doc.close()
+    with PdfPages(source) as doc:
+        for index in range(1, doc.count + 1):
+            image = doc.render(index - 1, zoom)
+            output_path = output_root / f"{source.stem}_page_{index:03d}.{ext}"
+            _save_image(
+                image,
+                output_path,
+                output_format=output_format,
+                compression_quality=compression_quality,
+            )
+            outputs.append(str(output_path))
+            parts.append(
+                {
+                    "part": index,
+                    "page": index,
+                    "bbox": [0, 0, image.width, image.height],
+                    # A rendered PDF page is its OWN frame, so the part fills it.
+                    "source_size": [image.width, image.height],
+                    "output_file": str(output_path),
+                }
+            )
     return outputs, parts
 
 

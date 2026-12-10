@@ -1027,32 +1027,26 @@ def _generate_pdf_image(
     if Image is None:
         return None
 
-    try:
-        import fitz
-    except ImportError:
-        logger.warning("PyMuPDF not installed - cannot render PDF: %s", source.name)
-        return None
+    from fichero_server.media.pdf_render import PdfPages
 
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
 
-        with fitz.open(str(source)) as pdf:
-            if page_index < 0 or page_index >= pdf.page_count:
+        with PdfPages(source) as pdf:
+            if page_index < 0 or page_index >= pdf.count:
                 logger.warning(
                     "PDF page %s out of range for %s (page_count=%s)",
                     page_index,
                     source.name,
-                    pdf.page_count,
+                    pdf.count,
                 )
                 return None
 
-            page = pdf.load_page(page_index)
-            rect = page.rect
-            width_scale = size[0] / max(rect.width, 1)
-            height_scale = size[1] / max(rect.height, 1)
+            page_width, page_height = pdf.size(page_index)
+            width_scale = size[0] / max(page_width, 1)
+            height_scale = size[1] / max(page_height, 1)
             scale = max(min(width_scale, height_scale), 0.1)
-            pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-            img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+            img = pdf.render(page_index, scale)
             if operations:
                 from fichero_server.media.image_ops import apply_operation
 

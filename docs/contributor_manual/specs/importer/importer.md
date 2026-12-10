@@ -153,6 +153,9 @@ the other deleted; Stage 1 does that before anything else is built on the import
   uses pypdfium2. Today they use PyMuPDF (`import fitz`, 17 places under `fichero-server/src`). Still wanted:
   PyMuPDF's licence is the one hard block on any build that is not AGPL, and the owner ruled it replaced now
   (`roadmap/questions.yaml`, question 33).
+  Built: the page renders go through `PdfPages` in `fichero-server/src/fichero_server/media/pdf_render.py`
+  (`fichero-server/tests/unit/workflows/test_pdf_batch_render.py`); PDF text and metadata still read through
+  PyMuPDF until #4609.
 - `importer.no-agpl-pdf-dependency` — **[GAP]** (#4609) no module reads a PDF through PyMuPDF: text and metadata
   come through pypdf, pictures through pypdfium2, the dependency is gone from the lock, and a guard fails the
   build if `fitz` or `pymupdf` is imported again.

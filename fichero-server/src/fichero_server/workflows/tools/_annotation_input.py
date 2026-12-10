@@ -125,24 +125,15 @@ def crop_pdf_page(
     request payload size. Caller can raise for archival-quality
     scans or drop for thumbnails.
     """
-    try:
-        import fitz  # PyMuPDF
-    except ImportError:  # pragma: no cover
-        logger.warning("PyMuPDF not available; PDF crop disabled")
-        return None
+    from fichero_server.media.pdf_render import PdfPages
+
     path = Path(pdf_path)
     if not path.exists():
         return None
 
     page_idx = annotation.page_index if annotation.page_index is not None else _parse_page_index(annotation.page_label)
     try:
-        doc = fitz.open(str(path))
-        if page_idx is None or page_idx < 0 or page_idx >= doc.page_count:
-            page = doc[0]
-        else:
-            page = doc[page_idx]
         zoom = dpi / 72.0
-        matrix = fitz.Matrix(zoom, zoom)
         if annotation.anchor is not None and annotation.anchor.space is not AnchorSpace.normalized:
             logger.warning(
                 "PDF region crop skipped: anchor is in %s space, not normalized "
@@ -151,21 +142,12 @@ def crop_pdf_page(
             )
             return None
         rect = annotation.anchor.rect if annotation.anchor else None
-        if rect and len(rect) == 4:
-            x, y, w, h = rect
-            rect = page.rect
-            # Denormalize from [0,1] fractions to PDF point coordinates.
-            px = x * rect.width
-            py = y * rect.height
-            pw = w * rect.width
-            ph = h * rect.height
-            clip = fitz.Rect(px, py, px + pw, py + ph)
-            pixmap = page.get_pixmap(matrix=matrix, clip=clip)
-        else:
-            pixmap = page.get_pixmap(matrix=matrix)
-        png_bytes = pixmap.tobytes("png")
-        doc.close()
-        return png_bytes
+        with PdfPages(path) as pdf:
+            index = 0 if page_idx is None or page_idx < 0 or page_idx >= pdf.count else page_idx
+            image = pdf.render(index, zoom, region=tuple(rect) if rect and len(rect) == 4 else None)
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        return buffer.getvalue()
     except Exception as exc:
         logger.warning("crop_pdf_page failed for %s: %s", path, exc)
         return None
