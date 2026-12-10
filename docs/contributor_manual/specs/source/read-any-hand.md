@@ -32,8 +32,9 @@ lines to be corrected. The person corrects them in the Reader. Fichero then teac
 their Mac, checks it on pages of theirs it never learned from, and tells them, in words, how good it is, which lines
 they can trust without looking, and how it compares with the other readers they could use. When the new reader is
 better it takes over. A second hand goes faster, because Fichero starts from the nearest hand it already knows. The
-person chooses no model, no split, no threshold and no place to train; nothing on screen uses the vocabulary of
-benchmarks. They do not need a perfect transcript. They need to know which seven lines in ten they can cite without
+person has to choose no model, no split, no threshold and no place to train; nothing on screen uses the vocabulary
+of benchmarks. Teaching, measuring and switching are steps of their recipe, which runs them by itself; taken out of the
+recipe, they are things the person runs later, on what they select, where they choose. They do not need a perfect transcript. They need to know which seven lines in ten they can cite without
 looking, and which three to look at.
 
 **Why it matters.** Until this works, names, statements, links and search are computed on noise:
@@ -47,7 +48,10 @@ person can do this for their own work, on their own material, and Fichero proves
 The benchmark of 24 hands below is the builder's internal evidence that the feature works for anyone; it is not the
 product, and nothing of it is published.
 
-**The journey (the product).** Four moments, each automatic, each said in plain words (section M):
+**The journey (the product).** Four moments, each automatic, each said in plain words (section M). "Automatic" means
+the recipe does it: teaching, measuring and switching a hand's reader are recipe steps (Recipe > Step > Tool). A step that is in the
+recipe runs by itself, wherever the recipe puts it; a step that is not in the recipe is run later by the person, on
+a selection, in the place they pick (section N):
 
 1. **The first hand.** Pages are imported and read with the best reader Fichero has for the script. No setup is asked
    for beyond what Set Up already asks about the material (`source/wide-onboarding.md`). Where the reading is poor the
@@ -128,6 +132,11 @@ index, the scribe sets and the date interval do not exist yet.
     with no knowledge of machine learning: Fichero picks the held-out pages, decides when to teach and when the new
     reader takes over, speaks in plain words, needs no setup, and shows no benchmark vocabulary. The 24-hand
     benchmark is the builder's internal evidence, not the product.
+11. **Automatic means recipe steps** (2026-12-09). Teaching, measuring and switching a hand's reader are steps of the
+    recipe (Recipe > Step > Tool, ruled 2026-11-28). If a step is in the recipe it runs by itself, wherever the recipe
+    puts it: this Mac, a cloud call, or the whole recipe on a cluster or on Hugging Face Jobs, inside the recipe's
+    caps and its allow-cloud settings, with the results coming back the same way. If it is not in the recipe it is
+    something the person chooses to run later, on a selection, in the place they pick.
 
 ## Prior art / best practices (what the field has, and what it has not)
 
@@ -792,18 +801,20 @@ not restate: one gesture, one queue and one progress line (`correct.ui.one-gestu
   test_hand_asks_for_lines.py (the lines come from the queue's order and span ten pages; an unanswered ask is not
   repeated).
 - `hands.journey.teaches-by-itself` — **[GAP]** (#5941 → #7389) engine. When a hand has the corrected lines of its
-  next curve point and the held-out floor, teaching starts by itself: a per-hand reader on the measured base
-  (`hands.adapter.per-hand-on-the-measured-base`), on this Mac, gently (`training.place.this-mac-gentle`), as a job
-  the person can see and stop in Activity (`loopstate.activity-groups-the-loop`). No sheet opens and no place, base
-  or setting is asked for. Where this Mac cannot do it (memory, by `training.fit.by-memory-before-start`) or it would
-  cost money or leave the Mac, nothing starts and the answer carries the offer of `training.propose.at-threshold`
-  instead, with its price. A project may turn automatic teaching off in its settings. *Test (to write):*
-  test_hand_teaches_by_itself.py (the fiftieth line with the floor met starts one job and no second; a Mac too small
-  gets the offer and no job; the setting off starts nothing).
+  next curve point and the held-out floor, the recipe's Teach This Hand step runs by itself
+  (`hands.recipe.teach-measure-switch-are-steps`, `hands.recipe.runs-by-itself-or-later`): a per-hand reader on the
+  measured base (`hands.adapter.per-hand-on-the-measured-base`), on the place the recipe puts the step (this Mac by
+  default, gently, `training.place.this-mac-gentle`), as a job the person can see and stop in Activity
+  (`loopstate.activity-groups-the-loop`). No sheet opens and no place, base or setting is asked for. Where this Mac
+  cannot do it (memory, by `training.fit.by-memory-before-start`) the hand's answer says so and names the places the
+  step could be put on. Where the step is not in the recipe, nothing starts: the answer says the hand is ready to be
+  taught and the person runs the step when they choose. *Test (to write):* test_hand_teaches_by_itself.py (the
+  fiftieth line with the floor met starts one job and no second; a Mac too small starts no job and names the other
+  places; a recipe without the step starts nothing).
 - `hands.journey.takes-over-by-itself-and-says-so` — **[GAP]** (#4951 → #7389) engine. A reader taught for a hand is
-  measured on the report half of the person's held-out pages. If it passes the one gate
-  (`loopstate.switch-only-when-measured-better`, `source.train.adopt-only-past-the-noise-band`) it becomes that hand's
-  reader by itself, as one audited, undoable action; pages of the hand that no person corrected are read again as a
+  measured on the report half of the person's held-out pages. The measuring is the recipe's Measure the Reader step and the switch its Use the Better Reader step
+  (`hands.recipe.teach-measure-switch-are-steps`); in a recipe that has them, both run by itself. If the reader passes the one gate (`loopstate.switch-only-when-measured-better`,
+  `source.train.adopt-only-past-the-noise-band`) it becomes that hand's reader, as one audited, undoable action; pages of the hand that no person corrected are read again as a
   job, a person's corrections are never overwritten, and the earlier readings are kept as versions. The answer's
   sentence says what changed ("Fichero now reads this hand better: about 4 words in 100 wrong, was 31") and offers
   Undo. If it does not pass, nothing changes and the sentence says how many more lines are asked for. *Test (to
@@ -831,6 +842,72 @@ not restate: one gesture, one queue and one progress line (`correct.ui.one-gestu
   ReaderHandAskTests.swift (the sheet once per hand; Correct Lines focuses the first asked line; the news line carries
   Undo).
 
+### N. Teaching, measuring and switching are recipe steps
+
+Owner 2026-12-09: "automatic" is not a hidden mechanism. It is the project's recipe running three more steps. What a
+step is, how it is put on a place, how a recipe is sent whole and how results land are other specs' lines, cited
+here: the recipe's steps and places (`source/recipe-designer.md`: `designer.how.teach-as-you-go`,
+`designer.place.per-step-place-covers-every-place`, `designer.run.path-moves-are-offers`); the places for training
+and their prices (`compute/training-and-evaluation.md`: `training.place.compared`, `training.place.this-mac-gentle`,
+`training.place.hf-priced-first`, `training.place.slurm`, `training.place.cost-before-train`,
+`training.place.nothing-leaves-until-train`, `training.flow.what-comes-back`); the cluster
+(`compute/hpc-runner-acenet.md`: `compute.hpc.training-is-a-place`, `compute.hpc.plan-before-send`); a recipe's steps
+at scale (`compute/recipe-steps-at-scale.md`: `compute.recipe.fuse-same-place-steps`, `compute.recipe.done-is-landed`);
+and the rulings of `compute/remote-compute.md`.
+
+- `hands.recipe.teach-measure-switch-are-steps` — **[PARTIAL]** (#5941 → #7389) engine. A project's recipe has three
+  steps for a hand's reader, each a step like any other (Recipe > Step > Tool), listed in the recipe, declared in the
+  step contract (`stepcontract.every-step-declares-six`) and shown in Activity under the run: **Teach This Hand** (the
+  job `train-a-model`, scoped to one hand; its tool is the trainer for the base), **Measure the Reader** (the
+  evaluation job, `distill.eval.job`, on the report half of the person's held-out pages, with the comparison of
+  `hands.journey.compared-with-readers-they-could-use`), and **Use the Better Reader** (the gate and the switch,
+  `loopstate.switch-only-when-measured-better`). The journey of section M is these three steps run in order per
+  hand; no code path teaches, measures or switches a hand's reader except through them. *Test:*
+  `fichero-server/tests/unit/recipes/test_assemble_by_rule.py` (a recipe carries the train step). **Built:** the job
+  `train-a-model` in the job registry and in an assembled recipe (`recipes/jobs.py`, `recipes/assemble.py`), for the
+  project. **Not built:** the step scoped to a hand, Measure the Reader and Use the Better Reader as recipe steps,
+  and the rule that nothing else teaches or switches. *Test to write:* test_hand_recipe_steps.py.
+- `hands.recipe.runs-by-itself-or-later` — **[GAP]** (#5941 → #7389) engine. The rule is one (owner 2026-12-09). A
+  step that is in the recipe runs by itself when its condition is met, on the place the recipe puts it (this Mac, a
+  cloud call, or with the whole recipe on a cluster or on Hugging Face Jobs), inside the recipe's caps and its
+  allow-cloud settings; what it will cost was shown and agreed when the recipe was set up or sent, so nothing is
+  asked again. Only a cap or the allow-cloud answer can hold it, and the hold says which and how to change it
+  (`source.train.caps-apply-to-training`, `llm/egress.py`). A step that is not in the recipe never runs by itself:
+  the person runs it later, on a selection (pages, a folder, a hand), in the place they pick, with its plan and price
+  shown before it starts (`training.place.cost-before-train`), as one audited action. A recipe assembled for
+  handwritten material has the three steps by default, on this Mac, and the person can take any of them out or put
+  it back as with any step (`wide.ready.adding-a-step-is-on-its-stage-page`). *Test (to write):*
+  test_hand_step_by_itself_or_later.py (a step in the recipe on a priced place runs by itself inside the cap and is
+  held in words past it; a step not in the recipe starts only by the person's action on a selection, with a place).
+- `hands.recipe.each-step-on-the-place-they-choose` — **[GAP]** (#5238 → #7394) engine. Each of the three steps can
+  be put on any place the person has allowed (`designer.place.per-step-place-covers-every-place`): this Mac, another
+  Mac of theirs, Hugging Face Jobs, or the cluster (`compute.hpc.training-is-a-place`), each row with whether it fits,
+  its time, its price or allocation and what leaves this Mac (`training.place.compared`). The plan is shown and
+  agreed before anything is sent (`training.place.cost-before-train`, `compute.hpc.plan-before-send`,
+  `training.place.nothing-leaves-until-train`). The held-out draw is made on this Mac before anything is sent and
+  travels with the step, so no place trains on a held-out page (`hands.heldout.every-builder-refuses`); Measure the
+  Reader sends held-out pages to another place only as that step's own package and only where the project allowed
+  the pages to leave. *Test (to write):* test_hand_steps_on_a_place.py (Teach This Hand set to a remote place builds
+  a package with no held-out page; a project whose pages may not leave measures on this Mac).
+- `hands.recipe.whole-recipe-elsewhere-comes-back-the-same` — **[GAP]** (#5642 → #7394) engine. The whole recipe, the
+  three steps included, can be sent to a cluster or to Hugging Face Jobs as one run
+  (`compute/recipe-steps-at-scale.md`, the one sheet before anything is sent). What comes back lands as a local run's
+  results do: the readings as readings of their pages, the taught reader as a model node with its card
+  (`training.flow.what-comes-back`), the measurement on the card (`distill.eval.stored-on-the-model-node`), and a
+  step is done only when its result has landed (`compute.recipe.done-is-landed`). The hand's answer and its sentences
+  are the same whichever place ran the steps, and say where each ran. Use the Better Reader is applied on this Mac
+  when the results land, by the same gate, and is undoable the same way. *Test (to write):*
+  test_hand_recipe_elsewhere_lands_the_same.py (the same fake run landed from a remote place and run locally give the
+  same hand answer apart from the place named).
+- `hands.recipe.app-steps-in-the-recipe-or-on-a-selection` — **[GAP]** (#6052 → #7395) in the Swift client the three
+  steps are listed in the recipe with every other step, each with Add or Take Out and a Where menu of the places the
+  person allowed, with the price beside a priced place. A step that is not in the recipe is run from a selection, by
+  the same commands every step has on a selection: Teach This Hand…, Measure the Reader… and Use the Better Reader…,
+  each opening one sheet with the place and the price before it starts. The hand's page says which of the three the
+  recipe runs by itself and which wait for the person. Nothing here uses the plain-words list's words. *Test (to
+  write):* HandRecipeStepsTests.swift (the three rows with Where; a step taken out shows no automatic start and is
+  offered on a selection; the sheet shows the place and the price).
+
 ## What the person sees
 
 - **Word confidence in the Reader.** *Opener:* the legend appears under the line with the first calibrated reading the
@@ -852,6 +929,13 @@ not restate: one gesture, one queue and one progress line (`correct.ui.one-gestu
   *Loading:* none; the ask is shown only when the answer has it. *Error:* teaching that failed says so in the status
   line in words and offers Try Again. *Acceptance:* Correct Lines enters the queue at the first asked line; Not Now is
   kept for that hand; a reader that took over is announced in the status line with Undo.
+- **The three steps.** *Opener:* the recipe's step list (Set Up and the recipe's page); for a step that is not in
+  the recipe, the selection's menu and the hand's page. *Empty:* a hand with too few corrected lines: the steps are
+  listed as "not ready: N more lines". *Loading:* the step's name first, its place and price when the plan arrives.
+  *Error:* a step that failed says why in words on its row and offers Run Again; a held step names the cap or the
+  allow-cloud answer that holds it. *Acceptance:* a step in the recipe runs by itself on the place the recipe puts
+  it; a step taken out runs only when the person runs it on a selection, after a sheet with its place and price; a
+  run sent elsewhere shows the same sentences when it lands.
 - **The progress line.** *Opener:* the Reader's status line for the page in view. *Empty:* no corrected line in this
   hand: no line. *Loading:* the count shows first, the error when it arrives. *Error:* the count alone, with "error
   not available". *Acceptance:* "N lines corrected in this hand, error now X% (a to b)", or "not enough checked yet"
@@ -877,8 +961,8 @@ not restate: one gesture, one queue and one progress line (`correct.ui.one-gestu
 | `readers.bakeoff.the-whole-page-is-measured` (#6822), `readers.page.order-is-scored` (#6865) | `source/readers.md` | unchanged; the benchmark's headline grain, built in that spec's Steps 2.3 and 3.3, which this lane needs by Stage 1 |
 | `distill.measure.against-people` (#5337) | `compute/distillation.md` | unchanged; "agreement" where no person checked is the word used here |
 | `training.eval.policies-named` | `compute/training-and-evaluation.md` | unchanged; this spec's headline policy is `diplomatic` (`hands.metric.as-written-is-the-headline`) |
-| `training.propose.at-threshold` (#5440, #5941) | `compute/training-and-evaluation.md` | for the read step, teaching on this Mac that costs nothing starts by itself (`hands.journey.teaches-by-itself`, owner 2026-12-09); the offer stays for money, another place or a Mac too small |
-| `loopstate.switch-only-when-measured-better` (#4951, #5337) | `compute/correct-measure-distil.md` | the gate is unchanged; for a hand's reader the switch is by itself by default, undoable, and a project may turn that off (`hands.journey.takes-over-by-itself-and-says-so`, owner 2026-12-09) |
+| `training.propose.at-threshold` (#5440, #5941) | `compute/training-and-evaluation.md` | for the read step, teaching is the recipe's Teach This Hand step: in the recipe it runs by itself on the place the recipe puts it, inside the caps and allow-cloud settings; not in the recipe, the person runs it later on a selection (`hands.recipe.runs-by-itself-or-later`, owner 2026-12-09) |
+| `loopstate.switch-only-when-measured-better` (#4951, #5337) | `compute/correct-measure-distil.md` | the gate is unchanged; for a hand's reader the switch is the recipe's Use the Better Reader step: by itself where the step is in the recipe, undoable; by the person where it is not (`hands.recipe.teach-measure-switch-are-steps`, owner 2026-12-09) |
 | `correct.ui.progress-line` (#6283), `hands.calib.four-bands-in-the-reader` | `compute/correct-measure-distil.md`, this spec | their wordings follow `hands.journey.plain-words-no-benchmark-vocabulary`; technical figures sit behind Details |
 | `xcorpus.link.same-hand` (#5341), `canvas-organize.hand.same-hand-sets` (#5550) | `explore/connections-across-corpora.md`, `ui/canvas-organize.md` | unchanged; both read section K's proposals and the one hand index, and compute no vectors of their own |
 
@@ -892,7 +976,7 @@ not restate: one gesture, one queue and one progress line (`correct.ui.one-gestu
 ## Build order
 
 Measurement first: Stage 0 is scripts and a report, and is the only stage that runs while the roadmap holds this
-spec at "measurement only". Stages 1 and 2 are product code, each step 25 files or fewer; Steps 2.7 to 2.9 are the
+spec at "measurement only". Stages 1 and 2 are product code, each step 25 files or fewer; Steps 2.7 to 2.11 are the
 person's journey, which is the product. Stage 3 sits beside it. Stage 4 is the builder's internal bar. A step that names a line of another spec waits for that spec's step; it does not rebuild
 it. `compute/correct-measure-distil.md` Steps 1.1 to 4.2 (#7043 to #7050, this milestone) are built before Steps 1.5
 and 2.6 here. "Server" is the engine and the scripts; "App" is the Swift client.
@@ -1048,19 +1132,37 @@ Server, then App for the Models row. Needs `compute/correct-measure-distil.md` S
 Server. The answer and its sentences come first, so every later surface only draws them. Needs
 `compute/correct-measure-distil.md` Steps 2.1 and 4.1 (the error per hand, the step's one answer).
 
-#### Step 2.8 — Everything automatic: the lines asked for, teaching, taking over, the second hand faster (#7389)
-- Behaviours: `hands.journey.asks-for-the-lines-that-teach-most`, `hands.journey.teaches-by-itself`, `hands.journey.takes-over-by-itself-and-says-so`, `hands.journey.second-hand-starts-from-the-nearest`
-- Tests: test_hand_asks_for_lines.py, test_hand_teaches_by_itself.py, test_hand_takes_over_by_itself.py, test_second_hand_starts_nearer.py
-- Depends on: 2.2, 2.6, 2.7
+#### Step 2.8 — Everything automatic, as recipe steps: the lines asked for, teach, measure, switch, by itself or later (#7389)
+- Behaviours: `hands.journey.asks-for-the-lines-that-teach-most`, `hands.recipe.teach-measure-switch-are-steps`, `hands.recipe.runs-by-itself-or-later`, `hands.journey.teaches-by-itself`, `hands.journey.takes-over-by-itself-and-says-so`
+- Tests: test_hand_asks_for_lines.py, test_hand_recipe_steps.py, test_hand_step_by_itself_or_later.py, test_hand_teaches_by_itself.py, test_hand_takes_over_by_itself.py, fichero-server/tests/unit/recipes/test_assemble_by_rule.py
+- Depends on: 2.6, 2.7
 - Size: M
 
-Server.
+Server. The steps and the one rule (in the recipe: by itself; not in it: the person, later, on a selection), with
+this Mac as the place; the other places are Step 2.10.
 
 #### Step 2.9 — The hand's page, the ask and the news (#7390)
 - Behaviours: `hands.journey.app-the-hands-page`, `hands.journey.app-asks-and-tells-in-the-reader`
 - Tests: HandSummaryTests.swift, ReaderHandAskTests.swift
 - Depends on: 2.7, 2.8
 - Size: M
+
+App.
+
+#### Step 2.10 — Each step where the person chooses; the whole recipe elsewhere, coming back the same; the second hand faster (#7394)
+- Behaviours: `hands.recipe.each-step-on-the-place-they-choose`, `hands.recipe.whole-recipe-elsewhere-comes-back-the-same`, `hands.journey.second-hand-starts-from-the-nearest`
+- Tests: test_hand_steps_on_a_place.py, test_hand_recipe_elsewhere_lands_the_same.py, test_second_hand_starts_nearer.py
+- Depends on: 2.2, 2.8
+- Size: M
+
+Server. Needs the places of `compute/training-and-evaluation.md` and `compute/hpc-runner-acenet.md` for each place it
+offers; a place that is not built yet is not offered.
+
+#### Step 2.11 — The three steps in the recipe with their place, and run on a selection when they are not in it (#7395)
+- Behaviours: `hands.recipe.app-steps-in-the-recipe-or-on-a-selection`
+- Tests: HandRecipeStepsTests.swift
+- Depends on: 2.9, 2.10
+- Size: S
 
 App.
 
@@ -1133,6 +1235,8 @@ by the publish step.
 | 2.7 | #7388 | server | open |
 | 2.8 | #7389 | server | open |
 | 2.9 | #7390 | app | open |
+| 2.10 | #7394 | server | open |
+| 2.11 | #7395 | app | open |
 | 3.1 | #7359 | server | open |
 | 3.2 | #7360 | server | open |
 | 3.3 | #7361 | app | open |
@@ -1178,6 +1282,7 @@ pictures.
 | `reader.confidence.legend` | the bands' legend under a line |
 | `reader.confidence.next-unsure`, `reader.confidence.previous-unsure` | the two commands |
 | `reader.progress.hand` | the progress line per hand |
+| `hand.step.<step>.where`, `hand.step.<step>.run` | a hand step's Where menu, and its command on a selection |
 | `hand.summary`, `hand.summary.details`, `hand.summary.compared.<reader>` | the hand's summary, its Details disclosure, a compared reader's row |
 | `reader.hand.ask`, `reader.hand.ask.correct-lines`, `reader.hand.ask.not-now`, `reader.hand.news.undo` | the ask's sheet and its two buttons; Undo on the news line |
 | `inspector.hand.set.<id>` | a hand set's row |
@@ -1193,6 +1298,7 @@ pictures.
 | `reader.confidence.next-unsure` | Next Unsure Word | Move to the next word the reader is unsure of | String Catalog | [MISSING] |
 | `reader.hand.ask.correct-lines` | Correct Lines | Go to the lines Fichero most needs you to check | String Catalog | [MISSING] |
 | `reader.hand.news.undo` | Undo | Go back to the reader this hand had before | String Catalog | [MISSING] |
+| `hand.step.<step>.run` | Teach This Hand… (and the other two) | Run this step on what is selected, on the place you pick | String Catalog | [MISSING] |
 | `hand.summary.details` | Details | The figures behind these sentences | String Catalog | [MISSING] |
 | `inspector.hand.accept` | Accept | These pages are in one hand | String Catalog | [MISSING] |
 | `inspector.hand.split` | Split | Take this page out of the hand set | String Catalog | [MISSING] |
@@ -1206,7 +1312,7 @@ other notice here is a status line in its pane.
 
 1. **Rank the two results that sit beside reading.** (a) The same scribe (section K) and (b) the hand's part of a
    date (section L) share the hand index of Step 2.2. Recommended order: (a) then (b), because (b)'s strongest reason
-   is (a)'s accepted sets, and (a) has the clearer public measure; both after the journey (Steps 2.7 to 2.9). The
+   is (a)'s accepted sets, and (a) has the clearer public measure; both after the journey (Steps 2.7 to 2.11). The
    owner may rank either above Stage 2's later steps.
 2. **Are the five thresholds the right ones for the internal bar?** The table in the Intent sets them (10% at 50 lines
    on half the hands, 5% at 400 on three in four; at or under the best specialist and cloud readers; calibration error
@@ -1221,17 +1327,17 @@ other notice here is a status line in its pane.
    one the cloud bake-off ranks first on print, named in the price table before the run; the run is paid and starts
    only when a person starts it. Part 2 is stronger against two cloud models from two providers. Recommended: two,
    inside the same 25 USD cap for Stage 0, and a separate cap the owner sets for the claim round.
-5. **How far does "automatic" go?** This spec makes teaching and the switch automatic where they are free and on
-   this Mac, and keeps an offer with its price where teaching would cost money, go to another place, or not fit this
-   Mac; a project can turn automatic teaching off. Recommended: that. The other reading is automatic everywhere
-   inside the project's caps.
-6. **What does a person who allowed no cloud reader see in the comparison?** This spec compares with the specialist
+5. **What does a person who allowed no cloud reader see in the comparison?** This spec compares with the specialist
    readers on the Mac and lists each cloud reader as "not compared: your pages stay on this Mac". Recommended: that,
    with no nudge to allow the cloud; the other reading shows the builder's own figure for that cloud reader on a
    similar public hand, labelled as not theirs.
-7. **Ruled** (owner 2026-12-09): the claim round's report is not published. This is a feature of the app, not a
+6. **Ruled** (owner 2026-12-09): the claim round's report is not published. This is a feature of the app, not a
    publication: no preprint, no public report, no board; `hands.claim.published-report` is retired, and the proof is
    what a person sees about their own hands (section M).
+7. **Ruled** (owner 2026-12-09): how far "automatic" goes. Teaching, measuring and switching are recipe steps. If a
+   step is in the recipe it runs by itself, wherever the recipe puts it (this Mac, a cloud call, or the recipe on a
+   cluster or on Hugging Face Jobs), inside the recipe's caps and allow-cloud settings. If it is not in the recipe it
+   is something the person chooses to run later, on a selection, in the place they pick (section N).
 8. **Answered** (owner 2026-11-21): the unit of "one in ten" is the page for readings, the decision for names, pairs
    and claims.
 9. **Answered** (owner 2026-11-21): adapters are pooled across consenting projects; lines only from openly licensed
