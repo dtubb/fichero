@@ -80,3 +80,23 @@ def test_the_months_booked_total_sums_the_providers_charges(tmp_path, monkeypatc
     asyncio.run(go())
     assert spend.booked_usd(library) == pytest.approx(0.0323)
     assert spend.assumed(library) == (0, 0.0)  # the provider's own charge is not an assumed price
+
+
+def test_a_call_with_no_provider_cost_on_an_unpriced_model_is_still_an_assumed_price(tmp_path, monkeypatch):
+    library = str(tmp_path)
+    monkeypatch.setattr(spend, "cap_usd", lambda lib: 100.5)
+    monkeypatch.setattr(spend, "_recipe_dir", lambda lib: tmp_path)
+    config = SimpleNamespace(provider="openrouter", model="~no/such-model-latest", max_tokens=100)
+    monkeypatch.setattr(spend, "accepted_models", lambda lib: [spend.model_key(config.provider, config.model)])
+
+    async def go():
+        async with spend.holding(config, library):
+            spend.note_actual(None)
+
+    asyncio.run(go())
+    assert spend.assumed(library)[0] == 1
+
+
+def test_usage_from_message_without_response_metadata_is_unchanged():
+    msg = SimpleNamespace(usage_metadata={"input_tokens": 1, "output_tokens": 2, "total_tokens": 3})
+    assert usage_from_message(msg) == {"input_tokens": 1, "output_tokens": 2, "total_tokens": 3, "cache_read_tokens": 0}
