@@ -60,7 +60,7 @@ enum AboutInfo {
 /// wall of names.
 enum AckLayer: String, CaseIterable, Hashable {
     case app = "App (Swift)"
-    case engine = "Engine (Python)"
+    case engine = "Fichero Server (Python)"
     case onDevice = "On-device AI"
 }
 

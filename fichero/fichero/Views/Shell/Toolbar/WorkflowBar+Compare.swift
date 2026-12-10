@@ -164,7 +164,7 @@ extension WorkflowBar {
         guard let reason = run.failureReason, !reason.isEmpty else {
             // An honest "no reason came back" beats an empty tooltip that
             // reads as "nothing went wrong".
-            return "\(base). The engine reported no reason."
+            return "\(base). Fichero Server reported no reason."
         }
         return "\(base): \(reason.prefix(160))\(reason.count > 160 ? "…" : "")"
     }
@@ -179,7 +179,7 @@ extension WorkflowBar {
             // into an issue, and a tooltip cannot be copied.
             Text(run.failureReason?.isEmpty == false
                  ? run.failureReason ?? ""
-                 : "The engine reported no reason for this run.")
+                 : "Fichero Server reported no reason for this run.")
                 .font(.callout)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)

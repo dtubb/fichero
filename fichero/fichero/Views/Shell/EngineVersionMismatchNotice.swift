@@ -59,5 +59,5 @@ struct EngineVersionMismatchNotice: View {
         }
     }
 
-    nonisolated static let title = "Engine Version Mismatch"
+    nonisolated static let title = "Fichero Server Version Mismatch"
 }

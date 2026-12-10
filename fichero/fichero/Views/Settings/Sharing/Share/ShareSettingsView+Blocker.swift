@@ -47,7 +47,7 @@ extension ShareSettingsView {
                 guard let engineRestart else { throw EngineHostSwitchError.restartUnavailable }
                 try await engineRestart("the Sharing card found the engine not running") {}
             } catch {
-                showFailure(error, "Couldn't start the engine")
+                showFailure(error, "Couldn't start Fichero Server")
             }
             loadSPKIPin()
         case .sharingNotStarted:

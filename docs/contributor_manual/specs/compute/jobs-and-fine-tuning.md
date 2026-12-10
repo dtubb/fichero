@@ -382,7 +382,7 @@ What the memory check does for a local model's load (#5537), each pinned in
   run runs, and Activity's run row shows them
   (`fichero-server/tests/unit/jobs/test_run_account_5555.py`,
   `fichero-server/tests/unit/llm/test_memory_waits_5537.py`, and in the app
-  `fichero/Tests/Unit/general/Models/ActivityDetailsTests.swift` "Peak memory, engine" / "Peak memory, model
+  `fichero/Tests/Unit/general/Models/ActivityDetailsTests.swift` "Peak memory, Fichero Server" / "Peak memory, model
   server"). Before Start, see `compute.memory.plan-states-need`.
 - `compute.memory.reads-follow-memory` — **[OK]** (#5537) how many reads (pages, or a page's line
   batches) the engine's local model server is asked at once is decided from the model's need and the

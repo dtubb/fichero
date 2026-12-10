@@ -46,7 +46,7 @@ enum GeneratedAcknowledgements {
         }
     }
 
-    static let absentNote = "This build has no generated list (an external engine), so this is the built-in one."
+    static let absentNote = "This build has no generated list (an external Fichero Server), so this is the built-in one."
 
     /// The list for this app: the generated one when its engine carries it, else the curated one, said so.
     @MainActor static func load(appBundle: URL = Bundle.main.bundleURL, curated: [Acknowledgement]) -> Loaded {

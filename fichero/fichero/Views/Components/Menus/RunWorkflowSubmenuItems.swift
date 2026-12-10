@@ -47,7 +47,7 @@ struct RunWorkflowSubmenuItems: View {
                     // The provider list failed to load (engine down, auth) —
                     // say so instead of a menu that silently offers only
                     // Default (2026-08-25). The cache retries on next mount.
-                    Button("Models unavailable — check the engine connection") {}
+                    Button("Models unavailable — check the Fichero Server connection") {}
                         .disabled(true)
                 }
                 ForEach(providerCache.providers) { provider in

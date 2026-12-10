@@ -330,7 +330,7 @@ struct ArtifactListView: View {
     private func deleteArtifacts(_ targets: [Artifact]) async {
         guard !targets.isEmpty else { return }
         if await store.delete(targets) > 0 {
-            deleteRefusal = store.deleteRefusal ?? "The engine refused."
+            deleteRefusal = store.deleteRefusal ?? "Fichero Server refused."
         }
         // Drop the deleted ids from the selection; clear focus if it was deleted.
         let deletedIDs = Set(targets.map(\.id))

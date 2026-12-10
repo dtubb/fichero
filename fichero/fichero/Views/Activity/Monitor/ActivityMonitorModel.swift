@@ -263,7 +263,7 @@ struct ActivityMonitorRow: Identifiable, Equatable {
     var peakMemoryText: String? {
         guard let account else { return nil }
         let parts = [
-            account.enginePeakMemoryBytes.map { "engine \(Self.gigabytes($0))" },
+            account.enginePeakMemoryBytes.map { "Fichero Server \(Self.gigabytes($0))" },
             account.modelServerPeakMemoryBytes.map { "model server \(Self.gigabytes($0))" }
         ].compactMap { $0 }
         return parts.isEmpty ? nil : "Peak memory: " + parts.joined(separator: ", ")

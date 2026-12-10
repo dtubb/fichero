@@ -118,7 +118,7 @@ struct LibraryAccessDeniedView: View {
     private var whoText: String? {
         guard let identity, identity.identity != nil else { return nil }
         if let name = identity.displayName { return "Signed in as \(name)." }
-        if !identity.multiuserEnabled { return "Using this Mac's engine credentials." }
+        if !identity.multiuserEnabled { return "Using this Mac's Fichero Server credentials." }
         return "You're not signed in."
     }
 
@@ -165,7 +165,7 @@ struct LibraryAccessDeniedView: View {
                 let folder = URL(fileURLWithPath: libraryPath).deletingLastPathComponent().lastPathComponent
                 Button("Allow \u{201C}\(folder)\u{201D}") { Task { await onAllowFolder() } }
                     .buttonStyle(.borderedProminent)
-                    .help("Add this project's folder to the dev engine's project folders and restart it")
+                    .help("Add this project's folder to the dev Fichero Server's project folders and restart it")
                 retryButton(title: "Try Again")
             } else {
                 retryButton(title: "Try Again", prominent: true)
