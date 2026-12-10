@@ -43,7 +43,7 @@ sources.
   document. No time, no confidence control, no statement of what an edge is built from.
 - Engine analysis with no app surface: centrality, PageRank, communities, components,
   triangles, clustering, paths, traversal, neighbourhood, structural similarity; link
-  prediction (pykeen). None takes a time argument.
+  prediction (`../kg/kg-predictions.md`, "What exists today"). None takes a time argument.
   Measured 2026-11-20 (`../kg/kg-store-and-query.md`): each of these reads the whole statements
   table per call or per change (3 to 4 s at 50,000 statements, 16 to 20 s at 500,000);
   traversal walks statement-to-statement links by the fields the link has
@@ -77,10 +77,13 @@ Inferred, and who says so
 - `explore.network.confidence-is-a-control` — **[GAP]** (#5032, depends on → #4868, → #4869) a
   minimum-confidence control adds and removes edges as it moves; a second control filters by
   who asserted the evidence (a person, a model, a rule).
-- `explore.network.predicted-links-are-suggestions` — **[GAP]** (#5032) links the engine
-  predicts (pykeen, structural similarity) can be shown, off by default, drawn unlike
-  everything else, labelled with their method, and never counted as evidence. Accepting one is
-  the existing create-claim action, by a person, with the person as its asserter.
+
+Suggested links in a network (off by default, drawn dashed and hollow, labelled with their method, in no weight
+or measure, accepted by a person as the person's inference) are `kg.predict.shown-in-the-network`,
+`kg.predict.drawn-unlike-a-statement` and `kg.predict.accept-makes-a-persons-inference` in
+`../kg/kg-predictions.md` (the line `explore.network.predicted-links-are-suggestions` was retired into them on
+2026-12-09).
+
 - `explore.network.curation-in-place` — **[GAP]** (#5032) from an edge or a node a researcher can
   reach the existing actions (confirm or reject a claim, merge or split an entity). The network
   adds no editing of its own.

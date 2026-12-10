@@ -18,8 +18,11 @@
 > what a historian sees and does with a THING: the object record, its biography, the transactions that move it and
 > the provenance chain made from them.
 > Tags: **[OK]** built and pinned · **[PARTIAL]** exists in part · **[GAP]** designed, not built · **[BROKEN]** built and
-> contradicting the line. Every non-[OK] line cites an issue; "→ #NEW-Tn" is an issue the manager is asked to file on
-> this milestone, one per build-order step.
+> contradicting the line. Every non-[OK] line cites an issue; the number after "→" is the issue of its build-order
+> step, on the milestone `things-and-their-lives` (filed 2026-12-09).
+>
+> **Reviewed 2026-12-09** (owner's direction on predictions and kinds): placed in tier 6 of `build-order.md` after
+> `ontological-layer`; the section "One life, hybrids, maps and suggestions" was added; no behaviour changed.
 
 ## The problem, stated plainly
 
@@ -160,49 +163,71 @@ other two on request.
 | network panel | `people.life.network-panel-of-recorded-ties` | holders, makers, places, each edge a statement |
 | card at the head | `people.card.heads-the-life-page`, `kg.card.*` | the thing's category fields |
 
+### One life, hybrids, maps and suggestions (2026-12-09; cited, not copied)
+
+- **One model of a life.** A thing's record, page, band, relations and chain are the parts of the one life model of
+  `kg/ontological-layer.md` ("One model of a life, for every kind": `ontology.life.one-model-for-every-kind`,
+  `ontology.life.band-and-chain-for-any-kind`). This spec owns the chain and the thing's own reasons; it has no
+  second page, band or relations view.
+- **Hybrids.** A thing that is also a being or an institution (a devotional image that owns land, a relic, a house
+  that is a lineage) is one record with several kinds (`ontology.kinds.hybrid-is-first-class`); its chain is served
+  as any thing's is, and where it acts (owns, sues, receives) it fills the role as any agent does
+  (`ontology.agency.any-kind-fills-the-agent-role`). A thing the sources name in a way that fits no kind keeps the
+  source's word (`ontology.kinds.source-category-stands-without-a-kind`).
+- **Evidence.** A mention of a thing is a segment of a source: a line of an inventory, or a region of an image or
+  of a map on which the thing is drawn (`source.point.anchor-names-its-segment`,
+  `source.geo.items-and-entities-link-to-locations-on-either-map`). A link of the chain opens the Reader on it.
+- **The thing's history as text** is the paragraph of `kg.para.*` served for any kind (`kg.read.genre.gazetteer`
+  for a place; `ontology.life.one-model-for-every-kind`), every sentence cited, never a model's prose.
+- **Suggestions.** A suggested link, a lost record (the sale that must lie between two holders), an inferred date
+  and "named only in passing" apply to things as to people (`kg.predict.every-kind-alike`,
+  `kg.predict.lost-record-from-what-answers-it`, `kg.predict.silences-named-only-in-passing`). A gap in a chain
+  (`things.chain.recorded-or-gap`) is one of the questions Read Next takes (`kg.predict.read-next-ranks-unread-pages`).
+  A suggestion never closes a gap or makes a link of the chain.
+
 ## Behaviours
 
 ### A. The object record
 
-- `things.record.mentions-add-up-to-a-thing` — **[GAP]** (#1678 → #NEW-T1) a thing of any kind beneath `thing` in
+- `things.record.mentions-add-up-to-a-thing` — **[GAP]** (#1678 → #7381) a thing of any kind beneath `thing` in
   `ontology.kinds.beyond-people` is the set of its mentions, read and linked through the routes and records of
   `people.record.mentions-add-up-to-a-person`; an unnamed thing ("a silver lamp", "the house on the square") is kept as
   a record. *Test (to write):* test_thing_is_its_mentions.py.
-- `things.record.same-thing-reasons` — **[GAP]** (#1678 → #NEW-T1) a same-thing proposal carries its reasons and its
+- `things.record.same-thing-reasons` — **[GAP]** (#1678 → #7381) a same-thing proposal carries its reasons and its
   counter-reasons from the thing's own evidence (description words, category, measures and material, holder at the
   date, place, value within a stated band), each opening the lines it rests on, and is decided by a person through the
   same link states as people; a model's account cannot accept one. *Test (to write):* test_same_thing_reasons.py.
 
 ### B. Transactions
 
-- `things.transaction.kinds-are-seeded` — **[GAP]** (#5546, #3808 → #NEW-T2) a new project holds the event kinds of
+- `things.transaction.kinds-are-seeded` — **[GAP]** (#5546, #3808 → #7382) a new project holds the event kinds of
   the transactions table (bought/sold, given, inherited, pawned, lent, deposited, returned, confiscated, stolen, lost,
   found, moved, valued), each marked with the change it makes (owner, keeper, place or none) and its roles; the kinds
   are the project's and a person may rename them or add others. *Test (to write):* test_transaction_kinds_seeded.py.
-- `things.transaction.roles-rest-on-words` — **[GAP]** (#5546 → #NEW-T2) every filled role of a transaction rests on
+- `things.transaction.roles-rest-on-words` — **[GAP]** (#5546 → #7382) every filled role of a transaction rests on
   the source's words for it; a role the source does not give is empty and returned as `not_stated`, never filled from
   another event; an amount is the typed value of `kg.card.transaction-is-an-event-with-roles`. *Test (to write):*
   test_transaction_roles_rest_on_words.py.
 
 ### C. The provenance chain
 
-- `things.chain.computed-from-accepted-transactions` — **[GAP]** (#1678 → #NEW-T3) one route returns a thing's chain:
+- `things.chain.computed-from-accepted-transactions` — **[GAP]** (#1678 → #7383) one route returns a thing's chain:
   one link per holder in date order, each with its start and end events and their sources, built only from accepted
   or attested transactions; a proposed transaction is absent until accepted; the payload holds no text a model
   composed. *Test (to write):* test_provenance_chain_payload.py.
-- `things.chain.recorded-or-gap` — **[GAP]** (#1678 → #NEW-T3) each passage between two links is `recorded` (one
+- `things.chain.recorded-or-gap` — **[GAP]** (#1678 → #7383) each passage between two links is `recorded` (one
   event names both sides) or `gap` (no event joins them); an inventory or valuation naming a holder confirms that
   holding and never closes a gap. *Test (to write):* test_provenance_chain_gaps.py.
-- `things.chain.disagreements-fork` — **[GAP]** (#1678 → #NEW-T3) where accepted sources disagree on a buyer, an heir
+- `things.chain.disagreements-fork` — **[GAP]** (#1678 → #7383) where accepted sources disagree on a buyer, an heir
   or a date, the chain holds both as a fork, each branch with its source; nothing picks one. *Test (to write):*
   test_provenance_chain_forks.py.
-- `things.chain.three-strands` — **[GAP]** (#1678 → #NEW-T3) owner, keeper and place are separate strands of the
+- `things.chain.three-strands` — **[GAP]** (#1678 → #7383) owner, keeper and place are separate strands of the
   chain, each from the events that change it; the route returns all three and the view shows ownership first.
   *Test (to write):* test_provenance_chain_strands.py.
-- `things.chain.shown-on-the-life-page` — **[GAP]** (#1678 → #NEW-T4) the thing's life page shows the chain under its
+- `things.chain.shown-on-the-life-page` — **[GAP]** (#1678 → #7384) the thing's life page shows the chain under its
   head: each link opens its act with the words lit, a gap is drawn as a gap with its years, a fork as two branches.
   *Test (to write):* ProvenanceChainViewTests.swift.
-- `things.chain.exported-with-citations` — **[GAP]** (#1678 → #NEW-T4) a chain exports as Linked Art JSON-LD
+- `things.chain.exported-with-citations` — **[GAP]** (#1678 → #7384) a chain exports as Linked Art JSON-LD
   (activities with their parts) and as a table, every link with its citation, gaps and forks kept; it reads back on
   import with nothing lost. *Test (to write):* test_provenance_chain_export.py.
 
@@ -219,37 +244,33 @@ Engine before app; each step ships alone. Stage 1 waits for `kg/people-and-lives
 
 ### Stage 1 — The thing and its transactions
 
-#### Step 1.1 — A thing is its mentions; same-thing proposals with the thing's own reasons
+#### Step 1.1 — A thing is its mentions; same-thing proposals with the thing's own reasons (#7381)
 - Behaviours: `things.record.mentions-add-up-to-a-thing`, `things.record.same-thing-reasons`
 - Tests: test_thing_is_its_mentions.py, test_same_thing_reasons.py
 - Size: M
 
-→ #NEW-T1
 
-#### Step 1.2 — Transaction kinds seeded, with roles resting on the source's words
+#### Step 1.2 — Transaction kinds seeded, with roles resting on the source's words (#7382)
 - Behaviours: `things.transaction.kinds-are-seeded`, `things.transaction.roles-rest-on-words`
 - Tests: test_transaction_kinds_seeded.py, test_transaction_roles_rest_on_words.py
 - Size: M
 
-→ #NEW-T2
 
 ### Stage 2 — The provenance chain
 
-#### Step 2.1 — The chain as data: links, gaps, forks, three strands
+#### Step 2.1 — The chain as data: links, gaps, forks, three strands (#7383)
 - Behaviours: `things.chain.computed-from-accepted-transactions`, `things.chain.recorded-or-gap`, `things.chain.disagreements-fork`, `things.chain.three-strands`
 - Tests: test_provenance_chain_payload.py, test_provenance_chain_gaps.py, test_provenance_chain_forks.py, test_provenance_chain_strands.py
 - Depends on: 1.2
 - Size: M
 
-→ #NEW-T3
 
-#### Step 2.2 — The chain on the life page, and exported with its citations
+#### Step 2.2 — The chain on the life page, and exported with its citations (#7384)
 - Behaviours: `things.chain.shown-on-the-life-page`, `things.chain.exported-with-citations`
 - Tests: ProvenanceChainViewTests.swift, test_provenance_chain_export.py
 - Depends on: 2.1
 - Size: M
 
-→ #NEW-T4
 
 ## Acceptance
 

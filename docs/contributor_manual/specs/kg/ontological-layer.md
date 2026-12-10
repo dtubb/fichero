@@ -1,6 +1,6 @@
 # Ontological layer — what kinds of things and relations exist, and whose categories they are — Design Spec (#1678)
 
-> Milestone: people-and-lives
+> Milestone: ontological-layer
 > Spec: kg/ontological-layer.md
 > Manual: TBD — a short "Kinds and categories" section: the few kinds of thing Fichero keeps (person, place,
 > organisation, event, document), the kinds of tie between people, that the words the sources themselves use for
@@ -9,8 +9,10 @@
 >
 > Design-led (Testing Constitution). **Status: DRAFT 2026-11-21** (from the owner's rulings of 2026-11-21; the owner
 > approves). This file replaces the one line that used to stand for this layer, `kg.enrich.ontology-layer` in
-> `kg/kg-enrichment.md`, which is kept there with a pointer here. It has no build order: its lines are built in the
-> steps of `kg/people-and-lives.md`, which cites them. Its neighbour is `kg/hermeneutic-layer.md`: this layer says
+> `kg/kg-enrichment.md` (retired there on 2026-12-09, with a pointer here). Its lines of 2026-11-21 and 2026-11-30 are
+> built in the steps of `kg/people-and-lives.md` and `../source/structured-data.md`, which cite them (table under
+> "Build order"); the lines of 2026-12-09 (hybrids, the sources' category standing alone, one model of a life, and
+> the screens) have their own steps here, on the milestone `ontological-layer`. Its neighbour is `kg/hermeneutic-layer.md`: this layer says
 > what KINDS of thing a project holds; that layer holds what the historian THINKS about them.
 > Tags: **[OK]** built and pinned · **[PARTIAL]** exists in part · **[GAP]** designed, not built. Every non-[OK] line
 > cites an issue; "→ #NEW-Pn" is the step issue of `kg/people-and-lives.md` that builds it.
@@ -71,6 +73,43 @@ leaves it to a confraternity (owner), a record has it carried to another church 
 over it (a party or the thing at issue). One entity, kinds object and spiritual being, four statements, each with
 its source, none of them asserted by Fichero.
 
+## Hybrids, and the sources' own categories first (owner 2026-12-09; paraphrased)
+
+Entities are not only people. Objects, places, spirits, saints and other beings, and hybrids of them, are
+first-class: each has its own record, its life, its relations and its suggestions (`kg/kg-predictions.md`). The
+rulings of 2026-11-21 and 2026-11-30 above already make kind a set and let any kind act; this section says what
+follows for a hybrid and for a thing the sources name in a way that fits no kind. It re-decides nothing.
+
+- **A hybrid is one entity.** A statue of a saint that owns land, a sacred hill, a relic that heals, a house that
+  is also a lineage: each is ONE record with several kinds, never two records joined by a link, and never split by
+  a method because its statements look like two things. Its page shows what each kind brings (the object's
+  transactions and chain; the being's acts and devotions; the place's names and extent) on one page.
+- **The source's category comes first, and may stand alone.** What a source calls a thing is kept as written
+  (`ontology.sources.categories-in-their-own-words`). Where that word fits none of the app's kinds, or the person
+  has not decided, the entity has no kind and is known by the source's word; nothing forces it under person, place
+  or object, and "other" is not a kind a person sees.
+- **Acting like a person is not being one.** A statue that owns, sues and is given to is an owner, a party and a
+  recipient in those statements (`ontology.role.is-a-position-in-a-statement`,
+  `ontology.agency.any-kind-fills-the-agent-role`). It does not need the kind person for that, and the rule that a
+  person is never under a kind of thing (`kg.card.person-is-never-under-thing`) is untouched. Whether a hybrid may
+  include the kind person at all is a question for the owner (below).
+
+## One model of a life, for every kind (owner 2026-12-09)
+
+A person's life and a thing's life are one model, in four parts, each owned once:
+
+| Part | What it is | Owned by | For any kind by |
+|---|---|---|---|
+| **record** | the entity as the set of its mentions; same-entity links as proposals a person decides | `people.record.*`; a thing's reasons in `things.record.same-thing-reasons` | `things.record.mentions-add-up-to-a-thing` |
+| **page** | sections of sourced lines, by rule, no model prose; as text, the paragraph of `kg.para.*` | `people.bio.*`, `kg.read.biography`, `kg.read.genre.gazetteer` | `people.life.any-entity-with-a-history`, `people.life.sections-vary-by-entity-kind` |
+| **band** | attestations along time, a row per archive, gaps shown | `people.view.life-band` | `ontology.life.one-model-for-every-kind` (here) |
+| **relations** | who and what acted with or on it, each edge a statement | `people.view.relations-around-a-person`, `people.life.network-panel-of-recorded-ties` | the same lines |
+| **chain** | who held it, in order, with gaps and forks | `things.chain.*` | `ontology.life.band-and-chain-for-any-kind` (here) |
+
+Every part points at its evidence through the source model's anchor (source, page, segment; a region of a map for
+a place: `source.point.anchor-names-its-segment`, `source.geo.place-segment-names-entity`). This layer adds no
+second record of where something came from.
+
 ## Categories, of things and of people: the historian's, as trees (ruled by the owner, 2026-11-30)
 
 A project sorts what it studies. Things: textiles and linens, furniture, books, land, religious and sacred objects,
@@ -105,7 +144,7 @@ Accepted memberships are training rows for a classifier later (`proto.taxonomy.a
   confused. Adopted as the wall between the second and third lists.
 - **Not adopted:** ontology learning, where a model induces classes from data.
 
-## What exists today (read 2026-11-21)
+## What existed at the ruling (read 2026-11-21)
 
 Entity types exist as an enum (`kg.names.types` [PARTIAL]); statements have a free predicate with a canonical form;
 a date and a place are qualifiers (`kg.qualifier.qualifiers-are-not-edges` [PARTIAL]); there is no event record
@@ -113,6 +152,52 @@ a date and a place are qualifiers (`kg.qualifier.qualifiers-are-not-edges` [PART
 (`kg.statements.object-role` [GAP]), no list of relation types, and nowhere that a source's own word for a person or
 a tie is kept as a thing that can be counted. The ontology browser the earlier line mentioned was removed with the
 knowledge-graph browser and is not coming back in that form.
+
+## What exists today (read at `4e3fcbf32f`, 2026-12-09)
+
+| Capability | Code | Tests | In the app | Against the three lists |
+|---|---|---|---|---|
+| A fixed type on every entity: person, location, organization, event, concept, citation, other | `EntityType`, `models/knowledge.py` | `tests/unit/db/test_knowledge_models.py` | type chips and filters; `EntityKindBlock`, `EntityKindRow` (grouping in the document Inspector) | one value, not a set; no document, object, building, land, image, nature or spiritual being; `other` shown |
+| A project's own entity types, added and removed | `LibraryEntityType`, `GET/POST/DELETE /api/libraries/{lib}/entity-types` | `tests/unit/db/test_library_entity_types.py` | only the Find Names step's settings (`ExtractEntitiesNodeConfig`) | a project adds a type to the kinds list, which the ruling forbids; it is the seed of the historian's types |
+| Classification values, created, patched, deleted, restored, each audited and undoable | `api/routes/document/classifications.py` | `tests/unit/api/test_routes_classification_ontology_actions.py` | prototypes and attributes | the store the category trees use (`proto.taxonomy.is-the-prototype-tree`) |
+| Merge, split, undo, audit of an entity | `api/routes/kg/entity_curation.py` | `tests/unit/kg/test_kg_dedupe.py`, `tests/unit/kg/test_mutations.py` | entities table | changing a kind is not one of them |
+| A method taxonomy route (`get_taxonomy`) | `api/routes/interpretation/hermeneutics.py` | `tests/unit/api/test_routes_hermeneutics.py` | none | it lists interpretive methods, not kinds; it is `kg/hermeneutic-layer.md`'s |
+
+What is missing is the set of kinds, the lists as one answer, the source's word as a category that counts, and
+every screen: nothing in the app shows whose word a kind is, lets a person change a kind with undo, or edits the
+historian's types outside one recipe step's settings.
+
+## What the person sees
+
+**Where it lives.** (1) **The head of the entity card and of the Inspector**, for any selected entity: a line
+"Kinds" of words ("Object · Spiritual being"), under it "As the sources name it" with each word as written and
+its count of pages, and "Your categories" with the path in your tree ("Sacred objects › Images"). Each word opens
+the lines that give it. (2) **Knowledge › Change Kind…** (also in the entity's context menu): a sheet with a
+checkbox per kind, more than one allowed, and "None: known by the sources' word". (3) **The Library view "Kinds
+and Types"** (`ontology.browse.is-a-table-of-what-is-used`): three groups, Fichero's kinds (fixed, each with a lock
+and why), Your types (kinds of event, types of relation, your category trees) and The sources' words, each row
+with how many records use it, opening to them. (4) **The tables, the graph and the network**: a kind is a filter
+and a colour; a hybrid matches each of its kinds and is drawn once with each kind's mark.
+
+**Step by step (your types).** In "Kinds and Types", under Your types: New Type (File › New, the + at the foot of
+the group, or Return on the last row) adds a row in edit; Return renames; Retire hides a type from menus and keeps
+every statement; Merge Into… moves what used one type to another and says how many. Each is one undo.
+A source's word has Treat As… , which makes your mapping (`ontology.sources.mapping-is-a-persons-link`); nothing
+proposes one.
+
+**States.** Empty: a project with no names says "No kinds in use yet. They appear as names are found on your
+pages." and still lists Fichero's kinds and the seeded types. Loading: a progress line; rows already shown stay.
+Error: the reason inline with Try Again; a refused change (a model's account, a fixed kind) is an alert that says
+why. An entity with no kind shows "Known by the sources' word" and never "Other".
+
+**iPhone and iPad.** The head lines are read on both; Change Kind… is in the entity's action menu; the "Kinds and
+Types" table is read on iPad and iPhone and edited on iPad and the Mac.
+
+**Acceptance.** On a fixture where three pages call one thing an image, a saint and an owner of land, a historian
+opens it, reads "Object · Spiritual being" with the sources' three words beneath, each opening its line; changes
+its kinds in the sheet and undoes it; filters the table by Object and by Spiritual being and finds it under both,
+counted once in the total; opens "Kinds and Types", adds a type of relation, renames it, retires it, and every
+statement that used it is still there.
 
 ## Behaviours
 
@@ -162,13 +247,117 @@ knowledge-graph browser and is not coming back in that form.
 - `ontology.agency.recorded-as-stated-never-asserted` — **[GAP]** (#1678 → #NEW-P9) a statement with a non-person agent carries the source that states it and is shown as that source's statement; Fichero writes no agency of its own and no sentence in its own voice that an image, a river or a spirit did something. A historian's reading of it is stored in the hermeneutic layer (`hermeneutic.agency.reading-is-the-historians`). *Test (to write):* test_agency_is_attributed_to_its_source.py.
 - `ontology.things.categories-are-the-historians` — **[GAP]** (#1678 → #NEW-5) the categories of thing and of people are the project's own trees, changed only by a person through audited actions; a model's account is refused on creating, renaming, moving, merging or retiring one (a tree proposed by the setup plan exists only once a person accepts it, `structured.setup.plan-is-accepted-or-edited-before-anything-runs`, and is then theirs); a category is shown as the historian's beside the source's word, each with who set it, and a category about a person says whether it is the source's or the researcher's; a proposal of which category one entity is in is labelled with its method and is absent from every count until accepted; the tree and its counts are read in the one table of `ontology.browse.is-a-table-of-what-is-used`. Built in `../source/structured-data.md`, Step 2.2. *Test (to write):* test_category_proposals.py, test_person_never_under_thing.py.
 
+### Hybrids, the sources' category alone, one life (2026-12-09)
+
+- `ontology.today.type-list-and-project-types` — **[PARTIAL]** (#7377, #1678) server. The lists are one answer:
+  one route returns Fichero's kinds, the project's types (kinds of event, types of relation, category trees) and
+  the sources' words in use, each with whose it is, how many records use it and whether it can be changed; the
+  per-project entity types of today become the historian's types, and no route lets a project add to Fichero's
+  kinds. Built: the fixed type list (`EntityType`); a project's own types listed, added and removed
+  (fichero-server/tests/unit/db/test_library_entity_types.py); classification values with audited create, patch,
+  delete and undo (fichero-server/tests/unit/api/test_routes_classification_ontology_actions.py). Not built: the
+  one answer; whose each is; the counts; the project's types kept apart from Fichero's kinds; the add and remove
+  as audited actions. *Test wanted:* test_ontology_lists_route.py.
+- `ontology.kinds.hybrid-is-first-class` — **[GAP]** (#7377, #1678) server. An entity with several kinds
+  (`ontology.kinds.an-entity-has-a-set-of-kinds`) is one record in every route: a filter by kind matches it for
+  each of its kinds; a count by kind counts it under each and the total counts it once, and the answer says so; a
+  merge keeps the union of kinds, each with what it rests on; no method splits it or proposes a split because its
+  statements differ in kind. *Test wanted:* test_hybrid_entity.py.
+- `ontology.kinds.source-category-stands-without-a-kind` — **[GAP]** (#7377, #1678) server. An entity may have an
+  empty set of kinds and be known by the sources' own word for it; it is read, searched, counted (under "known by
+  the sources' word"), linked, given a life page and offered suggestions like any other; no route requires a kind
+  or writes `other` for a person to see, and no method fills the kind in unasked beyond a labelled proposal
+  (`ontology.kinds.an-entity-has-a-set-of-kinds`). *Test wanted:* test_hybrid_entity.py.
+- `ontology.life.one-model-for-every-kind` — **[GAP]** (#7378, #5340) server. The life of an entity of any kind,
+  hybrid or with no kind, is one answer in one shape: its record, its page as sections and as the paragraph of
+  `kg.para.*` (in the sources' language with its translation, `kg.para.two-paragraphs`), its band and its
+  relations, each part present or stated as not applying; the band of `people.view.life-band` is served for any
+  kind by the same route. No part has a second route for things. *Test wanted:* test_life_model_any_kind.py.
+- `ontology.life.band-and-chain-for-any-kind` — **[GAP]** (#7378, #5340) server. The chain of `things.chain.*` is
+  served for any entity that has transactions, custody or moves (a relic, a statue that is also a being, a house
+  that is a lineage, an office), and a hybrid's page takes its sections from every kind in its set, each section
+  saying which kind brings it. *Test wanted:* test_life_model_any_kind.py.
+- `ontology.shown.kinds-on-the-entity` — **[GAP]** (#7379, #1678) app. The head of the entity card and of the
+  Inspector shows the three lines of "What the person sees" (Kinds; As the sources name it; Your categories), each
+  word opening the lines that give it through the one anchor builder (`kg.entity.source.one-anchor-builder`); in
+  the tables, the graph and the network a hybrid appears under each of its kinds and is drawn once. a11y:
+  `kg.kinds.head`, `kg.kinds.word.<kind>`. *Test wanted:* EntityKindsHeadTests.swift.
+- `ontology.shown.whose-word-is-labelled` — **[GAP]** (#7379, #1678) app. Wherever a kind, a type or a category is
+  shown it says whose it is, in words and not by colour alone: the source's (with the source), yours, or proposed
+  by a named method (dashed, as a suggestion is, and in no count); a category about a person says the source's or
+  the researcher's (`proto.taxonomy.trees-about-people-say-whose`). *Test wanted:* EntityKindsHeadTests.swift.
+- `ontology.edit.kind-of-an-entity-with-undo` — **[GAP]** (#7379, #1678) app, with one server action. Change Kind…
+  sets the kinds of the selected entity or entities as one audited, undoable action, marked as the person's; a
+  model's account is refused; the choice "None: known by the sources' word" is always there.
+  *Test wanted:* test_entity_kind_change_is_audited.py, EntityKindsHeadTests.swift.
+- `ontology.edit.types-in-the-table` — **[GAP]** (#7380, #1678) app. In "Kinds and Types" the rows of Your types are
+  made, renamed, retired and merged in place by the commands of "What the person sees", each in the menu bar and
+  the context menu (`affordances.commands.every-command-in-the-menu-bar`); Fichero's kinds and the sources' words
+  cannot be edited and say why (`affordances.look.disabled-says-why`); empty, loading and error read as written.
+  a11y: `kg.types.table`, `kg.types.row.<id>`, `kg.types.menu.new`, `kg.types.menu.retire`, `kg.types.menu.merge`.
+  *Test wanted:* OntologyTableEditTests.swift.
+- `ontology.edit.retire-and-merge-keep-statements` — **[GAP]** (#7380, #1678) server. Retiring a type hides it from
+  menus and changes no statement; merging one type into another re-points what used it and returns the count;
+  both are audited, undoable and refused to a model's account (`proto.taxonomy.edits-keep-what-rests-on-them` is
+  the same rule for category trees). *Test wanted:* test_type_retire_and_merge.py.
+
+## Build order
+
+The lines of 2026-11-21 and 2026-11-30 are built elsewhere and stay there:
+
+| Lines | Built in |
+|---|---|
+| `ontology.kinds.small-closed-set`, `ontology.events.kinds-are-the-sections`, `ontology.model-proposes-no-kind` | `kg/people-and-lives.md` Step 1.2 (#7002) |
+| `ontology.relations.one-list-the-person-extends`, `ontology.sources.categories-in-their-own-words` | `kg/people-and-lives.md` Step 1.5 (#7005) |
+| `ontology.sources.mapping-is-a-persons-link`, `ontology.role.is-a-position-in-a-statement`, `ontology.browse.is-a-table-of-what-is-used` | `kg/people-and-lives.md` Step 4.2 (#7015) |
+| `ontology.kinds.beyond-people`, `ontology.kinds.an-entity-has-a-set-of-kinds` | `kg/people-and-lives.md` Step 6.1 |
+| `ontology.agency.any-kind-fills-the-agent-role`, `ontology.agency.recorded-as-stated-never-asserted` | `kg/people-and-lives.md` Step 6.2 |
+| `ontology.things.categories-are-the-historians` | `../source/structured-data.md` Step 2.2 |
+
+This spec's own steps follow. Server before app; each ships alone.
+
+### Stage 1 — Hybrids, one life, and the screens
+
+#### Step 1.1 — The lists as one answer; hybrids and the sources' word alone (#7377)
+- Behaviours: `ontology.today.type-list-and-project-types`, `ontology.kinds.hybrid-is-first-class`, `ontology.kinds.source-category-stands-without-a-kind`
+- Tests: test_ontology_lists_route.py, test_hybrid_entity.py
+- Size: M
+
+Server. Waits for `kg/people-and-lives.md` Steps 1.2 and 6.1.
+
+#### Step 1.2 — One model of a life for every kind: record, page, band, relations, chain (#7378)
+- Behaviours: `ontology.life.one-model-for-every-kind`, `ontology.life.band-and-chain-for-any-kind`
+- Tests: test_life_model_any_kind.py
+- Depends on: 1.1
+- Size: M
+
+Server. Waits for `kg/people-and-lives.md` Step 4.1 and `kg/things-and-their-lives.md` Step 2.1.
+
+#### Step 1.3 — Kinds on an entity: shown in words, whose word it is, changed with undo (#7379)
+- Behaviours: `ontology.shown.kinds-on-the-entity`, `ontology.shown.whose-word-is-labelled`, `ontology.edit.kind-of-an-entity-with-undo`
+- Tests: EntityKindsHeadTests.swift, test_entity_kind_change_is_audited.py
+- Depends on: 1.1
+- Size: M
+
+App, with one server action.
+
+#### Step 1.4 — The historian's types edited in the table of what is used (#7380)
+- Behaviours: `ontology.edit.types-in-the-table`, `ontology.edit.retire-and-merge-keep-statements`
+- Tests: OntologyTableEditTests.swift, test_type_retire_and_merge.py
+- Depends on: 1.3
+- Size: M
+
+Server actions, then app. Waits for `kg/people-and-lives.md` Step 4.2 (the table).
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
 |-----|---------------|------|------|
 | Backend (pytest) | y | the three lists, who may change each, roles as positions, source words kept | the files named above |
 | MCP | y | the lists are read tools; a model's account cannot write one | `fichero-mcp/tests/test_mcp_generated.py` |
-| Pure rule (Swift) | y | a historian's type is always marked as theirs beside the source's word | to write |
+| Pure rule (Swift) | y | a historian's type is always marked as theirs beside the source's word; a hybrid's kinds in words | to write |
+| Click-around (XCUITest, Mac) | y | the acceptance walk of "What the person sees" | to write |
+| iPhone and iPad | y | the head lines read; Change Kind… from the action menu | to write |
 
 ## Rules set by the owner's answers
 
@@ -185,3 +374,22 @@ knowledge-graph browser and is not coming back in that form.
   about a person is the source's or the researcher's, labelled which.
 - (2026-11-30, taken as leaned) The engine's closed list of kinds of thing stays as it is; book, animal, crop and
   the like are categories in a project's own tree.
+
+## Open questions for the owner
+
+1. **May a hybrid include the kind person?** A statue of a saint that owns land, a sacred hill, a relic with
+   agency and a house that is a lineage can all be written without it: the statue is an object and a spiritual
+   being; the house is a building and an organisation (a kin group); each acts through roles in statements.
+   Recommendation: no. The kind person is for human beings only and is never combined with a kind of thing; that
+   keeps `kg.card.person-is-never-under-thing` whole, and nothing a source says is lost, since the source's own
+   word ("the saint", "the house of") is kept and counted. The case that would need a yes is a human being the
+   sources also treat as a sacred object (a body kept as a relic): recommendation there is two records, the person
+   and the relic, joined by a link a person makes.
+2. **A lineage or a kin group.** Is it an organisation, or a kind of its own? Recommendation: an organisation
+   whose category in the project's tree is "lineage" or "house", so the closed list stays as ruled on 2026-11-30.
+3. **What becomes of today's `concept`, `citation` and `other` types.** Recommendation: `concept` entities move to
+   terms (`explore/concepts-and-terms.md`), `citation` to references, and `other` becomes "no kind, known by the
+   sources' word", by a migration that changes no statement; decided before Step 1.1.
+4. **Where "Kinds and Types" lives.** Recommendation: a Library view mode on the project, as
+   `ontology.browse.is-a-table-of-what-is-used` says, reached also from Knowledge › Kinds and Types; not a
+   Settings pane, since it shows the project's material.
