@@ -535,6 +535,14 @@ def test_a_stored_interval_of_zero_means_daily(tmp_path: Path, monkeypatch) -> N
     assert len(storage_snapshots.run_due_scheduled_snapshots()) == 1
 
 
+def test_a_new_known_library_defaults_to_a_daily_interval() -> None:
+    from fichero_server.models import KnownLibrary
+
+    library = KnownLibrary(path="/tmp/Default.fichero")
+
+    assert library.snapshot_interval_seconds == storage_snapshots.DAILY_SNAPSHOT_INTERVAL_SECONDS == 86400.0
+
+
 @pytest.mark.asyncio
 async def test_periodic_snapshot_loop_creates_snapshot_when_enabled(
     tmp_path: Path,
