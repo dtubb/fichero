@@ -60,6 +60,7 @@ from fichero_server.media.transcript_alignment_service import (
     resolve_transcript,
 )
 from fichero_server.models import Artifact, ArtifactTypeListResponse, Document
+from fichero_server.knowledge.trash_visibility import trashed_document_ids
 from fichero_server.core.off_loop import off_loop
 
 logger = logging.getLogger(__name__)
@@ -512,8 +513,9 @@ async def list_artifact_types(
 
     Useful for filtering UI.
     """
+    trashed = trashed_document_ids(db)  # a trashed document's artifact types are out of view with it
     artifacts = db.query(Artifact)
-    types = set(a.artifact_type for a in artifacts if a.artifact_type)
+    types = set(a.artifact_type for a in artifacts if a.artifact_type and a.document_id not in trashed)
     items = sorted(types)
     return ArtifactTypeListResponse(items=items, count=len(items))
 
@@ -572,7 +574,8 @@ def list_document_artifacts(
             query_kwargs["artifact_type"] = artifact_type
         all_artifacts.extend(db.query(Artifact, **query_kwargs))
 
-    artifacts = all_artifacts
+    trashed = trashed_document_ids(db)  # a trashed document's artifacts are out of view with it
+    artifacts = [a for a in all_artifacts if a.document_id not in trashed]
 
     # Sort: non-page artifacts newest-first; page-child artifacts by page
     # sequence ascending so transcription panels read in document order (#1271).

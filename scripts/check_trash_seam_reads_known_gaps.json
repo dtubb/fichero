@@ -1,8 +1,6 @@
 {
   "ai/multilingual.py::get_claims_by_language": "reads KnowledgeClaim without the Trash seam, so a trashed document's rows still show here (#5406)",
   "ai/multilingual.py::get_entities_by_language": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
-  "document/artifacts.py::list_artifact_types": "reads Artifact without the Trash seam, so a trashed document's rows still show here (#5406)",
-  "document/artifacts.py::list_document_artifacts": "reads Artifact without the Trash seam, so a trashed document's rows still show here (#5406)",
   "document/documents.py::list_document_geo": "reads KnowledgeClaim without the Trash seam, so a trashed document's rows still show here (#5406)",
   "document/inspector.py::document_outline": "reads Annotation, Artifact, KnowledgeClaim without the Trash seam, so a trashed document's rows still show here (#5406)",
   "document/inspector.py::document_rollup": "reads Artifact, KnowledgeClaim, Note without the Trash seam, so a trashed document's rows still show here (#5406)",
@@ -19,7 +17,6 @@
   "kg/graph.py::metrics": "reads Annotation, KnowledgeClaim, KnowledgeEntity, Note without the Trash seam, so a trashed document's rows still show here (#5406)",
   "kg/graph.py::pagerank": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
   "kg/graph.py::similar": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
-  "kg/graph.py::traverse": "reads KnowledgeClaim without the Trash seam, so a trashed document's rows still show here (#5406)",
   "kg/review.py::graph_candidates": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
   "search/explain.py::get_search_metrics": "reads KnowledgeClaim without the Trash seam, so a trashed document's rows still show here (#5406)",
   "system/conversion.py::conversion_status": "reads Artifact without the Trash seam, so a trashed document's rows still show here (#5406)",
