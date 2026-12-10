@@ -961,9 +961,9 @@ _counted_at_thumbnail: set[str] = set()
 
 def _embed_job_is_open(db: "Database", doc_id: str) -> bool:
     """The page's embed job has not finished (waiting, running or paused)."""
-    return db.execute_fetchone(
-        "SELECT 1 FROM jobs WHERE kind = ? AND subject = ? AND state IN ('waiting', 'running', 'paused')",
-        [EMBED_KIND, doc_id]) is not None
+    from fichero_server.db import activity_queries
+
+    return activity_queries.job_is_open(db, EMBED_KIND, doc_id)
 
 
 def _thumbnail_stage(doc_id: str, library: str) -> Path | None:
