@@ -36,7 +36,7 @@ def spec_of(repo, number: int) -> str:
 
 
 def tag_release(repo, sha: str, version: str, *, gh=None, add=None) -> list[str]:
-    """One pass over the issues the release carries; returns one line per issue done. Re-running skips what is already labelled and listed."""
+    """One pass over the issues the release carries; returns one line per issue done. Re-running skips an issue already listed, before any gh call."""
     gh, add = gh or _gh, add or review_page.add
     base = previous_tag(repo, sha, version)
     if not base:
@@ -44,8 +44,11 @@ def tag_release(repo, sha: str, version: str, *, gh=None, add=None) -> list[str]
     by: dict[int, list[dict]] = {}
     for c in landed.cited_issues(repo, base, sha):
         by.setdefault(c["number"], []).append(c["commit"])
-    out = []
+    out, listed = [], {i.get("id") for i in review_page.load()["items"]}
     for n, commits in sorted(by.items()):
+        if f"rel-{version}-{n}" in listed:
+            out.append(f"#{n} already listed: left alone")
+            continue
         what = [f"{c['sha'][:7]} {c['subject']}" for c in {c['sha']: c for c in commits}.values()]
         label = f"in-release-{version}"
         for args in (("issue", "edit", str(n), "--add-label", label),
@@ -53,12 +56,9 @@ def tag_release(repo, sha: str, version: str, *, gh=None, add=None) -> list[str]
             rc, text = gh(*args)
             if rc:
                 raise RuntimeError(f"gh {args[1]} #{n} failed: {text[-200:]}")
-        try:
-            add(f"rel-{version}-{n}", title=f"#{n} {what[0].split(' ', 1)[1]}", area=spec_of(repo, n), build=version, how=[f"Try: {w.split(' ', 1)[1]}" for w in what],
-                why=f"landed since {base}; closes once you mark it works", issue=str(n), release=version)
-            out.append(f"#{n} labelled, commented, listed")
-        except ValueError as e:  # already listed by an earlier pass
-            out.append(f"#{n} labelled, commented; {e}")
+        add(f"rel-{version}-{n}", title=f"#{n} {what[0].split(' ', 1)[1]}", area=spec_of(repo, n), build=version, how=[f"Try: {w.split(' ', 1)[1]}" for w in what],
+            why=f"landed since {base}; closes once you mark it works", issue=str(n), release=version)
+        out.append(f"#{n} labelled, commented, listed")
     return out
 
 

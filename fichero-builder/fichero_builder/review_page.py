@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import time
 from pathlib import Path
 
@@ -92,10 +93,17 @@ def set_item(item_id: str, status: str | None = None, note: str | None = None, n
         act(item, broke)
     if item.get("release") and item.get("issue"):
         from fichero_builder import release_issues
-        if status == "works":
-            journal.append("review-verdict", item=item["id"], status=status, issue=item["issue"], detail=release_issues.close_on_ok(item))
-        elif (broke or noted) and item.get("status") in ("bug", "polish"):
-            journal.append("review-verdict", item=item["id"], status=item["status"], issue=item["issue"], detail=f"fix step {release_issues.fix_step(item) or 'none: no lane landed it'}")
+        try:
+            if status == "works":
+                detail = release_issues.close_on_ok(item)
+            elif (broke or noted) and item.get("status") in ("bug", "polish"):
+                detail = f"fix step {release_issues.fix_step(item) or 'none: no lane landed it'}"
+            else:
+                detail = ""
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:  # the verdict is saved; a gh failure is a row, like act()
+            detail = f"failed: {e}"
+        if detail:
+            journal.append("review-verdict", item=item["id"], status=item["status"], issue=item["issue"], detail=detail[:500])
     return item
 
 

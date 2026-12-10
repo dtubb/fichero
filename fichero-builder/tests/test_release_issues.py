@@ -51,8 +51,9 @@ def test_a_release_labels_comments_and_lists_each_issue_it_carries(repo):
     items = {i["id"]: i for i in review_page.load()["items"]}
     assert set(items) == {"rel-2026.12.10-7", "rel-2026.12.10-8"}
     assert items["rel-2026.12.10-7"]["area"] == "x" and items["rel-2026.12.10-7"]["release"] == "2026.12.10" and items["rel-2026.12.10-7"]["how"]
+    n = len(gh.calls)
     again = release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=gh)
-    assert all("already exists" in x for x in again)
+    assert all("already listed" in x for x in again) and len(gh.calls) == n
 
 
 def test_a_release_with_no_earlier_tag_is_refused(repo):
@@ -102,3 +103,26 @@ def test_not_ok_with_a_note_queues_a_fix_step_on_the_lane_that_landed_the_issue(
     assert "fix-7-1" in steps and steps["fix-7-1"]["issues"] == [7]
     from pathlib import Path
     assert "the button does nothing" in Path(steps["fix-7-1"]["brief"]).read_text()
+
+
+def test_a_failing_gh_on_a_verdict_is_a_journal_row_and_the_verdict_stays_saved(repo, monkeypatch):
+    def down(*a):
+        return 1, "boom"
+    monkeypatch.setattr(review_page, "_gh", GH())
+    monkeypatch.setattr(release_issues, "ROOT", repo)
+    monkeypatch.setattr(release_issues, "_gh", down)
+    _listed(7)
+    assert review_page.set_item("rel-2026.12.10-7", status="works")["status"] == "works"
+    assert review_page.load()["items"][0]["status"] == "works"
+    assert any("failed:" in r.get("detail", "") for r in journal.read() if r["event"] == "review-verdict")
+
+
+def test_a_gh_timeout_on_a_verdict_is_a_journal_row_too(repo, monkeypatch):
+    def slow(*a):
+        raise subprocess.TimeoutExpired("gh", 120)
+    monkeypatch.setattr(review_page, "_gh", GH())
+    monkeypatch.setattr(release_issues, "ROOT", repo)
+    monkeypatch.setattr(release_issues, "_gh", slow)
+    _listed(7)
+    review_page.set_item("rel-2026.12.10-7", status="works")
+    assert any("failed:" in r.get("detail", "") for r in journal.read() if r["event"] == "review-verdict")
