@@ -19,7 +19,6 @@ import types
 from fichero_server.llm import model_run_settings as mrs
 from fichero_server.workflows import model_hold
 from fichero_server.workflows import provider_account
-import pytest
 from fichero_server.api.routes.ai import provider_models
 from fichero_server.api.routes.ai.providers import get_app_database
 from fichero_server.llm import provider_status, spend
