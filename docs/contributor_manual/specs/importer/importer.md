@@ -331,9 +331,11 @@ the other deleted; Stage 1 does that before anything else is built on the import
   there stops with a sentence that names the file and where it was last, and is never a blank page or a silent
   skip; a document resumed after a restart finds its source the same way. *Built:* the words
   (`fichero-server/tests/unit/importers/test_missing_original_fails_in_words_5818.py`,
-  `fichero-server/tests/unit/jobs/test_a_waiting_run_says_what_it_waits_for_5818.py`). *Not built:* intake still
-  records a page before its original is copied or known to resolve, and a resumed document's derivative stage
-  can look for its source in the wrong place (was #5408).
+  `fichero-server/tests/unit/jobs/test_a_waiting_run_says_what_it_waits_for_5818.py`); a copy intake whose copy
+  fails and a leave-in-place intake of a file that is not there record no page, and a copied page resumed after a
+  restart has its thumbnail made from the copy in the project (the three tests at the end of
+  `test_missing_original_fails_in_words_5818.py`). *Not built:* a page whose original is reached only through a
+  sandbox bookmark has no test showing it resolves after a restart.
 
 ### Corpora
 
