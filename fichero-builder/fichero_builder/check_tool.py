@@ -1792,7 +1792,7 @@ def _warning_ratchet(tree: Path, host: str, bundle: str, name: str, r: dict) -> 
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(got.stdout)
-        p = subprocess.run([sys.executable, str(RATCHET_SCRIPT), "--platform", WARNING_PLATFORMS[name], "--bundle", tmp, "--hold-only",
+        p = subprocess.run([sys.executable, str(RATCHET_SCRIPT), "--platform", WARNING_PLATFORMS[name], "--bundle", tmp, "--hold-only", "--build-only",
                             "--baseline", str(Path(tree) / "scripts" / "xcode_warning_baseline.json")], capture_output=True, text=True, timeout=120)
     finally:
         Path(tmp).unlink(missing_ok=True)

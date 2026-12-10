@@ -195,3 +195,17 @@ def test_swiftlint_violations_are_left_to_their_own_ratchet(tmp_path):
          "issueType": "Deprecation"}]}))
     rows = xr.read_warnings(bundle, None, "mac")
     assert [r["message"] for r in rows] == ["'foo' is deprecated: use bar"]
+
+
+def test_hold_only_with_no_baseline_fails_unless_the_caller_says_it_is_the_build_rung(tmp_path, capsys):
+    """#7410: --hold-only with the baseline file absent is red (exit 1, nothing was checked); only the build rung, which says
+    --build-only, gets BLIND (exit 2, a journal note there)."""
+    m = _mod()
+    bundle = _bundle(tmp_path / "b.json", _w("'x' is deprecated: y"))
+    gone = tmp_path / "absent-baseline.json"
+    for extra in ([], ["--bundle", str(bundle)]):
+        assert m.main(["--platform", "mac", "--hold-only", "--baseline", str(gone), *extra]) == 1
+        assert "no baseline" in capsys.readouterr().out
+        assert m.main(["--platform", "mac", "--hold-only", "--build-only", "--baseline", str(gone), *extra]) == 2
+        assert "no baseline" in capsys.readouterr().err
+    assert not gone.exists(), "a hold-only run never writes the baseline"
