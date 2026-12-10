@@ -223,13 +223,16 @@ extension ActivityPaneView {
         PaneFilterBar(placement: .bottom) {
             if filterShown {
                 PaneFilterField(text: Binding(get: { prefs.filter }, set: { value in update { $0.filter = value } }),
-                                prompt: "Filter: model: Kraken state: failed", accessibilityID: "activity.filter") {
+                                prompt: "Filter", accessibilityID: "activity.filter") {
                     Toggle("Show Archived", isOn: $showArchived)
                     Divider()
                     Button("Failed") { update { $0.filter = "state: failed" } }
                     Button("Today") { update { $0.filter = "date: today" } }
                     Button("Started Automatically") { update { $0.filter = "started by: automatic" } }
+                    Divider()
+                    Text("Type words, or tokens such as model: Kraken state: failed")
                 }
+                .help("Type words, or tokens such as model: Kraken state: failed")
                 .frame(maxWidth: 360)
             }
             Spacer(minLength: 8)
