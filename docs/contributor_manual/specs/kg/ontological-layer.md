@@ -173,13 +173,15 @@ historian's types outside one recipe step's settings.
 "Kinds" of words ("Object · Spiritual being"), under it "As the sources name it" with each word as written and
 its count of pages, and "Your categories" with the path in your tree ("Sacred objects › Images"). Each word opens
 the lines that give it. (2) **Knowledge › Change Kind…** (also in the entity's context menu): a sheet with a
-checkbox per kind, more than one allowed, and "None: known by the sources' word". (3) **The Library view "Kinds
-and Types"** (`ontology.browse.is-a-table-of-what-is-used`): three groups, Fichero's kinds (fixed, each with a lock
-and why), Your types (kinds of event, types of relation, your category trees) and The sources' words, each row
-with how many records use it, opening to them. (4) **The tables, the graph and the network**: a kind is a filter
+checkbox per kind, more than one allowed, and "None: known by the sources' word". (3) **The project's Entities row in the
+sidebar and the Library table it opens**, which exist (owner, 2026-12-09: kinds and types already have their home
+there; no new view): the table's Type column and the type menu of its filter are the kinds in use, and the same
+table grouped by kind (View › Group By › Kind) shows three groups, Fichero's kinds (fixed, each with a lock and
+why), Your types (kinds of event, types of relation, your category trees) and The sources' words, each row with
+how many records use it, opening to them (`ontology.browse.is-a-table-of-what-is-used`). (4) **The tables, the graph and the network**: a kind is a filter
 and a colour; a hybrid matches each of its kinds and is drawn once with each kind's mark.
 
-**Step by step (your types).** In "Kinds and Types", under Your types: New Type (File › New, the + at the foot of
+**Step by step (your types).** In the Entities table grouped by kind, under Your types: New Type (File › New, the + at the foot of
 the group, or Return on the last row) adds a row in edit; Return renames; Retire hides a type from menus and keeps
 every statement; Merge Into… moves what used one type to another and says how many. Each is one undo.
 A source's word has Treat As… , which makes your mapping (`ontology.sources.mapping-is-a-persons-link`); nothing
@@ -196,13 +198,13 @@ words, by the journey of `kg/kg-predictions.md` section I (`kg.predict.journey.o
 `kg.predict.journey.asks-for-the-checks-that-teach-most`); a proposed kind is dashed and in no count until
 accepted (`ontology.shown.whose-word-is-labelled`).
 
-**iPhone and iPad.** The head lines are read on both; Change Kind… is in the entity's action menu; the "Kinds and
-Types" table is read on iPad and iPhone and edited on iPad and the Mac.
+**iPhone and iPad.** The head lines are read on both; Change Kind… is in the entity's action menu; the Entities
+table grouped by kind is read on iPad and iPhone and edited on iPad and the Mac.
 
 **Acceptance.** On a fixture where three pages call one thing an image, a saint and an owner of land, a historian
 opens it, reads "Object · Spiritual being" with the sources' three words beneath, each opening its line; changes
 its kinds in the sheet and undoes it; filters the table by Object and by Spiritual being and finds it under both,
-counted once in the total; opens "Kinds and Types", adds a type of relation, renames it, retires it, and every
+counted once in the total; opens the Entities table grouped by kind, adds a type of relation, renames it, retires it, and every
 statement that used it is still there.
 
 ## Behaviours
@@ -242,10 +244,18 @@ statement that used it is still there.
   place in one statement or act (party, witness, spoken about, writer, and the source's own word where given), read
   from the formula's slot by a stated rule or set by a person; it is never a property of the person as a whole.
   Closes the gap named by `kg.statements.object-role`. *Test (to write):* test_role_is_a_position.py. **Not built:** the agent or doer position may be filled by an entity of any kind (see the agency bullets below).
-- `ontology.browse.is-a-table-of-what-is-used` — **[GAP]** (#1678 → #7015) the three lists can be read as one table
-  in the Library: each kind, type and source category with how many records use it, opening to those records. It is
-  a table of what the project holds, not a class diagram, and replaces the retired ontology browser.
-  *Test (to write):* test_ontology_browse_table.py.
+- `ontology.browse.is-a-table-of-what-is-used` — **[PARTIAL]** (#1678 → #7015) the three lists are read as one
+  table in the Library, in the home that exists (owner, 2026-12-09): the project's Entities row in the sidebar
+  opens the entities table, and that table grouped by kind shows each kind, type and source category with how many
+  records use it, opening to those records. It is a table of what the project holds, not a class diagram, and
+  replaces the retired ontology browser; there is no separate view. Built: the sidebar row, shown while the
+  project has entities (`sidebar.knowledge.rows-only-when-non-empty`,
+  fichero/Tests/Unit/general/Views/Sidebar/SidebarKnowledgeRowsTests.swift); the table with its Type column
+  (fichero/Tests/Unit/general/Views/Library/EntityTableRowTests.swift); the filter by one type from the types in
+  use (`kg.tables.filter.entity-type`, fichero/Tests/Unit/general/Views/Library/EntitiesFilterTests.swift). Not
+  built: the grouping by kind; a row per kind, type and source word with its count; the project's types and the
+  sources' words (the app reads none of the type routes); a chart of entities by kind is in the code and no view
+  shows it. *Test wanted:* test_ontology_browse_table.py.
 
 - `ontology.kinds.beyond-people` — **[GAP]** (#1678 → #NEW-P8) the closed list of kinds of thing of `ontology.kinds.small-closed-set` also holds, beside person, place, organisation, event and document: object, building, land, image, nature (river, animal, crop, weather event) and spiritual being (saint, spirit, demon, devotional image, the dead). The list is changed by a spec change only; a recipe may add its own kinds of event, as for people. *Test (to write):* test_ontology_kinds_beyond_people.py.
 - `ontology.kinds.an-entity-has-a-set-of-kinds` — **[GAP]** (#1678 → #NEW-P9) an entity carries a set of kinds, not one value; each kind in the set rests on the statements or mentions that give it, and a kind a person sets is marked as theirs. A model's proposed kind is labelled and counts for nothing until a person accepts it. *Test (to write):* test_entity_kind_is_a_set.py.
@@ -283,25 +293,33 @@ statement that used it is still there.
   served for any entity that has transactions, custody or moves (a relic, a statue that is also a being, a house
   that is a lineage, an office), and a hybrid's page takes its sections from every kind in its set, each section
   saying which kind brings it. *Test wanted:* test_life_model_any_kind.py.
-- `ontology.shown.kinds-on-the-entity` — **[GAP]** (#7379, #1678) app. The head of the entity card and of the
+- `ontology.shown.kinds-on-the-entity` — **[PARTIAL]** (#7379, #1678) app. The head of the entity card and of the
   Inspector shows the three lines of "What the person sees" (Kinds; As the sources name it; Your categories), each
   word opening the lines that give it through the one anchor builder (`kg.entity.source.one-anchor-builder`); in
   the tables, the graph and the network a hybrid appears under each of its kinds and is drawn once. a11y:
-  `kg.kinds.head`, `kg.kinds.word.<kind>`. *Test wanted:* EntityKindsHeadTests.swift.
+  `kg.kinds.head`, `kg.kinds.word.<kind>`. Built: one type per entity, shown in the table's Type column and on the
+  entity's detail (fichero/Tests/Unit/general/Views/Library/EntityTableRowTests.swift), with "Other" for the rest.
+  Not built: the three lines; a set of kinds; the sources' word in place of "Other"; a hybrid under each kind.
+  *Test wanted:* EntityKindsHeadTests.swift.
 - `ontology.shown.whose-word-is-labelled` — **[GAP]** (#7379, #1678) app. Wherever a kind, a type or a category is
   shown it says whose it is, in words and not by colour alone: the source's (with the source), yours, or proposed
   by a named method (dashed, as a suggestion is, and in no count); a category about a person says the source's or
   the researcher's (`proto.taxonomy.trees-about-people-say-whose`). *Test wanted:* EntityKindsHeadTests.swift.
-- `ontology.edit.kind-of-an-entity-with-undo` — **[GAP]** (#7379, #1678) app, with one server action. Change Kind…
+- `ontology.edit.kind-of-an-entity-with-undo` — **[PARTIAL]** (#7379, #1678) app, with one server action. Change Kind…
   sets the kinds of the selected entity or entities as one audited, undoable action, marked as the person's; a
-  model's account is refused; the choice "None: known by the sources' word" is always there.
+  model's account is refused; the choice "None: known by the sources' word" is always there. Built: one entity's
+  one type is changed, with a confirmation (`kg.tables.entity.retype` in `kg/kg-tables.md` owns that command;
+  fichero/Tests/UI/general/Inspector/KGInspectorCRUDUITests.swift). Not built: several kinds at once; several
+  entities; the None choice; the mark that it is the person's; the refusal of a model's account.
   *Test wanted:* test_entity_kind_change_is_audited.py, EntityKindsHeadTests.swift.
-- `ontology.edit.types-in-the-table` — **[GAP]** (#7380, #1678) app. In "Kinds and Types" the rows of Your types are
-  made, renamed, retired and merged in place by the commands of "What the person sees", each in the menu bar and
-  the context menu (`affordances.commands.every-command-in-the-menu-bar`); Fichero's kinds and the sources' words
-  cannot be edited and say why (`affordances.look.disabled-says-why`); empty, loading and error read as written.
-  a11y: `kg.types.table`, `kg.types.row.<id>`, `kg.types.menu.new`, `kg.types.menu.retire`, `kg.types.menu.merge`.
-  *Test wanted:* OntologyTableEditTests.swift.
+- `ontology.edit.types-in-the-table` — **[GAP]** (#7380, #1678) app. In the Entities table grouped by kind
+  (`ontology.browse.is-a-table-of-what-is-used`) the rows of Your types are made, renamed, retired and merged in
+  place by the commands of "What the person sees", each in the menu bar and the context menu
+  (`affordances.commands.every-command-in-the-menu-bar`); Fichero's kinds and the sources' words cannot be edited
+  and say why (`affordances.look.disabled-says-why`); empty, loading and error read as written. The Fichero Server
+  already lists, adds and removes a project's types (`ontology.today.type-list-and-project-types`); the app calls
+  none of it yet. a11y: `kg.types.table`, `kg.types.row.<id>`, `kg.types.menu.new`, `kg.types.menu.retire`,
+  `kg.types.menu.merge`. *Test wanted:* OntologyTableEditTests.swift.
 - `ontology.edit.retire-and-merge-keep-statements` — **[GAP]** (#7380, #1678) server. Retiring a type hides it from
   menus and changes no statement; merging one type into another re-points what used it and returns the count;
   both are audited, undoable and refused to a model's account (`proto.taxonomy.edits-keep-what-rests-on-them` is
@@ -339,21 +357,23 @@ Server. Waits for `kg/people-and-lives.md` Steps 1.2 and 6.1.
 
 Server. Waits for `kg/people-and-lives.md` Step 4.1 and `kg/things-and-their-lives.md` Step 2.1.
 
-#### Step 1.3 — Kinds on an entity: shown in words, whose word it is, changed with undo (#7379)
+#### Step 1.3 — Kinds on an entity, what is missing: the three lines, whose word it is, several kinds changed with undo (#7379)
 - Behaviours: `ontology.shown.kinds-on-the-entity`, `ontology.shown.whose-word-is-labelled`, `ontology.edit.kind-of-an-entity-with-undo`
 - Tests: EntityKindsHeadTests.swift, test_entity_kind_change_is_audited.py
 - Depends on: 1.1
 - Size: M
 
-App, with one server action.
+App, with one server action. The Type column, the one-type filter and Change Type of one entity exist and stay
+where they are (`kg/kg-tables.md`); this step adds only the "Not built" of its three lines.
 
-#### Step 1.4 — The historian's types edited in the table of what is used (#7380)
+#### Step 1.4 — The historian's types edited in the Entities table that exists, grouped by kind (#7380)
 - Behaviours: `ontology.edit.types-in-the-table`, `ontology.edit.retire-and-merge-keep-statements`
 - Tests: OntologyTableEditTests.swift, test_type_retire_and_merge.py
 - Depends on: 1.3
-- Size: M
+- Size: S
 
-Server actions, then app. Waits for `kg/people-and-lives.md` Step 4.2 (the table).
+Server actions, then app. No new view and no new sidebar row: the home is the Entities row and its table. Waits
+for `kg/people-and-lives.md` Step 4.2 (the grouping and the counts).
 
 ## Test matrix
 
@@ -378,24 +398,19 @@ Server actions, then app. Waits for `kg/people-and-lives.md` Step 4.2 (the table
   proposal of membership in a category the person made is allowed and is not counted until accepted.
 - (2026-11-30) Categories are trees of kinds; they apply to people too, as trees the person creates; a category
   about a person is the source's or the researcher's, labelled which.
+- (2026-12-09) A hybrid may not include the kind person. The kind person is for human beings only; where the
+  sources treat a human being also as a thing (a body kept as a relic), there are two records, the person and the
+  thing, joined by a link a person makes (`kg.card.person-is-never-under-thing` stays whole).
+- (2026-12-09) Kinds and types already have their home: the Library view of a project's entities and the rows in
+  the sidebar. Nothing new is made for them; what is missing is added there
+  (`ontology.browse.is-a-table-of-what-is-used`).
+- (2026-12-09) A lineage or a kin group is an organisation whose category in the project's tree is "lineage" or
+  "house"; it is not a new kind, and the closed list stays as ruled on 2026-11-30.
 - (2026-11-30, taken as leaned) The engine's closed list of kinds of thing stays as it is; book, animal, crop and
   the like are categories in a project's own tree.
 
 ## Open questions for the owner
 
-1. **May a hybrid include the kind person?** A statue of a saint that owns land, a sacred hill, a relic with
-   agency and a house that is a lineage can all be written without it: the statue is an object and a spiritual
-   being; the house is a building and an organisation (a kin group); each acts through roles in statements.
-   Recommendation: no. The kind person is for human beings only and is never combined with a kind of thing; that
-   keeps `kg.card.person-is-never-under-thing` whole, and nothing a source says is lost, since the source's own
-   word ("the saint", "the house of") is kept and counted. The case that would need a yes is a human being the
-   sources also treat as a sacred object (a body kept as a relic): recommendation there is two records, the person
-   and the relic, joined by a link a person makes.
-2. **A lineage or a kin group.** Is it an organisation, or a kind of its own? Recommendation: an organisation
-   whose category in the project's tree is "lineage" or "house", so the closed list stays as ruled on 2026-11-30.
-3. **What becomes of today's `concept`, `citation` and `other` types.** Recommendation: `concept` entities move to
+1. **What becomes of today's `concept`, `citation` and `other` types.** Recommendation: `concept` entities move to
    terms (`explore/concepts-and-terms.md`), `citation` to references, and `other` becomes "no kind, known by the
    sources' word", by a migration that changes no statement; decided before Step 1.1.
-4. **Where "Kinds and Types" lives.** Recommendation: a Library view mode on the project, as
-   `ontology.browse.is-a-table-of-what-is-used` says, reached also from Knowledge › Kinds and Types; not a
-   Settings pane, since it shows the project's material.

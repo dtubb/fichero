@@ -153,7 +153,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | modes-to-panes | in order 39 | ui/modes-to-panes.md | no | 11 | 2 | 22 | - | no | no | no lane |
 | Next release | parked | - | no spec | - | - | 64 | - | no | no | no lane |
 | observable-data-layer | in order 1 | harness/observable-data-layer.md | converted | 2 | 4 | 8 | 0 | no | no | lane-burn-observable-data-layer |
-| ontological-layer | in order 25 | kg/ontological-layer.md | yes | 22 | 0 | 5 | - | no | no | no lane |
+| ontological-layer | in order 25 | kg/ontological-layer.md | yes | 19 | 0 | 5 | - | no | no | no lane |
 | panes | MISSING | source/panes.md | yes | 10 | 2 | 8 | - | no | no | no lane |
 | panes-workspaces | in order 38 | ui/panes-workspaces.md | yes | 81 | 11 | 109 | - | no | no | no lane |
 | people-and-lives | in order 24 | kg/people-and-lives.md | yes | 48 | 0 | 18 | - | no | no | lane-people-and-lives |
@@ -228,7 +228,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 22. `kg-rendering` — tier 6 · GAP 16 · BROKEN 4 · Spec: kg/kg-rendering.md — the graph drawn, inspected and read (2026-11-20 review)
 23. `kg-confidence-and-provenance` — tier 6 · GAP 27 · BROKEN 4 · Spec: kg/kg-confidence-and-provenance.md — what a confidence means, where it came from, the extractor taught on this Mac (2026-11-20 review)
 24. `people-and-lives` — tier 6 · GAP 48 · BROKEN 0 · Spec: kg/people-and-lives.md — exploring an archive from a person: the person record, the biography from fragments, the stitch bench, the life band; kinds of thing and relation in kg/ontological-layer.md (correct, measure, distil: Step 3.4 and Step 5.2)
-25. `ontological-layer` — tier 6 · GAP 22 · BROKEN 0 · Spec: kg/ontological-layer.md — kinds of thing as a set, hybrids, the sources' own word standing alone, one model of a life for every kind, and the screens that show and edit kinds; its lines of November are built in people-and-lives (2026-12-09 review)
+25. `ontological-layer` — tier 6 · GAP 19 · BROKEN 0 · Spec: kg/ontological-layer.md — kinds of thing as a set, hybrids, the sources' own word standing alone, one model of a life for every kind, and the screens that show and edit kinds; its lines of November are built in people-and-lives (2026-12-09 review)
 26. `things-and-their-lives` — tier 6 · GAP 10 · BROKEN 0 · Spec: kg/things-and-their-lives.md — exploring an archive from a thing: the object record, transactions, the provenance chain with its gaps; after people-and-lives and ontological-layer (owner 2026-12-03)
 27. `kg-tables` — tier 6 · GAP - · BROKEN - — knowledge and finding
 28. `kg-entity-inspector` — tier 6 · GAP - · BROKEN - — knowledge and finding

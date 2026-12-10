@@ -37,7 +37,8 @@ What you accept becomes your inference, signed by you, never a source's statemen
 1. The link predictor and the kinds of thing exist on the Fichero Server and never got a user experience. Review
    and spec all of it in the template so builders can work through it when tier 6 comes.
 2. Aim high: features that would astonish historians and the field. Each claim is cited to its page; the doubtful
-   is shown as doubtful. The owner ranks the list (Open questions, 1).
+   is shown as doubtful. The owner ranked the list on 2026-12-09: the lost record, then dating the
+   undated, then one identity across spellings; then the silences, Read Next, and across archives last.
 3. Entities are not only people. Objects, places, spirits, saints and hybrids are first-class, and every feature
    here applies to every kind (`kg.predict.every-kind-alike`; the kinds are `kg/ontological-layer.md`'s).
 4. Much is already built and already specced: build on it and point at it; the build order is the gap only.
@@ -545,7 +546,7 @@ suggested links, of every kind. The loop under it is `compute/correct-measure-di
 - `kg.predict.journey.teaches-by-itself` — **[GAP]** (#7392, #5941) server. The recipe decides (owner ruling,
   2026-12-09). Where teach link suggestions, or any other step of this spec, is a step of the project's recipe, it
   runs by itself, the first time and every time after: when a thing Fichero suggests has enough checked decisions
-  to learn from, the step runs in the place the recipe puts it, within the recipe's caps and its allow-cloud
+  to learn from (the trainer's own minimum for a run at all, as ruled), the step runs in the place the recipe puts it, within the recipe's caps and its allow-cloud
   setting (`kg.predict.same-suggestions-wherever-it-ran`), with no offer and no click. The default recipe has the
   step, on this Mac. Where a step is not in the recipe, nothing runs it by itself: the person chooses to run it
   later on a selection, in the place they pick. There is no separate rule for a first teaching. Either way it is a
@@ -779,34 +780,31 @@ control is `kg.suggested.show-in-graph`; the Models row is `models.link-suggesti
 | `models.link-suggestions.teach` | Teach / Teach Again | "Learn likely links from the statements you have checked. Runs on this Mac." | `models.links.teach` | [MISSING] |
 | `kg.read-next.read-these` | Read These | "Read the selected pages with this project's recipe." | `kg.readnext.read` | [MISSING] |
 
+## Ruled by the owner, 2026-12-09
+
+- **Which leads.** The lost record, dating the undated, one identity across spellings, in that order; then the
+  silences, Read Next, and across archives last, behind consent. Stage 1 and Steps 2.1 and 2.2 come before any.
+- **What accepting makes.** The person's inference, basis `inferred`, with no source page, shown apart from sourced
+  statements (`kg.predict.accept-makes-a-persons-inference`).
+- **When it runs by itself.** The recipe decides: a step in the recipe runs by itself, wherever the recipe puts it
+  and within its caps and allow-cloud setting, re-teaching included; a step not in the recipe is run by the person
+  later, on a selection, in the place they pick (`kg.predict.journey.teaches-by-itself`,
+  `kg.predict.each-is-a-recipe-step`).
+- **Enough to teach.** The trainer's own minimum for a run at all; nothing is called Strong until the held-back
+  test is big enough to say (`kg.predict.journey.measures-blind-and-says-which-to-trust`).
+
 ## Open questions for the owner
 
-1. **Which of the six leads.** Recommendation: the manager's order, 1 to 3 first (the lost record, dating the
-   undated, one identity across spellings), because each ends in something a historian can check against a page
-   within a minute; then the silences (6), which needs only positions already in the statements; then Read Next (5),
-   which needs unread pages with catalogue fields to be worth its measure; across archives (7) last, behind consent.
-   Stage 1 and Steps 2.1 and 2.2 come before any of them.
-2. **Is the link model worth keeping on a small project?** The field's evidence is that embedding models are weak
+1. **Is the link model worth keeping on a small project?** The field's evidence is that embedding models are weak
    under a few thousand statements. Recommendation: keep it behind its measure (`kg.predict.measured-on-held-out`):
    it offers nothing until it beats two plain baselines on the project's own held-out statements, and the plain
    methods (shared neighbours, similar wording, stated rules) carry the surface until then.
-3. **What accepting makes.** Recommendation: the person's inference, basis `inferred`, with no source page
-   (`kg.predict.accept-makes-a-persons-inference`), shown apart from sourced statements; the alternative (a sourced
-   statement citing the pages of its reasons) reads as if a source said it.
-4. **Where Read Next and Named in Passing live.** Recommendation: commands in the Knowledge menu that open ordinary
+2. **Where Read Next and Named in Passing live.** Recommendation: commands in the Knowledge menu that open ordinary
    Items lists, as written; the alternative is two sidebar rows under each project, which the sidebar's rulings
    (`ui/sidebar-crud.md`) would have to admit.
-5. **Keys.** The three verbs reuse the review list's keys. Should Show Suggested Links have a chord? Recommendation:
+3. **Keys.** The three verbs reuse the review list's keys. Should Show Suggested Links have a chord? Recommendation:
    none until it is used enough to earn one (`affordances.commands.frequent-has-a-chord`).
-6. **Teaching by itself: settled, the recipe decides.** The earlier draft kept the first teaching for the person's
-   click. The owner's ruling of 2026-12-09 settles it: a step that is in the recipe runs by itself, wherever the
-   recipe puts it and within the recipe's caps and allow-cloud setting, re-teaching included; a step that is not
-   in the recipe is run by the person later, on a selection, in the place they pick. No separate first-teaching
-   rule (`kg.predict.journey.teaches-by-itself`, `kg.predict.each-is-a-recipe-step`). Using what was learned stays
-   behind its measure (`kg.predict.journey.takes-over-by-itself-and-says-so`). Left for the owner: how many checked
-   decisions is "enough" before a teaching step runs. Recommendation: the trainer's own minimum for a run at all,
-   and no Strong until the held-back test is large enough to say.
-7. **One file or two.** The screens are in this file's section D with "What the person sees". If the owner wants
+4. **One file or two.** The screens are in this file's section D with "What the person sees". If the owner wants
    the knowledge screens (suggestions, kinds, the life page) drawn together, they move to one `ui/` spec with these
    ids kept. Recommendation: keep them here until the life page of `kg/people-and-lives.md` Stage 2 is built, then
    decide with it in hand.
