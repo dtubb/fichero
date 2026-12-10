@@ -3639,7 +3639,8 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     for x, s in waiting:
         if not s.get("stacked_on"):
             first[x["id"]] = min(first.get(x["id"], len(x["steps"])), x["steps"].index(s))
-    waiting = [(x, s) for x, s in waiting if s.get("stacked_on") or x["steps"].index(s) == first[x["id"]]]
+    waiting = _under_first([(x, s) for x, s in waiting if not s.get("stacked_on") and x["steps"].index(s) == first[x["id"]]]
+                           + [(x, s) for x, s in waiting if s.get("stacked_on")])  # a stacked step stays only if its base stayed
     keys = {f"{x['id']}/{s['step']}" for x, s in waiting}
     # local.train.swift-down-holds-app-steps (2026-12-04 09:39-12:19: six trains cancelled on a Swift NOT RUN, each carrying an app step)
     down = check_tool.swift_down() if TRAIN[0].swift_down_holds_app_only else None

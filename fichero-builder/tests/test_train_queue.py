@@ -1471,3 +1471,24 @@ def test_a_lane_with_two_train_steps_boards_the_earlier_one_first(world):
     queue.TRAIN_SIZE[0] = 2
     queue.train_when_due(fake.procs, None)
     assert taken == [["la/1"]], "one step per lane per train, the earlier first"
+
+
+def test_a_stacked_step_whose_base_is_not_its_lanes_earliest_train_step_does_not_board_without_it(world):
+    """local.train.steps-off-cursor-still-board: a lane holds 1, 2 and 3 (stacked on 2), all in `train`: only 1 boards."""
+    tmp, _clock = world
+    for n in ("1", "2", "3"):
+        (tmp / f"b{n}").write_text(n)
+        queue.add("la", "/w/la", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["cursor"] = 3
+    for i, s in enumerate(lanes[0]["steps"]):
+        s.update(state="train", head=f"h{i}", train_since=float(i + 1))
+    lanes[0]["steps"][2]["stacked_on"] = "2"
+    queue.save(lanes)
+    taken = []
+    fake = Fake()
+    fake.procs.train_run = lambda spec, tid, **k: taken.append([x["key"] for x in spec]) or train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec])
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.TRAIN_SIZE[0] = 3
+    queue.train_when_due(fake.procs, None)
+    assert taken == [["la/1"]], "3 rides with 2, and 2 waits for 1"
