@@ -30,7 +30,7 @@ struct EngineRestartSaysWhyTests {
         let without = ConnectionPresentation.failureDetail(
             accessError: .engineUnreachable, authBroken: false, ownership: .appManaged, restartReason: nil
         )
-        #expect(without == "Fichero's engine stopped responding. Reconnecting…")
+        #expect(without == "Fichero Server stopped responding. Reconnecting…")
     }
 
     @Test("the engine's previous stall is appended when the app has it, and absent when it does not")

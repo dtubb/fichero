@@ -46,7 +46,7 @@ enum ConnectionRows {
         let (local, machines, inUse, now) = (input.local, input.machines, input.inUse, input.now)
         let thisMac = Row(
             id: thisMacID, name: "This Mac", state: local, library: nil, address: nil, lastAnswered: nil,
-            problem: local == .stopped ? "Engine stopped" : nil, fix: local == .stopped ? .restartEngine : nil,
+            problem: local == .stopped ? "Server stopped" : nil, fix: local == .stopped ? .restartEngine : nil,
             canUse: inUse != nil)
         let hosts = machines.map { machine -> Row in
             let state = input.states[machine.id] ?? (input.openHosts.contains(machine.id) ? .connected : .asleep)

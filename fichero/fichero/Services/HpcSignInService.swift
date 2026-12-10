@@ -76,7 +76,7 @@ final class HpcSignInService {
                 phase = .failed(Self.words(forStatus: status))
             }
         } catch {
-            phase = .failed("Could not send your answer to the engine: \(error.localizedDescription)")
+            phase = .failed("Could not send your answer to Fichero Server: \(error.localizedDescription)")
         }
         await refreshPrompts()
     }

@@ -99,7 +99,7 @@ struct SpawnedEngineLivenessWaitTests {
         )
         let text = EmbeddedBackendService.foreignEngineDiagnosis(pid: 4242)
         #expect(text.contains("4242"), "the PID we were given must reach the user")
-        #expect(text.contains("Another engine is already serving"))
+        #expect(text.contains("Another copy of Fichero Server is already running"))
         #expect(!text.lowercased().contains("never began serving"))
     }
 
@@ -112,7 +112,7 @@ struct SpawnedEngineLivenessWaitTests {
                 readiness: .identityMismatch(pid: nil), exitDiagnosis: nil, elapsed: 0.1
             ) == .foreignEngineServing(pid: nil)
         )
-        #expect(EmbeddedBackendService.foreignEngineDiagnosis(pid: nil).contains("Another engine is already serving"))
+        #expect(EmbeddedBackendService.foreignEngineDiagnosis(pid: nil).contains("Another copy of Fichero Server is already running"))
     }
 
     /// The cap now means what it says: nothing ever answered. It must point at

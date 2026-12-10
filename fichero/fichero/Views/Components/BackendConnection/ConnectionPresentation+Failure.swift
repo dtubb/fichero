@@ -188,11 +188,11 @@ extension ConnectionPresentation {
             // The supervisor is already respawning it (#4064/#4296) — say so
             // and let it happen rather than demanding a click.
             // Why, in words, when the heartbeat knows (`activity.engine.restart-says-why`).
-            return restartReason.map { "\($0) Reconnecting…" } ?? "Fichero's engine stopped responding. Reconnecting…"
+            return restartReason.map { "\($0) Reconnecting…" } ?? "Fichero Server stopped responding. Reconnecting…"
         case .externalLocal:
             // The truth, with no command attached: the app did not start this
             // engine and cannot restart it.
-            return "The engine you started outside the app has stopped."
+            return "The Fichero Server you started outside the app has stopped."
         case .remote:
             return "The Fichero server isn't responding right now."
         }
@@ -245,6 +245,6 @@ extension ConnectionPresentation {
 
     /// The words for that failure: which Mac was dialled, and what the button does.
     static func ownEngineSentence(host: String) -> String {
-        "Fichero could not reach \(host). You can use this Mac's own engine instead; your libraries here are untouched."
+        "Fichero could not reach \(host). You can use this Mac's own Fichero Server instead; your libraries here are untouched."
     }
 }

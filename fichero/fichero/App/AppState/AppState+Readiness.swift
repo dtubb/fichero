@@ -37,8 +37,7 @@ extension AppState {
             backendAccessError = nil
             let who = pid.map { " (PID \($0))" } ?? ""
             engine.markUnreachable(
-                "Another engine\(who) is already serving on this connection — it answered with a "
-                + "different launch id than the one Fichero started. Quit that engine and try again."
+                "Another copy of Fichero Server\(who) is already running. Quit it and try again."
             )
             logger.error("Readiness probe: identity mismatch — a foreign engine holds the socket")
         case .notResponding:
@@ -47,7 +46,7 @@ extension AppState {
             // happen — a false statement that sent the reader looking at auth.
             backendAccessError = nil
             engine.markUnreachable(
-                "The engine did not answer on this connection. Nothing is listening, or the "
+                "Fichero Server is not answering on this connection. Nothing is listening, or the "
                 + "connection could not be established."
             )
             logger.error("Readiness probe: no answer on /api/health — engine unreachable")
@@ -138,7 +137,7 @@ extension AppState {
             logger.warning("Engine version check is blind — the app bundle carries no engine version stamps")
             engineVersionWarning = nil
         case .mismatch(let running, let expected):
-            let detail = "Embedded engine is \(running), app expected \(expected)"
+            let detail = "The built-in Fichero Server is \(running), app expected \(expected)"
             logger.error("\(detail, privacy: .public) — the staged engine is not the checkout's; restage it")
             engineVersionWarning = EmbeddedEngineVersionCheck.warning(for: verdict)
             engineVersionWarningDismissed = false
@@ -165,22 +164,22 @@ extension AppState {
     nonisolated static func diagnosis(for error: AccessError) -> String {
         switch error {
         case .staleBootstrapToken:
-            return "Fichero connected to the engine, but this app's saved engine token is "
-                + "out of date. Restart the engine and try again."
+            return "Fichero connected to Fichero Server, but this app's saved token is "
+                + "out of date. Restart Fichero Server and try again."
         case .unauthenticated:
-            return "Fichero connected to the engine, but the saved sign-in is out of date. "
+            return "Fichero connected to Fichero Server, but the saved sign-in is out of date. "
                 + "Reset Sign-In & Retry."
         case .tlsPinFailure:
-            return "This app's pinned certificate doesn't match the running engine. "
+            return "This app's pinned certificate doesn't match the running Fichero Server. "
                 + "Reset the certificate and retry."
         case .deviceAccessExpired:
-            return "This device's access has expired. Re-pair it with the engine and try again."
+            return "This device's access has expired. Re-pair it with Fichero Server and try again."
         case .engineUnreachable:
             return "The Fichero server isn't reachable. Start or restart it, then try again."
         case .forbidden(_, let message):
-            return message ?? "This app doesn't have access to the running engine."
+            return message ?? "This app doesn't have access to the running Fichero Server."
         case .transport(let description):
-            return "Failed to connect to the engine: \(description)"
+            return "Failed to connect to Fichero Server: \(description)"
         }
     }
 }

@@ -63,7 +63,7 @@ struct ActivityStreamRecoveryTests {
     @Test func activityPillSaysReconnectingWhileTheStreamRetriesItself() {
         let client = FicheroClient(baseURL: URL(string: "https://127.0.0.1:8765")!, libraryPath: "/tmp/ActivityStreamRecoveryTests.fichero")
         let store = ActivityStore(service: ActivityService(ficheroClient: client))
-        #expect(store.livePillMessage == "Reconnecting to the engine…")
+        #expect(store.livePillMessage == "Reconnecting to Fichero Server…")
     }
 
     @Test func theStoreWiresTheStreamToItsEndpointAndItsRunList() {

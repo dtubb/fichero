@@ -185,7 +185,7 @@ struct ConnectionPresentationTests {
     @Test("an externally started engine is described truthfully, with no command")
     func externalEngineIsDescribedTruthfully() {
         let mapped = status(.failed(diagnosis: "exited"), .externalLocal, accessError: .engineUnreachable)
-        #expect(mapped.detail == "The engine you started outside the app has stopped.")
+        #expect(mapped.detail == "The Fichero Server you started outside the app has stopped.")
         #expect(mapped.action == .reconnect)
     }
 
