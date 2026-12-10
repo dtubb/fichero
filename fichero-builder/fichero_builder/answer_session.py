@@ -12,7 +12,6 @@ from pathlib import Path
 
 from fichero_builder import journal, models, queue
 
-BASE_REF = "origin/integration"
 ACTIONS = ("send-back", "retry", "park")
 CAP = 12000  # characters of one file in the session's prompt
 SPEC = re.compile(r"docs/contributor_manual/specs/[\w./-]+\.md")
@@ -38,19 +37,15 @@ def ratchet_down(section: str) -> bool:
 
 def guard_data_reason(a: dict, s: dict, lane: dict) -> str:
     """Why this guard-data alert needs no person ('' when it does): each file in the alert's diff is a ratchet lowered or the integration copy."""
-    try:
-        text = Path(a.get("evidence", "")).read_text(errors="replace")
-    except OSError:
-        return ""
-    sections = {m.group(1): sec for sec in re.split(r"(?m)^(?=diff --git )", text) if (m := re.match(r"diff --git a/(\S+) b/", sec))}
+    sections = queue.diff_sections(a.get("evidence", ""))
     repo, head = s.get("land_tree") or lane["worktree"], s.get("head", "")
     if not sections or not head:
         return ""
     why = []
     for f, sec in sections.items():
         mine = queue.blob_at(repo, head, f)
-        if mine and mine == queue.blob_at(repo, BASE_REF, f):
-            why.append(f"{f} is byte-identical to {BASE_REF}'s")
+        if mine and mine == queue.blob_at(repo, queue.BASE_REF, f):
+            why.append(f"{f} is byte-identical to {queue.BASE_REF}'s")
         elif ratchet_down(sec):
             why.append(f"{f} only lowers a number")
         else:
@@ -105,14 +100,25 @@ def _ask(root, prompt: str, model: str) -> str:
     return bulk_triage.ask_model(root, prompt, model)
 
 
+def _open(a: dict) -> bool:
+    """No person answered this alert meanwhile (the model call takes minutes)."""
+    return not any(r.get("id") == a["id"] and r.get("ok") for r in journal.read_cached(markers=ROWS) if r.get("event") == "alert-answer")
+
+
+ROWS = (b'"event": "alert', b'"event": "answer"')
+
+
 def sweep(root, ask=None) -> list[str]:
-    """Answer every open alert a rule covers; returns the alert ids it answered."""
+    """Answer every open alert a rule covers; returns the alert ids it answered. An alert is judged once: a row `answer` with ok false
+    (not covered, or the session failed) leaves it open for a person and is never tried again."""
     ask = ask or _ask
-    rows = journal.read()
-    done = {r.get("id") for r in rows if r.get("event") in ("alert-answer", "answer") and (r.get("event") == "answer" or r.get("ok"))}
+    rows = journal.read_cached(markers=ROWS)
+    done = {r.get("id") for r in rows if r.get("event") == "answer" or (r.get("event") == "alert-answer" and r.get("ok"))}
+    todo = [r for r in rows if r.get("event") == "alert" and r.get("id") and r["id"] not in done]
+    lanes = queue.load() if todo else []
     out = []
-    for a in [r for r in rows if r.get("event") == "alert" and r.get("id") and r["id"] not in done]:
-        lane = next((x for x in queue.load() if x["id"] == a.get("lane")), None)
+    for a in todo:
+        lane = next((x for x in lanes if x["id"] == a.get("lane")), None)
         s = next((x for x in (lane or {}).get("steps", []) if x["step"] == a.get("step")), None)
         if s is None:
             continue
@@ -121,6 +127,8 @@ def sweep(root, ask=None) -> list[str]:
                 code, _ = queue.answer(a["id"], "approve")
                 journal.append("answer", id=a["id"], action="approve", text=why, ok=code == 0)
                 out.append(a["id"])
+            else:
+                journal.append("answer", id=a["id"], action="none", text="a person decides: the guard data changes more than a lowered number", ok=False)
         elif a.get("what", "").startswith("WAITING:") and "send-back" in a.get("actions", []):
             try:
                 reply = ask(root, prompt_of(root, a, s), models.for_role(models.load(root), "reviewer").model)
@@ -129,13 +137,18 @@ def sweep(root, ask=None) -> list[str]:
                 continue
             action, text = parse(reply)
             if action == "none":
-                _pending(a, text)
-                with journal.Lock("queue"):
-                    lanes = queue.load()
-                    ln = next(x for x in lanes if x["id"] == a["lane"])
-                    queue._park(ln, next(x for x in ln["steps"] if x["step"] == a["step"]), f"no ruling covers the question: {a['what'][:200]}")
-                    queue.save(lanes)
+                with journal.Lock("queue"):  # a person may have answered, or the step moved, during the session
+                    now = queue.load()
+                    ln = next((x for x in now if x["id"] == a["lane"]), None)
+                    st = next((x for x in (ln or {}).get("steps", []) if x["step"] == a["step"]), None)
+                    if st is None or st["state"] != "blocked" or not _open(a):
+                        continue
+                    _pending(a, text)
+                    queue._park(ln, st, f"no ruling covers the question: {a['what'][:200]}")
+                    queue.save(now)
                 action = "park"
+            elif not _open(a):
+                continue
             code, _ = queue.answer(a["id"], action, text=text)
             journal.append("answer", id=a["id"], action=action, text=text[:500], ok=code == 0)
             out.append(a["id"])

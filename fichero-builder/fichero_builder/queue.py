@@ -2097,17 +2097,21 @@ def patch_id(diff_path: str) -> str:
     return r.stdout.decode().split(" ")[0] if r.returncode == 0 and r.stdout else hashlib.sha256(text).hexdigest()
 
 
-def file_patch_ids(diff_path: str) -> dict:
-    """{path: patch-id of that file's own section} of a diff file; {} when unreadable (local.approve.keyed-by-content, #6589)."""
+def diff_sections(diff_path: str) -> dict:
+    """{path: that file's own section of a diff file}; {} when unreadable."""
     try:
         text = Path(diff_path).read_text(errors="replace")
     except OSError:
         return {}
+    return {m.group(1): sec for sec in re.split(r"(?m)^(?=diff --git )", text) if (m := re.match(r"diff --git a/(\S+) b/", sec))}
+
+
+def file_patch_ids(diff_path: str) -> dict:
+    """{path: patch-id of that file's own section} of a diff file; {} when unreadable (local.approve.keyed-by-content, #6589)."""
     out = {}
-    for sec in re.split(r"(?m)^(?=diff --git )", text):
-        if m := re.match(r"diff --git a/(\S+) b/", sec):
-            r = subprocess.run(["git", "patch-id", "--stable"], input=sec.encode(), capture_output=True)
-            out[m.group(1)] = (r.stdout.decode().split(" ")[0] if r.returncode == 0 and r.stdout else "") or hashlib.sha256(sec.encode()).hexdigest()
+    for f, sec in diff_sections(diff_path).items():
+        r = subprocess.run(["git", "patch-id", "--stable"], input=sec.encode(), capture_output=True)
+        out[f] = (r.stdout.decode().split(" ")[0] if r.returncode == 0 and r.stdout else "") or hashlib.sha256(sec.encode()).hexdigest()
     return out
 
 

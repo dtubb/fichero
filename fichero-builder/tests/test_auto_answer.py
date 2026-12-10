@@ -76,6 +76,8 @@ def _guard_alert(state, old: str, new: str, same_as_integration=False):
     g("update-ref", "refs/remotes/origin/integration", "HEAD")
     (repo / "base.json").write_text(new)
     g("commit", "-qam", "lane")
+    if same_as_integration:
+        g("update-ref", "refs/remotes/origin/integration", "HEAD")
     diff = subprocess.run(["git", "-C", str(repo), "diff", "HEAD~1", "HEAD"], capture_output=True, text=True).stdout
     (state / "g.diff").write_text(diff)
     head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
@@ -100,3 +102,20 @@ def test_a_ratchet_raised_guard_data_alert_still_alerts(state):
     aid = _guard_alert(state, '{"baseline": 44}\n', '{"baseline": 45}\n')
     assert answer_session.sweep(state / "root", ask=lambda *a: pytest.fail("no session")) == []
     assert not any(r["id"] == aid for r in _rows("alert-answer"))
+
+
+def test_a_ratchet_raised_to_what_integration_already_carries_is_approved(state):
+    aid = _guard_alert(state, '{"baseline": 44}\n', '{"baseline": 45}\n', same_as_integration=True)
+    assert answer_session.sweep(state / "root", ask=lambda *a: pytest.fail("no session")) == [aid]
+    assert "byte-identical" in _rows("answer")[0]["text"]
+
+
+def test_an_alert_a_person_answers_during_the_session_is_neither_answered_nor_parked_again(state):
+    aid = _question(state)
+
+    def ask(root, prompt, model):
+        journal.append("alert-answer", id=aid, action="retry", ok=True, detail="by a person")
+        return "ACTION: none\nTEXT: nothing covers it"
+    assert answer_session.sweep(state / "root", ask=ask) == []
+    assert queue.load()[0]["steps"][0]["state"] == "blocked"
+    assert not _rows("answer")
