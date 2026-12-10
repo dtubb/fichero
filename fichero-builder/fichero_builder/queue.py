@@ -40,7 +40,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, remote_lane, tip_check, tip_watch, train, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, remote_lane, tip_watch, train, watcher, work, worker_cli
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -63,7 +63,6 @@ BLOCKED_H: list = [4.0]  # [loop].blocked_hours: a blocked step this old is retr
 _now = time.time  # the tests set the clock
 TIP: list = [tip_watch.Cfg()]  # [tip]: the landed-tip watch (local.tip.watch-runs-everything); re-read at every tick
 TIP_THREAD: list = [None]
-TIP_CHECK_THREAD: list = [None]
 TRAIN: list = [train.Cfg()]  # [train]: the merge train (local.train.*); re-read at every tick
 AUTO_SEND_BACKS = 3  # an external lane's red check is sent back by the loop this many times a batch, then it is an alert
 FIX = ("Step {step}: the {kind} did not pass. Fix it on this branch with new commit(s), under the same rules.\n\n{findings}\n\n"
@@ -461,7 +460,6 @@ class Procs:
     watched: Callable[[dict], bool] = lambda lane: False  # lane -> a `builder run` watches its feed now (run_alive)
     handoff_of: Callable[[dict], str] = lambda lane: ""  # lane -> its session's handoff text when newer than the session's last write, else ""
     builder_moved: Callable[[dict], str] = lambda lane: ""  # lane -> why its session's pinned builder code is behind the land branch's; "" = it is not
-    tip_check_env: Callable[[], tip_check.Env] | None = None  # the whole-suite tip check's runners and queue edits (local.tip.check-the-whole-suite)
     tip_env: Callable[[], tip_watch.Env] | None = None  # the tip watch's runners and queue edits ([tip].every_min)
     area_of: Callable[[str], str] | None = None  # (head) -> "docs" | "app" | "other" by its diff against the land branch ([train].by_area); None = "app"
     premerge: Callable[[dict, str], list] | None = None  # (lane, head) -> [(waiting step key, [files])] its head conflicts with (merge-tree)
@@ -3748,20 +3746,6 @@ def tip_tick(procs: Procs) -> None:
     TIP_THREAD[0].start()
 
 
-def tip_check_tick(procs: Procs) -> None:
-    """local.tip.check-the-whole-suite: every tip_check.EVERY_S one `verify-all --full` of the tip on a thread; one at a time."""
-    if procs.tip_check_env is None or (TIP_CHECK_THREAD[0] is not None and TIP_CHECK_THREAD[0].is_alive()) or not tip_check.wake(_now()):
-        return
-
-    def run():
-        try:
-            tip_check.cycle(procs.tip_check_env())
-        except Exception:  # noqa: BLE001 - a check error is a row; the next due tick tries again
-            journal.append("loop", state="tip-check-error", detail=traceback.format_exc()[-1500:])
-    TIP_CHECK_THREAD[0] = threading.Thread(target=run, name="tip-check", daemon=True)
-    TIP_CHECK_THREAD[0].start()
-
-
 def train_when_due(procs: Procs, chains: dict | None) -> None:
     """local.train.start: when `[train].min_steps` steps wait, or the oldest has waited `[train].max_wait_min`, one train runs over them
     (a thread; inline when `chains` is None). One at a time; a step's cheap rungs never wait for it."""
@@ -4007,7 +3991,6 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
     DISK_HELD.clear()
     PARKED.clear()
     _safe(tip_tick, procs)
-    _safe(tip_check_tick, procs)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     for lane in sorted(filter(_ours, load()), key=_green_first):
         try:
@@ -5602,8 +5585,6 @@ def real_procs(root) -> Procs:
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),
                  inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files,
                  touches_app=touches_app,
-                 tip_check_env=(lambda: tip_check.real_env(repo, branch, nightly.real_runners(root, ncfg, branch, journal.STATE).check, ncfg.check_runner, journal.STATE,
-                                                           load, front_step, lambda m: alert("-", "tip", m, str(journal.path()), []))) if ncfg else None,
                  tip_env=lambda: tip_watch.real_env(repo, branch, work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch)),
                                                     TIP[0].every_min * 60, load, front_step, lambda m: alert("-", "tip", m, str(journal.path()), [])))
 
