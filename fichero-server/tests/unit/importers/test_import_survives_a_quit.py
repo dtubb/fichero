@@ -96,3 +96,42 @@ def test_a_cut_off_import_is_offered_again_and_makes_no_page_twice(lib):
 
     paths = [d.path for d in db.query(Document) if d.path and d.doc_type != DocType.folder]
     assert len(paths) == FILES and len(set(paths)) == FILES
+
+
+def test_the_synchronous_import_action_writes_and_ends_its_import_row(lib, monkeypatch):
+    from fichero_server.actions.registry import ActionContext, registry
+    from fichero_server.api.routes.ingest import core
+
+    monkeypatch.setattr(core, "_is_allowed_local_path", lambda path: True)
+
+    db, folder, library = lib
+    seen: list[tuple[str, str]] = []
+
+    def on_progress(current, total, fetching=0.0):
+        seen.extend(db.execute_fetchall("SELECT kind, state FROM jobs WHERE kind = ?", [interrupted_import.IMPORT_KIND]))
+
+    ctx = ActionContext(actor="cli", library_path=str(library), is_bootstrap=True, on_progress=on_progress)
+    registry.invoke(db, "import.folder", _request(folder).model_dump(mode="json"), ctx)
+
+    assert seen and set(seen) == {(interrupted_import.IMPORT_KIND, "running")}, seen
+    rows = db.execute_fetchall("SELECT state, subject FROM jobs WHERE kind = ?", [interrupted_import.IMPORT_KIND])
+    assert rows == [("done", str(folder))], rows
+
+
+def test_a_synchronous_import_that_fails_ends_its_row_failed(lib, monkeypatch):
+    from fichero_server.actions.registry import ActionContext, registry
+    from fichero_server.api.routes.ingest import core
+
+    monkeypatch.setattr(core, "_is_allowed_local_path", lambda path: True)
+
+    db, folder, library = lib
+
+    def on_progress(current, total, fetching=0.0):
+        raise RuntimeError("disk gone")
+
+    ctx = ActionContext(actor="cli", library_path=str(library), is_bootstrap=True, on_progress=on_progress)
+    with pytest.raises(Exception):
+        registry.invoke(db, "import.folder", _request(folder).model_dump(mode="json"), ctx)
+
+    rows = db.execute_fetchall("SELECT state FROM jobs WHERE kind = ?", [interrupted_import.IMPORT_KIND])
+    assert rows == [("failed",)], rows
