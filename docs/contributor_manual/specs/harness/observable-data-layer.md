@@ -168,8 +168,9 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `X-Fichero-Audit-Ids` header names, and no route returns one audit row by id.
 - `observable.people-and-library-store-mutators-splice` — **[PARTIAL]** (#7239) `UsersStore.createUser`,
   `.createInvite`, `.setActive` and `.revokeInvite`, `KnownLibraryRegistryStore.remove` and `.noteOpenedLibrary`,
-  `KeptExportStore.preview` and `ModelsWindowStore.addByAddress` splice the one row they changed. *Not built:* all
-  eight reload or reassign today.
+  `KeptExportStore.preview` and `ModelsWindowStore.addByAddress` splice the one row they changed. *Built:* all but
+  `ModelsWindowStore.addByAddress`. *Not built:* `addByAddress` reloads the finder: the engine answers with the new
+  card's key only and no route returns one candidate by key.
 - `observable.store-mutator-updates-in-place` — **[PARTIAL]** (#7261) every non-private method of a store, other
   than its load, reload and refresh family, updates the item it changed in place: it never calls its own reload and
   never reassigns the whole collection. The rule is structural (every method is scanned whatever its name) and new
