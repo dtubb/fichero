@@ -457,6 +457,8 @@ def test_a_repair_files_the_brief_at_the_front_of_the_release_fix_lane_and_waits
     assert rr.real_repair(tmp_path / "s", tmp_path, "r30", sleep=sleep, clock=lambda: now[0])("verify", 1)
     lane = next(x for x in queue.load() if x["id"] == rr.RELEASE_FIX_LANE)
     assert lane["steps"][0]["step"].endswith("r30-1")
+    assert lane["worktree"] != str(tmp_path)
+    assert lane["worktree"] == str(tmp_path.parent / f"wt-{rr.RELEASE_FIX_LANE}")
 
 
 def test_a_repair_with_no_brief_or_no_new_tip_is_false(tmp_path, monkeypatch):

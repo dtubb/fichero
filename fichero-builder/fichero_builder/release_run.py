@@ -470,7 +470,7 @@ def real_repair(state, root, run_id: str, *, sleep: Callable[[float], None] = ti
         step = queue.slug(f"release-fix-{run_id}-{n}")
         brief = Path(state) / "release" / f"{step}.md"
         brief.write_text(src.read_text())
-        queue.add(RELEASE_FIX_LANE, str(root), step, str(brief), [])
+        queue.add(RELEASE_FIX_LANE, str(Path(root).parent / f"wt-{RELEASE_FIX_LANE}"), step, str(brief), [])
         with journal.Lock("queue"):
             lanes = queue.load()
             lane = next(x for x in lanes if x["id"] == RELEASE_FIX_LANE)
