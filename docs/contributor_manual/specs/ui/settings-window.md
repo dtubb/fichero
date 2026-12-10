@@ -16,8 +16,8 @@
 
 ## Intent (the design)
 
-Settings is the standard Mac Settings window. A person opens it from Fichero › Settings… or with Command-comma, sees
-a row of panes in the toolbar, and each pane is a short grouped form whose every control does what its label says, at
+Settings is one Mac Settings window with a sidebar. A person opens it from Fichero › Settings… or with Command-comma,
+sees seven rows in the sidebar, and each row's pane is a short grouped form whose every control does what its label says, at
 once, with no Apply button. A link from elsewhere in the app (an alert's fix button, a pairing link) opens the window
 on the pane and the control it names.
 
@@ -34,9 +34,9 @@ client; the pane only shows it.
 
 The words on screen are plain: Fichero Server, never engine or backend; recipe, never workflow.
 
-Today the window is none of this. It is a sidebar split view copied from System Settings (`SettingsView.swift`, a
-`NavigationSplitView` with a hand-made back and forward header, `SettingsDetailHeader.swift`), eleven rows in five
-groups, and it mixes four working preferences with dead controls, live layout state, and five panes of things that
+Today the window has the right shape and the wrong contents. It is a sidebar split view after System Settings
+(`SettingsView.swift`, a `NavigationSplitView`; kept, owner ruling 2026-12-09, as #3679 chose), with a hand-made back
+and forward header (`SettingsDetailHeader.swift`), eleven rows in five groups, and it mixes four working preferences with dead controls, live layout state, and five panes of things that
 have a state of their own. This spec inventories each control from the code, says where each pane goes, and cuts the
 work into small steps.
 
@@ -49,25 +49,25 @@ Files: `fichero/fichero/Views/Settings/**` (the window and its panes), `fichero/
 
 ## Prior art / best practices (don't invent from scratch)
 
-- **Apple's Human Interface Guidelines, Settings.** An app's settings window has a toolbar of panes, the window's
-  title is the selected pane's name, the window takes each pane's size, it does not minimise or zoom, a change applies
-  at once, and Command-comma opens it. We adopt all of it. Finder, Safari, Mail, Xcode and Pages are the pattern.
-- **SwiftUI's `Settings` scene.** A `TabView` inside `Settings` gives the toolbar panes, the title and the sizing with
-  no chrome of ours; `@Environment(\.openSettings)` and `SettingsLink` open the window. We reuse them; the hand-made
-  header and history stack go. Today the app opens Settings by sending the private `showSettingsWindow:` selector
-  (`AppState+Settings.swift`, `ActivityPaneView+Actions.swift`), which the system action replaces.
-- **System Settings' sidebar** (what the window copies today, #3679) is the pattern for an operating system's thirty
-  panes. It was adopted when Fichero's window had more than a dozen tabs. With the things that are not preferences gone, seven
-  panes fit a toolbar, which is the pattern for an app.
+- **Apple's Human Interface Guidelines, Settings.** Command-comma opens the one settings window, a change applies at
+  once with no Apply button, and the window's title names what is shown. We adopt all of it.
+- **System Settings' sidebar** (#3679; kept, owner ruling 2026-12-09): a source list of rows, each a tinted glyph and a
+  name, never collapsible, the detail a grouped form. System Settings has back and forward buttons because its panes
+  push sub-pages; Fichero's panes push none and all seven rows are always in view, so the hand-made header and its
+  history stack are redundant and go, and with them the second copy of the pane's name above the form.
+- **SwiftUI's `Settings` scene** gives the menu item, the chord and the one window. `@Environment(\.openSettings)` and
+  `SettingsLink` open it from a view. Today the app opens Settings by sending the private `showSettingsWindow:`
+  selector from two places (`AppState+Settings.swift`, `ActivityPaneView+Actions.swift`); views use the public action,
+  and code that is not a view goes through one opener.
 - **Xcode › Settings › Components and Accounts**: lists of things with state do appear in a Settings window when they
   are app-wide and few (accounts, sharing). The owner-approved Server, Sharing and Accounts design
   (`sharing.settings.three-panes`) is that case and stays.
 - **What we do differently.** Nothing new. The one judgement is which panes are preferences; the table below makes it
-  per pane and the open questions put the contested ones to the owner.
+  per pane, ruled 2026-12-09 (Rulings, at the end).
 
 ## What is in Settings today, and where each pane goes
 
-The sidebar today, top to bottom (`SettingsView.body`), with the verdict. **Stays** = a pane of the new window.
+The sidebar today, top to bottom (`SettingsView.body`), with the verdict. **Stays** = a row of the window.
 **Moves** = leaves for the window named. **Goes** = deleted.
 
 | Pane today | What it holds | Verdict | Owner of what it holds |
@@ -79,11 +79,11 @@ The sidebar today, top to bottom (`SettingsView.body`), with the verdict. **Stay
 | Views › Source | one picker, the Source pane's position | **Goes** | the View menu (`ui/panes-workspaces.md`) |
 | Views › Reader | Transcript layout, Font size, Wrapping | **Stays**, merged into Reading | this spec; `reader.fonts-and-colors-settings` (`ui/reader-view.md`, #3411) for what is added later |
 | Views › Inspector | Editor font size | **Stays**, merged into Reading | this spec |
-| Agents › MCP (Alpha builds) | the MCP servers: list, add, remove, each one's state, tools and "Available to chat" | **Moves** to the Research window (open question 4) | `mcp.client.*` (`ui/research.md`) |
+| Agents › MCP (Alpha builds) | the MCP servers: list, add, remove, each one's state, tools and "Available to chat" | **Moves** to the Research window; stays here until that window exists | `mcp.client.*` (`ui/research.md`) |
 | System › Server (not in Release builds) | status and Restart, the addresses, storage, the Server URL, who has connected | **Stays** | `sharing.settings.three-panes`, `sharing.settings.server-url-one-writer`, `sharing.settings.server-pane-load-errors`, `sharing.settings.visible-in-release` (`source/sharing-two-macs.md`) |
-| System › Sharing (not in Release builds): People, Devices, Capture behind a segmented picker | accounts and roles; the sharing switch, devices, pairing, Connect to Another Mac; capture rules per person | **Stays** as two panes, Sharing and Accounts, with no picker; capture is a button on a person's row | `sharing.settings.*`, `sharing.people.settings-screen` (`source/sharing-two-macs.md`); `capture.rules.by-person` (`importer/capture-and-clip.md`, #2380) |
-| History | who changed what in the open project, with Undo | **Moves** to its own window on the project (open question 2) | the record is `harness/audited-action-layer.md`'s; no spec owned the viewer until this one |
-| Snapshots | the open project's snapshots: take, restore, delete | **Moves** to the project (open question 3) | `safety.snapshot.listed-and-restored-in-settings` (`safety/undo-trash-rollback.md`) |
+| System › Sharing (not in Release builds): People, Devices, Capture behind a segmented picker | accounts and roles; the sharing switch, devices, pairing, Connect to Another Mac; capture rules per person | **Stays** as two rows, Sharing and Accounts, with no picker; capture is a button on a person's row | `sharing.settings.*`, `sharing.people.settings-screen` (`source/sharing-two-macs.md`); `capture.rules.by-person` (`importer/capture-and-clip.md`, #2380) |
+| History | who changed what in the open project, with Undo | **Moves** to a History window on the project, Window › History | the record is `harness/audited-action-layer.md`'s; no spec owned the viewer until this one |
+| Snapshots | the open project's snapshots: take, restore, delete | **Moves** to the project's own settings; stays here until they exist | `safety.snapshot.listed-and-restored-in-settings` (`safety/undo-trash-rollback.md`) |
 | About (iPhone and iPad only) | the About screen | **Goes** from Settings; the Connection screen links to it | `about.settings.touch-tab` (`ui/about.md`) |
 | Integrations (no row; opened only by code) | three "Coming Soon" panels | **Goes** | nobody |
 
@@ -91,16 +91,16 @@ Not a pane, but filed under `Views/Settings/Tools/`: the Install Command-Line & 
 by `openapi.mcp.installed-from-the-app` (`harness/surfaces-from-openapi.md`). It is not part of Settings and stays as
 it is; its file moves out of the Settings folder with Step 1.4.
 
-The new window, left to right: **General · Reading · AI · Knowledge · Sharing · Accounts · Server**.
+The sidebar, top to bottom: **General · Reading · AI · Knowledge**, then under System: **Sharing · Accounts · Server**.
 
 ## What the person sees
 
 - **Where it opens.** Fichero › Settings… or Command-comma opens the one Settings window; a link elsewhere (an
-  alert's Open Settings…, a pairing link) opens it on the pane it names. The toolbar shows General, Reading, AI,
+  alert's Open Settings…, a pairing link) opens it on the pane it names. The sidebar lists General, Reading, AI,
   Knowledge, Sharing, Accounts, Server; the window's title is the pane's name.
 - **A pane.** A grouped form. A change applies at once; there is no Apply, Save or Reset button.
 - **Empty.** No pane this spec owns can be empty: General and Reading always have their controls. A pane that would
-  have nothing on this build is not in the toolbar.
+  have nothing on this build is not in the sidebar.
 - **Loading.** General and Reading read the device's own store and never wait. Run automatically shows the server's
   value once the project is open; with no project open its section is not drawn. The panes that read Fichero Server
   (Knowledge, Sharing, Accounts, Server) show their own loading lines, their owners' to word.
@@ -120,14 +120,17 @@ section, not a bullet here: one home per behaviour.
 - `settings.window.opens-with-command-comma` — **[PARTIAL]** (#7403; app) Fichero › Settings… and Command-comma open
   the one Settings window, and a second press brings it forward. *Built:* the `Settings` scene in `FicheroApp.swift`
   gives the menu item and the chord. *Not built:* no test opens it. *Tests owed:* the click-around test.
-- `settings.window.native-toolbar-panes` — **[GAP]** (#7401; app) the window is the standard Mac Settings window: a
-  `TabView` in the `Settings` scene, the panes in the toolbar each with a symbol and a name, the title the selected
-  pane's name, one width for every pane (620 pt) and the height the pane needs, no minimise and no zoom, no sidebar,
-  no back and forward buttons, no second title above the form. Today it is a `NavigationSplitView` with a 200 to 280
-  pt sidebar, `SettingsDetailHeader` (chevrons over a history stack) and `SettingsSectionOrientationHeader` (the
-  pane's name a second time), fixed at a 720 by 520 minimum.
+- `settings.window.native-sidebar` — **[PARTIAL]** (#7401, #3679; app; owner ruling 2026-12-09: the sidebar stays)
+  the window is a sidebar and a detail: a standard source list of seven rows, each a tinted glyph and a name, that
+  cannot be collapsed; the detail is the row's grouped form and nothing above it; the window's title is the row's
+  name; the window resizes, from a 720 by 520 minimum. There are no back and forward buttons and no second copy of
+  the pane's name. *Built:* the `NavigationSplitView`, the tinted rows, the sidebar that cannot be hidden (#3812), the
+  minimum size. *Not built:* `SettingsDetailHeader` (chevrons over a history stack, `SettingsNavigationHistory`) and
+  `SettingsSectionOrientationHeader` (the name a second time) are still drawn and are deleted; the title is always
+  "Settings"; Sharing is one row with a segmented picker (`SettingsGroupContainers.swift`), which goes.
 - `settings.window.pane-list` — **[GAP]** (#7401; app) one value lists the panes and their order: General, Reading,
-  AI, Knowledge, Sharing, Accounts, Server. The window, the deep links and the tests read that list. A pane that is
+  AI, Knowledge, then Sharing, Accounts, Server under the heading System (`sharing.settings.three-panes`). The sidebar,
+  the deep links and the tests read that list. A pane that is
   hidden on a build (Server and Sharing in Release, until `sharing.settings.visible-in-release` lands) is left out of
   the list, never drawn empty. Today the order is written out in `SettingsView.body`, the titles and symbols in
   `SettingsSectionInfo`, and the pane for each tab in a third switch.
@@ -143,14 +146,15 @@ section, not a bullet here: one home per behaviour.
   `settingsGeneralTab`), so on the Release channel there is no way to reach Run automatically, Software Update or the
   notification switch.
 - `settings.window.deep-link-lands` — **[PARTIAL]** (#7402, #6354; app) one function opens Settings on a pane and a
-  control, through the system's open-Settings action; the window comes forward on that pane with the control in view.
+  control; a view calls the system's open-Settings action, and the one opener for code that is not a view is the only
+  place that may send the selector, if no public call reaches it; the window comes forward on that pane with the control in view.
   A control the Models & Cluster window owns opens that window instead (`models.settings.deep-links-still-land` owns
   that half). *Built:* `AppState.openSettings(tab:)` selects the pane and opens the window; a pairing link opens
   Sharing with the link filled in (`FicheroApp.handleOpenURL`). *Not built:* `SettingsTab.holding(control:)` knows
   only the prefix `settings.ai.`; nothing scrolls to a control; two call sites send the private `showSettingsWindow:`
   selector themselves.
 - `settings.window.controls-named` — **[GAP]** (#7403; app) every control in the panes this spec owns has the
-  accessibility identifier `settings.<pane>.<control>`, a label and a help line, and each toolbar pane has
+  accessibility identifier `settings.<pane>.<control>`, a label and a help line, and each sidebar row has
   `settings.pane.<name>`. Today two controls have an identifier (`settings.general.run-automatically`,
   `settings.ai.openModelsWindow`).
 - `settings.window.dead-code-removed` — **[GAP]** (#7399, #4694; app) what nothing reaches is deleted:
@@ -179,7 +183,7 @@ section, not a bullet here: one home per behaviour.
   automatically", "Download and install automatically", the version, and Check Now…; on a build with no feed the
   section is not drawn. The channel popup is `channel.the-choice-is-in-settings`'s. *Built:* all of it, passed
   straight to the updater's own preferences. *Tests owed:* that the section is drawn only with a feed.
-- `settings.general.build-lines` — **[PARTIAL]** (#7407; app) General does not show the build's lines (commit, date,
+- `settings.general.build-lines` — **[PARTIAL]** (#7407; app; manager ruling 2026-12-09: About only) General does not show the build's lines (commit, date,
   the server's version); About shows them (`ui/about.md` owns the lines). Today General ends with a Build section of
   the same lines.
 - `settings.general.thumbnail-size` — **[BROKEN]** (#7396, #4694; app) there is no Thumbnail Size slider in Settings.
@@ -193,7 +197,7 @@ section, not a bullet here: one home per behaviour.
   `reader.fonts-and-colors-settings`'s, in the Reading pane.
 - `settings.general.import-mode` — **[BROKEN]** (#7396; app) there is no "When adding files" picker. Today it stores
   `defaultImportMode` and nothing reads it; File › Import has Link Files…, Copy Files… and Move Files… as three
-  commands, which is the choice (open question 6).
+  commands, which is the choice (manager ruling 2026-12-09: deleted; a default for files dragged in would be the importer's spec's).
 - `settings.general.ingestion-toggles` — **[BROKEN]** (#7396; app) there are no "Auto-extract text" and "Auto-create
   search embeddings" switches. Today both are stored and read by nothing; Run automatically is the one switch for
   background work (`activity.automatic.one-place`).
@@ -208,7 +212,7 @@ section, not a bullet here: one home per behaviour.
 
 ### C. Reading
 
-- `settings.reading.one-pane` — **[GAP]** (#7397; app) one pane, Reading, holds how text is drawn: Reader text size,
+- `settings.reading.one-pane` — **[GAP]** (#7397; app; the name is a manager ruling, 2026-12-09) one pane, Reading, holds how text is drawn: Reader text size,
   Editor text size, Wrapping. Today they are two panes under a Views heading, Reader and Inspector, the second with
   one control.
 - `settings.reading.reader-text-size` — **[OK]** (app) a stepper from 80% to 200% in steps of 10 scales the Reader's
@@ -245,42 +249,42 @@ These panes stay and this spec adds no behaviour to them beyond section A's (the
 
 What the code does against those lines, for their owners: Sharing is one sidebar row with a segmented picker (People,
 Devices, Capture) where `sharing.settings.three-panes` asks for three rows and no picker; Step 2.1 draws Sharing and
-Accounts as two toolbar panes from the same views and removes the picker, and Capture becomes the "Capture…" button
+Accounts as two sidebar rows from the same views and removes the picker, and Capture becomes the "Capture…" button
 the Accounts row already has. The AI pane still draws `ProvidersView` under the link on builds with the Models flag.
 
 ### E. What moves out
 
-- `settings.history.moves-to-window` — **[GAP]** (#7404; app) the list of who changed what in the open project, with
-  its detail and Undo, opens from Window › History as a window on that project; Settings has no History pane. Today
+- `settings.history.moves-to-window` — **[GAP]** (#7404; app; owner ruling 2026-12-09) the list of who changed what in the open project, with
+  its detail and Undo where the change can be undone, opens from Window › History as a window on that project, one per project; Settings has no History pane. Today
   `AuditHistorySettingsTab` hosts `AuditHistoryView` in Settings, where it shows the front project's record or "Open
   a project to see its change history." The view and its store (`AuditStore`) do not change.
-- `settings.snapshots.moves-to-project` — **[GAP]** (#7405, #4951; app) a project's snapshots are listed, taken,
+- `settings.snapshots.moves-to-project` — **[GAP]** (#7405, #4951; app; owner ruling 2026-12-09) a project's snapshots are listed, taken,
   restored and deleted from the project's own settings (`source.project.has-settings`), opened from the project's
   row; Settings has no Snapshots pane. Today `SnapshotsSettingsTab` hosts `SnapshotsView` in Settings for the front
-  project. The view and `BackupStore` do not change; the step rewrites
+  project. Until the project's settings exist the pane stays in Settings, after Server. The view and `BackupStore` do not change; the step rewrites
   `safety.snapshot.listed-and-restored-in-settings` to name the new place.
-- `settings.mcp.moves-out` — **[GAP]** (#7406; app) the MCP servers (the list, Add and Remove, a server's connection,
+- `settings.mcp.moves-out` — **[GAP]** (#7406; app; owner ruling 2026-12-09) the MCP servers (the list, Add and Remove, a server's connection,
   its tools, "Available to chat") are a section of the Research window, whose chat is what uses them; Settings has no
   MCP pane. Today `MCPServersView` is Settings › MCP on Alpha builds. Until the Research window exists the pane stays
-  where it is, last in the toolbar, on Alpha builds only.
+  where it is, last in the sidebar, on Alpha builds only.
 
 ### F. iPhone and iPad
 
-- `settings.touch.connection-screen` — **[GAP]** (#7408, #5049; app) iPhone and iPad have no Settings screen. What
+- `settings.touch.connection-screen` — **[GAP]** (#7408, #5049; app; owner ruling 2026-12-09) iPhone and iPad have no Settings screen. What
   they need is on the Connection screen (`IOSConnectionMenu`): which Mac, People, Reconnect, Add or Change Server…,
   Forget This Mac, Share Log, and About. Text size is the system's Dynamic Type. Everything else is decided on the
   Mac and kept by Fichero Server, so the phone obeys it and shows no control for it: Run automatically, sharing and
   accounts, capture rules, the enrichment sources, models and the cloud caps. Today no touch screen presents
   `SettingsView`; its touch branches (the About row, the collapse to a navigation stack) are never reached, so About
   cannot be opened on a phone (`about.settings.touch-tab` is tagged OK from a source scan). The step adds About to
-  the Connection screen and deletes the touch branches. `sharing.ios-settings-surface` asks for a Settings sheet on
-  the phone with General and People; People is already on the Connection screen, and no control in General applies
-  to a phone, so this spec's answer is no sheet (open question 5).
+  the Connection screen and deletes the touch branches. There is no Settings sheet on the phone: People is already on
+  the Connection screen and no control in General applies to a phone (`sharing.ios-settings-surface` says the same
+  from 2026-12-09).
 
 ## Build order
 
-Small steps, each landable alone. Stage 1 removes what is wrong today and needs no ruling. Stage 2 is the native
-window. Stage 3 is what moves out; each of its steps but 3.4 waits on an owner's answer.
+Small steps, each landable alone. Stage 1 removes what is wrong today and needs no ruling. Stage 2 is the window
+itself. Stage 3 is what moves out, as ruled 2026-12-09; Steps 3.2 and 3.3 wait until the new home exists.
 
 ### Stage 1 — What is there, made true
 
@@ -315,11 +319,11 @@ window. Stage 3 is what moves out; each of its steps but 3.4 waits on an owner's
 - Depends on: 1.4
 - Size: S
 
-### Stage 2 — The native window
+### Stage 2 — The window
 
-#### Step 2.1 — A native Settings window: toolbar panes, one list of panes (#7401)
-- Where: app. `SettingsView.swift` (a `TabView`), a new `SettingsPane` value in place of `SettingsTab` and `SettingsSectionInfo`; `SettingsDetailHeader.swift` and `SettingsGroupContainers.swift` deleted.
-- Behaviours: `settings.window.native-toolbar-panes`, `settings.window.pane-list`, `settings.window.remembers-pane`
+#### Step 2.1 — The sidebar made native: seven rows from one list, no hand-made header (#7401)
+- Where: app. `SettingsView.swift` (the split view stays), a new `SettingsPane` value in place of `SettingsTab` and `SettingsSectionInfo`; `SettingsDetailHeader.swift` and `SettingsGroupContainers.swift` deleted.
+- Behaviours: `settings.window.native-sidebar`, `settings.window.pane-list`, `settings.window.remembers-pane`
 - Tests: SettingsPaneListTests.swift, SettingsWindowUITests.swift
 - Depends on: 1.2, 1.4, 1.5
 - Size: M
@@ -332,7 +336,7 @@ window. Stage 3 is what moves out; each of its steps but 3.4 waits on an owner's
 - Size: S
 
 #### Step 2.3 — Every Settings control has a name a test can press (#7403)
-- Where: app. The panes this spec owns (General, Reading, the toolbar).
+- Where: app. The panes this spec owns (General, Reading, the sidebar's rows).
 - Behaviours: `settings.window.controls-named`, `settings.window.opens-with-command-comma`
 - Tests: SettingsWindowUITests.swift
 - Depends on: 2.1
@@ -341,21 +345,21 @@ window. Stage 3 is what moves out; each of its steps but 3.4 waits on an owner's
 ### Stage 3 — What moves out
 
 #### Step 3.1 — History leaves Settings for its own window (#7404)
-- Where: app. `Views/Settings/History/AuditHistoryView.swift` moves to `Views/History/`; a `Window` scene and a Window menu item in `FicheroApp.swift`. Waits on open question 2.
+- Where: app. `Views/Settings/History/AuditHistoryView.swift` moves to `Views/History/`; a `Window` scene and a Window menu item in `FicheroApp.swift`.
 - Behaviours: `settings.history.moves-to-window`
 - Tests: HistoryWindowTests.swift, SettingsPaneListTests.swift
 - Depends on: 2.1
 - Size: S
 
 #### Step 3.2 — Snapshots leave Settings for the project (#7405)
-- Where: app. `Views/Settings/Snapshots/SnapshotsView.swift` moves beside the project's settings; `safety/undo-trash-rollback.md` names the new place. Waits on open question 3.
+- Where: app. `Views/Settings/Snapshots/SnapshotsView.swift` moves beside the project's settings; `safety/undo-trash-rollback.md` names the new place. Waits on the project's settings (#4951).
 - Behaviours: `settings.snapshots.moves-to-project`
 - Tests: fichero/Tests/Unit/general/Models/BackupStoreTests.swift, SettingsPaneListTests.swift
 - Depends on: 2.1
 - Size: S
 
 #### Step 3.3 — MCP servers leave Settings for the Research window (#7406)
-- Where: app. `Views/Settings/MCP/**` moves under the Research window; `AppState.showMCPServers` opens that window. Waits on open question 4 and on the Research window (`ui/research.md`).
+- Where: app. `Views/Settings/MCP/**` moves under the Research window; `AppState.showMCPServers` opens that window. Waits on the Research window (`ui/research.md`).
 - Behaviours: `settings.mcp.moves-out`
 - Tests: ResearchToolsSectionTests.swift, SettingsPaneListTests.swift
 - Depends on: 2.1
@@ -369,7 +373,7 @@ window. Stage 3 is what moves out; each of its steps but 3.4 waits on an owner's
 - Size: S
 
 #### Step 3.5 — iPhone and iPad: the Connection screen is their Settings (#7408)
-- Where: app. `Views/Connect/IOSConnectionMenu.swift`, the touch branches of `SettingsView.swift`. Waits on open question 5.
+- Where: app. `Views/Connect/IOSConnectionMenu.swift`, the touch branches of `SettingsView.swift`.
 - Behaviours: `settings.touch.connection-screen`
 - Tests: ConnectionMenuUITests.swift, fichero/Tests/Unit/general/Views/Settings/AboutSettingsSurfaceTests.swift
 - Depends on: 1.4
@@ -384,7 +388,7 @@ window. Stage 3 is what moves out; each of its steps but 3.4 waits on an owner's
 | Backend (pytest) | n | this spec adds no route; the routes the panes call are their owners' | — |
 | MCP | n | — | — |
 | CLI | n | — | — |
-| Click-around (XCUITest, Mac) | y | Command-comma opens the window; each toolbar pane shows its form; the Reader text stepper changes the stored size; a deep link lands on its pane | `SettingsWindowUITests.swift` (to write, in `fichero/Tests/UI/mac/`, subclass `FicheroUISessionTests`) |
+| Click-around (XCUITest, Mac) | y | Command-comma opens the window; each sidebar row shows its form; the Reader text stepper changes the stored size; a deep link lands on its pane | `SettingsWindowUITests.swift` (to write, in `fichero/Tests/UI/mac/`, subclass `FicheroUISessionTests`) |
 | iPhone (iOS) | y | the Connection screen lists About and opens it | `ConnectionMenuUITests.swift` (to write, in `fichero/Tests/UI/ios/`) |
 | iPad | y | the same on iPad | `fichero/Tests/UI/ipad` (to write) |
 | Load (#4634) | n | — | — |
@@ -412,7 +416,7 @@ screenshots.
 
 ## Accessibility identifiers (required for the click-around leg)
 
-- The toolbar: `settings.pane.<name>` for each pane (`general`, `reading`, `ai`, `knowledge`, `sharing`, `accounts`, `server`).
+- The sidebar: `settings.pane.<name>` for each row (`general`, `reading`, `ai`, `knowledge`, `sharing`, `accounts`, `server`).
 - General: `settings.general.search-scope`, `settings.general.run-automatically` (exists),
   `settings.general.notify-recipe-finished`, `settings.general.update-check`, `settings.general.update-install`,
   `settings.general.update-check-now`.
@@ -438,21 +442,20 @@ orange line under the control, as Run automatically does today.
 
 ## Open questions for the creative director
 
-1. **Toolbar panes or the sidebar?** The window copies System Settings' sidebar (#3679), chosen when it had more
-   than a dozen tabs. *Recommended:* toolbar panes, the app pattern, since seven panes remain. Stage 1 does not depend on the
-   answer; Step 2.1 does.
-2. **Where does History go?** It is a project's record, not a preference. *Recommended:* a History window on the
-   project, in the Window menu, beside Activity. The other choice is a pane kind in the main window; the window is
-   the smaller step and can become a pane later.
-3. **Where do Snapshots go?** The safety spec places them in Settings and is built that way. *Recommended:* the
-   project's own settings, opened from the project's row, since a snapshot is one project's; until that surface
-   exists (#4951) the pane stays in Settings and Step 3.2 waits.
-4. **Where do the MCP servers go?** *Recommended:* a section of the Research window, since its chat is what uses
-   them; the pane stays in Settings on Alpha builds until that window exists.
-5. **Does the phone get a Settings sheet?** The sharing spec asks for one. *Recommended:* no; the Connection screen
-   plus About covers what a phone can set, and everything else is the Mac's to decide.
-6. **A default for adding files?** The picker is dead and File › Import already asks by command. *Recommended:*
-   delete it; if a default is wanted for files dragged in, the importer's spec owns that and puts one control back.
-7. **The build lines in General?** *Recommended:* About only; Settings shows preferences, and Save Logs for Support
-   already carries the lines.
-8. **The name of the text pane.** *Recommended:* Reading. Appearance would promise colours, which are not built.
+None open. The eight asked on 2026-12-09 are ruled:
+
+## Rulings (2026-12-09)
+
+1. **Sidebar or toolbar** (owner): the sidebar stays, as #3679 chose, made native and tidy; seven rows. The
+   hand-made back and forward header goes, since no pane pushes a sub-page (`settings.window.native-sidebar`).
+2. **History** (owner): a History window per project, Window › History, the open project's changes with undo where
+   allowed (`settings.history.moves-to-window`).
+3. **Snapshots** (owner): the project's own settings; the pane stays in Settings until they exist
+   (`settings.snapshots.moves-to-project`).
+4. **MCP servers** (owner): the Research window; the pane stays in Settings until that window exists
+   (`settings.mcp.moves-out`).
+5. **iPhone and iPad** (owner): the Connection screen and About; no Settings sheet
+   (`settings.touch.connection-screen`).
+6. **A default for adding files** (manager): the dead picker is deleted (`settings.general.import-mode`).
+7. **The build lines** (manager): About only (`settings.general.build-lines`).
+8. **The text pane's name** (manager): Reading (`settings.reading.one-pane`).

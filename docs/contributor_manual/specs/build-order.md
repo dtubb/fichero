@@ -83,6 +83,9 @@ lines 25 and 26 after people-and-lives; kg-predictions, a new milestone, at line
 tier 7 at line 36 after concepts-and-terms. The in-order numbers from 25 on moved down with them (two, three, then four). The
 counts of kg-enrichment were recounted that day.
 
+Placed 2026-12-09 (manager, with the Settings window's first spec): settings-window, in tier 7 at line 34 after export-roundtrip;
+the in-order numbers from 34 to 56 moved down one with it, in the table below too.
+
 Audited so far: observable-data-layer and transport-http-uds (verdicts file 1), audited-action-layer,
 engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). The rest are listed, not yet audited.
 
@@ -91,7 +94,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | about | MISSING | ui/about.md | no | 9 | 0 | 4 | - | no | no | no lane |
 | activity | in order 10 | ui/activity-pane.md | yes | 30 | 0 | 54 | - | no | no | lane-activity |
 | affordances-and-commands | MISSING | ui/affordances-and-commands.md | yes | 47 | 1 | 41 | - | no | no | no lane |
-| ai-settings | in order 48 | ai/ai-settings.md | no | 19 | 8 | 46 | - | no | no | no lane |
+| ai-settings | in order 49 | ai/ai-settings.md | no | 19 | 8 | 46 | - | no | no | no lane |
 | App - Release & Distribution | parked | - | no spec | - | - | 3 | - | no | no | no lane |
 | applescript | MISSING | - | no spec | - | - | 2 | - | no | no | no lane |
 | audited-action-layer | in order 3 | harness/audited-action-layer.md | converted | 3 | 5 | 14 | 0 (1 reopened, 1 moved) | no | no | lane-burn-audited-action-layer |
@@ -103,7 +106,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | Bugs - Tests - API Surface & Test Harness | parked | - | no spec | - | - | 1 | - | no | no | no lane |
 | Bugs - Tests - Engine | parked | - | no spec | - | - | 6 | - | no | no | no lane |
 | build-notes-inspector | MISSING | source/build-notes-inspector.md | no | 0 | 2 | 0 | - | no | no | no lane |
-| Builder | in order 55 | harness/building-fichero-locally.md | yes | 172 | 41 | 94 | - | no | no | no lane |
+| Builder | in order 56 | harness/building-fichero-locally.md | yes | 172 | 41 | 94 | - | no | no | no lane |
 | cand 14 | parked | - | no spec | - | - | 10 | - | no | no | no lane |
 | cand 16 | parked | - | no spec | - | - | 12 | - | no | no | no lane |
 | canvas-organize | MISSING | ui/canvas-organize.md | yes | 51 | 0 | 0 | - | no | no | lane-canvas-organize (parked; resumes once its build steps are filed, a later landing of this audit) |
@@ -111,7 +114,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | checking | MISSING | source/checking.md | no | 0 | 0 | 0 | - | no | yes | no lane |
 | cloud-permission-and-spend | in order 31 | ai/cloud-permission-and-spend.md | yes | 1 | 0 | 7 | - | no | no | no lane |
 | code-organization | in order 7 | harness/code-organization.md | yes | 34 | 0 | 2 | - | no | no | no lane |
-| concepts-and-terms | in order 35 | explore/concepts-and-terms.md | yes | 44 | 0 | 17 | - | no | no | lane-concepts-and-terms |
+| concepts-and-terms | in order 36 | explore/concepts-and-terms.md | yes | 44 | 0 | 17 | - | no | no | lane-concepts-and-terms |
 | Developer - Dev Experience | parked | - | no spec | - | - | 3 | - | no | no | no lane |
 | docs-citations-bibliography | MISSING | docs/docs-citations-bibliography.md | no | 1 | 0 | 6 | - | no | no | no lane |
 | editable-reader | MISSING | source/editable-reader.md | no | 0 | 0 | 1 | - | no | no | no lane |
@@ -119,12 +122,12 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | Engine - Onboarding, Connection & Pairing | parked | - | no spec | - | - | 2 | - | no | no | no lane |
 | Engine - Sharing - Multi-Library | parked | - | no spec | - | - | 1 | - | no | no | no lane |
 | engine-startup-lifecycle | in order 4 | harness/engine-startup-lifecycle.md | converted | 15 | 5 | 23 | 8 (5 placed here, 2 moved out, 5 filed) | no | no | lane-burn-engine-startup-lifecycle |
-| explore | in order 46 | explore/explore.md | yes | 23 | 0 | 15 | - | no | no | no lane |
-| export-pipeline | in order 49 | - | no spec | - | - | 15 | - | no | no | no lane |
+| explore | in order 47 | explore/explore.md | yes | 23 | 0 | 15 | - | no | no | no lane |
+| export-pipeline | in order 50 | - | no spec | - | - | 15 | - | no | no | no lane |
 | export-roundtrip | in order 33 | export/exporter.md | yes | 10 | 1 | 3 | - | no | no | lane-export-roundtrip |
 | github-hygiene | MISSING | - | no spec | - | - | 0 | - | no | yes | no lane |
-| hermeneutic-layer | in order 36 | kg/hermeneutic-layer.md | yes | 12 | 2 | 7 | - | no | no | no lane |
-| historical-text-normalization | in order 50 | source/historical-text-normalization.md | no | 13 | 0 | 19 | - | no | no | no lane |
+| hermeneutic-layer | in order 37 | kg/hermeneutic-layer.md | yes | 12 | 2 | 7 | - | no | no | no lane |
+| historical-text-normalization | in order 51 | source/historical-text-normalization.md | no | 13 | 0 | 19 | - | no | no | no lane |
 | Hygiene & Structure - Engine and Python | parked | - | no spec | - | - | 1 | - | no | no | no lane |
 | iiif | MISSING | source/iiif.md | yes | 28 | 4 | 18 | - | no | no | lane-iiif |
 | image-enhancement | in order 12 | source/image-enhancement.md | yes | 4 | 0 | 8 | - | no | no | no lane |
@@ -145,54 +148,55 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | Later (post-release) | parked | - | no spec | - | - | 8 | - | no | no | no lane |
 | layers-on-the-source | MISSING | ui/layers-on-the-source.md | no | 23 | 0 | 0 | - | no | no | no lane |
 | Library View | parked | - | no spec | - | - | 2 | - | no | no | no lane |
-| library-view-modes | in order 40 | ui/library-view-modes.md | yes | 43 | 8 | 79 | - | no | no | no lane |
+| library-view-modes | in order 41 | ui/library-view-modes.md | yes | 43 | 8 | 79 | - | no | no | no lane |
 | Lint - Structural Debt - SwiftUI | parked | - | no spec | - | - | 0 | - | no | yes | no lane |
 | Mac App Store — Sandbox & Distribution | parked | - | no spec | - | - | 3 | - | no | no | no lane |
-| menus-and-commands | in order 42 | ui/menus-and-commands.md | yes | 19 | 3 | 15 | - | no | no | no lane |
+| menus-and-commands | in order 43 | ui/menus-and-commands.md | yes | 19 | 3 | 15 | - | no | no | no lane |
 | model-selector-consistency | MISSING | - | no spec | - | - | 0 | - | no | yes | no lane |
-| modes-to-panes | in order 39 | ui/modes-to-panes.md | no | 11 | 2 | 22 | - | no | no | no lane |
+| modes-to-panes | in order 40 | ui/modes-to-panes.md | no | 11 | 2 | 22 | - | no | no | no lane |
 | Next release | parked | - | no spec | - | - | 64 | - | no | no | no lane |
 | observable-data-layer | in order 1 | harness/observable-data-layer.md | converted | 2 | 4 | 8 | 0 | no | no | lane-burn-observable-data-layer |
 | ontological-layer | in order 25 | kg/ontological-layer.md | yes | 19 | 0 | 5 | - | no | no | no lane |
 | panes | MISSING | source/panes.md | yes | 10 | 2 | 8 | - | no | no | no lane |
-| panes-workspaces | in order 38 | ui/panes-workspaces.md | yes | 81 | 11 | 109 | - | no | no | no lane |
+| panes-workspaces | in order 39 | ui/panes-workspaces.md | yes | 81 | 11 | 109 | - | no | no | no lane |
 | people-and-lives | in order 24 | kg/people-and-lives.md | yes | 48 | 0 | 18 | - | no | no | lane-people-and-lives |
 | Performance - Engine | track | - | no spec | - | - | 18 | - | no | no | no lane |
 | Performance - SwiftUI | parked | - | no spec | - | - | 13 | - | no | no | no lane |
 | preview-image-editing | MISSING | ui/preview-image-editing.md | no | 12 | 1 | 8 | - | no | no | no lane |
 | preview-magnifier | MISSING | ui/preview-magnifier.md | no | 3 | 0 | 5 | - | no | no | no lane |
-| preview-surface | in order 43 | ui/preview-surface.md | no | 15 | 2 | 24 | - | no | no | no lane |
+| preview-surface | in order 44 | ui/preview-surface.md | no | 15 | 2 | 24 | - | no | no | no lane |
 | read-any-hand | in order 14 | source/read-any-hand.md | yes | 71 | 0 | 33 | - | no | no | lane-read-any-hand |
 | reader-overlay-frame-identity | MISSING | ui/reader-overlay-frame-identity.md | no | 3 | 0 | 3 | - | no | no | no lane |
-| reader-view | in order 44 | ui/reader-view.md | no | 34 | 3 | 27 | - | no | no | no lane |
+| reader-view | in order 45 | ui/reader-view.md | no | 34 | 3 | 27 | - | no | no | no lane |
 | readers-measured | in order 13 | source/readers.md | yes | 17 | 3 | 11 | - | no | no | lane-readers-measured |
 | reading-markup-annotations | MISSING | ui/reading-markup-annotations.md | no | 10 | 0 | 11 | - | no | no | no lane |
 | recipe-designer | in order 16 | source/wide-onboarding.md | yes | 9 | 0 | 93 | - | no | no | no lane |
 | recipes-run | in order 9 | source/recipes-run.md | yes | 17 | 0 | 65 | - | no | no | lane-recipes-run |
 | reconstruct-the-record | in order 21 | kg/reconstruct-the-record.md | yes | 20 | 0 | 10 | - | no | no | lane-reconstruct-the-record |
-| release-and-versioning | in order 53 | harness/release-and-versioning.md | no | 15 | 0 | 12 | - | no | no | no lane |
+| release-and-versioning | in order 54 | harness/release-and-versioning.md | no | 15 | 0 | 12 | - | no | no | no lane |
 | release-channels | MISSING | - | no spec | - | - | 6 | - | no | no | no lane |
 | remote-compute | in order 15 | compute/distillation.md | yes | 71 | 0 | 47 | - | no | no | lane-remote-compute |
-| research | in order 47 | ui/research.md | yes | 27 | 8 | 43 | - | no | no | lane-research |
-| research-operations | in order 34 | ui/research-operations.md | yes | 35 | 0 | 14 | - | no | no | lane-research-operations |
+| research | in order 48 | ui/research.md | yes | 27 | 8 | 43 | - | no | no | lane-research |
+| research-operations | in order 35 | ui/research-operations.md | yes | 35 | 0 | 14 | - | no | no | lane-research-operations |
 | responsiveness | MISSING | - | no spec | - | - | 5 | - | no | no | no lane |
-| search | in order 45 | ui/search.md | yes | 50 | 21 | 15 | - | no | no | no lane |
+| search | in order 46 | ui/search.md | yes | 50 | 21 | 15 | - | no | no | no lane |
 | Search View - Saved Searches | parked | - | no spec | - | - | 1 | - | no | no | no lane |
-| search-correct-and-fast | in order 37 | ui/search.md | yes | 50 | 21 | 10 | - | no | no | lane-search-correct-and-fast |
+| search-correct-and-fast | in order 38 | ui/search.md | yes | 50 | 21 | 10 | - | no | no | lane-search-correct-and-fast |
 | segment-representations | in order 11 | source/segment-representations.md | yes | 8 | 1 | 13 | - | no | no | lane-burn-segment-representations |
+| settings-window | in order 34 | ui/settings-window.md | yes | 8 | 12 | 13 | - | no | no | no lane |
 | Sharing & Pairing — Dead-Simple UX | in order 32 | source/sharing-two-macs.md | yes | 5 | 1 | 40 | - | no | no | no lane |
 | sharing-people-and-machines | MISSING | - | no spec | - | - | 2 | - | no | no | no lane |
 | Sidebar & Launch Performance | parked | - | no spec | - | - | 8 | - | no | no | no lane |
-| sidebar-crud | in order 41 | ui/sidebar-crud.md | no | 51 | 4 | 39 | - | no | no | no lane |
+| sidebar-crud | in order 42 | ui/sidebar-crud.md | no | 51 | 4 | 39 | - | no | no | no lane |
 | source-model | in order 8 | source/source-model.md | yes | 152 | 3 | 201 | - | no | no | lane-burn-source-model |
 | SwiftUI/Engine - OpenAPI | parked | - | no spec | - | - | 3 | - | no | no | no lane |
-| test-environment-contract | in order 54 | testing/test-environment-contract.md | no | 11 | 5 | 27 | - | no | no | no lane |
+| test-environment-contract | in order 55 | testing/test-environment-contract.md | no | 11 | 5 | 27 | - | no | no | no lane |
 | Testing Overhaul — Never Again | parked | - | no spec | - | - | 2 | - | no | no | no lane |
 | things-and-their-lives | in order 26 | kg/things-and-their-lives.md | yes | 10 | 0 | 5 | - | no | no | no lane |
 | training-window | in order 15 (Also) | ui/training-window.md | yes | 30 | 0 | 0 | - | no | no | no lane |
 | transport-http-uds | in order 2 | transport/transport-http-uds.md | converted | 9 | 0 | 9 | 2 | no | no | lane-burn-transport-http-uds |
-| ui-test-harness | in order 52 | testing/ui-test-harness.md | no | 8 | 1 | 16 | - | no | no | no lane |
-| ui-testing-strategy | in order 51 | testing/ui-testing-strategy.md | no | 9 | 0 | 22 | - | no | no | no lane |
+| ui-test-harness | in order 53 | testing/ui-test-harness.md | no | 8 | 1 | 16 | - | no | no | no lane |
+| ui-testing-strategy | in order 52 | testing/ui-testing-strategy.md | no | 9 | 0 | 22 | - | no | no | no lane |
 | undo-trash-rollback | in order 6 | safety/undo-trash-rollback.md | converted | 12 | 7 | 14 | 2 (1 placed here) | no | no | lane-burn-undo-trash-rollback |
 | UX - Library & Reading Surface | parked | - | no spec | - | - | 2 | - | no | no | no lane |
 | UX - Mac | parked | - | no spec | - | - | 7 | - | no | no | no lane |
@@ -237,7 +241,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 31. `cloud-permission-and-spend` — tier 7 · GAP 1 · BROKEN 0 · Spec: ai/cloud-permission-and-spend.md — caps in Settings, images to the cloud, a refusal with a way through
 32. `Sharing & Pairing — Dead-Simple UX` — tier 7 · GAP 5 · BROKEN 1 · Spec: source/sharing-two-macs.md — spec APPROVED with 27 steps; rename the milestone to sharing-two-macs when triage runs
 33. `export-roundtrip` — tier 7 · GAP 10 · BROKEN 1 · Spec: export/exporter.md — what is exported comes back on import (2026-11-20 review)
-34. `settings-window` — tier 7 · GAP 9 · BROKEN 12 · Spec: ui/settings-window.md — the Mac Settings window as a standard one that holds only preferences: the dead controls and the words first (Stage 1, no ruling needed), then toolbar panes and deep links, then History, Snapshots and the MCP servers out to their own places
+34. `settings-window` — tier 7 · GAP 8 · BROKEN 12 · Spec: ui/settings-window.md — the Mac Settings window as a standard one that holds only preferences: the dead controls and the words first (Stage 1, no ruling needed), then the sidebar made native and deep links, then History, Snapshots and the MCP servers out to their own places
 35. `research-operations` — tier 7 · GAP 35 · BROKEN 0 · Spec: ui/research-operations.md — the research pilot: the builder drives it through the Fichero MCP now (Stage 0); then leads, steps, the brief, catalogue adapters and the Pi and Claude Code hook-up
 36. `concepts-and-terms` — tier 7 · GAP 44 · BROKEN 0 · Spec: explore/concepts-and-terms.md — exploring an archive from a word or an idea; the historian's layer in kg/hermeneutic-layer.md (correct, measure, distil: Step 1.6 and Step 3.7)
 37. `hermeneutic-layer` — tier 7 · GAP 12 · BROKEN 2 · Spec: kg/hermeneutic-layer.md — the historian's own readings: sections A to C here, section D in concepts-and-terms (2026-12-09 review)
