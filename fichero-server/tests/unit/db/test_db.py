@@ -1013,6 +1013,9 @@ class TestLanceDB:
                 self.events.append(("add", key))
                 time.sleep(0.01)
 
+            def count_rows(self) -> int:  # save_vectors counts rows around a replace since #4617
+                return 0
+
         class FakeLance:
             def __init__(self, table: FakeTable):
                 self.table = table
