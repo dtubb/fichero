@@ -225,6 +225,6 @@ final class SidebarBuildOnceTests: XCTestCase {
         let observers = try String(
             contentsOf: try AppSource.root().appendingPathComponent("Views/Sidebar/Components/SidebarObservers.swift"),
             encoding: .utf8)
-        XCTAssertFalse(observers.contains("reason: \\"workflows\\""), "a workflow change rebuilt an identical sidebar group (#7249)")
+        XCTAssertFalse(observers.contains("reason: \"workflows\""), "a workflow change rebuilt an identical sidebar group (#7249)")
     }
 }
