@@ -45,4 +45,6 @@ def test_no_source_points_at_the_deleted_mutations_route():
         for path in sorted(scan_rglob(SRC, "*.py"))
         if "/api/kg/mutations" in path.read_text(encoding="utf-8")
     ]
-    assert offenders == [], f"{offenders} name /api/kg/mutations, a route that no longer exists"
+    assert offenders == [], (
+        f"{offenders} name /api/kg/mutations, a route that no longer exists"
+    )
