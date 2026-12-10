@@ -112,7 +112,7 @@ Every step, with each name a person can meet for it today:
 | `correct` | Read | Review the reading | Review the Reading | Reviewing the reading |
 | `tie-text-to-lines` | Read | Tie text to lines | none (a check card: "Check on the pages") | Running tie-text-to-lines |
 | `translate-transliterate-normalise`, a level | Normalise | Translate, transliterate or normalise | Modernización (Spanish) | Running translate-transliterate-normalise |
-| `translate-transliterate-normalise`, a language | Translate | Translate, transliterate or normalise | Modernización (Spanish) | Running translate-transliterate-normalise |
+| `translate` | Translate | Translate | Translation into <Language> | Running translate |
 | `find-documents-in-a-folder` | Organise | Find documents in a folder | none (a card) | Running find-documents-in-a-folder |
 | `split-into-entries` | Organise | Split into entries | none (a card) | Running split-into-entries |
 | `find-names-tag-words` | Names | Find names | Extract Entities | Finding names |
@@ -881,26 +881,26 @@ again, is what the shipped "Translate the Reviewed Transcription" workflow alrea
 
 **Behaviours.**
 
-- `designer.translate.is-its-own-step` [GAP] (#6052, #6452) — Translate has its own job in the registry and its own
+- `designer.translate.is-its-own-step` [OK] (#6052, #6452) — Translate has its own job in the registry and its own
   Tools (the chosen reading, Translate, Check the Translation); the Translate page carries that job and no longer
   shares Normalise's; a recipe saved with `translation:<tag>` among Normalise's levels is read as the Translate step
   with that language, and saved again in the new shape. The three shipped translate workflows and the translation
   branch of the Normalise run are removed in the same step, their callers moved. Acceptance: a recipe with only
   Translate ticked has one step, Translate; Start plans one run for it named "Translate into English", and no run of
-  the Modernización workflow. *Tests (to write):* `test_translate_is_its_own_step` in fichero-server/tests/unit/recipes/.
-- `designer.translate.reads-the-chosen-reading` [GAP] (#6052, #7112) — the step sends text only: each line's current
+  the Modernización workflow. *Tests:* `test_translate_is_its_own_step` in fichero-server/tests/unit/recipes/test_translate_is_its_own_step.py.
+- `designer.translate.reads-the-chosen-reading` [OK] (#6052, #7112) — the step sends text only: each line's current
   reading by default, or the level chosen under "Translate from", which lists only levels the recipe makes earlier.
   A line that lacks the chosen reading is skipped and counted, never read from another reading in its place. No
   picture is sent. Acceptance: with Translate from set to Modernised on a page where 18 of 20 lines have one, the
-  request holds those 18 lines' modernised text and no image, and the run says 2 lines were skipped. *Tests (to
-  write):* `test_translate_reads_the_chosen_reading` in fichero-server/tests/unit/recipes/.
-- `designer.translate.one-reading-per-language` [BROKEN] (#6052, #3325) — a translation made by the step records no
+  request holds those 18 lines' modernised text and no image, and the run says 2 lines were skipped. *Tests:*
+  `test_translate_reads_the_chosen_reading` in fichero-server/tests/unit/recipes/test_translate_reads_and_writes_readings.py.
+- `designer.translate.one-reading-per-language` [OK] (#6052, #3325) — a translation made by the step records no
   language today: the language is in the prompt only, so two translations of one page cannot be told apart and a
   view cannot name one. Proposed: each language asked gives the page one reading of kind `translation` holding its
   language tag, the reading it was made from, the step, the model and the place; "Into which languages?" takes
   several; nothing is overwritten. Acceptance: with English and French asked, a page ends with two translation
-  readings tagged `en` and `fr`, each naming the source reading, beside the readings that were there. *Tests (to
-  write):* `test_a_translation_says_its_language` in fichero-server/tests/unit/recipes/.
+  readings tagged `en` and `fr`, each naming the source reading, beside the readings that were there. *Tests:*
+  `test_a_translation_says_its_language` in fichero-server/tests/unit/recipes/test_translate_reads_and_writes_readings.py.
 - `designer.translate.candidates-per-place-with-cost` [GAP] (#6052, #6168) — the Translate page lists Apple's on-device
   translator (free; offered for the pairs installed; a pair not installed is refused naming the pair, with where to
   install it), installed text models that list the language, and cloud text models with their listed price. A cloud
@@ -2262,9 +2262,9 @@ questions under "Open questions for the owner (the 2026-12-10 design review)" ar
 The names table itself (one name per step, a run per target, the rename table, the tools' names) is
 `processing-model.md` Steps 1.1 and 1.2, moved there on 2026-12-13 with its behaviours.
 
-#### Step 20.2 — Translate is its own step: its Tools, the reading it reads, a reading per language
+#### Step 20.2 — Translate is its own step: its Tools, the reading it reads, a reading per language (built)
 - Behaviours: `designer.translate.is-its-own-step`, `designer.translate.reads-the-chosen-reading`, `designer.translate.one-reading-per-language`
-- Tests: test_translate_is_its_own_step, test_translate_reads_the_chosen_reading, test_a_translation_says_its_language (fichero-server/tests/unit/recipes/, to write)
+- Tests: test_translate_is_its_own_step, test_translate_reads_the_chosen_reading, test_a_translation_says_its_language (fichero-server/tests/unit/recipes/, built)
 - Work: after `processing-model.md` Steps 1.1 (the names) and 3.1 (what a step makes).
 - Size: M
 
