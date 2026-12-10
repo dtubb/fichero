@@ -241,6 +241,19 @@ def _resolve_default_db() -> Any:
     return candidate if hasattr(candidate, "save") else None
 
 
+def _no_text_reason(path: Path, file_type: "FileType") -> str | None:
+    """The sentence for a file that lands with no text because nothing here reads it: a recording
+    with no transcript beside it, or a HEIC photograph (reading its writing is a later workflow)."""
+    if file_type in (FileType.audio, FileType.video):
+        return (
+            "No text: this recording has no transcript. Put a transcript file beside it "
+            f"named {path.name}.transcript.txt, or run a transcription workflow."
+        )
+    if path.suffix.lower() in (".heic", ".heif"):
+        return "No text: this is a photograph. Run a transcription workflow to read any writing in it."
+    return None
+
+
 def ingest_file(
     path: Path,
     mode: IngestMode = IngestMode.LINK,
@@ -442,6 +455,11 @@ def ingest_file(
             doc.status = Status.failed
             doc.metadata.setdefault("text_extracted", False)
             doc.metadata.setdefault("text_extraction_error", str(_text_exc))
+
+    if not doc.page_content and not text_extraction_failed:
+        reason = _no_text_reason(path, file_type)
+        if reason:
+            doc.metadata["no_text_reason"] = reason
 
     if save:
         db.save(doc)
