@@ -215,9 +215,9 @@ Earlier documents, now folded in or kept as the manual:
 - `audit.one-log-not-two` — **[BROKEN]** (#7228) `MutationLog` is not written and
   `POST /api/kg/mutations/{id}/undo` does not exist. The writes in `entities.py`, `documents.py`,
   `claim/curation.py`, `claims.py` and `db/migrations/runner.py` and the mutations route module
-  are deleted, and the Mac client has no call to the route. Still open: the merge, split and
-  authority-link writes in `api/routes/kg/entity_curation.py` write `EntityMergeAudit` rows
-  (#7229), and the tests that read them are not yet converted.
+  are deleted, and the Mac client has no call to the route. The merge, split and
+  authority-link writes in `api/routes/kg/entity_curation.py` no longer write `EntityMergeAudit`
+  rows (#7229).
   Keep `ActionAudit` and the registry undo: each remaining writer runs through a registered
   action (undoable, or not undoable with its reason), then the writes, the route and its client
   calls are deleted; old rows stay readable. Tests to write: no source file constructs a
@@ -232,6 +232,15 @@ Earlier documents, now folded in or kept as the manual:
   only `ActionAudit`, then the table's writes and the two routes are deleted. Tests to write: a
   merge writes one row in one table; the history lists it with its actor; its undo through the
   registry route restores both entities; the generated client has no entity-curation undo call.
+  Built: `knowledge/merge_history.py` `merge_records` reads the `ActionAudit` rows of
+  `entity.merge`, `entity.split` and the authority link, and the rows an older library holds in
+  `EntityMergeAudit` (read only); `curation_guard` and the NLP-draft purge read it, and
+  `migrate_authority_links` reads it once for all entities. The two entity-curation undo routes
+  are deleted (`test_a_merge_writes_one_action_row_and_no_entity_merge_audit`,
+  `test_the_history_list_reads_the_action_row_with_its_actor`,
+  `test_undo_through_the_actions_route_restores_both_entities`,
+  `test_the_generated_contract_has_no_entity_curation_undo_path` in
+  `fichero-server/tests/unit/api/test_merge_history_reads_the_action_record.py`).
 - `audit.agent-write-policy-is-one-gate` — **[BROKEN]** (#7230) (ruled 2026-12-06: fold it in) a
   model's write is allowed, held or refused in one place, inside `registry.invoke`, and the
   decision is on its `ActionAudit` row. Today `/api/agents/write*` and
