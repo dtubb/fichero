@@ -227,10 +227,10 @@ the other deleted; Stage 1 does that before anything else is built on the import
   translation gives one set of entities and claims, each tagged with its language, not two. No library to hand
   shows the fault, so the step builds a two-language fixture first. Kept and tagged by the owner's answer
   (`roadmap/questions.yaml`, question 47).
-- `importer.repair-redrop-no-reembed` — **[PARTIAL]** (#4617) a re-drop made to repair a project embeds only new
+- `importer.repair-redrop-no-reembed` — **[OK]** (#4617) a re-drop made to repair a project embeds only new
   or changed text. *Built:* a row whose text and model are unchanged is skipped
-  (`fichero-server/tests/unit/db/test_embed_skips_unchanged_4617.py`). *Not built:* a re-embed that does happen
-  adds a version to the vector table instead of replacing the old one, so the table grows until compacted.
+  (`fichero-server/tests/unit/db/test_embed_skips_unchanged_4617.py`). *Built:* a re-embed that replaces a row
+  compacts the vector table at once, leaving one live version (`test_re_embedding_changed_text_leaves_one_row_and_one_stored_version`).
 
 ### Progress and scale
 
