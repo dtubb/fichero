@@ -711,3 +711,28 @@ class TestAPageImageIsSegmentedAtImport:
 
         assert called == [([ingested_image.id], "kraken:blla", "kraken")]
 
+
+class TestAHundredThousandFileImportIsOneActivityRow:
+    """`importer.bulk-import-activity-visible` (#3308): the import's Activity row is one that moves, not one per file."""
+
+    def test_100000_pages_make_one_started_and_one_completed_activity_and_a_progress_frame_every_fifth(
+        self, test_package, monkeypatch
+    ):
+        from fichero_server.importers import derivatives
+
+        activities: list[str] = []
+        frames: list[tuple[int, int]] = []
+        monkeypatch.setattr(derivatives, "_emit_queue_activity", lambda path, **kw: activities.append(kw["message"]))
+        monkeypatch.setattr(derivatives, "_emit_queue_progress", lambda library, done, total: frames.append((done, total)))
+        monkeypatch.setattr(derivatives, "_arm_stall_watchdog", lambda library: None)
+        monkeypatch.setattr(derivatives, "_disarm_stall_watchdog", lambda: None)
+        library = str(test_package)
+        derivatives._progress.pop(derivatives._key(library), None)
+
+        derivatives._progress_add(library, 100_000)
+        for _ in range(100_000):
+            derivatives._progress_tick(library)
+
+        assert activities == ["Processing imported pages started", "Processing imported pages completed (100000 pages)"]
+        assert frames[-1] == (100_000, 100_000)
+        assert len(frames) == 1 + 100_000 // 5
