@@ -10,6 +10,7 @@ import threading
 from datetime import timedelta
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from fichero_server.api.routes.document.documents import delete_document_impl, purge_document_impl
@@ -18,6 +19,9 @@ from fichero_server.db.storage import ensure_thumbnail, resolve_edited_source
 from fichero_server.execution import jobs
 from fichero_server.importers import derivatives
 from fichero_server.models import Document, FileType, ImageEditChain
+
+# Saving an edit queues the picture job; a woken job thread would make and cap pictures beside the test.
+pytestmark = pytest.mark.usefixtures("jobs_run_by_the_test")
 
 
 def _crop(width: int) -> list[dict]:
