@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import io
+import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -16,6 +18,22 @@ from fichero_server.api.auth import initialize_token
 from fichero_server.api.main import app
 from fichero_server.api.routes.ingest import image_editing
 from fichero_server.models import DocType, Document, FileType
+
+
+@pytest.fixture(autouse=True)
+def _engine_temp_dir_is_this_tests_own(tmp_path_factory, monkeypatch):
+    """The editor writes under `tempfile.gettempdir()/fichero-image-edits`. With TMPDIR unset that is the shared /tmp,
+    where another user's copy of the folder made the crop write a PermissionError (#7409, as #7316)."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path_factory.mktemp("engine-tmp")))
+
+
+@pytest.fixture(autouse=True)
+def _basetemp_is_an_allowed_library_root(tmp_path_factory, monkeypatch):
+    """The test library lives under pytest's basetemp; a TMPDIR on another disk made every `client` request a 403
+    before the route ran (#7409, as #7316)."""
+    # ponytail: one file only, as in test_enhance_three_doors.py; the suite-wide home is the pinned tests/conftest.py.
+    roots = [r for r in (os.environ.get("FICHERO_LIBRARY_ALLOWED_ROOTS", "").strip(), str(tmp_path_factory.getbasetemp())) if r]
+    monkeypatch.setenv("FICHERO_LIBRARY_ALLOWED_ROOTS", os.pathsep.join(roots))
 
 
 def _make_image_doc(db, tmp_path, name: str = "sample.jpg", size: tuple[int, int] = (80, 50)):
