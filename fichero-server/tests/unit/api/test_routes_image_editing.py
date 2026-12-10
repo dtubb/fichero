@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import sys
 import time
 from pathlib import Path
 
@@ -268,10 +269,14 @@ class TestImageEditChainRoutes:
         transport = httpx.ASGITransport(app=app)
         # The unit conftest re-attaches the auth middleware; a raw httpx
         # AsyncClient (unlike TestClient) isn't covered by the conftest token
-        # injection, so carry the bootstrap bearer token explicitly.
+        # injection, so carry the bootstrap bearer token explicitly: the one the
+        # middleware was pinned to at conftest load, not a fresh read of the key
+        # file, which an earlier test on this worker may have rewritten (401).
+        unit_conftest = sys.modules.get("tests.unit.conftest")
+        token = getattr(unit_conftest, "_UNIT_TEST_AUTH_TOKEN", None) or initialize_token()
         headers = {
             "X-Fichero-Library-Path": str(test_package),
-            "Authorization": f"Bearer {initialize_token()}",
+            "Authorization": f"Bearer {token}",
         }
         async with httpx.AsyncClient(
             transport=transport, base_url="http://testserver", headers=headers
