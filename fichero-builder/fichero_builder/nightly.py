@@ -18,13 +18,14 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable
 
-from fichero_builder import client, journal
+from fichero_builder import client, journal, tip_full
 
 LOG_DAYS = 7  # a night's whole part logs (state/nightly/logs/NIGHT/PART.log) are kept this many days
 BUILD_LOG_LINES = (" error: ", "failed", ".xcresult")  # the lines of the app build's log that a red row keeps beside its tail
 KEYS = ("no_new_steps_at", "freeze_at", "check_runner", "build_machine", "smoke_machine", "publish", "check_footprint_mb")
 OPTIONAL = {"notarize_timeout_min": 90, "smoke_fallbacks": ()}  # local.nightly.notarize-own-timeout
 BUILD_S = 7200  # the DMG part's build budget; notarization (the app and the DMG, two round trips) gets its own on top (notarize_budget_s)
+TIP_S = 10800  # one plan of the tip run's budget
 NOTARY_POLL_S = 20  # scripts/notarize.sh polls `notarytool info` this often (FICHERO_NOTARY_POLL_SECONDS)
 
 
@@ -181,6 +182,8 @@ class Runners:
     test_list: Callable[[str], str]       # sha -> what to try, one text
     cleanup: Callable[[str], tuple] | None = None  # after a green publish: the local DMGs, archives and staging of that and older releases are deleted
     sizes: Callable[[], str] | None = None         # the build folders' sizes, one line each, for the report
+    tip: Callable[[str, str, str], tuple] | None = None  # (plan, sha, night) -> one plan of tip_full.PLANS on the frozen sha; None = off
+    tree: str = ""                                 # the worktree of the base-reds-now lane, where the tip run's steps are queued
     ci: Callable[[str, str], tuple] | None = None  # (sha, night) -> hosted CI on the frozen sha (local.ci.nightly-gate-on-the-frozen-sha); None = off
 
 
@@ -204,6 +207,8 @@ def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str],
         journal.append("nightly", state=f"{name}-{'green' if rc == 0 else 'red'}", night=night, sha=sha, detail=red_detail(out) if rc else out[-300:], log=log)
     first = (("check", r.check), ("dmg", r.dmg)) + ((("ci", lambda s: r.ci(s, night)),) if r.ci else ())  # hosted CI beside the local verify
     ts = [threading.Thread(target=part, args=(n, f)) for n, f in first]
+    if r.tip:  # beside the parts, never one of them: a red case is a base red and a step, not a red night
+        ts.append(threading.Thread(target=tip_full.run, args=(r.tip, sha, night, r.tree)))
     [t.start() for t in ts]
     [t.join() for t in ts]
     if any(rc for rc, _ in results.values()):
@@ -370,6 +375,13 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
         dirs = " ".join(f"{_q(t)}/{d}" for d in ("build", "fichero/build", "fichero-server/build"))
         return _on(cfg.build_machine, f"du -sh {dirs} 2>/dev/null; true", 600)[1].strip()
 
+    def tip(plan, sha, night):
+        t = tree(cfg.build_machine, "tip")
+        results = f"{t}-results/tip-{plan}.xcresult"
+        keep = f"if [ -d {_q(results)} ]; then cp -R {_q(results)} {_q(str(logs_dir(night)))}/ 2>/dev/null; fi"
+        return _on(cfg.build_machine, f"{env(cfg.build_machine)}{_clean_tree(origin, sha, t)} && mkdir -p {_q(t)}-results && "
+                   f"({tip_full.shell(plan, _q(t), _q(results))}); rc=$?; {keep}; exit $rc", TIP_S, tail=None)
+
     def head():
         out = subprocess.run(["git", "-C", str(root), "rev-parse", f"origin/{branch}"], capture_output=True, text=True)
         if out.returncode:
@@ -384,7 +396,7 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
     hosted = ci.Hosted(cic, str(root)) if cic.nightly else None
     ci_part = (lambda sha, night: ci.nightly_part(cic, hosted, sha, night, lambda m: (texter or text_owner)(m))) if hosted else None
     return Runners(head=head, check=check, dmg=dmg, smoke=smoke, publish=publish, text=texter or text_owner, test_list=test_list, cleanup=cleanup, sizes=sizes,
-                   ci=ci_part)
+                   tip=tip, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
 
 
 def project_venv(root) -> str:
@@ -536,4 +548,5 @@ def status(rows: list[dict], nights: int = 3) -> list[str]:
         for r in (r for r in rows if r.get("event") == "nightly" and r.get("night") == n):
             red = str(r.get("state", "")).endswith("-red")
             out.append(f"  {r['ts']} {r['state']}" + (f"  log: {r['log']}" if red and r.get("log") else ""))
+        out += [f"  {tip_full.line(r)}" for r in rows if r.get("event") == "tip-full" and r.get("night") == n]
     return out

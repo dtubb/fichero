@@ -2828,17 +2828,21 @@ def _no_case_exit(row: dict) -> bool:
     return bool(re.search(r"\b\d+ passed\b", out)) and not re.search(r"^(?:FAILED|ERROR) |\b\d+ (?:failed|errors?)\b|ERROR collecting", out, re.M)
 
 
-def _keep_base_reds(ids: list[str], since: str, line: str) -> None:
+def _keep_base_reds(ids: list[str], since: str, line, plan: str = "", file: str = BASE_REDS_FILE) -> list[str]:
+    """Record `ids` as red on the base (`line`: their failure line, or a function of the id); returns the ids that were not in `file` before.
+    `plan` (the nightly's tip run) names the test plan the case failed in."""
     with journal.Lock("base-reds"):
-        f = journal.STATE / BASE_REDS_FILE
+        f = journal.STATE / file
         try:
             d = json.loads(f.read_text())
         except (OSError, ValueError):
             d = {}
-        for c in ids:
-            d.setdefault(c, {"first_seen": time.time(), "line": line, "base": since})
+        new = [c for c in ids if c not in d]
+        for c in new:
+            d[c] = {"first_seen": time.time(), "line": line(c) if callable(line) else line, "base": since, **({"plan": plan} if plan else {})}
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(d, indent=1))
+        return new
 
 
 def _tree_ids(tree, ids: list[str], whole: tuple) -> dict[str, str]:
