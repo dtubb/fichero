@@ -2548,6 +2548,8 @@ class ImportBatchResponse(BaseModel):
     unpaired: dict[str, str] = {}
     #: file -> why it was refused
     failed: dict[str, str] = {}
+    #: the folder row, when the parts carried folder paths (`Top/sub/a.jpg`)
+    folder_id: Optional[str] = None
 
 
 def _stage_uploads(staging: Path, uploads: list[tuple[Path, str]]) -> tuple[list[Path], dict[Path, Path], dict[Path, int]]:
@@ -2610,10 +2612,17 @@ async def import_files_together(
     """Import files dropped together (multipart, one `files` part each): images and their
     PAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent
     alone cannot pair -- its layout file is not in the request -- so a drop of several files
-    comes here, one file or many."""
+    comes here, one file or many. When every part's filename is a path inside one folder
+    (`Top/sub/a.jpg`) the folder is rebuilt and imported as a local folder drop is (#4579)."""
     from fichero_server.db.storage import UploadTooLargeError, save_uploaded_file
 
-    names = [Path(f.filename or "").name for f in files]
+    raw_names = [f.filename or "" for f in files]
+    in_folders = [("/" in n or "\\" in n) for n in raw_names]
+    if any(in_folders) and not all(in_folders):
+        raise HTTPException(status_code=422, detail="send loose files, or the files of one folder, not both")
+    if files and all(in_folders):
+        return await _import_folder_parts(files, raw_names, parent_id, db, ctx)
+    names = [Path(n).name for n in raw_names]
     if not files or any(not n or n.startswith(".") for n in names):
         raise HTTPException(status_code=422, detail="every file needs a name")
     uploads: list[tuple[Path, str]] = []
@@ -2632,62 +2641,15 @@ async def import_files_together(
             temp.unlink(missing_ok=True)
 
 
-class ImportFolderUploadResponse(BaseModel):
-    """What an uploaded folder became: the folder row, and every document made under it."""
-
-    folder_id: Optional[str] = None
-    document_ids: list[str]
-    count: int
-
-
-def _relative_upload_parts(raw: str) -> tuple[str, ...]:
-    """The folder-relative path an upload carries as its filename, as parts; a part that climbs, is
-    hidden or is empty, or an absolute path, is refused."""
-    parts = tuple(p for p in raw.replace("\\", "/").split("/"))
-    if raw.startswith(("/", "\\")) or len(parts) < 2 or any(p in ("", ".", "..") or p.startswith(".") for p in parts):
-        raise HTTPException(status_code=422, detail=f"{raw!r} is not a path inside one folder")
-    return parts
-
-
-def _import_uploaded_folder(
-    db: Database, uploads: list[tuple[Path, tuple[str, ...]]], parent_id: str | None, ctx: "ActionContext"
-) -> ImportFolderUploadResponse:
-    """Lay the uploads out under one temp folder with their relative paths, then run `import.folder`
-    (copy mode) on it, the action a local folder drop runs."""
-    import shutil
-
-    staging = Path(tempfile.mkdtemp(prefix="fichero_folder_")).resolve()
-    try:
-        for temp, parts in uploads:
-            target = staging.joinpath(*parts)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(temp, target)
-        result = registry.invoke(
-            db, "import.folder", {"path": str(staging / uploads[0][1][0]), "parent_id": parent_id, "mode": "copy"}, ctx
-        )
-        return ImportFolderUploadResponse.model_validate(
-            {"folder_id": result.result.get("folder_id"), "document_ids": result.result["document_ids"],
-             "count": result.result["count"]}
-        )
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
-
-
-@router.post("/import-folder-upload")
-async def import_folder_upload(
-    files: list[UploadFile],
-    parent_id: Optional[str] = None,
-    db: Database = Depends(get_library_database_for_write),
-    ctx: "ActionContext" = Depends(action_context),
-) -> ImportFolderUploadResponse:
-    """Import a folder from a client that cannot name a path the engine can read (multipart, one
-    `files` part each, the part's filename the file's path inside the folder, `Top/sub/a.jpg`).
-    The tree is rebuilt under a temp folder with its relative paths, so files of one name in
-    different folders do not collide, and imported as a local folder drop is."""
+async def _import_folder_parts(
+    files: list[UploadFile], raw_names: list[str], parent_id: str | None, db: Database, ctx: "ActionContext"
+) -> ImportBatchResponse:
+    """The parts' filenames are paths inside one folder (`Top/sub/a.jpg`): rebuild the tree under a temp
+    folder, so files of one name in different folders do not collide, and import it as a folder drop is."""
     from fichero_server.db.storage import UploadTooLargeError, save_uploaded_file
 
-    paths = [_relative_upload_parts(f.filename or "") for f in files]
-    if not files or len({p[0] for p in paths}) != 1:
+    paths = [_relative_upload_parts(n) for n in raw_names]
+    if len({p[0] for p in paths}) != 1:
         raise HTTPException(status_code=422, detail="send the files of one folder, each named by its path inside it")
     uploads: list[tuple[Path, tuple[str, ...]]] = []
     try:
@@ -2701,6 +2663,37 @@ async def import_folder_upload(
     finally:
         for temp, _parts in uploads:
             temp.unlink(missing_ok=True)
+
+
+def _relative_upload_parts(raw: str) -> tuple[str, ...]:
+    """The folder-relative path an upload carries as its filename, as parts; a part that climbs, is
+    hidden or is empty, or an absolute path, is refused."""
+    parts = tuple(p for p in raw.replace("\\", "/").split("/"))
+    if raw.startswith(("/", "\\")) or len(parts) < 2 or any(p in ("", ".", "..") or p.startswith(".") for p in parts):
+        raise HTTPException(status_code=422, detail=f"{raw!r} is not a path inside one folder")
+    return parts
+
+
+def _import_uploaded_folder(
+    db: Database, uploads: list[tuple[Path, tuple[str, ...]]], parent_id: str | None, ctx: "ActionContext"
+) -> ImportBatchResponse:
+    """Lay the uploads out under one temp folder with their relative paths, then run `import.folder`
+    (copy mode) on it, the action a local folder drop runs."""
+    import shutil
+
+    staging = Path(tempfile.mkdtemp(prefix="fichero_folder_")).resolve()
+    try:
+        for temp, parts in uploads:
+            target = staging.joinpath(*parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(temp, target)
+        result = registry.invoke(
+            db, "import.folder", {"path": str(staging / uploads[0][1][0]), "parent_id": parent_id, "mode": "copy"}, ctx
+        )
+        docs = [d for d in (db.get(Document, i) for i in result.result["document_ids"]) if d is not None]
+        return ImportBatchResponse(documents=docs, folder_id=result.result.get("folder_id"))
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
 
 
 @router.put("/{doc_id}/move")

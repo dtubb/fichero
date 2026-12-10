@@ -88,7 +88,7 @@ def test_a_layout_file_that_names_its_image_pairs_with_that_image(db, client):
 
 def _drop_folder(client, files: list[tuple[str, bytes]]):
     return client.post(
-        "/api/documents/import-folder-upload",
+        "/api/documents/import-batch",
         files=[("files", (name, data, "application/octet-stream")) for name, data in files],
     )
 
@@ -111,6 +111,7 @@ def test_an_uploaded_folder_keeps_its_folders_and_same_named_files_in_different_
 
 
 def test_an_uploaded_folder_refuses_a_path_that_climbs_or_is_absolute(db, client):
-    for bad in ("Box/../x.jpg", "/etc/x.jpg", "x.jpg"):
+    for bad in ("Box/../x.jpg", "/etc/x.jpg"):
         assert _drop_folder(client, [(bad, _jpeg(10))]).status_code == 422, bad
     assert _drop_folder(client, [("A/x.jpg", _jpeg(1)), ("B/y.jpg", _jpeg(2))]).status_code == 422
+    assert _drop_folder(client, [("A/x.jpg", _jpeg(1)), ("y.jpg", _jpeg(2))]).status_code == 422
