@@ -5890,7 +5890,10 @@ The landed tip:
   `tip-green.json`: a fix step on the owning lane, an alert when none owns it; with no whole-rung green yet it raises one alert and holds, files and reverts nothing. A whole rung whose every red is a known base red counts as green. Left: it runs only with `[tip].every_min` in `harness.toml` (pinned: the manager sets 180).
   Tests: `fichero-builder/tests/test_tip_watch.py::test_the_whole_suite_rung_red_is_one_escape_with_a_tip_row_and_a_tip_green_file_only_from_a_green`,
   `::test_a_whole_suite_red_with_no_whole_green_or_only_base_reds_holds_nothing_and_reverts_nothing`,
-  `::test_a_red_already_red_at_the_previous_cycle_is_not_new_and_a_green_tip_writes_tip_green_json`,
+  `::test_the_tip_row_marks_a_case_red_at_the_previous_cycle_as_not_new_and_a_green_tip_writes_tip_green_json`,
+  `::test_a_new_whole_suite_red_whose_first_cycle_lost_its_rerun_runner_opens_the_escape_on_the_next_cycle`,
+  `::test_a_whole_suite_rung_red_only_on_known_base_reds_is_green_for_the_tip_and_runs_no_rerun_and_closes_an_open_escape`,
+  `::test_the_bisect_probes_a_new_red_never_a_base_red_that_sorts_first_and_a_flaky_new_red_beside_a_base_red_ends_flaky`,
   `::test_the_whole_suite_rung_reads_cases_and_counts_and_is_bisected_with_one_probe_per_landing`.
 - `local.tip.watch-runs-everything` [PARTIAL] (#6589, #6600, #6890) — every hour, every rung runs in full on the landed tip: the
   whole suite, every guard, the scanners and perf on hosted Linux and one runner slot, and the app build and the Swift

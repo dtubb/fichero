@@ -142,12 +142,14 @@ def whole_rung(whole: Callable[[str], tuple], runner: str, sha: str) -> Rung:
 
 
 def whole_is_red(probe: Callable | None, whole: Callable[[str], tuple], cases: tuple) -> Callable[[str], bool]:
-    """The bisect's test of one landing: the first failing case alone in its own clone; with no probe, the whole suite."""
+    """The bisect's test of one landing: the first failing case that is not a known base red alone in its own clone; with no probe, the whole suite."""
+    known = _base_reds()
+    cases = tuple(c for c in cases if c not in known)
     return (lambda sha: bool(probe(sha, cases[0]))) if probe and cases and "::" in cases[0] else (lambda sha: whole(sha)[0] != 0)
 
 
 def _record(env: Env, st: dict, tip: str, rungs: list, now: float) -> None:
-    """The cycle's `tip` journal row (reds, and those not red at the previous cycle), and tip-green.json when every rung ran green."""
+    """The cycle's `tip` journal row (reds, and `new`: those not red at the previous cycle, for display only), and tip-green.json when every rung ran green."""
     reds = sorted({c for r in _red(rungs) for c in r.cases})
     whole = next((r for r in rungs if r.name == WHOLE), None)
     env.row("tip", sha=tip, ok=not reds and all(r.ok for r in rungs), counts=whole.counts if whole else {}, reds=reds, new=[c for c in reds if c not in st.get("reds", [])])
@@ -173,11 +175,12 @@ def whole_green() -> str:
 
 def _base_reds() -> set:
     """The failing pytest ids already on the base-reds list (pytest-base-reds.json): the nightly tolerates them, so does the watch."""
-    from fichero_builder import check_tool
-    try:
-        return set(json.loads((state_file().parent / check_tool.BASE_REDS_FILE).read_text()))
-    except (OSError, ValueError):
-        return set()
+    from fichero_builder import check_tool, journal
+    with journal.Lock("base-reds"):  # _keep_base_reds rewrites the file under this lock: a torn read would make every base red new
+        try:
+            return set(json.loads((state_file().parent / check_tool.BASE_REDS_FILE).read_text()))
+        except (OSError, ValueError):
+            return set()
 
 
 def _new_whole_cases(rung: Rung) -> tuple:
@@ -230,7 +233,7 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
         st.pop("whole_alerted", None)
         write(st)
         return "green"
-    again = [(r, env.rerun(tip, r.name)) for r in reds]
+    again = [(r, tolerated([env.rerun(tip, r.name)])[0]) for r in reds]  # a base red that persists on the rerun is not a red
     if all(b.ok for _a, b in again):  # red once, green on the re-run: recorded, not an escape
         env.row("tip-watch-flaky", sha=tip, rungs=[r.name for r in reds], cases=sorted({c for r in reds for c in r.cases}))
         st.update(last_green=tip, green_at=now, not_run=0)
@@ -243,7 +246,7 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
         return "not-run"
     for r in still:
         r.cases = _new_whole_cases(r)
-    if not (still := [r for r in still if r.cases]):  # only known base reds, or reds the previous cycle already had: recorded in the tip row, no escape
+    if not (still := [r for r in still if r.cases]):  # only known base reds: recorded in the tip row, no escape
         write(st)
         return "known-red"
     rung = still[0]

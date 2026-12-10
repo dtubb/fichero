@@ -154,7 +154,7 @@ def test_the_whole_suite_rung_red_is_one_escape_with_a_tip_row_and_a_tip_green_f
     assert tip_watch.read()["reds"] == ["t/test_a.py::test_x"]
 
 
-def test_a_red_already_red_at_the_previous_cycle_is_not_new_and_a_green_tip_writes_tip_green_json():
+def test_the_tip_row_marks_a_case_red_at_the_previous_cycle_as_not_new_and_a_green_tip_writes_tip_green_json():
     tip_watch.write({"last_green": "g0", "reds": ["t/test_a.py::test_x"]})
     f = Fake(results=[Rung(tip_watch.WHOLE, False, ("t/test_a.py::test_x", "t/test_b.py::test_y"), "imac")])
     tip_watch.cycle(ON, f.env(), now=1000)
@@ -215,3 +215,16 @@ def test_a_whole_suite_rung_red_only_on_known_base_reds_is_green_for_the_tip_and
     tip_watch.write({"last_green": "g0", "escape": {"step": "s", "rung": "unit", "cases": [], "area": "app", "lane": "L", "sha": "t0", "at": 1, "landing": "x"}})
     g = Fake(tip="t2", results=[Rung("unit", True, runner="imac"), Rung(tip_watch.WHOLE, False, ("t/test_a.py::test_x",), "imac")])
     assert tip_watch.cycle(ON, g.env(), now=10_000) == "green" and tip_watch.held_areas() == set()
+
+
+def test_the_bisect_probes_a_new_red_never_a_base_red_that_sorts_first_and_a_flaky_new_red_beside_a_base_red_ends_flaky():
+    (journal.STATE / "pytest-base-reds.json").write_text('{"a/test_base.py::test_b": {}}')
+    probed = []
+    red_at = lambda sha, case: probed.append(case) or (case != "a/test_base.py::test_b" and sha >= "l2")  # noqa: E731
+    cases = ("a/test_base.py::test_b", "z/test_new.py::test_n")
+    is_red = tip_watch.whole_is_red(red_at, lambda sha: (0, ""), cases)
+    assert tip_watch.first_red(["l1", "l2", "l3"], is_red) == 1 and set(probed) == {"z/test_new.py::test_n"}
+    tip_watch.write({"last_green": "g0"})
+    _whole_green()
+    f = Fake(results=[Rung(tip_watch.WHOLE, False, cases, "imac")], rerun=Rung(tip_watch.WHOLE, False, ("a/test_base.py::test_b",), "imac"))
+    assert tip_watch.cycle(ON, f.env(), now=1) == "flaky" and not f.held and not f.fixes
