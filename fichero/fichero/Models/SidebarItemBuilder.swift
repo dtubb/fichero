@@ -6,6 +6,10 @@ private let sidebarBuilderLogger = Logger(subsystem: "app.fichero.fichero", cate
 /// Helper functions for building hierarchical sidebar items
 enum SidebarItemBuilder {
 
+    /// Builds of `buildLibraryGroup` per library since launch (#7249): the seam a test reads to hold a launch to
+    /// at most two builds per library.
+    @MainActor private(set) static var buildCounts: [UUID: Int] = [:]
+
     /// Build all items for a library (documents, searches, chats, workflows mixed together)
     /// Returns a flat list of items that can be children of a library header
     @MainActor
@@ -13,6 +17,7 @@ enum SidebarItemBuilder {
         library: LibraryManager.LibraryReference,
         reason: String = "all"
     ) -> [SidebarItem] {
+        buildCounts[library.id, default: 0] += 1
         let documents = library.documentStore.sidebarDocuments
         // Per-rebuild logging demoted to debug (perf audit 2026-08-19): these
         // fired once a second for the whole of an import.

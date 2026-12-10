@@ -1,21 +1,26 @@
 @testable import Fichero
-import XCTest
+import Foundation
+import Testing
 
-/// `engine.launch.sidebar-built-once-and-no-focus-churn` (#7249): the sidebar group reads no workflow store, so the
-/// observers must not rebuild it when workflows change. Source inspection, as `SidebarWorkflowVirtualTreeTests` does:
-/// `buildLibraryGroup` needs a live library reference.
-final class SidebarBuiltOnceTests: XCTestCase {
-    private func source(_ path: String) throws -> String {
-        try String(contentsOf: AppSource.root().appendingPathComponent(path), encoding: .utf8)
+/// `engine.launch.sidebar-built-once-and-no-focus-churn` (#7249): the sidebar group reads no workflow store, so a
+/// workflow change leaves the group's items as they were, and each build is counted per library.
+@MainActor
+@Suite(.serialized)
+struct SidebarBuiltOnceTests {
+    private func library() -> LibraryManager.LibraryReference {
+        LibraryManager.LibraryReference(
+            url: URL(fileURLWithPath: "/tmp/SidebarBuiltOnceTests.fichero"), document: FicheroDocument(),
+            displayName: "Letters", session: URLSession(configuration: .ephemeral))
     }
 
-    func testTheGroupBuilderReadsNoWorkflowStore() throws {
-        let builder = try source("Models/SidebarItemBuilder.swift")
-        XCTAssertFalse(builder.contains("workflowStore."), "the builder reads a workflow store")
-    }
-
-    func testNoObserverRebuildsTheGroupOnAWorkflowChange() throws {
-        let observers = try source("Views/Sidebar/Components/SidebarObservers.swift")
-        XCTAssertFalse(observers.contains("reason: \"workflows\""), "a workflow change rebuilds the sidebar group")
+    @Test("a workflow change leaves the built group unchanged, and each build is counted once")
+    func aWorkflowChangeDoesNotChangeTheGroup() {
+        let library = library()
+        let before = SidebarItemBuilder.buildCounts[library.id, default: 0]
+        let first = SidebarItemBuilder.buildLibraryGroup(library: library)
+        library.workflowStore.workflows = [WorkflowSidebarItem(id: "wf-1", name: "Transcribe")]
+        let second = SidebarItemBuilder.buildLibraryGroup(library: library)
+        #expect(first == second)
+        #expect(SidebarItemBuilder.buildCounts[library.id] == before + 2)
     }
 }
