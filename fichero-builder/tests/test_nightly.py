@@ -491,3 +491,14 @@ def test_a_green_tip_older_than_24_h_or_already_released_is_no_candidate(state):
     _tip_green("f" * 40, datetime(2026, 11, 17, 0, 30, 0))
     rows[0]["ts"] = "2026-11-17T01:00:00"
     assert nightly.green_candidate(now, rows) == "", "greened before the last release"
+
+
+def test_a_tick_before_the_freeze_reads_no_journal_and_one_after_it_reads_the_nightly_rows_once(state, monkeypatch):
+    n = Night()
+    monkeypatch.setattr(journal, "read", lambda *a, **k: pytest.fail("the whole journal is parsed"))
+    seen = []
+    monkeypatch.setattr(journal, "read_cached", lambda *a, markers=(), **k: seen.append(markers) or [])
+    nightly.when_due(CFG, n.runners, datetime(2026, 11, 17, 12, 0), n.alerts.append, None, [])
+    assert seen == [], "before the freeze: no read"
+    nightly.when_due(CFG, n.runners, datetime(2026, 11, 18, 0, 0, 5), n.alerts.append, None, [])
+    assert seen == [(b'"nightly"',)], "one incremental read, of the nightly rows only"

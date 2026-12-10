@@ -152,16 +152,6 @@ def _has(rows: list[dict], night: str, *states: str) -> bool:
     return any(r.get("event") == "nightly" and r.get("state") in states and r.get("night") == night for r in rows)
 
 
-def candidate_due(now: datetime, cfg: Cfg, read: Callable[[], list[dict]]) -> str:
-    """The night's key (its no_new_steps_at date) when `now` is past the freeze of the night that has no candidate row yet and has not given up
-    waiting for a green tip (`give_up_at`), else ''. A night's key is the date its window opened."""
-    key, freeze = _night_of(now, cfg)
-    rows = read()
-    if now < freeze or now > give_up_at(freeze) or _has(rows, key, "candidate", "gave-up"):
-        return ""
-    return key
-
-
 def green_candidate(now: datetime, rows: list[dict]) -> str:
     """local.nightly.release-from-green-tip: the sha in tip-green.json when it is younger than GREEN_MAX_AGE and newer than the last published
     release (another sha, greened later); "" when there is none."""
@@ -175,30 +165,33 @@ def green_candidate(now: datetime, rows: list[dict]) -> str:
     return g["sha"]
 
 
-def _wait_or_give_up(cfg: Cfg, now: datetime, alert: Callable[[str], None]) -> str:
-    """The night's sha when a green tip is there; "" otherwise: no candidate row, one alert naming the tip's reds on the first look, a `waiting`
-    row each RECHECK, and one `gave-up` alert once past `give_up_at`."""
-    rows = journal.read()
+def candidate_sha(now: datetime, cfg: Cfg, alert: Callable[[str], None]) -> tuple[str, str]:
+    """(the night's key, the sha to freeze) when a night is due and a green tip is there; ("", "") otherwise. Due: past the freeze, no `candidate`
+    or `gave-up` row for the night. With no green tip: no candidate row, one alert naming the tip's reds on the first look, a `waiting` row each
+    RECHECK, and one `gave-up` alert once past `give_up_at`. The journal is read (its nightly rows only, incrementally) only past the freeze."""
     key, freeze = _night_of(now, cfg)
-    if _has(rows, key, "candidate", "gave-up") or now < freeze:
-        return ""
+    if now < freeze:
+        return "", ""
+    rows = journal.read_cached(markers=(b'"nightly"',))
+    if _has(rows, key, "candidate", "gave-up"):
+        return "", ""
     if now > give_up_at(freeze):
         if now - give_up_at(freeze) < GREEN_MAX_AGE:  # an old night the loop slept through is not alerted
             journal.append("nightly", state="gave-up", night=key, sha="", detail="no green tip before the deadline")
             alert(f"the nightly of {key} did not start: no green tip by {give_up_at(freeze):%H:%M}; it is skipped for the day")
-        return ""
+        return "", ""
     if sha := green_candidate(now, rows):
-        return sha
+        return key, sha
     waits = [r for r in rows if r.get("event") == "nightly" and r.get("state") == "waiting" and r.get("night") == key]
     if waits and now - datetime.fromisoformat(waits[-1]["at"]) < RECHECK:
-        return ""
+        return "", ""
     from fichero_builder import tip_watch
     reds = tip_watch.read().get("reds", [])
     journal.append("nightly", state="waiting", night=key, sha="", at=now.isoformat(), detail="no green tip in 24 h")
     if not waits:
         alert(f"the nightly of {key} waits for a green tip (none in 24 h); the tip's reds: {', '.join(reds)[:300] or 'none named'}; "
               f"it looks again every {RECHECK.seconds // 60} min until {GIVE_UP_AT:02d}:00")
-    return ""
+    return "", ""
 
 
 def logs_dir(night: str) -> Path:
@@ -313,13 +306,8 @@ def when_due(cfg: Cfg | None, r: Runners | None, now: datetime, alert: Callable[
     which a loop re-exec neither waits for nor kills), else in a thread as before."""
     if cfg is None or r is None:
         return
-    _key, _freeze = _night_of(now, cfg)
-    night = candidate_due(now, cfg, journal.read)
+    night, sha = candidate_sha(now, cfg, alert)
     if not night:
-        if now > give_up_at(_freeze):
-            _wait_or_give_up(cfg, now, alert)  # past the deadline: the one gave-up alert
-        return
-    if not (sha := _wait_or_give_up(cfg, now, alert)):
         return
     if spawn is not None and chains is not None:
         # 2026-11-25 03:23: the candidate row was written and the loop restarted before its thread ran the night; the night was lost.
