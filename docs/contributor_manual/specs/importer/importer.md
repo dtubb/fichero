@@ -201,9 +201,10 @@ the other deleted; Stage 1 does that before anything else is built on the import
   drops the oldest first (`fichero-server/tests/unit/api/test_edited_image_cache_is_bounded.py`).
 - `importer.scale.thumbnail-alias-costs-no-space` — **[OK]** a page's thumbnail is one file with two names, so the
   second name costs nothing (`fichero-server/tests/unit/db/test_thumbnail_alias_sync.py`).
-- `importer.segmentation-automatic-no-toggle` — **[GAP]** (#4822) a page image that can be segmented gets its
-  line segmentation queued at import, with no setting to turn on. Today nothing at import calls the segmenter.
-  Still wanted: lines are what reading, correction and training all stand on.
+- `importer.segmentation-automatic-no-toggle` — **[OK]** (#4822) a page image with no lines gets a `segment-lines`
+  job queued at import, with no setting; the job runs Kraken's segmenter and saves the page's `regions` artifact. A
+  page that already has a regions artifact or a line segment gets none, and an engine where Kraken is not installed or
+  its libraries do not load queues none and the import goes on (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
 - `importer.nlp-auto-at-import` — **[PARTIAL]** (#4830) draft entities are made from a page's text at import.
   *Built:* the draft pass and its rules, below. *Not built:* it is off (`_DEFAULT_ENABLED` is false in
   `fichero-server/src/fichero_server/importers/nlp_draft.py`) and stays off until a person can purge the drafts
