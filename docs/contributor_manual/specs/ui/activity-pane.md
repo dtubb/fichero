@@ -832,6 +832,37 @@ view's per-step rates (decision 37); no second model.
   row is paused in the same words and never failed as "The run stopped on an error in Fichero" (#7088;
   `fichero-server/tests/unit/recipes/test_a_run_whose_project_closed_is_paused_7088.py`).
 
+### Proposed 2026-12-10 (design review; DRAFT until the owner rules): a row says its step, a Tool row its tool, a workflow's name only in the details
+
+Activity's half of `source/recipe-designer.md`'s "The names a person sees" (asked for by the owner on 2026-12-10,
+paraphrased: Activity and run titles name a step after the workflow that runs it). It keeps the 2026-11-28 tree (Run →
+Step → File → Tool) and changes what each row is called. Read from the code at a6114b99b2. Nothing below is built.
+
+- `activity.names.step-row-says-the-step` — **[BROKEN]** (#7118, #6052) a step's row under a recipe run is named by
+  the shipped workflow that carries it out ("Transcribe (Kraken)", "Modernización (Spanish)", "Extract Entities"): the
+  job tree's `display_name` is the run record's name, and the same name titles the Details' Stages list (with "Step
+  <step id>" under it), the Recipes view's step rows, the run strip and a failed step's line. The Steps column and
+  the step cards say the Set Up page's title, so one run shows two names for one step. Proposed: every one of them
+  shows the `name` the engine serves for the step (`recipes-run.names.every-run-answer-carries-the-step-name`), a run
+  per target its target's name; no raw step id is shown under it. Acceptance: a run of Read, Modernise and Translate
+  into English lists three step rows with exactly those names in By Run, in the Details and in the Recipes view, and
+  "Modernización" appears on none of them. *Tests (to write):* `ActivityStepRowNameTests` in
+  fichero/Tests/Unit/general/Views/Activity/; `test_job_tree_step_rows_carry_the_step_name` in
+  fichero-server/tests/unit/execution/.
+- `activity.names.tool-row-says-the-tool-in-words` — **[BROKEN]** (#7118, #6052) a Tool row and the rows of "What this
+  run made" are named by the workflow's node id and the artifact's type as stored ("modern", "transcribe ·
+  transcription"). Proposed: a Tool row is named by the Tool's label in words with its model beside it ("Translate ·
+  <model>"), and a made thing by what it is in the reader's words ("Translation, English", from
+  `source.editor.reading-names-come-from-one-table`). Acceptance: no row of the tree or of the made list shows a node
+  id or a raw artifact type. *Tests (to write):* `ActivityToolRowNameTests` in
+  fichero/Tests/Unit/general/Views/Activity/.
+- `activity.names.workflow-name-only-in-the-details` — **[GAP]** (#7118, #6052) the shipped workflow's name is shown in
+  one place in Activity: the Inspector's Details for a selected step row, on a line "Tools" that lists the step's
+  Tools in order and, as secondary text, the name of the saved graph they come from, with Open in the Editor. It is
+  never a row's name, a column's value or part of a sentence. Acceptance: selecting the Modernise step shows "Tools:
+  Files, Modernise" with the graph's name in secondary text, and the table holds that name nowhere. *Tests (to
+  write):* `ActivityDetailsToolsLineTests` in fichero/Tests/Unit/general/Views/Activity/.
+
 ### Ruled 2026-12-08 (owner, bug #7330; through the manager): the table is a tree with triangles all the way down
 
 The Activity table is a tree with a disclosure triangle at every level, usually **Recipe run › Step › File (page) › Segment (region or
@@ -4450,6 +4481,15 @@ already name. Nothing here blocks Stages 1 to 5; a step burns down with its issu
 - Size: S
 
 The redefinition (Delete removes, Archive hides) and the rest of the verbs live in `activity-pane.md` (`activity.pane.archive-old-runs`, Stage 2).
+
+### Stage 12 — A row says its step (design review 2026-12-10; DRAFT until the owner rules)
+
+After `source/recipes-run.md` Step 7.1, which serves the name these rows show.
+
+#### Step 12.1 — Step rows, Tool rows and the made list say the step and the tool in words; the workflow's name only in the Details
+- Behaviours: `activity.names.step-row-says-the-step`, `activity.names.tool-row-says-the-tool-in-words`, `activity.names.workflow-name-only-in-the-details`
+- Tests: ActivityStepRowNameTests, ActivityToolRowNameTests, ActivityDetailsToolsLineTests (fichero/Tests/Unit/general/Views/Activity/, to write); test_job_tree_step_rows_carry_the_step_name (fichero-server/tests/unit/execution/, to write)
+- Size: M
 
 ## Test matrix
 
