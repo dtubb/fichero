@@ -1012,7 +1012,7 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   test_cloud_batch_api_7336.
 - `recipes-run.speed.reruns-only-what-changed` — **[PARTIAL]** (#7329 until its own issue is filed; built: Tie Text to Lines is in `KNOWS_DONE`, a page whose best reading is already tied to its working lines is done, `test_tie_text_skips_unchanged_pages`; left: the embedder's wait on Kraken) Tie Text to Lines runs only on pages whose lines or text
   changed, and the embedder does not wait for Kraken on other pages. Baseline: Tie Text to Lines re-runs every page; its
-  time a page is not measured. Test: test_tie_text_skips_unchanged_pages.
+  time a page is not measured. Test (to write): test_tie_text_skips_unchanged_pages.
 - `recipes-run.speed.activity-window-cheap` — **[GAP]** (#7329) the Activity window takes under 2% of a core while a run updates,
   with updates coalesced to one a second and no full table reload. Baseline: the app at 68% of a core while showing Activity
   (the owner's M1 Pro). Test (to write): a Swift test that 100 updates in one second redraw once, and the soak's
