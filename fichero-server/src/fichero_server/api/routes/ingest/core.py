@@ -1589,16 +1589,36 @@ def _action_import_folder(
     package_path = Path(ctx.library_path) if ctx.library_path else Path(db.path).parent
     # Forward the route's streaming hooks (#4065) so per-file progress + the
     # ``on_document`` callback fire DURING the ingest, not only at completion.
-    docs = import_folder_impl(
-        db,
-        params,
-        package_path,
-        on_progress=ctx.on_progress,
-        on_document=ctx.on_document,
-        should_cancel=ctx.should_cancel,
-        ctx=ctx,
-        interchange_report=(interchange := {}),
-    )
+    # The route and Continue already run this import under their own row; a caller with none (the command line) gets one.
+    from fichero_server.execution import jobs
+
+    own_row = None
+    if jobs.running_row_of(db, interrupted_import.IMPORT_KIND, str(params.path)) is None:
+        own_row = interrupted_import.begin(db, params.model_dump(mode="json"))
+    on_progress = ctx.on_progress
+    if own_row is not None:
+        def on_progress(current: int, total: int, fetching: float = 0.0, _row=own_row) -> None:
+            interrupted_import.record_progress(db, _row, current, total)
+            if ctx.on_progress is not None:
+                ctx.on_progress(current, total, fetching)
+    try:
+        docs = import_folder_impl(
+            db,
+            params,
+            package_path,
+            on_progress=on_progress,
+            on_document=ctx.on_document,
+            should_cancel=ctx.should_cancel,
+            ctx=ctx,
+            interchange_report=(interchange := {}),
+        )
+    except BaseException as exc:
+        if own_row is not None:
+            interrupted_import.end(db, own_row, "failed", str(exc) or type(exc).__name__)
+        raise
+    if own_row is not None:
+        cancelled = ctx.should_cancel is not None and ctx.should_cancel()
+        interrupted_import.end(db, own_row, "cancelled" if cancelled else "done")
     _upsert_sidecar_entities(db, docs, ctx)
     _apply_sidecar_renditions(db, docs, package_path)
     doc_ids = [d.id for d in docs]

@@ -266,29 +266,31 @@ the other deleted; Stage 1 does that before anything else is built on the import
   size and date match what its import recorded (`fichero-server/tests/unit/importers/test_ingest_dedup_scope.py`,
   `fichero-server/tests/unit/importers/test_a_linked_file_is_read_once.py`). A file changed without its size or
   date changing is not noticed; that is the trade rsync makes and it is accepted here.
-- `importer.resume.jobs-are-queued-with-each-batch` — **[PARTIAL]** (#7245) a page's thumbnail job is written in
+- `importer.resume.jobs-are-queued-with-each-batch` — **[OK]** (#7245) a page's thumbnail job is written in
   the transaction that saves the page, so thumbnails start while the folder is still coming in and a quit leaves
   no page without its job. *Built:* for the folder route
-  (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`). *Not built:* the synchronous
-  `import.folder` action, which the command line uses, writes no import row.
+  (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`); the synchronous `import.folder` action, which
+  the command line uses, writes its own import row when none is running for the folder and ends it done, cancelled or
+  failed (same test file).
 - `importer.resume.held-queue-is-not-stalled` — **[PARTIAL]** (#7245) after a restart the pages that wait for
   Continue are shown as held, counted from where they were, and never called stalled. *Built:* held, and no
   stall said (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`). *Not built:* after
   Continue the count starts at 0 of the held pages, not at the thumbnails already made; the open still reads
   every pending page whole.
-- `importer.resume.no-twin-rows-at-open` — **[PARTIAL]** (#7245; related #6209, #6595) opening a project leaves one
+- `importer.resume.no-twin-rows-at-open` — **[OK]** (#7245; related #6209, #6595) opening a project leaves one
   job row per page and stage. *Built:* a waiting, paused or running row is reused
-  (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`). *Not built:* a page whose job had
-  finished while the page was still pending gets a second row.
-- `importer.resume.an-interrupted-import-is-offered-again` — **[PARTIAL]** (#7246) an import cut off by a quit or
+  (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`); a page whose thumbnail job is done and
+  that is still pending gets no second thumbnail row at open, and still gets its embed row (same test file).
+- `importer.resume.an-interrupted-import-is-offered-again` — **[OK]** (#7246) an import cut off by a quit or
   a crash is remembered in the project and offered at the next open: "Import of Letters stopped at 1,000 of
-  2,000 files", Continue or Dismiss. *Built:* the import's own job row, held at open, and Continue running it
-  again with no page twice (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`). *Not built:*
-  the sentence does not say "stopped at"; Dismiss is untested.
-- `importer.resume.launch-alert-is-one-row-per-queue` — **[PARTIAL]** (#7246) what the quit stopped is listed as
-  one item for the import's queue, and Continue is one statement however many pages it holds. *Built:* one item
-  and one UPDATE (`fichero-server/tests/unit/execution/test_continue_is_one_statement.py`). *Not built:* the item
-  is named for the queue, not "Prepare pages"; the alert itself has not been run against the one-item list.
+  2,000 files", Continue or Dismiss. *Built:* the import's own job row is held at open, Continue runs it again with no page
+  twice, and deleting the offered row removes it and runs nothing
+  (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`).
+- `importer.resume.launch-alert-is-one-row-per-queue` — **[OK]** (#7246) what the quit stopped is listed as
+  one item for the import's queue, and Continue is one statement however
+  many pages it holds. *Built:* one item named "Processing imported pages, N pages" and one UPDATE
+  (`fichero-server/tests/unit/execution/test_continue_is_one_statement.py`); the app's alert shows the one-item list as
+  one line (`fichero/Tests/Unit/general/Models/ActivityLaunchAlertTests.swift`).
 
 ### Linked and copied originals
 
@@ -309,29 +311,31 @@ the other deleted; Stage 1 does that before anything else is built on the import
   offers Retry; Retry tries the bookmark, then the last folder used and the project's known roots, relinks what
   it finds and offers to relink the other missing originals of that folder. Still wanted: it is the fix at the
   place the person meets the fault.
-- `importer.originals.locate-folder-relinks-all` — **[PARTIAL]** (#6828) File ▸ Locate Originals takes a folder and
+- `importer.originals.locate-folder-relinks-all` — **[OK]** (#6733) File ▸ Locate Originals takes a folder and
   relinks every missing original under it, by name and size and then by checksum, and reports how many it
   relinked and how many are still missing. *Built:* the plan and the relink
-  (`fichero-server/tests/unit/importers/test_locate_originals_5672.py`); the picked folder is granted before the plan
-  is asked for: access started on the panel URL, a read-write security-scoped bookmark minted, the engine granted,
-  and a refused mint stops the pick with the folder and the reason (#7076; `RefusedMintAtLibraryOpenTests`).
-  *Not built:* the sheet's sentence after a relink, "Relinked N. Still missing: M."
+  (`fichero-server/tests/unit/importers/test_locate_originals_5672.py`); the sentence "Relinked N. Still missing: M." and the picked folder's
+  grant, access started on the panel URL, a read-write security-scoped bookmark minted, the engine granted, and a
+  refused mint stops the pick with the folder and the reason (#7076; `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`,
+  `RefusedMintAtLibraryOpenTests`).
 - `importer.originals.one-is-it-there-test` — **[PARTIAL]** (#6828) one test of "is this original there?" serves
   the sheet, the thumbnail and Retry, so they cannot disagree. *Built:* the engine's one test
   (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`). *Not built:* the sheet's counts ("All N
   originals were found.") and Retry using it.
-- `importer.originals.missing-check-is-bounded` — **[PARTIAL]** (#6828) asking which originals are missing costs
-  one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it.
-  *Built:* the engine's half (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`). *Not
-  built:* the app asks at every folder selected instead of once per open and after a relink, and looks each
-  page up in an array.
+- `importer.originals.missing-check-is-bounded` — **[OK]** (#6828) asking which originals are missing costs
+  one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it. *Built:* the engine's half
+  (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`); the app asks once per open of the
+  project and again only after a relink, and looks each page up in a set
+  (`fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`).
 - `importer.missing-original-fails-in-words` — **[PARTIAL]** (#5818) a step that needs an original that is not
   there stops with a sentence that names the file and where it was last, and is never a blank page or a silent
   skip; a document resumed after a restart finds its source the same way. *Built:* the words
   (`fichero-server/tests/unit/importers/test_missing_original_fails_in_words_5818.py`,
-  `fichero-server/tests/unit/jobs/test_a_waiting_run_says_what_it_waits_for_5818.py`). *Not built:* intake still
-  records a page before its original is copied or known to resolve, and a resumed document's derivative stage
-  can look for its source in the wrong place (was #5408).
+  `fichero-server/tests/unit/jobs/test_a_waiting_run_says_what_it_waits_for_5818.py`); a copy intake whose copy
+  fails and a leave-in-place intake of a file that is not there record no page, and a copied page resumed after a
+  restart has its thumbnail made from the copy in the project (the three tests at the end of
+  `test_missing_original_fails_in_words_5818.py`). *Not built:* a page whose original is reached only through a
+  sandbox bookmark has no test showing it resolves after a restart.
 
 ### Corpora
 

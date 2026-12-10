@@ -171,6 +171,15 @@ def queue_derivatives(
     queued = [
         doc.id for doc in docs if needs_derivative(doc) or needs_embedding(doc)
     ]
+    if not arrived and queued:
+        # A page whose thumbnail job finished while the page is still pending (it waits for its embed) has its thumbnail:
+        # the open does not give it a second thumbnail row (`importer.resume.no-twin-rows-at-open`).
+        from fichero_server.db import activity_queries
+
+        made = activity_queries.subjects_with_done_job(
+            db if db is not None else _library_db(library), THUMBNAIL_KIND, queued
+        )
+        queued = [doc_id for doc_id in queued if doc_id not in made]
     # The run's Search embeds these pages once after reading (ruling 5, #6186): no per-page embed now.
     # A page with no text has nothing to embed: its thumbnail landing is what ends `pending` and counts it.
     embed_queued = [] if EMBED_KIND in taken else [
@@ -186,7 +195,7 @@ def queue_derivatives(
     segment_db = db if db is not None else _library_db(library)
     # No setting: a page image with no lines is segmented in the background, if Kraken is here (`segmenter_available`).
     segment_queued = needing_segmentation(segment_db, docs) if docs and segmenter_available() else []
-    if not queued and not nlp_queued and not segment_queued:
+    if not queued and not embed_queued and not nlp_queued and not segment_queued:
         return futures
     from fichero_server.execution import jobs
 

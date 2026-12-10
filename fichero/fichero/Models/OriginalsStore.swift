@@ -13,7 +13,11 @@ final class OriginalsStore {
     let client: FicheroClient
 
     /// The missing originals, or nil when none are (or before they are read).
-    private(set) var missing: Components.Schemas.MissingOriginals?
+    private(set) var missing: Components.Schemas.MissingOriginals? {
+        didSet { missingIds = Set(missing?.ids ?? []) }
+    }
+    /// `missing.ids` as a set: each page's lookup is one hash, not a scan of the array.
+    @ObservationIgnored private var missingIds: Set<String> = []
     /// The last answer for the whole project; a folder's read never writes it. The at-open relink and the alert
     /// read this one, so a folder's answer arriving in between does not decide them (#7077).
     private(set) var projectMissing: Components.Schemas.MissingOriginals?
@@ -79,7 +83,15 @@ final class OriginalsStore {
     }
 
     /// Whether this page's original is missing (`missing.ids`).
-    func isMissing(_ documentId: String) -> Bool { missing?.ids.contains(documentId) ?? false }
+    func isMissing(_ documentId: String) -> Bool { missingIds.contains(documentId) }
+
+    /// The project's missing originals, asked once per open of the project; after that only a relink asks again.
+    func loadMissingOnce() async {
+        guard !askedMissing else { return }
+        askedMissing = true
+        await loadMissing()
+    }
+    @ObservationIgnored private var askedMissing = false
 
     /// Read which originals are missing, for the project or one folder.
     func loadMissing(folderId: String? = nil) async {
@@ -151,7 +163,7 @@ final class OriginalsStore {
             try await AuditedAction.run(
                 "document.relink_originals", params: RelinkOriginalsRequest(newRoot: newRoot.path, folderId: folder),
                 actionName: "Locate Originals", actionsService: actionsService, steps: steps,
-                afterChange: { [weak self] in await self?.loadMissing(folderId: folder) }
+                afterChange: { [weak self] in await self?.loadMissing() }
             )
             summarySentence = Self.summary(
                 relinked: plan.matched.count, of: plan.matched.count + plan.notFound.count + plan.ambiguous.count
