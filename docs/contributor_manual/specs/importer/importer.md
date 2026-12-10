@@ -202,9 +202,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.scale.thumbnail-alias-costs-no-space` — **[OK]** a page's thumbnail is one file with two names, so the
   second name costs nothing (`fichero-server/tests/unit/db/test_thumbnail_alias_sync.py`).
 - `importer.segmentation-automatic-no-toggle` — **[OK]** (#4822) a page image that can be segmented gets its
-  line segmentation queued at import, with no setting to turn on. Today nothing at import calls the segmenter.
-  Still wanted: lines are what reading, correction and training all stand on.
-  *Built:* a page image with no regions artifact and no line segment gets a `segment-lines` job at import that runs
+  line segmentation queued at import, with no setting to turn on. *Built:* a page image with no regions artifact and no line segment gets a `segment-lines` job at import that runs
   Kraken's segmenter; a page with lines gets none; an engine where Kraken is not installed or does not load queues
   none (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
 - `importer.nlp-auto-at-import` — **[PARTIAL]** (#4830) draft entities are made from a page's text at import.
@@ -240,7 +238,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
   as one row that moves, not one event per file. *Built:* the coalescing
   (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`); at 100,000 pages one started and one completed
   row and a progress frame every fifth page.
-- `importer.scale.prepare-pages-counts-what-lands` — **[OK]** (#3308) the "Prepare pages" row counts a page
+- `importer.scale.prepare-pages-counts-what-lands` — **[PARTIAL]** (#3308) the "Prepare pages" row counts a page
   when its thumbnail lands, so the count moves through the whole wait. *Built:* for a page with no text, and for an
   image with text (its embed does not count it again; it stays pending until the embed ends)
   (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). *Not built:* a PDF's pages are counted as their
