@@ -9,6 +9,8 @@ import SwiftUI
 struct TrashActionsTarget: Equatable {
     let store: TrashStore
     let selection: Set<String>
+    /// The key window's steps, so Put Back is one ⌘Z step there (`nil` outside a window).
+    var steps: WindowSteps?
 
     /// The selected items, in the order the Trash lists them.
     @MainActor var selectedIds: [String] { store.entries.map(\.id).filter(selection.contains) }
@@ -36,7 +38,7 @@ struct PutBackButton: View {
         Button("Put Back") {
             guard let target else { return }
             let ids = target.selectedIds
-            Task { await target.store.putBack(ids) }
+            Task { await target.store.putBack(ids, steps: target.steps) }
         }
         .disabled(!Self.isEnabled(target))
     }

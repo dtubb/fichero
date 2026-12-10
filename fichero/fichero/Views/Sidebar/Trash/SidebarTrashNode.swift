@@ -18,6 +18,7 @@ struct SidebarTrashNode: View {
     var onDropIds: (([String]) -> Void)?
     /// Selects the Trash row, so its pane shows.
     var onOpen: () -> Void = {}
+    @Environment(WindowSteps.self) private var windowSteps: WindowSteps?
     @State private var isExpanded = false
 
     /// Whether the Trash row opens: only while it holds something, as a folder with children does.
@@ -50,7 +51,7 @@ struct SidebarTrashNode: View {
         let drawn = Self.shown(store.entries)
         ForEach(drawn.entries) { entry in
             SidebarTrashChildRow(entry: entry, onOpen: onOpen) {
-                Task { await store.putBack([entry.id]) }
+                Task { await store.putBack([entry.id], steps: windowSteps) }
             }
         }
         if drawn.hidden > 0 {
