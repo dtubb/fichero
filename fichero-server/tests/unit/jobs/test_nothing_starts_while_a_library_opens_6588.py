@@ -1,5 +1,5 @@
 """Nothing a quit left queued starts while its library is still opening (#6588; owner 2026-11-13, spec
-docs/contributor_manual/specs/activity.md `activity.launch.nothing-starts-one-alert`; owner 2026-11-21: an interrupted
+docs/contributor_manual/specs/ui/activity-pane.md `activity.launch.nothing-starts-one-alert`; owner 2026-11-21: an interrupted
 recipe run is held at open and offered Resume, never resumed by itself).
 
 The library is registered as open before `jobs.resume` holds what the quit left, so a lane woken in between (a heartbeat,
