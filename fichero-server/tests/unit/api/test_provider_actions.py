@@ -150,7 +150,7 @@ class TestProviderCreateAction:
         # Cloud provider WITH a key: the keychain write is stubbed, and the audit
         # must NOT contain the api_key.
         monkeypatch.setattr(
-            "fichero_server.api.routes.ai.providers.set_api_key", lambda pt, k: True
+            "fichero_server.api.routes.ai.providers.supply_api_key", lambda pt, k: True
         )
         result = registry.invoke(
             db,

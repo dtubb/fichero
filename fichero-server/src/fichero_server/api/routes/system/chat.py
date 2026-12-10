@@ -38,7 +38,7 @@ from fichero_server.api.routes.document.documents import (
     patch_workspace_items_impl,
 )
 from fichero_server.models.knowledge import KnowledgeClaim
-from fichero_server.security.keychain import has_api_key
+from fichero_server.security.provider_keys import has_api_key
 # NOTE: fichero_server.llm is imported inside _build_model below, not here (#3950).
 # It pulls langchain_core -> transformers, which the engine must not pay for
 # just to register this router at startup.

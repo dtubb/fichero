@@ -24,10 +24,10 @@ from fichero_server.llm.providers import (
     get_provider_info,
     list_providers as list_catalog_providers,
 )
-from fichero_server.security.keychain import (
-    set_api_key,
-    delete_api_key,
+from fichero_server.security.provider_keys import (
+    forget_api_key,
     has_api_key,
+    supply_api_key,
 )
 from fichero_server.llm.provider_validation import (
     validate_provider_config,
@@ -369,7 +369,7 @@ def create_provider_impl(
         created = True
 
     if request.api_key:
-        set_api_key(request.provider_type, request.api_key)
+        supply_api_key(request.provider_type, request.api_key)  # the app's store; the engine keychain is not written (#5369)
         if not info.is_local:  # a provider just added: ask its account now (`models.row.account-from-a-probe`)
             from fichero_server.workflows import provider_account
 
@@ -673,9 +673,9 @@ def update_provider_impl(
 
     if request.api_key is not None:
         if request.api_key:
-            set_api_key(provider.provider_type.value, request.api_key)
+            supply_api_key(provider.provider_type.value, request.api_key)
         else:
-            delete_api_key(provider.provider_type.value)
+            forget_api_key(provider.provider_type.value)
 
     return provider
 
