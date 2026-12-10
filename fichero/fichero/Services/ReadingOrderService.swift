@@ -25,7 +25,7 @@ final class ReadingOrderService: ReadingOrderTransport {
                 )
             }
         case .unprocessableContent:
-            throw ReadingOrderError.refused("the engine refused the document id")
+            throw ReadingOrderError.refused("Fichero Server refused the document id")
         case .undocumented(let status, _):
             throw ReadingOrderError.unexpected(status)
         }
@@ -45,7 +45,7 @@ final class ReadingOrderService: ReadingOrderTransport {
                 )
             }
         case .unprocessableContent:
-            throw ReadingOrderError.refused("the engine refused the order id")
+            throw ReadingOrderError.refused("Fichero Server refused the order id")
         case .undocumented(let status, _):
             throw ReadingOrderError.unexpected(status)
         }
@@ -66,7 +66,7 @@ final class ReadingOrderService: ReadingOrderTransport {
         case .ok(let okResponse):
             return try okResponse.body.json.auditId
         case .unprocessableContent:
-            throw ReadingOrderError.refused("the engine refused the move")
+            throw ReadingOrderError.refused("Fichero Server refused the move")
         case .undocumented(let status, _):
             // 409: somebody moved it first. Said, never retried with a fresh version, which would
             // overwrite their move with ours.
@@ -87,7 +87,7 @@ extension ReadingOrderService {
             let body = try okResponse.body.json
             return ReadingOrderChoice.Neighbours(previous: body.previousSegmentId, next: body.nextSegmentId)
         case .unprocessableContent:
-            throw ReadingOrderError.refused("the engine refused the segment")
+            throw ReadingOrderError.refused("Fichero Server refused the segment")
         case .undocumented(let status, _):
             // 404: the segment is not in this order -- no neighbours to go to, said as a refusal.
             throw status == 404 ? ReadingOrderError.refused("this segment is not in the order") : ReadingOrderError.unexpected(status)
@@ -116,7 +116,7 @@ extension ReadingOrderService {
                 withheld: body.withheld ?? 0
             )
         case .unprocessableContent:
-            throw ReadingOrderError.refused("the engine refused the page")
+            throw ReadingOrderError.refused("Fichero Server refused the page")
         case .undocumented(let status, _):
             throw ReadingOrderError.unexpected(status)
         }
@@ -131,7 +131,7 @@ extension ReadingOrderService {
         case .ok(let okResponse):
             return try okResponse.body.json.auditId
         case .unprocessableContent:
-            throw ReadingOrderError.refused("the engine refused the place")
+            throw ReadingOrderError.refused("Fichero Server refused the place")
         case .undocumented(let status, _):
             throw status == 409 ? ReadingOrderError.movedMeanwhile : ReadingOrderError.unexpected(status)
         }

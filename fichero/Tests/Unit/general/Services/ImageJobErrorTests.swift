@@ -8,6 +8,6 @@ struct ImageJobErrorTests {
     func wordsForTheOutcome() {
         #expect(ImageJobError.failed("Not enough memory for this scan.").errorDescription == "Not enough memory for this scan.")
         #expect(ImageJobError.stopped.errorDescription == "The operation was stopped.")
-        #expect(ImageJobError.refused(503).errorDescription == "The engine did not take the operation (HTTP 503).")
+        #expect(ImageJobError.refused(503).errorDescription == "Fichero Server did not take the operation (HTTP 503).")
     }
 }

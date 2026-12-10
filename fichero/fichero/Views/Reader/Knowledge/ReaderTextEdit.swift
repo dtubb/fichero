@@ -192,8 +192,8 @@ enum ReaderTextEdit {
         case .timedOut: return "timed out"
         case .networkConnectionLost: return "connection lost"
         case .notConnectedToInternet: return "offline"
-        case .cannotFindHost, .dnsLookupFailed: return "engine not found"
-        default: return "engine unreachable"
+        case .cannotFindHost, .dnsLookupFailed: return "Fichero Server not found"
+        default: return "Fichero Server unreachable"
         }
     }
 

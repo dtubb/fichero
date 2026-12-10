@@ -102,7 +102,7 @@ enum EmbeddedEngineVersionCheck {
     /// this string.
     static func warning(for verdict: Verdict) -> String? {
         guard case .mismatch(let running, let expected) = verdict else { return nil }
-        return "Embedded engine is \(running), app expected \(expected) — restage the engine."
+        return "Embedded Fichero Server is \(running), app expected \(expected) — restage it."
     }
 
     /// Read the two stamps off a bundle. `Bundle.main` in the app; injectable so

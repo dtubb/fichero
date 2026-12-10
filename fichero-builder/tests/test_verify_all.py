@@ -20,7 +20,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(check_tool, "_scratch_tree", lambda r, sha, p, cfg, overlay=True: str(root))
     monkeypatch.setattr(check_tool, "drop_tree", lambda r, t: seen.append(("dropped", t)))
     monkeypatch.setattr(check_tool, "guards", lambda tree, cfg: (seen.append("guards"), {"ok": ok["guards"], "reason": "a guard red"})[1])
-    monkeypatch.setattr(check_tool, "green_runs", lambda tree, files, whole, cfg, t: (seen.append(("suite", files, whole)), {"ok": ok["suite"]})[1])
+    monkeypatch.setattr(check_tool, "green_runs", lambda tree, files, whole, cfg, t, all_reds=False: (seen.append(("suite", files, whole)), {"ok": ok["suite"]})[1])
     monkeypatch.setattr(check_tool, "build", lambda tree, names, cfg: (seen.append(("build", names)), {"ok": ok["build"], "skipped": False})[1])
     monkeypatch.setattr(build, "main", lambda a: (seen.append("dmg"), 0)[1])
     monkeypatch.setattr(verify.jail, "load", lambda r: None)
@@ -146,3 +146,11 @@ def test_a_guards_red_on_a_check_tree_that_is_not_a_git_repository_rebuilds_the_
     assert len(rec) == 1 and rec[0]["rule"] == "check-tree-rebuilt" and rec[0]["rung"] == "guards" and rec[0]["ok"]
     runs.clear(), made.clear(), broken.update({"t4", "t2"})
     assert not verify.verify(root, jail_required=False, full=True)["parts"]["guards"]["ok"] and runs == ["t2", "t4"], "once: the second red stands"
+
+
+def test_the_suite_part_asks_for_every_red(world, monkeypatch):
+    root, _seen, _ok = world
+    asked = []
+    monkeypatch.setattr(check_tool, "green_runs", lambda tree, files, whole, cfg, t, all_reds=False: (asked.append(all_reds), {"ok": True})[1])
+    monkeypatch.setattr(check_tool, "load", lambda r: check_tool.Config(build_paths=("fichero/",)))
+    assert verify.verify(root, jail_required=False)["ok"] and asked == [True]

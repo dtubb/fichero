@@ -40,7 +40,7 @@ enum ActivityLogFilter: String, CaseIterable, Identifiable {
     /// has not started; Problems with none says so; a row that ran and wrote nothing says that, never "nothing written yet".
     static func emptyWords(started: Bool, filter: ActivityLogFilter) -> String {
         guard started else { return "Nothing written for this row yet." }
-        return filter == .problems ? "No problems in this row's log." : "The engine wrote no lines for this row."
+        return filter == .problems ? "No problems in this row's log." : "Fichero Server wrote no lines for this row."
     }
 }
 

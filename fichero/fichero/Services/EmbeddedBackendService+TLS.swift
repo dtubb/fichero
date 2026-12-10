@@ -123,7 +123,7 @@ extension EmbeddedBackendService {
                 NSError(
                     domain: "EmbeddedBackendService",
                     code: 3,
-                    userInfo: [NSLocalizedDescriptionKey: "Could not read the engine's TLS certificate."]
+                    userInfo: [NSLocalizedDescriptionKey: "Could not read Fichero Server's TLS certificate."]
                 )
             )
         }
@@ -154,7 +154,7 @@ extension EmbeddedBackendService {
         try await prepareTLSMaterial(
             executablePath: executablePath,
             arguments: Self.localAccessTLSArguments,
-            failureMessage: "Local engine TLS preparation failed."
+            failureMessage: "Local Fichero Server TLS preparation failed."
         )
     }
 

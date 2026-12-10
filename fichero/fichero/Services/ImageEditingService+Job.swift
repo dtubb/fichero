@@ -13,7 +13,7 @@ enum ImageJobError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .refused(let code): "The engine did not take the operation (HTTP \(code))."
+        case .refused(let code): "Fichero Server did not take the operation (HTTP \(code))."
         case .failed(let why): why
         case .stopped: "The operation was stopped."
         }

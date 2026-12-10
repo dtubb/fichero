@@ -113,7 +113,7 @@ nonisolated enum EngineConflict: Equatable, Sendable {
             return Self.otherContractSentence(pid: pid, version: version, owner: owner)
         case .socket(let pid, let version, let owner, let contractDiffers):
             if contractDiffers { return Self.otherContractSentence(pid: pid, version: version, owner: owner) }
-            var named = "Another Fichero engine"
+            var named = "Another Fichero Server"
             if let version { named += " (version \(version))" }
             if let pid { named += ", PID \(pid)," }
             if let from = Self.ownerPhrase(owner) { named += " " + from }
@@ -123,7 +123,7 @@ nonisolated enum EngineConflict: Equatable, Sendable {
     }
 
     private static func otherContractSentence(pid: Int?, version: String?, owner: String?) -> String {
-        var named = "Another Fichero engine"
+        var named = "Another Fichero Server"
         if let version { named += " (version \(version))" }
         if let pid { named += ", PID \(pid)," }
         if let from = ownerPhrase(owner) { named += " " + from }

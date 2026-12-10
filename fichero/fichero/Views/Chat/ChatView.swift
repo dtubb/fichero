@@ -291,7 +291,7 @@ struct ChatView: View {
                     knowledgeStat(summary.entityReferences, "Entity", "point.3.connected.trianglepath.dotted")
                     knowledgeStat(summary.claimReferences, "Claim", "text.quote")
                 }
-                Text("References, not distinct items — a browsable list arrives when the engine returns entity and claim identities.")
+                Text("References, not distinct items — a browsable list arrives when Fichero Server returns entity and claim identities.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 Spacer()

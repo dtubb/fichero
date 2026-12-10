@@ -53,7 +53,7 @@ final class HpcSignInService {
                 phase = .failed("The cluster would not sign you in.")
             }
         } catch {
-            phase = .failed("Could not reach the engine to sign in: \(error.localizedDescription)")
+            phase = .failed("Could not reach Fichero Server to sign in: \(error.localizedDescription)")
         }
     }
 
@@ -76,7 +76,7 @@ final class HpcSignInService {
                 phase = .failed(Self.words(forStatus: status))
             }
         } catch {
-            phase = .failed("Could not send your answer to the engine: \(error.localizedDescription)")
+            phase = .failed("Could not send your answer to Fichero Server: \(error.localizedDescription)")
         }
         await refreshPrompts()
     }
@@ -104,10 +104,11 @@ final class HpcSignInService {
             case .unprocessableContent:
                 return .failure(.words("Check the host and user name: letters, digits, dots, dashes and underscores only."))
             case .undocumented(let status, _):
-                return .failure(.words(status == 400 ? "The project folder must be an absolute path." : "The engine refused (\(status))."))
+                let words = status == 400 ? "The project folder must be an absolute path." : "Fichero Server refused (\(status))."
+                return .failure(.words(words))
             }
         } catch {
-            return .failure(.words("Could not reach the engine: \(error.localizedDescription)"))
+            return .failure(.words("Could not reach Fichero Server: \(error.localizedDescription)"))
         }
     }
 

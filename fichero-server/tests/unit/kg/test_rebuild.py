@@ -29,6 +29,7 @@ class TestRebuildKg:
             "entity_vectors_indexed": 0,
             "claim_vectors_indexed": 0,
             "triples_written": 0,
+            "kg_mentions": 0,
         }
 
     @skip_without_embedding_model

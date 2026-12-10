@@ -99,7 +99,7 @@ enum ConnectionPresentation {
         var title: String {
             switch self {
             case .reconnect: return "Reconnect"
-            case .restartEngine: return "Restart Engine"
+            case .restartEngine: return "Restart Server"
             case .resolvePortConflict: return "Resolve Conflict"
             case .resetSignIn: return "Reset Sign-In"
             case .resetCertificate: return "Reset Certificate"
@@ -238,7 +238,7 @@ enum ConnectionPresentation {
         case .portConflict where conflict != .port8765:
             return Display(
                 title: "Another Fichero Is Running",
-                shortTitle: "Another engine running",
+                shortTitle: "Another Fichero Server running",
                 detail: conflict.sentence,
                 symbol: "exclamationmark.triangle.fill",
                 isError: true,

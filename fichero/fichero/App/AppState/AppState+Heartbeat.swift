@@ -67,7 +67,7 @@ extension AppState {
         let seconds = failures * 5
         let busy = busyWithImport ? " while importing" : ""
         let why = (previousStall?.isEmpty == false) ? " The last time it got stuck was \(previousStall!)." : ""
-        return "Fichero's engine didn't answer its health check for about \(seconds) seconds\(busy), so the app is restarting it.\(why)"
+        return "Fichero Server didn't answer its health check for about \(seconds) seconds\(busy), so the app is restarting it.\(why)"
     }
 
     /// The sentence for a restart now, taking the kept previous stall with it: a stall is said once, so a second restart
@@ -148,7 +148,7 @@ extension AppState {
         case .autoRestart:
             if let onDropped = onSupervisedBackendDropped {
                 ConnectionPresentation.lastRestartReason = decision == .restartDead
-                    ? "Fichero's engine stopped, so the app is restarting it."
+                    ? "Fichero Server stopped, so the app is restarting it."
                     : Self.takeRestartSentence(failures: heartbeatFailureCount, busyWithImport: importsRunning)
                 logger.warning(
                     """

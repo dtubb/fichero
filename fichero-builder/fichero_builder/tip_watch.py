@@ -5,13 +5,16 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
 KEYS = {"every_min"}
+WHOLE = "whole-suite"  # the rung that runs `verify-all --full` (the WHOLE Python suite and the guards) on the tip, on the nightly's check runner
+GREEN = "tip-green.json"  # {sha, time, counts} of the last tip whose every rung was green
 STATE = "tip-watch.json"
 FIX_MIN = 120.0   # a fix not green in this long makes the revert step
 NOT_RUN_LIMIT = 2  # cycles in a row with no full result: one alert, and the train takes the scanners and perf back
@@ -40,6 +43,7 @@ class Rung:
     cases: tuple = ()  # failing cases of a red
     runner: str = ""
     why: str = ""
+    counts: dict = field(default_factory=dict)  # the whole-suite rung's passed and failed totals
 
 
 @dataclass
@@ -126,6 +130,96 @@ def wake(cfg: Cfg, now: float) -> bool:
     return bool(e) and not e.get("revert") and now - e["at"] >= FIX_MIN * 60
 
 
+def counts_of(out: str) -> dict:
+    return {k: sum(int(n) for n in re.findall(rf"\b(\d+) {k}\b", out)) for k in ("passed", "failed")}
+
+
+def whole_rung(whole: Callable[[str], tuple], runner: str, sha: str) -> Rung:
+    """The whole-suite rung of `sha`: `whole(sha)` is verify-all --full's (rc, output); a red names the failing pytest ids, or the run itself."""
+    rc, out = whole(sha)
+    return Rung(WHOLE, rc == 0, () if rc == 0 else _whole_cases(out), runner, counts=counts_of(out))
+
+
+def _whole_cases(out: str) -> tuple:
+    """The failing pytest ids of a red verify-all output, plus `verify-all --full` itself when some failing part (a guard, the build, a suite dir)
+    names no case, or no part is named: an unparsed failure is never a base red."""
+    from fichero_builder import ci
+    cases = set(ci.failing(out))
+    sections = re.split(r"^===== .*: the whole failure output =====$", out, flags=re.M)[1:]
+    if not sections or any(not ci.failing(s) for s in sections):
+        cases.add("verify-all --full")
+    return tuple(sorted(cases))
+
+
+def whole_is_red(probe: Callable | None, whole: Callable[[str], tuple], cases: tuple) -> Callable[[str], bool]:
+    """The bisect's test of one landing: the first failing case that is not a known base red alone in its own clone; with no probe, the whole suite."""
+    known = _base_reds()
+    cases = tuple(c for c in cases if c not in known)
+    return (lambda sha: bool(probe(sha, cases[0]))) if probe and cases and "::" in cases[0] else (lambda sha: _whole_red(*whole(sha), known))
+
+
+def _whole_red(rc: int, out: str, known: set) -> bool:
+    """A whole run is red when it failed on anything but known base reds."""
+    return rc != 0 and any(c not in known for c in _whole_cases(out))
+
+
+def _record(env: Env, st: dict, tip: str, rungs: list, now: float) -> None:
+    """The cycle's `tip` journal row (reds, and `new`: those not red at the previous cycle, for display only), and tip-green.json when every rung ran green."""
+    reds = sorted({c for r in _red(rungs) for c in r.cases})
+    whole = next((r for r in rungs if r.name == WHOLE), None)
+    env.row("tip", sha=tip, ok=not reds and all(r.ok for r in rungs), counts=whole.counts if whole else {}, reds=reds, new=[c for c in reds if c not in st.get("reds", [])])
+    st["reds"] = reds
+    if rungs and all(r.ok for r in rungs):
+        _green(tip, now, whole.counts if whole else {})
+
+
+def _green(tip: str, now: float, counts: dict) -> None:
+    f = state_file().with_name(GREEN)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"sha": tip, "time": now, "counts": counts}))
+    os.replace(tmp, f)
+
+
+def green() -> dict:
+    """tip-green.json: {sha, time, counts} of the last tip whose every rung was green; {} when there is none."""
+    try:
+        return json.loads(state_file().with_name(GREEN).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def whole_green() -> str:
+    """The sha of the last tip whose every rung, the whole-suite one included, was green; "" when none was: the only lower bound a whole-suite bisect may use."""
+    return green().get("sha", "")
+
+
+def _base_reds() -> set:
+    """The failing pytest ids already on the base-reds list (pytest-base-reds.json): the nightly tolerates them, so does the watch."""
+    from fichero_builder import check_tool, journal
+    with journal.Lock("base-reds"):  # _keep_base_reds rewrites the file under this lock: a torn read would make every base red new
+        try:
+            return set(json.loads((state_file().parent / check_tool.BASE_REDS_FILE).read_text()))
+        except (OSError, ValueError):
+            return set()
+
+
+def _new_whole_cases(rung: Rung) -> tuple:
+    """The whole-suite rung's failing cases that are not on the base-reds list: the only ones that may open an escape. Any other rung keeps its cases."""
+    if rung.name != WHOLE:
+        return rung.cases
+    known = _base_reds()
+    return tuple(c for c in rung.cases if c not in known)
+
+
+def tolerated(rungs: list) -> list:
+    """A whole-suite rung whose every failing case is a known base red counts as green (the nightly's rule), so it neither keeps the tip red,
+    nor freezes last_green, nor costs a second verify-all --full; its cases stay on the rung."""
+    for r in rungs:
+        if r.name == WHOLE and r.ok is False and r.cases and not _new_whole_cases(r):
+            r.ok, r.why = True, "only known base reds"
+    return rungs
+
+
 def _red(rs: list) -> list:
     return [r for r in rs if r.ok is False]
 
@@ -144,8 +238,9 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
     if tip == st.get("watched") and not st.get("not_run"):
         return "unmoved"
     st["watched"], st["watched_at"] = tip, now
-    rungs = counted(env.run_all(tip, st.get("last_green", "")))
+    rungs = tolerated(counted(env.run_all(tip, st.get("last_green", ""))))
     env.row("tip-watch", sha=tip, rungs=[{"rung": r.name, "ok": r.ok, "runner": r.runner, "why": r.why} for r in rungs])
+    _record(env, st, tip, rungs, now)
     if lost := [r for r in rungs if r.ok is None]:  # NOT RUN: last-green does not move; retried next cycle
         st["not_run"] = st.get("not_run", 0) + 1
         if st["not_run"] == NOT_RUN_LIMIT:
@@ -155,9 +250,10 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
         return "not-run"
     if not (reds := _red(rungs)):
         st.update(last_green=tip, green_at=now, not_run=0, watched=tip)
+        st.pop("whole_alerted", None)
         write(st)
         return "green"
-    again = [(r, env.rerun(tip, r.name)) for r in reds]
+    again = [(r, tolerated([env.rerun(tip, r.name)])[0]) for r in reds]  # a base red that persists on the rerun is not a red
     if all(b.ok for _a, b in again):  # red once, green on the re-run: recorded, not an escape
         env.row("tip-watch-flaky", sha=tip, rungs=[r.name for r in reds], cases=sorted({c for r in reds for c in r.cases}))
         st.update(last_green=tip, green_at=now, not_run=0)
@@ -168,9 +264,21 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
         st["not_run"] = st.get("not_run", 0) + 1
         write(st)
         return "not-run"
+    for r in still:
+        r.cases = _new_whole_cases(r)
+    if not (still := [r for r in still if r.cases]):  # only known base reds: recorded in the tip row, no escape
+        write(st)
+        return "known-red"
     rung = still[0]
-    if st.get("last_green"):
-        found = env.bisect(st["last_green"], tip, rung.name)
+    base = whole_green() if rung.name == WHOLE else st.get("last_green", "")
+    if rung.name == WHOLE and not base:  # no tip was ever green at this rung: nobody can be blamed for it
+        if not st.get("whole_alerted"):
+            st["whole_alerted"] = True
+            env.alert(f"the tip {tip[:9]} is red at {WHOLE} ({', '.join(rung.cases)[:160]}) and no tip was ever green there: no landing is blamed, no area held, nothing reverted")
+        write(st)
+        return "known-red"
+    if base:
+        found = env.bisect(base, tip, rung.name)
     else:  # no green tip to search from: the whole history is not probed rung by rung; the escape is filed against the tip
         found = {"step": "", "lane": "", "area": "", "landing": tip, "exposed": [tip]}
     esc = {"step": found.get("step", ""), "rung": rung.name, "cases": list(rung.cases), "landings_exposed": list(found.get("exposed", [])),
@@ -199,7 +307,8 @@ def _open_escape(cfg: Cfg, env: Env, st: dict, now: float) -> str:
     if tip == esc["sha"] or now - st.get("watched_at", 0) < cfg.every_min * 60:  # nothing landed since, or not due: no rung runs
         return "waiting"
     st["watched_at"] = now
-    rungs = counted(env.run_all(tip, st.get("last_green", "")))
+    rungs = tolerated(counted(env.run_all(tip, st.get("last_green", ""))))
+    _record(env, st, tip, rungs, now)
     if rungs and all(r.ok for r in rungs):
         env.row("escape-closed", sha=tip, step=esc["step"])
         st.update(last_green=tip, green_at=now, not_run=0, watched=tip)
@@ -230,14 +339,19 @@ def _age_s(row: dict, now: float) -> float:
         return 0.0
 
 
-def real_env(repo, branch: str, pinned: str, deadline_s: float, lanes: Callable[[], list], front_step: Callable, tell: Callable) -> Env:
+def real_env(repo, branch: str, pinned: str, deadline_s: float, lanes: Callable[[], list], front_step: Callable, tell: Callable,
+             whole: Callable[[str], tuple] | None = None, probe: Callable | None = None, check_runner: str = "") -> Env:
     """The env over the runners: every rung of train.RUNG_ORDER through `train.real_runners` (never this Mac: `infra` makes check_tool.TRAIN_LIMIT
     forbid the local fallback), each cut at one cycle; a rung that proves nothing, runs out of time or fails to start is NOT RUN. A green rung's runner is known only when the rung names it
     (facts carry one for infra); the localhost rule is exact for fakes and for rungs that name theirs.
     ponytail: the rungs run over last-green...tip as a train's would, not over an empty base; a base that is gone falls to the whole tip."""
     from fichero_builder import journal, land_tool, train
 
+    seen: dict = {}  # tip sha -> the whole-suite rung's failing cases, for the bisect's probe
+
     def run(sha: str, name: str, base: str = "") -> Rung:
+        if name == WHOLE:
+            return whole_rung(whole, check_runner, sha)
         try:
             _m, rung, _f = train.real_runners(repo, branch, pinned, f"tip-{sha[:8]}", time.time() + deadline_s, base=base or sha, scans=True,
                                               infra=True, python_at_once=True)
@@ -253,12 +367,20 @@ def real_env(repo, branch: str, pinned: str, deadline_s: float, lanes: Callable[
         return land_tool.resolve_branch(repo, branch)
 
     def run_all(sha: str, last: str) -> list:
-        return [run(sha, n, last) for n in train.RUNG_ORDER]
+        rungs = [run(sha, n, last) for n in train.RUNG_ORDER]
+        if whole:  # the whole Python suite and the guards: a train runs only the dirs a step owes, so this is the rung that sees an unseen red
+            try:
+                rungs.append(whole_rung(whole, check_runner, sha))
+            except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as e:
+                rungs.append(Rung(WHOLE, None, (), check_runner, f"{type(e).__name__}: {e}"[:200]))
+            seen[sha] = rungs[-1].cases
+        return rungs
 
     def bisect(last: str, tipsha: str, name: str) -> dict:
         r = train._git(repo, "rev-list", "--first-parent", "--reverse", f"{last}..{tipsha}" if last else tipsha)
         landings = r.stdout.split()
-        sha = landings[first_red(landings, lambda x: run(x, name, last).ok is False)] if landings else tipsha
+        is_red = whole_is_red(probe, whole, seen.get(tipsha, ())) if name == WHOLE else (lambda x: run(x, name, last).ok is False)
+        sha = landings[first_red(landings, is_red)] if landings else tipsha
         msg = train._git(repo, "log", "-1", "--format=%B", sha).stdout
         step = step_of(msg, [s["step"] for x in lanes() for s in x["steps"]])
         lane = next((x["id"] for x in lanes() for s in x["steps"] if s["step"] == step), "") if step else ""

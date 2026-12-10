@@ -24,7 +24,7 @@ struct ActivityReconnectTests {
     @Test func aSocketErrorIsTheEngineNotBeingThereAndTheBannerSaysSoInWords() {
         #expect(AccessError.classify(socketError) == .engineUnreachable)
         let message = ActivityStore.runLoadFailureMessage(libraryName: "", error: socketError)
-        #expect(message == "Couldn't load activity: the engine could not be reached")
+        #expect(message == "Couldn't load activity: Fichero Server could not be reached")
         #expect(!message.contains("NIO"))
     }
 

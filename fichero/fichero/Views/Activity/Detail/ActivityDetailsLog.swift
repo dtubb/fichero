@@ -129,7 +129,7 @@ struct ActivityDetailsResources: View {
         if let counts = details.counts { ActivityDetailsProgress(counts: counts) }
         ActivityDetailsResources(resources: [
             .init(label: "Started", value: "14:02"), .init(label: "Elapsed", value: "4m 10s"),
-            .init(label: "Cost", value: "$0.0068"), .init(label: "Peak memory, engine", value: "2.0 GB")
+            .init(label: "Cost", value: "$0.0068"), .init(label: "Peak memory, Fichero Server", value: "2.0 GB")
         ])
     }
     .padding()

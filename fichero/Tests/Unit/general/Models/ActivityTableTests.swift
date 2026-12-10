@@ -1254,9 +1254,9 @@ final class ActivityTableTests: XCTestCase {
 
         XCTAssertEqual(row.progressText, "2 of 3", "the run counts its pages from its account")
         XCTAssertEqual(row.errors, 1)
-        XCTAssertEqual(row.peakMemoryText, "Peak memory: engine 2.0 GB, model server 3.5 GB")
+        XCTAssertEqual(row.peakMemoryText, "Peak memory: Fichero Server 2.0 GB, model server 3.5 GB")
         XCTAssertEqual(row.accountDetail,
-                       "p1.png: the provider refused this letter (read twice)\nPeak memory: engine 2.0 GB, model server 3.5 GB")
+                       "p1.png: the provider refused this letter (read twice)\nPeak memory: Fichero Server 2.0 GB, model server 3.5 GB")
         XCTAssertEqual(row.readAgainLabel, "Read the 1 page that failed")
     }
 

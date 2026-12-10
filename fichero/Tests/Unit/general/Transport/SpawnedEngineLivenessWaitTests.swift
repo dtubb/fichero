@@ -99,7 +99,7 @@ struct SpawnedEngineLivenessWaitTests {
         )
         let text = EmbeddedBackendService.foreignEngineDiagnosis(pid: 4242)
         #expect(text.contains("4242"), "the PID we were given must reach the user")
-        #expect(text.contains("Another engine is already serving"))
+        #expect(text.contains("Another copy of Fichero Server is already running"))
         #expect(!text.lowercased().contains("never began serving"))
     }
 
@@ -112,7 +112,7 @@ struct SpawnedEngineLivenessWaitTests {
                 readiness: .identityMismatch(pid: nil), exitDiagnosis: nil, elapsed: 0.1
             ) == .foreignEngineServing(pid: nil)
         )
-        #expect(EmbeddedBackendService.foreignEngineDiagnosis(pid: nil).contains("Another engine is already serving"))
+        #expect(EmbeddedBackendService.foreignEngineDiagnosis(pid: nil).contains("Another copy of Fichero Server is already running"))
     }
 
     /// The cap now means what it says: nothing ever answered. It must point at
@@ -186,8 +186,8 @@ struct SpawnedEngineLivenessWaitTests {
         for reading: EngineReadiness in [.authRejected, .identityMismatch(pid: 7)] {
             #expect(
                 EmbeddedBackendService.spawnWaitStep(
-                    readiness: reading, exitDiagnosis: "The engine exited unexpectedly (code 9).", elapsed: 99
-                ) == .engineExited(diagnosis: "The engine exited unexpectedly (code 9).")
+                    readiness: reading, exitDiagnosis: "Fichero Server exited unexpectedly (code 9).", elapsed: 99
+                ) == .engineExited(diagnosis: "Fichero Server exited unexpectedly (code 9).")
             )
         }
     }
@@ -219,7 +219,7 @@ struct SpawnedEngineLivenessWaitTests {
     @Test("a dead engine fails immediately and carries the log tail")
     func deadEngineFailsImmediatelyWithLogTail() {
         let diagnosis = """
-        The engine exited unexpectedly (exit code 1).
+        Fichero Server exited unexpectedly (exit code 1).
 
         ModuleNotFoundError: No module named 'duckdb'
         """
@@ -265,7 +265,7 @@ struct SpawnedEngineLivenessWaitTests {
             description: "exit code 1",
             tail: "ModuleNotFoundError: No module named 'duckdb'"
         )
-        #expect(diagnosis.contains("The engine exited unexpectedly (exit code 1)."))
+        #expect(diagnosis.contains("Fichero Server exited unexpectedly (exit code 1)."))
         #expect(diagnosis.contains("ModuleNotFoundError: No module named 'duckdb'"))
         #expect(!diagnosis.contains("timeout"))
 
@@ -279,10 +279,10 @@ struct SpawnedEngineLivenessWaitTests {
     func exitDiagnosisBeatsTheCap() {
         let step = EmbeddedBackendService.spawnWaitStep(
             readiness: .notResponding,
-            exitDiagnosis: "The engine exited unexpectedly (code 9).",
+            exitDiagnosis: "Fichero Server exited unexpectedly (code 9).",
             elapsed: 9_999
         )
-        #expect(step == .engineExited(diagnosis: "The engine exited unexpectedly (code 9)."))
+        #expect(step == .engineExited(diagnosis: "Fichero Server exited unexpectedly (code 9)."))
     }
 
     // MARK: - The two ends of the wait

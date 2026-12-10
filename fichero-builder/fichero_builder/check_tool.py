@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 import difflib
 import fcntl
@@ -940,6 +941,7 @@ def run_routed(argv, root, cfg: Config) -> int:
 
 
 HOST_DOWN_S = 600  # a host that failed to connect is not tried for this long, by any ladder or tick (owner 2026-12-01: 164 ssh timeouts overnight)
+SSH_TIMEOUT = 124  # _ssh's code when the command outran its budget (the host connected); ssh's own failure is 255. 124 is timeout(1)'s
 SSH_CONNECT_FAIL = re.compile(r"timed out|connection (refused|closed|reset)|could not resolve|no route|network is unreachable|operation timed out|marked down", re.I)
 
 
@@ -974,14 +976,14 @@ def _host_mark(host: str, down: bool) -> None:
 
 def _ssh(host: str, script: str, timeout_s: float, stdin=None, probe: bool = False) -> subprocess.CompletedProcess:
     """One ssh. A host marked down answers 255 at once without connecting; a connect failure marks it. `probe`: goes through the mark,
-    and a connect clears it."""
+    and a connect clears it. A command that outruns `timeout_s` answers SSH_TIMEOUT, never 255, and marks nothing."""
     if not probe and _host_marked(host):
         return subprocess.CompletedProcess([], 255, b"", f"{host} marked down (a connect failed in the last {HOST_DOWN_S // 60} min)".encode())
     try:
         r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], input=stdin,
                            capture_output=True, timeout=timeout_s)
-    except subprocess.TimeoutExpired as e:  # the command's own budget (ConnectTimeout covers connecting): the host did connect
-        return subprocess.CompletedProcess([], 255, b"", str(e).encode())
+    except subprocess.TimeoutExpired:  # the command's own budget (ConnectTimeout covers connecting): the host did connect
+        return subprocess.CompletedProcess([], SSH_TIMEOUT, b"", f"ssh {host}: the command timed out after {timeout_s:g} s".encode())
     except OSError as e:
         _host_mark(host, True)
         return subprocess.CompletedProcess([], 255, b"", str(e).encode())
@@ -1006,7 +1008,7 @@ def _ship(root, cfg: Config, remote: str = "") -> str:
     # the gate dir and the runner's /tmp are measured apart (#7193): the M4's internal disk sits at 2-4 GB free while its gate dir
     # is on an external disk, so the smaller of the two refused every slot. Each has its own floor.
     df = _ssh(host, f"df -g {base or '.'} | awk 'NR>1 {{print $4}}'; df -g /tmp | awk 'NR>1 {{print $4}}'", 30)
-    if df.returncode == 255:  # ssh's own failure: its reason, not the "marked down" the next ssh would answer
+    if df.returncode in (255, SSH_TIMEOUT):  # ssh's own failure or a hung df: its reason, not the "marked down" the next ssh would answer
         raise OSError(f"{host}: {df.stderr.decode(errors='replace').strip()[-200:]}")
     free = df.stdout.decode().split()
     gate_free, tmp_free = (free + ["", ""])[:2]
@@ -1280,13 +1282,13 @@ XDIST_CODE = (  # runner-cores (owner 2026-12-03: the runners sat at 10% while w
 # ponytail: `-p xdist.plugin` only with autoload off (a rung's env): with it on, xdist's entry point registers it a second time and pytest refuses
 
 
-def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file: bool = False, report_passed: bool = False) -> list[str]:
+def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file: bool = False, report_passed: bool = False, all_reds: bool = False) -> list[str]:
     """The engine-shaped command (cwd = the tree root, the pinned `-c`), or with `package` a whole-tests run: its own
     pytest from that package dir, `-c <package>/pyproject.toml` only when it exists, the package dir FIRST on the path
     (so `from tests import x` finds its own `tests`), and only the plugins installed for it. `per_file` (red-on-base's one
     base run, #6873): no `-x`, collection errors do not stop the run, and the last stdout line is `FILE-RESULTS {json}`
     naming each given file "failed" (a failed test or collection error) or "passed"; a file that ran nothing is left out. A whole-tests run (`package`) has no `-x`, so every failing case is reported;
-    only `per_file` adds `--continue-on-collection-errors` and `FILE-RESULTS`. `report_passed` adds `-rp`: a `PASSED id` line per passing case."""
+    only `per_file` adds `--continue-on-collection-errors` and `FILE-RESULTS`. `all_reds` (verify-all) drops `-x` of the engine-shaped run too. `report_passed` adds `-rp`: a `PASSED id` line per passing case."""
     pkg = Path(root) / package if package else None
     conf = (pkg / "pyproject.toml" if _has(root, f"{package}/pyproject.toml") else None) if pkg else (Path(root) / cfg.pytest_config if cfg.pytest_config else None)
     cfgfile = ["-c", str(conf)] if conf else []
@@ -1297,7 +1299,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file
     if pkg:
         paths.insert(0, str(pkg))
         plugins = [x for p in cfg.pytest_plugins if importlib.util.find_spec(p) for x in ("-p", p)]
-    args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else [] if package else ["-x"]), *(["-rp"] if report_passed else []), *cfgfile, *plugins,
+    args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else [] if package or all_reds else ["-x"]), *(["-rp"] if report_passed else []), *cfgfile, *plugins,
             *(f"--deselect={c}" for c in DESELECT[0]), *files]
     # review 5 N5 + review 6 R1: `python -I` (no PYTHONPATH, no cwd); the tree's folders go in RIGHT AFTER the site-packages
     # directory: after it, so a planted src/pluggy.py shadows no installed package, and before what its .pth files add,
@@ -1334,14 +1336,14 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file
     return [_py(cfg), "-I", "-c", code]
 
 
-def pytest_rung(root, files: list[str], cfg: Config = Config(), timeout_s: float = 1800) -> dict:  # noqa: B008
+def pytest_rung(root, files: list[str], cfg: Config = Config(), timeout_s: float = 1800, all_reds: bool = False) -> dict:  # noqa: B008
     """Named test files only (the env gives a fresh base path, so a run never opens real data)."""
     if not files:
         return run_command("pytest", [sys.executable, "-c", "import sys; sys.exit('no test files named')"], root, 5)
     # safe path comes from `python -I` in pytest_argv (it implies -P): the cwd is not on sys.path, so a worker's pytest.py shadows
     # nothing. NOT a PYTHONSAFEPATH env var: `-I` ignores it for pytest, and every child a test starts inherited it, so a guard
     # script a test runs lost its own dir from sys.path (2026-11-05: test_guardrails_scan_floor red in every safe-path rung)
-    return _run("pytest", pytest_argv(root, files, cfg, per_file=BASE_RUN[0]), root, timeout_s, cfg, None, remote=True)
+    return _run("pytest", pytest_argv(root, files, cfg, per_file=BASE_RUN[0], all_reds=all_reds), root, timeout_s, cfg, None, remote=True)
 
 
 def whole_tests_rung(root, tests_dir: str, cfg: Config = Config(), timeout_s: float = 1800, files: tuple = ()) -> dict:  # noqa: B008
@@ -1439,20 +1441,21 @@ def _base_runs(base, files: list[str], cfg: Config, timeout_s: float) -> dict[st
 
 
 @_heavy("the full engine suite", local_only=True)
-def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: float) -> dict:
+def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: float, all_reds: bool = False) -> dict:
     """The green run: the engine-shaped pytest over the changed test files, then each whole-tests dir as its own pytest.
-    One row: the first red (or the last green) as the row's own fields, `runs` = every command and its tail."""
+    One row: the first red (or the last green) as the row's own fields, `runs` = every command and its tail. A red package or dir stops the
+    ones after it (a ladder's speed) unless `all_reds` (verify-all, #7410): every package and dir runs to the end, without `-x`, and `runs` lists every red."""
     runs = []
     # a whole_tests FILE (a tree-scanning guardrail test, 2026-11-08) runs engine-shaped beside the changed tests; a dir runs whole
     files = list(dict.fromkeys([*files, *(d for d in whole if d.endswith(".py"))]))
     whole = tuple(d for d in whole if not d.endswith(".py"))
     expected = len(_by_package(files)) + len(whole)
     for fs in _by_package(files):
-        if runs and not runs[-1]["ok"]:
+        if runs and not runs[-1]["ok"] and not all_reds:
             break
-        runs.append(_retry_flake(lambda fs=fs: pytest_rung(tree, fs, cfg, timeout_s), pytest_rung(tree, fs, cfg, timeout_s), "green-run"))
+        runs.append(_retry_flake(lambda fs=fs: pytest_rung(tree, fs, cfg, timeout_s, all_reds), pytest_rung(tree, fs, cfg, timeout_s, all_reds), "green-run"))
     for d in whole:
-        if runs and not runs[-1]["ok"]:
+        if runs and not runs[-1]["ok"] and not all_reds:
             break
         runs.append(_retry_flake(lambda d=d: whole_tests_rung(tree, d, cfg, timeout_s), whole_tests_rung(tree, d, cfg, timeout_s), "green-run"))
     if not runs:  # 2026-11-30 train-20261130-094603: a bisect half with no test files and no whole dirs crashed on runs[-1]
@@ -2828,24 +2831,29 @@ def _no_case_exit(row: dict) -> bool:
     return bool(re.search(r"\b\d+ passed\b", out)) and not re.search(r"^(?:FAILED|ERROR) |\b\d+ (?:failed|errors?)\b|ERROR collecting", out, re.M)
 
 
-def _keep_base_reds(ids: list[str], since: str, line: str) -> None:
+def _keep_base_reds(ids: list[str], since: str, line: str | Callable[[str], str], plan: str = "", file: str = BASE_REDS_FILE) -> list[str]:
+    """Record `ids` as red on the base (`line`: their failure line, or a function of the id); returns the ids that were not in `file` before.
+    `plan` (the nightly's tip run) names the test plan the case failed in."""
     with journal.Lock("base-reds"):
-        f = journal.STATE / BASE_REDS_FILE
+        f = journal.STATE / file
         try:
             d = json.loads(f.read_text())
         except (OSError, ValueError):
             d = {}
-        for c in ids:
-            d.setdefault(c, {"first_seen": time.time(), "line": line, "base": since})
+        new = [c for c in ids if c not in d]
+        for c in new:
+            d[c] = {"first_seen": time.time(), "line": line(c) if callable(line) else line, "base": since, **({"plan": plan} if plan else {})}
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(d, indent=1))
+        return new
 
 
 def _tree_ids(tree, ids: list[str], whole: tuple) -> dict[str, str]:
-    """{failing id: the same id from the tree root}. A whole-tests run's ids are relative to ITS rootdir (the tests dir, or its
-    package), so the engine-shaped base run from the root found none of them (exit 4) and every whole-tests red was NOT RUN."""
+    """{failing id: the same id from the tree root}. A whole-tests run names its ids from its package (the tests dir's parent,
+    `whole_tests_rung`), so the engine-shaped base run from the root found none of them (exit 4) and every whole-tests red was
+    NOT RUN. An id found under no package stays as named."""
     root, out = Path(tree), {}
-    dirs = ("", *(p for d in whole if not d.endswith(".py") for p in (d, str(Path(d).parent))))
+    dirs = ("", *(str(Path(d).parent) for d in whole if not d.endswith(".py")))
     for i in ids:
         f, sep, case = i.partition("::")
         pre = next((p for p in dirs if (root / p / f).is_file()), "")
@@ -2857,8 +2865,8 @@ def _judge_head_red(here: dict, base, head_tree, files: list[str], whole: tuple,
     """A red head run judged by its failing test ids (never the output tail). Exit non-zero with no failing id: rerun once, then NOT RUN
     with the exit status. Failing ids that all fail on base too (the base run is the ids themselves, on the base tree) are a `base-red`
     row and base-reds.json, and the head runs again without them, so a head-only failure behind them still shows. Any head-only id is a
-    plain red naming N on head, M of them on base, the ids: no approve action. A whole-tests run names its ids from its own pytest
-    rootdir (the tests dir or its package), so the base run gets them placed in the tree first (`_tree_ids`)."""
+    plain red naming N on head, M of them on base, the ids: no approve action. A whole-tests run names its ids from its package (the
+    tests dir's parent), so the base run gets them placed in the tree first (`_tree_ids`)."""
     left_out: list[str] = []
     seen: list[str] = []
     on_base: set[str] = set()
@@ -3265,6 +3273,8 @@ def ui(root, changed: list[str], cfg: Config) -> dict:
     gui = _ssh(host, "launchctl print gui/$(id -u) >/dev/null 2>&1", 30)
     if gui.returncode == 255:
         return _rung_not_run("ui", f"runner {host} unreachable", gui.stderr.decode(errors="replace"))
+    if gui.returncode == SSH_TIMEOUT:
+        return _rung_not_run("ui", f"runner {host}: the GUI-session check timed out", gui.stderr.decode(errors="replace"))
     if gui.returncode:
         return _rung_not_run("ui", f"no logged-in GUI session for the ssh user on {host}")
     argv = (*cfg.build[:-1], *(f"-only-testing:{t}" for t in cfg.ui_tests), "test")

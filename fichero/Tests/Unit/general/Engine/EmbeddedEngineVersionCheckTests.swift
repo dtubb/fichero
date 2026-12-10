@@ -47,7 +47,7 @@ struct EmbeddedEngineVersionCheckTests {
         #expect(verdict == .mismatch(running: "2026.8.27", expected: "2026.9.1b2"))
         #expect(
             EmbeddedEngineVersionCheck.warning(for: verdict)
-                == "Embedded engine is 2026.8.27, app expected 2026.9.1b2 — restage the engine."
+                == "Embedded Fichero Server is 2026.8.27, app expected 2026.9.1b2 — restage it."
         )
     }
 

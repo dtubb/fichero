@@ -37,8 +37,9 @@ final class AppSourceTests: XCTestCase {
     }
 
     /// Xcode Cloud: the checkout is at $CI_PRIMARY_REPOSITORY_PATH and the
-    /// calling file's path leads nowhere near it, so the variable is read first.
-    func testTheXcodeCloudCheckoutPathIsReadFirst() throws {
+    /// calling file's path leads nowhere near it, so the variable is the answer
+    /// when the walk from the calling file finds nothing.
+    func testTheXcodeCloudCheckoutPathIsUsedWhenTheWalkFindsNothing() throws {
         let checkout = FileManager.default.temporaryDirectory
             .appendingPathComponent("appsource-ci-\(UUID().uuidString)")
         try FileManager.default.createDirectory(
@@ -56,6 +57,23 @@ final class AppSourceTests: XCTestCase {
             root.resolvingSymlinksInPath().path,
             checkout.appendingPathComponent("fichero/fichero").resolvingSymlinksInPath().path
         )
+    }
+
+    /// A runner that sets the variable to a tree the test account cannot read
+    /// must not redirect a checkout that holds the calling file.
+    func testTheWalkFromTheCallingFileBeatsTheCheckoutVariable() throws {
+        let decoy = FileManager.default.temporaryDirectory
+            .appendingPathComponent("appsource-decoy-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(
+            at: decoy.appendingPathComponent("fichero/fichero/Models"),
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: decoy) }
+
+        let walked = try AppSource.root(environment: [:])
+        let withVariable = try AppSource.root(environment: ["CI_PRIMARY_REPOSITORY_PATH": decoy.path])
+
+        XCTAssertEqual(withVariable.path, walked.path)
     }
 
     func testItReadsAFileThroughTheRoot() throws {

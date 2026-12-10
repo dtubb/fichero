@@ -18,13 +18,14 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable
 
-from fichero_builder import client, journal
+from fichero_builder import client, journal, tip_full
 
 LOG_DAYS = 7  # a night's whole part logs (state/nightly/logs/NIGHT/PART.log) are kept this many days
 BUILD_LOG_LINES = (" error: ", "failed", ".xcresult")  # the lines of the app build's log that a red row keeps beside its tail
 KEYS = ("no_new_steps_at", "freeze_at", "check_runner", "build_machine", "smoke_machine", "publish", "check_footprint_mb")
 OPTIONAL = {"notarize_timeout_min": 90, "smoke_fallbacks": ()}  # local.nightly.notarize-own-timeout
 BUILD_S = 7200  # the DMG part's build budget; notarization (the app and the DMG, two round trips) gets its own on top (notarize_budget_s)
+TIP_S = 10800  # one plan of the tip run's budget
 NOTARY_POLL_S = 20  # scripts/notarize.sh polls `notarytool info` this often (FICHERO_NOTARY_POLL_SECONDS)
 
 
@@ -32,6 +33,9 @@ def notarize_budget_s(cfg: "Cfg") -> int:
     """Seconds the DMG part allows for notarization: two submit-then-poll round trips (the app, then the DMG) of the configured minutes."""
     return 2 * cfg.notarize_timeout_min * 60
 GRACE = timedelta(hours=6)  # a loop that is down over the freeze starts that night's nightly only until six hours after it
+GREEN_MAX_AGE = timedelta(hours=24)  # a tip-green.json older than this is no candidate
+RECHECK = timedelta(minutes=30)  # a night with no green tip looks again this often
+GIVE_UP_AT = 8  # ... until this hour (local), then gives up for the day
 MEDIAN_OF = 10  # a lane's median land time is over its last ten landed steps
 
 
@@ -128,16 +132,71 @@ def hold_why(now: datetime, cfg: Cfg, median: Callable[[], float | None]) -> str
     return ""
 
 
-def candidate_due(now: datetime, cfg: Cfg, read: Callable[[], list[dict]]) -> str:
-    """The night's key (its no_new_steps_at date) when `now` is past the freeze of the night that has no candidate row yet, else ''.
-    A night's key is the date its window opened; a freeze more than GRACE ago is not started late."""
+def give_up_at(freeze: datetime) -> datetime:
+    """When a night with no green tip stops waiting: the first 08:00 after its freeze, and never earlier than GRACE after it."""
+    at = freeze.replace(hour=GIVE_UP_AT, minute=0, second=0, microsecond=0)
+    if at <= freeze:
+        at += timedelta(days=1)
+    return max(at, freeze + GRACE)
+
+
+def _night_of(now: datetime, cfg: Cfg) -> tuple[str, datetime]:
+    """(the key of the night `now` is in or has just left, its freeze)."""
     start, freeze = window(now, cfg)
     if now < freeze:  # inside the window, or before the first: the night that just ended is the previous one
         start, freeze = window(start - timedelta(seconds=1), cfg)
-    key = f"{start:%Y-%m-%d}"
-    if now < freeze or now - freeze > GRACE or any(r.get("event") == "nightly" and r.get("state") == "candidate" and r.get("night") == key for r in read()):
+    return f"{start:%Y-%m-%d}", freeze
+
+
+def _has(rows: list[dict], night: str, *states: str) -> bool:
+    return any(r.get("event") == "nightly" and r.get("state") in states and r.get("night") == night for r in rows)
+
+
+_SETTLED: set = set()  # (state dir, night) pairs that have a candidate or gave-up row: no later tick reads the journal for them
+
+
+def green_candidate(now: datetime, rows: list[dict]) -> str:
+    """local.nightly.release-from-green-tip: the sha in tip-green.json when it is younger than GREEN_MAX_AGE and newer than the last published
+    release (another sha, greened later); "" when there is none."""
+    from fichero_builder import tip_watch
+    g = tip_watch.green()
+    if not g.get("sha") or not 0 <= now.timestamp() - g.get("time", 0) <= GREEN_MAX_AGE.total_seconds():
         return ""
-    return key
+    last = next((r for r in reversed(rows) if r.get("event") == "nightly" and r.get("state") == "published"), None)
+    if last and (last.get("sha") == g["sha"] or g.get("time", 0) <= datetime.fromisoformat(last["ts"]).timestamp()):
+        return ""
+    return g["sha"]
+
+
+def candidate_sha(now: datetime, cfg: Cfg, alert: Callable[[str], None]) -> tuple[str, str]:
+    """(the night's key, the sha to freeze) when a night is due and a green tip is there; ("", "") otherwise. Due: past the freeze, no `candidate`
+    or `gave-up` row for the night. With no green tip: no candidate row, one alert naming the tip's reds on the first look, a `waiting` row each
+    RECHECK, and one `gave-up` alert once past `give_up_at`. The journal is read (its nightly rows only, incrementally) only past the freeze."""
+    key, freeze = _night_of(now, cfg)
+    if now < freeze or (str(journal.STATE), key) in _SETTLED:
+        return "", ""
+    rows = journal.read_cached(markers=(b'"nightly"',))
+    if _has(rows, key, "candidate", "gave-up"):
+        _SETTLED.add((str(journal.STATE), key))  # decided: later ticks read nothing
+        return "", ""
+    if now > give_up_at(freeze):
+        if now - give_up_at(freeze) < GREEN_MAX_AGE:  # an old night the loop slept through is not alerted
+            journal.append("nightly", state="gave-up", night=key, sha="", detail="no green tip before the deadline")
+            alert(f"the nightly of {key} did not start: no green tip by {give_up_at(freeze):%H:%M}; it is skipped for the day")
+        _SETTLED.add((str(journal.STATE), key))
+        return "", ""
+    if sha := green_candidate(now, rows):
+        return key, sha
+    waits = [r for r in rows if r.get("event") == "nightly" and r.get("state") == "waiting" and r.get("night") == key]
+    if waits and now - datetime.fromisoformat(waits[-1]["at"]) < RECHECK:
+        return "", ""
+    from fichero_builder import tip_watch
+    reds = tip_watch.read().get("reds", [])
+    journal.append("nightly", state="waiting", night=key, sha="", at=now.isoformat(), detail="no green tip in 24 h")
+    if not waits:
+        alert(f"the nightly of {key} waits for a green tip (none in 24 h); the tip's reds: {', '.join(reds)[:300] or 'none named'}; "
+              f"it looks again every {RECHECK.seconds // 60} min until {GIVE_UP_AT:02d}:00")
+    return "", ""
 
 
 def logs_dir(night: str) -> Path:
@@ -173,7 +232,7 @@ def red_detail(output: str) -> str:
 class Runners:
     """What the nightly does to the world; each takes the frozen sha and returns (rc, output). The tests replace them."""
     head: Callable[[], str]               # the integration head now
-    check: Callable[[str], tuple]         # verify-all --full in a clean tree at sha on check_runner
+    check: Callable[..., tuple]           # (sha, part='check') verify-all --full in a clean tree at sha on check_runner
     dmg: Callable[[str], tuple]           # a clean tree at sha, auto-notes, then the dev DMG on build_machine
     smoke: Callable[[str], tuple]         # the smoke of that DMG on smoke_machine
     publish: Callable[[str], tuple]       # the GitHub dev prerelease and TestFlight
@@ -181,10 +240,26 @@ class Runners:
     test_list: Callable[[str], str]       # sha -> what to try, one text
     cleanup: Callable[[str], tuple] | None = None  # after a green publish: the local DMGs, archives and staging of that and older releases are deleted
     sizes: Callable[[], str] | None = None         # the build folders' sizes, one line each, for the report
+    tip: Callable[[str, str, str], tuple] | None = None  # (plan, sha, night) -> one plan of tip_full.PLANS on the frozen sha; None = off
+    probe: Callable[[str, str], bool] | None = None  # (sha, pytest id) -> the test fails at that sha, in its own clone (the tip watch's bisect)
+    tree: str = ""                                 # the worktree of the base-reds-now lane, where the tip run's steps are queued
     ci: Callable[[str, str], tuple] | None = None  # (sha, night) -> hosted CI on the frozen sha (local.ci.nightly-gate-on-the-frozen-sha); None = off
 
 
 def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> bool:
+    """The nightly's parts (`_run_parts`) with the tip run (tip_full) beside them: it starts on its own thread, nothing in the parts waits
+    for it, and the night's process ends only after it (a red case is a base red and a step, never a red night)."""
+    tip = threading.Thread(target=tip_full.run, args=(r.tip, sha, night, r.tree), name="tip-full") if r.tip else None
+    if tip:
+        tip.start()
+    try:
+        return _run_parts(cfg, r, sha, night, alert)
+    finally:
+        if tip:
+            tip.join()
+
+
+def _run_parts(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> bool:
     """The nightly of one frozen sha: check and DMG together, then the smoke, then the publish and the text, only if all green.
     A red part: nothing is published and ONE alert names the part. Returns whether it published."""
     def row(state, detail=""):
@@ -236,17 +311,16 @@ def when_due(cfg: Cfg | None, r: Runners | None, now: datetime, alert: Callable[
     which a loop re-exec neither waits for nor kills), else in a thread as before."""
     if cfg is None or r is None:
         return
-    night = candidate_due(now, cfg, journal.read)
+    night, sha = candidate_sha(now, cfg, alert)
     if not night:
         return
-    sha = r.head()
     if spawn is not None and chains is not None:
         # 2026-11-25 03:23: the candidate row was written and the loop restarted before its thread ran the night; the night was lost.
         # The detached process starts FIRST: a restart before the row below starts it again, and a live pid refuses a second one
         spawn(sha, night)
-        journal.append("nightly", state="candidate", night=night, sha=sha, detail="the integration head at the freeze")
+        journal.append("nightly", state="candidate", night=night, sha=sha, detail="the green tip at the freeze")
         return
-    journal.append("nightly", state="candidate", night=night, sha=sha, detail="the integration head at the freeze")
+    journal.append("nightly", state="candidate", night=night, sha=sha, detail="the green tip at the freeze")
     if chains is None:
         run_night(cfg, r, sha, night, alert)
     else:
@@ -321,11 +395,18 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
         # excluded: .gitignore's `.venv/` matches a directory, not a link, so the link would make the clone read as dirty
         return f" && ln -sfn {_q(venv)} {_q(t)}/.venv && echo .venv >> {_q(t)}/.git/info/exclude" if machine == "local" and venv else ""
 
-    def check(sha):
-        t = tree(cfg.check_runner, "check")
+    def check(sha, part="check"):  # the tip watch's whole-suite run passes its own part: a clone of its own, never the nightly's mid-run
+        t = tree(cfg.check_runner, part)
         # a remote Mac has no jail user: the check runs as the ssh login user, its journal beside the tree (not the loop's state path)
         where = f"--no-jail --state {_q(t + '-state')}" if cfg.check_runner != "local" else f"--state {shlex.quote(str(state))}"
         return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)}/fichero-builder && GATE_FOOTPRINT_MB={cfg.check_footprint_mb} PYTHONPATH=. python3 -m fichero_builder verify-all --full --root {_q(t)} {where}", 14400, tail=None)
+
+    def probe(sha, case):
+        t = tree(cfg.check_runner, "tip-probe")
+        f = case.partition("::")[0]
+        script = (f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && {{ [ -e {shlex.quote(f)} ] || cd fichero-server; }} && "
+                  f"python3 -m pytest {shlex.quote(case)} -q -p no:cacheprovider")
+        return _on(cfg.check_runner, script, 3600)[0] == 1  # pytest's 1 = the test failed; any other code (no such test, not run) is no red
 
     def dmg(sha):
         t = tree(cfg.build_machine, "dmg")
@@ -370,6 +451,13 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
         dirs = " ".join(f"{_q(t)}/{d}" for d in ("build", "fichero/build", "fichero-server/build"))
         return _on(cfg.build_machine, f"du -sh {dirs} 2>/dev/null; true", 600)[1].strip()
 
+    def tip(plan, sha, night):
+        t = tree(cfg.build_machine, "tip")
+        results = f"{t}-results/tip-{plan}.xcresult"
+        keep = f"if [ -d {_q(results)} ]; then cp -R {_q(results)} {_q(str(logs_dir(night)))}/ 2>/dev/null; fi"
+        return _on(cfg.build_machine, f"{env(cfg.build_machine)}{_clean_tree(origin, sha, t)} && mkdir -p {_q(t)}-results && "
+                   f"({tip_full.shell(plan, _q(t), _q(results))}); rc=$?; {keep}; exit $rc", TIP_S, tail=None)
+
     def head():
         out = subprocess.run(["git", "-C", str(root), "rev-parse", f"origin/{branch}"], capture_output=True, text=True)
         if out.returncode:
@@ -384,7 +472,7 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
     hosted = ci.Hosted(cic, str(root)) if cic.nightly else None
     ci_part = (lambda sha, night: ci.nightly_part(cic, hosted, sha, night, lambda m: (texter or text_owner)(m))) if hosted else None
     return Runners(head=head, check=check, dmg=dmg, smoke=smoke, publish=publish, text=texter or text_owner, test_list=test_list, cleanup=cleanup, sizes=sizes,
-                   ci=ci_part)
+                   tip=tip, probe=probe, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
 
 
 def project_venv(root) -> str:
@@ -536,4 +624,5 @@ def status(rows: list[dict], nights: int = 3) -> list[str]:
         for r in (r for r in rows if r.get("event") == "nightly" and r.get("night") == n):
             red = str(r.get("state", "")).endswith("-red")
             out.append(f"  {r['ts']} {r['state']}" + (f"  log: {r['log']}" if red and r.get("log") else ""))
+        out += [f"  {tip_full.line(r)}" for r in rows if r.get("event") == "tip-full" and r.get("night") == n]
     return out

@@ -150,9 +150,9 @@ enum EngineWebViewError: Error, LocalizedError {
         case .malformedURL(let url):
             return "Malformed fichero-server URL: \(url?.absoluteString ?? "nil")"
         case .httpStatus(let status, let path):
-            return "Engine returned HTTP \(status) for \(path)"
+            return "Fichero Server returned HTTP \(status) for \(path)"
         case .responseTooLarge(let actualBytes, let limitBytes):
-            return "Engine response of \(actualBytes) bytes exceeds the \(limitBytes)-byte limit"
+            return "Fichero Server response of \(actualBytes) bytes exceeds the \(limitBytes)-byte limit"
         }
     }
 }
@@ -176,9 +176,9 @@ extension EngineWebViewError: CustomNSError {
 
     static func words(forStatus status: Int) -> String {
         switch status {
-        case 404: return "The engine does not have this page yet. Its library may still be opening."
-        case 500...599: return "The engine is busy or hit a problem (HTTP \(status))."
-        default: return "The engine refused this page (HTTP \(status))."
+        case 404: return "Fichero Server does not have this page yet. Its library may still be opening."
+        case 500...599: return "Fichero Server is busy or hit a problem (HTTP \(status))."
+        default: return "Fichero Server refused this page (HTTP \(status))."
         }
     }
 }

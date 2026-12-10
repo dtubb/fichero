@@ -1002,7 +1002,7 @@ Owner, 2026-12-08, adds (bug #7330, through the manager): every row has Restart.
   Acceptance: a page that ran six steps shows its lines for each; a waiting row says nothing written. *Built 2026-11-14
   night:* a paused row's line ("Paused: <row>: <why>") is the person's, a warning, so Problems shows it (engine,
   `test_the_paused_rows_log_says_why_it_is_paused`); an empty log says "Nothing written" only for a row not started, "No
-  problems in this row's log." under Problems, and "The engine wrote no lines for this row." for one that ran
+  problems in this row's log." under Problems, and "Fichero Server wrote no lines for this row." for one that ran
   (`ActivityLogFilter.emptyWords`). *Built 2026-11-28:* the raw text of the pause's cause is a line of the row's log
   ("<error type>: <error text>", a warning among the developer's lines, so Everything shows it; engine,
   `test_the_paused_rows_log_keeps_the_raw_text_of_its_cause`). *Not yet:* a test of the acceptance's first half, a page
@@ -1995,7 +1995,7 @@ builder (not injected services) under `fichero/Tests/Unit/general/Models/`.
   (`activity.spinner-reflects-process-liveness`, `activity.stale-runs-settle-across-restarts`).
   A failed load says what failed and clears itself. The refusal that used to stick was a 401
   `bootstrap_mismatch`: the app's first requests after an engine respawn still carry the previous
-  token (#5431). The footer names the cause (the engine refused the app's credentials, or could not
+  token (#5431). The footer names the cause (Fichero Server refused the app's credentials, or could not
   be reached) rather than only a library. A later successful load clears it, and it is retried on
   reconnect. **Built 2026-10-04** for the failed load: `ActivityService.listWorkflowRuns` throws a
   401/403 as a typed `AccessError`; `ActivityStore.runLoadFailureMessage` names the cause, keyed by
@@ -2021,8 +2021,8 @@ builder (not injected services) under `fichero/Tests/Unit/general/Models/`.
   *Not pinned: the drawn rows.*
 - `activity.window.refusal-names-its-cause` — **[OK]** (#5469) a refused project says why, from
   the engine's typed error body, not a guess: a 403 coded `library_outside_allowed_locations` (the
-  roots check) reads "the engine isn't allowed to open the project from where it's saved"; another
-  coded refusal reads as the engine wrote it; a 401, or a 403 with no code, reads "the engine refused
+  roots check) reads "Fichero Server isn't allowed to open the project from where it's saved"; another
+  coded refusal reads as the engine wrote it; a 401, or a 403 with no code, reads "Fichero Server refused
   the app's credentials". The jobs poll (`GET /api/activity/jobs`) and the run list feed the same
   footer: `ActivityService.getBackgroundJobs` throws a refusal as a typed `AccessError` like
   `listWorkflowRuns`, and `ActivityStore` keeps one line per library and read (the same cause says
@@ -2598,11 +2598,11 @@ and node, not by job); a retry action for failed pages.
   a queued page's "is a page outside the queue reading" check is `_kraken_busy(queued)`, which does not count the lane's own other
   Kraken pages (same test file).
 - `activity.engine.first-request-logged` — **[OK]** (#5868; green on the Pro, single file, 2026-10-21, r1-steps-c15: `fichero-server/tests/unit/api/test_first_request_logged_5868.py::test_each_transport_is_named_once_and_only_by_name`) the engine logs `first request on <uds|https|http> after start` once per transport per engine life (`transport_diagnostics.note_first_request`, called by one middleware in `api/main.py`): the transport's name only, no path, address, header or token, so a repro can tell requests that never arrived from ones that arrived and failed. Uvicorn gives a Unix socket a `(path, None)` server and a TCP listener a port; the scheme names https against plain http (`fichero-server/tests/unit/api/test_first_request_logged_5868.py`, unrun).
-- `activity.stream-reconnects-after-a-sharing-switch` — **[PARTIAL]** (#5912; release bar #5910 item 7; Swift, built, unrun until a Pro build; tests `fichero/Tests/Unit/general/Models/ActivityStreamRecoveryTests.swift`) after Sharing or Multi-user is switched and the engine restarts (#5909), Activity's live stream comes back by itself and the person relaunches nothing. Today's jobs read already says so and re-reads (`activity.reconnects-after-engine-restart`); the live stream (`/api/activity/stream`) now does the same: each failed attempt re-resolves the endpoint (the engine may now be dialled another way, as for the jobs read), the first successful connect after a drop reads the run list again (events sent while it was away are not replayed, so the list is read, not assumed), and while it is down Activity's pill says "Reconnecting to the engine…" with a "Reconnect now" button beside it (`ActivityStore.livePillMessage`: only while the stream retries by itself; a refused stream and every other screen's pill keep "Live updates paused"). Re-reading the endpoint is a no-op unless it changed (`FicheroClient.reconfigure` returns early when URL and mode are the same), and the run-list re-read patches rows in place (`patchRun`), never a wholesale replace. A clean server-side rotation is not a drop and re-reads nothing. A 403 is still terminal (`activity.window.honest-state`). *Not built: the two-engine test that switches Sharing mid-run and sees the run's next event arrive (#5911's harness); the owner's live try.*
+- `activity.stream-reconnects-after-a-sharing-switch` — **[PARTIAL]** (#5912; release bar #5910 item 7; Swift, built, unrun until a Pro build; tests `fichero/Tests/Unit/general/Models/ActivityStreamRecoveryTests.swift`) after Sharing or Multi-user is switched and the engine restarts (#5909), Activity's live stream comes back by itself and the person relaunches nothing. Today's jobs read already says so and re-reads (`activity.reconnects-after-engine-restart`); the live stream (`/api/activity/stream`) now does the same: each failed attempt re-resolves the endpoint (the engine may now be dialled another way, as for the jobs read), the first successful connect after a drop reads the run list again (events sent while it was away are not replayed, so the list is read, not assumed), and while it is down Activity's pill says "Reconnecting to Fichero Server…" with a "Reconnect now" button beside it (`ActivityStore.livePillMessage`: only while the stream retries by itself; a refused stream and every other screen's pill keep "Live updates paused"). Re-reading the endpoint is a no-op unless it changed (`FicheroClient.reconfigure` returns early when URL and mode are the same), and the run-list re-read patches rows in place (`patchRun`), never a wholesale replace. A clean server-side rotation is not a drop and re-reads nothing. A 403 is still terminal (`activity.window.honest-state`). *Not built: the two-engine test that switches Sharing mid-run and sees the run's next event arrive (#5911's harness); the owner's live try.*
 - `activity.reconnects-after-engine-restart` — **[PARTIAL]** (#5868) (owner, 2026-10-19 20:14, P1: Activity could not load after Sharing was
   turned on; `briefs/activity-after-sharing-restart-2026-10-19.md`) after the engine restarts, Activity loads again without the
   person doing anything: a jobs read that finds the engine not there (a `URLError`, or the socket layer's `NIOCore.IOError`,
-  "error 1") says so in the footer in words ("Couldn't load activity: the engine could not be reached"), never the raw socket
+  "error 1") says so in the footer in words ("Couldn't load activity: Fichero Server could not be reached"), never the raw socket
   text; reads again after 2, 4, 8, 16, then every 30 s; and when one answers, the footer line clears and the run list is
   read again (`ActivityStore.jobsPollFailed` / `jobsPollSucceeded`, the window reloads on `refreshToken`); and each failed read re-resolves the endpoint (`FicheroClient.reconfigure(baseURL:transportMode:)` from `EngineConfig`: a changed socket path, or a move between the socket and the https listener, gets a new transport and pool instead of redialling the first connect's) (`fichero/fichero-api-client/Tests/FicheroAPIClientTests/TransportModeTests.swift`)
   (`fichero/Tests/Unit/general/Models/ActivityReconnectTests.swift`; needs compile). NOT shown to be the cause: why the

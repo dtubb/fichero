@@ -68,7 +68,7 @@ struct UsersContent: View {
                 ContentUnavailableView(
                     "No accounts",
                     systemImage: "person.2",
-                    description: Text("No user accounts were returned by the engine.")
+                    description: Text("No user accounts were returned by Fichero Server.")
                 )
             case .accountDetails:
                 accountList

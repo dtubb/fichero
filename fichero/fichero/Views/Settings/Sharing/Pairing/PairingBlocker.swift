@@ -33,7 +33,7 @@ enum PairingBlocker: Equatable {
     var headline: String {
         switch self {
         case .engineIsRemote: return "This project is hosted on another machine"
-        case .engineNotRunning: return "Fichero's engine isn't running"
+        case .engineNotRunning: return "Fichero Server isn't running"
         case .sharingNotStarted: return "Sharing hasn't started yet"
         case .addressMissing: return "Fichero needs this Mac's address"
         case .addressInsecure: return "Sharing needs HTTPS"

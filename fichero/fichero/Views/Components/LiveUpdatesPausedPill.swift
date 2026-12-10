@@ -14,7 +14,7 @@ struct LiveUpdatesPausedPill: View {
     /// Reconnect button).
     static let pausedMessage = "Live updates paused"
     /// Activity only, while its stream is really retrying by itself (#5912).
-    static let reconnectingMessage = "Reconnecting to the engine…"
+    static let reconnectingMessage = "Reconnecting to Fichero Server…"
     static let reconnectNowTitle = "Reconnect now"
 
     /// Headline text. Defaults to the dropped-stream wording; an access-denied

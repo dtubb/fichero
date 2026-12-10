@@ -133,7 +133,7 @@ final class LooveCoverageService {
         if matrix?.rows.isEmpty ?? true {
             errorMessage = failedThisRun.isEmpty
                 ? "No models returned coverage data yet. Configure a provider in AI settings, then generate again."
-                : "Couldn't load language coverage. Check that a model provider is configured and the engine is running."
+                : "Couldn't load language coverage. Check that a model provider is configured and Fichero Server is running."
         }
     }
 
