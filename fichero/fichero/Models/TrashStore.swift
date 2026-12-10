@@ -91,6 +91,9 @@ struct EmptyTrashQuestion: Equatable {
 @Observable
 final class TrashStore: ChangeEventConsumer {
     private(set) var entries: [TrashEntry] = []
+    /// The same rows as documents, in the engine's order: what the folder list view draws when the Trash is opened
+    /// (`safety.trash.opens-like-any-folder`).
+    private(set) var documents: [Document] = []
     private(set) var hasLoaded = false
     /// The engine's last sentence about what happened ("Put back in Sources: its folder is in the
     /// Trash."); the pane shows it until the next action.
@@ -102,6 +105,7 @@ final class TrashStore: ChangeEventConsumer {
 
     @ObservationIgnored private let client: FicheroClient
     @ObservationIgnored private let actions: ActionLibraryService
+    @ObservationIgnored private let documentService: DocumentService
     @ObservationIgnored private let reloadDebouncer: ReloadDebouncer
 
     init(
@@ -110,6 +114,7 @@ final class TrashStore: ChangeEventConsumer {
     ) {
         self.client = client
         self.actions = actions ?? ActionsService(client: client)
+        self.documentService = DocumentService(ficheroClient: client)
         self.entries = entries
         self.reloadDebouncer = reloadDebouncer
     }
@@ -121,7 +126,9 @@ final class TrashStore: ChangeEventConsumer {
         do {
             switch try await client.api.listDeletedDocumentsApiDocumentsTrashGet(query: .init()) {
             case .ok(let success):
-                merge(try success.body.json.items.map(TrashEntry.init))
+                let items = try success.body.json.items
+                merge(items.map(TrashEntry.init))
+                documents = try items.map(document)
                 hasLoaded = true
                 errorMessage = nil
             case .unprocessableContent:
@@ -133,6 +140,13 @@ final class TrashStore: ChangeEventConsumer {
             if error.isCancellationError { return }
             errorMessage = "Could not read the Trash: \(error.localizedDescription)"
         }
+    }
+
+    /// One listed item as the `Document` the folder view draws: the listing's row carries every field a document
+    /// has, so it is read as one and goes through the one wire-to-document converter.
+    private func document(_ item: Components.Schemas.TrashItem) throws -> Document {
+        let wire = try JSONDecoder().decode(Components.Schemas.Document.self, from: JSONEncoder().encode(item))
+        return try documentService.convertToDocument(wire)
     }
 
     /// Bring `entries` to `fresh` by id, touching only what changed.
@@ -172,6 +186,7 @@ final class TrashStore: ChangeEventConsumer {
                     )
                     if let sentence = result.resultObjectStrings["put_back"]?["message"] { said.append(sentence) }
                     self.entries.removeAll { $0.id == id }
+                    self.documents.removeAll { $0.id == id }
                     return [result.auditId]
                 }
             )
@@ -222,6 +237,7 @@ final class TrashStore: ChangeEventConsumer {
             case .ok(let success):
                 let result = try success.body.json
                 entries.removeAll()
+                documents.removeAll()
                 notice = result.documents == 1 ? "Deleted 1 item for good." : "Deleted \(result.documents) items for good."
                 errorMessage = nil
             case .unprocessableContent:

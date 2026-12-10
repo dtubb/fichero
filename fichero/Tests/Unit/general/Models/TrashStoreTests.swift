@@ -137,6 +137,23 @@ struct TrashStoreTests {
         #expect(!store.isEmpty && store.errorMessage == nil)
     }
 
+    @Test("safety.trash.opens-like-any-folder: the listing also feeds the folder view's documents, in the engine's order")
+    func theListingFeedsTheFolderViewsDocuments() async {
+        // WHY: the folder list view draws `Document`s; the Trash opens in it only if the same rows reach it as
+        // documents, one per entry, under the entry's own id.
+        let store = makeStore { TrashJSON.list([TrashJSON.folder, TrashJSON.moved]) }
+        await store.load()
+
+        #expect(store.documents.map(\.id) == ["folder", "page"])
+        #expect(store.documents.map(\.name) == ["Letters", "page-12.jpg"])
+        #expect(store.documents[0].docType == .folder)
+        #expect(store.documents.map(\.id) == store.entries.map(\.id))
+        // A reload that drops an item drops its document with it.
+        TrashMockURLProtocol.requestHandler = { request in Self.reply(request, 200, TrashJSON.list([TrashJSON.moved])) }
+        await store.load()
+        #expect(store.documents.map(\.id) == ["page"])
+    }
+
     @Test("a reload merges by id: the unchanged entry stays, a gone one leaves, a new one arrives in place")
     func reloadMergesOneEntryAtATime() async {
         // WHY: a delete elsewhere reloads the Trash; a wholesale replace would reset the person's
