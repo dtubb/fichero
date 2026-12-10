@@ -18,6 +18,7 @@ import pytest
 from fichero_server.llm.local_inference import LocalInferenceCapabilities
 from fichero_server.llm.mlx_model_store import MLXModelStore
 from tests.unit.recipes.test_recipe_execution_to_spec import _recipe, _save, engine, pages  # noqa: F401
+from fichero_server.recipes.cards import all_seed_cards
 
 SEVEN = {"hf": "mlx-community/Qwen2.5-VL-7B-Instruct-4bit", "revision": "main"}
 THREE_CARD = "mlx:hf/mlx-community/Qwen2.5-VL-3B-Instruct-4bit@unpinned"
@@ -209,3 +210,21 @@ def test_a_finished_download_model_job_says_so(monkeypatch):
     with pytest.raises(RuntimeError):
         local_models._run_download("spacy:es_core_news_md")
     assert _heard(window, 0.3) == []
+
+
+# --- folded from test_candidate_carries_cost_and_link_6588.py ---
+# `models.cards.richer-and-more` (#6588): a candidate carries what its card states of its cost and its own page.
+# 
+# Spec: docs/contributor_manual/specs/ui/models-and-compute-window.md. Through the route with the shipped cards.
+
+
+
+def test_a_candidate_states_its_cards_cost_and_source_url(client, mac):
+    r = client.get("/api/recipes/candidates", params={"job": "read-a-line", "scripts": "Latn", "languages": "es"})
+    assert r.status_code == 200, r.text
+    cards = {c.id: c for c in all_seed_cards()}
+    seen = [i for i in r.json()["items"] if i["id"] in cards]
+    assert seen
+    for item in seen:
+        assert item["cost"] == cards[item["id"]].cost and item["cost"], item["id"]
+        assert item["source_url"] == cards[item["id"]].source_url and item["source_url"], item["id"]

@@ -261,11 +261,11 @@ left to point at.
   (`security/provider_keys.py::has_api_key`: the supplied key, else a readable engine-keychain item).
   A key saved shows "Key saved" with no restart; a key deleted shows "Needs API Key" at once; an
   item that exists but cannot be read says it is unreadable, never absent (#5882). Tests:
-  `fichero-server/tests/unit/api/test_one_key_store_5369.py`. Left: the app half (its Swift test).
+  `fichero-server/tests/unit/api/test_routes_provider_keys.py`. Left: the app half (its Swift test).
 - `keys.add-provider-uses-the-one-store` — **[PARTIAL]** (#5369) a key entered while adding a
   provider is supplied in memory (`api/routes/ai/providers.py` calls `supply_api_key`, never the
   engine keychain's `set_api_key`; the app writes its own Keychain item); pinned by
-  `fichero-server/tests/unit/api/test_one_key_store_5369.py::test_add_provider_writes_the_app_store_only`.
+  `fichero-server/tests/unit/api/test_routes_provider_keys.py::test_add_provider_writes_the_app_store_only`.
 
 ### Where work runs (moved from `compute/targets-and-connection.md`, 2026-10-04)
 

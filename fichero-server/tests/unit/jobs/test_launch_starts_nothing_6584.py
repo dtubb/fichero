@@ -7,6 +7,8 @@ calls), the two routes and the real jobs table.
 """
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from fichero_server.execution import jobs
@@ -88,3 +90,57 @@ def test_a_second_open_does_not_touch_what_the_first_paused_or_what_a_person_pau
     assert _state(held, stopped) == ("paused", jobs.QUIT_REASON)
     assert _state(held, by_person) == ("paused", jobs.PAUSED_REASON)
     assert held.ran == []
+
+
+# --- folded from test_nothing_starts_while_a_library_opens_6588.py ---
+# Nothing a quit left queued starts while its library is still opening (#6588; owner 2026-11-13, spec
+# docs/contributor_manual/specs/ui/activity-pane.md `activity.launch.nothing-starts-one-alert`; owner 2026-11-21: an interrupted
+# recipe run is held at open and offered Resume, never resumed by itself).
+#
+# The library is registered as open before `jobs.resume` holds what the quit left, so a lane woken in between (a heartbeat,
+# another enqueue) claimed a waiting row, a parked recipe run, and started it by itself. The lane now looks past a library
+# whose open has not finished (`jobs.begin_open` .. `jobs.end_open`).
+
+
+
+
+OPEN_KIND = "test-held-at-open"
+
+
+@pytest.fixture
+def open_started():
+    ran: list[str] = []
+    jobs.register_kind(OPEN_KIND, run=lambda _db, subject: ran.append(subject) or {}, model=None)
+    yield ran
+    jobs.KINDS.pop(OPEN_KIND, None)
+
+
+def _wait_for(predicate, seconds=5.0):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline and not predicate():
+        time.sleep(0.05)
+    return predicate()
+
+
+def test_a_waiting_row_is_held_not_started_by_a_lane_woken_during_the_open(db, open_started):
+    jobs.begin_open(db)
+    try:
+        job = jobs.enqueue(db, OPEN_KIND, "left-by-the-quit")  # wakes the lane, as a heartbeat would
+        jobs.wake_lane(db)
+        time.sleep(1.0)
+        assert open_started == [], "a lane woken mid-open started a row the open has not held yet"
+        jobs.resume(db)  # the open's hold: every unfinished row is paused for the alert
+    finally:
+        jobs.end_open(db)
+    time.sleep(1.0)
+    assert open_started == []
+    assert jobs.read_job(db, job)["state"] == "paused"
+
+
+def test_the_lane_takes_a_library_up_again_when_its_open_ends(db, open_started):
+    jobs.begin_open(db)
+    jobs.enqueue(db, OPEN_KIND, "queued-during-the-open")
+    time.sleep(0.5)
+    assert open_started == []
+    jobs.end_open(db)
+    assert _wait_for(lambda: open_started == ["queued-during-the-open"]), "a library whose open ended is looked at again"

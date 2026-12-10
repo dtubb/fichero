@@ -12,6 +12,18 @@ from datetime import timedelta
 from fichero_server.core.timeutil import utc_now
 from fichero_server.execution import jobs
 from fichero_server.workflows import activity_models
+import httpx
+import pytest
+import threading
+import types
+from fichero_server.llm import model_run_settings as mrs
+from fichero_server.workflows import model_hold
+from fichero_server.workflows import provider_account
+import pytest
+from fichero_server.api.routes.ai import provider_models
+from fichero_server.api.routes.ai.providers import get_app_database
+from fichero_server.llm import provider_status, spend
+from fichero_server.models import Provider, ProviderType
 
 
 def _job(db, job_id, *, kind, model, state, detail=None, target=None, minutes_ago=5):
@@ -488,3 +500,424 @@ def test_the_models_answer_folds_in_providers_catalog_and_clusters(client, app_d
     alone = client.get("/api/providers").json()
     assert body["providers"]["items"] == alone["items"]
     assert body["catalog"] == client.get("/api/providers/catalog").json()
+
+
+# --- folded from test_models_window_engine_6588.py ---
+# `models.manage.load-and-unload` (#6588, docs/contributor_manual/specs/ui/models-and-compute-window.md): ONE model is
+# loaded or unloaded by its id in the models answer, with the reason when it cannot be.
+
+
+
+def _row(provider, name, *, loaded=True, place="this-mac", fits="yes", note=None):
+    row = activity_models._new(place, provider, name)
+    row.update(loaded=loaded, fits_here=fits, fits_note=note)
+    return row
+
+
+@pytest.fixture
+def rows(monkeypatch):
+    listed = []
+    monkeypatch.setattr(activity_models, "models", lambda db, **kw: listed)
+    monkeypatch.setattr(activity_models, "places", lambda *a, **k: [])
+    return listed
+
+
+def test_unloading_one_embedder_leaves_the_other_loaded(client, rows, monkeypatch):
+    held = {"a-embed": object(), "b-embed": object()}
+
+    def release_model(name, reason):
+        return [name] if held.pop(name, None) is not None else []
+
+    monkeypatch.setitem(sys.modules, "fichero_server.db.embeddings", types.SimpleNamespace(release_model=release_model))
+    rows += [_row("Embeddings", "a-embed"), _row("Embeddings", "b-embed")]
+    done = client.post("/api/activity/models/unload", json={"id": rows[0]["id"]})
+    assert done.status_code == 200, done.text
+    assert done.json() == {"id": rows[0]["id"], "loaded": False, "freed": ["a-embed"]}
+    assert list(held) == ["b-embed"]
+
+
+def test_a_kraken_reader_with_a_page_in_flight_is_not_unloaded(client, rows, monkeypatch):
+    released = []
+    runtime = types.SimpleNamespace(_INFERENCE_LOCK=threading.Lock(), release_resident_models=released.append)
+    monkeypatch.setitem(sys.modules, "fichero_server.llm.kraken_runtime", runtime)
+    rows.append(_row("Kraken", "blla"))
+    monkeypatch.setattr(jobs, "_kraken_pages_in_flight", lambda: True)
+    busy = client.post("/api/activity/models/unload", json={"id": rows[0]["id"]})
+    assert busy.status_code == 409 and "reading a page" in busy.json()["detail"] and released == []
+    monkeypatch.setattr(jobs, "_kraken_pages_in_flight", lambda: False)
+    assert client.post("/api/activity/models/unload", json={"id": rows[0]["id"]}).json()["freed"] == ["blla"]
+    assert len(released) == 1
+
+
+def test_unload_refusals_say_why(client, rows):
+    rows += [_row("Kraken", "idle", loaded=False), _row("MLX", "qwen")]
+    assert client.post("/api/activity/models/unload", json={"id": "this-mac|Nope|x"}).status_code == 404
+    not_loaded = client.post("/api/activity/models/unload", json={"id": rows[0]["id"]})
+    assert not_loaded.status_code == 409 and "not loaded" in not_loaded.json()["detail"]
+    unknown = client.post("/api/activity/models/unload", json={"id": rows[1]["id"]})
+    assert unknown.status_code == 422 and "MLX holds it" in unknown.json()["detail"]
+
+
+def test_load_is_refused_when_it_does_not_fit_or_is_not_here(client, rows):
+    rows += [_row("Embeddings", "big", loaded=False, fits="no", note="needs 9 GB, 2 GB free"),
+             _row("Anthropic", "claude", loaded=False, place="cloud"), _row("Embeddings", "up", loaded=True)]
+    no_fit = client.post("/api/activity/models/load", json={"id": rows[0]["id"]})
+    assert no_fit.status_code == 409 and no_fit.json()["detail"] == "needs 9 GB, 2 GB free"
+    assert client.post("/api/activity/models/load", json={"id": rows[1]["id"]}).status_code == 422
+    assert "loaded already" in client.post("/api/activity/models/load", json={"id": rows[2]["id"]}).json()["detail"]
+
+
+def test_load_brings_the_embedder_in(client, rows, monkeypatch):
+    called = []
+    from fichero_server.db import embeddings
+
+    monkeypatch.setattr(embeddings, "load_default_embedder", lambda: called.append(1) or "bge")
+    rows.append(_row("Embeddings", "bge", loaded=False))
+    done = client.post("/api/activity/models/load", json={"id": rows[0]["id"]})
+    assert done.status_code == 200 and done.json()["loaded"] is True and called == [1]
+
+
+def test_find_row_names_the_missing_id():
+    with pytest.raises(model_hold.ModelHoldError) as err:
+        model_hold.find_row([], "x")
+    assert err.value.status == 404
+
+
+def _setting_row(provider, name, place="this-mac"):
+    return activity_models._new(place, provider, name)
+
+
+
+def test_each_kind_has_its_own_knobs_all_on_auto_at_first(client, rows):
+    rows += [_setting_row("Kraken", "blla"), _setting_row("YOLO layout", "yolo"), _setting_row("MLX", "qwen"), _setting_row("Anthropic", "claude", "cloud")]
+    seen = {}
+    for row in rows:
+        got = client.get("/api/activity/models/run-settings", params={"id": row["id"]}).json()
+        seen[got["kind"]] = got
+        assert set(got["settings"].values()) == {None}
+    assert set(seen["cloud"]["settings"]) == {"calls_at_once"}
+    assert set(seen["kraken"]["settings"]) == {"max_image_side", "lines_at_once", "device", "threads", "precision"}
+    assert seen["yolo"]["bounds"]["confidence"] == ["float", 0.01, 0.99]
+
+
+def test_a_value_is_kept_per_model_and_reset_returns_to_auto(client, rows):
+    rows += [_setting_row("Kraken", "blla"), _setting_row("Kraken", "catmus")]
+    a, b = rows[0]["id"], rows[1]["id"]
+    done = client.put("/api/activity/models/run-settings", json={"id": a, "values": {"lines_at_once": 4, "device": "cpu"}})
+    assert done.status_code == 200 and done.json()["settings"]["lines_at_once"] == 4
+    assert client.get("/api/activity/models/run-settings", params={"id": b}).json()["settings"]["lines_at_once"] is None
+    back = client.put("/api/activity/models/run-settings", json={"id": a, "values": {"lines_at_once": None, "device": None}})
+    assert set(back.json()["settings"].values()) == {None} and mrs.model_settings("kraken", a) == back.json()["settings"]
+
+
+def test_a_place_keeps_its_own_value_for_the_same_name(client, rows):
+    rows += [_setting_row("MLX", "qwen"), _setting_row("MLX", "qwen", "remote")]
+    client.put("/api/activity/models/run-settings", json={"id": rows[0]["id"], "values": {"output_tokens": 512}})
+    other = client.get("/api/activity/models/run-settings", params={"id": rows[1]["id"]}).json()
+    assert other["settings"]["output_tokens"] is None
+
+
+def test_out_of_range_and_unknown_are_refused_in_words(client, rows):
+    rows.append(_setting_row("Kraken", "blla"))
+    too_big = client.put("/api/activity/models/run-settings", json={"id": rows[0]["id"], "values": {"lines_at_once": 500}})
+    assert too_big.status_code == 422 and "from 1 to 64" in too_big.json()["detail"]
+    unknown = client.put("/api/activity/models/run-settings", json={"id": rows[0]["id"], "values": {"temperature": 1}})
+    assert unknown.status_code == 422 and "temperature" in unknown.json()["detail"]
+    assert client.get("/api/activity/models/run-settings", params={"id": rows[0]["id"]}).json()["settings"]["lines_at_once"] is None
+
+
+def test_a_model_the_engine_reads_nothing_for_or_not_listed_is_404(client, rows):
+    rows.append(_setting_row("Whisper", "turbo"))
+    assert client.get("/api/activity/models/run-settings", params={"id": rows[0]["id"]}).status_code == 404
+    assert client.put("/api/activity/models/run-settings", json={"id": "nope", "values": {}}).status_code == 404
+
+
+class _Reply:
+    def __init__(self, status, body=None, headers=None):
+        self.status_code, self._body, self.headers = status, body or {}, headers or {}
+
+    def json(self):
+        return self._body
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise httpx.HTTPStatusError("bad", request=None, response=None)
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch):
+    provider_account.forget()
+    monkeypatch.setattr("fichero_server.llm.get_api_key", lambda p: "sk-test")
+    yield
+    provider_account.forget()
+
+
+def _serve(monkeypatch, routes):
+    seen = []
+
+    def get(self, url, **kw):
+        seen.append(url)
+        return routes[url]
+
+    monkeypatch.setattr(httpx.Client, "get", get)
+    return seen
+
+
+def test_openrouter_gives_balance_limit_and_rate_limit(monkeypatch):
+    _serve(monkeypatch, {
+        "https://openrouter.ai/api/v1/auth/key": _Reply(200, {"data": {"usage": 1.5, "limit": 10, "rate_limit": {"requests": 20, "interval": "10s"}}}),
+        "https://openrouter.ai/api/v1/credits": _Reply(200, {"data": {"total_credits": 12.0, "total_usage": 4.5}}),
+    })
+    got = provider_account.probe("openrouter")
+    assert (got["account"], got["balance_usd"], got["limit_usd"], got["used_usd"]) == ("ready", 7.5, 10, 1.5)
+    assert got["rate_limits"] == {"requests": "20", "interval": "10s"}
+
+
+def test_a_balance_the_api_does_not_offer_stays_null_not_zero(monkeypatch):
+    _serve(monkeypatch, {
+        "https://openrouter.ai/api/v1/auth/key": _Reply(200, {"data": {"usage": 0}}),
+        "https://openrouter.ai/api/v1/credits": _Reply(403),
+    })
+    assert provider_account.probe("openrouter")["balance_usd"] is None
+    _serve(monkeypatch, {"https://api.openai.com/v1/models": _Reply(200, headers={"x-ratelimit-limit-requests": "500"})})
+    got = provider_account.probe("openai")
+    assert got["balance_usd"] is None and got["rate_limits"] == {"x-ratelimit-limit-requests": "500"}
+
+
+def test_a_refused_key_is_needs_key_and_a_dead_network_is_not_reachable(monkeypatch):
+    _serve(monkeypatch, {"https://api.openai.com/v1/models": _Reply(401)})
+    assert provider_account.probe("openai")["account"] == "needs-key"
+
+    def down(self, url, **kw):
+        raise httpx.ConnectError("no route")
+
+    monkeypatch.setattr(httpx.Client, "get", down)
+    got = provider_account.probe("openai")
+    assert got["account"] == "not-reachable" and "ConnectError" in got["note"]
+
+
+def test_the_probe_route_keeps_the_answer_and_the_place_carries_it(client, app_db, monkeypatch):
+    from fichero_server.models import Provider, ProviderType
+    from fichero_server.workflows import activity_models
+
+    app_db.save_provider(Provider(id="p-or", name="OR", provider_type=ProviderType("openrouter")))
+    _serve(monkeypatch, {"https://api.openai.com/v1/models": _Reply(401),
+                         "https://openrouter.ai/api/v1/auth/key": _Reply(401)})
+    assert client.get("/api/providers/openrouter/account").json() is None
+    done = client.post("/api/providers/openrouter/probe")
+    assert done.status_code == 200 and done.json()["account"] == "needs-key"
+    assert client.get("/api/providers/openrouter/account").json()["account"] == "needs-key"
+    monkeypatch.setattr(activity_models, "models", lambda db, **kw: [])
+    place = next(p for p in client.get("/api/activity/models").json()["places"] if p["provider"] == "OpenRouter")
+    assert place["account"] == "needs-key" and place["probe"]["note"] == "OpenRouter refused the key"
+
+
+def test_a_local_provider_has_no_account_to_probe(client):
+    assert client.post("/api/providers/ollama/probe").status_code == 404
+
+
+# --- folded from test_providers_models_window_6588.py ---
+# The engine's side of the Models & Cluster window (#6588, docs/contributor_manual/specs/ui/models-and-compute-window.md): what the add sheet, the
+# provider page and the sidebar read from `/api/providers`, `/api/providers/catalog` and the key route.
+
+
+
+@pytest.fixture(autouse=True)
+def use_test_app_db(app_db):
+    from fichero_server.api.main import app
+
+    app.dependency_overrides[get_app_database] = lambda: app_db
+    provider_status._STATE.clear()
+    yield
+    app.dependency_overrides.pop(get_app_database, None)
+    provider_status._STATE.clear()
+
+
+def _catalog(client) -> dict:
+    return {i["type"]: i for i in client.get("/api/providers/catalog").json()["items"]}
+
+
+def test_local_servers_say_they_take_an_address_and_its_default(client):
+    catalog = _catalog(client)
+    assert catalog["ollama"]["takes_api_base"] is True
+    assert catalog["ollama"]["default_api_base"] == "http://localhost:11434/v1"
+    assert catalog["lmstudio"]["default_api_base"] == "http://localhost:1234/v1"
+    assert catalog["omlx"]["takes_api_base"] is True
+    assert catalog["openai"]["takes_api_base"] is False
+    assert catalog["openai"]["default_api_base"] is None
+
+
+def test_the_default_address_is_the_one_calls_use():
+    from fichero_server.llm import _OPENAI_COMPATIBLE_BASE_URLS
+    from fichero_server.llm.providers import PROVIDERS
+
+    for ptype in (ProviderType.ollama, ProviderType.lmstudio, ProviderType.omlx):
+        assert _OPENAI_COMPATIBLE_BASE_URLS[ptype.value] == PROVIDERS[ptype].default_api_base
+
+
+def test_catalog_entries_carry_a_price_and_one_line_of_what_it_does(client):
+    catalog = _catalog(client)
+    for entry in catalog.values():
+        assert entry["what_it_does"]
+        assert "price_per_mtok_in" in entry and "price_per_mtok_out" in entry
+    assert catalog["ollama"]["price_per_mtok_in"] is None  # local: no listed price
+    priced = [e for e in catalog.values() if e["price_per_mtok_in"] is not None]
+    assert priced, "a cloud provider's default model has a listed price"
+    assert all(e["price_per_mtok_out"] is not None and e["price_per_mtok_in"] >= 0 for e in priced)
+
+
+def test_the_single_catalog_entry_has_the_same_fields(client):
+    one = client.get("/api/providers/catalog/ollama").json()
+    assert one["takes_api_base"] is True and one["what_it_does"]
+
+
+def test_key_route_declares_its_400_404_and_503_with_a_detail():
+    from fichero_server.api.main import app
+
+    responses = app.openapi()["paths"]["/api/providers/{provider_type}/api-key"]["post"]["responses"]
+    for code in ("400", "404", "503"):
+        schema = responses[code]["content"]["application/json"]["schema"]
+        assert schema["$ref"].endswith("/ProviderKeyError"), code
+    body = app.openapi()["components"]["schemas"]["ProviderKeyError"]
+    assert body["required"] == ["detail"] and body["properties"]["detail"]["type"] == "string"
+
+
+def test_a_bad_key_answers_400_with_detail_and_an_unknown_provider_404(client):
+    assert "detail" in client.post("/api/providers/openai/api-key", json={"api_key": "x"}).json()
+    r = client.post("/api/providers/no-such/api-key", json={"api_key": "x"})
+    assert r.status_code == 404 and isinstance(r.json()["detail"], str)
+
+
+def test_spend_is_booked_per_provider_and_survives_a_month(tmp_path):
+    from datetime import datetime, timezone
+
+    lib = str(tmp_path / "p.fichero")
+    may, june = datetime(2026, 5, 3, tzinfo=timezone.utc), datetime(2026, 6, 3, tzinfo=timezone.utc)
+    spend._book(lib, 1.5, may, provider="openai")
+    spend._book(lib, 0.5, may, provider="anthropic")
+    spend._book(lib, 2.0, june, provider="OpenAI")
+    spend._book(lib, 0.25, june)  # no provider: the project's totals only
+    assert spend._by_provider(lib, "openai", june) == (2.0, 3.5)
+    assert spend._by_provider(lib, "anthropic", june) == (0.0, 0.5)
+    assert spend._by_provider(lib, "groq", june) == (0.0, 0.0)
+    assert spend.total_booked_usd(lib) == pytest.approx(4.25)
+
+
+def test_providers_answer_carries_spend_and_the_cloud_flag(client, app_db, tmp_path, monkeypatch):
+    app_db.save_provider(Provider(name="OpenAI", provider_type=ProviderType.openai, enabled=True))
+    lib = str(tmp_path / "p.fichero")
+    spend._book(lib, 1.25, provider="openai")
+    monkeypatch.setattr("fichero_server.llm.egress.current_library", lambda: lib)
+    monkeypatch.setattr("fichero_server.llm.egress.project_allows_leaving", lambda library: library == lib)
+
+    body = client.get("/api/providers").json()
+    row = next(i for i in body["items"] if i["provider_type"] == "openai")
+    assert row["spend_usd_this_month"] == pytest.approx(1.25) and row["spend_usd_total"] == pytest.approx(1.25)
+    assert body["cloud_allowed"] is True
+
+
+def test_with_no_project_open_spend_and_the_cloud_flag_are_null(client, app_db, monkeypatch):
+    monkeypatch.setattr("fichero_server.llm.egress.current_library", lambda: None)
+    app_db.save_provider(Provider(name="OpenAI", provider_type=ProviderType.openai, enabled=True))
+    body = client.get("/api/providers").json()
+    row = next(i for i in body["items"] if i["provider_type"] == "openai")
+    assert row["spend_usd_this_month"] is None and row["spend_usd_total"] is None
+    assert body["cloud_allowed"] is None
+
+
+def test_a_402_badges_needs_credit_a_429_over_limit_and_an_answer_clears_it(client, app_db):
+    app_db.save_provider(Provider(name="OpenAI", provider_type=ProviderType.openai, enabled=True))
+    app_db.save_provider(Provider(name="Groq", provider_type=ProviderType.groq, enabled=True))
+
+    def flags(ptype):
+        row = next(i for i in client.get("/api/providers").json()["items"] if i["provider_type"] == ptype)
+        return row["needs_credit"], row["over_limit"]
+
+    assert flags("openai") == (False, False)
+    provider_status.note_refused("openai", 402, "Payment required")
+    provider_status.note_refused("groq", 429, "Too many requests")
+    assert flags("openai") == (True, False)
+    assert flags("groq") == (False, True)
+    provider_status.note_refused("groq", 400, "insufficient_quota: you exceeded your current quota")
+    assert flags("groq") == (True, False)
+
+    provider_status.note_answered("openai")
+    assert flags("openai") == (False, False)
+
+
+def test_a_quota_refusal_from_a_call_sets_the_state_and_a_recorded_answer_clears_it():
+    from fichero_server.llm import LLMConfig, ProviderQuotaError, _raise_provider_quota_error, _record_usage
+
+    class Refused(Exception):
+        status_code = 402
+
+    config = LLMConfig(provider="openrouter", model="m")
+    with pytest.raises(ProviderQuotaError):
+        _raise_provider_quota_error(config, Refused("out of credits"))
+    assert provider_status.state_of("openrouter") == provider_status.NEEDS_CREDIT
+
+    _record_usage("openrouter", "m", "chat", input_tokens=1, output_tokens=1, total_tokens=2)
+    assert provider_status.state_of("openrouter") is None
+
+
+def test_a_new_key_clears_the_badge():
+    from fichero_server.security.provider_keys import forget_api_key, supply_api_key
+
+    provider_status.note_refused("openai", 402, "")
+    supply_api_key("openai", "sk-test-key-123456789012345678901234")
+    try:
+        assert provider_status.state_of("openai") is None
+    finally:
+        forget_api_key("openai")
+
+
+@pytest.fixture
+def lists(monkeypatch):
+    calls = []
+
+    def fetcher(provider, models):
+        async def fetch():
+            cached = provider_models._live_cache_get(provider)
+            if cached is not None:
+                return cached
+            calls.append(provider)
+            provider_models._live_cache_put(provider, models)
+            return models
+        return fetch
+
+    monkeypatch.setattr(provider_models, "_LIVE_CATALOG_FETCHERS", {
+        "openrouter": fetcher("openrouter", [{"model_id": "anthropic/claude-sonnet", "full_name": "Claude Sónnet"}]),
+        "anthropic": fetcher("anthropic", [{"model_id": "claude-haiku", "full_name": "Claude Haiku", "supports_vision": True}]),
+        "openai": fetcher("openai", [{"model_id": "gpt-x"}]),
+    })
+    monkeypatch.setattr(provider_models, "get_api_key", lambda p: "k" if p == "anthropic" else None)
+    provider_models._live_catalog_cache.clear()
+    yield calls
+    provider_models._live_catalog_cache.clear()
+
+
+def test_search_filters_every_word_ignoring_case_and_accents(client, lists):
+    got = client.get("/api/providers/search/cloud-models", params={"q": "CLAUDE sonnet"}).json()
+    assert [(h["provider_type"], h["model_id"]) for h in got["items"]] == [("openrouter", "anthropic/claude-sonnet")]
+    both = client.get("/api/providers/search/cloud-models", params={"q": "claude"}).json()
+    assert both["count"] == 2
+
+
+def test_a_provider_with_no_key_is_skipped_by_name_and_a_failing_one_is_named(client, lists, monkeypatch):
+    got = client.get("/api/providers/search/cloud-models").json()
+    assert got["skipped"] == ["openai"] and got["errors"] == {}
+
+    async def boom():
+        raise RuntimeError("HTTP 500")
+
+    monkeypatch.setitem(provider_models._LIVE_CATALOG_FETCHERS, "anthropic", boom)
+    got = client.get("/api/providers/search/cloud-models").json()
+    assert got["errors"] == {"anthropic": "RuntimeError: HTTP 500"} and got["count"] == 1
+
+
+def test_the_lists_are_kept_until_a_refresh_asks_again(client, lists):
+    client.get("/api/providers/search/cloud-models")
+    client.get("/api/providers/search/cloud-models", params={"q": "x"})
+    assert sorted(lists) == ["anthropic", "openrouter"]
+    client.get("/api/providers/search/cloud-models", params={"refresh": "true"})
+    assert sorted(lists) == ["anthropic", "anthropic", "openrouter", "openrouter"]
