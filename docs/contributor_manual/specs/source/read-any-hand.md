@@ -116,8 +116,8 @@ index, the scribe sets and the date interval do not exist yet.
    never trained on; per page for readings, per decision for names, pairs and claims.
 4. **Measurement first** (2026-11-21, 2026-11-28). The benchmark and calibration are a standing lane; in the roadmap's
    Phase 3 only the measurement steps of this spec run, and its product steps wait for the reader's basics.
-5. **The ceiling run** (2026-11-21). Open-licensed pages may be read once by a frontier cloud model, under a cap of
-   25 USD that a script enforces.
+5. **The ceiling run** (2026-11-21, 2026-12-09). Open-licensed pages may be read once by frontier cloud models, the
+   best Claude model and the best Gemini model, under a cap of 25 USD a week that a script enforces.
 6. **What is shared** (2026-11-21, 2026-11-22). Adapters may be reused across projects by consent; lines only from
    openly licensed material; no score board is published.
 7. **A figure needs enough behind it** (2026-11-22). A figure is shown only after 100 held-out decisions, or 5
@@ -141,6 +141,9 @@ index, the scribe sets and the date interval do not exist yet.
     only with the cloud readers the person has already set up in the Models window, inside their caps; nothing new is
     signed up for. The three hand steps are in a recipe for handwritten material by default, on this Mac, and can be
     taken out. A person with no cloud reader sees "not compared: your pages stay on this Mac", with no nudge.
+13. **Three more answers** (2026-12-09). The five thresholds stay as the internal bar. The owner corrects a few
+    held-out pages of each private hand, asked for in batches by the builder. The ceiling and the cloud baseline are
+    the best Claude model and the best Gemini model, inside the cap of 25 USD a week.
 
 ## Prior art / best practices (what the field has, and what it has not)
 
@@ -272,7 +275,9 @@ never share a manuscript. The manifest holds ids, licences and counts, never pix
 | Private | hands that have never been on the web, on the Macs their pages are on | a general model cannot have seen them; the leak-free part | never; listed in a second manifest that is not committed |
 
 The claim round needs at least 24 hands: at least 8 in each track, at least five centuries, six languages and three
-scripts between them, with the early-modern notarial hand among them because nothing reads it today.
+scripts between them, with the early-modern notarial hand among them because nothing reads it today. The private
+hands' held-out pages are corrected by the owner, a few pages of each hand at a time: the builder asks for them in
+batches, naming the pages, and a hand counts once its floor of person-checked pages is met (owner 2026-12-09).
 
 Per hand and per configuration (a base reader, an adaptation method, what of the archive's redundancy is on), a round
 reports: the page error at 0, 50, 100, 200 and 400 corrected lines; lines-to-target at 10% and 5%; expected calibration
@@ -341,7 +346,7 @@ part 5 of the claim reports.
 
 Stage 0 is measurement and no product code: scripts that call the engine's own functions on a scratch library, and a
 report. It answers four questions. (a) What do the learning curves look like at 0, 50, 100, 200 and 400 lines, for two
-bases? (b) What is the ceiling: one frontier model on the open pages only, under 25 USD? (c) Is what is already stored
+bases? (b) What is the ceiling: the best Claude model and the best Gemini model on the open pages only, under 25 USD a week? (c) Is what is already stored
 reliable: Kraken's line confidence against line error, and two-reader agreement against error? (d) Where does the
 field stand on these same pages? **Go** if some configuration brings the notarial hand under 15% page error with 400
 lines or fewer, and confidence separates right lines from wrong (AUROC 0.85 or better). If not, the report says which
@@ -586,15 +591,17 @@ The review queue ordered by what a correction would teach is `distill.queue.unce
   egress gate under a scratch project that said yes to the cloud. *Test:*
   `fichero-server/tests/unit/scripts/test_ceiling_open_pages_only.py` (a private row and a non-commercial row each
   refuse with no request made).
-- `hands.ceiling.cap-is-enforced-by-the-script` — **[OK]** (#5368, #6978) the ceiling run has a cap of 25 USD that
+- `hands.ceiling.cap-is-enforced-by-the-script` — **[PARTIAL]** (#5368, #6978 → #7357) the ceiling run has a cap of 25 USD that
   the script enforces: before each request it prices the request from a committed price table (an unpriced model
   refuses), adds it to a ledger file, and stops before the request that would pass the cap, exiting with "stopped at
   the cap: N of M pages read". The ledger survives a restart and counts every earlier run, so a rerun cannot spend
   the cap twice; a page already read by the same model and prompt is reused, never sent again; the actual cost
   returned by the provider replaces the estimate in the ledger. No flag raises the cap: it is a constant changed by a
   commit. *Test:* `fichero-server/tests/unit/scripts/test_ceiling_cap_stops_the_run.py` (the request that would pass
-  the cap is not made; a second start with a full ledger makes none; an unpriced model refuses). The committed price
-  table prices no model yet, so no run can start until Step 0.5 names one.
+  the cap is not made; a second start with a full ledger makes none; an unpriced model refuses). **Built:** the cap as
+  25 USD in all, with the ledger, the reuse and the refusals (`scripts/blind_hands/ceiling.py`). **Not built:** the cap
+  as 25 USD a week (owner 2026-12-09): the ledger counts every earlier run, so a week's spend is not told apart from
+  the total; and the committed price table prices no model yet, so no run can start until it names the two.
 - `hands.stage0.go-rule-is-in-the-report` — **[GAP]** (#5441 → #6967) the Stage 0 report ends with the two tests and
   their answers: some configuration brings the notarial hand to under 15% page error with 400 lines or fewer; and
   confidence separates right lines from wrong at AUROC 0.85 or better. With both met it says go; otherwise it names
@@ -614,8 +621,9 @@ and the manager; none is shown in the product and none is published.
 - `hands.claim.baselines-run-on-the-same-pages` — **[GAP]** (#7357) for each hand the round runs, on the same held-out
   pages and by the same scorer: the best public specialist models for the script (the catalogue's Kraken and
   transformer readers, `source/readers.md`), a general open vision-language model on this Mac, and, on the open tracks
-  only, one frontier cloud model through the ceiling run, asked once with no examples and once with the hand's
-  adaptation lines as examples. Each row says its model id, its prompt's hash and whether it could have seen the page
+  only, two frontier cloud models through the ceiling run, the best Claude model and the best Gemini model (owner
+  2026-12-09), each named in the price table before the run and each asked once with no examples and once with the
+  hand's adaptation lines as examples. Each row says its model id, its prompt's hash and whether it could have seen the page
   (public, open blind or private track). A baseline that cannot run on a private hand says "not run: the pages do not
   leave this Mac". *Test (to write):* test_baselines_same_pages.py (a cloud baseline on a private hand makes no request
   and reports not run; two baselines on one hand score the same page list).
@@ -1017,13 +1025,14 @@ script from the one scorer until `source/readers.md` Step 2.3 lands. Runs on the
 Server. One reliability table, one AUROC and one risk-coverage curve per hand, for Kraken's line confidence and for
 two-reader agreement, from the readings Step 0.2 already made.
 
-#### Step 0.4 — The ceiling: one frontier model on open pages, stopped at 25 USD (#6978)
+#### Step 0.4 — The ceiling: two frontier models on open pages, stopped at 25 USD a week (#6978)
 - Behaviours: `hands.ceiling.open-pages-only`, `hands.ceiling.cap-is-enforced-by-the-script`
 - Tests: fichero-server/tests/unit/scripts/test_ceiling_open_pages_only.py, fichero-server/tests/unit/scripts/test_ceiling_cap_stops_the_run.py
 - Depends on: 0.1
 - Size: S
 
-Server. Built and closed. The run itself is made in Step 0.5, once the price table names a model.
+Server. Built and closed as a cap of 25 USD in all. Left, under #7357: the cap counted by the week, and the price
+table naming the best Claude model and the best Gemini model; the run itself is made in Step 0.5.
 
 #### Step 0.5 — The field's baselines on the same pages, and what counts as an error (#7357)
 - Behaviours: `hands.claim.numbers-to-beat-are-committed`, `hands.claim.baselines-run-on-the-same-pages`, `hands.claim.public-protocol-beside-the-whole-page`, `hands.metric.as-written-is-the-headline`, `hands.metric.invented-and-dropped-lines-counted`
@@ -1227,7 +1236,7 @@ by the publish step.
 | 0.1 | #7356 (residue of #6966, closed: loader and guards) | server | open |
 | 0.2 | #6967 | server | open; subsets built |
 | 0.3 | #6970 | server | open; the maths built |
-| 0.4 | #6978 | server | closed, built |
+| 0.4 | #6978 (the weekly cap and the two models' prices: #7357) | server | closed; the cap in all is built |
 | 0.5 | #7357 | server | open |
 | 1.1 | #6969 | server | open; the draw built |
 | 1.2 | #6971 | server, app | open; the fit per reader built |
@@ -1318,19 +1327,15 @@ other notice here is a status line in its pane.
 
 ## Open questions for the owner
 
-1. **Are the five thresholds the right ones for the internal bar?** The table in the Intent sets them (10% at 50 lines
-   on half the hands, 5% at 400 on three in four; at or under the best specialist and cloud readers; calibration error
-   0.05 and trusted coverage 70%; 7.5 seconds a page in 24 GB; a fifth less error from redundancy). Recommended: keep
-   them until Stage 0's report, then fix them in the registered protocol before the claim round; they may be tightened
-   then, never loosened after a blind row exists.
-2. **Who corrects the private hands' held-out pages?** The internal bar needs 8 private hands with person-checked
-   held-out pages (about 400 pool lines and 5 held-out pages in each half per hand). Ruled by the manager on
-   2026-11-30: the benchmark takes what exists and says "not enough checked yet" until then. Recommended: keep that,
-   and count the private track as short rather than fill it with model-checked pages.
-3. **Which frontier model for the ceiling and the builder's cloud baseline?** Ruled by the manager on 2026-11-30: the
-   one the cloud bake-off ranks first on print, named in the price table before the run; the run is paid and starts
-   only when a person starts it. Part 2 is stronger against two cloud models from two providers. Recommended: two,
-   inside the same 25 USD cap for Stage 0, and a separate cap the owner sets for the claim round.
+None open. All were ruled or answered:
+
+1. **Ruled** (owner 2026-12-09): the five thresholds of the Intent's table stay as the internal bar; they are fixed
+   in the registered protocol before the claim round and are not loosened after a blind row exists.
+2. **Ruled** (owner 2026-12-09): the owner corrects a few held-out pages of each private hand, asked for in batches
+   by the builder; until a hand's floor is met its figures read "not enough checked yet", and no model-checked page
+   stands in.
+3. **Ruled** (owner 2026-12-09): the ceiling and the builder's cloud baseline are the best Claude model and the best
+   Gemini model, inside the cap of 25 USD a week, each named in the price table before the run.
 4. **Ruled** (owner 2026-12-09): the claim round's report is not published. This is a feature of the app, not a
    publication: no preprint, no public report, no board; `hands.claim.published-report` is retired, and the proof is
    what a person sees about their own hands (section M).
