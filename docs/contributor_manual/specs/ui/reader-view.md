@@ -503,6 +503,7 @@ caption saying whose reading is shown, and an editable field.
 | See several readings of one line | A small chevron on the row opens the line's readings as a tree under it, the counting one with a check. ⌥-click opens every line. It appears only on a line with more than one reading, has no words, opens one line at a time, and is not remembered | The chevron in the row's caption, in the Lines lens only (`ReaderLineVersions.swift`) | `source.editor.reader-line-discloses-its-versions` is tagged GAP though the tree is mounted; `reader.content.options-in-the-bottom-bar` promises a Readings switch in the bottom bar, not built; `source.editor.reader-shows-versions-of-a-segment-on-request` promises switches per kind in the display menu, not built |
 | See several readers down a page | The Segments pane can list other readers' words under each row | Segments pane › Metadata button › Other Readings ▸, one tick per reader | `source.editor.segments-list-shows-other-readings-under-rows` (PARTIAL) |
 | Compare readings side by side | The Compare view (Side by Side, Overlay, Wipe) exists and is opened only from Set Up's sample pages. Nothing in the Reader, the Inspector or a menu opens it on a page | Set Up › a step's page › See the Readings (`CompareReadersView.swift`) | Six lines place a compare in the Reader or the Segments pane (`…compare-two-to-four-readings…`, `…levels-shown-side-by-side-and-switched`, `…parallel-text-view`, `source.compare.segments-mode`, `source.compare.ways-in`, `reader.compare.diff-lens`); none is mounted |
+| Compare a page's results in columns | With the pane pointed at one result of a run, Compare With ▸ and then Add to Comparison set two to five results side by side in a table inside the pane, the first the baseline, with a count of the words that differ and the differing rows marked. It compares page results, not a line's readings, and is offered only once a result is picked (added by the UX review, 2026-12-10) | The pane's title menu › Showing ▸ › Compare With ▸ (`ReaderArtifactLensContent.swift`, `ReadingPaneView+ArtifactCompare.swift`, `ReaderArtifactDiff.swift`) | `affordances.reader.line-edit-is-commands` asks for Compare With ▸ in the menu bar; no line joins it to the compare lines of the row above |
 | See where readers differ, word by word | The lens "Where the Readers Disagree" tints the words; a click lists the variants. It chooses nothing | The Reader's lens chooser | `source.disagree.*` (PARTIAL); choosing from the popover is GAP |
 | Know which reading is shown | The caption reads "<who> · <level>" with a glyph for why it counts. The level is the stored id ("as_written") | The row's caption (`ShownReadingLabel.swift`) | `source.editor.the-shown-reading-is-the-counting-one-and-says-so` makes the caption a menu that switches; the menu is not built |
 | Choose which reading counts | "Make This Count" on each reading that does not count; one undo. A failure is silent | The Inspector's Readings group only (`InspectorTextSection.swift`). The Reader's tree has no verbs and no context menu | `source.reading.chosen-is-worked-out` (OK) says every surface that picks calls the one action; the Reader's tree is specified read-only |
@@ -636,6 +637,51 @@ I1  ┌ Inspector · Line 4 ───────────────┐    
 I1 is recommended: it is what the 2026-09-27 ruling says (the Inspector offers verbs and never types a reading), it
 removes the second editor, and the Inspector becomes the place to see why a reading counts and where it came from.
 
+### Added by the conventions review (2026-12-10): toolbar toggles, one compare, the keys
+
+From `reviews/2026-12-10-ux-review-first-pass.md`, section 5, which read the same screens against the macOS Human
+Interface Guidelines. It was read from the code; its screenshots are still to take (its Step U0). It adds to (a), (b)
+and (c) above and picks none of them: decision 1 stays the owner's, and so do the four decisions it adds.
+
+**What the first reading did not list.** The Reader has a compare already (the table's Compare With ▸ row), so
+readings are set beside each other in five places, each with its own layout and no way from one to the next: the
+row's "N Versions" tree, the Segments pane's Other Readings ▸, the Disagree lens, Compare With ▸ and Set Up's
+Compare view. And the Reader has no bar of its own today: the lens (View As ▸), the result shown (Showing ▸) and the
+compare are all inside the pane's title menu, the Pass menu is the one visible control, and the two reading layers
+that have a menu item (View › Show Withdrawn Readings, Show Word Confidence) have no chord and no visible twin.
+
+**Against the HIG.** A layer a person turns on and off while reading is a toolbar toggle: visible, showing its
+state, with a twin in the View menu whose check mark follows it, and a chord when it is used often. A compare is one
+mode with one way in and the same way out. A row in an opened tree is a list row: it takes the selection, the arrow
+keys, Return and a context menu.
+
+**Proposed, for whichever of A, B or C is picked.** The bar is the bottom bar of
+`reader.content.options-in-the-bottom-bar`, with the density toggles of `reader.density.show-hide-toggles-in-the-bar`
+at its left end; this adds two layer toggles in the same idiom and the menu that mirrors the bar.
+
+```
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│ (▦)(≡)(a) Kinds▾ │ (❝ Readings) (✎ Notes) │ [ One | Stacked | Side by Side ] │ Order▾  Options▾ │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
+  density toggles     layer toggles            the control of (a)
+
+View › Readings ▸   One · Stacked · Side by Side      (a chord cycles them: decision 12)
+                    Show Differences
+                    Show Withdrawn Readings
+                    Show Word Confidence
+       Show Notes
+```
+
+- **One compare.** Side by Side takes Compare With ▸'s job (a column may be a page result as well as a reader or a
+  level), Set Up's "Only lines that differ" and "Use This", and the Disagree lens's tint as Show Differences. Compare
+  With ▸ leaves Showing ▸ and Set Up mounts the same view.
+- **The opened tree is a list.** A reading's row takes the selection and the arrow keys; Return edits it; its context
+  menu carries the verbs of (b).
+- **The keys of (b), made one rule with the served page.** Q27 of `affordances-and-commands.md` asks when a line's
+  words are saved and recommends: on leaving the line, with Esc putting back what was saved and Return moving on.
+  That is (b)'s Keys bullet plus a save on leaving; the two are answered together.
+- **Esc** in Side by Side leaves a field and never the mode; the mode is left by its control.
+
 ### What the pick would settle in the specs
 
 Each of these is two or more lines that disagree today; the owner's pick decides which is reworded. None is changed
@@ -649,6 +695,11 @@ by this section.
    `source/segment-editor-crud.md` say editable in line).
 5. Whether a correction marks ground truth by itself (`source/ground-truth.md`) or the mark is its own act
    (`source/readings-and-apparatus.md`).
+6. Where a line is corrected (added by the UX review): Q18 of `affordances-and-commands.md` picks the Correct This
+   Line sheet as the one place; decision 8 below recommends removing the sheet for the row. Q28 there asks it once.
+7. What Return does in a line's field (added by the UX review): `affordances.reader.line-edit-is-commands` lists
+   Return as Split Line at Caret; (b) above and `source.lineeditor.on-the-image` say Return saves and moves on. Q27
+   there asks it.
 
 ### Decisions for the owner
 
@@ -667,6 +718,17 @@ by this section.
 8. **"Correct This Line…":** removed in favour of the row's field (recommended), or kept as a sheet with the larger
    picture?
 9. **A "Withdraw Reading" verb:** wanted? *Recommended:* yes, under ⋯, with undo.
+
+Added by the UX review (2026-12-10); each is the owner's, as 1 to 9 are:
+
+10. **Reading layers as visible toggles:** Readings and Notes as toggles in the Reader's bar with View › Show … twins
+    (recommended), or entries of the Options menu only, as `reader.content.options-in-the-bottom-bar` has them?
+11. **One compare, or several:** does Side by Side take over Compare With ▸ and Set Up's Compare view, so that one
+    view compares readers, levels and page results (recommended), or do the three stay?
+12. **A chord for the readings control:** *Recommended:* one chord that cycles One, Stacked and Side by Side, taken
+    from `menus-and-commands.md`'s table when the control is specified.
+13. **The Disagree lens:** kept as a lens of its own (recommended: it needs no column picked), or folded into Show
+    Differences?
 
 ## Future (ideas, not scheduled)
 - (#973) Book-native page numbers and chapter markers for book-shaped sources; backend detection feature, no current spec owner
