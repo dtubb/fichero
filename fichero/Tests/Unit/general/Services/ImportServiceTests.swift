@@ -57,9 +57,9 @@ struct ImportServiceTests {
         #expect(message.contains("nombre: Carta 1"))
 
         let root = try AppSource.root()
-        let service = try String(contentsOf: root.appendingPathComponent("Services/ImportService+Spreadsheet.swift"))
+        let service = try String(contentsOf: root.appendingPathComponent("Services/Import/ImportService+Spreadsheet.swift"))
         #expect(service.contains("ingestXlsxApiIngestXlsxPost"))
-        let panel = try String(contentsOf: root.appendingPathComponent("Views/Sidebar/Components/SidebarActions.swift"))
+        let panel = try String(contentsOf: root.appendingPathComponent("Views/Sidebar/Components/SidebarView+Spreadsheet.swift"))
         #expect(panel.contains("ImportService.isSpreadsheet"))
         #expect(panel.contains("spreadsheetRecords(sheet, parentId: parentId, dryRun: true)"))
     }

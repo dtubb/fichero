@@ -34156,6 +34156,16 @@
               }
             }
           },
+          "403": {
+            "description": "Owner access required for server-path ingest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
