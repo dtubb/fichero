@@ -1,33 +1,5 @@
 [
   {
-    "file": "fichero/fichero/Models/ActionStore.swift",
-    "method": "createAction",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 reassigns actions wholesale from actionsService.actions instead of splicing",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/ActionStore.swift",
-    "method": "deleteAction",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 same pattern as createAction",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/BackupStore.swift",
-    "method": "create",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 calls load() after creating a backup instead of appending in place",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/BackupStore.swift",
-    "method": "delete",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 calls load() after deleting a backup instead of removing in place",
-    "issue": 4824
-  },
-  {
     "file": "fichero/fichero/Models/KnownLibraryRegistryStore.swift",
     "method": "remove",
     "class": "violation",
@@ -61,24 +33,10 @@
     "reason": "by-design 2026-09-18 ruling: a failed search clearing `results` to [] is the same query-identity-changed case as applySearchResponse, not a list re-render bug"
   },
   {
-    "file": "fichero/fichero/Models/ActionStore.swift",
-    "method": "importAction",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 reassigns actions wholesale from actionsService.actions; missed by the old lexical verb-list check because 'import' isn't a mutating verb it recognized",
-    "issue": 4824
-  },
-  {
     "file": "fichero/fichero/Models/AuditStore.swift",
     "method": "undo",
     "class": "violation",
     "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls load() after an undo instead of splicing the reverted entry in place; 'undo' isn't in the old verb list",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/BatchStore.swift",
-    "method": "runFolderBatch",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls load() after creating+executing a batch instead of splicing it in; 'run' isn't in the old verb list",
     "issue": 4824
   },
   {
@@ -100,13 +58,6 @@
     "method": "revokeInvite",
     "class": "violation",
     "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls loadInvites() after revoking one invite instead of removing it in place; 'revoke' isn't in the old verb list",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/WorkspaceStore.swift",
-    "method": "save",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls load(force: true) after saving one conversation as a workspace instead of appending it in place; 'save' isn't in the old verb list",
     "issue": 4824
   },
   {

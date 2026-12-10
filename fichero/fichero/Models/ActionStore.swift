@@ -81,20 +81,28 @@ final class ActionStore: ObservableDomainStore {
     @discardableResult
     func createAction(_ request: CreateActionRequest) async throws -> ActionItem {
         let item = try await actionsService.createAction(request)
-        actions = actionsService.actions
+        append(item)
         return item
     }
 
     func deleteAction(id: String) async throws {
         try await actionsService.deleteAction(id: id)
-        actions = actionsService.actions
+        actions.removeAll { $0.id == id }
     }
 
     @discardableResult
     func importAction(json: String) async throws -> ActionItem {
         let item = try await actionsService.importAction(json: json)
-        actions = actionsService.actions
+        append(item)
         return item
+    }
+
+    private func append(_ item: ActionItem) {
+        if let index = actions.firstIndex(where: { $0.id == item.id }) {
+            actions[index] = item
+        } else {
+            actions.append(item)
+        }
     }
 
     func recordUse(_ actionId: String) async {

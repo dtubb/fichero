@@ -33,6 +33,14 @@ private final class BatchStoreMockURLProtocol: URLProtocol {
 }
 
 @MainActor
+private final class Locked<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: T
+    init(_ value: T) { stored = value }
+    var value: T { lock.lock(); defer { lock.unlock() }; return stored }
+    func set(_ newValue: T) { lock.lock(); stored = newValue; lock.unlock() }
+}
+
 @Suite("BatchStore", .serialized)
 struct BatchStoreTests {
 
@@ -88,9 +96,10 @@ struct BatchStoreTests {
         #expect(!store.isLoading)
     }
 
-    @Test("runFolderBatch creates one selected-document item per folder, executes, then refreshes")
-    func runFolderBatchSequencesCreateExecuteAndLoad() async {
+    @Test("runFolderBatch creates one selected-document item per folder, executes, then splices the fetched batch")
+    func runFolderBatchSequencesCreateExecuteAndSplice() async {
         defer { BatchStoreMockURLProtocol.requestHandler = nil }
+        let listed = Locked<Bool>(false)
         let store = makeStore { request in
             switch (request.httpMethod, request.url?.path) {
             case ("POST", "/api/batches"):
@@ -103,11 +112,11 @@ struct BatchStoreTests {
                 // OpenAPIRuntime.OpenAPIValueContainer (schema `{}`), which requires valid
                 // JSON even though it accepts any value — Data() fails to decode.
                 return response(for: request, body: Data("{}".utf8))
+            case ("GET", "/api/batches/batch-1"):
+                return response(for: request, body: batchJSON)
             case ("GET", "/api/batches"):
-                return response(
-                    for: request,
-                    body: Data("{\"items\":[".utf8) + batchJSON + Data("],\"count\":1}".utf8)
-                )
+                listed.set(true)
+                return response(for: request, body: Data("{\"items\":[],\"count\":0}".utf8))
             default:
                 throw URLError(.badURL)
             }
@@ -130,6 +139,7 @@ struct BatchStoreTests {
         #expect(batch?.batchId == "batch-1")
         #expect(store.batches.map(\.batchId) == ["batch-1"])
         #expect(store.lastError == nil)
+        #expect(!listed.value, "the batch list is not re-fetched")
     }
 
     @Test("a failed load leaves the cache intact and exposes an error")
