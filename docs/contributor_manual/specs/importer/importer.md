@@ -234,14 +234,13 @@ the other deleted; Stage 1 does that before anything else is built on the import
 
 ### Progress and scale
 
-- `importer.bulk-import-activity-visible` — **[PARTIAL]** (#3308) a running import shows its progress in Activity
-  as one row that moves, not one event per file. *Built:* the coalescing
-  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). *Not built:* shown to hold at 100,000
-  files; the import half was blocked on Activity work that has since landed.
-- `importer.scale.prepare-pages-counts-what-lands` — **[PARTIAL]** (#3308) the "Prepare pages" row counts a page
-  when its thumbnail lands, so the count moves through the whole wait. *Built:* for a page with no text
-  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). *Not built:* a page with text counts only
-  when its embed job ends, so the row sits still through the thumbnails and then jumps.
+- `importer.bulk-import-activity-visible` — **[OK]** (#3308) a running import shows its progress in Activity
+  as one row that moves, not one event per file: at 100,000 pages it makes one started and one completed row and
+  a progress frame every fifth page (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
+- `importer.scale.prepare-pages-counts-what-lands` — **[OK]** (#3308) the "Prepare pages" row counts a page
+  when its thumbnail lands, so the count moves through the whole wait; a page with text is counted by its thumbnail
+  and not again by its embed, and stays pending until the embed ends. A PDF's pages are still counted as their
+  text is embedded (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
 - `importer.scale.five-thousand-pages-budget` — **[PARTIAL]** (#7264) a folder of 5,000 page images linked from a
   solid-state disk is all rows within 5 minutes, shows its first thumbnail within a minute, has every thumbnail
   within 20 minutes, keeps the engine under 1.5 GB and adds under 1 GB to the project. *Built:* the soak script
