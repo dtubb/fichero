@@ -268,7 +268,7 @@ final class WorkflowExecutionStore {
             // button looked dead.
             return .settleLocally(
                 .failed,
-                error: "The engine is no longer tracking this run — it was interrupted before it could finish."
+                error: "Fichero Server is no longer tracking this run — it was interrupted before it could finish."
             )
         }
     }

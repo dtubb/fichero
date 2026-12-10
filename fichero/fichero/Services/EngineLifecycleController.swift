@@ -421,7 +421,7 @@ final class EngineLifecycleController {
     private func handleConnectFailure(_ error: Error) {
         if backendService.lastReadiness == .authRejected {
             appState.engine.markAuthRejected(
-                "The engine already on port 8765 rejected this app's credentials."
+                "Fichero Server already on port 8765 rejected this app's credentials."
             )
             backendService.status = .failed
             // #4296: a later passing probe (token fixed / correct engine came

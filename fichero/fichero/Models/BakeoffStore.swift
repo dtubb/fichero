@@ -121,7 +121,7 @@ final class BakeoffStore {
             case .ok(let success):
                 comparison = try success.body.json
             case .unprocessableContent:
-                errorMessage = "The engine did not understand which comparison to read."
+                errorMessage = "Fichero Server did not understand which comparison to read."
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body)
                     ?? "Could not read the comparison (HTTP \(code))"
@@ -152,7 +152,7 @@ final class BakeoffStore {
                 refusal = nil
                 return true
             case .unprocessableContent(let error):
-                refusal = (try? error.body.json)?.detail?.description ?? "The engine would not compare readers here."
+                refusal = (try? error.body.json)?.detail?.description ?? "Fichero Server would not compare readers here."
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body)
                     ?? "Could not compare readers (HTTP \(code))"
@@ -200,7 +200,7 @@ final class BakeoffStore {
                 }
                 return true
             case .unprocessableContent(let error):
-                errorMessage = (try? error.body.json)?.detail?.description ?? "The engine would not use this reader."
+                errorMessage = (try? error.body.json)?.detail?.description ?? "Fichero Server would not use this reader."
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body) ?? "Could not use this reader (HTTP \(code))"
             }

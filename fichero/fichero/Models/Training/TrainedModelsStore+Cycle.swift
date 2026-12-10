@@ -15,7 +15,7 @@ extension TrainedModelsStore {
                 cycles[modelId] = ModelCycleFacts(answer: try success.body.json, readAt: Date())
                 cycleNotes[modelId] = nil
             case .unprocessableContent:
-                cycleNotes[modelId] = "The engine did not accept this model id."
+                cycleNotes[modelId] = "Fichero Server did not accept this model id."
             case .undocumented(let code, let payload):
                 cycleNotes[modelId] = await EngineErrorDetail.message(from: payload)
                     ?? "Could not read this model's cycle (HTTP \(code))."
@@ -39,7 +39,7 @@ extension TrainedModelsStore {
             case .ok:
                 await loadCycle(modelId)
             case .unprocessableContent:
-                cycleNotes[modelId] = "The engine did not accept this offer."
+                cycleNotes[modelId] = "Fichero Server did not accept this offer."
             case .undocumented(let code, let payload):
                 cycleNotes[modelId] = await EngineErrorDetail.message(from: payload)
                     ?? "Could not take this model (HTTP \(code))."
@@ -65,7 +65,7 @@ extension TrainedModelsStore {
                 startSheets[modelId] = TrainingStartSheetFacts(answer: try success.body.json)
                 startSheetNotes[modelId] = nil
             case .unprocessableContent:
-                startSheetNotes[modelId] = "The engine did not accept this model's recipe or base model."
+                startSheetNotes[modelId] = "Fichero Server did not accept this model's recipe or base model."
             case .undocumented(let code, let payload):
                 startSheetNotes[modelId] = await EngineErrorDetail.message(from: payload)
                     ?? "Could not read where this model can train (HTTP \(code))."

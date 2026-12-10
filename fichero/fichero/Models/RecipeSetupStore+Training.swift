@@ -66,7 +66,7 @@ extension RecipeSetupStore {
                 let result = try done.body.json.result.value as? [String: (any Sendable)?]
                 return (result?["job_id"] as? String) ?? ""
             case .unprocessableContent(let error):
-                errorMessage = "Could not train: \((try? error.body.json)?.detail?.description ?? "the engine refused it")."
+                errorMessage = "Could not train: \((try? error.body.json)?.detail?.description ?? "Fichero Server refused it")."
             case .undocumented(let code, let payload):
                 errorMessage = "Could not train: \(await EngineErrorDetail.message(from: payload) ?? "HTTP \(code)")"
             }

@@ -81,7 +81,7 @@ final class EngineWebViewSchemeHandlerRoutingTests: XCTestCase {
         XCTAssertThrowsError(try EngineWebViewSchemeHandler.validateResponseSize(byteCount: limit + 1)) { error in
             XCTAssertEqual(
                 error.localizedDescription,
-                "Engine response of \(limit + 1) bytes exceeds the \(limit)-byte limit"
+                "Fichero Server response of \(limit + 1) bytes exceeds the \(limit)-byte limit"
             )
         }
 

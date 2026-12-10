@@ -21,7 +21,7 @@ extension RecipeSetupStore {
                 readerChanged()
             case .unprocessableContent(let error):
                 errorMessage = (try? error.body.json)?.detail?.description
-                    ?? "The engine would not use \(installed.name)."
+                    ?? "Fichero Server would not use \(installed.name)."
             case .undocumented(let code, _):
                 errorMessage = "Could not use \(installed.name) (HTTP \(code))."
             }
@@ -52,7 +52,7 @@ extension RecipeSetupStore {
                 readerChanged()
             case .unprocessableContent(let error):
                 errorMessage = (try? error.body.json)?.detail?.description
-                    ?? "The engine would not use \(candidate.name) for this step."
+                    ?? "Fichero Server would not use \(candidate.name) for this step."
             case .undocumented(let code, _):
                 errorMessage = "Could not use \(candidate.name) (HTTP \(code))."
             }
@@ -78,7 +78,7 @@ extension RecipeSetupStore {
                 }
             case .unprocessableContent(let error):
                 errorMessage = (try? error.body.json)?.detail?.description
-                    ?? "The engine would not run \(entry.name) at \(place.providerName)."
+                    ?? "Fichero Server would not run \(entry.name) at \(place.providerName)."
             case .undocumented(let code, _):
                 errorMessage = "Could not run \(entry.name) at \(place.providerName) (HTTP \(code))."
             }

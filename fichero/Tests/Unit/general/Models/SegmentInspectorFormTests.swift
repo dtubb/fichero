@@ -141,7 +141,7 @@ struct SegmentInspectorFormTests {
     func unavailableNotes() {
         #expect(InspectorForm.maxSegments == 500)
         #expect(InspectorForm.unavailableNote(.tooMany(501)) == "501 segments selected; the form shows up to 500. Select fewer.")
-        #expect(InspectorForm.unavailableNote(.unknown) == "The engine knows none of the selected segments.")
+        #expect(InspectorForm.unavailableNote(.unknown) == "Fichero Server knows none of the selected segments.")
         #expect(InspectorForm.unavailableNote(.failed) == "The form could not be read. Select again to retry.")
     }
 }

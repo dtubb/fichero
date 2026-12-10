@@ -255,7 +255,7 @@ extension EmbeddedBackendService {
             // Debug builds skip the "Embed Fichero Server" phase (it only runs in
             // Release), so in a Debug ⌘R the engine is expected to be running
             // externally on :8765. If it isn't, that's this path.
-            let message = "Debug: start the engine first — fichero-server/scripts/start_fichero_server.sh. "
+            let message = "Debug: start Fichero Server first — fichero-server/scripts/start_fichero_server.sh. "
                 + "Release: briefcase build macOS --app server (in fichero-server/), then rebuild."
             logger.error("\(message, privacy: .public)")
             throw BackendError.backendAppNotFound
@@ -467,7 +467,7 @@ extension EmbeddedBackendService {
                     self.status = .failed
                     // tailEngineLog always says something — the lines, or why
                     // there are none — so there is no empty case to skip.
-                    self.errorMessage = "The engine keeps crashing (\(description)) — "
+                    self.errorMessage = "Fichero Server keeps crashing (\(description)) — "
                         + "stopped auto-restarting after \(Self.crashLoopMaxRestarts) attempts "
                         + "in \(Int(Self.crashLoopWindow))s.\n\n\(tail)"
                     return
@@ -480,7 +480,7 @@ extension EmbeddedBackendService {
                 } catch {
                     let tail = Self.tailEngineLog(lines: 20)
                     self.status = .failed
-                    self.errorMessage = "The engine terminated (\(description)) and could not be "
+                    self.errorMessage = "Fichero Server terminated (\(description)) and could not be "
                         + "restarted: \(error.localizedDescription)\n\n\(tail)"
                 }
             }
@@ -494,7 +494,7 @@ extension EmbeddedBackendService {
     }
 
     static func unexpectedExitDiagnosis(description: String, tail: String) -> String {
-        "The engine exited unexpectedly (\(description))."
+        "Fichero Server exited unexpectedly (\(description))."
             + (tail.isEmpty ? "" : "\n\n\(tail)")
     }
 

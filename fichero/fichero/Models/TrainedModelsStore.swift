@@ -82,7 +82,7 @@ final class TrainedModelsStore {
                 inspected[modelId] = try success.body.json
                 inspectErrors[modelId] = nil
             case .unprocessableContent:
-                inspectErrors[modelId] = "The engine did not accept this model id."
+                inspectErrors[modelId] = "Fichero Server did not accept this model id."
             case .undocumented(let code, _):
                 inspectErrors[modelId] = code == 404
                     ? "Fichero has no training card for this model."
@@ -107,7 +107,7 @@ final class TrainedModelsStore {
                 if let index = models.firstIndex(where: { $0.id == made.modelId }) { models[index].lives = "both" }
                 return nil
             case .unprocessableContent:
-                return "The engine did not accept this model id."
+                return "Fichero Server did not accept this model id."
             case .undocumented(let code, let payload):
                 return await EngineErrorDetail.message(from: payload) ?? "Could not make it available everywhere (HTTP \(code))."
             }

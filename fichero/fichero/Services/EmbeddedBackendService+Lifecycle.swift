@@ -72,7 +72,7 @@ extension EmbeddedBackendService {
             // iOS never runs a local engine; the strategy never yields these on
             // iOS, but the switch must stay exhaustive.
             status = .failed
-            errorMessage = "No remote engine host configured. Set a custom host in Settings."
+            errorMessage = "No remote Fichero Server host configured. Set a custom host in Settings."
             throw BackendError.notRunning
         #endif
         }

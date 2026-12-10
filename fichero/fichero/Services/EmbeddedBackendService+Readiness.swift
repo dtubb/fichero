@@ -225,7 +225,7 @@ extension EmbeddedBackendService {
         // the real home and concluding the engine writes nothing, while it was
         // writing 52 KB into the container. "It's in the engine log" is only a
         // remedy if the reader can find the engine log.
-        let base = "The engine Fichero launched is still running, but nothing answered on its socket "
+        let base = "The Fichero Server Fichero launched is still running, but nothing answered on its socket "
             + "for \(waited). Why it never bound is in \(engineLogURL.path); its last lines follow."
         return "\(base)\n\n\(tailEngineLog(lines: 20))"
     }
@@ -242,9 +242,9 @@ extension EmbeddedBackendService {
     /// and telling the user to start an engine that is already running is the
     /// exact wrong instruction.
     static func credentialRejectedDiagnosis() -> String {
-        "The engine on this socket is running and answering, but it rejected Fichero's token. "
-            + "It is not the engine this launch started, or it is still holding an older token. "
-            + "Quit that engine so Fichero can start its own, then try again."
+        "Fichero Server on this socket is running and answering, but it rejected Fichero's token. "
+            + "It is not the Fichero Server this launch started, or it is still holding an older token. "
+            + "Quit that Fichero Server so Fichero can start its own, then try again."
     }
 
     /// Poll until the engine is genuinely READY (#2862): not just answering
@@ -364,7 +364,7 @@ extension EmbeddedBackendService {
         let tail = contents.split(separator: "\n", omittingEmptySubsequences: false).suffix(lines)
         let joined = tail.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         if joined.isEmpty {
-            return "(\(logURL.path) is empty — the engine wrote nothing to stdout or stderr.)"
+            return "(\(logURL.path) is empty — Fichero Server wrote nothing to stdout or stderr.)"
         }
         return joined
     }

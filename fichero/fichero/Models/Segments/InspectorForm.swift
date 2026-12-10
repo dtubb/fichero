@@ -110,7 +110,7 @@ struct InspectorForm: Equatable {
     static func unavailableNote(_ reason: Unavailable) -> String {
         switch reason {
         case .tooMany(let count): "\(count) segments selected; the form shows up to \(maxSegments). Select fewer."
-        case .unknown: "The engine knows none of the selected segments."
+        case .unknown: "Fichero Server knows none of the selected segments."
         case .failed: "The form could not be read. Select again to retry."
         }
     }

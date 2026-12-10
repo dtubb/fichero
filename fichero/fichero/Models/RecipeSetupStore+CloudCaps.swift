@@ -34,7 +34,7 @@ extension RecipeSetupStore {
                     })
                 return true
             case .unprocessableContent(let error):
-                errorMessage = (try? error.body.json)?.detail.sentence ?? "The engine refused that cap."
+                errorMessage = (try? error.body.json)?.detail.sentence ?? "Fichero Server refused that cap."
             case .undocumented(let code, let payload):
                 errorMessage = await EngineErrorDetail.message(from: payload) ?? "Could not change the cap (HTTP \(code))"
             }

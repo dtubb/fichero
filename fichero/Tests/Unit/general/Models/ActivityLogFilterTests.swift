@@ -61,6 +61,6 @@ struct ActivityLogFilterTests {
     func emptyWords() {
         #expect(ActivityLogFilter.emptyWords(started: false, filter: .all) == "Nothing written for this row yet.")
         #expect(ActivityLogFilter.emptyWords(started: true, filter: .problems) == "No problems in this row's log.")
-        #expect(ActivityLogFilter.emptyWords(started: true, filter: .all) == "The engine wrote no lines for this row.")
+        #expect(ActivityLogFilter.emptyWords(started: true, filter: .all) == "Fichero Server wrote no lines for this row.")
     }
 }

@@ -191,7 +191,7 @@ final class ProjectTransferStore {
                 outcome = .success(try answer.body.json)
             case .unprocessableContent(let error):
                 outcome = .failure(Refusal(sentence: (try? error.body.json)?.detail?.description
-                    ?? "The engine refused the transfer."))
+                    ?? "Fichero Server refused the transfer."))
             case .undocumented(let code, let payload):
                 outcome = .failure(Refusal(sentence: await EngineErrorDetail.message(from: payload)
                     ?? "The transfer failed (HTTP \(code))."))

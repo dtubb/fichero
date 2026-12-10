@@ -60,7 +60,7 @@ final class IIIFImportStore {
                 fail(url: url.absoluteString, reason: detail ?? "it is not a IIIF manifest or collection")
             case .undocumented(let code, let payload):
                 fail(url: url.absoluteString,
-                     reason: await EngineErrorDetail.message(from: payload) ?? "the engine answered HTTP \(code)")
+                     reason: await EngineErrorDetail.message(from: payload) ?? "Fichero Server answered HTTP \(code)")
             }
         } catch {
             if error.isCancellationError { return false }

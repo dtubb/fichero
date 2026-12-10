@@ -71,7 +71,7 @@ extension DocumentService {
             // Still here, and still last: a status the contract does not declare is exactly what
             // this branch is for, and silently succeeding on one would be worse than saying so.
             let detail = await Self.errorDetail(from: payload.body)
-            throw DocumentServiceError.serverError(detail ?? "The engine answered \(statusCode).")
+            throw DocumentServiceError.serverError(detail ?? "Fichero Server answered \(statusCode).")
         }
     }
 
@@ -85,7 +85,7 @@ extension DocumentService {
                 PageExportChoice.Format(name: $0.name, extensions: $0.extensions, writes: $0.writes)
             }
         case .undocumented(let statusCode, _):
-            throw DocumentServiceError.serverError("The engine answered \(statusCode) for its formats.")
+            throw DocumentServiceError.serverError("Fichero Server answered \(statusCode) for its formats.")
         }
     }
 
@@ -152,7 +152,7 @@ extension DocumentService {
             throw DocumentServiceError.serverError(try error.body.json.detail.sentence)
         case .undocumented(let statusCode, let payload):
             let detail = await Self.errorDetail(from: payload.body)
-            throw DocumentServiceError.serverError(detail ?? "The engine answered \(statusCode).")
+            throw DocumentServiceError.serverError(detail ?? "Fichero Server answered \(statusCode).")
         }
     }
 

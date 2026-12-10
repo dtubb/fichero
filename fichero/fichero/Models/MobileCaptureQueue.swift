@@ -265,7 +265,7 @@ enum MobileCaptureQueueStoreError: Error, LocalizedError {
         case .noLibraryAvailable:
             return "No paired project is available yet."
         case .importFailed:
-            return "The paired engine did not return a document."
+            return "The paired Fichero Server did not return a document."
         }
     }
 }

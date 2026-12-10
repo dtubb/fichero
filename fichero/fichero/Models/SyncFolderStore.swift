@@ -62,7 +62,7 @@ final class SyncFolderStore {
             case .ok(let success):
                 intakeStates[folderId] = try success.body.json
             case .unprocessableContent:
-                errorMessage = "The engine did not understand which folder to read."
+                errorMessage = "Fichero Server did not understand which folder to read."
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body)
                     ?? "Could not read what this folder would take in (HTTP \(code))"
@@ -92,7 +92,7 @@ final class SyncFolderStore {
                     let id = try success.body.json.id
                     tied = try await fetchFolders().first { $0.id == id }
                 case .unprocessableContent:
-                    errorMessage = "The engine would not tie \(path)."
+                    errorMessage = "Fichero Server would not tie \(path)."
                     return nil
                 case .undocumented(let code, let body):
                     errorMessage = await EngineErrorDetail.message(from: body)
@@ -101,7 +101,7 @@ final class SyncFolderStore {
                 }
             }
             guard let tied else {
-                errorMessage = "The engine tied \(path) but does not list it."
+                errorMessage = "Fichero Server tied \(path) but does not list it."
                 return nil
             }
             splice(tied)
@@ -132,7 +132,7 @@ final class SyncFolderStore {
                 }
                 return true
             case .unprocessableContent:
-                errorMessage = "The engine did not understand the change to this folder's intake."
+                errorMessage = "Fichero Server did not understand the change to this folder's intake."
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body)
                     ?? "Could not change this folder's intake (HTTP \(code))"
@@ -157,7 +157,7 @@ final class SyncFolderStore {
                 proposedArrangements[folderId] = nil
                 return true
             case .unprocessableContent:
-                errorMessage = "The engine did not understand which folder to untie."
+                errorMessage = "Fichero Server did not understand which folder to untie."
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body)
                     ?? "Could not untie this folder (HTTP \(code))"
@@ -187,7 +187,7 @@ final class SyncFolderStore {
                 proposedArrangements[folderId] = preview
                 return preview
             case .unprocessableContent:
-                errorMessage = "The engine did not understand which folder to arrange."
+                errorMessage = "Fichero Server did not understand which folder to arrange."
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body)
                     ?? "Could not work out what keeping this folder arranged would move (HTTP \(code))"
@@ -255,7 +255,7 @@ final class SyncFolderStore {
                 splice(try success.body.json)
                 return true
             case .unprocessableContent:
-                errorMessage = "The engine would not change how this folder is kept."
+                errorMessage = "Fichero Server would not change how this folder is kept."
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body)
                     ?? "Could not change how this folder is kept (HTTP \(code))"

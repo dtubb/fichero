@@ -96,16 +96,16 @@ struct EngineSocketConflictTests {
         session.markSocketConflict(pid: nil, version: "0.9.3")
         #expect(session.phase == .portConflict(pid: nil))
         #expect(session.diagnosis == EngineSession.Conflict.socket(pid: nil, version: "0.9.3").sentence)
-        #expect(session.diagnosis?.hasPrefix("Another Fichero engine (version 0.9.3) is already running") == true)
+        #expect(session.diagnosis?.hasPrefix("Another Fichero Server (version 0.9.3) is already running") == true)
         let shown = ConnectionPresentation.status(
             phase: session.phase, ownership: .appManaged, accessError: nil, authBroken: false, conflict: session.conflict
         )
         #expect(shown.title == "Another Fichero Is Running")
         #expect(shown.action == .resolvePortConflict)
-        #expect(EngineSession.Conflict.socket(pid: 71, version: nil).sentence.hasPrefix("Another Fichero engine, PID 71,"))
+        #expect(EngineSession.Conflict.socket(pid: 71, version: nil).sentence.hasPrefix("Another Fichero Server, PID 71,"))
         // The owning app (engine_owner, 7c00a47ed), in words -- the installed app of the 2026-09-28 401s.
         let installed = EngineSession.Conflict.socket(pid: 71, version: "0.9.3", owner: "/Applications/Fichero.app").sentence
-        #expect(installed.hasPrefix("Another Fichero engine (version 0.9.3), PID 71, from Fichero.app in /Applications is"))
+        #expect(installed.hasPrefix("Another Fichero Server (version 0.9.3), PID 71, from Fichero.app in /Applications is"))
         #expect(EngineConflict.ownerPhrase("dev external") == "started from a script")
         #expect(EngineConflict.ownerPhrase(nil) == nil)
 
