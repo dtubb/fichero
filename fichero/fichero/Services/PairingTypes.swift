@@ -211,7 +211,7 @@ final class PairingService {
     /// A 422's own messages ("a lifetime is for an invitation to a named person"), not the array's debug text.
     private static func validationWords(_ body: Components.Schemas.HTTPValidationError?) -> String {
         let words = (body?.detail ?? []).map(\.msg).joined(separator: "; ")
-        return words.isEmpty ? "The engine did not accept that request." : words
+        return words.isEmpty ? "Fichero Server did not accept that request." : words
     }
 
     /// Sharing state from the engine: the detected `.ts.net` address and, when the engine cannot

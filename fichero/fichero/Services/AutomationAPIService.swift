@@ -73,7 +73,7 @@ class AutomationAPIService {
         case .ok:
             return
         case .unprocessableContent(let error):
-            throw AutomationAPIServiceError.refused((try? error.body.json)?.detail?.description ?? "the engine refused it")
+            throw AutomationAPIServiceError.refused((try? error.body.json)?.detail?.description ?? "Fichero Server refused it")
         case .undocumented(let code, let payload):
             throw AutomationAPIServiceError.refused(await EngineErrorDetail.message(from: payload) ?? "HTTP \(code)")
         }
@@ -87,7 +87,7 @@ class AutomationAPIService {
         case .ok:
             return
         case .unprocessableContent(let error):
-            throw AutomationAPIServiceError.refused((try? error.body.json)?.detail?.description ?? "the engine refused it")
+            throw AutomationAPIServiceError.refused((try? error.body.json)?.detail?.description ?? "Fichero Server refused it")
         case .undocumented(let code, let payload):
             throw AutomationAPIServiceError.refused(await EngineErrorDetail.message(from: payload) ?? "HTTP \(code)")
         }
@@ -99,7 +99,7 @@ enum AutomationAPIServiceError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .refused(let why): "The engine refused the change: \(why)"
+        case .refused(let why): "Fichero Server refused the change: \(why)"
         }
     }
 }

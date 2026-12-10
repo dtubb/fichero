@@ -182,13 +182,13 @@ extension ActivityStore {
     static func failureCause(of error: Error) -> String {
         switch AccessError.classify((error as? ClientError)?.underlyingError ?? error) {
         case .forbidden(let reason, _) where reason == AccessError.outsideAllowedLocations:
-            "the engine isn't allowed to open the project from where it's saved"
+            "Fichero Server isn't allowed to open the project from where it's saved"
         case .forbidden(_?, let message?):
             message
         case .unauthenticated, .staleBootstrapToken, .deviceAccessExpired, .forbidden:
-            "the engine refused the app's credentials"
+            "Fichero Server refused the app's credentials"
         case .engineUnreachable:
-            "the engine could not be reached"
+            "Fichero Server could not be reached"
         case let other:
             other.localizedDescription
         }

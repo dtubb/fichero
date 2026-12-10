@@ -60,7 +60,7 @@ extension EngineHostSwitch {
             },
             restart: { whileStopped in
                 guard let restart else { throw EngineHostSwitchError.restartUnavailable }
-                try await restart("the engine host changed", whileStopped)
+                try await restart("the Fichero Server host changed", whileStopped)
             },
             reconnect: {
                 await appState.checkBackendHealth()
@@ -93,7 +93,7 @@ enum EngineHostSwitchError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notResponding(let message): message
-        case .restartUnavailable: "The engine can't be restarted from here."
+        case .restartUnavailable: "Fichero Server can't be restarted from here."
         }
     }
 }

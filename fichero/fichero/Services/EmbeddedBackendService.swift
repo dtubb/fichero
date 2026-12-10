@@ -233,11 +233,11 @@ enum BackendError: LocalizedError {
             // Debug builds don't embed the engine (the embed phase is Release-only),
             // so the usual cause in a Debug ⌘R is simply no engine running on :8765.
             #if DEBUG
-            return "The Fichero Server isn't running. In a Debug build the engine is "
+            return "The Fichero Server isn't running. In a Debug build the Fichero Server is "
                 + "not bundled — start it first with fichero-server/scripts/start_fichero_server.sh "
                 + "(or briefcase dev), then Retry."
             #else
-            return "Backend app not found in bundle. Build the engine with: "
+            return "Backend app not found in bundle. Build Fichero Server with: "
                 + "briefcase build macOS --app server (in fichero-server/), then rebuild Fichero in Xcode."
             #endif
         case .launchFailed(let error):
@@ -247,9 +247,9 @@ enum BackendError: LocalizedError {
         case .engineDidNotStart(let diagnosis):
             return diagnosis
         case .authenticationRequired:
-            return "The engine is running but rejected the app's credentials (401). "
-                + "The app's token doesn't match the engine's — an auth/.api-key "
-                + "mismatch, not a missing engine. Restart the engine, or clear the "
+            return "Fichero Server is running but rejected the app's credentials (401). "
+                + "The app's token doesn't match Fichero Server's — an auth/.api-key "
+                + "mismatch, not a missing engine. Restart Fichero Server, or clear the "
                 + "app's stale .api-key so it re-reads the current one."
         }
     }

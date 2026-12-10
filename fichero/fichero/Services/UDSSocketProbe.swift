@@ -92,9 +92,9 @@ enum UDSSocketProbe {
                 Start the engine again.
                 """
         case .absent:
-            return "No engine is listening on \(path). Start it with scripts/start_fichero_server.sh."
+            return "No Fichero Server is listening on \(path). Start it with scripts/start_fichero_server.sh."
         case .unusable(let code):
-            return "Could not probe the engine socket at \(path) (errno \(code))."
+            return "Could not probe the Fichero Server socket at \(path) (errno \(code))."
         }
     }
 }

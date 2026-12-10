@@ -87,7 +87,7 @@ struct EngineRestartPolicyTests {
     @Test func theBusyLineSaysHowLongTheEngineHasNotAnswered() {
         #expect(EngineRestartPolicy.busySentence(failures: 0) == nil)
         #expect(EngineRestartPolicy.busySentence(failures: 7)
-            == "The engine is busy: no answer for 35 s. It is not restarted while it works.")
+            == "Fichero Server is busy: no answer for 35 s. It is not restarted while it works.")
     }
 
     // engine.one-restart-path (#7244): a restart through the controller stops and starts the engine process once each,

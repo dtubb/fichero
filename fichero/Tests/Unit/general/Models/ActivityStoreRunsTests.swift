@@ -429,10 +429,10 @@ final class ActivityStoreRunsTests: XCTestCase {
     )
 
     private static let locationLine =
-        "Couldn't load activity from Test Library: the engine isn't allowed to open the project from where it's saved"
+        "Couldn't load activity from Test Library: Fichero Server isn't allowed to open the project from where it's saved"
 
     /// WHY: #5469. A project refused for its LOCATION (failed_check=roots) read
-    /// "the engine refused the app's credentials", sending the user after a token
+    /// "Fichero Server refused the app's credentials", sending the user after a token
     /// that was fine. If this goes red, the footer guesses the cause again.
     func testRunListRootsRefusalSaysTheProjectsLocation() async {
         let store = Self.storeWithMockTransport()
@@ -453,7 +453,7 @@ final class ActivityStoreRunsTests: XCTestCase {
         await store.rebuildRuns(activeExecutions: [], library: Self.testLibrary())
         XCTAssertEqual(
             store.runLoadFailures,
-            ["Couldn't load activity from Test Library: the engine refused the app's credentials"]
+            ["Couldn't load activity from Test Library: Fichero Server refused the app's credentials"]
         )
     }
 

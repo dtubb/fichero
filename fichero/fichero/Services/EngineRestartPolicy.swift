@@ -72,7 +72,7 @@ enum EngineRestartPolicy {
     /// The busy line Activity shows while pings are missed (`engine.restart-waits-for-the-work`); nil when answering.
     static func busySentence(failures: Int) -> String? {
         guard failures > 0 else { return nil }
-        return "The engine is busy: no answer for \(failures * pingSeconds) s. It is not restarted while it works."
+        return "Fichero Server is busy: no answer for \(failures * pingSeconds) s. It is not restarted while it works."
     }
 }
 

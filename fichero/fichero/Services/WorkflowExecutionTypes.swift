@@ -138,7 +138,7 @@ enum WorkflowExecutionError: LocalizedError, Equatable {
         case let .cloudRefused(refusal):
             return refusal.words
         case let .unrecognizedControlStatus(raw):
-            return "The engine answered with an unrecognized run status: '\(raw)'"
+            return "Fichero Server answered with an unrecognized run status: '\(raw)'"
         }
     }
 }

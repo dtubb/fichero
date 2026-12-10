@@ -157,7 +157,8 @@ enum SharingFailurePrompt {
         if transportCode(error) != nil {
             return prompt(
                 title: title,
-                why: "The engine on this Mac isn't accepting connections on the sharing port. Turn Sharing off and on to start it again.",
+                why: "Fichero Server on this Mac isn't accepting connections on the sharing port. "
+                    + "Turn Sharing off and on to start it again.",
                 fix: offers.contains(.turnSharingOffAndOn) ? .turnSharingOffAndOn : nil, details: details, acts: (perform, copy))
         }
         switch error as? APIError {

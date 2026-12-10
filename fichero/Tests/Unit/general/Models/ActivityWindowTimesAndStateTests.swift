@@ -99,7 +99,7 @@ struct ActivityWindowHonestStateTests {
     @Test("activity.no-project-label-for-the-always-there-project: a refused load names no empty project")
     func refusedLoadForTheUnnamedProjectNamesNoProject() {
         let message = ActivityStore.runLoadFailureMessage(libraryName: "", error: URLError(.cannotConnectToHost))
-        #expect(message == "Couldn't load activity: the engine could not be reached")
+        #expect(message == "Couldn't load activity: Fichero Server could not be reached")
     }
 
     // WHY: a run in the always-there project carries its empty name; drawn, it is a blank line

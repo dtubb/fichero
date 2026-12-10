@@ -49,7 +49,7 @@ class SandboxAccessService {
             guard body.granted else {
                 // The engine reports 200 only when the grant holds, so this is a
                 // contract violation rather than an expected refusal (that is a 400).
-                throw SandboxAccessServiceError.notGranted(path: path, reason: "engine returned granted=false")
+                throw SandboxAccessServiceError.notGranted(path: path, reason: "Fichero Server returned granted=false")
             }
             if body.alreadyHeld == true {
                 logger.debug("Engine already had security-scoped access: \(path, privacy: .public)")
@@ -61,7 +61,7 @@ class SandboxAccessService {
             // startAccessingSecurityScopedResource() refused it.
             throw SandboxAccessServiceError.notGranted(
                 path: path,
-                reason: "the engine could not open this folder with the permission it was given"
+                reason: "Fichero Server could not open this folder with the permission it was given"
             )
         case .unprocessableContent(let error):
             let detail = try? error.body.json
@@ -77,7 +77,7 @@ class SandboxAccessService {
             if let denial = await AccessError.denial(statusCode: statusCode, payload: payload) {
                 throw SandboxAccessServiceError.notGranted(
                     path: path,
-                    reason: "the engine refused (\(statusCode)): \(denial.localizedDescription)"
+                    reason: "Fichero Server refused (\(statusCode)): \(denial.localizedDescription)"
                 )
             }
             throw SandboxAccessServiceError.unexpectedResponse(statusCode)
@@ -94,7 +94,7 @@ enum SandboxAccessServiceError: LocalizedError {
         case .notGranted(let path, let reason):
             return "Fichero can't open “\(path)”: \(reason)"
         case .unexpectedResponse(let statusCode):
-            return "The engine returned an unexpected response (\(statusCode)) when granting folder access."
+            return "Fichero Server returned an unexpected response (\(statusCode)) when granting folder access."
         }
     }
 }
