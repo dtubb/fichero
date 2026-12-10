@@ -241,6 +241,42 @@ def _resolve_default_db() -> Any:
     return candidate if hasattr(candidate, "save") else None
 
 
+def _attach_subtitle_file(doc: Document, recording: Path) -> None:
+    """A `.srt`, `.vtt` or `.sbv` of the recording's own name beside it becomes the recording's text (the
+    dialog) and a transcript artifact of its timecoded segments (#975)."""
+    from fichero_server.loaders.transcript_loader import TRANSCRIPT_SUFFIXES, parse_transcript, transcript_text
+
+    for suffix in sorted(TRANSCRIPT_SUFFIXES):
+        sibling = recording.with_suffix(suffix)
+        if not sibling.is_file():
+            continue
+        try:
+            segments = parse_transcript(sibling.read_text(encoding="utf-8-sig"), suffix)
+        except (OSError, UnicodeDecodeError) as exc:
+            logger.warning("Unreadable subtitle file %s: %s", sibling, exc)
+            continue
+        if segments:
+            doc.page_content = transcript_text(segments)
+            doc.metadata["transcript_source"] = sibling.name
+            doc.metadata["_pending_artifacts"] = [
+                {"artifact_type": "transcript", "content": doc.page_content, "data": {"segments": segments}}
+            ]
+            return
+
+
+def _no_text_reason(path: Path, file_type: "FileType") -> str | None:
+    """The sentence for a file that lands with no text because nothing here reads it: a recording
+    with no transcript beside it, or a HEIC photograph (reading its writing is a later workflow)."""
+    if file_type in (FileType.audio, FileType.video):
+        return (
+            "No text: this recording has no transcript. Put a transcript file beside it "
+            f"named {path.name}.transcript.txt, or run a transcription workflow."
+        )
+    if path.suffix.lower() in (".heic", ".heif"):
+        return "No text: this is a photograph. Run a transcription workflow to read any writing in it."
+    return None
+
+
 def ingest_file(
     path: Path,
     mode: IngestMode = IngestMode.LINK,
@@ -431,6 +467,10 @@ def ingest_file(
             doc.page_content = sidecar_text
             doc.metadata["transcript_source"] = "sidecar"
             extract_text = False
+    if not doc.page_content and file_type in (FileType.audio, FileType.video):
+        _attach_subtitle_file(doc, path)
+        if doc.page_content:
+            extract_text = False
     if extract_text and file_type in _TEXT_EXTRACTABLE:
         try:
             _extract_text_content(doc, content_path)
@@ -442,6 +482,11 @@ def ingest_file(
             doc.status = Status.failed
             doc.metadata.setdefault("text_extracted", False)
             doc.metadata.setdefault("text_extraction_error", str(_text_exc))
+
+    if not doc.page_content and not text_extraction_failed:
+        reason = _no_text_reason(path, file_type)
+        if reason:
+            doc.metadata["no_text_reason"] = reason
 
     if save:
         db.save(doc)

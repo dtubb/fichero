@@ -168,3 +168,50 @@ class TestImagesThatWork:
     def test_images_are_not_expected_to_extract_text(self, name):
         """Images carry no text at ingest; OCR is a later workflow, not a gap."""
         assert detect_file_type(_fixture(name)) not in _TEXT_EXTRACTABLE
+
+
+class TestAFileWithNoTextSaysWhy:
+    """A `.doc`, a HEIC still and a recording with no transcript each land with text or with a sentence (#7263)."""
+
+    def test_a_legacy_doc_lands_with_its_text(self, db, tmp_path):
+        import shutil
+
+        from fichero_server.importers.ingest import IngestMode, ingest_file
+
+        copy = shutil.copy(_fixture("sample.doc"), tmp_path / "sample.doc")
+        doc = ingest_file(Path(copy), mode=IngestMode.COPY, db=db, auto_embed=False)
+
+        assert "Asprilla" in (doc.page_content or "")
+        assert "no_text_reason" not in doc.metadata
+
+    @pytest.mark.parametrize(
+        ("name", "words"),
+        [
+            ("sample.mp3", "no transcript"),
+            ("sample.wav", "no transcript"),
+            ("sample.mp4", "no transcript"),
+            ("sample.heic", "photograph"),
+        ],
+    )
+    def test_a_file_with_no_text_carries_the_reason(self, db, tmp_path, name, words):
+        import shutil
+
+        from fichero_server.importers.ingest import IngestMode, ingest_file
+
+        copy = shutil.copy(_fixture(name), tmp_path / name)
+        doc = ingest_file(Path(copy), mode=IngestMode.COPY, db=db, auto_embed=False)
+
+        assert not doc.page_content
+        assert words in doc.metadata["no_text_reason"]
+
+    def test_a_recording_with_a_transcript_beside_it_has_text_and_no_reason(self, db, tmp_path):
+        import shutil
+
+        from fichero_server.importers.ingest import IngestMode, ingest_file
+
+        copy = Path(shutil.copy(_fixture("sample.mp3"), tmp_path / "talk.mp3"))
+        (tmp_path / "talk.mp3.transcript.txt").write_text("hello there", encoding="utf-8")
+        doc = ingest_file(copy, mode=IngestMode.COPY, db=db, auto_embed=False)
+
+        assert doc.page_content == "hello there"
+        assert "no_text_reason" not in doc.metadata
