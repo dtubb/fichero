@@ -10105,6 +10105,49 @@
         }
       }
     },
+    "/api/reading-orders/flows/document/{document_id}": {
+      "get": {
+        "tags": [
+          "reading-orders"
+        ],
+        "summary": "Flow Continuations",
+        "description": "`GET /api/reading-orders/flows/document/{document_id}` -- the crossings of live flows that leave this\npage or arrive on it.",
+        "operationId": "flow_continuations_api_reading_orders_flows_document__document_id__get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowContinuationsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/organize/folders/{folder_id}/relations": {
       "get": {
         "tags": [
@@ -83493,6 +83536,115 @@
         ],
         "title": "FlowCandidatesResponse"
       },
+      "FlowContinuation": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "order_name": {
+            "type": "string",
+            "title": "Order Name"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "outgoing",
+              "incoming"
+            ],
+            "title": "Direction"
+          },
+          "entry_id": {
+            "type": "string",
+            "title": "Entry Id"
+          },
+          "from_segment_id": {
+            "type": "string",
+            "title": "From Segment Id"
+          },
+          "to_segment_id": {
+            "type": "string",
+            "title": "To Segment Id"
+          },
+          "from_page_id": {
+            "type": "string",
+            "title": "From Page Id"
+          },
+          "to_page_id": {
+            "type": "string",
+            "title": "To Page Id"
+          },
+          "from_page_name": {
+            "type": "string",
+            "title": "From Page Name"
+          },
+          "to_page_name": {
+            "type": "string",
+            "title": "To Page Name"
+          },
+          "from_kind": {
+            "type": "string",
+            "title": "From Kind"
+          },
+          "from_number": {
+            "type": "integer",
+            "title": "From Number"
+          },
+          "to_kind": {
+            "type": "string",
+            "title": "To Kind"
+          },
+          "to_number": {
+            "type": "integer",
+            "title": "To Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "order_name",
+          "direction",
+          "entry_id",
+          "from_segment_id",
+          "to_segment_id",
+          "from_page_id",
+          "to_page_id",
+          "from_page_name",
+          "to_page_name",
+          "from_kind",
+          "from_number",
+          "to_kind",
+          "to_number"
+        ],
+        "title": "FlowContinuation",
+        "description": "One crossing of a flow from a segment on one page to the next entry's segment on another."
+      },
+      "FlowContinuationsResponse": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "continuations": {
+            "items": {
+              "$ref": "#/components/schemas/FlowContinuation"
+            },
+            "type": "array",
+            "title": "Continuations"
+          },
+          "withheld": {
+            "type": "integer",
+            "title": "Withheld",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "continuations"
+        ],
+        "title": "FlowContinuationsResponse"
+      },
       "FolderDeleteResponse": {
         "properties": {
           "deleted_count": {
@@ -102109,6 +102261,11 @@
           "entry_count": {
             "type": "integer",
             "title": "Entry Count"
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "default": false
           }
         },
         "type": "object",
