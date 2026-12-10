@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from pathlib import PurePath
 from typing import Any, Literal, Optional, get_args
 
 from pydantic import BaseModel, Field
@@ -150,6 +151,15 @@ def _of(exc: BaseException | None, *names: str) -> bool:
     return exc is not None and any(c.__name__ in names for c in type(exc).__mro__)
 
 
+def _in_library_storage(exc: BaseException | None) -> bool:
+    """Whether the exception is a missing file under a library's own `<name>.fichero/storage/`: Fichero made and removes
+    those files, so their absence is a Fichero bug, not a folder to reconnect."""
+    parts = PurePath(str(getattr(exc, "filename", None) or "")).parts
+    return isinstance(exc, FileNotFoundError) and any(
+        a.endswith(".fichero") and b == "storage" for a, b in zip(parts, parts[1:])
+    )
+
+
 def _status(exc: BaseException | None, text: str) -> int | None:
     from fichero_server.llm import _extract_exc_status_code
 
@@ -217,6 +227,8 @@ def typed_kind(exc: BaseException | None, text: str = "") -> tuple[str, CloudRef
     refusal = getattr(exc, "refusal", None)
     if isinstance(exc, KindedFailure) and exc.kind:
         return exc.kind, None
+    if _in_library_storage(exc):
+        return "unexpected", None
     if isinstance(exc, DownloadInterrupted):
         return "network", None
     if isinstance(exc, CloudSpendRefusedError):
