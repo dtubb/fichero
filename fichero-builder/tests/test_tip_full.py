@@ -77,3 +77,22 @@ def test_the_nightly_runs_the_tip_beside_its_parts_and_a_red_tip_does_not_make_t
     assert nightly.run_night(cfg, r, "abc1234567", "2026-12-10", lambda m: pytest.fail(m)) is True
     assert len([x for x in journal.read() if x["event"] == "tip-full"]) == 5
     assert any("tip-full mac-unit" in ln for ln in nightly.status(journal.read()))
+
+
+def test_a_tip_runner_that_blocks_never_holds_the_publish(state):
+    import threading
+    cfg = nightly.Cfg((22, 0), (0, 0), "m4", "local", "local", "dev", 14336)
+    gate, published = threading.Event(), []
+    ok = lambda s: (0, "ok")  # noqa: E731
+
+    def publish(s):
+        published.append(1)
+        gate.set()  # the tip runner is released only once the publish has run
+        return 0, "ok"
+
+    def tip(plan, s, n):
+        assert gate.wait(10), "the publish never ran while the tip runner was blocked"
+        return 0, SWIFT_GREEN
+    r = nightly.Runners(head=lambda: "s", check=ok, dmg=ok, smoke=ok, publish=publish, text=lambda m: None, test_list=lambda s: "t", tip=tip, tree="/wt")
+    assert nightly.run_night(cfg, r, "abc1234567", "2026-12-10", lambda m: pytest.fail(m)) is True and published == [1]
+    assert len([x for x in journal.read() if x["event"] == "tip-full"]) == 5, "the night's process waits for the tip run at its very end"
