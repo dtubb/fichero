@@ -12,6 +12,45 @@ func librariesReadyToLoad(open: [UUID], loaded: Set<UUID>) -> [UUID] {
     open.filter { loaded.contains($0) }
 }
 
+/// Arm the chains that rebuild one library's sidebar group (#7249): its documents, saved searches and
+/// conversations. `buildLibraryGroup` reads no workflow store, so no chain watches one.
+@MainActor
+func armSidebarGroupObservers(
+    for library: LibraryManager.LibraryReference,
+    chains: ObserverChains,
+    treeSignature: @escaping @MainActor () -> Int,
+    rebuild: @escaping @MainActor (UUID, String) -> Void
+) {
+    let libraryId = library.id
+    let documentStore = library.documentStore
+    chains.observe(
+        signature: {
+            // `childrenCache` is @ObservationIgnored, so a change-stream splice that lands rows ONLY there
+            // registers nothing (the 2026-08-24 folder-drop that never grew a chevron); `revision` is the
+            // store's observable proxy for those containers, and `currentDocuments` churns on status polls
+            // the signature deliberately ignores (#3862). Read all three so the chain wakes; the signature
+            // decides whether to rebuild.
+            _ = documentStore.collections
+            _ = documentStore.currentDocuments
+            _ = documentStore.revision
+            return treeSignature()
+        },
+        onChange: { rebuild(libraryId, "documents") }
+    )
+
+    let savedSearchService = library.savedSearchService
+    chains.observe(
+        signature: { savedSearchService.savedSearches.hashValue },
+        onChange: { rebuild(libraryId, "savedSearches") }
+    )
+
+    let conversationService = library.conversationService
+    chains.observe(
+        signature: { conversationService.conversations.hashValue },
+        onChange: { rebuild(libraryId, "conversations") }
+    )
+}
+
 // MARK: - Service Observers and Data Loading Extension
 
 extension SidebarView {
@@ -26,39 +65,11 @@ extension SidebarView {
         observerChains.reset()
 
         for library in libraryManager.openLibraries {
-            let libraryId = library.id
-            let documentStore = library.documentStore
-            observerChains.observe(
-                signature: {
-                    // `sidebarTreeSignature` reads `sidebarDocuments` (collections + the
-                    // children cache). `childrenCache` is @ObservationIgnored, so a change-stream
-                    // splice that lands rows ONLY there registers nothing (the 2026-08-24
-                    // folder-drop that never grew a chevron); `revision` is the store's
-                    // observable proxy for exactly those containers, and `currentDocuments`
-                    // churns on status polls the signature deliberately ignores (#3862). Read
-                    // all three so the chain wakes; the signature decides whether to rebuild.
-                    _ = documentStore.collections
-                    _ = documentStore.currentDocuments
-                    _ = documentStore.revision
-                    return sidebarTreeSignature(for: library)
-                },
-                onChange: { rebuildCaches(for: libraryId, reason: "documents") }
+            armSidebarGroupObservers(
+                for: library, chains: observerChains,
+                treeSignature: { sidebarTreeSignature(for: library) },
+                rebuild: { libraryId, reason in rebuildCaches(for: libraryId, reason: reason) }
             )
-
-            let savedSearchService = library.savedSearchService
-            observerChains.observe(
-                signature: { savedSearchService.savedSearches.hashValue },
-                onChange: { rebuildCaches(for: libraryId, reason: "savedSearches") }
-            )
-
-            let conversationService = library.conversationService
-            observerChains.observe(
-                signature: { conversationService.conversations.hashValue },
-                onChange: { rebuildCaches(for: libraryId, reason: "conversations") }
-            )
-
-            // No workflows observer: `buildLibraryGroup` reads no workflow store (the engine mirrors workflows
-            // into the document rows above), so a workflow change rebuilt a group that did not change (#7249).
         }
 
         // The global chain list is mirrored into the view's own `chains`, not rebuilt from.

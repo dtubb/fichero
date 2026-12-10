@@ -2,25 +2,40 @@
 import Foundation
 import Testing
 
-/// `engine.launch.sidebar-built-once-and-no-focus-churn` (#7249): the sidebar group reads no workflow store, so a
-/// workflow change leaves the group's items as they were, and each build is counted per library.
+/// `engine.launch.sidebar-built-once-and-no-focus-churn` (#7249): the observers that rebuild a library's sidebar
+/// group are armed through `armSidebarGroupObservers`; a workflow change must call none of them.
 @MainActor
 @Suite(.serialized)
 struct SidebarBuiltOnceTests {
+    private final class Rebuilds {
+        var reasons: [String] = []
+    }
+
     private func library() -> LibraryManager.LibraryReference {
         LibraryManager.LibraryReference(
             url: URL(fileURLWithPath: "/tmp/SidebarBuiltOnceTests.fichero"), document: FicheroDocument(),
             displayName: "Letters", session: URLSession(configuration: .ephemeral))
     }
 
-    @Test("a workflow change leaves the built group unchanged, and each build is counted once")
-    func aWorkflowChangeDoesNotChangeTheGroup() {
+    private func settle() async {
+        for _ in 0..<50 { await Task.yield() }
+    }
+
+    @Test("a workflow change rebuilds no group; a conversation change still rebuilds it once")
+    func aWorkflowChangeRebuildsNothing() async {
         let library = library()
-        let before = SidebarItemBuilder.buildCounts[library.id, default: 0]
-        let first = SidebarItemBuilder.buildLibraryGroup(library: library)
+        let chains = ObserverChains()
+        let rebuilds = Rebuilds()
+        armSidebarGroupObservers(
+            for: library, chains: chains, treeSignature: { 0 },
+            rebuild: { _, reason in rebuilds.reasons.append(reason) })
+
         library.workflowStore.workflows = [WorkflowSidebarItem(id: "wf-1", name: "Transcribe")]
-        let second = SidebarItemBuilder.buildLibraryGroup(library: library)
-        #expect(first == second)
-        #expect(SidebarItemBuilder.buildCounts[library.id] == before + 2)
+        await settle()
+        #expect(rebuilds.reasons.isEmpty, "a workflow change rebuilt the group: \(rebuilds.reasons)")
+
+        library.conversationService.conversations = [Conversation(id: "c-1", title: "Chat")]
+        await settle()
+        #expect(rebuilds.reasons == ["conversations"], "the armed chains must still answer a real change")
     }
 }
