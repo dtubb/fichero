@@ -396,7 +396,7 @@ and sees the remaining suggestions dashed and absent from every count.
   nothing leaves the Mac"); with too little it says how much is needed and the button is disabled with that reason
   (`affordances.look.disabled-says-why`). *Test wanted:* LinkSuggestionModelRowTests.swift.
 - `kg.predict.nothing-to-set-up` — **[GAP]** (#7371, #5941) app. Nothing about suggestions asks a person to choose
-  a model, a setting or a number, and no control starts the first teaching: it happens by itself
+  a model, a setting or a number, and no control is needed to start a teaching: the recipe's step does it
   (`kg.predict.journey.teaches-by-itself`). The row in Models shows the four things every step's row shows
   (`loopstate.models-row-shows-four`) in the journey's sentences (`kg.predict.journey.plain-words-no-model-vocabulary`);
   Teach Again and Remove are there for a person who wants them, and nothing needs them.
@@ -542,12 +542,15 @@ suggested links, of every kind. The loop under it is `compute/correct-measure-di
   the same suggestions in the same store with the same reasons (`compute.recipe.done-is-landed`), measured on the
   same held-out decisions by the same loop, and nothing that ran elsewhere decides anything. *Test wanted:*
   test_suggestion_steps_in_the_registry.py.
-- `kg.predict.journey.teaches-by-itself` — **[GAP]** (#7392, #5941) server. When a thing Fichero suggests has enough
-  checked decisions to learn from, teaching on this Mac, which costs nothing, starts by itself when the Mac is
-  free, the first time included: no offer, no click. It is a row in Activity that can be paused or cancelled, it
-  yields to a person's reading, and a project can turn teaching by itself off. Teaching anywhere that costs money
-  or leaves the Mac is offered, never started (`hands.journey.teaches-by-itself` is the same rule for hands).
-  *Test wanted:* test_suggestions_journey_loop.py.
+- `kg.predict.journey.teaches-by-itself` — **[GAP]** (#7392, #5941) server. The recipe decides (owner ruling,
+  2026-12-09). Where teach link suggestions, or any other step of this spec, is a step of the project's recipe, it
+  runs by itself, the first time and every time after: when a thing Fichero suggests has enough checked decisions
+  to learn from, the step runs in the place the recipe puts it, within the recipe's caps and its allow-cloud
+  setting (`kg.predict.same-suggestions-wherever-it-ran`), with no offer and no click. The default recipe has the
+  step, on this Mac. Where a step is not in the recipe, nothing runs it by itself: the person chooses to run it
+  later on a selection, in the place they pick. There is no separate rule for a first teaching. Either way it is a
+  row in Activity that can be paused or cancelled, and it yields to a person's reading. *Test wanted:*
+  test_suggestions_journey_loop.py.
 - `kg.predict.journey.measures-blind-and-says-which-to-trust` — **[GAP]** (#7392, #5545) server. After each
   teaching Fichero tests itself on the person's own decisions that it was not shown, and says the result in one
   sentence with its range (`measure.error.range-is-stated`). The strength words are fitted to that test: Strong is
@@ -795,15 +798,14 @@ control is `kg.suggested.show-in-graph`; the Models row is `models.link-suggesti
    (`ui/sidebar-crud.md`) would have to admit.
 5. **Keys.** The three verbs reuse the review list's keys. Should Show Suggested Links have a chord? Recommendation:
    none until it is used enough to earn one (`affordances.commands.frequent-has-a-chord`).
-6. **Teaching by itself, the first time included.** The earlier draft kept the first teaching for the person's
-   click. Against the ruling of 2026-12-09 (everything by itself, nothing to set up) and the same rule for hands
-   (`hands.journey.teaches-by-itself`), the recommendation is now: teaching that costs nothing and stays on this Mac
-   starts by itself when the Mac is free, the first time too, as a visible row in Activity that can be paused, with
-   a project switch to turn it off (`kg.predict.journey.teaches-by-itself`). What stays a person's choice is
-   anything that costs money or leaves the Mac (a cloud call, a cluster, Hugging Face Jobs), and using what was
-   learned stays behind its measure (`kg.predict.journey.takes-over-by-itself-and-says-so`). The one thing for the
-   owner to confirm: how many checked decisions is "enough" before the first teaching. Recommendation: the
-   trainer's own minimum for a run at all, and no Strong until the held-back test is large enough to say.
+6. **Teaching by itself: settled, the recipe decides.** The earlier draft kept the first teaching for the person's
+   click. The owner's ruling of 2026-12-09 settles it: a step that is in the recipe runs by itself, wherever the
+   recipe puts it and within the recipe's caps and allow-cloud setting, re-teaching included; a step that is not
+   in the recipe is run by the person later, on a selection, in the place they pick. No separate first-teaching
+   rule (`kg.predict.journey.teaches-by-itself`, `kg.predict.each-is-a-recipe-step`). Using what was learned stays
+   behind its measure (`kg.predict.journey.takes-over-by-itself-and-says-so`). Left for the owner: how many checked
+   decisions is "enough" before a teaching step runs. Recommendation: the trainer's own minimum for a run at all,
+   and no Strong until the held-back test is large enough to say.
 7. **One file or two.** The screens are in this file's section D with "What the person sees". If the owner wants
    the knowledge screens (suggestions, kinds, the life page) drawn together, they move to one `ui/` spec with these
    ids kept. Recommendation: keep them here until the life page of `kg/people-and-lives.md` Stage 2 is built, then
