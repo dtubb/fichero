@@ -74,3 +74,36 @@ def test_plain_text_transcripts_stay_flat(tmp_path):
     content = asyncio.run(DocumentLoader().load(path))
     assert content.text == "00:00:01 hello\n"
     assert "_kreuzberg_artifacts" not in content.metadata
+
+
+def test_an_srt_beside_a_recording_of_the_same_name_becomes_that_recordings_segments(db, tmp_path):
+    import shutil
+
+    from fichero_server.importers.ingest import IngestMode, ingest_file
+    from fichero_server.models import Artifact
+    from tests.fixture_paths import SAMPLE_FILES_DIR
+
+    recording = tmp_path / "talk.mp3"
+    shutil.copy(SAMPLE_FILES_DIR / "sample.mp3", recording)
+    (tmp_path / "talk.srt").write_text(SRT)
+
+    doc = ingest_file(recording, mode=IngestMode.COPY, db=db, auto_embed=False)
+
+    assert doc.page_content == "Good morning.\nShall we begin?"
+    assert "no_text_reason" not in doc.metadata
+    (artifact,) = [a for a in db.all(Artifact) if a.document_id == doc.id]
+    assert artifact.artifact_type == "transcript"
+    assert [s["start_ms"] for s in artifact.data["segments"]] == [1000, 62250]
+
+
+def test_a_subtitle_file_beside_a_picture_of_its_name_is_not_attached(db, tmp_path):
+    import shutil
+
+    from fichero_server.importers.ingest import IngestMode, ingest_file
+    from tests.fixture_paths import SAMPLE_FILES_DIR
+
+    picture = tmp_path / "talk.jpg"
+    shutil.copy(SAMPLE_FILES_DIR / "sample.jpg", picture)
+    (tmp_path / "talk.srt").write_text(SRT)
+
+    assert not ingest_file(picture, mode=IngestMode.COPY, db=db, auto_embed=False).page_content
