@@ -19,11 +19,15 @@ import OSLog
 /// surface that keeps its own differently-scoped read resyncs. `ClaimStoreRoutingTests`
 /// sweeps all of `Views/` for direct claim writes.
 ///
-/// Claims are loaded against one of two scopes (whichever the view set last):
-///   • a *document* scope (`loadClaims(forDocument:)`) — the inspector claims
-///     list, backed by `/api/claims?source_document_id=…`;
+/// Claims are loaded against a scope, and the store keeps the rows of every scope it has loaded
+/// (`claims(for:)`), so two windows on one library showing different entities each read their own
+/// rows (#4913):
+///   • a *document* scope (`loadClaims(forDocument:)`), backed by `/api/claims?source_document_id=…`
+///     (no view calls it today; the document Inspector's Knowledge tab reads `documentKnowledgeGraph`);
 ///   • an *entity* scope (`loadClaims(forEntity:)`) — the entity-detail / related
 ///     claims panel, backed by `/api/claims?entity_id=…`.
+/// `claims` and `scope` name the scope loaded last; a reader that must not follow another window's
+/// load reads `claims(for:)`.
 ///
 /// Mirrors `WorkflowExecutionObserver`: typed event in → mutate observable state
 /// → SwiftUI re-renders every bound view. One instance per library (registered on
@@ -32,9 +36,15 @@ import OSLog
 @Observable
 final class ClaimStore: ObservableDomainStore {
     // ─── Published domain state (views read these directly) ───
-    private(set) var claims: [Components.Schemas.KnowledgeClaim] = [] {
+    private var claimsByScope: [Scope: [Components.Schemas.KnowledgeClaim]] = [:] {
         didSet { claimsRevision &+= 1 }
     }
+    /// The rows of the scope loaded last.
+    var claims: [Components.Schemas.KnowledgeClaim] { claimsByScope[scope] ?? [] }
+
+    /// The rows loaded for `scope`; empty when that scope was never loaded.
+    func claims(for scope: Scope) -> [Components.Schemas.KnowledgeClaim] { claimsByScope[scope] ?? [] }
+
     /// Bumped on every change to `claims`, so a table rebuilds its rows only when they changed, not
     /// on every render (the rainbow cursor on a library with tens of thousands of claims).
     private(set) var claimsRevision = 0
@@ -75,7 +85,7 @@ final class ClaimStore: ObservableDomainStore {
         includeDescendants: Bool = false,
         force: Bool = false
     ) async {
-        if !force, scope == .document(documentId), !claims.isEmpty { return }
+        if !force, !claims(for: .document(documentId)).isEmpty { return }
         await load(.document(documentId)) {
             try await self.entityService.listClaims(
                 sourceDocumentId: documentId,
@@ -91,7 +101,7 @@ final class ClaimStore: ObservableDomainStore {
         forEntity entityId: String,
         force: Bool = false
     ) async {
-        if !force, scope == .entity(entityId), !claims.isEmpty { return }
+        if !force, !claims(for: .entity(entityId)).isEmpty { return }
         await load(.entity(entityId)) {
             try await self.entityService.listClaims(
                 entityId: entityId,
@@ -109,7 +119,7 @@ final class ClaimStore: ObservableDomainStore {
         defer { isLoading = false }
         do {
             let loaded = try await fetch()
-            claims = loaded
+            claimsByScope[newScope] = loaded
             scope = newScope
             log.debug("Loaded \(loaded.count, privacy: .public) claims for scope")
         } catch {
@@ -118,22 +128,17 @@ final class ClaimStore: ObservableDomainStore {
                 return
             }
             loadError = "Couldn't load claims: \(error.localizedDescription)"
-            claims = []
+            claimsByScope[newScope] = []
             scope = newScope
             log.error("Failed to load claims: \(error.localizedDescription, privacy: .public)")
         }
     }
 
-    /// Re-fetch the current scope (post-mutation / reconnect resync).
+    /// Re-fetch every loaded scope (post-mutation / reconnect resync), the one loaded last last.
     func reload() async {
-        switch scope {
-        case .none:
-            return
-        case .document(let documentId):
-            await loadClaims(forDocument: documentId, force: true)
-        case .entity(let entityId):
-            await loadClaims(forEntity: entityId, force: true)
-        }
+        let last = scope
+        for loaded in claimsByScope.keys where loaded != last { await reloadScope(loaded) }
+        await reloadScope(last)
     }
 
     // MARK: - Named actions (map 1:1 to the audited action layer, #1848)
@@ -165,18 +170,18 @@ final class ClaimStore: ObservableDomainStore {
                 confirmedIds = Set(claimIds)
             } else {
                 confirmedIds = []
-                for claimId in claimIds where claims.contains(where: { $0.id == claimId }) {
+                for claimId in claimIds where isLoaded(claimId) {
                     let fresh = try await entityService.getClaim(claimId)
                     graphs.splice(fresh)
-                    if let index = claims.firstIndex(where: { $0.id == claimId }) {
-                        claims[index] = fresh
-                    }
+                    replaceRow(fresh)
                 }
             }
             if !confirmedIds.isEmpty {
-                for index in claims.indices {
-                    guard let id = claims[index].id, confirmedIds.contains(id) else { continue }
-                    claims[index].curationState = state
+                updateRows { rows in
+                    for index in rows.indices {
+                        guard let id = rows[index].id, confirmedIds.contains(id) else { continue }
+                        rows[index].curationState = state
+                    }
                 }
                 graphs.setCuration(ids: confirmedIds, to: state)
             }
@@ -250,9 +255,7 @@ final class ClaimStore: ObservableDomainStore {
             timePrecision: timePrecision
         )
         graphs.splice(updated)
-        if let index = claims.firstIndex(where: { $0.id == claimId }) {
-            claims[index] = updated
-        }
+        replaceRow(updated)
         return updated
     }
 
@@ -281,17 +284,11 @@ final class ClaimStore: ObservableDomainStore {
             absorbedIds: absorbedIds
         )
         let absorbed = Set(response.sourceClaimIds)
-        claims.removeAll { claim in
-            guard let id = claim.id else { return false }
-            return absorbed.contains(id)
-        }
-        graphs.remove(ids: absorbed)
-        let inScope = claims.contains { $0.id == response.targetClaimId }
+        removeRows(absorbed)
+        let inScope = isLoaded(response.targetClaimId)
         let inGraph = graphs.contains(claimId: response.targetClaimId)
         if inScope || inGraph, let fresh = try? await entityService.getClaim(response.targetClaimId) {
-            if let index = claims.firstIndex(where: { $0.id == response.targetClaimId }) {
-                claims[index] = fresh
-            }
+            replaceRow(fresh)
             graphs.splice(fresh)
         }
         return response
@@ -338,8 +335,7 @@ final class ClaimStore: ObservableDomainStore {
     func delete(claimIds: [String]) async throws {
         for claimId in claimIds {
             try await entityService.deleteClaim(claimId)
-            claims.removeAll { $0.id == claimId }
-            graphs.remove(ids: [claimId])
+            removeRows([claimId])
         }
     }
 
@@ -371,21 +367,21 @@ final class ClaimStore: ObservableDomainStore {
             if !ids.isEmpty { fetchAndSplice(ids, dropsMissing: event.verb == "merged") }
         case "deleted":
             changeToken &+= 1
-            ClaimSplice.remove(Set(ids), from: &claims, graphs: graphs)
+            removeRows(Set(ids))
         default:
             break
         }
     }
 
     private func fetchAndSplice(_ ids: [String], dropsMissing: Bool) {
-        let requested = scope
-        guard requested != .none else { return }
+        guard scope != .none else { return }
         Task { [weak self] in
             guard let self else { return }
             do {
                 let rows = try await self.entityService.listClaims(limit: max(ids.count, 1), ids: ids)
-                guard self.scope == requested else { return }  // superseded by another selection
-                ClaimSplice.apply(rows, dropsMissingOf: dropsMissing ? ids : nil, scope: requested, into: &self.claims, graphs: self.graphs)
+                for key in self.claimsByScope.keys {
+                    ClaimSplice.apply(rows, dropsMissingOf: dropsMissing ? ids : nil, scope: key, into: &self.claimsByScope[key]!, graphs: self.graphs)
+                }
             } catch {
                 self.log.error("Failed to fetch the claims a change event named: \(error.localizedDescription, privacy: .public)")
             }
@@ -396,4 +392,37 @@ final class ClaimStore: ObservableDomainStore {
     /// (called above for non-delete verbs) and `resync()` are provided by the
     /// `ObservableDomainStore` extension — no per-store copies.
     let reloadDebouncer = ReloadDebouncer()
+}
+
+extension ClaimStore {
+    /// Apply `change` to the rows of every loaded scope.
+    private func updateRows(_ change: (inout [Components.Schemas.KnowledgeClaim]) -> Void) {
+        for key in claimsByScope.keys { change(&claimsByScope[key]!) }
+    }
+
+    private func replaceRow(_ claim: Components.Schemas.KnowledgeClaim) {
+        updateRows { rows in
+            if let index = rows.firstIndex(where: { $0.id == claim.id }) { rows[index] = claim }
+        }
+    }
+
+    private func removeRows(_ ids: Set<String>) {
+        for key in claimsByScope.keys { ClaimSplice.remove(ids, from: &claimsByScope[key]!, graphs: graphs) }
+        if claimsByScope.isEmpty { graphs.remove(ids: ids) }
+    }
+
+    private func isLoaded(_ claimId: String) -> Bool {
+        claimsByScope.values.contains { $0.contains { $0.id == claimId } }
+    }
+
+    private func reloadScope(_ target: Scope) async {
+        switch target {
+        case .none:
+            return
+        case .document(let documentId):
+            await loadClaims(forDocument: documentId, force: true)
+        case .entity(let entityId):
+            await loadClaims(forEntity: entityId, force: true)
+        }
+    }
 }
