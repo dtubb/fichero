@@ -955,6 +955,17 @@ class DerivativeFailed(Exception):
     in_words = True  # its message is the row's words (`jobs.failed_reason`)
 
 
+#: Page ids the thumbnail stage has counted while their embed job was still to run: the embed stage skips their count.
+_counted_at_thumbnail: set[str] = set()
+
+
+def _embed_job_is_open(db: "Database", doc_id: str) -> bool:
+    """The page's embed job has not finished (waiting, running or paused)."""
+    return db.execute_fetchone(
+        "SELECT 1 FROM jobs WHERE kind = ? AND subject = ? AND state IN ('waiting', 'running', 'paused')",
+        [EMBED_KIND, doc_id]) is not None
+
+
 def _thumbnail_stage(doc_id: str, library: str) -> Path | None:
     """Generate one document's thumbnail and announce it IMMEDIATELY — the
     change event used to wait behind that document's ~1.3s embed, so the grid
@@ -983,6 +994,12 @@ def _thumbnail_stage_body(doc_id: str, library: str, ends_the_page: list[bool]) 
         return None
     db, doc = opened
     if not needs_embedding(doc):
+        ends_the_page.append(True)
+    elif needs_derivative(doc) and doc.file_type != FileType.pdf and _embed_job_is_open(db, doc_id):
+        # A page with text is counted when its thumbnail lands; the embed that follows does not count it again
+        # (`importer.scale.prepare-pages-counts-what-lands`). Its status stays `pending` until the embed ends.
+        # ponytail: the embed job's row is read when this thumbnail lands; an embed that ends in that instant counts it too.
+        _counted_at_thumbnail.add(doc_id)
         ends_the_page.append(True)
 
     thumb: Path | None = None
@@ -1018,7 +1035,7 @@ def _thumbnail_stage_body(doc_id: str, library: str, ends_the_page: list[bool]) 
         metadata["derivative_error"] = error
     else:
         metadata.pop("derivative_error", None)
-        if ends_the_page and doc.status == Status.pending:
+        if ends_the_page and doc_id not in _counted_at_thumbnail and doc.status == Status.pending:
             doc.status = Status.completed
             completed = True
     # Save ONLY on a real change: this stage can run concurrently with the
@@ -1166,7 +1183,10 @@ def _embed_stage(doc_id: str, library: str) -> None:
         # NO per-doc document.updated here — see the docstring. The bulk-embed
         # flood re-fired heavy content loads and made the UI unusable.
     finally:
-        _progress_tick(library)
+        if doc_id in _counted_at_thumbnail:
+            _counted_at_thumbnail.discard(doc_id)  # its thumbnail already counted this page
+        else:
+            _progress_tick(library)
 
 
 #: One page's names draft at a time: the import's NLP job and a run's `read-names-again` can reach one page at once on

@@ -607,9 +607,7 @@ class TestAPageWithoutTextGetsNoEmbedJob:
         assert db.get(Document, ingested_image.id).status == Status.pending
         assert len(ticks) == 1
 
-    def test_a_page_with_text_keeps_its_embed_job_and_the_thumbnail_does_not_count_it(
-        self, ingested_image, test_package, db, monkeypatch
-    ):
+    def _with_text_after_the_thumbnail(self, ingested_image, test_package, db, monkeypatch):
         from fichero_server.importers import derivatives
 
         ingested_image.page_content = "some words on the page"
@@ -617,13 +615,40 @@ class TestAPageWithoutTextGetsNoEmbedJob:
         ticks: list[str] = []
         monkeypatch.setattr(derivatives, "_progress_add", lambda *a, **k: None)
         monkeypatch.setattr(derivatives, "_progress_tick", lambda library: ticks.append(library))
+        monkeypatch.setattr(derivatives, "_embed_document_tree", lambda *a, **k: None)
+        monkeypatch.setattr(derivatives, "segmenter_available", lambda: False)
         self._queue(ingested_image, test_package, monkeypatch)
         kinds = {r[0] for r in db.execute_fetchall("SELECT kind FROM jobs WHERE subject = ?", (ingested_image.id,))}
         derivatives._thumbnail_stage(ingested_image.id, str(test_package))
+        return derivatives, kinds, ticks
+
+    def test_a_page_with_text_keeps_its_embed_job_and_is_counted_when_its_thumbnail_lands(
+        self, ingested_image, test_package, db, monkeypatch
+    ):
+        derivatives, kinds, ticks = self._with_text_after_the_thumbnail(ingested_image, test_package, db, monkeypatch)
 
         assert kinds == {derivatives.THUMBNAIL_KIND, derivatives.EMBED_KIND}
-        assert ticks == []
+        assert len(ticks) == 1
         assert db.get(Document, ingested_image.id).status == Status.pending
+
+    def test_the_embed_that_follows_does_not_count_the_page_again(self, ingested_image, test_package, db, monkeypatch):
+        derivatives, _, ticks = self._with_text_after_the_thumbnail(ingested_image, test_package, db, monkeypatch)
+
+        derivatives._embed_stage(ingested_image.id, str(test_package))
+
+        assert len(ticks) == 1
+        assert db.get(Document, ingested_image.id).status == Status.completed
+
+    def test_an_embed_with_no_thumbnail_before_it_counts_the_page(self, ingested_image, test_package, db, monkeypatch):
+        from fichero_server.importers import derivatives
+
+        ticks: list[str] = []
+        monkeypatch.setattr(derivatives, "_progress_tick", lambda library: ticks.append(library))
+        monkeypatch.setattr(derivatives, "_embed_document_tree", lambda *a, **k: None)
+
+        derivatives._embed_stage(ingested_image.id, str(test_package))
+
+        assert len(ticks) == 1
 
 
 class TestAPageImageIsSegmentedAtImport:
@@ -685,3 +710,4 @@ class TestAPageImageIsSegmentedAtImport:
         derivatives._segment_job(db, ingested_image.id)
 
         assert called == [([ingested_image.id], "kraken:blla", "kraken")]
+
