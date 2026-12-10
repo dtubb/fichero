@@ -39,7 +39,7 @@ struct MissingOriginalsCountLine: View {
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)
-        .task(id: folderId) { await store.loadMissing(folderId: folderId) }
+        .task { await store.loadMissingOnce() }
     }
 }
 

@@ -6,6 +6,8 @@ import Testing
 private final class OriginalsMockURLProtocol: URLProtocol {
     nonisolated(unsafe) static var replies: [String: String] = [:]
     nonisolated(unsafe) static var bodies: [String: [String: Any]] = [:]
+    /// Every request's "METHOD path", in order.
+    nonisolated(unsafe) static var requests: [String] = []
     override static func canInit(with request: URLRequest) -> Bool {
         let path = request.url?.path ?? ""
         return path.hasPrefix("/api/documents/") || path == "/api/actions/invoke"
@@ -13,6 +15,7 @@ private final class OriginalsMockURLProtocol: URLProtocol {
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         let key = "\(request.httpMethod ?? "GET") \(request.url?.path ?? "")"
+        Self.requests.append(key)
         // The shared reader: a `hasBytesAvailable` loop could read an open stream as empty, so the body went missing.
         if request.httpBodyStream != nil || request.httpBody != nil {
             Self.bodies[key] = (try? JSONSerialization.jsonObject(with: request.bodyOrStream())) as? [String: Any]
@@ -73,6 +76,16 @@ struct OriginalsStoreTests {
         let store = store()
         await store.loadMissing()
         #expect(store.missing?.pages == 92)
+        #expect(store.isMissing("p1") && !store.isMissing("p9"))
+    }
+
+    @Test("importer.originals.missing-check-is-bounded: the project's missing originals are asked once per open, not per folder")
+    func askedOncePerOpen() async {
+        OriginalsMockURLProtocol.requests = []
+        let store = store()
+        await store.loadMissingOnce()
+        await store.loadMissingOnce()
+        #expect(OriginalsMockURLProtocol.requests.filter { $0 == "GET /api/documents/missing-originals" }.count == 1)
         #expect(store.isMissing("p1") && !store.isMissing("p9"))
     }
 
