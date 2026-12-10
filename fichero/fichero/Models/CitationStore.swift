@@ -101,15 +101,24 @@ final class CitationStore: ObservableDomainStore {
     }
 
     /// Associate dropped citations through the existing audited patch action.
+    /// Each returned citation replaces its row by id in `inbound`/`outbound`;
+    /// one now targeting the current document that is in neither list is
+    /// appended to `inbound`.
     func associate(citationIds: [String], with targetDocumentId: String) async {
         do {
             for citationId in citationIds {
-                _ = try await entityService.patchCitation(
+                let updated = try await entityService.patchCitation(
                     citationId,
                     targetDocumentId: targetDocumentId
                 )
+                if let index = inbound.firstIndex(where: { $0.id == updated.id }) {
+                    inbound[index] = updated
+                } else if let index = outbound.firstIndex(where: { $0.id == updated.id }) {
+                    outbound[index] = updated
+                } else if updated.targetDocumentId == currentDocumentId {
+                    inbound.append(updated)
+                }
             }
-            await reload()
         } catch {
             loadError = "Couldn't associate citation."
             log.error("Citation association failed: \(error.localizedDescription, privacy: .public)")

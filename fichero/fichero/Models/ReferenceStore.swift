@@ -88,30 +88,39 @@ final class ReferenceStore: ObservableDomainStore {
         if selfRef?.id == referenceId { selfRef = nil }
     }
 
-    /// Run the bibliography extractor over the current document, then re-fetch.
-    /// The extractor writes `reference.*` rows; `reference.created` events also
-    /// refresh the scope via `apply`, so this is a belt-and-suspenders reload.
+    /// Run the bibliography extractor over the current document. The extractor
+    /// writes `reference.*` rows, which `apply` picks up from the change
+    /// stream; this re-reads only the document's own reference (`selfRef`).
     func runExtractor() async throws {
         guard let documentId = currentDocumentId else { return }
         _ = try await entityService.runBibliographyExtractor(forDocumentId: documentId)
-        await reload()
+        try await refetchSelfRef()
     }
 
-    /// Patch a reference's metadata (undoable, 409-guarded server-side). Reloads
-    /// to pick up server-normalized values; the `reference.updated` event also
-    /// refreshes the scope.
+    /// Patch a reference's metadata (undoable, 409-guarded server-side). The
+    /// server returns the updated reference, which replaces its row by id.
     func patchReference(_ referenceId: String, patch: [String: Any]) async throws {
-        _ = try await entityService.patchReference(referenceId, patch: patch)
-        await reload()
+        let data = try await entityService.patchReference(referenceId, patch: patch)
+        let updated = try JSONDecoder().decode(Components.Schemas.Reference.self, from: data)
+        if let index = references.firstIndex(where: { $0.id == referenceId }) {
+            references[index] = updated
+        }
+        if selfRef?.id == referenceId { selfRef = updated }
     }
 
     /// Resolve a reference's metadata from its DOI/ISBN against the external
     /// bibliographic sources (CrossRef/etc.). The backend persists the resolved
-    /// fields onto the document's bibliography; we reload to show them.
+    /// fields onto the document's bibliography; `selfRef` is re-read by id.
     func resolveReference(doi: String?, isbn: String?) async throws {
         guard let documentId = currentDocumentId else { return }
         _ = try await entityService.resolveBibliography(doi: doi, isbn: isbn, documentId: documentId)
-        await reload()
+        try await refetchSelfRef()
+    }
+
+    private func refetchSelfRef() async throws {
+        guard let selfId = selfRef?.id else { return }
+        let data = try await entityService.getReference(selfId)
+        selfRef = try JSONDecoder().decode(Components.Schemas.Reference.self, from: data)
     }
 
     // MARK: - ObservableDomainStore
