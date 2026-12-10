@@ -34,7 +34,7 @@ struct SidebarBuiltOnceTests {
         await settle()
         #expect(rebuilds.reasons.isEmpty, "a workflow change rebuilt the group: \(rebuilds.reasons)")
 
-        library.conversationService.conversations = [Conversation(id: "c-1", title: "Chat")]
+        library.conversationService.conversations = [Conversation()]
         await settle()
         #expect(rebuilds.reasons == ["conversations"], "the armed chains must still answer a real change")
     }
