@@ -144,8 +144,11 @@ final class TrashStore: ChangeEventConsumer {
 
     /// One listed item as the `Document` the folder view draws: the listing's row carries every field a document
     /// has, so it is read as one and goes through the one wire-to-document converter.
+    private static let wireEncoder = JSONEncoder()
+    private static let wireDecoder = JSONDecoder()
+
     private func document(_ item: Components.Schemas.TrashItem) throws -> Document {
-        let wire = try JSONDecoder().decode(Components.Schemas.Document.self, from: JSONEncoder().encode(item))
+        let wire = try Self.wireDecoder.decode(Components.Schemas.Document.self, from: Self.wireEncoder.encode(item))
         return try documentService.convertToDocument(wire)
     }
 
