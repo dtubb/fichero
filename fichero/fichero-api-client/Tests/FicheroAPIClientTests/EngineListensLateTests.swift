@@ -1,15 +1,17 @@
+@testable import FicheroAPIClient
 import Foundation
 import HTTPTypes
 import OpenAPIRuntime
 import XCTest
-@testable import FicheroAPIClient
 
-/// `engine.launch.no-engine-call-before-ready`: a stub engine that binds its unix socket 3 s after the app starts asking.
+/// `engine.launch.no-engine-call-before-ready`: a stub engine that binds its unix socket 3 s after the app starts
+/// asking.
 /// Callers that go through `EngineReadyMiddleware` are held until a health answer opens the gate, so the stub's first
 /// request is the health check, no caller meets a refused connection, and every held request is answered once.
 @MainActor
 final class EngineListensLateTests: XCTestCase {
-    /// A unix-socket HTTP stub: binds after `delay`, answers each connection once, and records the paths in arrival order.
+    /// A unix-socket HTTP stub: binds after `delay`, answers each connection once, and records the paths it saw
+    /// in arrival order.
     private final class LateEngine: @unchecked Sendable {
         let path = "/tmp/fl-\(UUID().uuidString.prefix(8)).sock"
         private let lock = NSLock()
@@ -21,7 +23,7 @@ final class EngineListensLateTests: XCTestCase {
         func start(after delay: TimeInterval) {
             Thread.detachNewThread { [self] in
                 Thread.sleep(forTimeInterval: delay)
-                let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+                let socketFd = socket(AF_UNIX, SOCK_STREAM, 0)
                 var address = sockaddr_un()
                 address.sun_family = sa_family_t(AF_UNIX)
                 _ = withUnsafeMutableBytes(of: &address.sun_path) { buffer in
@@ -29,13 +31,13 @@ final class EngineListensLateTests: XCTestCase {
                 }
                 let bound = withUnsafePointer(to: &address) {
                     $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                        Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                        Darwin.bind(socketFd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
                     }
                 }
-                precondition(bound == 0 && Darwin.listen(fd, 16) == 0, "the stub engine could not listen")
-                lock.lock(); listener = fd; lock.unlock()
+                precondition(bound == 0 && Darwin.listen(socketFd, 16) == 0, "the stub engine could not listen")
+                lock.lock(); listener = socketFd; lock.unlock()
                 while true {
-                    let connection = accept(fd, nil, nil)
+                    let connection = accept(socketFd, nil, nil)
                     if connection < 0 { return }
                     Thread.detachNewThread { [self] in serve(connection) }
                 }
@@ -52,7 +54,7 @@ final class EngineListensLateTests: XCTestCase {
                 received.append(contentsOf: byte[0..<count])
                 if received.range(of: Data("\r\n\r\n".utf8)) != nil { break }
             }
-            let line = String(decoding: received.prefix(while: { $0 != 13 }), as: UTF8.self)
+            let line = String(bytes: received.prefix(while: { $0 != 13 }), encoding: .utf8) ?? ""
             let requestPath = line.split(separator: " ").dropFirst().first.map(String.init) ?? ""
             lock.lock(); seen.append(requestPath); lock.unlock()
             let isHealth = requestPath.hasPrefix("/api/health")
@@ -64,8 +66,8 @@ final class EngineListensLateTests: XCTestCase {
         }
 
         func stop() {
-            lock.lock(); let fd = listener; lock.unlock()
-            if fd >= 0 { close(fd) }
+            lock.lock(); let socketFd = listener; lock.unlock()
+            if socketFd >= 0 { close(socketFd) }
             unlink(path)
         }
     }
@@ -76,7 +78,8 @@ final class EngineListensLateTests: XCTestCase {
         let url = FicheroClient.makeServerURL(baseURL: URL(string: "https://127.0.0.1:8765")!, transportMode: mode)
         var request = HTTPRequest(method: .get, scheme: nil, authority: nil, path: path)
         request.headerFields[.accept] = "application/json"
-        let forward: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?) = { sent, body, base in
+        typealias Sent = (HTTPResponse, HTTPBody?)
+        let forward: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> Sent = { sent, body, base in
             try await transport.send(sent, body: body, baseURL: base, operationID: "op")
         }
         guard let gate else { return try await forward(request, nil, url).0 }
@@ -104,7 +107,7 @@ final class EngineListensLateTests: XCTestCase {
         XCTAssertTrue(answered, "the stub engine never answered health")
         for caller in callers {
             let response = try await caller.value
-            XCTAssertEqual(response.status, .notFound, "a held request reached the engine and was answered, not refused")
+            XCTAssertEqual(response.status, .notFound, "a held request was answered, not refused")
         }
         let paths = engine.paths
         XCTAssertEqual(paths.first, "/api/health", "the first request the engine saw: \(paths)")
