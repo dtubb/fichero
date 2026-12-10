@@ -250,11 +250,11 @@ and sees the remaining suggestions dashed and absent from every count.
   its reader may not see. *Test wanted:* test_one_link_predictor.py.
 - `kg.predict.too-little-to-learn-says-so` — **[OK]** with fewer statements than the minimum the trainer trains
   nothing, saves nothing and answers with the reason and the counts. Pinned:
-  fichero-server/tests/unit/kg/test_pykeen_predictor.py::test_skips_training_below_minimum_corpus.
+  `fichero-server/tests/unit/kg/test_pykeen_predictor.py::test_skips_training_below_minimum_corpus`.
 - `kg.predict.model-loads-once-per-project` — **[OK]** a project's saved model is read from disk once per process
   and shared by every caller, weights only. Pinned:
-  fichero-server/tests/unit/kg/test_pykeen_shared_cache.py::test_same_library_loads_once_across_many_callers,
-  fichero-server/tests/unit/kg/test_pykeen_shared_cache.py::test_load_model_uses_torch_weights_only.
+  `fichero-server/tests/unit/kg/test_pykeen_shared_cache.py::test_same_library_loads_once_across_many_callers`,
+  `fichero-server/tests/unit/kg/test_pykeen_shared_cache.py::test_load_model_uses_torch_weights_only`.
 - `kg.predict.trained-on-what-a-person-kept` — **[PARTIAL]** (#7366) server. The model learns from statements a
   person accepted or attested, with both ends as entity ids (`kg/kg-store-and-query.md`, Stage 2), never from proposed
   statements, rejected ones, sensitive ones or an object kept as raw text. Built: triples from every statement
