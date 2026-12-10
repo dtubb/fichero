@@ -152,6 +152,9 @@ def _has(rows: list[dict], night: str, *states: str) -> bool:
     return any(r.get("event") == "nightly" and r.get("state") in states and r.get("night") == night for r in rows)
 
 
+_SETTLED: set = set()  # (state dir, night) pairs that have a candidate or gave-up row: no later tick reads the journal for them
+
+
 def green_candidate(now: datetime, rows: list[dict]) -> str:
     """local.nightly.release-from-green-tip: the sha in tip-green.json when it is younger than GREEN_MAX_AGE and newer than the last published
     release (another sha, greened later); "" when there is none."""
@@ -170,15 +173,17 @@ def candidate_sha(now: datetime, cfg: Cfg, alert: Callable[[str], None]) -> tupl
     or `gave-up` row for the night. With no green tip: no candidate row, one alert naming the tip's reds on the first look, a `waiting` row each
     RECHECK, and one `gave-up` alert once past `give_up_at`. The journal is read (its nightly rows only, incrementally) only past the freeze."""
     key, freeze = _night_of(now, cfg)
-    if now < freeze:
+    if now < freeze or (str(journal.STATE), key) in _SETTLED:
         return "", ""
     rows = journal.read_cached(markers=(b'"nightly"',))
     if _has(rows, key, "candidate", "gave-up"):
+        _SETTLED.add((str(journal.STATE), key))  # decided: later ticks read nothing
         return "", ""
     if now > give_up_at(freeze):
         if now - give_up_at(freeze) < GREEN_MAX_AGE:  # an old night the loop slept through is not alerted
             journal.append("nightly", state="gave-up", night=key, sha="", detail="no green tip before the deadline")
             alert(f"the nightly of {key} did not start: no green tip by {give_up_at(freeze):%H:%M}; it is skipped for the day")
+        _SETTLED.add((str(journal.STATE), key))
         return "", ""
     if sha := green_candidate(now, rows):
         return key, sha
