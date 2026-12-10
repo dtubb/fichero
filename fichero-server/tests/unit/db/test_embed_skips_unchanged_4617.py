@@ -54,19 +54,16 @@ def test_all_unchanged_writes_nothing():
     mixin.save_vectors.assert_not_called()
 
 
-def test_re_embedding_changed_text_leaves_one_row_and_one_stored_version(tmp_path, monkeypatch):
+def test_re_embedding_changed_text_leaves_one_row_and_one_stored_version(tmp_path):
     """The real vector table: an entity whose text changed is embedded again, and the table holds one row for it, one live
     version of the table, and the files of that version only (`importer.repair-redrop-no-reembed`)."""
     import pytest
 
     pytest.importorskip("lance")
-    from datetime import timedelta
 
-    import fichero_server.db as db_module
     from fichero_server.db import Database
     from fichero_server.db.embeddings import KG_ENTITY_EMBEDDINGS_TABLE
 
-    monkeypatch.setattr(db_module, "_VECTOR_PRUNE_GRACE", timedelta(0))
     db = Database(tmp_path / "t.duckdb")
     try:
         for text in ("first text", "second text", "third text"):

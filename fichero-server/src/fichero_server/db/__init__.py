@@ -6494,7 +6494,7 @@ class Database(DatabaseEmbeddingMixin):
                 if replaced:
                     # A re-embed that replaced a row leaves the old row's table version on disk; compact now, not at
                     # the next interval, so the repair does not grow the vector table (#4617).
-                    self.compact_vectors(table_name)
+                    self.compact_vectors(table_name, grace=timedelta(0))
             else:
                 # EXPLICIT types for columns that are all-None in the first
                 # batch: letting arrow infer them pins the column to Null and
@@ -6552,7 +6552,9 @@ class Database(DatabaseEmbeddingMixin):
         else:
             self._vector_append_counts[table_name] = count
 
-    def compact_vectors(self, table_name: str | None = None) -> dict[str, bool]:
+    def compact_vectors(
+        self, table_name: str | None = None, grace: timedelta | None = None
+    ) -> dict[str, bool]:
         """Compact (optimize) one or all LanceDB vector tables.
 
         Merges accumulated micro-fragments into larger files and prunes old
@@ -6576,7 +6578,7 @@ class Database(DatabaseEmbeddingMixin):
                     results[name] = False
                     continue
                 try:
-                    self.lance.open_table(name).optimize(cleanup_older_than=_VECTOR_PRUNE_GRACE)
+                    self.lance.open_table(name).optimize(cleanup_older_than=_VECTOR_PRUNE_GRACE if grace is None else grace)
                     self._vector_append_counts[name] = 0
                     results[name] = True
                 except Exception as exc:  # noqa: BLE001
