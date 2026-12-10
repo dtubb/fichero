@@ -194,6 +194,7 @@ extension LibraryView {
         .contentShape(Rectangle())
         .help(addButtonHelp)
         .accessibilityIdentifier(addButtonAccessibilityIdentifier)
+        .disabled(libraryTrash != nil)
 
         Button {
             promptDeleteSelected()
@@ -206,7 +207,7 @@ extension LibraryView {
         .contentShape(Rectangle())
         .help(ToolbarFollowsContent.trashReason(selectionCount: selection.count, showingEntities: isShowingEntitiesCollection)
               ?? "Move the selection to the Trash")
-        .disabled(isShowingEntitiesCollection || selection.isEmpty)
+        .disabled(isShowingEntitiesCollection || selection.isEmpty || libraryTrash != nil)
 
         Spacer()
     }

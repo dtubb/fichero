@@ -74,6 +74,10 @@ extension LibraryView {
     /// that is nil. Modifiers are sampled ONCE here, at the drop entry point,
     /// exactly as `handleFolderCellDrop` does (#4475 C).
     func handleLibraryPaneDrop(_ providers: [NSItemProvider]) -> Bool {
+        guard libraryTrash == nil else {
+            DragDropLog.refused("library-pane", reason: "the Trash is read-only")
+            return false
+        }
         guard !providers.isEmpty else {
             DragDropLog.refused("library-pane", reason: "empty provider set")
             return false

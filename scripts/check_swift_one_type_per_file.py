@@ -614,7 +614,6 @@ KNOWN_VIOLATIONS: dict[str, int] = {
     "Views/Library/ShowThroughOnlyLine.swift": 1,
     "Views/Library/SyncedHostAskSheet.swift": 1,
     "Views/Library/TextPreviewThumbnail.swift": 3,
-    "Views/Library/TrashPane.swift": 1,
     "Views/Library/ViewModes/Canvas/2D/Legacy/Spatial2DCanvasGestures.swift": 1,
     "Views/Library/ViewModes/Canvas/2D/Legacy/Spatial2DCanvasItems.swift": 1,
     "Views/Library/ViewModes/Canvas/2D/Legacy/SpatialNodeThumbnail.swift": 1,
