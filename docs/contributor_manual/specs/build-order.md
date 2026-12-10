@@ -134,7 +134,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | Keyboard Navigation | parked | - | no spec | - | - | 1 | - | no | no | no lane |
 | kg-confidence-and-provenance | in order 23 | kg/kg-confidence-and-provenance.md | yes | 27 | 4 | 7 | - | no | no | lane-kg-confidence-and-provenance |
 | kg-enrichment | in order 29 | kg/kg-enrichment.md | yes | 9 | 0 | 15 | - | no | no | no lane |
-| kg-predictions | in order 30 | kg/kg-predictions.md | yes | 33 | 3 | 13 | - | no | no | no lane |
+| kg-predictions | in order 30 | kg/kg-predictions.md | yes | 43 | 3 | 16 | - | no | no | no lane |
 | kg-entity-inspector | in order 28 | kg/kg-entity-inspector.md | no | 16 | 3 | 16 | - | no | no | no lane |
 | kg-interactions | MISSING | kg/kg-interactions.md | no | 7 | 0 | 0 | - | no | no | no lane |
 | kg-lenses-and-the-inspector | MISSING | - | no spec | - | - | 3 | - | no | no | no lane |
@@ -233,7 +233,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 27. `kg-tables` — tier 6 · GAP - · BROKEN - — knowledge and finding
 28. `kg-entity-inspector` — tier 6 · GAP - · BROKEN - — knowledge and finding
 29. `kg-enrichment` — tier 6 · GAP 9 · BROKEN 0 · Spec: kg/kg-enrichment.md — authorities one name at a time and in bulk, the sources by kind, RDF and JSON-LD out and in (2026-12-09 review; predictions moved to kg-predictions)
-30. `kg-predictions` — tier 6 · GAP 33 · BROKEN 3 · Spec: kg/kg-predictions.md — what the graph suggests, as suggestions with reasons a person decides: suggested links, the lost record, dating the undated, read this next, the silences; Stage 1 makes the built predictor honest first (2026-12-09 review)
+30. `kg-predictions` — tier 6 · GAP 43 · BROKEN 3 · Spec: kg/kg-predictions.md — what the graph suggests, as suggestions with reasons a person decides: suggested links, the lost record, dating the undated, read this next, the silences; the journey for anyone, by itself, as recipe steps (Stage 4); Stage 1 makes the built predictor honest first (2026-12-09 review)
 31. `cloud-permission-and-spend` — tier 7 · GAP 1 · BROKEN 0 · Spec: ai/cloud-permission-and-spend.md — caps in Settings, images to the cloud, a refusal with a way through
 32. `Sharing & Pairing — Dead-Simple UX` — tier 7 · GAP 5 · BROKEN 1 · Spec: source/sharing-two-macs.md — spec APPROVED with 27 steps; rename the milestone to sharing-two-macs when triage runs
 33. `export-roundtrip` — tier 7 · GAP 10 · BROKEN 1 · Spec: export/exporter.md — what is exported comes back on import (2026-11-20 review)
