@@ -1005,7 +1005,10 @@ def _ship(root, cfg: Config, remote: str = "") -> str:
     host, _, base = remote.partition(":")
     # the gate dir and the runner's /tmp are measured apart (#7193): the M4's internal disk sits at 2-4 GB free while its gate dir
     # is on an external disk, so the smaller of the two refused every slot. Each has its own floor.
-    free = _ssh(host, f"df -g {base or '.'} | awk 'NR>1 {{print $4}}'; df -g /tmp | awk 'NR>1 {{print $4}}'", 30).stdout.decode().split()
+    df = _ssh(host, f"df -g {base or '.'} | awk 'NR>1 {{print $4}}'; df -g /tmp | awk 'NR>1 {{print $4}}'", 30)
+    if df.returncode == 255:  # ssh's own failure: its reason, not the "marked down" the next ssh would answer
+        raise OSError(f"{host}: {df.stderr.decode(errors='replace').strip()[-200:]}")
+    free = df.stdout.decode().split()
     gate_free, tmp_free = (free + ["", ""])[:2]
     if gate_free.isdigit() and int(gate_free) < cfg.remote_min_free_gb:  # the iMac is 98% full: never fill it
         raise OSError(f"{host}: {gate_free} GiB free, under {cfg.remote_min_free_gb:g}")
