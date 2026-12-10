@@ -646,8 +646,16 @@ def _test_file(suite: str) -> str:
 
 
 def base_reds_seen(known: list[str], only, out: str, base: str, now: float | None = None) -> None:
+    """Under the "base-reds" lock, the one _keep_base_reds takes: a nightly write between the read and the write below is not lost."""
+    from fichero_builder import journal
+    with journal.Lock("base-reds"):
+        _base_reds_seen(known, only, out, base, now)
+
+
+def _base_reds_seen(known: list[str], only, out: str, base: str, now: float | None = None) -> None:
     """local.train.base-reds-named: the land branch's own failing Swift cases, kept with their first-seen time in base-reds.json. A case
-    passes on a base whose run covered its suite (`only` names it, or ran everything) and was not failing: it leaves the file. One
+    passes on a base whose run covered its suite (`only` names it, or ran everything) and was not failing: it leaves the file, unless the tip run
+    wrote it for another test plan (its `plan` is not mac-unit): this run never ran that plan. One
     alert, with a ready fix brief (base-reds-brief.md), for the cases red on the base for more than BASE_RED_ALERT_S not alerted yet."""
     import json
 
@@ -661,7 +669,7 @@ def base_reds_seen(known: list[str], only, out: str, base: str, now: float | Non
     alerted = set(d.pop("_alerted", []))
     ran = {s.split("/")[-1] for s in only} if only else None
     for c in list(d):
-        if c not in known and (ran is None or _suite_name(c) in ran):
+        if c not in known and d[c].get("plan", "mac-unit") == "mac-unit" and (ran is None or _suite_name(c) in ran):
             del d[c]
             alerted.discard(c)
     for c in known:

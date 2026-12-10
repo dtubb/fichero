@@ -15,10 +15,17 @@ CFG = nightly.Cfg((22, 0), (0, 0), "m4", "local", "local", "dev", 14336)
 @pytest.fixture
 def state(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    _tip_green("f" * 40, datetime(2026, 11, 17, 23, 0))
     for n in ("1.1", "1.2"):
         (tmp_path / f"b{n}").write_text(f"brief {n}")
     (tmp_path / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n[loop]\nlanes = 1\nrounds = 1\n')
     return tmp_path
+
+
+def _tip_green(sha, at):
+    import json
+    journal.STATE.mkdir(parents=True, exist_ok=True)
+    (journal.STATE / "tip-green.json").write_text(json.dumps({"sha": sha, "time": at.timestamp(), "counts": {}}))
 
 
 def _landed(lane_id, step, sent, landed):
@@ -432,3 +439,67 @@ def test_a_pruned_night_folder_that_another_part_already_removed_is_not_an_error
     real = nightly.shutil.rmtree
     monkeypatch.setattr(nightly.shutil, "rmtree", lambda d, **k: (real(d, **k), real(d, **k)))  # the second part's rmtree finds it gone
     assert nightly.keep_log("2026-11-17", "check", "ok").read_text() == "ok"
+
+
+def test_the_tip_watchs_whole_suite_run_and_probe_have_clones_of_their_own(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append(script) or (1, ""))
+    real = nightly.subprocess.run
+    monkeypatch.setattr(nightly.subprocess, "run", lambda argv, **k: real(argv, **k) if argv[0] == "bash"
+                        else type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
+    cfg = nightly.Cfg((23, 30), (1, 0), "local", "local", "imac", "dev", 14336)
+    r = nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s")
+    r.check("c" * 40), r.check("c" * 40, "tip-check"), r.probe("c" * 40, "tests/unit/test_a.py::test_x")
+    night, tip, probe = seen
+    assert f"{tmp_path}/s/nightly/check" in night and f"{tmp_path}/s/nightly/check" not in tip and f"{tmp_path}/s/nightly/tip-check" in tip
+    assert f"{tmp_path}/s/nightly/tip-probe" in probe and "pytest tests/unit/test_a.py::test_x" in probe
+    assert r.probe("c" * 40, "tests/unit/test_a.py::test_x") is True
+
+
+def test_the_release_takes_the_green_tip_waits_with_one_alert_naming_the_reds_rechecks_every_30_min_and_gives_up_at_0800(state):
+    from fichero_builder import tip_watch
+    n = Night()
+    (journal.STATE / "tip-green.json").unlink()
+    tip_watch.write({"reds": ["t/test_a.py::test_x"]})
+    at = lambda h, m: datetime(2026, 11, 18, h, m, 5)  # noqa: E731
+    nightly.when_due(CFG, n.runners, at(0, 0), n.alerts.append, None, [])
+    nightly.when_due(CFG, n.runners, at(0, 10), n.alerts.append, None, [])
+    assert n.calls == [] and len(n.alerts) == 1 and "t/test_a.py::test_x" in n.alerts[0], "one alert, naming the tip's reds"
+    assert len([r for r in journal.read() if r.get("state") == "waiting"]) == 1 and not [r for r in journal.read() if r.get("state") == "candidate"]
+    nightly.when_due(CFG, n.runners, at(0, 31), n.alerts.append, None, [])
+    assert len([r for r in journal.read() if r.get("state") == "waiting"]) == 2 and len(n.alerts) == 1, "looks again after 30 min, no second alert"
+    _tip_green("a" * 40, at(3, 0))  # a tip greens at 03:00: that sha is the candidate, no head is taken
+    nightly.when_due(CFG, n.runners, at(3, 1), n.alerts.append, None, [])
+    assert {c[1] for c in n.calls} == {"a" * 40}
+    m = Night()
+    (journal.STATE / "tip-green.json").unlink()
+    nightly.when_due(CFG, m.runners, datetime(2026, 11, 19, 0, 0, 5), m.alerts.append, None, [])
+    nightly.when_due(CFG, m.runners, datetime(2026, 11, 19, 8, 1), m.alerts.append, None, [])
+    nightly.when_due(CFG, m.runners, datetime(2026, 11, 19, 8, 40), m.alerts.append, None, [])
+    assert m.calls == [] and len(m.alerts) == 2 and "skipped for the day" in m.alerts[1], "gives up once, with an alert"
+
+
+def test_a_green_tip_older_than_24_h_or_already_released_is_no_candidate(state):
+    rows = [{"event": "nightly", "state": "published", "sha": "e" * 40, "ts": "2026-11-10T01:00:00"}]
+    now = datetime(2026, 11, 18, 0, 0, 5)
+    _tip_green("f" * 40, datetime(2026, 11, 17, 0, 30, 0))
+    assert nightly.green_candidate(now, rows) == "f" * 40
+    _tip_green("f" * 40, datetime(2026, 11, 16, 23, 0, 0))
+    assert nightly.green_candidate(now, rows) == "", "older than 24 h"
+    _tip_green("e" * 40, datetime(2026, 11, 17, 23, 0, 0))
+    assert nightly.green_candidate(now, rows) == "", "the sha of the last release"
+    _tip_green("f" * 40, datetime(2026, 11, 17, 0, 30, 0))
+    rows[0]["ts"] = "2026-11-17T01:00:00"
+    assert nightly.green_candidate(now, rows) == "", "greened before the last release"
+
+
+def test_a_decided_night_reads_no_journal_on_later_ticks_and_the_first_tick_reads_the_nightly_rows_only(state, monkeypatch):
+    n = Night()
+    monkeypatch.setattr(journal, "read", lambda *a, **k: pytest.fail("the whole journal is parsed"))
+    real, seen = journal.read_cached, []
+    monkeypatch.setattr(journal, "read_cached", lambda *a, markers=(), **k: seen.append(markers) or real(*a, markers=markers, **k))
+    nightly.when_due(CFG, n.runners, datetime(2026, 11, 18, 0, 0, 5), n.alerts.append, None, [])  # candidate row written
+    assert seen == [(b'"nightly"',)], "one read, of the nightly rows only"
+    nightly.when_due(CFG, n.runners, datetime(2026, 11, 18, 0, 1), n.alerts.append, None, [])  # sees the row: decided
+    nightly.when_due(CFG, n.runners, datetime(2026, 11, 18, 12, 0), n.alerts.append, None, [])
+    assert len(seen) == 2, "once decided, no tick reads again"

@@ -5586,7 +5586,16 @@ def real_procs(root) -> Procs:
                  inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files,
                  touches_app=touches_app,
                  tip_env=lambda: tip_watch.real_env(repo, branch, work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch)),
-                                                    TIP[0].every_min * 60, load, front_step, lambda m: alert("-", "tip", m, str(journal.path()), [])))
+                                                    TIP[0].every_min * 60, load, front_step, lambda m: alert("-", "tip", m, str(journal.path()), []),
+                                                    **tip_whole(root, ncfg, branch)))
+
+
+def tip_whole(root, ncfg, branch: str) -> dict:
+    """local.tip.watch-runs-everything: the whole-suite rung's runners (the nightly's check runner, in clones of their own); none without `[nightly]`."""
+    if ncfg is None:
+        return {}
+    runners = nightly.real_runners(root, ncfg, branch, journal.STATE)
+    return {"whole": lambda sha: runners.check(sha, "tip-check"), "probe": runners.probe, "check_runner": ncfg.check_runner}
 
 
 PRESUBMIT_TIMEOUT_S = 1200

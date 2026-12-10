@@ -105,7 +105,7 @@ def verify(root, cfg=None, *, jail_required: bool = True, full: bool = False, as
         part("guards", lambda: check_tool.rebuild_once(rebuilt, "guards", lambda: check_tool.guards(judged, cfg), remake, sha))
         dirs, whole = _suite_dirs(root, cfg)
         with ThreadPoolExecutor(max_workers=2) as pool:
-            fs = [pool.submit(part, "suite", lambda: check_tool.green_runs(own, dirs, whole, cfg, 7200)),
+            fs = [pool.submit(part, "suite", lambda: check_tool.green_runs(own, dirs, whole, cfg, 7200, all_reds=True)),
                   pool.submit(part, "build", build_alone)]
             for f in fs:
                 f.result()
