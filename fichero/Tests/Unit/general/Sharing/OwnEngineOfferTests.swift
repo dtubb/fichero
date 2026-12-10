@@ -20,7 +20,7 @@ struct OwnEngineOfferTests {
     @Test func theSentenceNamesTheMacThatDidNotAnswer() {
         let sentence = ConnectionPresentation.ownEngineSentence(host: "https://air.example:8765")
         #expect(sentence.contains("air.example"))
-        #expect(sentence.contains("own engine"))
+        #expect(sentence.contains("own Fichero Server"))
     }
 
     @Test func forgettingTheHostAlsoForgetsWhichMacWasChosen() {
