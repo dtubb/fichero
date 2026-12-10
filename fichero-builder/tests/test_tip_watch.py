@@ -169,7 +169,7 @@ def test_the_tip_row_marks_a_case_red_at_the_previous_cycle_as_not_new_and_a_gre
 
 def test_the_whole_suite_rung_reads_cases_and_counts_and_is_bisected_with_one_probe_per_landing():
     calls = []
-    out = "FAILED tests/unit/test_a.py::test_x - assert 0\n1 failed, 99 passed in 5s\n"
+    out = "===== suite: the whole failure output =====\nFAILED tests/unit/test_a.py::test_x - assert 0\n1 failed, 99 passed in 5s\n"
     rung = tip_watch.whole_rung(lambda sha: (calls.append(("whole", sha)) or (1, out)), "imac", "tipsha")
     assert (rung.name, rung.ok, rung.cases, rung.runner, rung.counts) == (tip_watch.WHOLE, False, ("tests/unit/test_a.py::test_x",), "imac", {"passed": 99, "failed": 1})
     probe = lambda sha, c: calls.append(("probe", sha, c)) or sha in ("l2", "l3")  # noqa: E731
@@ -228,3 +228,29 @@ def test_the_bisect_probes_a_new_red_never_a_base_red_that_sorts_first_and_a_fla
     _whole_green()
     f = Fake(results=[Rung(tip_watch.WHOLE, False, cases, "imac")], rerun=Rung(tip_watch.WHOLE, False, ("a/test_base.py::test_b",), "imac"))
     assert tip_watch.cycle(ON, f.env(), now=1) == "flaky" and not f.held and not f.fixes
+
+
+BASE_CASE = "t/test_a.py::test_x"
+GUARD_RED = (f"RED   guard-x: 1 s: failed\nRED   suite: 2 s: 1 failed\n\n===== guard-x: the whole failure output =====\nguard x failed\n"
+             f"\n===== suite: the whole failure output =====\nFAILED {BASE_CASE} - assert 0\n")
+
+
+def test_a_red_guard_beside_a_base_red_is_red_and_only_base_reds_are_green():
+    (journal.STATE / "pytest-base-reds.json").write_text(f'{{"{BASE_CASE}": {{}}}}')
+    only_base = f"RED   suite: 2 s: 1 failed\n\n===== suite: the whole failure output =====\nFAILED {BASE_CASE} - assert 0\n"
+    red = tip_watch.whole_rung(lambda sha: (1, GUARD_RED), "imac", "t")
+    assert tip_watch._new_whole_cases(red) == ("verify-all --full",)
+    assert tip_watch.tolerated([red])[0].ok is False
+    green = tip_watch.whole_rung(lambda sha: (1, only_base), "imac", "t")
+    assert tip_watch.tolerated([green])[0].ok is True
+    f = Fake(results=[tip_watch.whole_rung(lambda sha: (1, GUARD_RED), "imac", "t")], rerun=tip_watch.whole_rung(lambda sha: (1, GUARD_RED), "imac", "t"))
+    tip_watch.write({"last_green": "g0"})
+    assert tip_watch.cycle(ON, f.env(), now=1) != "green" and not (journal.STATE / "tip-green.json").exists()
+    assert tip_watch.read()["last_green"] == "g0"
+
+
+def test_the_bisect_without_a_probe_judges_a_landing_by_new_reds_only():
+    (journal.STATE / "pytest-base-reds.json").write_text(f'{{"{BASE_CASE}": {{}}}}')
+    only_base = f"FAILED {BASE_CASE} - assert 0\n\n===== suite: the whole failure output =====\nFAILED {BASE_CASE} - assert 0\n"
+    assert tip_watch.whole_is_red(None, lambda sha: (1, only_base), ())("l1") is False
+    assert tip_watch.whole_is_red(None, lambda sha: (1, GUARD_RED), ())("l1") is True

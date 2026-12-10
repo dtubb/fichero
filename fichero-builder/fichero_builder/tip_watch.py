@@ -136,16 +136,31 @@ def counts_of(out: str) -> dict:
 
 def whole_rung(whole: Callable[[str], tuple], runner: str, sha: str) -> Rung:
     """The whole-suite rung of `sha`: `whole(sha)` is verify-all --full's (rc, output); a red names the failing pytest ids, or the run itself."""
-    from fichero_builder import ci
     rc, out = whole(sha)
-    return Rung(WHOLE, rc == 0, () if rc == 0 else tuple(ci.failing(out)) or ("verify-all --full",), runner, counts=counts_of(out))
+    return Rung(WHOLE, rc == 0, () if rc == 0 else _whole_cases(out), runner, counts=counts_of(out))
+
+
+def _whole_cases(out: str) -> tuple:
+    """The failing pytest ids of a red verify-all output, plus `verify-all --full` itself when some failing part (a guard, the build, a suite dir)
+    names no case, or no part is named: an unparsed failure is never a base red."""
+    from fichero_builder import ci
+    cases = set(ci.failing(out))
+    sections = re.split(r"^===== .*: the whole failure output =====$", out, flags=re.M)[1:]
+    if not sections or any(not ci.failing(s) for s in sections):
+        cases.add("verify-all --full")
+    return tuple(sorted(cases))
 
 
 def whole_is_red(probe: Callable | None, whole: Callable[[str], tuple], cases: tuple) -> Callable[[str], bool]:
     """The bisect's test of one landing: the first failing case that is not a known base red alone in its own clone; with no probe, the whole suite."""
     known = _base_reds()
     cases = tuple(c for c in cases if c not in known)
-    return (lambda sha: bool(probe(sha, cases[0]))) if probe and cases and "::" in cases[0] else (lambda sha: whole(sha)[0] != 0)
+    return (lambda sha: bool(probe(sha, cases[0]))) if probe and cases and "::" in cases[0] else (lambda sha: _whole_red(*whole(sha), known))
+
+
+def _whole_red(rc: int, out: str, known: set) -> bool:
+    """A whole run is red when it failed on anything but known base reds."""
+    return rc != 0 and any(c not in known for c in _whole_cases(out))
 
 
 def _record(env: Env, st: dict, tip: str, rungs: list, now: float) -> None:

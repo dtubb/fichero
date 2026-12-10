@@ -5887,14 +5887,16 @@ The landed tip:
   has one more rung, `whole-suite`: `verify-all --full` (the WHOLE Python suite and the guards) on `[nightly].check_runner`, in a clone of its
   own (never the nightly's), bisected by one pytest id per landing. Each cycle writes a `tip` journal row (sha, ok, counts, reds, new reds)
   and, when every rung ran green, the state file `tip-green.json` (sha, time, counts); a red case that is not in `pytest-base-reds.json` goes through the watch's escape, bisected from the sha in
-  `tip-green.json`: a fix step on the owning lane, an alert when none owns it; with no whole-rung green yet it raises one alert and holds, files and reverts nothing. A whole rung whose every red is a known base red counts as green. Left: it runs only with `[tip].every_min` in `harness.toml` (pinned: the manager sets 180).
+  `tip-green.json`: a fix step on the owning lane, an alert when none owns it; with no whole-rung green yet it raises one alert and holds, files and reverts nothing. A whole rung is green only when its exit code is 0, or when every failing part of the output names parsed cases that are all on the base-reds list: a guard, the build or a suite dir that fails without naming a case is always red (case `verify-all --full`), so tip-green.json, last_green and the escapes move only on a real green, and the bisect without a probe judges a landing the same way. Left: it runs only with `[tip].every_min` in `harness.toml` (pinned: the manager sets 180).
   Tests: `fichero-builder/tests/test_tip_watch.py::test_the_whole_suite_rung_red_is_one_escape_with_a_tip_row_and_a_tip_green_file_only_from_a_green`,
   `::test_a_whole_suite_red_with_no_whole_green_or_only_base_reds_holds_nothing_and_reverts_nothing`,
   `::test_the_tip_row_marks_a_case_red_at_the_previous_cycle_as_not_new_and_a_green_tip_writes_tip_green_json`,
   `::test_a_new_whole_suite_red_whose_first_cycle_lost_its_rerun_runner_opens_the_escape_on_the_next_cycle`,
   `::test_a_whole_suite_rung_red_only_on_known_base_reds_is_green_for_the_tip_and_runs_no_rerun_and_closes_an_open_escape`,
   `::test_the_bisect_probes_a_new_red_never_a_base_red_that_sorts_first_and_a_flaky_new_red_beside_a_base_red_ends_flaky`,
-  `::test_the_whole_suite_rung_reads_cases_and_counts_and_is_bisected_with_one_probe_per_landing`.
+  `::test_the_whole_suite_rung_reads_cases_and_counts_and_is_bisected_with_one_probe_per_landing`,
+  `::test_a_red_guard_beside_a_base_red_is_red_and_only_base_reds_are_green`,
+  `::test_the_bisect_without_a_probe_judges_a_landing_by_new_reds_only`.
 - `local.tip.watch-runs-everything` [PARTIAL] (#6589, #6600, #6890) — every hour, every rung runs in full on the landed tip: the
   whole suite, every guard, the scanners and perf on hosted Linux and one runner slot, and the app build and the Swift
   tests on a build runner when one is free. A red tip is bisected over the landings since the last green tip, one fix
