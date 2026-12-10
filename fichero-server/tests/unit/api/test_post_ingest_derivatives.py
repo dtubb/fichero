@@ -622,14 +622,22 @@ class TestAPageWithoutTextGetsNoEmbedJob:
         derivatives._thumbnail_stage(ingested_image.id, str(test_package))
         return derivatives, kinds, ticks
 
-    def test_a_page_with_text_keeps_its_embed_job_and_is_counted_when_its_thumbnail_lands(
+    def test_a_page_with_text_keeps_its_embed_job_and_the_thumbnail_does_not_count_it(
         self, ingested_image, test_package, db, monkeypatch
     ):
-        derivatives, kinds, ticks = self._with_text_after_the_thumbnail(ingested_image, test_package, db, monkeypatch)
+        # The thumbnail does not finish the page: the embed job stays and the status stays pending. The count itself
+        # moved to the thumbnail (next test), so the embed's own count is what this name's "count" no longer refers to.
+        derivatives, kinds, _ = self._with_text_after_the_thumbnail(ingested_image, test_package, db, monkeypatch)
 
         assert kinds == {derivatives.THUMBNAIL_KIND, derivatives.EMBED_KIND}
-        assert len(ticks) == 1
         assert db.get(Document, ingested_image.id).status == Status.pending
+
+    def test_a_page_with_text_is_counted_once_when_its_thumbnail_lands(
+        self, ingested_image, test_package, db, monkeypatch
+    ):
+        _, _, ticks = self._with_text_after_the_thumbnail(ingested_image, test_package, db, monkeypatch)
+
+        assert len(ticks) == 1
 
     def test_the_embed_that_follows_does_not_count_the_page_again(self, ingested_image, test_package, db, monkeypatch):
         derivatives, _, ticks = self._with_text_after_the_thumbnail(ingested_image, test_package, db, monkeypatch)
