@@ -146,7 +146,7 @@ def test_wide_an_unknown_operation_is_refused_in_words(client, with_material):
 #: Section J of wide-onboarding.md, job by job: does the step call a model a person can choose?
 CALLS_A_MODEL = {
     "find-regions": True, "find-lines": True, "read-a-line": True, "read-a-page": True, "tie-text-to-lines": True, "correct": True,
-    "translate-transliterate-normalise": True, "split-into-entries": True, "find-names-tag-words": True,
+    "translate-transliterate-normalise": True, "translate": True, "split-into-entries": True, "find-names-tag-words": True,
     "find-statements": True, "extract-to-a-table": True, "describe-for-the-catalogue": True, "make-a-vector": True,
     "split-pages": False, "prepare-the-image": False, "leave-out": False, "find-where-readers-disagree": False,
     "find-documents-in-a-folder": False, "place-in-a-gazetteer": False, "link-to-authorities": False, "work-out-dates": False,

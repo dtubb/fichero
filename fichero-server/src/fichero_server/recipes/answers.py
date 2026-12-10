@@ -125,9 +125,16 @@ def normalise(raw: dict[str, Any] | None, *, strict: bool) -> dict[str, Any] | N
         out["directions"] = {s: chosen.get(s) or default_direction(s) for s in known}
     job_answers = out.get("job_answers")
     if isinstance(job_answers, dict) and ("normalise_how_far" in job_answers or job_answers.get("translate_into")):
-        levels, refused = normalise_levels(with_translation(job_answers))
+        saved_levels, saved_translations = split_saved_translations(job_answers.get("normalise_how_far"))
+        levels, refused = normalise_levels(saved_levels)
         problems += refused
-        out["job_answers"] = {**job_answers, "normalise_how_far": levels}
+        out["job_answers"] = {**job_answers}
+        if "normalise_how_far" in job_answers:
+            out["job_answers"]["normalise_how_far"] = levels
+        if job_answers.get("translate_into") or saved_translations:
+            languages, refused = translate_languages([*_list(job_answers.get("translate_into")), *saved_translations])
+            problems += refused
+            out["job_answers"]["translate_into"] = languages
     if isinstance(job_answers, dict) and job_answers.get("review_lenses") is not None:
         from fichero_server.recipes.review_profiles import lens_ids
 
@@ -217,46 +224,52 @@ NORMALISE_LEVELS: tuple[str, ...] = ("as_written", "expanded", "regularised", "m
 #: Set Up's own words for them, where they are not the engine's spelling.
 _SETUP_WORDS = {"abbreviations_expanded": "expanded", "normalised_spelling": "regularised",
                 "normalized_spelling": "regularised"}
-#: A translation asked beside them: `translation:<language tag>`.
+#: How a recipe saved before Translate had a step of its own spelled a translation among Normalise's levels:
+#: `translation:<language tag>`. It is read as the Translate step (`translation_languages`) and never written again.
 TRANSLATION_PREFIX = "translation:"
 
 
-def with_translation(job_answers: dict[str, Any] | None) -> Any:
-    """Normalise's "Into what" with the language chosen under Translate added as its translation (#6452): the one code path,
-    `translation:<language>` in the levels, that Start's runs, the recipe's settings and the run titles already read. Where
-    only a language was chosen the levels are the translation alone; where it is already among them it is not added twice."""
-    answers = job_answers or {}
-    levels = answers.get("normalise_how_far")
-    into = str(answers.get("translate_into") or "").strip()
-    if not into:
-        return levels
-    asked = [] if levels in (None, "") else list(_list(levels))
-    if any(str(a).lower().startswith(TRANSLATION_PREFIX) and str(a)[len(TRANSLATION_PREFIX):].strip().lower() == into.lower()
-           for a in asked):
-        return asked
-    return [*asked, TRANSLATION_PREFIX + into]
+def translate_languages(value: Any) -> tuple[list[str], list[str]]:
+    """(the language tags asked under Translate, the problems in words). "Into which languages?" is a list; a project saved
+    with one language, or with comma text ("en, fr"), reads as a list of one or more. Each is resolved to its tag."""
+    from fichero_server.recipes.names import resolve_language
+
+    tags: list[str] = []
+    problems: list[str] = []
+    for item in _list(value):
+        for word in str(item).split(","):
+            if not word.strip():
+                continue
+            try:
+                tags.append(resolve_language(word.strip()))
+            except ValueError as exc:
+                problems.append(str(exc))
+    return list(dict.fromkeys(tags)), problems
+
+
+def split_saved_translations(value: Any) -> tuple[list[Any], list[str]]:
+    """(Normalise's levels without the translations, the languages those translations asked): a recipe or answer saved with
+    `translation:<tag>` among the levels is read as a Normalise step and a Translate step."""
+    levels: list[Any] = []
+    asked: list[str] = []
+    for item in _list(value):
+        if str(item).strip().lower().startswith(TRANSLATION_PREFIX):
+            asked.append(str(item).strip()[len(TRANSLATION_PREFIX):])
+        else:
+            levels.append(item)
+    return levels, asked
 
 
 def normalise_levels(value: Any) -> tuple[list[str], list[str]]:
-    """(the levels asked, in cascade order, then any translations; the problems in words). "Into what" is a list: a
-    project saved with one value (`"normalised"`) reads as a list of one. Each level is spelled the engine's way
-    (`as-written` -> `as_written`, `normalised` -> `regularised`); a translation is `translation:<tag>`, its
-    language resolved to its tag. A value Fichero does not know is kept and named as a problem."""
+    """(the levels asked, in cascade order; the problems in words). "Into what" is a list: a project saved with one value
+    (`"normalised"`) reads as a list of one. Each level is spelled the engine's way (`as-written` -> `as_written`,
+    `normalised` -> `regularised`). A value Fichero does not know is kept and named as a problem."""
     from fichero_server.models.readings import canonical_reading_level
-    from fichero_server.recipes.names import resolve_language
 
     levels: list[str] = []
-    translations: list[str] = []
     problems: list[str] = []
     for item in _list(value):
         text = str(item).strip()
-        if text.lower().startswith(TRANSLATION_PREFIX):
-            try:
-                translations.append(TRANSLATION_PREFIX + resolve_language(text[len(TRANSLATION_PREFIX):]))
-            except ValueError as exc:
-                problems.append(str(exc))
-                translations.append(text)
-            continue
         level = canonical_reading_level(text)
         level = _SETUP_WORDS.get(level or "", level)
         if level not in NORMALISE_LEVELS:
@@ -266,7 +279,7 @@ def normalise_levels(value: Any) -> tuple[list[str], list[str]]:
             continue
         levels.append(level)
     ordered = [lv for lv in NORMALISE_LEVELS if lv in levels] + [lv for lv in levels if lv not in NORMALISE_LEVELS]
-    return list(dict.fromkeys(ordered + translations)), problems
+    return list(dict.fromkeys(ordered)), problems
 
 
 #: Each reading level's title, as Set Up and the Start plan name its run.
@@ -276,10 +289,14 @@ NORMALISE_TITLES = {"as_written": "As written", "expanded": "Abbreviations expan
 
 def normalise_run_titles(target: Any) -> list[str]:
     """The Normalise step's runs by title, in the order Start makes them (`recipes/start.py`, #5795): one for each level
-    asked, one for a translation ("Translation into English"); nothing asked writes regularised, and a level Fichero
-    does not know has no run, so no title."""
+    asked; nothing asked writes regularised, and a level Fichero does not know has no run, so no title."""
+    asked, _ = normalise_levels(target or ["regularised"])
+    return [NORMALISE_TITLES[t] for t in asked if t in NORMALISE_TITLES]
+
+
+def translation_title(languages: list[str]) -> str:
+    """The name of a Translate run on every surface: "Translation into English", "Translation into English and French"."""
     from fichero_server.recipes.names import language_name
 
-    asked, _ = normalise_levels(target or ["regularised"])
-    return [f"Translation into {language_name(t[len(TRANSLATION_PREFIX):])}" if t.startswith(TRANSLATION_PREFIX)
-            else NORMALISE_TITLES[t] for t in asked if t.startswith(TRANSLATION_PREFIX) or t in NORMALISE_TITLES]
+    names = [language_name(t) for t in languages]
+    return "Translation into " + (", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0])

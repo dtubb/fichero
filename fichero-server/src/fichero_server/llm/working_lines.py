@@ -224,6 +224,8 @@ def write_readings(
     library_path: str | None = None,
     derived_from: dict[str | None, str] | None = None,
     tool: str | None = None,
+    language: str | None = None,
+    producer_model: str | None = None,
 ) -> list[str]:
     """Each `(segment_id, text)` written as a reading of that line (`representation.create`), derived from
     the reader's page artifact (whose provider and model say who read it), under `run_id`: a machine's
@@ -235,7 +237,8 @@ def write_readings(
 the reading a new one was made from (a correction names the reading it corrects, `correct`). A reading's third
 value, where given, is the reader's certainty about it (`machine_confidence`, #5694). Each reading records who made it
 (`source.editor.a-reading-records-who-made-it`): `producer_model` from the artifact's model (provider-prefixed where it has
-one) and `producer_tool` from `tool`, else from the workflow step now running (its job id). Returns the readings' ids."""
+one) and `producer_tool` from `tool`, else from the workflow step now running (its job id). `language` is the tag the
+text is written in (a translation says its language); `producer_model` names the model where no artifact does. Returns the readings' ids."""
     import fichero_server.api.routes.document.content_representations  # noqa: F401  (representation.create)
     from fichero_server.actions.registry import ActionContext, registry
 
@@ -253,7 +256,7 @@ one) and `producer_tool` from `tool`, else from the workflow step now running (i
         node = get_current_node()
         tool = (node.tool or None) if node else None
     maker = db.get(Artifact, artifact_id) if artifact_id else None
-    model = (f"{maker.provider}/{maker.model}" if maker.provider else maker.model) if maker and maker.model else None
+    model = (f"{maker.provider}/{maker.model}" if maker.provider else maker.model) if maker and maker.model else producer_model
     payloads = []
     for segment_id, text, *certainty in readings:
         if not (text or "").strip():
@@ -267,7 +270,7 @@ one) and `producer_tool` from `tool`, else from the workflow step now running (i
         facts = {key: list(value)[lead:lead + kept] for key, value in given.items() if len(value) == len(text)}
         payloads.append({
             "document_id": document_id, "segment_id": segment_id, "kind": kind, "content": text.strip(),
-            "derived_from_artifact_id": artifact_id, "level": level,
+            "derived_from_artifact_id": artifact_id, "level": level, "language": language,
             "machine_confidence": certainty[0] if certainty else None, "producer_model": model, "producer_tool": tool,
             "derived_from_representation_id": (derived_from or {}).get(segment_id), **facts})
     if not payloads:

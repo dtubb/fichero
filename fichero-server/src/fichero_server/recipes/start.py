@@ -38,7 +38,7 @@ WORKFLOW_FOR_JOB = {
     "work-out-dates": "work_out_dates",
     # Each level asked under "Into what" is one run of the Modernización workflow's analyze node, its prompt and
     # its reading level set per run: it reads the page and its transcription and writes a transcription at that
-    # level, or a translation (#5660 item 1, the page model's levels #5651, #5653).
+    # level (#5660 item 1, the page model's levels #5651, #5653). Translate is a card of its own (`OTHER_CARDS`).
     "translate-transliterate-normalise": "paleo_modernizacion",
 }
 #: What each level's run asks the step's model (#5660 item 1). The reading lands as a transcription at that level.
@@ -57,13 +57,7 @@ _LEVEL_TAIL = (" Use the existing transcription as context where it is given; re
 
 
 def _level_prompt(target: str) -> str | None:
-    """What the model is asked for one level (or a translation `translation:<code>`); None for a level Fichero lacks."""
-    from fichero_server.recipes.answers import TRANSLATION_PREFIX
-
-    if target.startswith(TRANSLATION_PREFIX):
-        from fichero_server.recipes.names import language_name
-
-        return f"Translate this page into {language_name(target[len(TRANSLATION_PREFIX):])}." + _LEVEL_TAIL
+    """What the model is asked for one level; None for a level Fichero lacks."""
     return LEVEL_PROMPTS[target] + _LEVEL_TAIL if target in LEVEL_PROMPTS else None
 
 
@@ -90,6 +84,9 @@ OTHER_CARDS = {"check": "check", "tie-text-to-lines": "check", "export": "export
                # A diary or register split into its dated entries by the Diary Entries splitter, with the step's
                # model, over the pages that have text (`source.onboard.auto.diary-entries`, #5581).
                "split-into-entries": "entries",
+               # The chosen reading's text translated into each language asked, with the step's model, no picture
+               # (`designer.translate.is-its-own-step`, #6052).
+               "translate": "translate",
                # The folder's archival description, last, with the step's model (`catalogue.folder-description-fields`, #6087).
                "describe-for-the-catalogue": "catalogue",
                # Faded pages get a prepared rendition, their contrast raised, before lines; the original is kept
@@ -166,6 +163,7 @@ NO_KINDS = "none"
 JOB_ANSWER_SETTINGS = {"find-names-tag-words": ("entity_kinds", "kinds"),
                        "place-in-a-gazetteer": ("gazetteer", "gazetteer"),
                        "translate-transliterate-normalise": ("normalise_how_far", "target"),
+                       "translate": ("translate_into", "languages"),
                        "correct": ("review_lenses", "lenses"),
                        "work-out-dates": ("calendars", "calendars"),
                        "find-regions": ("layout", "layout"),
@@ -450,6 +448,25 @@ def _automatic_skip(step: dict, automatic: dict | None) -> tuple[str, str] | Non
     return None
 
 
+def with_saved_translations(recipe: dict) -> dict:
+    """A recipe saved with `translation:<tag>` among Normalise's levels, read as a Normalise step and a Translate step with
+    that language (`designer.translate.is-its-own-step`): the Translate step is the Normalise step's own model, set after it."""
+    from fichero_server.recipes.answers import split_saved_translations
+
+    steps: list[dict] = []
+    for step in recipe.get("steps") or []:
+        target = (step.get("settings") or {}).get("target")
+        levels, languages = split_saved_translations(target) if step.get("job") == "translate-transliterate-normalise" else ([], [])
+        if not languages:
+            steps.append(step)
+            continue
+        if levels:
+            steps.append({**step, "settings": {**step["settings"], "target": levels}})
+        steps.append({**step, "id": f"{step['id']}-translate" if levels else step["id"], "job": "translate",
+                      "settings": {"languages": languages}})
+    return {**recipe, "steps": steps}
+
+
 def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None = None,
                automatic: dict | None = None, job_answers: dict | None = None,
                job_answers_by_folder: dict | None = None, db: Any = None) -> dict[str, Any]:
@@ -479,6 +496,7 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
     if not recipe:
         return {"runs": [], "workflows": [], "skipped": [], "offered": [], "waiting": [], "fallbacks": [],
                 "refusals": ["this project has no recipe yet: run setup first"]}
+    recipe = with_saved_translations(recipe)
     runs: list[dict[str, Any]] = []
     skipped: list[dict[str, str | None]] = []
     #: Steps that run nothing on purpose, each with its sentence: shown as built in, never among the skipped (#5816).
@@ -586,10 +604,6 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
         settings = dict(step.get("settings") or {})
         answer, setting = JOB_ANSWER_SETTINGS.get(job, (None, None))
         given = (job_answers or {}).get(answer) if answer else None
-        if answer == "normalise_how_far":  # the language chosen under Translate is one of the levels asked (#6452)
-            from fichero_server.recipes.answers import with_translation
-
-            given = with_translation(job_answers)
         # An empty list is an answer where it turns things off (every review lens off, #5723); elsewhere it is none.
         if (answer and setting not in settings and given not in (None, "")
                 and (given != [] or answer in _EMPTY_IS_AN_ANSWER)):
@@ -662,6 +676,20 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
                     continue
                 entry.update(layer=settings.get("layer", "readings"), provider=override[0], model=override[1],
                              prompt=step.get("prompt"))
+            elif job == "translate":
+                from fichero_server.recipes.answers import translate_languages, translation_title
+
+                languages, wrong = translate_languages(settings.get("languages"))
+                if wrong or not languages:
+                    skip(sid, f"{label}: " + ("; ".join(wrong) or "it names no language to translate into"),
+                         "choose the languages under Translate in the project's setup")
+                    continue
+                override = _override(pin)
+                if override is None:
+                    skip(sid, f"{label}: this step is done by a text model, and {pin} is not one", "choose-model")
+                    continue
+                entry.update(provider=override[0], model=override[1], languages=languages,
+                             workflow=translation_title(languages), source_level=settings.get("from") or None)
             elif job in ("split-into-entries", "describe-for-the-catalogue"):
                 override = _override(pin)
                 if override is None:
@@ -775,24 +803,19 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
                 entry["stage"] = ["lines", "read"] if len(entry["steps"]) > 1 else ["read"]
         if job == "translate-transliterate-normalise":
             # One run per level asked under "Into what" (a list; a project saved with one value reads as one), each
-            # writing its reading level; a translation is a reading of kind translation (#5660 item 1).
-            from fichero_server.recipes.answers import TRANSLATION_PREFIX, normalise_levels
+            # writing its reading level (#5660 item 1).
+            from fichero_server.recipes.answers import normalise_levels
 
             asked, _ = normalise_levels(settings.get("target") or ["regularised"])
             together = together_for(asked)  # every level run knows the others: one request per page answers them all
             for target in asked:
-                run = entry
-                if target.startswith(TRANSLATION_PREFIX):
-                    config = {"reading_kind": "translation", "reading_level": None, "prompt": _level_prompt(target)}
-                    run = {**entry, "translation": target[len(TRANSLATION_PREFIX):], **dict(zip(("workflow", "workflow_id"), _shipped("paleo_translate_english")))}  # Translate's own run (#6452), never Modernización's (#8114)
-                elif target in LEVEL_PROMPTS:
-                    config = {"reading_kind": "transcription", "reading_level": target, "prompt": _level_prompt(target)}
-                else:
+                if target not in LEVEL_PROMPTS:
                     skip(sid, f"{label}: Fichero has no level {target!r} to write", None)
                     continue
+                config = {"reading_kind": "transcription", "reading_level": target, "prompt": _level_prompt(target)}
                 if together:
                     config["together"] = together
-                runs.append({**run, "tool_config": {"analyze": config}})
+                runs.append({**entry, "tool_config": {"analyze": config}})
             continue
         if job == "find-names-tag-words" and [str(k).casefold() for k in settings.get("kinds") or []] == [NO_KINDS]:
             # Every tick box taken off: Names is off for this run, said in the plan (## 1110). An empty answer is an

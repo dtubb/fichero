@@ -97,8 +97,8 @@ def test_one_run_alone_asks_for_its_own_text(provider):
 
 
 def test_the_plan_gives_every_level_run_the_whole_group():
-    runs = start.together_for(["expanded", "regularised", "translation:en"])
-    assert [r["key"] for r in runs] == ["expanded", "regularised", "translation:en"]
+    runs = start.together_for(["expanded", "regularised", "modernised"])
+    assert [r["key"] for r in runs] == ["expanded", "regularised", "modernised"]
     assert "Translate this page into English" in runs[2]["prompt"]
     assert start.together_for(["regularised"]) is None  # one level is a plain run
 

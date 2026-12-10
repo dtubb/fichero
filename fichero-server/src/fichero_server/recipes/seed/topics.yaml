@@ -168,11 +168,18 @@ topics:
     kind: job
     title: Translate, transliterate or normalise
     short: >-
-      Makes a second reading in modern spelling, another script or another language, beside the
+      Makes a second reading in modern spelling or another script, beside the
       original, never over it.
     long: >-
       What was written stays the record; the second reading is for searching, reading aloud or
       publishing.
+  - id: translate
+    kind: job
+    title: Translate
+    short: Translates the text into another language, beside the original, never over it.
+    long: >-
+      The model is sent the text of the reading you choose, never the picture; each language asked is one
+      reading of the page that says its language.
   # --- Jobs: structure and knowledge --------------------------------------------------------------
   - id: split-into-entries
     kind: job

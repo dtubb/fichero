@@ -31,7 +31,7 @@ from typing import Any
 
 #: Jobs whose output a page can be seen to have.
 KNOWS_DONE = frozenset({"split-pages", "find-regions", "find-lines", "read-a-line", "read-a-page", "prepare-the-image",
-                        "correct", "find-names-tag-words", "split-into-entries", "leave-out", "translate-transliterate-normalise",
+                        "correct", "find-names-tag-words", "split-into-entries", "leave-out", "translate-transliterate-normalise", "translate",
                         "tie-text-to-lines"})
 #: The recipe runs' per-page notes: run id -> the function that records one page's key on the running step and saves the run's
 #: detail (`runner._run_batch` sets it for the steps that may leave no trace on a page, `page_finished` calls it).
@@ -813,6 +813,10 @@ def is_done(db: Any, card: dict[str, Any], doc_id: str) -> bool | None:
         return judged_key(db, doc_id) in pages_a_run_did(db, job)
     if job == "translate-transliterate-normalise":  # the page holds the reading this run writes (its level, or its translation)
         return _has_rewrite(db, doc_id, card)
+    if job == "translate":  # a live translation in each language asked, by the step's model
+        from fichero_server.recipes.translate_step import is_translated
+
+        return is_translated(db, doc_id, list(card.get("languages") or []), str(card.get("model") or ""))
     if job == "tie-text-to-lines":  # the page's best reading is already tied to its working lines (`tie_text._tie` skips it too)
         from fichero_server.checking.tie_text import _already_tied, page_reading
         from fichero_server.llm.working_lines import working_lines

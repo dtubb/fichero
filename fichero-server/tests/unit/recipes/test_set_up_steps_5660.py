@@ -2,7 +2,7 @@
 
 Item 1, "Translate or normalise › Into what" is several: as written, abbreviations expanded and normalised spelling
 are three of the page model's reading levels (#5651, #5653), and a person may want all three. The answer is a list;
-each level asked is one run that writes a transcription at that level (or a translation); a project saved with one
+each level asked is one run that writes a transcription at that level; a project saved with one
 value reads as a list of one.
 
 Item 4, the person chooses who runs Find names: spaCy on this Mac (the shipped pipeline, the default), Apple
@@ -44,7 +44,6 @@ def test_into_what_is_a_list_and_a_single_saved_value_reads_as_one():
     assert normalise_levels(["normalised", "as-written", "abbreviations-expanded"]) == (
         ["as_written", "expanded", "regularised"], [])  # cascade order, the engine's spelling
     assert normalise_levels("normalised") == (["regularised"], [])  # a project saved before #5660
-    assert normalise_levels(["expanded", "translation:Spanish"]) == (["expanded", "translation:es"], [])
     levels, problems = normalise_levels(["sideways"])
     assert levels == ["sideways"] and "no level 'sideways'" in problems[0]
 

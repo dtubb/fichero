@@ -43,7 +43,8 @@ STEPS = [
     {"id": "lines", "job": "find-lines", "model": {"kraken": "blla", "kraken_version": "bundled"}},
     {"id": "leave", "job": "leave-out", "model": {"builtin": "leave-out-rules"}},
     {"id": "read", "job": "read-a-line", "model": {"zenodo": "10.5281/zenodo.13788177"}},
-    {"id": "translate", "job": "translate-transliterate-normalise", **ON_CLOUD, "settings": {"target": ["regularised"]}},
+    {"id": "normalise", "job": "translate-transliterate-normalise", **ON_CLOUD, "settings": {"target": ["regularised"]}},
+    {"id": "translate", "job": "translate", **ON_CLOUD, "settings": {"languages": ["en"]}},
     {"id": "names", "job": "find-names-tag-words", **ON_CLOUD},
     {"id": "dates", "job": "work-out-dates"},
     {"id": "find", "job": "find-documents-in-a-folder", "model": {"builtin": "document-finder"},
@@ -86,7 +87,12 @@ def _models(monkeypatch) -> list:
     for module in (llm, extract_all, extract_entities_only, extract_svo_only):
         if hasattr(module, "chat_structured_with_fallback"):
             monkeypatch.setattr(module, "chat_structured_with_fallback", structured)
+    async def chat(prompt, config, **kw):
+        calls.append("translate")
+        return "1. Yten said Juan the witness"
+
     monkeypatch.setattr(llm, "vision", vision)
+    monkeypatch.setattr(llm, "chat", chat)
     monkeypatch.setattr(extract_svo_only, "predicate_problem", lambda *a, **k: calls.append("parse") or None)
     monkeypatch.setattr(llm, "chat_with_fallback", describe)
     return calls
@@ -119,6 +125,13 @@ def test_one_start_runs_every_step_and_each_leaves_its_own_result(client, db, pa
                       ("translate-transliterate-normalise", TRANSLATE_DONE), ("find-names-tag-words", None)):
         assert _done_pages(db, job, card) == every, job
     assert calls.count("read_given_lines") == 3 and calls.count("vision") == 3
+    # Translate: text only (no picture), one request a page, one English reading a page made from the Read step's reading.
+    assert calls.count("translate") == 3
+    from fichero_server.models import ContentRepresentation
+    from fichero_server.recipes.translate_step import translations_of
+    for page in _all_pages(db):
+        [made] = translations_of(db, page, "en", CLOUD["model"])
+        assert made.derived_from_representation_id in {r.id for r in db.query(ContentRepresentation, document_id=page)}
     # Names: the person the model named; Statements: its claim (beside the fixture's one).
     assert [e.canonical_name for e in db.query(KnowledgeEntity)] == ["Juan"]
     assert [c.text for c in db.query(KnowledgeClaim) if c.svo_verb == "dixo"] == ["Juan dixo el testigo."] * 3

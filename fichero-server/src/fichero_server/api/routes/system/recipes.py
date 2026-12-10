@@ -2068,7 +2068,7 @@ def _project_setup_view(db: Database) -> ProjectSetupView:
     started, redo = read_start(library), []
     if started and setup["recipe"]:  # the recipe's own steps (planned without the pages), and those run so far
         planned = plan_start(setup["recipe"], stays_local=not places.may_leave_to(setup["answers"], "cloud"))
-        own = [{"steps": w["steps"], "name": w.get("workflow") or ", ".join(w["steps"])} for w in planned["workflows"]]
+        own = [{"steps": w["steps"], "name": w.get("workflow") or ", ".join(w["steps"])} for w in planned["runs"] if w["card"] in ("workflow", "translate")]  # Translate is named "Translation into <Language>"
         order = [step for item in own for step in item["steps"]]  # #8116: every menu lists the recipe's run order, others last
         every = sorted([*own, *(started.get("ran") or [])], key=lambda i: order.index(i["steps"][0]) if i["steps"] and i["steps"][0] in order else len(order))
         seen: set[tuple[str, ...]] = set()
@@ -2307,7 +2307,7 @@ def _also_rewrites(card: Any) -> Any:
     from dataclasses import replace
 
     if {"split-into-entries", "find-statements"} <= card.jobs and not card.jobs & {"read-a-line", "read-a-page"}:
-        return replace(card, jobs=card.jobs | {"correct", "translate-transliterate-normalise"})
+        return replace(card, jobs=card.jobs | {"correct", "translate-transliterate-normalise", "translate"})
     return card
 
 

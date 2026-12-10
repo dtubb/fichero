@@ -799,6 +799,25 @@ def _run_entries(db: Any, card: dict[str, Any], documents: list[str], parent: st
     return None, "done", None
 
 
+def _run_translate(db: Any, card: dict[str, Any], documents: list[str], parent: str,
+                   step: dict[str, Any]) -> tuple[str | None, str, str | None]:
+    """The Translate step (`designer.translate.*`): each page's chosen reading, as text, translated into each language asked by
+    the step's model, one reading of the page per language. The step's account (`translate`) counts pages, readings made, lines
+    skipped for lacking the chosen reading and pages with no reading."""
+    from fichero_server.recipes.translate_step import translate_pages
+
+    step["translate"] = account = translate_pages(
+        db, documents, provider=card["provider"], model=card["model"], languages=card["languages"],
+        source_level=card.get("source_level"), run_id=parent, stop=lambda: _stop_asked(parent))
+    if _stop_asked(parent):
+        return None, "cancelled", "Stopped by you"
+    if account["failed"]:
+        return None, "failed", "; ".join(account["failed"])
+    if account["without_reading"] and not account["translated"]:
+        return None, "not run", f"{account['without_reading']} pages have no reading to translate yet"
+    return None, "done", None
+
+
 def _run_catalogue(db: Any, card: dict[str, Any], documents: list[str], parent: str,
                    step: dict[str, Any]) -> tuple[str | None, str, str | None]:
     """The Catalogue stage (`catalogue.folder-description-fields`, #6087): a description on each folder above the run's
@@ -2042,6 +2061,8 @@ def _run_card(db: Any, card: dict[str, Any], documents: list[str], kinds: dict[s
         child, state, why = _run_find_documents(db, card, documents, job_id, started_by)
     elif card["card"] == "entries":
         child, state, why = _run_entries(db, card, documents, job_id, scratch)
+    elif card["card"] == "translate":
+        child, state, why = _run_translate(db, card, documents, job_id, scratch)
     elif card["card"] == "catalogue":
         child, state, why = _run_catalogue(db, card, documents, job_id, scratch)
     elif card["card"] == "prepare":

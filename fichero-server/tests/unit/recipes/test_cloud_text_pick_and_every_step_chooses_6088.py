@@ -11,7 +11,7 @@ from fichero_server.recipes.assemble import CLOUD_DEFAULT_JOBS, Answers, Card, a
 from tests.unit.recipes.test_installed_model_first_to_spec import mac  # noqa: F401  (fixture)
 
 TEXT = frozenset({"find-statements", "split-into-entries", "find-names-tag-words", "describe-for-the-catalogue",
-                  "translate-transliterate-normalise", "correct"})
+                  "translate-transliterate-normalise", "translate", "correct"})
 STEPS = ("translate-transliterate-normalise", "describe-for-the-catalogue", "correct")
 
 

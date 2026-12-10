@@ -118,6 +118,8 @@ _job("trace-a-drawing", {"regions"}, {"drawings"}, "reading", "the drawings side
 _job("identify-signs", {"signs"}, {"sign_identifications"}, "reading", _LIST, ("model",), needs_a_model=True)
 _job("transcribe-speech", {"recording"}, {"line_readings"}, "reading", _TEXT, ("model",), needs_a_model=True)
 _job("translate-transliterate-normalise", {"line_readings"}, {"line_readings"}, "reading", _TEXT, ("model", "target"), needs_a_model=True)
+# Translate reads the text of the chosen reading, never the picture, and writes a reading per language (`designer.translate.*`).
+_job("translate", {"line_readings"}, {"line_readings"}, "reading", _TEXT, ("model", "languages", "from"), needs_a_model=True)
 # --- Structure and knowledge ----------------------------------------------------------------------
 # Reads the text already there (and the thumbnails), so it comes after reading (`finddocs.recipe-step`, #5550).
 _job("find-documents-in-a-folder", {READING}, {"document_groups"}, "structure", _LIST, ("accept_above",), needs_a_model=False)
@@ -186,6 +188,7 @@ DISTIL: dict[str, Distil] = {
     "identify-signs": Distil(why=_NOT_YET),
     "transcribe-speech": Distil(why=_NOT_YET),
     "translate-transliterate-normalise": Distil(why=_NOT_YET),
+    "translate": Distil(why=_NOT_YET),
     "split-into-entries": Distil(why=_NOT_YET),
     "find-statements": Distil(why=_NOT_YET),
     "describe-for-the-catalogue": Distil(why=_NOT_YET),

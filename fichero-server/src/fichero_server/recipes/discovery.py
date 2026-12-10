@@ -199,7 +199,7 @@ TEXT_MODEL_JOBS = frozenset({"find-statements", "split-into-entries",
                              "describe-for-the-catalogue",
                              # Translate and Correct write text too: a text model here, Apple Intelligence or a cloud model is a
                              # candidate for both (owner 2026-10-24: every step can choose models), where the menu offered one Qwen.
-                             "translate-transliterate-normalise", "correct",
+                             "translate-transliterate-normalise", "translate", "correct",
                              # The two other jobs a text model does with the text alone (the Check and Extract to a table steps).
                              "extract-to-a-table", "check"})
 

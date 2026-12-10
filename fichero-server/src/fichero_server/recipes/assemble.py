@@ -113,10 +113,10 @@ FICHERO_DOES_IT: dict[str, tuple[dict[str, str], tuple[str, ...]]] = {
 
 #: Jobs whose model must know the project's language (section 8, rule 3).
 READ_JOBS = frozenset({"read-a-line", "read-a-page"})
-LANGUAGE_JOBS = frozenset({"correct", "translate-transliterate-normalise", "find-names-tag-words",
+LANGUAGE_JOBS = frozenset({"correct", "translate-transliterate-normalise", "translate", "find-names-tag-words",
                            "find-statements", "make-a-vector"})
 #: Of those, the ones where a model that lacks the language would rewrite it into another.
-REWRITING_JOBS = frozenset({"correct", "translate-transliterate-normalise"})
+REWRITING_JOBS = frozenset({"correct", "translate-transliterate-normalise", "translate"})
 #: Volume above which training is offered from the start (section 8, the volume rule).
 TRAIN_OFFERED_FROM_PAGES = 5_000
 #: Corrected lines a train step waits for before it is offered (its `offered_when`).
@@ -133,7 +133,7 @@ STEP_ORDER: tuple[str, ...] = (
     "put-in-order", "refine-shapes", "leave-out", "find-signs", "find-a-tables-cells", "read-a-line", "read-a-page",
     "tie-text-to-lines", "transcribe-speech", "correct", "find-where-readers-disagree", "check-the-script", "trace-a-drawing",
     "identify-signs",
-    "translate-transliterate-normalise", "split-into-entries", "find-names-tag-words", "work-out-dates",
+    "translate-transliterate-normalise", "translate", "split-into-entries", "find-names-tag-words", "work-out-dates",
     # Organise reads the names and dates found (ruled 2026-10-10): parties group the documents, dates order them.
     "find-documents-in-a-folder",
     "find-statements", "link-to-authorities", "place-in-a-gazetteer", "pull-out-passages",
@@ -422,7 +422,7 @@ def _hard_constraints(job: str, card: Card, a: Answers, material: str | None = N
 
 _NOUNS = {"read-a-line": "reading model", "read-a-page": "reading model", "correct": "correcting model",
           "find-lines": "line finder", "find-names-tag-words": "name finder", "make-a-vector": "search model",
-          "translate-transliterate-normalise": "translating model"}
+          "translate-transliterate-normalise": "translating model", "translate": "translating model"}
 #: Each refusal's fixes, the first the one setup offers as its button (`source.onboard.says-no-model`).
 _FIXES = {
     "no-model-for-job": ["choose-model"],
@@ -871,7 +871,7 @@ def _frontier_first(job: str, choice: Choice, readers: list[Card] | tuple[Card, 
 #: The steps whose DEFAULT is a cloud model once pages may leave and a key is set, even where a local model fits (`activity.run.cloud-batch`,
 #: #6233, ruled 2026-10-27): Translate, Names, Statements and Catalogue (Read is `_frontier_first`; lines and regions stay local, a segmenter
 #: has no cloud form). The person chooses local or cloud on any step.
-CLOUD_DEFAULT_JOBS = ("translate-transliterate-normalise", "find-names-tag-words", "find-statements", "describe-for-the-catalogue")
+CLOUD_DEFAULT_JOBS = ("translate-transliterate-normalise", "translate", "find-names-tag-words", "find-statements", "describe-for-the-catalogue")
 CLOUD_TEXT_JOBS = (*CLOUD_DEFAULT_JOBS, "correct")
 
 
