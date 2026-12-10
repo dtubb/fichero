@@ -180,12 +180,17 @@ def _green(tip: str, now: float, counts: dict) -> None:
     os.replace(tmp, f)
 
 
+def green() -> dict:
+    """tip-green.json: {sha, time, counts} of the last tip whose every rung was green; {} when there is none."""
+    try:
+        return json.loads(state_file().with_name(GREEN).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
 def whole_green() -> str:
     """The sha of the last tip whose every rung, the whole-suite one included, was green; "" when none was: the only lower bound a whole-suite bisect may use."""
-    try:
-        return json.loads(state_file().with_name(GREEN).read_text()).get("sha", "")
-    except (OSError, ValueError):
-        return ""
+    return green().get("sha", "")
 
 
 def _base_reds() -> set:
