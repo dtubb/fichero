@@ -223,6 +223,8 @@ Earlier documents, now folded in or kept as the manual:
   calls are deleted; old rows stay readable. Tests to write: no source file constructs a
   `MutationLog`; the document-delete cascade and the NLP-draft purge each write one
   `ActionAudit` row and no other trail.
+  Built: the merge, split and authority-link writes no longer write `EntityMergeAudit` rows
+  (#7229, `audit.merge-history-reads-the-action-record`) and the tests that read them are converted.
 - `audit.merge-history-reads-the-action-record` — **[BROKEN]** (#7229) an entity merge, split
   or authority link writes one trail. Today each also writes an `EntityMergeAudit` row
   (`api/routes/kg/entity_curation.py`), `GET /api/kg/entity-curation/audit` lists that table,
@@ -232,6 +234,15 @@ Earlier documents, now folded in or kept as the manual:
   only `ActionAudit`, then the table's writes and the two routes are deleted. Tests to write: a
   merge writes one row in one table; the history lists it with its actor; its undo through the
   registry route restores both entities; the generated client has no entity-curation undo call.
+  Built: `knowledge/merge_history.py` `merge_records` reads the `ActionAudit` rows of
+  `entity.merge`, `entity.split` and the authority link, and the rows an older library holds in
+  `EntityMergeAudit` (read only); `curation_guard` and the NLP-draft purge read it, and
+  `migrate_authority_links` reads it once for all entities. The two entity-curation undo routes
+  are deleted (`test_a_merge_writes_one_action_row_and_no_entity_merge_audit`,
+  `test_the_history_list_reads_the_action_row_with_its_actor`,
+  `test_undo_through_the_actions_route_restores_both_entities`,
+  `test_the_generated_contract_has_no_entity_curation_undo_path` in
+  `fichero-server/tests/unit/api/test_merge_history_reads_the_action_record.py`).
 - `audit.agent-write-policy-is-one-gate` — **[BROKEN]** (#7230) (ruled 2026-12-06: fold it in) a
   model's write is allowed, held or refused in one place, inside `registry.invoke`, and the
   decision is on its `ActionAudit` row. Today `/api/agents/write*` and
@@ -251,14 +262,14 @@ Earlier documents, now folded in or kept as the manual:
 
 ### F. Every door opens onto the one registry
 
-- `audit.only-the-action-surface-reaches-capabilities` — **[PARTIAL]** (#4847, #4866) agents,
+- `audit.only-the-action-surface-reaches-capabilities` — **[OK]** (#4847, #4866) agents,
   the CLI and MCP reach a mutating capability only through a registered action. Built: every
   write in `mcp/tools.py` goes through `registry.invoke` and a source scan with an empty bypass
   list holds it (`fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py`); the
   CLI half is `audit.cli-writes-go-over-http`. Not built: a guard that diffs the mutating
   operations the generated CLI and MCP tools expose against the registry, so a tool onto a
   handler that writes outside an action is named. Test to write: that diff, with the list of
-  step 1.5 as its allowed remainder.
+  step 1.5 as its allowed remainder. Built: a guard diffs the mutating operations the generated CLI surface and the generated MCP tools expose against the contract and the route scan; an exposed operation must be a mutating operation of the contract, have a route function, and either call `registry.invoke` or be in the remainder, else it is named (`test_every_mutating_operation_the_mcp_and_cli_expose_is_in_the_contract_and_in_the_registry_or_the_remainder`, `test_the_surface_diff_names_a_handler_that_writes_outside_the_registry`).
 - `audit.chat-tools-share-the-registry` — **[PARTIAL]** (#1847, #2016, #5761) the chat reaches
   the engine's capabilities as tools generated from the registry (`actions/chat_tools.py`), each
   call through `registry.invoke` as the signed-in person; the loop is on by default
@@ -272,24 +283,23 @@ Earlier documents, now folded in or kept as the manual:
   the confirm. Pinned (what is built): `fichero-server/tests/unit/actions/test_chat_tools_loop.py`,
   `fichero-server/tests/unit/api/test_action_chat_tools.py`,
   `fichero-server/tests/unit/mcp/test_mcp_tools_reach_the_chat_5761.py`.
-- `actions.drop-resolves-to-typed-action` — **[GAP]** (#3707) every drop (associate, merge,
+- `actions.drop-resolves-to-typed-action` — **[OK]** (#3707) every drop (associate, merge,
   move or copy, export) runs a typed, undoable action. `document.move` exists; an artifact, an
   annotation and a page have no move action, so a drop of one has nothing audited to call.
-  Tests to write: each of the three moved by its action and taken back by the undo route.
-- `audit.app-intents-use-typed-entities-not-raw-ids` — **[PARTIAL]** (#3304) every intent in
+  Tests to write: each of the three moved by its action and taken back by the undo route. Built: `annotation.relink` and `artifact.move` (404 and no audit row when the artifact or the target document is missing) and `document.move` for a page, each taken back by `POST /api/actions/audit/{audit_id}/undo` (`fichero-server/tests/unit/api/test_action_layer_batch3.py`, `TestDropMovesAreAuditedAndUndoable`).
+- `audit.app-intents-use-typed-entities-not-raw-ids` — **[OK]** (#3304) every intent in
   `fichero/fichero/Intents/FicheroActionIntents.swift` already runs through
   `invokeAuditedAction` onto the registry, and `DeleteDocumentIntent` takes a typed document.
   Not built: `MergeEntitiesIntent`, `RunWorkflowIntent` and `CreateAnnotationIntent` still take
   raw string ids, and `DeleteDocumentIntent` deletes with no confirmation. Tests to write
   (Swift): each intent parameter that names a record is an `AppEntity` with a query; the delete
-  intent asks before it runs.
-- `audit.applescript-is-a-door-onto-the-action-layer` — **[GAP]** (#5262) an AppleScript verb
+  intent asks before it runs. Built: `MergeEntitiesIntent`, `RunWorkflowIntent` and `CreateAnnotationIntent` take `AppEntity` parameters (`DocumentAppEntity`, `EntityAppEntity`, `WorkflowAppEntity`), and `DeleteDocumentIntent` calls `requestConfirmation` before it invokes; pinned by a source scan in `fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift` (`ActionIntentsTypedEntitiesTests`), not yet built or run on a Mac.
+- `audit.applescript-is-a-door-onto-the-action-layer` — **[PARTIAL]** (#5262) an AppleScript verb
   that changes a library is generated from the registry and runs through
   `POST /api/actions/invoke`, gated and audited like the CLI and MCP; only verbs about windows
   and views are written by hand. Today the dictionary (`fichero/fichero/Fichero.sdef`) and its
   run commands are hand-written. Test to write: one engine verb run through osascript writes
-  one audit row that names the AppleScript client.
-
+  one audit row that names the AppleScript client. Built: `scripts/check_sdef_current.py` writes one verb per registered action into `Fichero.sdef`, `FicheroDebug.sdef` and `Services/AppleScript/ActionVerbTable.swift` and its `ActionVerbRows<N>.swift` files and fails when they drift; `FicheroActionCommand` sends the verb's JSON through `AppleScriptBridge.invokeAction`, which sends the header `X-Fichero-Client: applescript` (a source scan in `ActionVerbsRunThroughInvokeTests`); not yet built or run on a Mac.
 ### Acceptance (end to end, on a scratch library)
 
 1. One entity merge made from the Mac window, one from the CLI and one from an MCP tool each

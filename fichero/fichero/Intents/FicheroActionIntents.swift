@@ -106,11 +106,11 @@ struct MergeEntitiesIntent: AppIntent {
     )
     static let openAppWhenRun = true
 
-    @Parameter(title: "Absorbing Entity ID")
-    var absorbingEntityId: String
+    @Parameter(title: "Absorbing Entity")
+    var absorbingEntity: EntityAppEntity
 
-    @Parameter(title: "Absorbed Entity IDs")
-    var absorbedEntityIds: [String]
+    @Parameter(title: "Absorbed Entities")
+    var absorbedEntities: [EntityAppEntity]
 
     @Parameter(title: "Merged Aliases")
     var mergedAliases: [String]?
@@ -119,18 +119,18 @@ struct MergeEntitiesIntent: AppIntent {
     var mergedDescription: String?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Merge entities into \(\.$absorbingEntityId)")
+        Summary("Merge entities into \(\.$absorbingEntity)")
     }
 
     func perform() async throws -> some IntentResult {
         let params = Components.Schemas.EntityMergeRequest(
-            absorbingEntityId: absorbingEntityId,
-            absorbedEntityIds: absorbedEntityIds,
+            absorbingEntityId: absorbingEntity.id,
+            absorbedEntityIds: absorbedEntities.map(\.id),
             mergedAliases: mergedAliases ?? [],
             mergedDescription: mergedDescription?.isEmpty == false ? mergedDescription : nil
         )
         _ = try await invokeAuditedAction("entity.merge", params: params)
-        return .result(dialog: "Merged \(absorbedEntityIds.count) entities.")
+        return .result(dialog: "Merged \(absorbedEntities.count) entities.")
     }
 }
 
@@ -188,6 +188,10 @@ struct DeleteDocumentIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
+        // Deleting is destructive: ask before the action runs (#3304).
+        try await requestConfirmation(
+            result: .result(dialog: "Delete \(document.name)?")
+        )
         let payload = DocumentDeleteActionParams(docId: document.id)
         _ = try await invokeAuditedAction("document.delete", params: payload)
         return .result(dialog: "Deleted document.")
@@ -201,30 +205,30 @@ struct RunWorkflowIntent: AppIntent {
     )
     static let openAppWhenRun = true
 
-    @Parameter(title: "Workflow ID")
-    var workflowId: String
+    @Parameter(title: "Workflow")
+    var workflow: WorkflowAppEntity
 
-    @Parameter(title: "Selected Document IDs")
-    var selectedDocumentIds: [String]
+    @Parameter(title: "Selected Documents")
+    var selectedDocuments: [DocumentAppEntity]
 
     @Parameter(title: "Max Concurrent")
     var maxConcurrent: Int?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Run workflow \(\.$workflowId)")
+        Summary("Run workflow \(\.$workflow)")
     }
 
     func perform() async throws -> some IntentResult {
-        guard !selectedDocumentIds.isEmpty else {
+        guard !selectedDocuments.isEmpty else {
             throw FicheroIntentError.noSelectedDocuments
         }
         let payload = WorkflowRunActionPayload(
-            workflowId: workflowId,
-            items: selectedDocumentIds.map { WorkflowRunItemPayload(documentId: $0) },
+            workflowId: workflow.id,
+            items: selectedDocuments.map { WorkflowRunItemPayload(documentId: $0.id) },
             maxConcurrent: maxConcurrent
         )
         _ = try await invokeAuditedAction("workflow.run", params: payload)
-        return .result(dialog: "Started workflow on \(selectedDocumentIds.count) documents.")
+        return .result(dialog: "Started workflow on \(selectedDocuments.count) documents.")
     }
 }
 
@@ -235,8 +239,8 @@ struct CreateAnnotationIntent: AppIntent {
     )
     static let openAppWhenRun = true
 
-    @Parameter(title: "Document ID")
-    var documentId: String
+    @Parameter(title: "Document")
+    var document: DocumentAppEntity
 
     @Parameter(title: "Text")
     var text: String?
@@ -248,12 +252,12 @@ struct CreateAnnotationIntent: AppIntent {
     var pageLabel: String?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Create annotation on \(\.$documentId)")
+        Summary("Create annotation on \(\.$document)")
     }
 
     func perform() async throws -> some IntentResult {
         let payload = Components.Schemas.AnnotationCreateRequest(
-            documentId: documentId,
+            documentId: document.id,
             pageId: nil,
             folderId: nil,
             kind: Components.Schemas.AnnotationKind(rawValue: (kind ?? FicheroAnnotationKindChoice.note).rawValue)
