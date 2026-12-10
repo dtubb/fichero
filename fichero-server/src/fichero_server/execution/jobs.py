@@ -3085,6 +3085,18 @@ def resume(db: "Database") -> None:
         _scheduler.wake(_key(db))
 
 
+def begin_open(db: "Database") -> None:
+    """A library is registered as open before `resume` holds what the quit left unfinished: until `end_open`, no lane
+    looks at it, so nothing a dead engine left waiting (a queued or parked recipe run) starts by itself."""
+    db._lane_waits_for_open = True
+
+
+def end_open(db: "Database") -> None:
+    """The open has held what the quit left: the lanes look at the library, and are woken to do so."""
+    db._lane_waits_for_open = False
+    _scheduler.wake(_key(db))
+
+
 #: Job rows that are a workflow run or a batch of runs, not a page job.
 _RUN_KINDS = ("workflow", "batch")
 
@@ -5796,6 +5808,9 @@ class _Scheduler:
             with self._lock:
                 lane.libraries.difference_update(closed - lane.rewoken)
             keys = [key for key in keys if key not in closed]
+        # A library whose open has not held what the quit left is not looked at: a row a dead engine left waiting
+        # would start by itself (`activity.launch.nothing-starts-one-alert`; `begin_open`).
+        keys = [key for key in keys if not getattr(db_manager.open_database(key), "_lane_waits_for_open", False)]
         if not stored and not attached:
             if full_scan:  # no stored kind runs on this lane and no one waits on it: nothing to find
                 with self._lock:

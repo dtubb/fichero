@@ -364,6 +364,9 @@ class DatabaseManager:
                         f"Failed to initialize library database: {package_str}"
                     ) from exc
 
+                from fichero_server.execution import jobs as _jobs
+
+                _jobs.begin_open(db)  # no lane looks at it until the quit's leftovers are held (`jobs.resume`)
                 with self._lock:
                     self._databases[cache_key] = db
                     try:
@@ -422,6 +425,8 @@ class DatabaseManager:
                     sync_folder.rescan(db, hold=True)  # held for the launch alert: nothing starts by itself (#6584)
                 except Exception:
                     logger.exception("Could not resume the library's jobs")
+                finally:
+                    _jobs.end_open(db)
 
                 # After `jobs.resume`, so a page whose job the quit left running is a held row to reuse, not a twin
                 # (`importer.resume.no-twin-rows-at-open`); the rows it adds are held for Continue.
