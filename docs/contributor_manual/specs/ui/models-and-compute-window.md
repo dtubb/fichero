@@ -736,9 +736,8 @@ Owed with their steps: a model row's own button (Step 1.1), `models.cluster.test
 2. **The Shared Fichero Projects section: this release or later?** Ruled by the owner on 2026-12-09: now. Step 3.3
    (the Fichero Server route listing the Macs sharing with this one) and Step 3.4 (the rows and Connect a Mac) are built
    with the rest of Stage 3, not held for later.
-3. **Is the loop drawn here or in the Training window?** The manager's default of 2026-11-26
-   (`models.loop.drawn-in-training`) is the Training window, with this window linking to it; the owner has not
-   confirmed. **Recommended:** confirm the default; this window stays about models and places.
+3. **Is the loop drawn here or in the Training window?** Ruled by the owner on 2026-12-09: the Training window
+   (`models.loop.drawn-in-training`); a model's row here links to it.
 4. **Delete a model a step's default names: is "delete anyway" offered?** Ruled by the manager on 2026-11-30 (the owner
    may change it): offered only behind the confirmation that names the steps, beside Choose for…. Built so far: the
    confirmation; Choose for… is Step 4.2.
