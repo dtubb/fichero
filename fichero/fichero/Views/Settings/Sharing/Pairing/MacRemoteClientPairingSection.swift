@@ -91,7 +91,7 @@ struct MacRemoteClientPairingSection: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canConnect)
                 // The explicit whole-Mac choice: this Mac then uses that Mac's engine for everything, until switched back.
-                Button("Use It as This Mac's Engine") {
+                Button("Use It as This Mac's Fichero Server") {
                     Task { await connectThisMacAsRemoteClient(switchesWholeMac: true) }
                 }
                 .disabled(!canConnect)

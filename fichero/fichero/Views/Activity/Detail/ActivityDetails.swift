@@ -239,7 +239,7 @@ extension ActivityDetails {
         if !row.costText.isEmpty { resources.append(Resource(label: "Cost", value: row.costText)) }
         if let account = owningRun?.account ?? row.account {
             if let bytes = account.enginePeakMemoryBytes {
-                resources.append(Resource(label: "Peak memory, engine", value: ActivityMonitorRow.gigabytes(bytes)))
+                resources.append(Resource(label: "Peak memory, Fichero Server", value: ActivityMonitorRow.gigabytes(bytes)))
             }
             if let bytes = account.modelServerPeakMemoryBytes {
                 resources.append(Resource(label: "Peak memory, model server", value: ActivityMonitorRow.gigabytes(bytes)))

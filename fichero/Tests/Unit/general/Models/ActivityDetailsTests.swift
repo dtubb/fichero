@@ -258,9 +258,9 @@ final class ActivityDetailsTests: XCTestCase {
         // Resources: absolute times, elapsed, tokens, cost as the table shows it, peak memory.
         let labels = failed.resources.map(\.label)
         XCTAssertEqual(labels, ["Started", "Finished", "Elapsed", "Tokens", "Cost",
-                                "Peak memory, engine", "Peak memory, model server"])
+                                "Peak memory, Fichero Server", "Peak memory, model server"])
         XCTAssertEqual(failed.resources.first { $0.label == "Cost" }?.value, failed.row.costText)
-        XCTAssertEqual(failed.resources.first { $0.label == "Peak memory, engine" }?.value, "2.0 GB")
+        XCTAssertEqual(failed.resources.first { $0.label == "Peak memory, Fichero Server" }?.value, "2.0 GB")
 
         MockTransportURLProtocol.reset([
             Stub(pathSuffix: "/api/workflow-execution/threads/\(Self.runId)/read-again", method: "POST", status: 202,

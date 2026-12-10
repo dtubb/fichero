@@ -133,7 +133,7 @@ extension DocumentKGPaneRoute {
             .replacingOccurrences(of: ">", with: "&gt;")
         // A Retry link back to the same engine URL (#6450); without one, the old sentence.
         let retryLink = retryURL.map { "<p><a href=\"\($0.absoluteString.replacingOccurrences(of: "&", with: "&amp;"))\">Retry</a></p>" }
-            ?? "<p>Check that the engine is running, then reopen this pane to retry.</p>"
+            ?? "<p>Check that Fichero Server is running, then reopen this pane to retry.</p>"
         return """
         <!doctype html>
         <html lang="en">

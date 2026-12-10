@@ -81,7 +81,7 @@ struct EngineStatusToolbarItem: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Server status")
-                .help("Engine connection problem — click for details and Retry")
+                .help("Fichero Server connection problem — click for details and Retry")
             case .setupNeeded, .ready:
                 // `.setupNeeded` never actually reaches this view (the root
                 // gate routes it to `setup()`, not `content()`); `.ready`
