@@ -190,6 +190,12 @@ pages." and still lists Fichero's kinds and the seeded types. Loading: a progres
 Error: the reason inline with Try Again; a refused change (a model's account, a fixed kind) is an alert that says
 why. An entity with no kind shows "Known by the sources' word" and never "Other".
 
+**The journey.** A person never sets kinds up. Names of every kind are found by the recipe's own step; where a
+method proposes a kind it is one of the things Fichero asks a person to check, learns from and reports on in plain
+words, by the journey of `kg/kg-predictions.md` section I (`kg.predict.journey.one-answer-per-project`,
+`kg.predict.journey.asks-for-the-checks-that-teach-most`); a proposed kind is dashed and in no count until
+accepted (`ontology.shown.whose-word-is-labelled`).
+
 **iPhone and iPad.** The head lines are read on both; Change Kind… is in the entity's action menu; the "Kinds and
 Types" table is read on iPad and iPhone and edited on iPad and the Mac.
 

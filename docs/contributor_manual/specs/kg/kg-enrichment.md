@@ -251,7 +251,11 @@ fallback, already on). The rest ship off-by-default, one toggle away.
   what is new; it stops at the caps on requests and bytes (`research.caps.requests-and-bytes-too`) and says so;
   it runs only with the external-enrichment switch on and sends the name, its kind and its dates, never a page
   (`research.privacy.what-leaves-the-mac`). Built: one name at a time (`POST /api/kg/authority/link`,
-  `/authority/refresh`, `/enrich/preview`, `/enrich/import`). *Test wanted:* test_bulk_authority_lookup.py.
+  `/authority/refresh`, `/enrich/preview`, `/enrich/import`). The lookup is also a recipe step, look up in
+  authorities, with its contract (`stepcontract.every-step-declares-six`): a recipe may run it on new names when
+  the project allows looking outside the Mac, or a person runs it later on a selection; it runs from the Mac that
+  holds the project or inside a whole recipe run elsewhere (`compute.run.where`), and its matches land as the same
+  proposals either way. *Test wanted:* test_bulk_authority_lookup.py.
 - `kg.enrich.bulk-matches-are-proposals` — **[GAP]** (#3528) server. Each candidate the lookup finds is a proposed
   link of its type (`kg.attr.links-proposed-per-type`, `gazetteer.links-proposed-confirmed`,
   `source.geo.gazetteer-candidates`), stored with what matched (the name form, the dates, the place, the kind) and

@@ -52,7 +52,9 @@ measures itself blind on their own held-out material; and says in plain words ho
 to trust. All of it by itself, with nothing to set up and no machine-learning word on screen. It is a feature of
 the app, not a publication. The loop is the shared one, correct, measure, distil
 (`compute/correct-measure-distil.md`); this spec fills its contract (`kg.predict.contract-fills-it`) and builds no
-second loop.
+second loop. "By itself" means a recipe step that runs on new material and can run where the recipe says
+(`kg.predict.each-is-a-recipe-step`, `kg.predict.same-suggestions-wherever-it-ran`). The journey as behaviours is
+section I.
 
 The journey, the same for each of the six features and for every kind of entity:
 
@@ -394,12 +396,11 @@ and sees the remaining suggestions dashed and absent from every count.
   nothing leaves the Mac"); with too little it says how much is needed and the button is disabled with that reason
   (`affordances.look.disabled-says-why`). *Test wanted:* LinkSuggestionModelRowTests.swift.
 - `kg.predict.nothing-to-set-up` — **[GAP]** (#7371, #5941) app. Nothing about suggestions asks a person to choose
-  a model, a setting or a number, and no screen says embedding, epoch, training set, score or threshold: the first
-  teaching is offered in one sentence when enough has been checked ("Fichero can now learn likely links from what
-  you have checked. Teach it?"), later ones run by themselves when the Mac is idle, and what it reports is the
-  sentences of the journey above (how many it got right of those it had not seen; better or not than last time;
-  which words to trust). The row in Models shows the four things every step's row shows
-  (`loopstate.models-row-shows-four`). *Test wanted:* LinkSuggestionModelRowTests.swift.
+  a model, a setting or a number, and no control starts the first teaching: it happens by itself
+  (`kg.predict.journey.teaches-by-itself`). The row in Models shows the four things every step's row shows
+  (`loopstate.models-row-shows-four`) in the journey's sentences (`kg.predict.journey.plain-words-no-model-vocabulary`);
+  Teach Again and Remove are there for a person who wants them, and nothing needs them.
+  *Test wanted:* LinkSuggestionModelRowTests.swift.
 - `kg.predict.mcp-and-cli` — **[PARTIAL]** (#7371, #4760) tools. An agent or a script can teach, read suggestions
   with their reasons and read runs; it cannot decide. Built: generated tools and commands for every route
   (`fichero-cli/src/fichero_cli/openapi_surface_generated.py`). Not built: the refusal; the removed routes leave
@@ -497,6 +498,81 @@ and sees the remaining suggestions dashed and absent from every count.
   to an institution or about a thing, a date bound may be a building's or an office's span, the silences list
   things and beings as it lists people. No route refuses or ranks lower for kind
   (`ontology.agency.any-kind-fills-the-agent-role`). *Test wanted:* test_predictions_for_any_kind.py.
+
+### I. The person's journey (the product; owner 2026-12-09)
+
+The same shape as `hands.journey.*` in `source/read-any-hand.md`, for entities, joins, dates, lost records and
+suggested links, of every kind. The loop under it is `compute/correct-measure-distil.md`'s
+(`kg.predict.contract-fills-it`); these lines are what a person with no knowledge of machine learning meets.
+
+- `kg.predict.journey.one-answer-per-project` — **[GAP]** (#7391, #5941) server. One answer per project gives, for
+  each thing Fichero suggests (names of each kind, same-entity joins, dates, lost records, suggested links) and
+  for each kind of entity where the figures differ, where the person is on the journey: found and not yet checked
+  (how many); asking for checks (how many more teach it); learning; measured (the sentence, below); and whether it
+  is better than last time. Every screen of the journey draws this answer (`loopstate.answer-carries-the-measure`)
+  and works nothing out for itself. Acceptance: a fixture project at each of the five moments returns that moment
+  with its counts for each of the five things. *Test wanted:* test_suggestions_journey_answer.py.
+- `kg.predict.journey.plain-words-no-model-vocabulary` — **[GAP]** (#7391, #5836) server. Every sentence of the
+  journey is made by the Fichero Server in plain words about the person's own material: "Of 40 joins you checked
+  that Fichero had not seen, it got 31 right", "Trust Strong; check Possible", "Better than last time: 31 of 40,
+  was 24", "Check 12 more and Fichero can learn from them". No sentence, label, menu item or tooltip of these
+  surfaces says model, training, embedding, epoch, threshold, score, precision, recall, hits or calibration; the
+  technical figures sit behind Details (`hands.journey.plain-words-no-benchmark-vocabulary` is the same rule for
+  hands). Acceptance: a word list is checked against every string the answer can return and against the views'
+  string catalogue. *Test wanted:* test_suggestions_journey_answer.py.
+- `kg.predict.journey.asks-for-the-checks-that-teach-most` — **[GAP]** (#7391, #6280) server. For each thing it
+  suggests, the Fichero Server offers a short list to check (twenty by default): the ones whose answer would teach
+  it most, least sure first (`correct.ui.least-sure-first`), spread over kinds so that things, places and beings are
+  asked about as people are, with one in ten drawn at random and held back from teaching
+  (`measure.heldout.unit-is-declared`). A "cannot tell" is a fine answer and teaches nothing
+  (`correct.truth.unsure-teaches-nothing`). *Test wanted:* test_suggestions_journey_answer.py.
+- `kg.predict.each-is-a-recipe-step` — **[GAP]** (#7391, #5941) server. "By itself" means a recipe step (Recipe,
+  Step, Tool): suggest links, date pages, find lost records, rank what to read next and teach link suggestions are
+  each a step in the job registry with its contract (`stepcontract.every-step-declares-six`,
+  `stepcontract.every-stage-and-workflow-is-trainable`), beside the steps that exist for finding names
+  (`recipes-run.steps.find-names-tag-words`) and joining identities (`people.contract.linking-fills-it`). The
+  project's recipe runs them on new material when it arrives (`activity.auto.on-add-from-recipe`), the project
+  says so in its list of what runs by itself (`activity.auto.what-runs-by-itself`), and a person can run any of
+  them later on a selection, a folder or a kind. Each is a row in Activity. *Test wanted:* test_suggestion_steps_in_the_registry.py.
+- `kg.predict.same-suggestions-wherever-it-ran` — **[GAP]** (#7391, #5458) server. Each of those steps runs where
+  the recipe says (`compute.run.where`, `designer.place.per-step-place-covers-every-place`): on this Mac, which is
+  the default and needs nothing; through a cloud call only where a step's tool needs one and the project allows
+  it; or as part of the whole recipe run on a cluster or on Hugging Face Jobs, which sends its results back
+  (`compute.job.recipe-is-a-slurm-chain`, `compute.tune.one-trainer-three-places`). Wherever it ran, what lands is
+  the same suggestions in the same store with the same reasons (`compute.recipe.done-is-landed`), measured on the
+  same held-out decisions by the same loop, and nothing that ran elsewhere decides anything. *Test wanted:*
+  test_suggestion_steps_in_the_registry.py.
+- `kg.predict.journey.teaches-by-itself` — **[GAP]** (#7392, #5941) server. When a thing Fichero suggests has enough
+  checked decisions to learn from, teaching on this Mac, which costs nothing, starts by itself when the Mac is
+  free, the first time included: no offer, no click. It is a row in Activity that can be paused or cancelled, it
+  yields to a person's reading, and a project can turn teaching by itself off. Teaching anywhere that costs money
+  or leaves the Mac is offered, never started (`hands.journey.teaches-by-itself` is the same rule for hands).
+  *Test wanted:* test_suggestions_journey_loop.py.
+- `kg.predict.journey.measures-blind-and-says-which-to-trust` — **[GAP]** (#7392, #5545) server. After each
+  teaching Fichero tests itself on the person's own decisions that it was not shown, and says the result in one
+  sentence with its range (`measure.error.range-is-stated`). The strength words are fitted to that test: Strong is
+  used only where, on the held-back decisions, suggestions of that strength were right about nine times in ten,
+  and the sentence says so ("Of 20 it called Strong, you had accepted 18"); where the test is too small to say, no
+  suggestion is called Strong and the sentence says how many more checks would settle it. The figures stay on
+  this Mac (`measure.stays-on-this-machine`). *Test wanted:* test_suggestions_journey_loop.py.
+- `kg.predict.journey.takes-over-by-itself-and-says-so` — **[GAP]** (#7392, #4951) server. What was newly learned is
+  used only when it measured better than what was in use (`loopstate.switch-only-when-measured-better`); then it
+  takes over by itself, says "Better than last time" with both figures, and can be put back in one undo; when it
+  is not better the old one stays and the answer says "No better yet" with what would help. Over time the share
+  of suggestions a person corrects falls, and the answer shows it (`loopstate.correction-rate-falls`).
+  *Test wanted:* test_suggestions_journey_loop.py.
+- `kg.predict.journey.app-how-it-is-doing` — **[GAP]** (#7393, #5941) app. Knowledge › How Fichero Is Doing opens one
+  page for the project (the same rows as the Models window's, `windows.pattern.opens-on-the-row`): a row for each
+  thing Fichero suggests, each with its moment, its sentence, which words to trust, and "Check N" where checks
+  would help; a disclosure per row holds Details. Empty: "Nothing found yet. Add pages and Fichero starts by
+  itself." Loading and error as the Inspector's. a11y: `kg.journey.page`, `kg.journey.row.<thing>`,
+  `kg.journey.check`. *Test wanted:* SuggestionsJourneyTests.swift.
+- `kg.predict.journey.app-asks-and-tells-where-you-work` — **[GAP]** (#7393, #5499) app. The ask and the telling
+  come to the person where they already are, as status lines and never as alerts (they ask for no decision): the
+  review list's head says "Check these 20 and Fichero can learn from them" and opens on them; after a teaching,
+  the Inspector's "Suggested" header and the review list's progress line (`correct.ui.progress-line`) carry the
+  sentence once ("Fichero learned from your 60 checks: 31 of 40 right, was 24"); on iPhone and iPad the same lines
+  are read and the checks are made by swipe. *Test wanted:* SuggestionsJourneyTests.swift.
 
 ## Retired ids (2026-12-09)
 
@@ -622,6 +698,32 @@ Server, then app.
 
 Server, then app. Waits for `kg/people-and-lives.md` Steps 1.1 and 1.3 and `kg/ontological-layer.md` Step 1.1.
 
+### Stage 4 — The person's journey
+
+#### Step 4.1 — The journey as one answer per project, in plain words; the checks that teach most; each a recipe step, the same wherever it ran (#7391)
+- Behaviours: `kg.predict.journey.one-answer-per-project`, `kg.predict.journey.plain-words-no-model-vocabulary`, `kg.predict.journey.asks-for-the-checks-that-teach-most`, `kg.predict.each-is-a-recipe-step`, `kg.predict.same-suggestions-wherever-it-ran`
+- Tests: test_suggestions_journey_answer.py, test_suggestion_steps_in_the_registry.py
+- Depends on: 1.3
+- Size: M
+
+Server. Waits for `compute/correct-measure-distil.md` Steps 3.1 and 4.1.
+
+#### Step 4.2 — It teaches itself on this Mac, measures itself blind, says which suggestions to trust, and takes over only when better (#7392)
+- Behaviours: `kg.predict.journey.teaches-by-itself`, `kg.predict.journey.measures-blind-and-says-which-to-trust`, `kg.predict.journey.takes-over-by-itself-and-says-so`
+- Tests: test_suggestions_journey_loop.py
+- Depends on: 4.1
+- Size: M
+
+Server.
+
+#### Step 4.3 — The journey where the historian works: the ask, the telling, and one page of how it is doing (#7393)
+- Behaviours: `kg.predict.journey.app-how-it-is-doing`, `kg.predict.journey.app-asks-and-tells-where-you-work`
+- Tests: SuggestionsJourneyTests.swift
+- Depends on: 4.2
+- Size: M
+
+App. Stage 4 may be built straight after Stage 1 and Step 2.1; it does not wait for Stage 3.
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -693,9 +795,15 @@ control is `kg.suggested.show-in-graph`; the Models row is `models.link-suggesti
    (`ui/sidebar-crud.md`) would have to admit.
 5. **Keys.** The three verbs reuse the review list's keys. Should Show Suggested Links have a chord? Recommendation:
    none until it is used enough to earn one (`affordances.commands.frequent-has-a-chord`).
-6. **Automatic teaching.** Recommendation: teach again by itself after a stated number of new decisions (as built,
-   ten same-entity decisions; proposed, fifty of any kind), only when the Mac is idle, and always as a visible row
-   in Activity; the first teaching is always the person's click.
+6. **Teaching by itself, the first time included.** The earlier draft kept the first teaching for the person's
+   click. Against the ruling of 2026-12-09 (everything by itself, nothing to set up) and the same rule for hands
+   (`hands.journey.teaches-by-itself`), the recommendation is now: teaching that costs nothing and stays on this Mac
+   starts by itself when the Mac is free, the first time too, as a visible row in Activity that can be paused, with
+   a project switch to turn it off (`kg.predict.journey.teaches-by-itself`). What stays a person's choice is
+   anything that costs money or leaves the Mac (a cloud call, a cluster, Hugging Face Jobs), and using what was
+   learned stays behind its measure (`kg.predict.journey.takes-over-by-itself-and-says-so`). The one thing for the
+   owner to confirm: how many checked decisions is "enough" before the first teaching. Recommendation: the
+   trainer's own minimum for a run at all, and no Strong until the held-back test is large enough to say.
 7. **One file or two.** The screens are in this file's section D with "What the person sees". If the owner wants
    the knowledge screens (suggestions, kinds, the life page) drawn together, they move to one `ui/` spec with these
    ids kept. Recommendation: keep them here until the life page of `kg/people-and-lives.md` Stage 2 is built, then
