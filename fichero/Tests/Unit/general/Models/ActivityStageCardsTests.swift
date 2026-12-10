@@ -133,7 +133,7 @@ struct ActivityRealStageCardsTests {
        {"steps":["review-the-reading"],"title":"Review 2","card":"workflow","state":"running","child_id":"w2",
         "account":{"state":"running","pages_total":32,"pages_done":0}},
        {"steps":["translate-transliterate-normalise"],"title":"Normalise","card":"workflow","state":"waiting","child_id":"w3"},
-       {"steps":["translate-transliterate-normalise"],"title":"Translate","card":"workflow","state":"waiting","child_id":"w4"}],
+       {"steps":["translate"],"title":"Translate","card":"workflow","state":"waiting","child_id":"w4"}],
      "children":[]}
     """
 

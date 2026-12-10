@@ -22,8 +22,8 @@ enum SetupStages {
         Stage(id: "read", title: "Read",
               jobs: ["read-a-line", "read-a-page", "correct", "tie-text-to-lines", "transcribe-speech"]),
         Stage(id: "normalise", title: "Normalise", jobs: ["translate-transliterate-normalise"]),
-        // Translate shares Normalise's job in the engine until it has its own: a run's step reads under Normalise.
-        Stage(id: "translate", title: "Translate", jobs: []),
+        // Translate is its own job in the engine (#6052).
+        Stage(id: "translate", title: "Translate", jobs: ["translate"]),
         Stage(id: "organise", title: "Organise", jobs: ["find-documents-in-a-folder", "split-into-entries"]),
         Stage(id: "names", title: "Names", jobs: ["find-names-tag-words", "place-in-a-gazetteer", "link-to-authorities"]),
         Stage(id: "statements", title: "Statements", jobs: ["find-statements"]),
