@@ -64682,6 +64682,12 @@
             "title": "Spent Usd",
             "description": "what its cloud calls have cost this (UTC) month, assumed prices included"
           },
+          "spent_words": {
+            "type": "string",
+            "title": "Spent Words",
+            "description": "the cap in words, \"spent $N of $M this month\": N is the month's booked total, the providers' own charges where they gave one (#7331)",
+            "default": ""
+          },
           "remaining_usd": {
             "type": "number",
             "title": "Remaining Usd",
@@ -79736,6 +79742,12 @@
             "nullable": true,
             "title": "Cost Usd",
             "description": "what its model calls cost, from the vendored price list; null unless every one is priced"
+          },
+          "cost_estimated": {
+            "type": "boolean",
+            "title": "Cost Estimated",
+            "description": "`cost_usd` includes a price-list figure, not only the provider's own charge: shown as \"estimated\" (#7331)",
+            "default": false
           },
           "unpriced_models": {
             "items": {
@@ -111501,6 +111513,12 @@
             "nullable": true,
             "title": "Cost Usd",
             "description": "null unless the call is priced"
+          },
+          "cost_estimated": {
+            "type": "boolean",
+            "title": "Cost Estimated",
+            "description": "`cost_usd` is a price-list figure, not the provider's own charge (#7331)",
+            "default": false
           },
           "place": {
             "type": "string",

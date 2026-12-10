@@ -142,6 +142,9 @@ class UsageTotals(BaseModel):
     not the cost. A partial total presented as the cost is the same lie in a
     smaller font."""
 
+    cost_estimated: bool = False
+    """True when any priced call's cost is a price-list figure, not the provider's charge: shown as "estimated" (#7331)."""
+
     estimated_tokens: bool = False
     """True when at least one call's tokens are a guess rather than the
     provider's own count."""
@@ -338,6 +341,7 @@ def aggregate_usage(entries: Iterable[dict[str, Any] | ModelCallUsage]) -> Usage
         cache_read_tokens=sum(c.cache_read_tokens for c in calls),
         cost_usd=cost,
         priced=all_priced and bool(priced_calls),
+        cost_estimated=any(c.cost_source == "price_list" for c in priced_calls),
         partially_priced=bool(priced_calls) and not all_priced,
         estimated_tokens=any(c.estimated for c in calls),
         unpriced_models=unpriced_models,

@@ -100,3 +100,20 @@ def test_a_call_with_no_provider_cost_on_an_unpriced_model_is_still_an_assumed_p
 def test_usage_from_message_without_response_metadata_is_unchanged():
     msg = SimpleNamespace(usage_metadata={"input_tokens": 1, "output_tokens": 2, "total_tokens": 3})
     assert usage_from_message(msg) == {"input_tokens": 1, "output_tokens": 2, "total_tokens": 3, "cache_read_tokens": 0}
+
+
+def test_a_price_list_cost_is_labelled_estimated_and_the_providers_is_not():
+    entry = {"provider": "openrouter", "model": "anthropic/claude-haiku-5.5", "input_tokens": 1000, "output_tokens": 200}
+    assert aggregate_usage([entry]).cost_estimated is True
+    assert aggregate_usage([{**entry, "provider_cost_usd": 0.002}]).cost_estimated is False
+    assert aggregate_usage([{**entry, "provider_cost_usd": 0.002}, entry]).cost_estimated is True
+
+
+def test_the_cap_line_says_spent_of_the_cap_this_month(tmp_path):
+    from fichero_server.llm import spend
+
+    lib = tmp_path / "P.fichero"
+    (lib / "recipe").mkdir(parents=True)
+    (lib / "recipe" / "setup.yaml").write_text("cloud_spend_cap_usd: 100.5\n")
+    line = spend.plan_line(str(lib), estimate_usd=None)
+    assert line["spent_words"] == "spent $0.00 of $100.50 this month"
