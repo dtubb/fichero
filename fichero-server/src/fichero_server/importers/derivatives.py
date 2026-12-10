@@ -171,6 +171,11 @@ def queue_derivatives(
     queued = [
         doc.id for doc in docs if needs_derivative(doc) or needs_embedding(doc)
     ]
+    if not arrived and queued:
+        # A page whose thumbnail job finished while the page is still pending (it waits for its embed) has its thumbnail:
+        # the open does not give it a second thumbnail row (`importer.resume.no-twin-rows-at-open`).
+        made = _thumbnails_already_made(db if db is not None else _library_db(library), queued)
+        queued = [doc_id for doc_id in queued if doc_id not in made]
     # The run's Search embeds these pages once after reading (ruling 5, #6186): no per-page embed now.
     # A page with no text has nothing to embed: its thumbnail landing is what ends `pending` and counts it.
     embed_queued = [] if EMBED_KIND in taken else [
@@ -186,7 +191,7 @@ def queue_derivatives(
     segment_db = db if db is not None else _library_db(library)
     # No setting: a page image with no lines is segmented in the background, if Kraken is here (`segmenter_available`).
     segment_queued = needing_segmentation(segment_db, docs) if docs and segmenter_available() else []
-    if not queued and not nlp_queued and not segment_queued:
+    if not queued and not embed_queued and not nlp_queued and not segment_queued:
         return futures
     from fichero_server.execution import jobs
 
@@ -213,6 +218,22 @@ def queue_derivatives(
 
     db.add_after_commit_hook(committed)
     return futures
+
+
+def _thumbnails_already_made(db: "Database", doc_ids: list[str]) -> set[str]:
+    """The pages among `doc_ids` that have a thumbnail job in state done."""
+    made: set[str] = set()
+    for start in range(0, len(doc_ids), 500):
+        chunk = doc_ids[start : start + 500]
+        marks = ", ".join("?" for _ in chunk)
+        made.update(
+            row[0]
+            for row in db.execute_fetchall(
+                f"SELECT DISTINCT subject FROM jobs WHERE kind = ? AND state = 'done' AND subject IN ({marks})",
+                [THUMBNAIL_KIND, *chunk],
+            )
+        )
+    return made
 
 
 def arm_released_pages(db: "Database", rows: list[dict]) -> None:
