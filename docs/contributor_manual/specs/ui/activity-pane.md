@@ -2022,7 +2022,7 @@ builder (not injected services) under `fichero/Tests/Unit/general/Models/`.
 - `activity.window.refusal-names-its-cause` — **[OK]** (#5469) a refused project says why, from
   the engine's typed error body, not a guess: a 403 coded `library_outside_allowed_locations` (the
   roots check) reads "Fichero Server isn't allowed to open the project from where it's saved"; another
-  coded refusal reads as the engine wrote it; a 401, or a 403 with no code, reads "the engine refused
+  coded refusal reads as the engine wrote it; a 401, or a 403 with no code, reads "Fichero Server refused
   the app's credentials". The jobs poll (`GET /api/activity/jobs`) and the run list feed the same
   footer: `ActivityService.getBackgroundJobs` throws a refusal as a typed `AccessError` like
   `listWorkflowRuns`, and `ActivityStore` keeps one line per library and read (the same cause says
@@ -2602,7 +2602,7 @@ and node, not by job); a retry action for failed pages.
 - `activity.reconnects-after-engine-restart` — **[PARTIAL]** (#5868) (owner, 2026-10-19 20:14, P1: Activity could not load after Sharing was
   turned on; `briefs/activity-after-sharing-restart-2026-10-19.md`) after the engine restarts, Activity loads again without the
   person doing anything: a jobs read that finds the engine not there (a `URLError`, or the socket layer's `NIOCore.IOError`,
-  "error 1") says so in the footer in words ("Couldn't load activity: the engine could not be reached"), never the raw socket
+  "error 1") says so in the footer in words ("Couldn't load activity: Fichero Server could not be reached"), never the raw socket
   text; reads again after 2, 4, 8, 16, then every 30 s; and when one answers, the footer line clears and the run list is
   read again (`ActivityStore.jobsPollFailed` / `jobsPollSucceeded`, the window reloads on `refreshToken`); and each failed read re-resolves the endpoint (`FicheroClient.reconfigure(baseURL:transportMode:)` from `EngineConfig`: a changed socket path, or a move between the socket and the https listener, gets a new transport and pool instead of redialling the first connect's) (`fichero/fichero-api-client/Tests/FicheroAPIClientTests/TransportModeTests.swift`)
   (`fichero/Tests/Unit/general/Models/ActivityReconnectTests.swift`; needs compile). NOT shown to be the cause: why the
