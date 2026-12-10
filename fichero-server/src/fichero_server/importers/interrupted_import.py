@@ -30,7 +30,10 @@ def _name(db: Any, subject: str, detail: dict[str, Any]) -> str | None:
     folder = detail.get("name") or Path(subject).name
     total = int(detail.get("total") or 0)
     done = int(detail.get("done") or 0)
-    return f"Import of {folder} · {done:,} of {total:,} files" if total else f"Import of {folder}"
+    if not total:
+        return f"Import of {folder}"
+    # The launch alert lists the row after the quit (`jobs.stopped_at_quit` marks the detail); while it runs it is "· n of m".
+    return f"Import of {folder} stopped at {done:,} of {total:,} files" if detail.get("stopped") else f"Import of {folder} · {done:,} of {total:,} files"
 
 
 def begin(db: Any, request: dict[str, Any]) -> str:

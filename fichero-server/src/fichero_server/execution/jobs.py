@@ -4481,6 +4481,15 @@ def delete_jobs(db: "Database", ids: list[str], states: list[str] | None = None,
     return deleted, skipped
 
 
+def _marked_stopped(detail: str | None) -> str | None:
+    """A row's detail text with `"stopped": true`, so its kind's `names` can say "stopped at" in the launch alert."""
+    try:
+        parsed = json.loads(detail) if detail else {}
+    except ValueError:
+        return detail
+    return json.dumps({**parsed, "stopped": True}) if isinstance(parsed, dict) else detail
+
+
 def stopped_at_quit(db: "Database") -> list[dict[str, Any]]:
     """The top-level rows the open held (`HELD_AT_OPEN_REASONS`: what the quit left unfinished, a synced folder's new files), for the launch alert:
     id, kind, name, subject, done/total when known, when they last started. Nothing a person paused, nothing failed.
@@ -4499,7 +4508,7 @@ def stopped_at_quit(db: "Database") -> list[dict[str, Any]]:
         [*HELD_AT_OPEN_REASONS, *queued],
         committed=True,
     ):
-        named = _named_by_its_kind(db, {"id": job_id, "kind": kind, "subject": subject, "detail": detail})
+        named = _named_by_its_kind(db, {"id": job_id, "kind": kind, "subject": subject, "detail": _marked_stopped(detail)})
         out.append({"id": job_id, "kind": kind, "name": named or kind_name(kind), "subject": subject, "started_at": started_at})
     for prefix, (kinds, name) in QUEUES.items():
         marks = ", ".join("?" for _ in kinds)
