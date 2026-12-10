@@ -106,3 +106,34 @@ def test_a_browser_may_read_the_header():
 
     cors = next(m for m in app.user_middleware if m.cls is CORSMiddleware)
     assert {HEADER, OMITTED_HEADER} <= set(cors.kwargs["expose_headers"])
+
+
+def test_the_contract_declares_both_headers_on_every_changing_operation():
+    from fichero_server.api.main import app
+
+    schema = app.openapi()
+    missing = []
+    checked = 0
+    for path, item in schema["paths"].items():
+        for method, operation in item.items():
+            if method.upper() not in answered_rows.MUTATING_METHODS:
+                continue
+            for status, response in operation["responses"].items():
+                if not status.startswith("2"):
+                    continue
+                checked += 1
+                headers = response.get("headers", {})
+                if HEADER not in headers or OMITTED_HEADER not in headers:
+                    missing.append(f"{method.upper()} {path} {status}")
+    assert checked > 100, "the walk found the changing operations"
+    assert not missing, f"{len(missing)} changing answers do not declare the audit-row headers: {missing[:10]}"
+
+
+def test_a_read_declares_neither_header():
+    from fichero_server.api.main import app
+
+    for path, item in app.openapi()["paths"].items():
+        get = item.get("get")
+        if get:
+            for response in get["responses"].values():
+                assert HEADER not in response.get("headers", {}), path

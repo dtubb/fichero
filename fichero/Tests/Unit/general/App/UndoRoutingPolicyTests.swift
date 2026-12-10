@@ -85,6 +85,31 @@ final class UndoRoutingPolicyTests: XCTestCase {
         )
     }
 
+    /// `undo.edit-menu`, #7260: every combination of the four Redo inputs, in the order typing, the image editor's
+    /// undone steps, the window's steps, nothing.
+    func testRedoRoutesInTheOrderTypingImageEditorWindowNothing() {
+        for typing in [false, true] {
+            for textRedo in [false, true] {
+                for image in [false, true] {
+                    for window in [false, true] {
+                        let route = RedoRoutingPolicy.route(
+                            isTextEditing: typing,
+                            textRedoAvailable: textRedo,
+                            imageEditRedoAvailable: image,
+                            windowRedoAvailable: window
+                        )
+                        let expected: RedoRoute =
+                            typing ? (textRedo ? .focusedTextEditor : .none)
+                            : image ? .imageEdit
+                            : window ? .windowStep
+                            : .none
+                        XCTAssertEqual(route, expected, "typing \(typing) text \(textRedo) image \(image) window \(window)")
+                    }
+                }
+            }
+        }
+    }
+
     @MainActor
     func testAStepRegisteredOnTheWindowsStepsIsWhatTheMenuReaches() {
         // The stack the menu reads is the one the helper registers on; its name is the step's.

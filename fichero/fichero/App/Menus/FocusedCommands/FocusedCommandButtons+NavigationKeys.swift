@@ -141,6 +141,11 @@ extension FocusedValues {
         set { self[PreviewSelectAllKey.self] = newValue }
     }
 
+    var imageEditRedoAction: ImageEditRedoActionKey.Value? {
+        get { self[ImageEditRedoActionKey.self] }
+        set { self[ImageEditRedoActionKey.self] = newValue }
+    }
+
     var imageEditUndoAction: ImageEditUndoActionKey.Value? {
         get { self[ImageEditUndoActionKey.self] }
         set { self[ImageEditUndoActionKey.self] = newValue }

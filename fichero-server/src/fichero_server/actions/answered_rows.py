@@ -37,6 +37,30 @@ def note(audit_id: str) -> None:
         written.append(audit_id)
 
 
+_HEADER_SCHEMAS = {
+    HEADER: {
+        "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+        "schema": {"type": "string"},
+    },
+    OMITTED_HEADER: {
+        "description": f"How many rows this request wrote when that is more than {MAX_NAMED_ROWS}; the ids are then not named.",
+        "schema": {"type": "string"},
+    },
+}
+
+
+def declare_headers(schema: dict) -> dict:
+    """Declare both headers on every 2xx answer of every POST, PUT, PATCH and DELETE in an OpenAPI document."""
+    for item in schema.get("paths", {}).values():
+        for method, operation in item.items():
+            if method.upper() not in MUTATING_METHODS:
+                continue
+            for status, response in operation.get("responses", {}).items():
+                if str(status).startswith("2"):
+                    response.setdefault("headers", {}).update(_HEADER_SCHEMAS)
+    return schema
+
+
 class NamesItsAuditRows:
     """Pure ASGI middleware: a mutating request's answer names the audit rows written while it was served."""
 
