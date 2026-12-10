@@ -2020,6 +2020,7 @@ def landed(lane_id: str, step: str, sha: str) -> str:
 MECHANICAL = re.compile(r"a live session runs in tmux window|said DONE with no commit")  # the alerts the manager answered `retry` to, unread
 
 
+ANSWERING = [None]  # the thread of the answer sweep, one at a time
 RETRY_SCANNED = [-1]  # the journal size at the loop's last scan for mechanical alerts
 
 
@@ -4467,6 +4468,10 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
             RETRY_SCANNED[0] = seen
             for aid in auto_retry_mechanical():  # the two mechanical alerts, once each (throughput review 2026-11-24, item 7)
                 out(f"{aid}: retried by the loop")
+            if root and not (ANSWERING[0] and ANSWERING[0].is_alive()):  # local.queue.auto-answer-questions: a session answers in the background, never inside a tick
+                from fichero_builder import answer_session
+                ANSWERING[0] = threading.Thread(target=_safe, args=(answer_session.sweep, root), daemon=True)
+                ANSWERING[0].start()
         took = feed(procs, lanes_n, out) if feed_milestones else False  # the verb: only when [loop].feed_milestones (manager 2026-11-04)
         busy = tick(procs, handles, workers_n=workers_n, push=push, out=out, chains=chains) or took
         if heartbeat:  # dev-workflows.run.loop: a watchdog reads the gap between these
