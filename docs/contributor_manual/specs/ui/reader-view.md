@@ -484,6 +484,190 @@ segment hierarchy" (`source.editor.hierarchy.reader-shows-regions`, #5426).
 - `reader.density.value-buttons-show-and-change` — **[GAP]** (#7108, #6482; owner 2026-11-28) app. The right end of the Reader's bottom bar is four small value buttons: **direction** (an arrow and LTR, RTL or top-to-bottom), **orientation** (0°, 90°, 180°, 270° or the set angle; #7108), **script and hand** (the script's name and the hand's), and **language** (its code). Each ALWAYS shows the current value of what is selected (the page with nothing selected; the selected lines otherwise), "Mixed" when the selected lines differ, and is a pop-up menu button that lists every value with the current one check-marked; choosing one is the same audited edit the Edit › Segments ▸ attribute menu makes (`source.editor.segment-verbs-are-the-same-everywhere`, `source.editor.rotate-a-segment-as-one-action`), one ⌘Z. A value that is inherited says where from in its tooltip ("Right to left, from the region"). With no page shown the four are dimmed and their tooltip says why. No value is a click-to-cycle control (`affordances.states.three-or-more-is-a-pop-up`). *Built:* nothing in the bar; the Inspector's Details line shows language, script and direction as words. *Tests:* `ReaderValueButtonsTests` (to write: the shown value per selection, Mixed, the menu's inventory and its check mark, the reason when dimmed; one audited edit per choice).
 - `reader.density.same-idiom-as-outline-and-canvas` — **[GAP]** (#4856; owner 2026-11-28) app. The Reader's toggle group and value buttons are the ONE component the segment outline (`segment-editor.density.show-hide-toggles`) and the canvas (`affordances.density.canvas-bar`) mount: the same glyphs, the same order, the same end of the bar, the same tooltips. A kind hidden in the Reader is not hidden in the outline of another pane (the state is per pane), and it is hidden in both when the two panes are linked. *Tests:* `DensityBarInventoryTests` (to write: the three panes mount the one component; the glyph and order table is one table).
 
+## Readings in the segment Reader and the Inspector: a proposal (design review 2026-12-10; AWAITING OWNER)
+
+> **AWAITING OWNER.** Asked for by the owner on 2026-12-10 (paraphrased): in the segment Reader a person cannot find
+> how to show more than one reading of a line at once, editing a reading is awkward, and the Inspector's readings are
+> poor to use. This section says what is built, sets out options with sketches, and ends with the decisions that are
+> the owner's. It adds no behaviour line and no build step: those are written once the owner has picked. Read from
+> the code at d7aa354e36 and from this spec, `source/segment-editor-crud.md`, `source/segment-editor.md`,
+> `source/readings-and-apparatus.md`, `source/ground-truth.md`, `source/editable-reader.md` and `panes-workspaces.md`.
+
+### What is built today
+
+"The Lines lens" is the Reader's Lines view (`ReaderLinesView.swift`), one row per line: the line's picture, a
+caption saying whose reading is shown, and an editable field.
+
+| A person wants to | What works today | Where the control is | What the specs say beside it |
+|---|---|---|---|
+| See several readings of one line | A small chevron on the row opens the line's readings as a tree under it, the counting one with a check. ⌥-click opens every line. It appears only on a line with more than one reading, has no words, opens one line at a time, and is not remembered | The chevron in the row's caption, in the Lines lens only (`ReaderLineVersions.swift`) | `source.editor.reader-line-discloses-its-versions` is tagged GAP though the tree is mounted; `reader.content.options-in-the-bottom-bar` promises a Readings switch in the bottom bar, not built; `source.editor.reader-shows-versions-of-a-segment-on-request` promises switches per kind in the display menu, not built |
+| See several readers down a page | The Segments pane can list other readers' words under each row | Segments pane › Metadata button › Other Readings ▸, one tick per reader | `source.editor.segments-list-shows-other-readings-under-rows` (PARTIAL) |
+| Compare readings side by side | The Compare view (Side by Side, Overlay, Wipe) exists and is opened only from Set Up's sample pages. Nothing in the Reader, the Inspector or a menu opens it on a page | Set Up › a step's page › See the Readings (`CompareReadersView.swift`) | Six lines place a compare in the Reader or the Segments pane (`…compare-two-to-four-readings…`, `…levels-shown-side-by-side-and-switched`, `…parallel-text-view`, `source.compare.segments-mode`, `source.compare.ways-in`, `reader.compare.diff-lens`); none is mounted |
+| See where readers differ, word by word | The lens "Where the Readers Disagree" tints the words; a click lists the variants. It chooses nothing | The Reader's lens chooser | `source.disagree.*` (PARTIAL); choosing from the popover is GAP |
+| Know which reading is shown | The caption reads "<who> · <level>" with a glyph for why it counts. The level is the stored id ("as_written") | The row's caption (`ShownReadingLabel.swift`) | `source.editor.the-shown-reading-is-the-counting-one-and-says-so` makes the caption a menu that switches; the menu is not built |
+| Choose which reading counts | "Make This Count" on each reading that does not count; one undo. A failure is silent | The Inspector's Readings group only (`InspectorTextSection.swift`). The Reader's tree has no verbs and no context menu | `source.reading.chosen-is-worked-out` (OK) says every surface that picks calls the one action; the Reader's tree is specified read-only |
+| Edit a reading | The row's field edits the counting reading and saves a new reading by the person that corrects it; Return or Save, Revert, ⌘Z. No other reading of the line can be edited, Esc does nothing, and Return does not go on to the next line. "Correct This Line…" opens a sheet that does the same with no undo. The Inspector's "Edit…" opens a second editor under the list, for the counting transcription only | The Lines row; the row's context menu; the Inspector | `reader.lines.edit-saves-a-persons-reading` (OK); `reader.edit.other-readings-are-editable` (not built); the 2026-09-27 ruling in `source/build-notes-inspector.md` that the Inspector never types a reading, against the lines that give it an editor |
+| Mark a reading as ground truth | Nothing. The engine's action exists; no view reads or sets the mark. "Confirm Reading" shows only on a line the check flagged | none | `truth.mark.on-a-reading`, `source.reading.ground-truth-is-a-reading` (PARTIAL: the app control is not built) |
+| Withdraw a reading | Nothing withdraws one except ⌘Z straight after making it. Withdrawn readings can be shown, struck through | View › Panes › Show Withdrawn Readings | No spec line gives a Withdraw verb for a reading |
+| Mark a stretch unclear, lost or supplied | The rule is written and tested and no view uses it; the Inspector marks the whole reading | Inspector › Details › Certainty and Damage | `source/segment-editor-crud.md` Step 1.19 |
+
+The Inspector's Readings group today: the title twice, then every reading of the line as a flat list in the engine's
+order, each two lines with a circle or a check, up to two buttons always showing (View Run, and Make This Count or
+Edit…), stored ids in the caption ("level as_written", the producing step, "sic"), no tree, no selection, no keys,
+no context menu, and a tick that differs from the Reader's.
+
+Why the person cannot find it: the one way to see several readings is an unlabelled chevron that is absent on most
+lines, works a line at a time and lives in one lens; the specs name three different homes for a switch and none is
+built; and the side-by-side view exists and has no door from a page.
+
+### (a) Showing several readings
+
+**Option A: stacked under each line.** One visible control in the Reader's bottom bar, "Readings", opens every line's
+readings under it at once; the chevron stays for one line. It is today's tree with a door.
+
+```
+┌ Reader · Lines ──────────────────────────────────────────────┐
+│ [picture of line 4                                         ] │
+│ ▾ ✓ enel tiempo que el escriuio        A person · As written │
+│     ○ enel tpo q el escriuio           Kraken · As written   │
+│     ○ en el tiempo que él escribió     Cloud model · Modernised   │
+│ [picture of line 5                                         ] │
+│ ▾ ✓ y en tal caso                      Kraken · As written   │
+│     ○ y ental caso                     Cloud model · As written   │
+├──────────────────────────────────────────────────────────────┤
+│ Order ▾            [ One | Readings ]            Options ▾   │
+└──────────────────────────────────────────────────────────────┘
+```
+
+For: nearly built (the tree, its order and its tests exist); works in a narrow pane; every reading of a line is
+there, whoever made it. Against: the same reader's text is not lined up down the page, so reading one reader
+against another across twenty lines means moving the eye; a line with eight readings is tall.
+
+**Option B: side by side, in columns.** The control turns the Lines lens into columns: the line's picture, then one
+column per reading the person picks from each column's head (a reader, or a level), two to four of them. It is the
+Compare view from Set Up, mounted in the Reader.
+
+```
+┌ Reader · Lines ──────────────────────────────────────────────────────────┐
+│            │ ✓ A person ▾        │ Kraken ▾           │ Cloud · Mod. ▾   │
+│ [line 4  ] │ enel tiempo que el… │ enel tpo q el…     │ en el tiempo…    │
+│ [line 5  ] │ —                   │ ✓ y en tal caso    │ y ental caso     │
+│ [line 6  ] │ ✓ por ende          │ por ende           │ por lo tanto     │
+├──────────────────────────────────────────────────────────────────────────┤
+│ Order ▾          [ One | Side by Side ]   Differences ☑     Options ▾    │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+For: the way two readers, or two levels, are read against each other; differing words can be marked across the row;
+a translation column fits later (Parallel Text). Against: needs width, so in a narrow pane it must fall back; a
+column is empty wherever its reader has no reading of the line; a line's fifth reading is not shown.
+
+**Option C (recommended): one control with three positions, One · Stacked · Side by Side.** The same switch in the
+bottom bar, labelled in words, with the same three items in View › Readings ▸ and the pane's Options menu, kept per
+pane and remembered. Stacked is Option A and is built first, since most of it exists. Side by Side is Option B and
+comes second; below a set width it shows Stacked and says so. In every position the reading that counts has the
+check and the accent, and its caption says who and what level in words.
+
+For: one place to look, three answers to "show me more than one"; the cheap part ships first. Against: two layouts to
+keep alike; the control takes room in the bar.
+
+This would replace, as the way in, the three homes the specs name today (the Options switch, the display menu's
+switches per kind, the chevron as the only door) and would mount the Compare view the six compare lines each place
+somewhere else.
+
+### (b) Editing a reading in place
+
+Proposed for whichever of A, B or C is picked, since the row is the same:
+
+```
+│ ▾ ✓ enel tiempo que el escriuio|       A person · As written   ◆ GT   ⋯ │
+│     ○ enel tpo q el escriuio            Kraken · As written    Use   ⋯ │
+│     ○ en el tiempo que él escribió      Cloud model · Modernised    Use   ⋯ │
+```
+
+- **Any reading is editable where it is shown.** Clicking into a reading's text edits it. Saving never overwrites: it
+  makes a new reading by the person, derived from the one edited, at that reading's level, as the row's field does
+  today for the counting reading. The edited one stays in the tree under it.
+- **Keys.** Return saves and moves to the next line's field; ⇧Return a new line inside the field; Esc puts the text
+  back and leaves the field; Tab and ⇧Tab move between lines without saving an unchanged one; ⌘Z takes back one
+  save. "Correct This Line…" and its sheet go, since the row does the same with an undo.
+- **Use.** On a reading that does not count, "Use" (today's Make This Count) makes it count; one undo; a refusal is
+  shown, never swallowed. The same verb is in the row's ⋯ menu and its context menu.
+- **Ground truth.** A mark on the row (◆ GT) shown on the reading that is ground truth, and "Mark as Ground Truth" /
+  "Not Ground Truth" in the ⋯ menu and the Line menu, with a chord; the page's menu marks every counting reading of
+  the page. Whether saving a correction marks it by itself is decision 5.
+- **Versions.** A reading's earlier versions are the readings under it in the tree; nothing else is needed. "Withdraw
+  Reading" in the ⋯ menu takes a reading out (kept, shown struck through with Show Withdrawn Readings), with undo.
+- **A stretch.** With words selected in a field, the ⋯ menu offers Unclear, Lost and Supplied on the selection (the
+  rule that is written and unmounted).
+
+The choice inside (b) is how much sits on the row:
+
+| | B1: verbs on the row (sketch above) | B2: verbs in the ⋯ and context menus only | B3: verbs on hover |
+|---|---|---|---|
+| Finds itself | yes | no: the same complaint as today | half: not on iPad, not by keyboard |
+| Room | one short button and one mark per row | least | least |
+| Recommended | yes, with only Use and the GT mark on the row and the rest under ⋯ | | |
+
+### (c) The Inspector: what it keeps, what moves out
+
+| | I1: the Inspector is the record (recommended) | I2: the Inspector mirrors the Reader | I3: today's list, tidied |
+|---|---|---|---|
+| Typing a reading | moves out: the Reader's row is the one editor; "Edit in Reader" selects the row there | both places edit | stays, with its second editor |
+| The list | the same tree and the same row the Reader draws, the counting reading first and open, the others closed to one line each | the same row, with fields | flat, renamed and reordered |
+| Keeps | which reading counts and why; who, the step, the model, when, the level and the confidence, in words; Use, the ground-truth switch, Withdraw, View Run, Compare…; a context menu and arrow keys | everything | everything |
+| Goes | the second title, the stored ids, the in-line editor, the always-on buttons on every row, the silent failure | the stored ids | the second title, the stored ids |
+| Cost | one row component shared with the Reader; one editor to keep right | two editors to keep alike | least work, least change |
+
+```
+I1  ┌ Inspector · Line 4 ───────────────┐      I3  ┌ Inspector · Line 4 ───────────────┐
+    │ [picture of the line            ] │          │ Readings                          │
+    │ Readings                 3  ⋯    │          │ ✓ enel tiempo que el escriuio     │
+    │ ▾ ✓ enel tiempo que el escriuio   │          │   A person · As written           │
+    │     A person · As written · today │          │   [Edit…]                         │
+    │     Counts: a person's correction │          │ ○ enel tpo q el escriuio          │
+    │     ◆ Ground truth  [ on ]        │          │   Kraken · As written             │
+    │ ▸ ○ Kraken · As written      Use  │          │   [View Run] [Make This Count]    │
+    │ ▸ ○ Cloud model · Modernised      Use  │          │ ○ en el tiempo que él escribió    │
+    │ [Edit in Reader]  [Compare…]      │          │   [View Run] [Make This Count]    │
+    └───────────────────────────────────┘          └───────────────────────────────────┘
+```
+
+I1 is recommended: it is what the 2026-09-27 ruling says (the Inspector offers verbs and never types a reading), it
+removes the second editor, and the Inspector becomes the place to see why a reading counts and where it came from.
+
+### What the pick would settle in the specs
+
+Each of these is two or more lines that disagree today; the owner's pick decides which is reworded. None is changed
+by this section.
+
+1. Where the switch is: the bottom bar's Options menu, the display menu, or a visible control (this proposal).
+2. Whether a reading can be chosen from the Reader (`source.editor.reader-line-discloses-its-versions` says no; the
+   switcher on the caption, the compare rows and the disagreement popover say yes).
+3. Whether the Inspector types a reading (the 2026-09-27 ruling says no; five lines assume its editor).
+4. Whether a compared reading is editable (`source/editable-reader.md` says read-only; the compare lines of
+   `source/segment-editor-crud.md` say editable in line).
+5. Whether a correction marks ground truth by itself (`source/ground-truth.md`) or the mark is its own act
+   (`source/readings-and-apparatus.md`).
+
+### Decisions for the owner
+
+1. **Showing several readings:** A (stacked), B (side by side) or C (one control: One · Stacked · Side by Side)?
+   *Recommended:* C, Stacked first.
+2. **Where the control sits:** a labelled control in the Reader's bottom bar, with the same items in View › Readings ▸
+   and the Options menu (recommended), or in a menu only?
+3. **Does it apply to every lens that shows lines** (Lines, Content, the double-click popover on the page), or to the
+   Lines lens alone? *Recommended:* every one, through the one shared row.
+4. **Row verbs:** B1 (Use and the ground-truth mark on the row, the rest under ⋯), B2 or B3? *Recommended:* B1.
+5. **Ground truth:** does saving a person's correction mark that reading as ground truth, or is the mark always its
+   own act? *Recommended:* its own act, one click on the row, so a quick fix is not counted as checked.
+6. **Editing a reading that does not count:** does the person's new reading then count for its level (recommended,
+   as a correction does today), or stay beside the others until Use is pressed?
+7. **The Inspector:** I1 (the record; typing moves to the Reader), I2 or I3? *Recommended:* I1.
+8. **"Correct This Line…":** removed in favour of the row's field (recommended), or kept as a sheet with the larger
+   picture?
+9. **A "Withdraw Reading" verb:** wanted? *Recommended:* yes, under ⋯, with undo.
+
 ## Future (ideas, not scheduled)
 - (#973) Book-native page numbers and chapter markers for book-shaped sources; backend detection feature, no current spec owner
 - (#1493) Chapter jump-list atop Content tab from BookStructureNode; design-gated on thinking-layer #1488
