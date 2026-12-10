@@ -815,6 +815,7 @@ def test_403_error_includes_user_and_library(monkeypatch, tmp_path):
             raise FicheroError("GET /api/health -> 403: forbidden", status_code=403)
 
     monkeypatch.setattr(cli, "FicheroClient", ErrorClient)
+    monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", tmp_path / "cli-session.json")
     client_module._CLI_SESSION_PATH.write_text(
         json.dumps({"session_token": "token", "user": {"username": "alice"}}),
         encoding="utf-8",
@@ -843,6 +844,7 @@ def test_401_error_for_missing_selected_user_session(monkeypatch, tmp_path):
             raise FicheroError("GET /api/health -> 401: unauthorized", status_code=401)
 
     monkeypatch.setattr(cli, "FicheroClient", ErrorClient)
+    monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", tmp_path / "cli-session.json")
     client_module._CLI_SESSION_PATH.write_text(
         json.dumps({"current_user": "alice", "sessions": {}}),
         encoding="utf-8",

@@ -508,6 +508,9 @@ def test_token_read_from_bootstrap_env(monkeypatch):
 def test_token_missing_file_returns_none(monkeypatch, tmp_path):
     monkeypatch.delenv("FICHERO_SESSION_TOKEN", raising=False)
     monkeypatch.delenv("FICHERO_API_KEY", raising=False)
+    monkeypatch.setattr(client_module, "_TOKEN_PATH", tmp_path / "absent")
+    monkeypatch.setattr(client_module, "_CONTAINER_TOKEN_PATH", tmp_path / "absent-container")
+    monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", tmp_path / "cli-session.json")
     assert client_module._read_token() is None
 
 
@@ -518,6 +521,7 @@ def test_token_read_from_cli_session_file(monkeypatch, tmp_path):
     session_path.write_text('{"session_token": "file-token"}', encoding="utf-8")
     session_path.chmod(0o600)
     monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", session_path)
+    monkeypatch.setattr(client_module, "_TOKEN_PATH", tmp_path / ".api-key")
     assert client_module._read_token() == "file-token"
 
 
@@ -552,6 +556,7 @@ def test_remote_base_url_ignores_bootstrap_token_file(monkeypatch, tmp_path):
 def test_remote_base_url_without_session_does_not_fall_back_to_bootstrap_file(monkeypatch, tmp_path):
     monkeypatch.delenv("FICHERO_SESSION_TOKEN", raising=False)
     monkeypatch.delenv("FICHERO_API_KEY", raising=False)
+    monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", tmp_path / "missing-session.json")
     bootstrap_path = tmp_path / ".api-key"
     bootstrap_path.write_text("bootstrap-token", encoding="utf-8")
     monkeypatch.setattr(client_module, "_TOKEN_PATH", bootstrap_path)
@@ -577,12 +582,14 @@ def test_token_read_from_selected_cli_user_session(monkeypatch, tmp_path):
     )
     session_path.chmod(0o600)
     monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", session_path)
+    monkeypatch.setattr(client_module, "_TOKEN_PATH", tmp_path / ".api-key")
     assert client_module._read_token(as_user="bob") == "bob-token"
 
 
 def test_selected_cli_user_never_falls_back_to_bootstrap(monkeypatch, tmp_path):
     monkeypatch.delenv("FICHERO_SESSION_TOKEN", raising=False)
     monkeypatch.delenv("FICHERO_API_KEY", raising=False)
+    monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", tmp_path / "missing-session.json")
     bootstrap_path = tmp_path / ".api-key"
     bootstrap_path.write_text("bootstrap-token", encoding="utf-8")
     monkeypatch.setattr(client_module, "_TOKEN_PATH", bootstrap_path)
@@ -611,6 +618,8 @@ def test_token_ignores_cli_session_file_without_0600(monkeypatch, tmp_path):
     session_path.write_text('{"session_token": "file-token"}', encoding="utf-8")
     session_path.chmod(0o644)
     monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", session_path)
+    monkeypatch.setattr(client_module, "_TOKEN_PATH", tmp_path / ".api-key")
+    monkeypatch.setattr(client_module, "_CONTAINER_TOKEN_PATH", tmp_path / "absent-container")
     assert client_module._read_token() is None
 
 
@@ -622,6 +631,9 @@ def test_request_picks_up_token_after_startup_gap(monkeypatch, tmp_path):
     monkeypatch.delenv("FICHERO_SESSION_TOKEN", raising=False)
     monkeypatch.delenv("FICHERO_API_KEY", raising=False)
     monkeypatch.setattr(client_module, "_TOKEN_PATH", token_path)
+    monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", tmp_path / "cli-session.json")
+    # the real app-container key file would make two keys and a #5419 health probe
+    monkeypatch.setattr(client_module, "_CONTAINER_TOKEN_PATH", tmp_path / "absent-container")
 
     seen: list[httpx.Request] = []
 
@@ -654,6 +666,10 @@ def test_request_picks_up_library_path_after_startup_gap(monkeypatch, tmp_path):
 
     monkeypatch.delenv("FICHERO_API_KEY", raising=False)
     monkeypatch.delenv("FICHERO_LIBRARY_PATH", raising=False)
+    # the machine's real key files would make two keys and a #5419 health probe (a second request)
+    monkeypatch.setattr(client_module, "_TOKEN_PATH", tmp_path / "absent-key")
+    monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", tmp_path / "cli-session.json")
+    monkeypatch.setattr(client_module, "_CONTAINER_TOKEN_PATH", tmp_path / "absent-container")
 
     seen: list[httpx.Request] = []
 

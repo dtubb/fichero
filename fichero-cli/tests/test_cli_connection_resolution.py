@@ -139,6 +139,14 @@ def test_remote_base_url_never_sends_the_loopback_bootstrap_key(
 def test_no_credential_anywhere_sends_no_authorization_header(
     monkeypatch, captured_requests, tmp_path
 ):
+    from fichero_cli import client as client_module
+
+    # Hermetic: this machine may have a real key file at either search
+    # location (the plain path or the sandboxed app's container).
+    monkeypatch.setattr(client_module, "_TOKEN_PATH", tmp_path / "absent-key")
+    monkeypatch.setattr(
+        client_module, "_CONTAINER_TOKEN_PATH", tmp_path / "absent-container-key"
+    )
     result = runner.invoke(cli_main.app, ["health"])
 
     assert result.exit_code == 0, result.output
