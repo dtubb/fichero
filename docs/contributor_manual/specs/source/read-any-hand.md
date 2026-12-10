@@ -431,7 +431,7 @@ built in the Swift client after its engine part.
   `training.set.held-out-picked-across-folder` asks for, with the share ruled. *Test:*
   `fichero-server/tests/unit/training/test_held_out_one_in_ten.py` (1,000 pages give 100 within the binomial band; the
   same page draws the same way twice; a trained-on page is never drawn; no response of a correction route says which
-  way it fell); `fichero-server/tests/unit/kg/test_check_set_held_out.py` (the draw per decision). **Built:** the draw
+  way it fell); `fichero-server/tests/unit/knowledge/test_check_set_held_out.py` (the draw per decision). **Built:** the draw
   on a person's first reading of a page and the draw per decision (`training/held_out.py` `draw_on_correction`,
   `decision_draw`). **Not built:** a check on the client that no view shows which way a page fell.
 - `hands.heldout.fit-half-and-report-half` — **[PARTIAL]** (#5441 → #6969) held-out pages are cut in two by the same

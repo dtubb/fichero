@@ -160,7 +160,7 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
   never a decision. One function returns the set for a project and a kind, and every scorer and every fit calls it.
   *Test (to write):* test_check_set_from_decisions.py (three merges, one split, one rejected proposal and one
   cross-archive accept give six pair rows with their truth; a machine actor's accept is not in the set).
-  Built: test in `fichero-server/tests/unit/kg/test_check_set_from_decisions.py`; `knowledge/check_set.py` `check_set(db, kind)` for the two pair kinds (`pair_within`, `pair_across`) from
+  Built: test in `fichero-server/tests/unit/knowledge/test_check_set_from_decisions.py`; `knowledge/check_set.py` `check_set(db, kind)` for the two pair kinds (`pair_within`, `pair_across`) from
   accepted and rejected `EntityMatchCandidate` rows and live merge and split `EntityMergeAudit` rows, a machine actor's
   rows left out; the other four kinds raise until their decisions are read. Not built: the other four kinds, and the
   scorers and fits calling it.
@@ -176,7 +176,7 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
   decisions of a kind no figure of that kind is shown, and the app says "N of 50 checked". *Test (to write):*
   test_check_set_held_out.py (1,000 decisions give 100 within the binomial band; a trainer's set has none of them;
   49 decisions show no figure). **Not built:** the owner's answer (2026-11-22) replaces the threshold above: a figure is shown only after 100 held-out decisions, or 5 held-out pages in each half; below that the line says "not enough checked yet" and shows no number.
-  Built: `training/held_out.py` `decision_draw` (the page hash and halves, the project's salt kept by `ensure_salt`), `knowledge/check_set.py` `split_check_set` (train, fit, report) and `held_out_figure` (100 held-out decisions, else the line), covered by `fichero-server/tests/unit/kg/test_check_set_held_out.py`. Not built: the scorers and fits calling the split, and the app's line.
+  Built: `training/held_out.py` `decision_draw` (the page hash and halves, the project's salt kept by `ensure_salt`), `knowledge/check_set.py` `split_check_set` (train, fit, report) and `held_out_figure` (100 held-out decisions, else the line), covered by `fichero-server/tests/unit/knowledge/test_check_set_held_out.py`. Not built: the scorers and fits calling the split, and the app's line.
 - `record.check.open-part-is-a-fixture` — **[GAP]** (#5341 → #6979) the open part of the check set (pairs and
   parallel passages from open-licensed sets, with their licences) is a committed fixture the tests run on, and is the
   fixture `explore/connections-across-corpora.md`'s test matrix asks for. No decision from a person's library is ever
@@ -195,7 +195,7 @@ and never seeds a search. Until a hand has a fit, figures say "reading not yet m
   (one giant cluster scores high pairwise recall and low B-cubed precision).
   Built: `knowledge/pairs_and_clusters.py` `score_pairs_and_clusters` (pairwise and B-cubed figures per cut, for a
   method and version, from the report half's `CheckPair` rows and the matcher's clusters), covered by
-  `fichero-server/tests/unit/kg/test_pairs_and_clusters_scorer.py`. Not built: a caller that reads the report half and
+  `fichero-server/tests/unit/knowledge/test_pairs_and_clusters_scorer.py`. Not built: a caller that reads the report half and
   a matcher's clusters, and the report row.
 - `record.measure.statements-stand-on-their-stretch` — **[GAP]** (#5545 → #6981) the report gives, per extractor and
   version, the share of statements whose quoted stretch is on the page it names (after whitespace and diacritic

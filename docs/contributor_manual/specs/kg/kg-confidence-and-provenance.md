@@ -181,7 +181,7 @@ paid model was used).
   vocabulary is `measured`, `rule`, `prior` and absent; a person's decision is a state, not a
   source.
   Built: the extractor writers pass no `confidence_origin`, so they stamp no `llm` on rows no language model made
-  (`fichero-server/tests/unit/kg/test_confidence_source_is_true.py`).
+  (`fichero-server/tests/unit/knowledge/test_confidence_source_is_true.py`).
 - `kg.confidence.no-made-up-figure` — **[PARTIAL]** (#4751, → #6761) nothing is stored as a confidence
   that nobody measured. Today 0.5 is the default on `KnowledgeClaim.confidence`,
   `EvidentialDateRange.confidence`, `EvidentialPlace.confidence`,
@@ -194,7 +194,7 @@ paid model was used).
   Built: `KnowledgeClaim.confidence`, `EvidentialDateRange.confidence`, `EvidentialPlace.confidence`,
   `AttributionStep.confidence` and `SourceSupport.support_confidence` default to absent, `derive_evidential_dimensions` writes
   none of its own, and `knowledge._common.stated_confidence` reads a stored figure only when its source is `measured`,
-  `rule` or `prior` (`fichero-server/tests/unit/kg/test_confidence_source_is_true.py`). Not built: a Swift test that the
+  `rule` or `prior` (`fichero-server/tests/unit/knowledge/test_confidence_source_is_true.py`). Not built: a Swift test that the
   band draws nothing for an absent figure.
 - `kg.confidence.name-and-mention` — **[PARTIAL]** (→ #6762, #6385) a name's mention carries the
   tagger's or model's score and the confidence fitted from it; the name carries none of its own
@@ -256,7 +256,7 @@ paid model was used).
   certainty is never stored as a confidence: the prompts ask for none and the writer takes none
   from a model (`_write_kg_rows` reads `epistemic_status`, which is about the SOURCE's stance,
   and no confidence field). Built; not pinned by a test (Step 1.1 writes it).
-  Built: pinned by `fichero-server/tests/unit/kg/test_no_model_stated_confidence.py`.
+  Built: pinned by `fichero-server/tests/unit/knowledge/test_no_model_stated_confidence.py`.
 - `kg.confidence.token-probabilities` — **[GAP]** (#6386) where a local model exposes token
   log-probabilities, the mean over a statement's or name's tokens is a score like any other and
   goes through the fit; it is never used raw.
@@ -274,7 +274,7 @@ paid model was used).
   triangulated), shown as "three sources agree, one differs" (`kg.read.confidence-visible`).
   Built: `_merge_corroborating_claim` folds the supports and counts and leaves `confidence`,
   `confidence_source` and the evidential figure as the first source left them (pinned by
-  `fichero-server/tests/unit/kg/test_corroboration_is_not_extraction_confidence.py`). Not built:
+  `fichero-server/tests/unit/knowledge/test_corroboration_is_not_extraction_confidence.py`). Not built:
   the "three sources agree, one differs" display.
 - `kg.confidence.makers-agree` — **[GAP]** (#6386, → #6764) when two INDEPENDENT makers (the tagger
   and a model; two different models) produce the same mention (same stretch, same type) or the
@@ -305,7 +305,7 @@ paid model was used).
   the audited routes, rules that survive re-import (`kg.resolve.decision-remembered`). Built: a
   demote rule (`save_claim`, `merge_dedup_only`) and the trivial-claim pruner (`claim/curation.py`,
   `merge_dedup_only`) set the rejected state and keep the stored figure (pinned by
-  `fichero-server/tests/unit/kg/test_demote_keeps_the_figure.py`). Broken today:
+  `fichero-server/tests/unit/knowledge/test_demote_keeps_the_figure.py`). Broken today:
   `claim.transition` accepts a machine actor (#5416).
 - `kg.confidence.corrections-override` — **[OK]** a person's correction of a statement's
   subject, verb, object, date or place replaces the machine's value, is audited, and a later run
@@ -321,8 +321,8 @@ paid model was used).
   name, statement and link labels in the same export (`GET /api/kg/review/labels?kind=pair|name|
   statement|link|all`; `pair` is the default and unchanged), per-maker priors from the check set
   (`GET /api/kg/review/labels?priors=true`; `kind` narrows it, `pair` and `all` both mean every kind). *Tests:*
-  `fichero-server/tests/unit/kg/test_decisions_export_as_labels.py`,
-  `fichero-server/tests/unit/kg/test_maker_priors_from_check_set.py`. Not built: their use by a
+  `fichero-server/tests/unit/knowledge/test_decisions_export_as_labels.py`,
+  `fichero-server/tests/unit/knowledge/test_maker_priors_from_check_set.py`. Not built: their use by a
   fit or by `tune-names`.
 - `kg.confidence.reviewer-model-has-its-own-figure` — **[GAP]** (#5416, #5072) a model allowed
   to review (`kg.resolve.person-wins`) writes a verdict with ITS measured precision as the
@@ -403,7 +403,7 @@ paid model was used).
   `_entity_writer._range_from_date_text` ends every month on day 31 (a February or a 30-day
   month gets a date that does not exist), which a strict date parser downstream refuses.
   Built: a month-precision range ends on the month's last day by the calendar, and a month
-  outside 01-12 gives no range. *Test:* tests/unit/kg/test_month_range_ends_on_a_real_day.py::test_a_month_ends_on_its_real_last_day.
+  outside 01-12 gives no range. *Test:* tests/unit/knowledge/test_month_range_ends_on_a_real_day.py::test_a_month_ends_on_its_real_last_day.
 - `kg.qualifier.where-a-place-comes-from` — **[PARTIAL]** (#4600, #5597) a statement's place is
   looked for in the same order (its own sentence; the page's dateline place; the document's or
   folder's place of creation; inferred) with the same basis, and is a POINTER to the project's
@@ -719,7 +719,7 @@ the behaviour's words before the change.
 
 #### Step 1.1 — The source of a figure is true; unmeasured is absent (#6761)
 - Behaviours: `kg.confidence.source-is-true`, `kg.confidence.no-made-up-figure`, `kg.confidence.model-says-so-is-not-a-figure`
-- Tests: fichero-server/tests/unit/kg/test_confidence_source_is_true.py, fichero-server/tests/unit/kg/test_no_model_stated_confidence.py
+- Tests: fichero-server/tests/unit/knowledge/test_confidence_source_is_true.py, fichero-server/tests/unit/knowledge/test_no_model_stated_confidence.py
 - Size: M
 
 #### Step 1.2 — Three questions, three fields: corroboration never raises extraction confidence; a decision is not a number (#6764, #6765)
