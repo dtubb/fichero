@@ -339,9 +339,13 @@ the other deleted; Stage 1 does that before anything else is built on the import
 
 ### Corpora
 
-- `importer.folder-jsonl-corpus-manifest` — **[GAP]** (#1632) a folder that holds a JSONL manifest imports its
+- `importer.folder-jsonl-corpus-manifest` — **[OK]** (#1632) a folder that holds a JSONL manifest imports its
   records with their fields. Still wanted for research corpora that come as a manifest and files. It waits for
-  IIIF and the W3C annotation model, which the owner put first (`roadmap/questions.yaml`, question 49).
+  IIIF and the W3C annotation model, which the owner put first (`roadmap/questions.yaml`, question 49). *Built:* a dropped folder that holds `manifest.jsonl` runs the manifest importer
+  instead of the plain ingest: pages with their text, names, dates and entities, the drop target as the corpus
+  parent, images referenced and not copied, a refused entity a warning, a re-drop repairing a pathless earlier import
+  (`fichero-server/tests/unit/importers/test_manifest_folder_drop.py`). A folder tree with one manifest per
+  subfolder is not scanned; only the dropped folder's own `manifest.jsonl` is read.
 - `importer.merge-portable-library-output` — **[GAP]** (#1651) the output a cluster run brings back merges into
   the project it came from, with no page twice. Still wanted for work done off the machine. Same wait.
 
