@@ -848,10 +848,10 @@ level did not record is empty, never guessed.
   step row shows its state, pages done of total, its time, its model and its cost, the step running first, then the done and the
   waiting ones, and a triangle that opens its files. Acceptance: a step on 12 of 20 pages reads "12 of 20", its time, model and
   cost, and opening it lists its files. *Test (to write):* ActivityRunTreeLevelTests.stepRowCarriesStateProgressTimeModelCost.
-- `activity.run.tree-file-level` — **[PARTIAL]** (#7330; engine built: every step of a run lists one file row per page it ran on, each with state, time, cost, model and its own reason; the source step that lists a run's pages and has none under it is named "Choose files", never "Files"; the Swift "n of m pages" text in the Steps column is not built) a file row (a page) shows its state, its progress, its time, its model and its
+- `activity.run.tree-file-level` — **[PARTIAL]** (#7330) a file row (a page) shows its state, its progress, its time, its model and its
   cost, a failed one its reason (`activity.run.failed-page-inline`), and a triangle that opens the segments of a segment-scoped step.
   Acceptance: a page being worked on reads its state, progress and time, and a failed page its reason on the row. *Test (to write):*
-  ActivityRunTreeLevelTests.fileRowCarriesStateProgressTimeModelCost. Engine *test:* `fichero-server/tests/unit/execution/test_step_rows_hold_file_rows_activity.py` (2 steps over 3 pages, a failed page's reason on its row, the source step's name).
+  ActivityRunTreeLevelTests.fileRowCarriesStateProgressTimeModelCost. *Built:* every step of a run lists one file row per page it ran on, each with state, time, cost, model and its own reason; the source step that lists a run's pages and has none under it is named "Choose files", never "Files". *Test:* `fichero-server/tests/unit/execution/test_step_rows_hold_file_rows_activity.py`. *Not built:* the Swift "n of m pages" text in the Steps column.
 - `activity.run.tree-segment-level` — **[GAP]** (#7330) a segment row (a region or a line) of a page being worked on shows its
   state, its progress, its time, its model and its cost; it is listed only when the step works on segments (Find Lines, Read) and
   the engine's tree carries them. Acceptance: opening a page in a Find Lines step lists the regions or lines being worked on, each with

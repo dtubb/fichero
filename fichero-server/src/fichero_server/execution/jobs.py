@@ -1217,7 +1217,11 @@ def tree(db: "Database", job_id: str) -> dict[str, Any] | None:
         if is_page and node["display_name"] is None:
             node["display_name"] = _named_by_its_kind(db, node)
         # The source step that lists a run's pages has no page under it: it is named for what it does, not "Files".
-        if node["kind"] == "workflow-step" and not node["children"] and node["display_name"] == "Files":
+        if (
+            node["kind"] == "workflow-step"
+            and not node["children"]
+            and node["display_name"] == "Files"
+        ):
             node["display_name"] = "Choose files"
 
     now = utc_now()
