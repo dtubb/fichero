@@ -3,6 +3,9 @@
 #if os(macOS)
 enum ActionVerbRows4 {
     static let rows: [String: String] = [
+        "sign declare": "sign.declare",
+        "sign restore": "sign.restore",
+        "sign withdraw": "sign.withdraw",
         "source delete": "source.delete",
         "source restore": "source.restore",
         "source update": "source.update",
