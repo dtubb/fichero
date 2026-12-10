@@ -104,6 +104,22 @@ struct ActivityLaunchAlertTests {
         #expect(alert.message.hasPrefix("New files in inbox\n"))
     }
 
+    @Test("a queue's one item is one line named for the queue, and the import's row says where it stopped")
+    func theOneItemListIsOneLinePerQueue() async {
+        let library = project()
+        StoppedAtQuitMockURLProtocol.items = #"{"id":"derivatives","kind":"derivatives","#
+            + #""name":"Processing imported pages, 2,000 pages","subject":null,"started_at":null},"#
+            + #"{"id":"i1","kind":"import-folder","name":"Import of Letters stopped at 1,000 of 2,000 files","#
+            + #""subject":"/Letters","started_at":null}"#
+        defer { StoppedAtQuitMockURLProtocol.items = nil }
+        let alert = StoppedAtQuitAlert()
+        await alert.check(libraries: [library])
+        #expect(alert.items.map(\.jobId) == ["derivatives", "i1"])
+        #expect(alert.message.hasPrefix(
+            "Processing imported pages, 2,000 pages\nImport of Letters stopped at 1,000 of 2,000 files\n"))
+        #expect(alert.title == "2 runs were stopped when Fichero quit")
+    }
+
     @Test("with nothing stopped the alert never shows")
     func nothingStoppedShowsNothing() async {
         let alert = StoppedAtQuitAlert()
