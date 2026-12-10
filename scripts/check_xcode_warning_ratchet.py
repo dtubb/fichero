@@ -16,7 +16,7 @@ moves file is not new. A kind that falls is lowered in the baseline in the same 
   --update-baseline                   take the measured counts as the platform's baseline
   --since <base bundle or json>       only this item's new lines: kinds whose count rose over the base, naming the surplus lines
 
-Exit codes: 0 held (or fell, or skipped: no bundle or log named, as in the guards rung), 1 GREW or no baseline file, 2 BLIND (a named bundle/log that is missing or unreadable; no baseline file under --build-only).
+Exit codes: 0 held (or fell, or skipped: no bundle or log named, as in the guards rung), 1 GREW, 2 BLIND (a named bundle/log that is missing or unreadable, a missing default baseline).
 """
 
 from __future__ import annotations
@@ -248,7 +248,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--baseline", type=Path, default=None, help=f"default {DEFAULT_BASELINE}")
     p.add_argument("--update-baseline", action="store_true")
     p.add_argument("--hold-only", action="store_true", help="never write the baseline (the build rung: the land step lowers it); no platform entry is BLIND")
-    p.add_argument("--build-only", action="store_true", help="the caller is the build rung: an absent baseline file is BLIND (exit 2), not red")
     p.add_argument("--since", metavar="BASE", help="the base build's bundle or JSON: report only this item's new lines")
     p.add_argument("--check-baseline", metavar="NEW", type=Path, help="refuse a baseline that raises a count over --was")
     p.add_argument("--was", type=Path, help="the baseline before the edit, for --check-baseline")
@@ -263,9 +262,7 @@ def main(argv: list[str] | None = None) -> int:
             if bad:
                 print("xcode warning baseline REFUSED: a baseline may only be lowered")
             return 1 if bad else 0
-        if not (a.baseline or DEFAULT_BASELINE).exists() and not a.update_baseline:  # #4382: absent = nothing checked
-            if a.build_only:  # #7410: the build rung journals BLIND, never red
-                raise Blind(f"no baseline at {a.baseline or DEFAULT_BASELINE}")
+        if not (a.baseline or DEFAULT_BASELINE).exists() and not a.update_baseline and not a.hold_only:  # #4382: absent = nothing checked; --hold-only (the build rung) is BLIND below, never red
             print(f"check_xcode_warning_ratchet: FAIL: no baseline at {a.baseline or DEFAULT_BASELINE}")
             return 1
         if not a.bundle and not a.log and a.since is None and not a.update_baseline:
@@ -276,6 +273,8 @@ def main(argv: list[str] | None = None) -> int:
         if a.since is not None:
             return run_since(a.platform, rows, read_warnings(a.since, None, a.platform))
         path = a.baseline if a.baseline is not None else DEFAULT_BASELINE
+        if a.baseline is None and not a.update_baseline and not path.is_file():
+            raise Blind(f"baseline missing at {path} (the tree moved; restore it from git)")
         return run(a.platform, rows, path, a.update_baseline, a.hold_only)
     except Blind as exc:
         print(f"check_xcode_warning_ratchet: BLIND — {exc}", file=sys.stderr)
