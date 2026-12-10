@@ -5878,6 +5878,14 @@ Running at once:
 
 The landed tip:
 
+- `local.tip.check-the-whole-suite` [OK] (#7410) — a train runs only the whole-tests dirs a step owes, so reds landed green (three in
+  2026-12), and the nightly's `verify-all --full` found them hours later, 14 attempts in one night. Every 3 hours the loop runs
+  `verify-all --full` (the WHOLE Python suite and the guards) on the integration tip on `[nightly].check_runner`, one run at a time
+  (`tip_check.EVERY_S`, no key in `harness.toml`; on only with `[nightly]`), and writes a `tip` journal row (sha, counts, reds, new reds).
+  Each NEW red (not red at the previous tip check) is bisected over the first-parent landings since the last green tip, and sent as a
+  `tip-fix-...` step at the front of the lane whose step introduced it, its brief naming the test id, the failure lines and the culprit
+  commit (`tip-red` row); with no owning lane, or a run that fails with no test named, it is one alert. The last fully green sha is
+  the state file `tip-green.json` (sha, time, counts). Tests: `fichero-builder/tests/test_tip_check.py`.
 - `local.tip.watch-runs-everything` [PARTIAL] (#6589, #6600, #6890) — every hour, every rung runs in full on the landed tip: the
   whole suite, every guard, the scanners and perf on hosted Linux and one runner slot, and the app build and the Swift
   tests on a build runner when one is free. A red tip is bisected over the landings since the last green tip, one fix
