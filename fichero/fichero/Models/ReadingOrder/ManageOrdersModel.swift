@@ -86,7 +86,7 @@ struct ManageOrdersModel: Equatable {
     /// The one read of a page's orders and flows, for the sheet, the Outline and the Artifacts tab: `store` is loaded
     /// when it holds another page, else only its list of orders is re-read (the order it shows stays), and the flow
     /// continuations are read; answers the model they make.
-    static func load(service: ReadingOrderService, store: ReadingOrderStore, documentId: String) async -> ManageOrdersModel {
+    @MainActor static func load(service: ReadingOrderService, store: ReadingOrderStore, documentId: String) async -> ManageOrdersModel {
         if store.documentId == documentId {
             try? await store.reloadOrders()
         } else {
