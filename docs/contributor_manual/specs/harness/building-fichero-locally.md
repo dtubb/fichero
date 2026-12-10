@@ -880,6 +880,16 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   are deleted. `builder nightly-status` prints the last nights' rows, and a red part shows the path of its log. Tests:
   `fichero-builder/tests/test_nightly.py::test_a_failing_part_leaves_its_whole_log_and_the_row_names_it_and_status_shows_it`,
   `::test_logs_older_than_seven_days_are_deleted`.
+- `local.nightly.tip-full` [OK] (#7325) — a train's swift-tests rung runs the Mac unit plan only, so the iOS Simulator unit plan and the
+  Mac and iOS UI plans never ran on landed code. Beside its parts, each night runs on the frozen integration sha, on `build_machine`, in
+  order: the Mac unit plan (`fichero`), the Mac UI plan, the iOS Simulator unit plan, the iOS UI plan, and the whole Fichero Server
+  Python suite (every test under `fichero-server/tests`, not a train's diff-bound selection). Each plan's whole output is a log beside
+  the night's others (`tip-<plan>.log`), a Swift plan's `.xcresult` is copied into the same folder, and it is one `tip-full` journal row
+  (plan, sha, tests, failed, seconds, log), printed by `builder nightly-status` and the console's events feed. A failing case goes into
+  `base-reds.json` (Swift) or `pytest-base-reds.json` (server) with its plan and the sha; a case not on the list before gets one
+  `base-reds-now` step per plan and suite, its brief naming the cases, the plan and the sha it first failed at. A red tip is never a
+  red night: nothing about the publish waits on it. A plan whose runner cannot run is one failed row, never a skipped plan. Left: a
+  night part for a loop with no `[nightly]` (the quiet hour). Tests: `fichero-builder/tests/test_tip_full.py`.
 - `local.queue.add-refuses-a-repeated-brief` [OK] (#6589; built 2026-11-25, `queue.repeated_brief` and `queue.continuation`: a continuation lists each step the lane landed since the continued one was first sent, its landed head commit with subject and files; test `fichero-builder/tests/test_queue_verb.py::test_add_refuses_a_repeated_brief_by_name_and_a_continuation_appends_the_landed_and_the_left`) — two steps of one lane never share one brief. `queue add`
   compares the brief's content with the kept brief of every step the lane has, landed or not, and refuses a repeat,
   naming the step that has it. With `--continues <step>` it takes the repeat and appends to the kept copy what a
