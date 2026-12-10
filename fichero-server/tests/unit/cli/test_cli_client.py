@@ -632,6 +632,8 @@ def test_request_picks_up_token_after_startup_gap(monkeypatch, tmp_path):
     monkeypatch.delenv("FICHERO_API_KEY", raising=False)
     monkeypatch.setattr(client_module, "_TOKEN_PATH", token_path)
     monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", tmp_path / "cli-session.json")
+    # the real app-container key file would make two keys and a #5419 health probe
+    monkeypatch.setattr(client_module, "_CONTAINER_TOKEN_PATH", tmp_path / "absent-container")
 
     seen: list[httpx.Request] = []
 

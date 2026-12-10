@@ -579,7 +579,8 @@ class TestAPageWithoutTextGetsNoEmbedJob:
 
         kinds = [r[0] for r in db.execute_fetchall(
             "SELECT kind FROM jobs WHERE subject = ?", (ingested_image.id,))]
-        assert kinds == [derivatives.THUMBNAIL_KIND]
+        # a line-less image also gets a segment-lines job (#4822) where Kraken loads
+        assert [k for k in kinds if k != derivatives.SEGMENT_KIND] == [derivatives.THUMBNAIL_KIND]
 
     def test_the_thumbnail_job_alone_completes_the_page_and_moves_the_count(
         self, ingested_image, test_package, db, monkeypatch
