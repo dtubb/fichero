@@ -721,12 +721,33 @@ def _jpeg_ready(image: Any) -> Any:
     return image if image.mode in ("RGB", "L") else image.convert("RGB")
 
 
+def _chain_is_identity(operations: list[dict]) -> bool:
+    """True when the chain is only quarter turns, flips and pixel-free marks that cancel out (#7409).
+
+    The turns and flips are composed on a 2x3 picture of six distinct values: it comes back as it was only when the
+    net transform is the identity."""
+    from fichero_server.media.image_ops import apply_operation
+
+    probe = Image.frombytes("L", (2, 3), bytes(range(6)))
+    image = probe
+    for op in operations:
+        name = str(op.get("op", "")).strip().lower()
+        if name in {"mark_blank", "segment", "flip_horizontal", "flip_vertical"}:
+            image = apply_operation(image, op)
+        elif name == "rotate" and float((op.get("params") or {}).get("angle", 0)) % 90 == 0:
+            image = apply_operation(image, op)
+        else:
+            return False
+    return image.tobytes() == probe.tobytes() and image.size == probe.size
+
+
 def resolve_edited_source(
     doc: "Document", db: "Database", *, page: int = 1, wait: bool = True
 ) -> Path | None:
     """Return the cached replay of a document's saved edit chain, if any.
 
-    The picture is one full-size JPEG (quality 90) per page, the newest edit's. With `wait` it is made here when missing
+    The picture is one full-size JPEG (quality 90) per page, the newest edit's, made from the photograph in one pass; a
+    chain whose turns and flips cancel returns the photograph itself, not a re-encode (#7409). With `wait` it is made here when missing
     (an export or a workflow step needs the edited page itself). Without `wait` (a thumbnail or display request) a missing
     picture is queued for the background job and the original is returned until it exists.
     """
@@ -744,6 +765,11 @@ def resolve_edited_source(
     operations = [op for op in chain.operations if int(op.get("page", page)) == page]
     if not operations:
         return source
+    _load_pil()
+    if Image is None:
+        raise RuntimeError("Pillow is required to render saved image edits")
+    if _chain_is_identity(operations):  # nothing to re-encode: the photograph itself is the edited page (#7409)
+        return source
     version = int(chain.updated_at.timestamp() * 1_000_000)
     cache = _edited_folder(db.path.parent, doc.id) / f"{doc.id}__p{page}__{version}.jpg"
     if cache.exists():
@@ -755,9 +781,6 @@ def resolve_edited_source(
 
             enqueue_edited_picture(db, doc.id)
         return source
-    _load_pil()
-    if Image is None:
-        raise RuntimeError("Pillow is required to render saved image edits")
     with Image.open(source) as opened:
         image = ImageOps.exif_transpose(opened).copy()
     for op in operations:

@@ -710,6 +710,33 @@ class TestFourRotationsReturnTheOriginal:
         assert shown.size == upright.size
         self._assert_same_picture(shown, upright)
 
+    @pytest.mark.parametrize(("there", "back"), [({"angle": 90}, {"angle": -90}), ({"angle": 180}, {"angle": 180})])
+    def test_a_turn_and_its_turn_back_give_the_original(self, client, db, tmp_path, there, back):
+        from fichero_server.db.storage import resolve_edited_source
+
+        doc = _make_image_doc(db, tmp_path, name="turn-back.png", size=(80, 50))
+        original_bytes = Path(doc.path).read_bytes()
+        assert client.post(f"/api/images/{doc.id}/operations/rotate", json=there).status_code == 200
+        assert resolve_edited_source(doc, db) != Path(doc.path)
+        assert client.post(f"/api/images/{doc.id}/operations/rotate", json=back).status_code == 200
+        assert resolve_edited_source(doc, db).read_bytes() == original_bytes
+
+    def test_a_real_crop_is_encoded_once_from_the_original(self, client, db, tmp_path):
+        from PIL import ImageChops
+
+        from fichero_server.db.storage import _EDITED_JPEG_QUALITY, resolve_edited_source
+
+        doc = _make_image_doc(db, tmp_path, name="turn-crop.png", size=(80, 50))
+        original = Image.open(doc.path).convert("RGB")
+        for angle in (90, 90, 90, 90):
+            assert client.post(f"/api/images/{doc.id}/operations/rotate", json={"angle": angle}).status_code == 200
+        crop = {"left": 5, "top": 4, "width": 40, "height": 30}
+        assert client.post(f"/api/images/{doc.id}/operations/crop", json=crop).status_code == 200
+        once = io.BytesIO()
+        original.crop((5, 4, 45, 34)).save(once, format="JPEG", quality=_EDITED_JPEG_QUALITY)
+        shown = Image.open(resolve_edited_source(doc, db)).convert("RGB")
+        assert ImageChops.difference(shown, Image.open(once).convert("RGB")).getbbox() is None
+
     def test_the_preview_follows_each_of_four_turns(self, client, db, tmp_path):
         from PIL import ImageChops, ImageStat
 
