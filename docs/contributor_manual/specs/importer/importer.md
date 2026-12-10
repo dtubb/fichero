@@ -283,12 +283,12 @@ the other deleted; Stage 1 does that before anything else is built on the import
   that is still pending gets no second thumbnail row at open, and still gets its embed row (same test file).
 - `importer.resume.an-interrupted-import-is-offered-again` — **[OK]** (#7246) an import cut off by a quit or
   a crash is remembered in the project and offered at the next open: "Import of Letters stopped at 1,000 of
-  2,000 files", Continue or Dismiss. The import's own job row is held at open, Continue runs it again with no page
+  2,000 files", Continue or Dismiss. *Built:* the import's own job row is held at open, Continue runs it again with no page
   twice, and deleting the offered row removes it and runs nothing
   (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`).
 - `importer.resume.launch-alert-is-one-row-per-queue` — **[OK]** (#7246) what the quit stopped is listed as
-  one item for the import's queue, named "Processing imported pages, N pages", and Continue is one statement however
-  many pages it holds. One item and one UPDATE
+  one item for the import's queue, and Continue is one statement however
+  many pages it holds. *Built:* one item named "Processing imported pages, N pages" and one UPDATE
   (`fichero-server/tests/unit/execution/test_continue_is_one_statement.py`); the app's alert shows the one-item list as
   one line (`fichero/Tests/Unit/general/Models/ActivityLaunchAlertTests.swift`).
 
@@ -313,8 +313,8 @@ the other deleted; Stage 1 does that before anything else is built on the import
   place the person meets the fault.
 - `importer.originals.locate-folder-relinks-all` — **[OK]** (#6733) File ▸ Locate Originals takes a folder and
   relinks every missing original under it, by name and size and then by checksum, and reports how many it
-  relinked and how many are still missing: "Relinked N. Still missing: M." The plan and the relink
-  (`fichero-server/tests/unit/importers/test_locate_originals_5672.py`); the sentence and the picked folder's
+  relinked and how many are still missing. *Built:* the plan and the relink
+  (`fichero-server/tests/unit/importers/test_locate_originals_5672.py`); the sentence "Relinked N. Still missing: M." and the picked folder's
   grant, access started on the panel URL, a read-write security-scoped bookmark minted, the engine granted, and a
   refused mint stops the pick with the folder and the reason (#7076; `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`,
   `RefusedMintAtLibraryOpenTests`).
@@ -323,7 +323,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
   (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`). *Not built:* the sheet's counts ("All N
   originals were found.") and Retry using it.
 - `importer.originals.missing-check-is-bounded` — **[OK]** (#6828) asking which originals are missing costs
-  one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it
+  one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it. *Built:* the engine's half
   (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`); the app asks once per open of the
   project and again only after a relink, and looks each page up in a set
   (`fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`).
