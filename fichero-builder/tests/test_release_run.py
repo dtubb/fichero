@@ -405,3 +405,82 @@ def test_a_repair_that_does_not_land_alerts_once_and_stops():
     calls, alerts = [], []
     assert not rr.run("r22", stages(calls, red="verify"), lambda *a: True, alerts.append, repair=lambda s, n: False)
     assert len(alerts) == 1 and "did not land" in alerts[0] and "publish" not in calls
+
+
+def test_a_notice_is_a_journal_row_and_an_alert_and_a_text_only_when_someone_is_named(monkeypatch):
+    from fichero_builder import nightly
+    sent = []
+    monkeypatch.setattr(nightly, "text_owner", sent.append)
+    monkeypatch.delenv("FICHERO_NIGHTLY_TEXT_TO", raising=False)
+    rr.notify("paused 2 lanes")
+    assert sent == [] and any(r["state"] == "notice" and r["detail"] == "paused 2 lanes" for r in journal.read() if r.get("event") == "release")
+    assert any(r.get("event") == "alert" and r.get("step") == "release" for r in journal.read())
+    monkeypatch.setenv("FICHERO_NIGHTLY_TEXT_TO", "someone")
+    rr.notify("second")
+    assert sent == ["second"]
+
+
+def test_a_text_that_fails_is_a_row_and_never_raised(monkeypatch):
+    from fichero_builder import nightly
+
+    def boom(m):
+        raise RuntimeError("no Messages")
+    monkeypatch.setattr(nightly, "text_owner", boom)
+    monkeypatch.setenv("FICHERO_NIGHTLY_TEXT_TO", "someone")
+    rr.notify("x")
+    assert any(r["state"] == "text-failed" and "no Messages" in r["detail"] for r in journal.read() if r.get("event") == "release")
+
+
+def test_the_manager_is_asked_for_a_fix_brief_in_a_file_not_a_fix_in_the_checkout(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(rr.subprocess, "run", lambda cmd, **k: seen.append(cmd) or type("P", (), {"returncode": 0})())
+    rr.manager_session(tmp_path, "claude")("verify", "log", ["verify"])
+    assert "in this checkout" not in seen[0][2] and str(rr.fix_brief(tmp_path, "verify")) in seen[0][2]
+
+
+def test_a_repair_files_the_brief_at_the_front_of_the_release_fix_lane_and_waits_for_a_new_green_tip(tmp_path, monkeypatch):
+    from fichero_builder import queue, tip_watch
+    rr._stage_row("r30", "freeze", "green", "frozen1")
+    rr.fix_brief(tmp_path / "s", "verify").parent.mkdir(parents=True)
+    rr.fix_brief(tmp_path / "s", "verify").write_text("fix it")
+    now = [100.0]
+    greens = iter([{}, {"sha": "frozen1", "time": 150}, {"sha": "new2", "time": 90}, {"sha": "new2", "time": 160}])
+    monkeypatch.setattr(tip_watch, "green", lambda: next(greens))
+
+    def sleep(s):
+        now[0] += 10
+        lanes = queue.load()
+        for x in lanes:
+            for st in x["steps"]:
+                st["state"] = "landed"
+        queue.save(lanes)
+    assert rr.real_repair(tmp_path / "s", tmp_path, "r30", sleep=sleep, clock=lambda: now[0])("verify", 1)
+    lane = next(x for x in queue.load() if x["id"] == rr.RELEASE_FIX_LANE)
+    assert lane["steps"][0]["step"].endswith("r30-1")
+
+
+def test_a_repair_with_no_brief_or_no_new_tip_is_false(tmp_path, monkeypatch):
+    from fichero_builder import tip_watch
+    assert not rr.real_repair(tmp_path / "s", tmp_path, "r31")("verify", 1)
+    rr.fix_brief(tmp_path / "s", "verify").parent.mkdir(parents=True)
+    rr.fix_brief(tmp_path / "s", "verify").write_text("fix it")
+    monkeypatch.setattr(tip_watch, "green", lambda: {})
+    now = [0.0]
+    assert not rr.real_repair(tmp_path / "s", tmp_path, "r31", sleep=lambda s: now.__setitem__(0, now[0] + 7200), clock=lambda: now[0])("verify", 1)
+
+
+def test_the_freeze_of_a_repaired_run_takes_the_green_tip_not_the_branch(tmp_path, monkeypatch):
+    import subprocess as sp
+    from fichero_builder import tip_watch
+    sp.run(["git", "init", "-q", str(tmp_path / "o")], check=True)
+    sp.run(["git", "-C", str(tmp_path / "o"), "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    sp.run(["git", "-C", str(tmp_path / "o"), "update-ref", "refs/remotes/origin/b", "HEAD"], check=True)
+    sp.run(["git", "-C", str(tmp_path / "o"), "remote", "add", "origin", "/nowhere"], check=True)
+    cmds = []
+    monkeypatch.setattr(rr, "_sh", lambda cmd, machine, timeout=0: cmds.append(cmd) or (0, ""))
+    monkeypatch.setattr(tip_watch, "green", lambda: {"sha": "g" * 40})
+    rr._stage_row("r32", "sweep", "green", '{"mac": "local", "ios": "local", "check": "local"}')
+    st = rr.real_stages(tmp_path / "o", tmp_path / "st", "r32", branch="b", mac="local", ios="local", check_runner="local", floor_gb=1, text=print)
+    assert st["freeze"]()[1] != "g" * 40
+    rr._stage_row("r32", "verify", "repair", "loop 1")
+    assert st["freeze"]() == (0, "g" * 40)
