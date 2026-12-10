@@ -15,6 +15,6 @@ struct ModelsWindowAddByAddressTests {
     @Test("a refusal says the engine's words, else the status")
     func refusal() {
         #expect(ModelsWindowModel.addRefusal(code: 404, engineWords: "No such model on the Hub.") == "No such model on the Hub.")
-        #expect(ModelsWindowModel.addRefusal(code: 403, engineWords: nil) == "The engine could not add this model (HTTP 403).")
+        #expect(ModelsWindowModel.addRefusal(code: 403, engineWords: nil) == "The Fichero Server could not add this model (HTTP 403).")
     }
 }

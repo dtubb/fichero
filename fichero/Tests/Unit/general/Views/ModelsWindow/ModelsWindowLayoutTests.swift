@@ -14,21 +14,37 @@ struct ModelsWindowLayoutTests {
     private let keyless = ActivityModelEntry(id: "cloud|Anthropic|claude", name: "claude", place: .cloud,
                                              provider: "Anthropic", account: .needsKey)
 
-    @Test("the sidebar has Models, Providers, Setup, This Mac, Places, Work and Clusters, each item in its section")
+    @Test("the sidebar is Models, then by where a model runs: Local, Shared Fichero Projects, Cloud, Clusters; then Setup, Work")
     func sections() {
-        // Providers and Clusters are drawn from lists
-        #expect(ModelsWindowModel.items.map(\.section) == [.models, .setup, .thisMac, .places, .work])
-        let titles = ["Models", "Providers", "Setup", "This Mac", "Places", "Work", "Clusters"]
+        // The catalog's providers and the set-up clusters are added to their sections from lists
+        #expect(ModelsWindowModel.items.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup, .work])
+        let titles = ["Models", "Local", "Shared Fichero Projects", "Cloud", "Clusters", "Setup", "Work"]
         #expect(ModelsWindowModel.Section.allCases.map(\.title) == titles)
         for entry in ModelsWindowModel.items {
             #expect(entry.items.allSatisfy { $0.section == entry.section })
         }
     }
 
+    @Test("each where-it-runs section opens with its place's row; Shared lists each other Mac after it; no This Mac section")
+    func placesOrder() {
+        let sidebar = ModelsWindowModel.sidebar([], otherMacs: ["Studio", "Lab Mac"])
+        #expect(!sidebar.map(\.section).contains { $0.rawValue == "thisMac" })
+        func titles(_ section: ModelsWindowModel.Section) -> [String]? {
+            sidebar.first { $0.section == section }?.entries.map(\.title)
+        }
+        #expect(titles(.local) == ["Every local model"])
+        #expect(titles(.shared) == ["Every shared model", "Studio", "Lab Mac"])
+        #expect(titles(.cloud) == ["Every cloud model"])
+        #expect(titles(.clusters) == ["Hugging Face Jobs"])
+        #expect(ModelsWindowModel.Item.otherMac("Studio").section == .shared)
+        let studio = ActivityModelEntry(id: "remote|Studio|llama", name: "llama", place: .remote, provider: "Studio")
+        #expect(ModelsWindowModel.rows(.otherMac("Studio"), in: [studio, kraken]).map(\.name) == ["llama"])
+    }
+
     @Test("an item groups the one list; Work lists what is running and what failed")
     func grouping() {
         let all = [kraken, idle, broken, keyless]
-        #expect(ModelsWindowModel.rows(.thisMac, in: all).map(\.name) == ["chandra", "blla", "small"])
+        #expect(ModelsWindowModel.rows(.place(.thisMac), in: all).map(\.name) == ["chandra", "blla", "small"])
         #expect(ModelsWindowModel.rows(.place(.cloud), in: all).map(\.name) == ["claude"])
         #expect(ModelsWindowModel.rows(.runningNow, in: all).map(\.name) == ["blla"])
         #expect(ModelsWindowModel.rows(.failedToday, in: all).map(\.name) == ["chandra"])
@@ -39,7 +55,7 @@ struct ModelsWindowLayoutTests {
         let down = ActivityModelEntry(id: "remote|studio|llama", name: "llama", place: .remote, provider: "studio",
                                       account: .notReachable)
         let all = [kraken, idle, broken, keyless, down]
-        #expect(ModelsWindowModel.badge(.thisMac, in: all) == 1)
+        #expect(ModelsWindowModel.badge(.place(.thisMac), in: all) == 1)
         #expect(ModelsWindowModel.badge(.place(.cloud), in: all) == 1)
         #expect(ModelsWindowModel.badge(.place(.remote), in: all) == 1)
         #expect(ModelsWindowModel.badge(.runningNow, in: all) == 0)
@@ -54,6 +70,21 @@ struct ModelsWindowLayoutTests {
         let installed = ActivityModelEntry(id: "this-mac|MLX|small", name: "small", place: .thisMac, provider: "MLX",
                                            modelType: "omlx", modelId: "small")
         #expect(ModelsWindowModel.button(for: installed) == "Delete")
+    }
+
+    @Test("several rows selected: a verb is offered when any row takes it and applies to those rows only (the Mail rule)")
+    func verbsOverSeveralRows() {
+        let installed = ActivityModelEntry(id: "this-mac|MLX|tiny", name: "tiny", place: .thisMac, provider: "MLX",
+                                           modelType: "omlx", modelId: "tiny")
+        let picked = [kraken, idle, installed, keyless]
+        #expect(ModelsWindowModel.rowVerbs == ["Unload", "Delete"])
+        #expect(ModelsWindowModel.targets(of: "Unload", in: picked).map(\.name) == ["blla"])
+        #expect(ModelsWindowModel.targets(of: "Delete", in: picked).map(\.name) == ["tiny"])
+        #expect(ModelsWindowModel.targets(of: "Delete", in: [idle, keyless]).isEmpty)
+        // A group's row picks no model of its own; its models' ids pick them.
+        let nodes = ModelsTreeNode.nodes(picked)
+        #expect(ModelsTreeNode.models([ModelsTreeNode.groupID("MLX")], in: nodes).isEmpty)
+        #expect(ModelsTreeNode.models([idle.id, installed.id], in: nodes).map(\.name) == ["small", "tiny"])
     }
 
     @Test("the columns the engine now answers read in words, and \"—\" for what nothing measures")
@@ -82,8 +113,17 @@ struct ModelsWindowLayoutTests {
     @Test("the Inspector says a model's size, fits-here, account, what is using it and its newest failure; '—' where nothing measures")
     func inspectorLines() {
         let lines = ModelsWindowModel.inspectorLines(for: broken)
-        #expect(lines.map(\.label) == ["Name", "Where", "Runs on", "Cost", "Size", "Fits here", "Account", "Using now", "Last failed"])
+        #expect(lines.map(\.label) == ["Name", "Where", "Runs on", "Cost", "Size", "Memory", "Fits here", "Licence", "Account",
+                                        "Using now", "Today", "Last failed"])
         #expect(lines.first { $0.label == "Size" }?.value == "—")
+        #expect(lines.first { $0.label == "Licence" }?.value == "—")
+        #expect(lines.first { $0.label == "Today" }?.value == "—")
+        let busy = ActivityModelEntry(id: "b", name: "b", place: .thisMac, provider: "MLX", pagesToday: 12, callsToday: 3,
+                                      licence: "MIT", fitsHere: .wontFit, fitsNote: "needs 9 GB")
+        let busyLines = ModelsWindowModel.inspectorLines(for: busy)
+        #expect(busyLines.first { $0.label == "Today" }?.value == "12 pages · 3 calls")
+        #expect(busyLines.first { $0.label == "Licence" }?.value == "MIT")
+        #expect(busyLines.first { $0.label == "Fits here" }?.value == "\(busy.fitsWords): needs 9 GB")
         #expect(lines.first { $0.label == "Last failed" }?.value == "Model failed to load")
         #expect(ModelsWindowModel.inspectorLines(for: kraken).first { $0.label == "Using now" }?.value == "kraken-lines")
     }
@@ -94,23 +134,43 @@ struct ModelsWindowLayoutTests {
         #expect(ModelsWindowModel.items.first?.items == [.allModels] + items)
         #expect(items.map(\.candidateList) == [.usableNow, .bookmarked, .found])
         #expect(items.allSatisfy { ModelsWindowModel.rows($0, in: [kraken, idle]).isEmpty && $0.section == .models })
-        #expect(ModelsWindowModel.Item.thisMac.candidateList == nil)
+        #expect(ModelsWindowModel.Item.place(.thisMac).candidateList == nil)
     }
 
     private let apple = ActivityModelEntry(id: "this-mac|Apple Intelligence|Foundation Models", name: "Foundation Models",
                                            place: .thisMac, provider: "Apple Intelligence", licence: "Apple")
 
-    @Test("Providers lists every provider the list names, This Mac's first then cloud, each once, with its rows' badge")
+    @Test("the list's providers come This Mac's first then cloud, each once; each place row carries its rows' badge")
     func providersSection() {
         let all = [keyless, kraken, apple, broken, idle]
         #expect(ModelsWindowModel.providers(in: all) == ["Apple Intelligence", "Kraken", "MLX", "Anthropic"])
         let sidebar = ModelsWindowModel.sidebar(all)
-        #expect(sidebar.map(\.section) == [.models, .providers, .setup, .thisMac, .places, .work])
-        let providers = sidebar[1].entries
-        #expect(providers.map(\.title) == ["Apple Intelligence", "Kraken", "MLX", "Anthropic"])
-        #expect(providers.first { $0.title == "MLX" }?.badge == 1)
-        #expect(providers.first { $0.title == "Anthropic" }?.badge == 1)
-        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [4, 0, 2, 1, 2, 2])
+        #expect(sidebar.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup, .work])
+        #expect(sidebar[1].entries.first?.badge == 1)  // chandra failed on this Mac
+        #expect(sidebar[3].entries.first?.badge == 1)  // the Anthropic model has no key
+        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [4, 1, 1, 1, 1, 2, 2])
+    }
+
+    @Test("each where-it-runs section says what running there means; Shared says so when no other Mac shares")
+    func sectionHints() {
+        typealias Sec = ModelsWindowModel.Section
+        #expect(Sec.cloud.hint == "Answers one call at a time for a step run on this Mac.")
+        #expect(Sec.clusters.hint == "Runs a whole recipe there and sends the results back.")
+        #expect([Sec.local, .shared].allSatisfy { $0.hint?.isEmpty == false })
+        #expect([Sec.models, .setup, .work].allSatisfy { $0.hint == nil })
+        #expect(Sec.shared.emptyWords != nil && Sec.local.emptyWords == nil)
+        let words = Sec.allCases.compactMap(\.hint) + Sec.allCases.map(\.title) + Sec.allCases.compactMap(\.emptyWords)
+        #expect(words.allSatisfy { !$0.localizedCaseInsensitiveContains("engine") })
+    }
+
+    @Test("Hugging Face Jobs is a cluster row with its own page, never a cloud provider's")
+    func huggingFaceJobsIsACluster() {
+        let jobs = ModelsWindowModel.Item.huggingFaceJobs
+        #expect(jobs.section == .clusters)
+        #expect(ModelsWindowModel.detail(for: jobs) == .huggingFaceJobs)
+        #expect(ModelsWindowModel.detail(for: .cluster("acenet-1")) == .cluster("acenet-1"))
+        #expect(ModelsWindowModel.rows(jobs, in: [kraken, keyless]).isEmpty)
+        #expect(ModelsWindowModel.sidebar([]).first { $0.section == .cloud }?.entries.contains { $0.item == jobs } == false)
     }
 
     @Test("All Models lists every model, local and cloud; a provider item lists its own, needing-you first")
@@ -119,7 +179,7 @@ struct ModelsWindowLayoutTests {
         #expect(ModelsWindowModel.rows(.allModels, in: all).count == 5)
         #expect(ModelsWindowModel.rows(.provider("MLX"), in: all).map(\.name) == ["chandra", "small"])
         #expect(ModelsWindowModel.rows(.provider("Apple Intelligence"), in: all).map(\.name) == ["Foundation Models"])
-        #expect(ModelsWindowModel.Item.provider("MLX").section == .providers)
+        #expect(ModelsWindowModel.Item.provider("MLX").section == nil)  // Local or Cloud by the catalog's flag
         #expect(ModelsWindowModel.Item.provider("MLX").identifier == "provider.MLX")
     }
 

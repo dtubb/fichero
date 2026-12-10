@@ -116502,7 +116502,13 @@
             "type": "number",
             "nullable": true,
             "title": "Processor Percent",
-            "description": "the last minute's load over its cores, %"
+            "description": "the last minute's load over all its cores, % (capped at 100)"
+          },
+          "fichero_bytes": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Fichero Bytes",
+            "description": "memory the engine and its child processes hold (RSS); null when not measured"
           },
           "gpu": {
             "type": "string",
