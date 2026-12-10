@@ -237,29 +237,30 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 31. `cloud-permission-and-spend` — tier 7 · GAP 1 · BROKEN 0 · Spec: ai/cloud-permission-and-spend.md — caps in Settings, images to the cloud, a refusal with a way through
 32. `Sharing & Pairing — Dead-Simple UX` — tier 7 · GAP 5 · BROKEN 1 · Spec: source/sharing-two-macs.md — spec APPROVED with 27 steps; rename the milestone to sharing-two-macs when triage runs
 33. `export-roundtrip` — tier 7 · GAP 10 · BROKEN 1 · Spec: export/exporter.md — what is exported comes back on import (2026-11-20 review)
-34. `research-operations` — tier 7 · GAP 35 · BROKEN 0 · Spec: ui/research-operations.md — the research pilot: the builder drives it through the Fichero MCP now (Stage 0); then leads, steps, the brief, catalogue adapters and the Pi and Claude Code hook-up
-35. `concepts-and-terms` — tier 7 · GAP 44 · BROKEN 0 · Spec: explore/concepts-and-terms.md — exploring an archive from a word or an idea; the historian's layer in kg/hermeneutic-layer.md (correct, measure, distil: Step 1.6 and Step 3.7)
-36. `hermeneutic-layer` — tier 7 · GAP 12 · BROKEN 2 · Spec: kg/hermeneutic-layer.md — the historian's own readings: sections A to C here, section D in concepts-and-terms (2026-12-09 review)
-37. `search-correct-and-fast` — tier 7 · GAP 50 · BROKEN 21 · Spec: ui/search.md — search that finds what it says and answers in time (2026-11-20 review)
-38. `panes-workspaces` — tier 7 · GAP - · BROKEN - — the shell
-39. `modes-to-panes` — tier 7 · GAP - · BROKEN - — the shell
-40. `library-view-modes` — tier 7 · GAP - · BROKEN - — the shell
-41. `sidebar-crud` — tier 7 · GAP - · BROKEN - — the shell
-42. `menus-and-commands` — tier 7 · GAP - · BROKEN - — the shell
-43. `preview-surface` — tier 7 · GAP - · BROKEN - — the shell
-44. `reader-view` — tier 7 · GAP - · BROKEN - — the shell
-45. `search` — tier 7 · GAP - · BROKEN - — knowledge and finding
-46. `explore` — tier 7 · GAP - · BROKEN - — knowledge and finding
-47. `research` — tier 7 · GAP - · BROKEN - — knowledge and finding
-48. `ai-settings` — tier 7 · GAP - · BROKEN - — engine and providers
-49. `export-pipeline` — tier 7 · GAP - · BROKEN - — output
-50. `historical-text-normalization` — tier 7 · GAP - · BROKEN - — output
-51. `ui-testing-strategy` — tier 7 · GAP - · BROKEN - — testing and release
-52. `ui-test-harness` — tier 7 · GAP - · BROKEN - — testing and release
-53. `release-and-versioning` — tier 7 · GAP - · BROKEN - — testing and release
-54. `test-environment-contract` — track builder-speed · GAP 11 · BROKEN 5 · Spec: testing/test-environment-contract.md — tests never touch the person's real engine registry, libraries or keys (#5266 registers temp libraries in the real registry); the builder's checks rest on it, so the builder's lane works it
-55. `Builder` — track builder-speed · GAP 172 · BROKEN 41 · Spec: harness/building-fichero-locally.md — the harness itself (the milestone was dev-workflows in this file and dev-orchestration-harness on GitHub until the Phase 0 batch); worked beside every tier, with the one-path removals (architecture/one-path.md)
-56. `Security and dependencies` — track security-deps · GAP 29 · BROKEN 0 · Spec: transport/cryptography-policy.md · Also: harness/dependencies.md — security and dependency work from specs and issues: the open security issues by risk class first, then the embedded OpenSSL floor and the hybrid key exchange, keys that can be replaced, a weekly read of every package, pin and toolchain, and a known vulnerability worked the day it is found
+34. `settings-window` — tier 7 · GAP 9 · BROKEN 12 · Spec: ui/settings-window.md — the Mac Settings window as a standard one that holds only preferences: the dead controls and the words first (Stage 1, no ruling needed), then toolbar panes and deep links, then History, Snapshots and the MCP servers out to their own places
+35. `research-operations` — tier 7 · GAP 35 · BROKEN 0 · Spec: ui/research-operations.md — the research pilot: the builder drives it through the Fichero MCP now (Stage 0); then leads, steps, the brief, catalogue adapters and the Pi and Claude Code hook-up
+36. `concepts-and-terms` — tier 7 · GAP 44 · BROKEN 0 · Spec: explore/concepts-and-terms.md — exploring an archive from a word or an idea; the historian's layer in kg/hermeneutic-layer.md (correct, measure, distil: Step 1.6 and Step 3.7)
+37. `hermeneutic-layer` — tier 7 · GAP 12 · BROKEN 2 · Spec: kg/hermeneutic-layer.md — the historian's own readings: sections A to C here, section D in concepts-and-terms (2026-12-09 review)
+38. `search-correct-and-fast` — tier 7 · GAP 50 · BROKEN 21 · Spec: ui/search.md — search that finds what it says and answers in time (2026-11-20 review)
+39. `panes-workspaces` — tier 7 · GAP - · BROKEN - — the shell
+40. `modes-to-panes` — tier 7 · GAP - · BROKEN - — the shell
+41. `library-view-modes` — tier 7 · GAP - · BROKEN - — the shell
+42. `sidebar-crud` — tier 7 · GAP - · BROKEN - — the shell
+43. `menus-and-commands` — tier 7 · GAP - · BROKEN - — the shell
+44. `preview-surface` — tier 7 · GAP - · BROKEN - — the shell
+45. `reader-view` — tier 7 · GAP - · BROKEN - — the shell
+46. `search` — tier 7 · GAP - · BROKEN - — knowledge and finding
+47. `explore` — tier 7 · GAP - · BROKEN - — knowledge and finding
+48. `research` — tier 7 · GAP - · BROKEN - — knowledge and finding
+49. `ai-settings` — tier 7 · GAP - · BROKEN - — engine and providers
+50. `export-pipeline` — tier 7 · GAP - · BROKEN - — output
+51. `historical-text-normalization` — tier 7 · GAP - · BROKEN - — output
+52. `ui-testing-strategy` — tier 7 · GAP - · BROKEN - — testing and release
+53. `ui-test-harness` — tier 7 · GAP - · BROKEN - — testing and release
+54. `release-and-versioning` — tier 7 · GAP - · BROKEN - — testing and release
+55. `test-environment-contract` — track builder-speed · GAP 11 · BROKEN 5 · Spec: testing/test-environment-contract.md — tests never touch the person's real engine registry, libraries or keys (#5266 registers temp libraries in the real registry); the builder's checks rest on it, so the builder's lane works it
+56. `Builder` — track builder-speed · GAP 172 · BROKEN 41 · Spec: harness/building-fichero-locally.md — the harness itself (the milestone was dev-workflows in this file and dev-orchestration-harness on GitHub until the Phase 0 batch); worked beside every tier, with the one-path removals (architecture/one-path.md)
+57. `Security and dependencies` — track security-deps · GAP 29 · BROKEN 0 · Spec: transport/cryptography-policy.md · Also: harness/dependencies.md — security and dependency work from specs and issues: the open security issues by risk class first, then the embedded OpenSSL floor and the hybrid key exchange, keys that can be replaced, a weekly read of every package, pin and toolchain, and a known vulnerability worked the day it is found
 
 ## Parked
 
