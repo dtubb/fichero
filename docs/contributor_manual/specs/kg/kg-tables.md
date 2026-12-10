@@ -190,8 +190,9 @@ Surfaces: `EntitiesLibraryContent` / `EntitiesTableView`, `ClaimsLibraryContent`
 - `kg.claim.speaker-comparison` — **[GAP]** (#4828) `SpeakerComparisonView`, claims compared
   per speaker. Not named before this pass.
 
-Enrichment's two unreachable views (`WikidataEnrichmentSheet`, `HeuristicReviewSheet`) are
-`kg/kg-enrichment.md`'s (→ #4759, already named there) — not duplicated here.
+The unreachable `WikidataEnrichmentSheet` is `kg/kg-enrichment.md`'s (→ #4759); the unreachable
+`HeuristicReviewSheet` and the "Suggested" column and scope of these tables are `kg/kg-predictions.md`'s
+(`kg.predict.similar-statements-are-one-more-method`, `kg.predict.tables-show-open-suggestions`) — not duplicated here.
 
 ### C. Claim CRUD (#4624)
 - `kg.tables.claim.create` [OK] (Pinned: `ClaimsTableCreateTests`.) — a "New Claim" affordance hand-authors a claim, wiring
