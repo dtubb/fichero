@@ -163,8 +163,9 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `setCuration` with an ambiguous server count fetches each requested row in the list by id.
 - `observable.action-and-backup-store-mutators-splice` — **[PARTIAL]** (#7238) `ActionStore.createAction`,
   `.deleteAction` and `.importAction`, `BackupStore.create` and `.delete`, `AuditStore.undo`,
-  `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed. *Not built:* all eight
-  reload or reassign today.
+  `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed. *Built:* all but
+  `AuditStore.undo`. *Not built:* `AuditStore.undo` reloads: the undo writes a new audit row whose id only the
+  `X-Fichero-Audit-Ids` header names, and no route returns one audit row by id.
 - `observable.people-and-library-store-mutators-splice` — **[PARTIAL]** (#7239) `UsersStore.createUser`,
   `.createInvite`, `.setActive` and `.revokeInvite`, `KnownLibraryRegistryStore.remove` and `.noteOpenedLibrary`,
   `KeptExportStore.preview` and `ModelsWindowStore.addByAddress` splice the one row they changed. *Not built:* all
