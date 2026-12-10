@@ -37,3 +37,14 @@ def test_no_source_constructs_a_mutation_log():
 def test_the_detector_finds_a_construction():
     tree = ast.parse("MutationLog(entity_type='X', entity_id='1', operation=op)")
     assert len(list(_mutation_log_calls(tree))) == 1
+
+
+def test_no_source_points_at_the_deleted_mutations_route():
+    offenders = [
+        str(path.relative_to(SRC))
+        for path in sorted(scan_rglob(SRC, "*.py"))
+        if "/api/kg/mutations" in path.read_text(encoding="utf-8")
+    ]
+    assert offenders == [], (
+        f"{offenders} name /api/kg/mutations, a route that no longer exists"
+    )
