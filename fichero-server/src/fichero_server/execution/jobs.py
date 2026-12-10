@@ -4086,6 +4086,19 @@ def snapshot(db: "Database", *, failed_limit: int = 20, archived: bool = False) 
                     f"paused:{kind}" if group[0] == "paused" else f"waiting:{kind}"
                 )  # `queue_of` reads this id
         out.append(row)
+    # A failed row names its exception: the type and text `_with_error_detail` kept, read as two fields, never the whole detail.
+    failed_ids = [r["id"] for r in out if r["failed_at"] is not None]
+    if failed_ids:
+        kept = {
+            jid: json.dumps({"error_type": etype, "error": text})
+            for jid, etype, text in db.execute_fetchall(
+                f"SELECT id, json_extract_string(detail, '$.error_type'), json_extract_string(detail, '$.error') FROM jobs "
+                f"WHERE id IN ({', '.join('?' for _ in failed_ids)})", failed_ids, committed=True)
+            if etype
+        }
+        for r in out:
+            if r["id"] in kept:
+                r["detail"] = kept[r["id"]]
     # How many of each row's waiting jobs are for the page in view (`activity.foreground.one-glyph-not-words`, #6442).
     if in_view_sql != "0" and not archived:
         in_view = dict(db.execute_fetchall(
