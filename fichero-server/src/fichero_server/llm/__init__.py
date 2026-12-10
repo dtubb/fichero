@@ -421,12 +421,14 @@ def model_fallback_summary(entries: list[dict[str, Any]]) -> str | None:
 
 
 def _priced_usd(provider: str, model: str, input_tokens: int | None, output_tokens: int | None,
-                cache_read_tokens: int, place: str | None) -> float | None:
+                cache_read_tokens: int, place: str | None, provider_cost_usd: float | None = None,
+                resolved_model: str | None = None) -> float | None:
     """What one answered call cost by the listed prices (None when it cannot be priced), for the project's spend cap."""
     from fichero_server.llm.usage import price_call
 
     priced = price_call({"provider": provider, "model": model, "input_tokens": input_tokens,
-                         "output_tokens": output_tokens, "cache_read_tokens": cache_read_tokens, "place": place})
+                         "output_tokens": output_tokens, "cache_read_tokens": cache_read_tokens, "place": place,
+                         "provider_cost_usd": provider_cost_usd, "resolved_model": resolved_model})
     return priced.cost_usd if priced.priced else None
 
 
@@ -442,6 +444,8 @@ def _record_usage(
     estimated: bool = False,
     method: str | None = None,
     place: str | None = None,
+    provider_cost_usd: float | None = None,
+    resolved_model: str | None = None,
 ) -> None:
     """Push a usage entry to the active collector (if any) and log at
     INFO. Centralizes the logging shape so chat / chat_structured /
@@ -450,7 +454,9 @@ def _record_usage(
     from fichero_server.llm import spend
 
     if method != "batch":  # a batch's answer was booked by its row, at the batch price (#5940)
-        spend.note_actual(_priced_usd(provider, model, input_tokens, output_tokens, cache_read_tokens, place))
+        spend.note_actual(_priced_usd(provider, model, input_tokens, output_tokens, cache_read_tokens, place,
+                                      provider_cost_usd, resolved_model),
+                          provider_reported=provider_cost_usd is not None)
     bucket = _usage_collector.get()
     if bucket is not None:
         entry: dict[str, Any] = {
@@ -468,6 +474,10 @@ def _record_usage(
             # Where it ran (llm/places.py): a model server off this Mac is not free (#5586).
             "place": place,
         }
+        if provider_cost_usd is not None:
+            entry["provider_cost_usd"] = provider_cost_usd
+        if resolved_model:
+            entry["resolved_model"] = resolved_model
         if method is not None:
             entry["method"] = method
         bucket.append(entry)
@@ -477,7 +487,7 @@ def _record_usage(
     jobs.note_usage({"provider": provider, "model": model, "kind": kind, "input_tokens": input_tokens,
                      "output_tokens": output_tokens, "total_tokens": total_tokens,
                      "cache_read_tokens": cache_read_tokens, "estimated": estimated,
-                     "place": place})
+                     "place": place, "provider_cost_usd": provider_cost_usd, "resolved_model": resolved_model})
 
     marker = "~" if estimated else ""
     estimated_suffix = " (estimated)" if estimated else ""
@@ -1717,7 +1727,8 @@ def record_call_usage(config: LLMConfig, response: Any, kind: str = "chat") -> N
     if usage:
         _record_usage(config.provider, config.model, kind, place=_place_of(config),
                       input_tokens=usage["input_tokens"], output_tokens=usage["output_tokens"],
-                      total_tokens=usage["total_tokens"], cache_read_tokens=usage["cache_read_tokens"])
+                      total_tokens=usage["total_tokens"], cache_read_tokens=usage["cache_read_tokens"],
+                      provider_cost_usd=usage.get("provider_cost_usd"), resolved_model=usage.get("resolved_model"))
 
 
 @contextlib.asynccontextmanager
@@ -1780,6 +1791,8 @@ def _record_batch_usage(
                 output_tokens=usage["output_tokens"],
                 total_tokens=usage["total_tokens"],
                 cache_read_tokens=usage["cache_read_tokens"],
+                provider_cost_usd=usage.get("provider_cost_usd"),
+                resolved_model=usage.get("resolved_model"),
             )
 
 
@@ -2958,12 +2971,34 @@ async def vision(
                 _LLM_RESULT_CACHE[_cache_key] = result
         return result
 
+    # Every reading of a step's levels from one request for the page, on a cloud model (#7336).
+    if not _runs_on_this_mac(config):
+        from fichero_server.llm.cloud_pages import read_together
+
+        asked: list[str] = []
+
+        async def _ask(combined: str) -> str:
+            asked.append(combined)
+            return await vision(images, combined, config, language=language, recognition_only_ok=recognition_only_ok)
+
+        try:
+            mine = await read_together(_ask, prompt, lambda rest: _vision_cache_key(config, rest, images))
+        except ValueError:  # an answer that was no good is not kept: the page's retry asks again
+            with _LLM_RESULT_CACHE_LOCK:
+                for combined in asked:
+                    _LLM_RESULT_CACHE.pop(_vision_cache_key(config, combined, images), None)
+            raise
+        if mine is not None:
+            return mine
+
     # Get LangChain model
     await _ensure_managed_local_provider_ready(config, capability="vision")
     model = get_langchain_model(config)
 
     # Build multimodal message content (LangChain format)
-    content = [{"type": "text", "text": prompt}]
+    from fichero_server.llm.cloud_pages import text_blocks
+
+    content = text_blocks(prompt, config.provider)  # the step's shared instructions first, marked for the providers that cache by marker (#7336)
     for img in images:
         content.append({"type": "image_url", "image_url": {"url": img}})
 
@@ -3723,6 +3758,7 @@ async def chat_structured(
                         config.provider, config.model, "structured", place=_place_of(config),
                         input_tokens=used["input_tokens"], output_tokens=used["output_tokens"],
                         total_tokens=used["total_tokens"], cache_read_tokens=used["cache_read_tokens"],
+                        provider_cost_usd=used.get("provider_cost_usd"), resolved_model=used.get("resolved_model"),
                         method=method,
                     )
                 return answer

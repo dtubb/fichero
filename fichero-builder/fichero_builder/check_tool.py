@@ -82,6 +82,7 @@ class Config:
     local_fallback: bool = False        # the "local" entry may build on this Mac (under the build lock and the disk floor)
     local_min_free_gb: float = 20       # less free than this on this Mac: the local fallback does not run
     routes_file: str = ""               # an OpenAPI JSON at head whose paths are the engine's routes (the guard-data-added-routes rule)
+    bound_exclude: tuple = ()           # globs (fnmatch) of paths the diff bound does not count, e.g. contract snapshots; with `generated`, Generated/ folders and *.generated.*
     generated: tuple = ()               # generated files a rebase may re-bake itself (the contract identity): never hand-merged
     rebake: tuple = ()                  # argv run in the worktree to re-bake them from the merged sources ("{python}" = [check].python)
     rebake_issue: str = ""              # the issue a re-bake commit cites, e.g. "#4705"
@@ -113,6 +114,7 @@ class Config:
     ui_tests: tuple = ()                # -only-testing ids of the segment editor's UI tests; () = no ui rung
     ui_runner: str = ""                 # "host:dir" with a logged-in GUI session; "" = build_remote
     ui: dict = field(default_factory=dict)  # [check.ui]: enforce (report-only until three green runs)
+    worker_test_remote: str = ""        # "host:dir": where `worker-swift-test` runs a worker's named Swift suites (the iMac's tester GUI session); "" = the command refuses
     swift_test_target: str = ""         # the Swift unit-test target ("" = the train runs the whole suite): with it, `swift_affected` picks
     swift_test_dir: str = ""            # the suites under this dir the train's Swift diff can affect, as -only-testing:<target>/<suite>
     swift_canary: tuple = ("AppSourceTests",)  # local.check.swift-canary: the small suite a runner runs, against its kept products, to prove its test host connects
@@ -180,9 +182,9 @@ def load(root) -> Config:
         contract_guards=tuple(c.get("contract_guards", d.contract_guards)), since_guards=dict(c.get("since_guards", {})),
         whole_tests=dict(c.get("whole_tests", {})), spec_dir=c.get("spec_dir", d.spec_dir), check_paths=tuple(c.get("check_paths", d.check_paths)), red_paths=tuple(c.get("red_paths", d.red_paths)), test_globs=tuple(c.get("test_globs", d.test_globs)),
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
-        max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
+        bound_exclude=tuple(c.get("bound_exclude", d.bound_exclude)), max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)),
-        build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
+        build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
         swift_canary_max_age_min=int(c.get("swift_canary_max_age_min", d.swift_canary_max_age_min)),
@@ -1003,7 +1005,10 @@ def _ship(root, cfg: Config, remote: str = "") -> str:
     host, _, base = remote.partition(":")
     # the gate dir and the runner's /tmp are measured apart (#7193): the M4's internal disk sits at 2-4 GB free while its gate dir
     # is on an external disk, so the smaller of the two refused every slot. Each has its own floor.
-    free = _ssh(host, f"df -g {base or '.'} | awk 'NR>1 {{print $4}}'; df -g /tmp | awk 'NR>1 {{print $4}}'", 30).stdout.decode().split()
+    df = _ssh(host, f"df -g {base or '.'} | awk 'NR>1 {{print $4}}'; df -g /tmp | awk 'NR>1 {{print $4}}'", 30)
+    if df.returncode == 255:  # ssh's own failure: its reason, not the "marked down" the next ssh would answer
+        raise OSError(f"{host}: {df.stderr.decode(errors='replace').strip()[-200:]}")
+    free = df.stdout.decode().split()
     gate_free, tmp_free = (free + ["", ""])[:2]
     if gate_free.isdigit() and int(gate_free) < cfg.remote_min_free_gb:  # the iMac is 98% full: never fill it
         raise OSError(f"{host}: {gate_free} GiB free, under {cfg.remote_min_free_gb:g}")
@@ -1275,13 +1280,13 @@ XDIST_CODE = (  # runner-cores (owner 2026-12-03: the runners sat at 10% while w
 # ponytail: `-p xdist.plugin` only with autoload off (a rung's env): with it on, xdist's entry point registers it a second time and pytest refuses
 
 
-def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file: bool = False) -> list[str]:
+def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file: bool = False, report_passed: bool = False) -> list[str]:
     """The engine-shaped command (cwd = the tree root, the pinned `-c`), or with `package` a whole-tests run: its own
     pytest from that package dir, `-c <package>/pyproject.toml` only when it exists, the package dir FIRST on the path
     (so `from tests import x` finds its own `tests`), and only the plugins installed for it. `per_file` (red-on-base's one
     base run, #6873): no `-x`, collection errors do not stop the run, and the last stdout line is `FILE-RESULTS {json}`
     naming each given file "failed" (a failed test or collection error) or "passed"; a file that ran nothing is left out. A whole-tests run (`package`) has no `-x`, so every failing case is reported;
-    only `per_file` adds `--continue-on-collection-errors` and `FILE-RESULTS`."""
+    only `per_file` adds `--continue-on-collection-errors` and `FILE-RESULTS`. `report_passed` adds `-rp`: a `PASSED id` line per passing case."""
     pkg = Path(root) / package if package else None
     conf = (pkg / "pyproject.toml" if _has(root, f"{package}/pyproject.toml") else None) if pkg else (Path(root) / cfg.pytest_config if cfg.pytest_config else None)
     cfgfile = ["-c", str(conf)] if conf else []
@@ -1292,7 +1297,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file
     if pkg:
         paths.insert(0, str(pkg))
         plugins = [x for p in cfg.pytest_plugins if importlib.util.find_spec(p) for x in ("-p", p)]
-    args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else [] if package else ["-x"]), *cfgfile, *plugins,
+    args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else [] if package else ["-x"]), *(["-rp"] if report_passed else []), *cfgfile, *plugins,
             *(f"--deselect={c}" for c in DESELECT[0]), *files]
     # review 5 N5 + review 6 R1: `python -I` (no PYTHONPATH, no cwd); the tree's folders go in RIGHT AFTER the site-packages
     # directory: after it, so a planted src/pluggy.py shadows no installed package, and before what its .pth files add,
@@ -1339,12 +1344,13 @@ def pytest_rung(root, files: list[str], cfg: Config = Config(), timeout_s: float
     return _run("pytest", pytest_argv(root, files, cfg, per_file=BASE_RUN[0]), root, timeout_s, cfg, None, remote=True)
 
 
-def whole_tests_rung(root, tests_dir: str, cfg: Config = Config(), timeout_s: float = 1800) -> dict:  # noqa: B008
+def whole_tests_rung(root, tests_dir: str, cfg: Config = Config(), timeout_s: float = 1800, files: tuple = ()) -> dict:  # noqa: B008
     """One [check.whole_tests] dir run whole as ITS OWN pytest, the way its suite runs everywhere else: cwd = its package
-    dir (the tests dir's parent), so a sibling `tests` package in another project never shadows its `from tests import x`."""
+    dir (the tests dir's parent), so a sibling `tests` package in another project never shadows its `from tests import x`.
+    `files` (package-relative, as a failing id names them): only those files, each case's PASSED line reported."""
     package = str(Path(tests_dir).parent)
     cwd = Path(root) / package
-    argv = pytest_argv(root, [str(Path(root) / tests_dir)], cfg, package=package)
+    argv = pytest_argv(root, [str(cwd / f) for f in files] if files else [str(Path(root) / tests_dir)], cfg, package=package, report_passed=bool(files))
     return _run("pytest", argv, root, timeout_s, cfg, None, cwd=cwd, remote=True)  # safe path from -I, as pytest_rung
 
 
@@ -1389,6 +1395,24 @@ def _by_package(files: list[str]) -> list[list[str]]:
     return list(groups.values())
 
 
+def rerun_files(tree, dirs: tuple, ids: list[str], cfg: Config, timeout_s: float) -> dict:
+    """The step search's rerun: the whole file of each failing case id, run the way its suite runs (a whole-tests dir's package
+    folder and config; an id that is a tree-root path runs engine-shaped). `unplaced` names the files no dir or root path holds."""
+    root, runs, unplaced, by_dir = Path(tree), [], [], {}
+    for f in dict.fromkeys(i.split("::")[0] for i in ids):
+        d = next((d for d in dirs if (root / Path(d).parent / f).is_file()), None)
+        if d is not None:
+            by_dir.setdefault(d, []).append(f)
+        elif (root / f).is_file():
+            by_dir.setdefault("", []).append(f)
+        else:
+            unplaced.append(f)
+    for d, fs in by_dir.items():
+        runs.append(pytest_rung(tree, fs, cfg, timeout_s) if not d else whole_tests_rung(tree, d, cfg, timeout_s, tuple(fs)))
+    return {"ok": bool(runs) and not unplaced and all(r["ok"] for r in runs), "timed_out": any(r.get("timed_out") for r in runs),
+            "unplaced": unplaced, "runs": runs}
+
+
 FILE_RESULT_LINE = re.compile(r"^FILE-RESULTS (\{.*\})\s*$", re.M)
 
 
@@ -1422,6 +1446,7 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
     # a whole_tests FILE (a tree-scanning guardrail test, 2026-11-08) runs engine-shaped beside the changed tests; a dir runs whole
     files = list(dict.fromkeys([*files, *(d for d in whole if d.endswith(".py"))]))
     whole = tuple(d for d in whole if not d.endswith(".py"))
+    expected = len(_by_package(files)) + len(whole)
     for fs in _by_package(files):
         if runs and not runs[-1]["ok"]:
             break
@@ -1431,12 +1456,14 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
             break
         runs.append(_retry_flake(lambda d=d: whole_tests_rung(tree, d, cfg, timeout_s), whole_tests_rung(tree, d, cfg, timeout_s), "green-run"))
     if not runs:  # 2026-11-30 train-20261130-094603: a bisect half with no test files and no whole dirs crashed on runs[-1]
-        return {"argv": [], "exit_code": 0, "ok": True, "seconds": 0.0, "stdout_tail": "nothing to run", "stderr_tail": "", "runs": []}
+        return {"argv": [], "exit_code": 0, "ok": True, "seconds": 0.0, "stdout_tail": "nothing to run", "stderr_tail": "", "runs": [], "complete": True}
     row = next((r for r in runs if not r["ok"]), runs[-1])
     if not row["ok"] and (m := re.search(r"ERROR collecting (\S+).*?\n(?:.*\n)*?(E\s+\w+Error[^\n]*)", row.get("stdout_tail") or "")):
         # a collection error is not a red test (manager 2026-11-02): say which file could not be collected and why
         row = {**row, "stderr_tail": f"could not collect {m.group(1)}: {m.group(2).lstrip('E ').strip()}\n" + (row.get("stderr_tail") or "")}
-    return {**row, "runs": [{k: r[k] for k in ("argv", "exit_code", "ok", "seconds", "stdout_tail", "stderr_tail")} for r in runs]}
+    # complete: every selected package ran; a red package stops the ones after it, so its summary line is not a finished run
+    return {**row, "complete": len(runs) == expected,
+            "runs": [{k: r[k] for k in ("argv", "exit_code", "ok", "seconds", "stdout_tail", "stderr_tail")} for r in runs]}
 
 
 def _isolated(script: Path, root: Path, cfg: Config) -> list[str]:
@@ -2099,7 +2126,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         journal.append("check", state="build-reused", rung=name, detail=f"green at {hit.get('head', '?')[:9]} {hit.get('ts', '')}: {key[:12]}")
         return {"ok": True, "skipped": False, "results": [{"name": "build", "ok": True, "exit_code": 0, "timed_out": False, "seconds": 0,
                                                            "stdout_tail": f"reused: the same build key built green at {hit.get('head', '?')[:9]}", "stderr_tail": "", "reused": key}]}
-    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree-ios' if name == 'build-ios' and cfg.parallel_builds else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
+    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree-ios' if name == 'build-ios' and cfg.parallel_builds else 'worker-tree' if name == WORKER_TEST else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
     if keep_git:
         # the exact commit, never the shared `scan` ref: another ladder's push may have moved it since this run's push
         head = (_lines(root, "rev-parse", "HEAD") or [""])[0]
@@ -2165,7 +2192,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _build_env_red(host, name, (r.get("stderr_tail") or "")[-200:])
         return {"ok": False, "skipped": False, "crashed": True, "remote_env_red": True, "remote": host, "results": [r]}
     if not r["ok"] and name != "perf" and not SOURCE_ERROR.search((r.get("errors") or "") + (r.get("stdout_tail") or "")) \
-            and not (name in ("test", "ui", "swift-core") and TEST_FAILED.search((r.get("stdout_tail") or "") + "\n" + (r.get("stderr_tail") or ""))):
+            and not (name in ("test", "ui", "swift-core", WORKER_TEST) and TEST_FAILED.search((r.get("stdout_tail") or "") + "\n" + (r.get("stderr_tail") or ""))):
         # 2026-12-06: Xcode 27 marks a failed Swift Testing run with an SF Symbol, not ✘, and prints `Failing tests:` on stderr;
         # both were missed, so five real failures read as "the runner could not run the tests" and held every train
         # a red that names no Swift source error is that Mac's (a missing component, a package fetch, a timeout), never the code's
@@ -2185,6 +2212,45 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _build_result_put(key, (_lines(src, "rev-parse", "HEAD") or [""])[0])
     return {"ok": r["ok"], "skipped": False, "results": [r]}
 
+
+
+WORKER_TEST = "worker-test"
+WORKER_SUITE = re.compile(r"^[\w.+-]+/[\w.+-]+$")
+
+
+def worker_swift_test(root, cfg: Config, suites: list[str], wait_min: float = 20.0) -> tuple[int, str]:
+    """`builder worker-swift-test` (a worker's own Swift tests): the named suites, `-only-testing` only, on `[check].worker_test_remote` (the iMac's
+    tester GUI session). The worker's tree (not a stable copy of HEAD) is shipped to its own `worker-tree` there and built in its own
+    `derived-worker-test`, never a train's `build-tree` or `derived`. The runner's heavy lock is the one every build and a train's Swift rung take,
+    waited for at most `wait_min`; so one worker test runs at a time per runner and never inside a train's Swift rung. (exit code, text)."""
+    if not suites or not all(WORKER_SUITE.match(x) for x in suites):
+        return 2, "REFUSED: --suite Target/Suite (one or more), e.g. --suite FicheroTests/AppSourceTests"
+    if not cfg.worker_test_remote or not cfg.swift_tests:
+        return 2, "REFUSED: no [check].worker_test_remote and swift_tests in the pinned rules"
+    base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")
+    cmd = (*base, *(f"-only-testing:{x}" for x in suites), "test")
+    host = cfg.worker_test_remote
+    try:
+        r = _remote_build(root, replace(cfg, build_remote=host, build_tree=""), cmd, WORKER_TEST, reuse=False, timeout_s=cfg.build_timeout_s, lock_wait_s=wait_min * 60)
+    except TimeoutError:  # the local build lock stayed held (another worker's run on this account): the same "busy" as the runner's lock
+        r = {"lock_busy": True}
+    if r is None:
+        return 2, f"COULD NOT RUN: {host} is not reachable"
+    if r.get("lock_busy"):
+        return 2, f"WAITED {wait_min:g} min: {host} is busy (a train's Swift rung or another worker's test holds its lock); run it again later"
+    row = (r.get("results") or [{}])[0]
+    if r.get("remote_env_red"):
+        return 2, f"COULD NOT RUN on {host}: {env_red_why(row)} (log {row.get('log', '-')})"
+    if r["ok"]:
+        return 0, f"GREEN: {', '.join(suites)} on {host}"
+    try:
+        full = Path(row["log"]).read_text(errors="replace") if row.get("log") and Path(row["log"]).is_file() else ""
+    except OSError:
+        full = ""
+    full = full or (row.get("stdout_tail") or "") + "\n" + (row.get("stderr_tail") or "")
+    msgs = [ln.strip() for ln in full.splitlines() if ISSUE_LINE.search(ln)][:40]
+    cases = failing_cases(full)
+    return 1, "RED: " + (f"{len(cases)} failing case(s)" if cases else "no failing case named (a build error?)") + "\n" + "\n".join([*cases, *msgs] or [(row.get("errors") or full)[-1500:]]) + f"\nlog {row.get('log', '-')}"
 
 
 def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
@@ -2456,6 +2522,13 @@ def _changes(root, since: str, head: str, *extra: str) -> list[tuple[str, str, s
     return out
 
 
+def _bound_excluded(path: str, cfg: Config) -> bool:
+    """A path the diff bound leaves out: `[check].generated`, a `Generated/` folder, `*.generated.*`, or a `[check].bound_exclude` glob."""
+    parts = path.split("/")
+    return (path in cfg.generated or "Generated" in parts[:-1] or ".generated." in parts[-1]
+            or any(fnmatch.fnmatchcase(path, g) for g in cfg.bound_exclude))
+
+
 def diff_bound(root, since: str, head: str, cfg: Config, maintainer: bool = False) -> dict:
     """The diff since the item's start stays inside a size bound (files and added+removed lines). A maintainer batch is
     not bound (owner 2026-11-02: the bound is for a jailed worker's range; review splits a big batch by size); its row
@@ -2465,15 +2538,19 @@ def diff_bound(root, since: str, head: str, cfg: Config, maintainer: bool = Fals
         return {**_git(root, "diff", "--numstat", f"{since}...{head}"), "name": "diff-bound"}
     r = _git(root, "rev-parse", "--short", head)  # a typed shell of the result
     rows = [ln.split("\t") for ln in out if ln.count("\t") == 2]
+    skipped = [r for r in rows if _bound_excluded(r[2], cfg)]  # generated output and contract snapshots are not the step's own work
+    rows = [r for r in rows if r not in skipped]
+    skipped_lines = sum(int(a) + int(d) for a, d, _ in skipped if a.isdigit() and d.isdigit())
     lines = sum(int(a) + int(d) for a, d, _ in rows if a.isdigit() and d.isdigit())
+    note = f" (+{len(skipped)} generated files, {skipped_lines} lines, not counted)" if skipped else ""
     msg = ""
     if len(rows) > cfg.max_files:
-        msg = f"diff bound: {len(rows)} files, over {cfg.max_files}"
+        msg = f"diff bound: {len(rows)} files, over {cfg.max_files}{note}"
     elif lines > cfg.max_lines:
-        msg = f"diff bound: {lines} lines, over {cfg.max_lines}"
+        msg = f"diff bound: {lines} lines, over {cfg.max_lines}{note}"
     if maintainer:
-        return {**r, "name": "diff-bound", "ok": True, "stdout_tail": f"maintainer batch, not bound: {len(rows)} files, {lines} lines", "stderr_tail": ""}
-    return {**r, "name": "diff-bound", "ok": not msg, "stderr_tail": msg}
+        return {**r, "name": "diff-bound", "ok": True, "stdout_tail": f"maintainer batch, not bound: {len(rows)} files, {lines} lines{note}", "stderr_tail": ""}
+    return {**r, "name": "diff-bound", "ok": not msg, "stdout_tail": f"{len(rows)} files, {lines} lines{note}", "stderr_tail": msg}
 
 
 def data_only(root, since: str, head: str, f: str) -> bool:
@@ -2764,12 +2841,24 @@ def _keep_base_reds(ids: list[str], since: str, line: str) -> None:
         f.write_text(json.dumps(d, indent=1))
 
 
+def _tree_ids(tree, ids: list[str], whole: tuple) -> dict[str, str]:
+    """{failing id: the same id from the tree root}. A whole-tests run's ids are relative to ITS rootdir (the tests dir, or its
+    package), so the engine-shaped base run from the root found none of them (exit 4) and every whole-tests red was NOT RUN."""
+    root, out = Path(tree), {}
+    dirs = ("", *(p for d in whole if not d.endswith(".py") for p in (d, str(Path(d).parent))))
+    for i in ids:
+        f, sep, case = i.partition("::")
+        pre = next((p for p in dirs if (root / p / f).is_file()), "")
+        out[i] = (str(Path(pre) / f) + sep + case) if pre else i
+    return out
+
+
 def _judge_head_red(here: dict, base, head_tree, files: list[str], whole: tuple, cfg: Config, timeout_s: float, since: str, sha: str) -> dict:
     """A red head run judged by its failing test ids (never the output tail). Exit non-zero with no failing id: rerun once, then NOT RUN
     with the exit status. Failing ids that all fail on base too (the base run is the ids themselves, on the base tree) are a `base-red`
     row and base-reds.json, and the head runs again without them, so a head-only failure behind them still shows. Any head-only id is a
-    plain red naming N on head, M of them on base, the ids: no approve action.
-    ponytail: the ids of a whole-tests dir run are relative to its package, so the base run finds none of them and they stay head-only."""
+    plain red naming N on head, M of them on base, the ids: no approve action. A whole-tests run names its ids from its own pytest
+    rootdir (the tests dir or its package), so the base run gets them placed in the tree first (`_tree_ids`)."""
     left_out: list[str] = []
     seen: list[str] = []
     on_base: set[str] = set()
@@ -2793,11 +2882,13 @@ def _judge_head_red(here: dict, base, head_tree, files: list[str], whole: tuple,
             seen += [i for i in ids if i not in seen]
             BASE_RUN[0] = True
             try:
-                b = pytest_rung(base, ids, cfg, timeout_s)
+                placed = _tree_ids(base, ids, whole)
+                b = pytest_rung(base, list(placed.values()), cfg, timeout_s)
             finally:
                 BASE_RUN[0] = False
-            now = set(_failing_ids(b))
-            if not b.get("ok") and not now:  # local.reliable.base-not-run-is-not-run: a timed-out or lost base run never passes on base
+            on_b = set(_failing_ids(b))
+            now = {i for i in ids if placed[i] in on_b}
+            if not b.get("ok") and not on_b:  # local.reliable.base-not-run-is-not-run: a timed-out or lost base run never passes on base
                 why = f"the base run of {len(ids)} failing id(s) {'timed out' if b.get('timed_out') else 'did not run'} and named no failing id"
                 journal.append("check", state="not-run", rung="red-on-base", reason="base not run", detail=why)
                 return {**here, "ok": True, "not_run": True, "skipped": False, "stdout_tail": f"NOT RUN: {why}", "stderr_tail": ""}

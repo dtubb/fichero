@@ -94,6 +94,12 @@ struct ImageEditUndoActionKey: FocusedValueKey {
     typealias Value = FocusedLibraryAction
 }
 
+/// The image editor answering ⌘⇧Z by putting back the edit step ⌘Z last dropped (#7260). Its own key, for the
+/// same reason as `ImageEditUndoActionKey`.
+struct ImageEditRedoActionKey: FocusedValueKey {
+    typealias Value = FocusedLibraryAction
+}
+
 /// The focused Reader's current lens, and the setter for it (R3).
 ///
 /// The pane head and the View menu render the SAME value through this: one

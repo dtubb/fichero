@@ -535,6 +535,14 @@ def test_a_stored_interval_of_zero_means_daily(tmp_path: Path, monkeypatch) -> N
     assert len(storage_snapshots.run_due_scheduled_snapshots()) == 1
 
 
+def test_a_new_known_library_defaults_to_a_daily_interval() -> None:
+    from fichero_server.models import KnownLibrary
+
+    library = KnownLibrary(path="/tmp/Default.fichero")
+
+    assert library.snapshot_interval_seconds == storage_snapshots.DAILY_SNAPSHOT_INTERVAL_SECONDS == 86400.0
+
+
 @pytest.mark.asyncio
 async def test_periodic_snapshot_loop_creates_snapshot_when_enabled(
     tmp_path: Path,
@@ -724,3 +732,29 @@ def test_valid_registry_loads_without_warnings(
         "corrupt" in rec.message.lower() or "Could not read" in rec.message
         for rec in caplog.records
     )
+
+
+def test_daily_snapshots_keep_the_newest_ten_and_a_pinned_one(tmp_path: Path, monkeypatch) -> None:
+    from datetime import timedelta
+
+    _use_snapshot_state(monkeypatch, tmp_path)
+    library_path = tmp_path / "TenAndPinned.fichero"
+    _create_library_with_document(library_path)
+    _register_known_library(library_path)  # default retention
+
+    first = storage_snapshots.run_due_scheduled_snapshots()
+    assert len(first) == 1
+    pinned = first[0].model_copy(update={"is_pinned": True})
+    storage_snapshots._save_snapshot_record(pinned)
+
+    db_file = library_path / "fichero.duckdb"
+    now = first[0].created_at
+    for day in range(1, 13):
+        now = first[0].created_at + timedelta(days=day, minutes=1)
+        changed = (first[0].created_at + timedelta(days=day)).timestamp()
+        os.utime(db_file, (changed, changed))
+        assert len(storage_snapshots.run_due_scheduled_snapshots(now=now)) == 1
+
+    snapshots = storage_snapshots.list_snapshots(library_name="TenAndPinned")
+    assert pinned.id in {s.id for s in snapshots}
+    assert len([s for s in snapshots if not s.is_pinned]) == 10

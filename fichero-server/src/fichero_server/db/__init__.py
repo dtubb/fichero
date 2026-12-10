@@ -2953,14 +2953,15 @@ class Database(DatabaseEmbeddingMixin):
             if (hydrated := self._hydrate_row(KnowledgeEntity, columns, row)) is not None
         ]
 
-    def _legacy_all_note_rows(self) -> list[BaseModel]:
-        """Read Note rows without any node-tree bridge logic."""
+    def _legacy_all_note_rows(self, where: str | None = None) -> list[BaseModel]:
+        """Read Note rows without any node-tree bridge logic (optionally a fixed WHERE on ``n``)."""
         from fichero_server.models.knowledge import Note
 
         sql_table = self._sql_table_name(Note)
         self._ensure_table(Note)
         with self._lock:
-            rows = self._execute(f"SELECT * FROM {sql_table}", fetch="all")
+            clause = f" WHERE {where}" if where else ""
+            rows = self._execute(f"SELECT n.* FROM {sql_table} AS n{clause}", fetch="all")
             columns = [desc[0] for desc in self.conn.description]
         return [
             hydrated
@@ -5413,7 +5414,17 @@ class Database(DatabaseEmbeddingMixin):
         if not table_exists or int(table_exists[0] or 0) == 0:
             return
 
-        for note in self._legacy_all_note_rows():
+        # Only a note whose mirror is missing or older than it needs writing: every save already
+        # rewrites its mirror, which carries the note's `updated_at` (#5228).
+        from fichero_server.models import Document
+
+        stale = f"""
+            NOT EXISTS (
+                SELECT 1 FROM {self._sql_table_name(Document)} AS d
+                WHERE d.id = n.id AND d.updated_at IS NOT DISTINCT FROM n.updated_at
+            )
+        """
+        for note in self._legacy_all_note_rows(where=stale):
             self._save_note_document(note)
 
     def _backfill_milestone_documents(self) -> None:
@@ -6469,14 +6480,21 @@ class Database(DatabaseEmbeddingMixin):
             if table_name in self._lance_tables():
                 table = self.lance.open_table(table_name)
                 data = self._coerce_vectors_to_existing_schema(table_name, table, data)
+                replaced = False
                 if replace:
+                    rows_before = table.count_rows()
                     for row in data:
                         key = row.get(key_field)
                         if key is None:
                             continue
                         safe_key = str(key).replace("'", "''")
                         table.delete(f"{key_field} = '{safe_key}'")
+                    replaced = table.count_rows() < rows_before
                 table.add(data)
+                if replaced:
+                    # A re-embed that replaced a row leaves the old row's table version on disk; compact now, not at
+                    # the next interval, so the repair does not grow the vector table (#4617).
+                    self.compact_vectors(table_name, grace=timedelta(0))
             else:
                 # EXPLICIT types for columns that are all-None in the first
                 # batch: letting arrow infer them pins the column to Null and
@@ -6534,7 +6552,9 @@ class Database(DatabaseEmbeddingMixin):
         else:
             self._vector_append_counts[table_name] = count
 
-    def compact_vectors(self, table_name: str | None = None) -> dict[str, bool]:
+    def compact_vectors(
+        self, table_name: str | None = None, grace: timedelta | None = None
+    ) -> dict[str, bool]:
         """Compact (optimize) one or all LanceDB vector tables.
 
         Merges accumulated micro-fragments into larger files and prunes old
@@ -6558,7 +6578,7 @@ class Database(DatabaseEmbeddingMixin):
                     results[name] = False
                     continue
                 try:
-                    self.lance.open_table(name).optimize(cleanup_older_than=_VECTOR_PRUNE_GRACE)
+                    self.lance.open_table(name).optimize(cleanup_older_than=_VECTOR_PRUNE_GRACE if grace is None else grace)
                     self._vector_append_counts[name] = 0
                     results[name] = True
                 except Exception as exc:  # noqa: BLE001

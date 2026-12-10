@@ -1067,9 +1067,25 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             if name == "guards":  # a known-gap row for an endpoint this candidate adds is the candidate's, not the pinned copy (#7196)
                 stricter += tuple(f for f in check_tool.new_route_gap_files(repo, base, cand, cfg, pinned) if f not in stricter)
             tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")), stricter_from_head=stricter)
-            if name == "whole-tests" and only:  # the step search: only those cases, on one step alone
-                r = check_tool.green_runs(tree, list(only), (), cfg, 1800)
-                return bool(r.get("ok")), "\n".join((x.get("stdout_tail") or "") for x in r.get("runs") or [r])[-3000:]
+            if name == "whole-tests" and only:  # the step search: the whole file of each named case, on one step alone
+                from fichero_builder import ci
+                r = check_tool.rerun_files(tree, check_tool._whole_tests(files, cfg), list(only), cfg, 1800)
+                said = "\n".join((x.get("stdout_tail") or "") for x in r["runs"])[-3000:]
+                named = set(ci.failing(said))
+                if r["unplaced"]:
+                    return None, f"whole-tests: NOT RUN: no whole-tests dir or tree path holds {', '.join(r['unplaced'])}"
+                if r["ok"]:
+                    return (None, f"whole-tests: NOT RUN: the rerun executed no test case\n{said[-600:]}") if INFRA_WORDS.search(said) else (True, said)
+                if r["timed_out"]:
+                    return None, f"whole-tests: NOT RUN: the rerun timed out\n{said[-600:]}"
+                if named & set(only):
+                    return False, said
+                if not named:
+                    return (None, f"whole-tests: NOT RUN: the rerun executed no test case\n{said[-600:]}") if INFRA_WORDS.search(said) else (False, said)
+                # only other cases are red: the selected ones count as passing only when the output shows each of them passed
+                if all(f"PASSED {i}" in said for i in only):
+                    return True, said
+                return None, f"whole-tests: NOT RUN: the rerun did not show the selected cases passing\n{said[-600:]}"
             if name == "guards" and only:
                 g = guards_on(cand, list(only))
                 return bool(g.get("ok")), "\n".join(f"{x['name']}: {'ok' if x.get('ok') else 'red'}" for x in g.get("results") or [])
@@ -1123,8 +1139,10 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             return None, r.get("held") or "no build runner reachable"
         if r.get("not_run") and not r.get("ok"):  # train-20261202: a 16 s row that never ran counted as red and a step was blamed; held, never red
             return None, (r.get("stdout_tail") or "the check did not run")[-3000:]
-        row = (r.get("results") or [{}])[0]
+        row = next((x for x in r.get("results") or [] if not x.get("ok")), (r.get("results") or [{}])[0])  # the row that failed, not the first
         out = (r.get("stdout_tail") or row.get("errors") or row.get("stdout_tail") or "")[-3000:]
+        if name == "build" and not r.get("ok") and row.get("errors"):  # the compiler errors first, then the failed row's own tail
+            out = f"{row.get('name') or name} red\n{row['errors']}\n--- tail ---\n{row.get('stdout_tail') or ''}"[:3000]
         if name == "swift-tests" and not r.get("ok") and not r.get("not_run"):
             ok, said, said_facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: run_on_base(base, "swift-tests", lambda t: check_tool.swift_tests(t, cfg, suites, left())), selection=sel, time_left=left())
             facts.last = {**getattr(facts, "last", {}), **{k: r[k] for k in ("selected", "ran", "cut_at_s", "never_ran") if k in r}, **said_facts}
@@ -1173,7 +1191,22 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             try:
                 btree = check_tool._scratch_tree(repo, base, pinned, cfg, overlay=False)
                 b = check_tool.green_runs(btree, [], dirs, cfg, 1800)
-                return {"ok": bool(b.get("ok")), "failing": ci.failing("\n".join((x.get("stdout_tail") or "") for x in b.get("runs") or [b]))}
+                bfail = ci.failing("\n".join((x.get("stdout_tail") or "") for x in b.get("runs") or [b]))
+                if not b.get("ok") and b.get("complete") is False:  # a red package stopped the later ones: the base did not run them all
+                    # ids of a whole dir are package-relative (`tests/test_x.py::t`); a whole FILE runs engine-shaped, root-relative
+                    pyfiles = [d for d in dirs if d.endswith(".py")]
+                    groups, nran = check_tool._by_package(pyfiles), len(b.get("runs") or [])
+                    unrun_files = {x for g in groups[nran:] for x in g}  # the file groups after the last one that ran
+                    unrun_dirs = [d for d in dirs if not d.endswith(".py")][max(0, nran - len(groups)):]
+
+                    def unjudged(f: str) -> bool:
+                        if f in unrun_files:
+                            return True
+                        homes = [d for d in dirs if not d.endswith(".py") and (Path(btree) / Path(d).parent / f).is_file()]
+                        return not homes and f not in pyfiles or any(d in unrun_dirs for d in homes)
+                    if any(unjudged(c.split("::")[0]) for c in failing):
+                        return {"ok": False, "failing": []}  # a candidate red may lie in a package the base never reached: unjudged
+                return {"ok": bool(b.get("ok")), "failing": bfail}
             finally:
                 if btree:
                     check_tool.drop_tree(repo, btree)

@@ -1558,6 +1558,17 @@ app.add_middleware(_no_model_in_get.NoModelWorkInGet)
 from fichero_server.actions import answered_rows as _answered_rows  # noqa: E402
 
 app.add_middleware(_answered_rows.NamesItsAuditRows)
+_openapi_without_audit_headers = app.openapi
+
+
+def _openapi_naming_audit_headers() -> dict:
+    """The contract declares the audit-row headers on every changing answer, once, here."""
+    if app.openapi_schema is None:
+        _answered_rows.declare_headers(_openapi_without_audit_headers())
+    return app.openapi_schema
+
+
+app.openapi = _openapi_naming_audit_headers  # type: ignore[method-assign]
 _no_model_in_get.install_handler(app)
 from fichero_server.core import egress as _egress  # noqa: E402
 

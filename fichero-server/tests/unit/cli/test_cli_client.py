@@ -632,6 +632,8 @@ def test_request_picks_up_token_after_startup_gap(monkeypatch, tmp_path):
     monkeypatch.delenv("FICHERO_API_KEY", raising=False)
     monkeypatch.setattr(client_module, "_TOKEN_PATH", token_path)
     monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", tmp_path / "cli-session.json")
+    # the real app-container key file would make two keys and a #5419 health probe
+    monkeypatch.setattr(client_module, "_CONTAINER_TOKEN_PATH", tmp_path / "absent-container")
 
     seen: list[httpx.Request] = []
 
@@ -658,12 +660,16 @@ def test_request_picks_up_token_after_startup_gap(monkeypatch, tmp_path):
     assert seen[0].headers["authorization"] == "Bearer fresh-token"
 
 
-def test_request_picks_up_library_path_after_startup_gap(monkeypatch):
+def test_request_picks_up_library_path_after_startup_gap(monkeypatch, tmp_path):
     """A client created before the active library path is available should
     attach it once the window sets FICHERO_LIBRARY_PATH."""
 
     monkeypatch.delenv("FICHERO_API_KEY", raising=False)
     monkeypatch.delenv("FICHERO_LIBRARY_PATH", raising=False)
+    # the machine's real key files would make two keys and a #5419 health probe (a second request)
+    monkeypatch.setattr(client_module, "_TOKEN_PATH", tmp_path / "absent-key")
+    monkeypatch.setattr(client_module, "_CLI_SESSION_PATH", tmp_path / "cli-session.json")
+    monkeypatch.setattr(client_module, "_CONTAINER_TOKEN_PATH", tmp_path / "absent-container")
 
     seen: list[httpx.Request] = []
 

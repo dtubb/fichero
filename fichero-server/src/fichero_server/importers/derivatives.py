@@ -53,6 +53,7 @@ EMBED_KIND = "embed"
 EMBED_KNOWLEDGE_KIND = "embed-knowledge"  # subject "claims" or "entities"
 NLP_KIND = "nlp-draft"
 EDITED_KIND = "edited-picture"
+SEGMENT_KIND = "segment-lines"  # Kraken's line segmentation of a page image (`importer.segmentation-automatic-no-toggle`)
 
 # Types whose derivative is worth generating eagerly. Everything else keeps the
 # existing lazy path (the storage endpoints still call ensure_thumbnail on a
@@ -88,6 +89,33 @@ def needs_nlp(doc: Document) -> bool:
     from fichero_server.importers.nlp_draft import needs_nlp as _needs_nlp
 
     return _needs_nlp(doc)
+
+
+def segmenter_available() -> bool:
+    """Whether Kraken can segment on this machine: it ships in the bundle (no download), so an engine without it, or whose
+    native libraries do not load, queues no segmentation and the import goes on without draft lines."""
+    from fichero_server.llm.kraken_runtime import runtime_status
+
+    return bool(runtime_status()["loads"])
+
+
+def needing_segmentation(db: "Database", docs: list[Document]) -> list[str]:
+    """The ids of the page images that have no lines yet: an image (a PDF's pages are cut from it later), with no regions
+    artifact and no line segment on it. A page whose lines came with the import (ALTO, PAGE) or an earlier segmentation is left."""
+    from fichero_server.models import Artifact, Segment
+    from fichero_server.models.segments import SegmentPass
+
+    images = [doc.id for doc in docs if doc.file_type == FileType.image]
+    if not images:
+        return []
+    found = {a.document_id for a in db.query_fields_in(Artifact, ("document_id", "artifact_type"), "document_id", images)
+             if a.artifact_type == "regions"}
+    passes = {p.id: p.document_id for p in db.query_fields_in(SegmentPass, ("id", "document_id", "deleted_at"), "document_id", images)
+              if not p.deleted_at}
+    if passes:
+        found |= {passes[s.pass_id] for s in db.query_fields_in(Segment, ("pass_id", "kind", "deleted_at"), "pass_id", list(passes))
+                  if s.kind == "line" and not s.deleted_at}
+    return [doc_id for doc_id in images if doc_id not in found]
 
 
 def needs_embedding(doc: Document) -> bool:
@@ -143,6 +171,15 @@ def queue_derivatives(
     queued = [
         doc.id for doc in docs if needs_derivative(doc) or needs_embedding(doc)
     ]
+    if not arrived and queued:
+        # A page whose thumbnail job finished while the page is still pending (it waits for its embed) has its thumbnail:
+        # the open does not give it a second thumbnail row (`importer.resume.no-twin-rows-at-open`).
+        from fichero_server.db import activity_queries
+
+        made = activity_queries.subjects_with_done_job(
+            db if db is not None else _library_db(library), THUMBNAIL_KIND, queued
+        )
+        queued = [doc_id for doc_id in queued if doc_id not in made]
     # The run's Search embeds these pages once after reading (ruling 5, #6186): no per-page embed now.
     # A page with no text has nothing to embed: its thumbnail landing is what ends `pending` and counts it.
     embed_queued = [] if EMBED_KIND in taken else [
@@ -155,12 +192,15 @@ def queue_derivatives(
         if auto_nlp_enabled() and NLP_KIND not in taken else []
     )
     futures: list[Future] = []
-    if not queued and not nlp_queued:
+    segment_db = db if db is not None else _library_db(library)
+    # No setting: a page image with no lines is segmented in the background, if Kraken is here (`segmenter_available`).
+    segment_queued = needing_segmentation(segment_db, docs) if docs and segmenter_available() else []
+    if not queued and not embed_queued and not nlp_queued and not segment_queued:
         return futures
     from fichero_server.execution import jobs
 
     register_job_kinds()
-    db = db if db is not None else _library_db(library)
+    db = segment_db
     # Thumbnails run on their own lane, so an image never waits behind a
     # ~1.3s embed of an earlier page (user, live 2026-08-19). The NLP draft
     # runs on the model lane with the embeds, never interleaved with them
@@ -171,6 +211,7 @@ def queue_derivatives(
         jobs.enqueue_many(db, THUMBNAIL_KIND, queued, held=not arrived)
         + jobs.enqueue_many(db, EMBED_KIND, embed_queued, held=not arrived)
         + jobs.enqueue_many(db, NLP_KIND, nlp_queued, held=not arrived)
+        + jobs.enqueue_many(db, SEGMENT_KIND, segment_queued, held=not arrived)
     )
 
     def committed() -> None:
@@ -923,6 +964,17 @@ class DerivativeFailed(Exception):
     in_words = True  # its message is the row's words (`jobs.failed_reason`)
 
 
+#: Page ids the thumbnail stage has counted while their embed job was still to run: the embed stage skips their count.
+_counted_at_thumbnail: set[str] = set()
+
+
+def _embed_job_is_open(db: "Database", doc_id: str) -> bool:
+    """The page's embed job has not finished (waiting, running or paused)."""
+    from fichero_server.db import activity_queries
+
+    return activity_queries.job_is_open(db, EMBED_KIND, doc_id)
+
+
 def _thumbnail_stage(doc_id: str, library: str) -> Path | None:
     """Generate one document's thumbnail and announce it IMMEDIATELY — the
     change event used to wait behind that document's ~1.3s embed, so the grid
@@ -951,6 +1003,12 @@ def _thumbnail_stage_body(doc_id: str, library: str, ends_the_page: list[bool]) 
         return None
     db, doc = opened
     if not needs_embedding(doc):
+        ends_the_page.append(True)
+    elif needs_derivative(doc) and doc.file_type != FileType.pdf and _embed_job_is_open(db, doc_id):
+        # A page with text is counted when its thumbnail lands; the embed that follows does not count it again
+        # (`importer.scale.prepare-pages-counts-what-lands`). Its status stays `pending` until the embed ends.
+        # ponytail: the embed job's row is read when this thumbnail lands; an embed that ends in that instant counts it too.
+        _counted_at_thumbnail.add(doc_id)
         ends_the_page.append(True)
 
     thumb: Path | None = None
@@ -986,7 +1044,7 @@ def _thumbnail_stage_body(doc_id: str, library: str, ends_the_page: list[bool]) 
         metadata["derivative_error"] = error
     else:
         metadata.pop("derivative_error", None)
-        if ends_the_page and doc.status == Status.pending:
+        if ends_the_page and doc_id not in _counted_at_thumbnail and doc.status == Status.pending:
             doc.status = Status.completed
             completed = True
     # Save ONLY on a real change: this stage can run concurrently with the
@@ -1134,7 +1192,10 @@ def _embed_stage(doc_id: str, library: str) -> None:
         # NO per-doc document.updated here — see the docstring. The bulk-embed
         # flood re-fired heavy content loads and made the UI unusable.
     finally:
-        _progress_tick(library)
+        if doc_id in _counted_at_thumbnail:
+            _counted_at_thumbnail.discard(doc_id)  # its thumbnail already counted this page
+        else:
+            _progress_tick(library)
 
 
 #: One page's names draft at a time: the import's NLP job and a run's `read-names-again` can reach one page at once on
@@ -1325,6 +1386,16 @@ def _thumbnail_job(db: "Database", doc_id: str) -> Path | None:
     return thumb
 
 
+def _segment_job(db: "Database", doc_id: str) -> None:
+    """The segmentation kind: Kraken finds the page's regions and lines and saves them as the page's `regions` artifact,
+    the same call the Find Regions step makes. A page with no image to look at saves nothing."""
+    from fichero_server.api.change_stream import emit_change
+    from fichero_server.recipes import regions
+
+    regions.find_regions(db, [doc_id], "", "kraken:blla", provider="kraken", person=False, progress=False)
+    emit_change(_library_of(db), type="document.updated", document_ids=[doc_id], actor="derivatives")
+
+
 def _embed_job(db: "Database", doc_id: str) -> None:
     """The embed kind: the stage, loud (a failure ends the job failed in words, owner 2026-11-13)."""
     token = LOUD.set(True)
@@ -1385,6 +1456,7 @@ def register_job_kinds() -> None:
     jobs.register_kind(NLP_KIND, lambda db, doc_id: _nlp_stage(doc_id, _library_of(db)),
                        model="spacy", name="Read names (NLP draft)",
                        lane="embed")  # a small model: runs beside the big ones, never the heavy lane
+    jobs.register_kind(SEGMENT_KIND, _segment_job, model="kraken:blla", name="Find lines")  # the model lane, as Find Regions' pages
     # The import's "Processing imported pages" row (`background_jobs_snapshot`, id `derivatives`)
     # stands for these stages: its Pause and Stop reach them, its details show each (#5621, #5623).
-    jobs.register_queue("derivatives", (THUMBNAIL_KIND, EMBED_KIND, NLP_KIND), "Processing imported pages")
+    jobs.register_queue("derivatives", (THUMBNAIL_KIND, EMBED_KIND, NLP_KIND, SEGMENT_KIND), "Processing imported pages")

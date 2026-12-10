@@ -197,16 +197,17 @@ struct EngineReadinessProbe {
         if let expectedNonce, health.nonce != expectedNonce {
             // The responder is NOT the child we launched. Say so, with the PID,
             // rather than letting the caller infer "never started" from silence.
-            let who = health.pid.map(String.init) ?? "unknown"
-            let echoed = health.nonce ?? "none"
             // Built as one String first: an OSLogMessage cannot be assembled by
             // concatenation, and the whole detail is safe to log publicly.
-            let detail = "nonce \(echoed) is not ours (\(expectedNonce)); responder PID \(who)"
+            let detail = "nonce \(health.nonce ?? "none") is not ours (\(expectedNonce)); "
+                + "responder PID \(health.pid.map(String.init) ?? "unknown")"
             probeLogger.warning(
                 "readiness: health=200 but \(detail, privacy: .public) → identityMismatch"
             )
             return .identityMismatch(pid: health.pid)
         }
+        // The engine this app expects answered health: the requests held at launch may be sent.
+        EngineReadyGate.shared.open()
         let registryStart = clock.now
         let registryStatus = await fetchRegistryObservation().status
         let registryMs = Self.ms(clock.now - registryStart)

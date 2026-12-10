@@ -72,3 +72,23 @@ def test_a_retry_flows_a_redone_page_through_the_steps_it_was_waiting_for():
 def test_a_retry_whose_earliest_step_fails_the_page_again_keeps_it_waiting():
     retry = [{"state": "partial", "failed_ids": ["p2"]}, {"state": "waiting", "waiting_on": {"p2": "lines"}}, {"state": "waiting"}]
     assert runner._held_for_inputs(CARDS, retry, 2, ["p2"]) == ([], {"p2": "lines"})
+
+
+def test_a_page_another_step_gave_its_input_is_not_held_by_the_one_that_failed():
+    """A take is met by any one of its givers (`|`, `card_inputs`): Names reads Read's lines when Correct failed on the page
+    (`source.recipe.start-runs-the-steps`, #5498, #5684). Held only when every giver of the take failed or holds it."""
+    fixes = {**CORRECT, "gives": ["line_readings"]}
+    names = {"card": "workflow", "job": "find-names-tag-words", "steps": ["names"],
+             "takes": ["line_readings|page_reading"], "gives": ["mentions"]}
+    steps = [{"state": "done"}, {"state": "done"}, {"state": "failed", "failed_ids": ["p1"]}, {"state": "waiting"}]
+    assert runner._held_for_inputs([LINES, READ, fixes, names], steps, 3, ["p1"]) == (["p1"], {})
+    steps[1] = {"state": "partial", "failed_ids": ["p1"]}
+    assert runner._held_for_inputs([LINES, READ, fixes, names], steps, 3, ["p1"]) == ([], {"p1": "read"})
+
+
+def test_a_step_failed_on_some_pages_does_not_block_the_next_for_the_others_7334():
+    """A page that fails Read stops only that page: Normalise still runs on the pages Read already gave (#7334)."""
+    failed_some = {"state": "failed", "already_done": 28, "failed_ids": ["p1"]}
+    assert runner._blocked(CARDS, [{"state": "done"}, failed_some, {"state": "waiting"}], 2) is None
+    gave_none = {"state": "failed", "failed_ids": ["p1"]}
+    assert runner._blocked(CARDS, [{"state": "done"}, gave_none, {"state": "waiting"}], 2) is not None

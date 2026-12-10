@@ -1506,7 +1506,7 @@ def test_a_batch_that_touches_no_build_path_skips_the_build_without_ever_taking_
     cfg = ct.Config(build=("true",), build_paths=("fichero/",))
     r = ct.build("/nowhere", ["README.md", "fichero-builder/fichero_builder/queue.py"], cfg)
     assert r == {"ok": True, "skipped": True, "results": []} and taken == [], "no build path: no lock, no wait"
-    monkeypatch.setattr(ct, "_build_locked", ct._heavy("xcodebuild (the build rung)")(lambda root, changed, cfg: {"ok": True, "skipped": False, "results": []}))
+    monkeypatch.setattr(ct, "_build_locked", ct._heavy("xcodebuild (the build rung)")(lambda root, changed, cfg, *_: {"ok": True, "skipped": False, "results": []}))
     assert ct.build("/nowhere", ["fichero/App.swift"], cfg)["skipped"] is False and taken == ["xcodebuild (the build rung)"], "a Swift change takes it"
 
 
@@ -1601,7 +1601,7 @@ def test_the_build_runs_on_the_build_remote_with_its_own_derived_data_and_falls_
         ran.append((name, argv, as_jail))
         return {"name": name, "argv": argv, "exit_code": 0, "ok": True, "timed_out": False, "seconds": 1, "stdout_tail": "", "stderr_tail": ""}
     monkeypatch.setattr(ct, "run_command", run)
-    monkeypatch.setattr(ct, "_build_locked", lambda root, changed, cfg: {"ok": True, "skipped": False, "results": [{"here": True}]})
+    monkeypatch.setattr(ct, "_build_locked", lambda root, changed, cfg, *_: {"ok": True, "skipped": False, "results": [{"here": True}]})
     cfg = ct.Config(build=("xcodebuild", "-derivedDataPath", "/Users/Shared/fichero-worker/derived", "-disableAutomaticPackageResolution", "build"),
                     build_paths=("fichero/",), build_remote="air:~/fichero-gate")
     r = ct.build(str(tmp_path), ["fichero/A.swift"], cfg)

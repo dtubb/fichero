@@ -6,10 +6,12 @@ from __future__ import annotations
 import time
 
 from fichero_server.execution import jobs
+from fichero_server.workflows.tools import vision_base
 from tests.unit.jobs.test_a_run_does_not_juggle_models_5939 import KRAKEN, VLM, _finish, _hand_in, _lane_with
 
 
 def test_a_two_model_recipe_over_20_pages_loads_exactly_two_models_7211(db, monkeypatch):
+    monkeypatch.setattr(vision_base._KrakenPageGate, "in_flight", 0)  # a page another test left in the gate holds the lane for Kraken
     lane = _lane_with(db, monkeypatch)
     lane.loaded_model = None
     loads: list[str] = []

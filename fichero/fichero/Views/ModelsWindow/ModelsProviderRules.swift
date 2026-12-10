@@ -123,11 +123,30 @@ enum ModelsProviderRules {
         return (added.filter { $0.state.needsYou } + added.filter { !$0.state.needsYou }, kept.filter { !$0.isAdded })
     }
 
+    /// The sidebar's provider rows split by where they run (owner 2026-12-09): Local holds the catalog's local entries
+    /// (runtimes and built-ins), Cloud the rest, each the added rows (needing you first) and, while searching, the available
+    /// ones too. The catalog's own `isLocal` flag decides; nothing else.
+    static func sidebarSplit(_ rows: [Row], query: String) -> (local: [Row], cloud: [Row]) {
+        let found = groups(rows, query: query)
+        let shown = found.added + (query.trimmingCharacters(in: .whitespaces).isEmpty ? [] : found.available)
+        return (shown.filter(\.isLocal), shown.filter { !$0.isLocal })
+    }
+
     /// What the provider page offers for the key, by the row's state: nothing for a provider that takes none, Replace and
     /// Remove with a key saved, Save without one.
     static func keyActions(_ row: Row) -> [String] {
         guard row.takesKey, row.isAdded else { return [] }
         return row.state == .needsKey ? ["Save to Keychain"] : ["Replace Key", "Remove Key", "Test"]
+    }
+
+    /// The local runtime's own controls a provider page carries (`models.providers.settings-links-here`): the app's managed
+    /// runtimes (`ManagedLocalRuntime`) show their downloadable models; MLX also its runtime provisioning and its services'
+    /// Start and Stop. Any other provider, none.
+    enum RuntimeControls: Equatable, Sendable { case none, models, runtimeAndModels }
+
+    static func runtimeControls(_ row: Row) -> RuntimeControls {
+        guard row.isLocal, ManagedLocalRuntime.contains(row.type) else { return .none }
+        return row.type == "omlx" ? .runtimeAndModels : .models
     }
 
     /// Where the provider runs, in words.

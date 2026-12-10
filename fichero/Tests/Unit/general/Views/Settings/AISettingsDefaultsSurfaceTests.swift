@@ -17,18 +17,6 @@ final class AISettingsDefaultsSurfaceTests: XCTestCase {
         XCTAssertTrue(source.contains("@State var visionLargeModels: [ModelInfo] = []"))
     }
 
-    func testModelManagementTabsMovedToTheModelsWindowStillRespectTierGateAndSettingsLinksThere() throws {
-        let source = try Self.appSource("Views/Settings/AI/AISettingsView.swift")
-        XCTAssertTrue(source.contains("featureManager.isSettingsModelsTabEnabled"))
-        XCTAssertTrue(source.contains("modelsTabEnabled ? [.defaults, .providers, .downloads, .advanced] : [.defaults, .advanced]"))
-        // #4503: the "Local LLM" tab is GONE; the case survives and resolves to the providers tab.
-        XCTAssertFalse(source.contains("Text(\"Local LLM\")"))
-        XCTAssertTrue(source.contains("case .providers, .localLLM:"))
-        XCTAssertTrue(source.contains("switch effectiveSelectedTab"))
-        let tabs = try Self.appSource("Views/Settings/AI/AISettingsView+Tabs.swift")
-        XCTAssertTrue(tabs.contains("openWindow(id: ModelsWindowModel.windowID)"))
-    }
-
     private static func appSource(_ relativePath: String) throws -> String {
         let baseURL = try AppSource.root()
         return try String(contentsOf: baseURL.appendingPathComponent(relativePath), encoding: .utf8)

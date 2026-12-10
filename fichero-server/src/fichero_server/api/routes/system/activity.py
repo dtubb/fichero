@@ -721,6 +721,7 @@ class TreeTool(BaseModel):
     seconds: Optional[float] = None
     tokens: int = 0
     cost_usd: Optional[float] = Field(None, description="null unless the call is priced")
+    cost_estimated: bool = Field(False, description="`cost_usd` is a price-list figure, not the provider's own charge (#7331)")
     place: Optional[str] = None
 
 
@@ -759,6 +760,8 @@ class JobTree(BaseModel):
     tokens: int = Field(0, description="the model tokens used under this one")
     cost_usd: Optional[float] = Field(
         None, description="what its model calls cost, from the vendored price list; null unless every one is priced")
+    cost_estimated: bool = Field(False, description=(
+        "`cost_usd` includes a price-list figure, not only the provider's own charge: shown as \"estimated\" (#7331)"))
     unpriced_models: list[str] = Field(default_factory=list, description="models under it the price list does not know")
     places: dict[str, int] = Field(default_factory=dict, description=(
         "where the model calls under this one ran, and how many went to each place: this_mac, own_machine, "
@@ -1164,7 +1167,7 @@ async def list_background_jobs(
                 # A row paused for a cause a person removes carries its fix, as a failed run does (#6588).
                 failure=(await asyncio.to_thread(job_queue.paused_failure, db, row["id"], reason)
                          if state == "paused" and row["count"] == 1
-                         else job_queue.failed_failure(reason) if state == "failed" and row["count"] == 1 else None),
+                         else job_queue.failed_failure(reason, row.get("detail")) if state == "failed" and row["count"] == 1 else None),
             )
         )
 
@@ -1877,7 +1880,8 @@ class ThisMac(BaseModel):
 
     memory_used_bytes: Optional[int] = None
     memory_total_bytes: Optional[int] = None
-    processor_percent: Optional[float] = Field(default=None, description="the last minute's load over its cores, %")
+    processor_percent: Optional[float] = Field(default=None, description="the last minute's load over all its cores, % (capped at 100)")
+    fichero_bytes: Optional[int] = Field(default=None, description="memory the engine and its child processes hold (RSS); null when not measured")
     gpu: Optional[str] = Field(default=None, description="the GPU as the chip names it; null when nothing names it")
     lanes: list[LaneLoad] = Field(default_factory=list)
 

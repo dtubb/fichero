@@ -122,6 +122,9 @@ def test_velocity_names_steps_waiting_to_land_with_no_train_for_20_min():
     assert "train-stalled" not in _hits([_at(600, "train", id="t1", result="green")], waiting)
     assert "train-stalled" not in _hits([_at(1800, "train", id="t1", result="green")], _lanes("train", train_since=NOW - 300))
     assert "train-stalled" not in _hits([_at(1800, "train", id="t1", result="green")], _lanes("train", train_id="t2"))  # a train runs
+    stale = _lanes("train", "landed", "parked", train_since=NOW - 7200)
+    stale[1]["steps"][0]["train_id"] = stale[2]["steps"][0]["train_id"] = "old"
+    assert _hits([_at(1800, "train", id="t1", result="green")], stale)["train-stalled"] == 30, "a stale train_id on a landed or parked step hides no stall"
 
 
 def test_velocity_names_a_train_size_of_one_with_four_steps_waiting():

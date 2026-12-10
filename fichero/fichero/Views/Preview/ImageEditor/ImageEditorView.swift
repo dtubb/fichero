@@ -240,6 +240,14 @@ struct ImageEditorView: View {
                         run: { Task { await model.undoLastStep() } }
                     )
                 )
+                // ⌘⇧Z puts back the step ⌘Z dropped (#7260); its own key, one publisher per key.
+                .focusedSceneValue(
+                    \.imageEditRedoAction,
+                    FocusedLibraryAction(
+                        isEnabled: model.canRedoStep && !model.isBusy,
+                        run: { Task { await model.redoLastStep() } }
+                    )
+                )
         }
     }
 }

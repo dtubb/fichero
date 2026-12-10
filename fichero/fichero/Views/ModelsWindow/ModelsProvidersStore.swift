@@ -23,10 +23,11 @@ final class ModelsProvidersStore {
             let added = try await service.listProviders()
             rows = Self.rows(catalog: catalog, added: added)
             failure = nil
-        } catch is CancellationError {
+        } catch where error.isCancellationError {
+            // A dropped read (the view's task restarted), bare or inside the OpenAPI `ClientError`: not a failure.
             return
         } catch {
-            failure = error.localizedDescription
+            failure = error.inWords
         }
     }
 
@@ -38,7 +39,7 @@ final class ModelsProvidersStore {
             let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty { try await service.setAPIKey(providerType: type, apiKey: trimmed) }
         } catch {
-            failure = error.localizedDescription
+            failure = error.inWords
             return false
         }
         failure = nil
@@ -57,7 +58,7 @@ final class ModelsProvidersStore {
 
     private func change(_ work: () async throws -> Void) async -> Bool {
         do { try await work() } catch {
-            failure = error.localizedDescription
+            failure = error.inWords
             return false
         }
         failure = nil
@@ -74,7 +75,7 @@ final class ModelsProvidersStore {
             case .failed: return "Did not work: \(result.message)"
             }
         } catch {
-            return "Could not test: \(error.localizedDescription)"
+            return "Could not test: \(error.inWords)"
         }
     }
 

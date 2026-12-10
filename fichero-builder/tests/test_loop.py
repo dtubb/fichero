@@ -2391,7 +2391,8 @@ def test_silent_run_needs_a_live_run_a_quiet_log_and_a_quiet_pane(tmp_path, monk
     monkeypatch.setattr(queue, "_now", lambda: 1000 + 1801)
     alive, acts = [True], [""]
     monkeypatch.setattr(queue, "run_alive", lambda j, feed: alive[0])
-    monkeypatch.setattr(queue, "tmux_as_worker", lambda j, *a: acts[0])
+    # real tmux reads a bare "=name" as a SESSION and prints "" (rc 0); only "<session>:=<name>" names the window
+    monkeypatch.setattr(queue, "tmux_as_worker", lambda j, *a: acts[0] if a[a.index("-t") + 1] == "harness:=m1" else "")
     assert "no output for ever" in queue.silent_run(J, lane_, 1800), "no window, a quiet log, a live run"
     acts[0] = str(1000 + 1000)
     assert queue.silent_run(J, lane_, 1800) == "", "a pane with output in the last 30 min is a worker at work"
@@ -3164,3 +3165,23 @@ def test_the_land_gate_reads_the_range_its_review_read_when_the_local_land_branc
     store.write_text("{}")
     land_tool.write_verdict(store, r, land_tool.review_base(r, "landbr", head), head)
     assert land_tool.unreviewed(r, "landbr", head, store) == []
+
+
+def test_a_kill_run_leaves_no_window_of_the_lane_and_a_gone_session_is_reaped_before_its_restart(monkeypatch):
+    """local.run.one-pane-per-lane: a restart leaves exactly one window for the lane (2026-12-09: 51 windows for ~14 lanes)."""
+    class J:
+        user, sudo = "w", "sudo"
+    wins = {"@1": "m1", "@2": "m1", "@3": "other"}
+    calls = []
+
+    def tmux(j, *a):
+        calls.append(a)
+        if a[0] == "list-windows":
+            return "\n".join(f"{w}\t{n}\tclaude" for w, n in wins.items())
+        if a[0] == "kill-window":
+            wins.pop(a[a.index("-t") + 1])
+        return ""
+    monkeypatch.setattr(queue, "tmux_as_worker", tmux)
+    monkeypatch.setattr(queue, "kill_pids", lambda j, pids: None)
+    queue.kill_run(J, {"id": "m1", "feed": ""})
+    assert wins == {"@3": "other"}, "both windows of the lane are closed, another lane's is not"

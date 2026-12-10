@@ -8,8 +8,8 @@
 // MARKETING_VERSION stays UNQUOTED: xcconfig values are raw tokens, and quotes
 // would leak verbatim into CFBundleShortVersionString.
 
-MARKETING_VERSION = 2026.12.09
-CURRENT_PROJECT_VERSION = 23
+MARKETING_VERSION = 2026.12.10
+CURRENT_PROJECT_VERSION = 49
 
 // App Store configuration: Sparkle.framework is deleted from the bundle (#5730), so the binary must
 // not load it strongly (#7106). The SPM product ignores the PBXBuildFile Weak attribute, so the link

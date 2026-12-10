@@ -128,7 +128,7 @@ LANES = {
     "images": 2,
     "remote": 2,
     "database": 1,
-    "network": 4,
+    "network": 8,  # a cloud step has 8 pages in flight per provider (#7336)
     "search": 2,
     "recipes": 1,
     "tries": 2,
@@ -1068,6 +1068,7 @@ def _tool_of(entry: dict[str, Any]) -> dict[str, Any]:
         "seconds": entry.get("seconds"),
         "tokens": call.total_tokens,
         "cost_usd": call.cost_usd if call.priced else None,
+        "cost_estimated": call.cost_source == "price_list",
         "place": call.place,
     }
 
@@ -1342,6 +1343,7 @@ def tree(db: "Database", job_id: str) -> dict[str, Any] | None:
         node["tokens"] = totals.total_tokens
         node["cost_usd"] = totals.cost_usd if totals.priced else None
         node["unpriced_models"] = totals.unpriced_models
+        node["cost_estimated"] = totals.cost_estimated
         # Where the calls under it ran, and how many went to each place (`ai.where.row-names-the-place`, #5582);
         # a call recorded before places carries none and is not counted under a guess.
         places: dict[str, int] = {}
@@ -4479,6 +4481,15 @@ def delete_jobs(db: "Database", ids: list[str], states: list[str] | None = None,
     return deleted, skipped
 
 
+def _marked_stopped(detail: str | None) -> str | None:
+    """A row's detail text with `"stopped": true`, so its kind's `names` can say "stopped at" in the launch alert."""
+    try:
+        parsed = json.loads(detail) if detail else {}
+    except ValueError:
+        return detail
+    return json.dumps({**parsed, "stopped": True}) if isinstance(parsed, dict) else detail
+
+
 def stopped_at_quit(db: "Database") -> list[dict[str, Any]]:
     """The top-level rows the open held (`HELD_AT_OPEN_REASONS`: what the quit left unfinished, a synced folder's new files), for the launch alert:
     id, kind, name, subject, done/total when known, when they last started. Nothing a person paused, nothing failed.
@@ -4497,7 +4508,7 @@ def stopped_at_quit(db: "Database") -> list[dict[str, Any]]:
         [*HELD_AT_OPEN_REASONS, *queued],
         committed=True,
     ):
-        named = _named_by_its_kind(db, {"id": job_id, "kind": kind, "subject": subject, "detail": detail})
+        named = _named_by_its_kind(db, {"id": job_id, "kind": kind, "subject": subject, "detail": _marked_stopped(detail)})
         out.append({"id": job_id, "kind": kind, "name": named or kind_name(kind), "subject": subject, "started_at": started_at})
     for prefix, (kinds, name) in QUEUES.items():
         marks = ", ".join("?" for _ in kinds)
@@ -6334,15 +6345,23 @@ def paused_failure(db: "Database", job_id: str, reason: str | None) -> Any:
     return _failure.of_kind(kind, folder_for=subject.partition(":")[0] if kind == "export-folder-gone" else None)
 
 
-def failed_failure(reason: str | None) -> Any:
+def failed_failure(reason: str | None, detail: str | dict | None = None) -> Any:
     """The failure a FAILED job row is listed with (`RunFailure`: words, fix, buttons), read back from the row words
-    `failed_reason` wrote; a reason that keeps its own words is `unexpected` with those words (#6354, #6597)."""
+    `failed_reason` wrote; a reason that keeps its own words is `unexpected` with those words (#6354, #6597).
+    `detail` is the row's detail: the exception type and text `_with_error_detail` kept, so the failure names why (#7334)."""
     from fichero_server.llm import failure as _failure
 
     kind = _failure.kind_of_failed_reason(reason)
-    if kind is not None:
-        return _failure.of_kind(kind)
-    return _failure.of_kind("unexpected").model_copy(update={"words": reason or _failure.row_words("unexpected")})
+    built = (_failure.of_kind(kind) if kind is not None
+             else _failure.of_kind("unexpected").model_copy(update={"words": reason or _failure.row_words("unexpected")}))
+    if isinstance(detail, str):
+        try:
+            detail = json.loads(detail) if detail else None
+        except ValueError:
+            detail = None
+    if isinstance(detail, dict) and detail.get("error_type"):
+        built = built.model_copy(update={"exception_type": str(detail["error_type"]), "detail": str(detail.get("error") or "")})
+    return built
 
 
 def _pause_for_close(db: "Database", live: list[str] | None) -> None:

@@ -296,7 +296,7 @@ KNOWN_VIOLATIONS: dict[str, int] = {
     "fichero-server/tests/unit/export  [tests]": 11,
     "fichero-server/tests/unit/finddocs  [tests]": 1,
     "fichero-server/tests/unit/jobs  [tests]": 128,
-    "fichero-server/tests/unit/kg  [tests]": 25,
+    "fichero-server/tests/unit/kg  [tests]": 24,
     "fichero-server/tests/unit/packaging  [tests]": 1,
     "fichero-server/tests/unit/transport  [tests]": 28,
     "scripts  [no alias module]": 1,

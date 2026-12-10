@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Defaults + Advanced Tab Views
+// MARK: - Defaults page
 
 extension AISettingsView {
 
@@ -186,6 +186,9 @@ extension AISettingsView {
             // Readers for the open project (#5611): the model finder's Settings host.
             SettingsModelFinderSection()
 
+            generationSection
+            promptSection
+
             Section {
                 Label(
                     "Per-tool overrides in the workflow editor take precedence.",
@@ -264,76 +267,28 @@ extension AISettingsView {
         }
     }
 
-    /// Settings' link to the window whose sidebar rows are the providers.
+    /// Generation and prompt: the sections that were Settings' Advanced tab, now the end of the Defaults page.
     @ViewBuilder
-    var modelsMovedLink: some View {
-        HStack {
-            Text("Every provider is a row in the Models & Cluster window, where you find, add and set up its key.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("Open Models & Cluster…") { openWindow(id: ModelsWindowModel.windowID) }
-                .accessibilityIdentifier("settings.ai.openModelsWindow")
+    private var generationSection: some View {
+        Section("Generation") {
+            HStack {
+                Text("Temperature")
+                Slider(value: temperatureBinding, in: 0...2, step: 0.1)
+                Text(temperatureDisplay)
+                    .monospacedDigit()
+                    .frame(width: 30)
+            }
+            TextField("Max Tokens", text: $store.defaults.maxTokens)
+                .textFieldStyle(.roundedBorder)
         }
-        .padding(.horizontal)
-        .padding(.top, 8)
-    }
-
-    /// Models & Providers — the single home for every provider, cloud AND
-    /// on-device (Daniel, 2026-09-05).
-    ///
-    /// Each local runtime (MLX/spaCy/Kraken/Whisper) is a PROVIDER ROW whose
-    /// detail carries its own on-device controls: the installable-model catalog
-    /// (size, Download, progress, Delete), the runtime provisioning block (MLX),
-    /// and the managed-service start/stop. The separate "MLX Runtime" block that
-    /// used to sit under a divider here is GONE — its controls now live beside
-    /// the provider they belong to, in `ProviderDetailView` via
-    /// `LocalRuntimeModelsView`. So `providersTab` is just the providers browser,
-    /// filling the tab. (Kept out of a `ScrollView` for the #4531 reason: the
-    /// `PlatformHSplitView` needs a bounded height, not an unbounded scroll axis,
-    /// or its list collapses.)
-    @ViewBuilder
-    var providersTab: some View {
-        ProvidersView()
-            .environment(appState.providerService)
-            .environment(appState.modelService)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder
-    var downloadsTab: some View {
-        LocalModelsSettingsView()
-    }
-
-    // `localLLMTab` is GONE (#4503) — its one view now renders inside
-    // `providersTab`. Deleted rather than left as an unreachable alias, so
-    // there is no second place for MLX settings to drift back into.
-
-    @ViewBuilder
-    var advancedTab: some View {
-        Form {
-            Section("Clusters") {
-                ClustersSettingsSection()
-            }
-
-            Section("Generation") {
-                HStack {
-                    Text("Temperature")
-                    Slider(value: temperatureBinding, in: 0...2, step: 0.1)
-                    Text(temperatureDisplay)
-                        .monospacedDigit()
-                        .frame(width: 30)
-                }
-                TextField("Max Tokens", text: $store.defaults.maxTokens)
-                    .textFieldStyle(.roundedBorder)
-            }
-
-            Section("Prompt") {
-                TextField("Prompt Prefix (prepended to all prompts)", text: $store.defaults.promptPrefix, axis: .vertical)
-                    .lineLimit(3...6)
-            }
+    private var promptSection: some View {
+        Section("Prompt") {
+            TextField("Prompt Prefix (prepended to all prompts)", text: $store.defaults.promptPrefix, axis: .vertical)
+                .lineLimit(3...6)
         }
-        .formStyle(.grouped)
     }
 }
 

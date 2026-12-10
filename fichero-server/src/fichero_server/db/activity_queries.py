@@ -18,6 +18,29 @@ def stage_rows(db: Any, kinds: Sequence[str], since: Optional[datetime]) -> list
                                [*kinds, *([since] if since is not None else [])])
 
 
+def job_is_open(db: Any, kind: str, subject: str) -> bool:
+    """A job of this kind on this subject has not finished (waiting, running or paused)."""
+    return db.execute_fetchone(
+        "SELECT 1 FROM jobs WHERE kind = ? AND subject = ? AND state IN ('waiting', 'running', 'paused')",
+        [kind, subject]) is not None
+
+
+def subjects_with_done_job(db: Any, kind: str, subjects: Sequence[str]) -> set[str]:
+    """The subjects among `subjects` that have a job of this kind in state done."""
+    made: set[str] = set()
+    for start in range(0, len(subjects), 500):
+        chunk = list(subjects[start : start + 500])
+        marks = ", ".join("?" for _ in chunk)
+        made.update(
+            row[0]
+            for row in db.execute_fetchall(
+                f"SELECT DISTINCT subject FROM jobs WHERE kind = ? AND state = 'done' AND subject IN ({marks})",
+                [kind, *chunk],
+            )
+        )
+    return made
+
+
 def running_job_kinds(db: Any) -> list[str]:
     """The kind of every job running now, one entry per job."""
     return [kind for (kind,) in db.execute_fetchall("SELECT kind FROM jobs WHERE state = 'running'")]

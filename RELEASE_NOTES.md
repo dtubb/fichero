@@ -2,412 +2,215 @@
 
 *Full commit-level history, day by day, lives in [`CHANGELOG.md`](CHANGELOG.md).*
 
-## 2026.12.09
-What changed since 2026.12.05.
+## 2026.12.10
+What changed since 2026.12.09.
 
 ### What's new
 
-- No milestone: 12 things finished.
+- importer: 8 things finished.
 - undo-trash-rollback: 7 things finished.
-- importer: 6 things finished.
-- observable-data-layer: 5 things finished.
-- audited-action-layer: 5 things finished.
-
-### observable-data-layer
-
-- Inspector: KG claim read/writes into ClaimStore; ContentV2 onto ArtifactStore; drop forwarded services; tests (#3186), closed
-- Store in-place updates: sidebar multi-delete still refreshes per item; change-stream apply still reloads wholesale (#4824), closed
-- BundledFonts fetches /api/fonts with a hand-built path; use the generated client (and declare the font-file route's reply as binary so it can) (#5263), closed
-- Segment edits refresh by two routes: a NotificationCenter post beside the change stream (#7232), closed
-- The view guardrails cite the old architecture document; point them at the spec and remove it (#7233), closed
-- ArtifactStore, AnnotationStore and NoteStore splice a created or updated change event (#7234), in progress
-- The users, known-library, kept-export and models-window stores' mutators splice (#7239), in progress
-- The wholesale-reload allowlist holds no violation and the scan refuses a new one (#7261), in progress
+- engine-startup-lifecycle: 3 things finished.
+- No milestone: 3 things finished.
+- source-model: 2 things finished.
 
 ### audited-action-layer
 
-- Per-thread Database + per-thread RLock give zero cross-thread write serialization; mixed direct/DBWriter write model races (the #2430/#2462 class is systemic) (#2508), closed
-- CLI keystone: route corpus importers + writes through the audited action registry (#1848) over HTTP under a real per-user token (#2888), closed
-- Contract tests: pin CLI auth/audit/authz semantics (part of #2888) (#2980), in progress
-- HELD(perimeter): actor_from_request() silently falls back to 'system' actor — attribution forgery risk (#2023) (#3129), in progress
-- hygiene(engine): audit residual direct mutations after action migration (#4084), in progress
-- Re-apply the recovered audited/invertible research tools onto the post-rename paths (#4435), closed
-- One audited action layer: ~25 mutating kg / entity routes still bypass it (sweep after #4829) (#4831), in progress
-- Two logs for one change: MutationLog and its undo route retire in favour of ActionAudit (#7228), closed
-- Entity merge and split keep a third trail: EntityMergeAudit and /api/kg/entity-curation/audit fold into ActionAudit (#7229), closed
-- Agent-write policy is a second gate that gates nothing: fold it into registry.invoke (#7230), in progress
-- Undo coverage: every baseline gap records a decided reason, not 'no undo registration' (#7231), in progress
+- HELD(perimeter): actor_from_request() silently falls back to 'system' actor — attribution forgery risk (#2023) (#3129), closed
 
 ### engine-startup-lifecycle
 
-- Confirm a cold embedded launch paints and stays responsive, with port-conflict semantics unchanged (#3928), in progress
-- 182 sites drop the engine's error body: case .undocumented(let statusCode, _) (#3931), in progress
-- Launch: 2 main-thread hangs (~601ms + ~991ms) during launch — Time Profiler (#3979), in progress
-- Launch: pre-main ~2.9s (Dev) — Sparkle maps on main ~384ms, libSystem atfork static init ~729ms; the 1.69s debug-dylib map is dev-only (#3980), in progress
-- EPIC: make library open/load/close TRANSACTIONAL — one explicit per-library state machine (the ready-edge, done right) (#3989), in progress
-- Ratchet app launch time: pre-main and time-to-first-frame on a release build (#4441), in progress
-- Launch takes ~36s to 'first authenticated ready' in Dev Local (LibraryManager init at ~19s) — profile and ratchet it (#4538), in progress
+- Library/Inspector live updates should not remain paused during normal use (#3403), closed
+- Engine bundle is 1.0 GB / 272 dylibs — trim it (litellm+botocore ~84MB is cost-lookup only) (#3929), in progress
+- Verify the engine's library-path handling under the MAS sandbox container HOME (#3982), closed
+- Launch is slow: every restored library is opened before the app is ready (24 s measured), and each open retries the failing BIGINT widening (#5228), in progress
+- CLI picks the key of the engine it dials up front (by port, socket or a key file per engine), never the newest file (#5419), closed
 - Crash on launch: AppKit 'too many Update Constraints passes' while SwiftUI measures a move-transitioned AppKit control (2026.09.20, macOS 27.0.1) (#5628), in progress
-- Port 8765 'Use it' adopts an engine with no contract check (sibling of #6244) (#6262), closed
-- Dev engine restarted 6 times in one day, each time rotating the launch secret, so a running app can't authenticate (#6532), in progress
-- Dev Local: Run in Xcode should start its engine by itself (#7104), in progress
-- Engine restart is written six times outside the lifecycle controller: keep one restart path (#7244), closed
-- Dev engines start by a second route that skips main(): keep one engine start route (#7247), closed
-- Launch: one summary line with each step's time and budget, held on a release build (#7262), in progress
-- Refusals the app reads are declared: a check on app-called operations that send a sentence (#7265), closed
+- At launch the app calls the engine socket before the embedded engine listens: N callers fail and retry, folder access for projects is refused (#6375), in progress
 
 ### importer
 
-- Import: dead/duplicated FE surface — unused DragDropModel, two conflicting IngestMode enums ("LINK" vs "link"), legacy ImportService types, name-matched Inbox routing (#3288), closed
+- Structured transcript ingest: timecoded segments + speaker diarization as artifacts (#975), in progress
+- Pluggable corpus importer: folder of (image + colocated JSON sidecar, XMP-style) → general import (#1632), in progress
+- Large imports (100k images): granular, non-blocking progress surfaced in the Activity monitor (#3308), in progress
 - Migrate off PyMuPDF (AGPL) to pypdfium2 — commercial-lane blocker (#4609), in progress
-- Folder import doesn't pair ALTO with its image when the stated filename differs in case (.JPG vs .jpg) (#5220), closed
+- Repair-only re-drop pays for a full re-embed, and lance appends instead of replacing (#4617), closed
+- Kraken segmentation does not run automatically at import (ratified: no toggle, auto-provisioned) (#4822), closed
+- Show images above ~64 MP through tiles or downsampled previews; look into the derivatives queue stalls (#5183), in progress
+- Intake records a page only once it is copied or has a resolvable source (Copy, Leave in place, Move) (#5818), in progress
+- Originals: bookmarks survive renames/moves; Locate Originals relinks a whole folder; 'Original unavailable' offers Retry that finds and relinks (#6733), in progress
+- Missing originals: ask once per open and after a relink, not per folder; give up on a slow volume after 10 s (#6828), closed
+- Import: A page with no text gets an embed job that does nothing and is what ends `pending`; the Prepare pages count do (#6833), closed
 - Import: The edited-image cache is a full-size PNG per page per edit version, made in the request, never removed (#6834), closed
-- Import: one body imports a file; uploads and the research save go through import.file (#7240), closed
-- Import: one set importer; staged uploads are handed to import_file_set (#7241), closed
 - One language detector: lang_detect and spacy_ner use multilingual.detect_language (#7242), closed
-- PDF pages render through pypdfium2 (first half of #4609) (#7243), in progress
+- PDF pages render through pypdfium2 (first half of #4609) (#7243), closed
+- Import resume, engine: the held count starts from what is made; no twin row for a finished job; the synchronous action writes its import row (#7245), in progress
+- Import resume, alert: the stopped-at wording, Dismiss tested, the alert run against the one-item list (#7246), closed
+- Formats that land without text say why: .doc, HEIC, audio and video with no transcript (#7263), in progress
 
 ### undo-trash-rollback
 
-- Purge answers 503: 'no snapshot could be taken' because CHECKPOINT meets an open write transaction (test_purge_hard_deletes_document_and_kg_rows) (#5858), closed
-- Canvas: a card move cannot be undone with ⌘Z (moves register on an undo manager ⌘Z never reaches) (#6552), closed
 - undo-trash-rollback Step 1.2 — the daily snapshot has never run: nothing sets a project's snapshot interval (#7250), closed
 - undo-trash-rollback Step 1.3 — Settings calls snapshots 'backups': one name, and the tab shows the daily ones (#7251), closed
 - undo-trash-rollback Step 1.4 — the engine lists a project's Trash in the folder listing's own shape (#7252), closed
-- undo-trash-rollback Step 1.6 — two app undo paths beside the engine's: canvas card moves and the workflow canvas (#7254), closed
 - undo-trash-rollback Step 1.7 — two engine undo doors beside the audited one: KG mutation undo and image batch undo (#7255), closed
+- undo-trash-rollback Step 2.2 — Put Back of a selection is one step on the window's stack (#7257), in progress
+- undo-trash-rollback Step 2.3 — undo's two unpinned rules get their tests (#7258), closed
+- undo-trash-rollback Step 2.5 — every changing answer names its audit rows in the contract (#7259), closed
+- undo-trash-rollback Step 2.6 — the image editor has Redo (#7260), closed
 
 ### code-organization
 
-- Dead Swift code: delete DragDropModel and PageImageGrid with their tests (#6606), closed
-- Code organisation V1: V1 — the swift-openapi-generator range cap (spec `harness/code-organization.md`, Step 1.4) (#6608), in progress
 - code-org Step 0.1 — the host-less rung, on the package that exists (#7318), closed
-- code-org Step 0.2 — the package, the move tool and the first cluster (#7319), in progress
-- code-org Step 0.3 — the boundary guard (#7320), in progress
-- code-org Step 0.4 — the measure and the two direction ratchets (#7321), in progress
 
 ### source-model
 
-- Check every caller of copy_pages_into_project (MCP, CLI, app); regen its new description (#5906), in progress
+- Start plan disagrees with what ran (MCP review 2026-10-08): 'already done on 184 of 203' for a step whose runs did 0 pages; done counts look stale after Start; last_run/last_why null though Start points at a failed run; 'done on 0 of 203; runs on the rest' (#5616), closed
+- One failed step ends the whole run, and every later step repeats the raw error (Kraken dlopen failure: about 12 KB of dyld text) (#5684), closed
 
 ### recipes-run
 
-- Re-run Steps (context menu): stale steps after a recipe edit; no multi-folder, recursive, or selected-items run (#6744), closed
+- Recipes: out of credit or a credit limit pauses the run and asks (dialogue), never carries on (#6675), closed
+- Runner: models load and unload in a cycle during a run; each model loads once per run (#7211), in progress
 
 ### activity
 
+- A run paused or failed before quit carries on when the app relaunches; derivative work that failed is re-queued at every open (#6584), in progress
 - Activity pane: the rest of Stage 1 after the pane lands (#6588), in progress
 
-### segment-representations
+### read-any-hand
 
-- Regions get SegmOnto kinds from a historical-documents layout model, and carry metadata (#6749), in progress
+- read-any-hand 0.5: The field's baselines on the same pages, and what counts as an error (#7357), in progress
+- read-any-hand 4.1: The claim round: registered first, five parts each met or not, the archive's redundancy ablated (#7362), in progress
+- read-any-hand 2.7: A hand's one answer in plain words, with no setup, compared with the readers the person could use (#7388), in progress
+- read-any-hand 2.8: Everything automatic: the lines asked for, teaching, taking over, the second hand faster (#7389), in progress
 
-### image-enhancement
+### recipe-designer
 
-- Three doors, one function: each enhancement step is a workflow node, an editor operation and a rendition writer with the same parameters, through one engine function per step (#6194), closed
+- [models+projects] Recipes as files beside the shipped default workflows (#4950), in progress
 
-### kg-rendering
+### kg-predictions
 
-- App KG: One sure-or-unsure mark for every surface, decided by the engine (#6775), in progress
-- App KG: Timeline and map marks select an entity and do not open the statement (#6776), closed
-- App KG: "Show in Graph" opens the Entities table (#6777), closed
-- App KG: The graph is not reachable by keyboard or VoiceOver. Existing issues reused in the spec: #5008, #5037, (#6779), in progress
-
-### kg-confidence-and-provenance
-
-- KG: Calibration from the check set and decisions (#6763), closed
-- KG: Two thresholds per kind from the fit (#6766), in progress
-- KG: Authority candidates by evidence and type (#6769), in progress
-
-### cloud-permission-and-spend
-
-- Hand-run paths: a run refused by a cap or the images rule shows which limit and offers raise / allow once / open Settings, never a silent fail (#6349), in progress
-
-### Sharing & Pairing — Dead-Simple UX
-
-- Test Mac-to-Mac pairing on real hardware (#5040 + #5041 are fixed but unproven on two machines) (#5049), in progress
-
-### export-roundtrip
-
-- Export: IIIF export (#6806), closed
-
-### search-correct-and-fast
-
-- Search: Saved search: rename overwrites the query (#6790), closed
-
-### modes-to-panes
-
-- EPIC: retire the sidebar modes into the pane system (one defect: the Library leaf mounts the old mode router) (#4705), in progress
-
-### research
-
-- "Workspace" means a layout only (#6961), in progress
-
-### ai-settings
-
-- A model's place is decided by its address, not its provider type (a remote Ollama/LM Studio skips the egress gate, holds the local lane and is priced free) (#5586), closed
+- SPEC: knowledge-graph predictions and kinds — link suggestions, the lost record, dating the undated, read this next, the silences; one home each (#7364), in progress
+- kg-predictions Step 4.1 — The journey as one answer per project, in plain words; the checks that teach most; each a recipe step, the same wherever it ran (#7391), in progress
+- kg-predictions Step 4.2 — It teaches itself on this Mac, measures itself blind, says which suggestions to trust, and takes over only when better (#7392), in progress
+- kg-predictions Step 4.3 — The journey where the historian works: the ask, the telling, and one page of how it is doing (#7393), in progress
 
 ### Builder
 
-- Spec: capability-aware machine pool for the builder (placement, parallel gate, no home-folder litter) (#6356), in progress
-- Builder: the rest of the self-healing behaviours (#6589), in progress
-- Builder scale: each machine declares its sessions and builds; a rung goes to the least-busy runner (#6887), closed
-- Builder scale: a cadence key per rung in the rules file, and a daily or nightly red bisected by train, then by member (#6890), in progress
-- Builder experiments ledger: what we try to land more for less, and what each measured (#7174), in progress
-- Nightly: fail fast (the DMG waits for a green check) and a full check during the day, so a red is seen hours before the freeze (#7180), in progress
-- builder tests: every test gets its own state dir; the suite fails if it writes the real one (#7270), in progress
-- builder: a rung thread that crashes counts as green (fail closed) (#7271), in progress
-- builder: the DONE prediction waits on the guards lock for at most 120 s, with a row (#7272), in progress
-- builder: the train's Swift rung waits for the canary thread for a bounded time (#7273), in progress
-- builder: a canary that only waited for a lock is unknown, never unfit (#7274), in progress
-- Builder: a cancelled, timed-out or infra train writes no reason in detail (#7303), in progress
-- Builder: a Swift-held train is its own result, its steps wait for a runner, and the probe keeps its timer (#7304), in progress
-- Builder: no second train on a probe train, while Swift is down, or after trains with no verdict (#7305), in progress
-- Builder: a running train's pinned copy is in use until its row is written (#7306), in progress
 - builder: a red the base never judged sends a step back (compile reds, base not run) (#7307), in progress
-- builder: a per-tick helper that raises ends the loop (tick-helpers-are-guarded) (#7308), in progress
-- Builder: an automatic Fable review when a spec milestone is done (bugs filed, behaviour tags checked, issues updated) (#7311), in progress
-- Builder: a train whose runner is stuck or gone re-routes or restarts itself at once, never waits out its limit (#7315), closed
-- Builder: a review judges only the step's own commits, not ones already on integration (#7322), closed
 
 ### Security and dependencies
 
-- Privacy guarantee: nothing goes online without explicit user consent (local-only/no-cloud + indicator) (#2063), in progress
-- build: macOS + iOS/iPad code-signing certificates (#2581), in progress
-- Embedded transport: UDS-default (no port), TCP+TLS only when sharing is on (#4037), in progress
-- hygiene(cli): reconcile typed client transport with pinned HTTPS (#4083), in progress
-- keys.remote-engine-not-app-business: no test proves the remote-engine guard short-circuits (#4820), in progress
-- No-leak caplog test for route-level set_provider_api_key_impl logging (#4821), closed
-- App Store channel: exclude Sparkle at link level for the App Store configuration; run a real build and archive (#5121), in progress
-- ACCESS CONTROL (design): engine-wide stores are not gated per library (#5181), in progress
-- SPEC SLICE: Remote Compute — Targets, installing and connecting (#5238), in progress
-- [privacy] The egress gate cannot be set and has gaps: local_only_ai is never written; chat falls back silently to openai/gpt-4o-mini (#5368), in progress
-- [providers] Key status ignores app-supplied keys (working keys show Needs API Key); Add Provider writes keys into the engine keychain (#5369), in progress
-- DMG engine signing rung 2: sign the embedded engine with the sandboxed entitlements, not FicheroEngine.entitlements (#5741), in progress
-- Show a pending or failed device-token migration in the app's engine status (#5799), in progress
-- Set Up asks whether pages may leave this Mac (cloud models): explicit, default no, audited, changeable; cloud cards say allowed or not by that answer (#5810), in progress
-- Keychain key reads as found after it is deleted or unreadable (stale cache up to 300 s); api_key_state lies (#5882), in progress
-- A trained-* YOLO model.pt is loaded from an open project's folder (Ultralytics unpickles it): a received project could run code in the engine (#5983), closed
-- Owner key stored in the Keychain on the Alpha/Beta Embedded builds (keychain-access-groups entitlement, needs ruling) (#6374), in progress
 - Builder: profile and security-scan every batch (perf + security review lenses, measured perf rung and security rung on committed baselines, sweep stream) (#6600), in progress
-- Mac TestFlight build 47 crashes at launch: dyld 'Library missing' Sparkle.framework (App Store config deletes it, binary still links it) (#7106), in progress
-- Security review findings (harness security-review spec, 2026-12-01) (#7192), in progress
-- Engine TLS: embedded OpenSSL 3.5+ and hybrid post-quantum key exchange (crypto.tls.engine-*) (#7213), in progress
-- Sharing: report the key exchange, then require hybrid; P-384 certificates and key rotation (crypto.tls.sharing-*, crypto.cert.*) (#7214), closed
 
 ### No milestone
 
-- P1: Sharing / Multi-user switch restarts the engine: start() is a silent no-op while a start is in flight, so a switch can leave no engine (#5909), closed
-- Run a recipe on one selected file or folder: context-menu item and a keyboard shortcut (#6411), in progress
-- Segments show only on the original rendition; readers should be given the edited rendition's segment crops (#6420), in progress
-- Fichero quits (SIGABRT): constraints-update exception from a SwiftUI layout loop with several libraries open (#6447), in progress
-- Locate Originals: relinking fails with a security-access error in the released app (sandbox scope) (#7076), closed
-- Recipe model finder hides suitable models: no way to choose McCATMuS for read-a-line (top 5 per tier, no Show All) (#7085), closed
-- Source view: when the original is unavailable, the thumbnail fallback disables the toolbar and hides segments (#7101), closed
-- Canvas: a single click on an item makes the Reader and Inspector follow that item, not the folder (#7114), in progress
+- Recipe runner: a step runs on a page only when its inputs are there; models fetched first; Kraken loses no line silently (#6673), closed
+- Segment Inspector form: Identity, Text, Shape and Source groups with a row for every stored fact; updated_at and line_progression on the app's Segment; full keyboard use (the edge chords); checked on  (#7074), in progress
 - Activity: a run expands to its recipe steps, then each file/page being processed, then each action, live (#7118), in progress
-- Runner: Kraken and the search embedder take turns, so a recipe's reading crawls (one page per 5-9 min) (#7187), closed
-- Status island: a long name is cut at the end; cut it in the middle like the item name (#7199), in progress
-- Sidebar rename no longer works (regression; drag to move also broken) (#7204), closed
-- Builder: the train runs no UI tests, so sidebar regressions pass every check (#7205), closed
-- Runner solid: Kraken on 100 images fast, no embedder waits, steady progress, Activity shows the run (#7208), in progress
-- Foundations below the source model: audit and fix the basic operations in every layer, with tests (#7209), in progress
+- Activity: moving a column crashed the app (#7184), closed
 - Image enhancement: Rotate works once, then does nothing (#7210), in progress
-- builder: swift-tests rung reports green for a 'whole: more than 150 suites' selection that runs nothing (#7219), in progress
-- Run a recipe or a single step on any selection (file, files, folder, nested folders) from the sidebar, item list, canvas and every list surface (#7223), in progress
 - Activity Runs table: show what a run is working on and its progress file by file (Run > Step > File rows, live) (#7224), in progress
-- Release: Mac TestFlight exports locally, then uploads with altool (#7226), in progress
-- builder: a worker whose run goes silent while its step is sent is killed and restarted (uds-path-fits sat 2 h) (#7267), closed
-- builder: a Swift runner fault benches the whole machine for 2 h; its canary ends no down fact (#7268), closed
-- builder: no probe train while the last Swift run was held before any build (#7269), in progress
-- Base red: test_editor_rotate_route_reaches_the_rotate_step fails on integration (#7316), in progress
 - Base red: three Swift unit tests fail on integration in every train (ActivityWindowSelectionState, LogExport, MenuTerminologyBoundary) (#7323), in progress
-- Builder: a train bisect gives up when the rest without the failing step is still red (#7324), closed
 - Builder: a canary crash from a stale Swift build triggers one clean rebuild before Swift-down (#7325), closed
-- Run Step on a folder lists the steps already set up; no sheet to rerun one (#7327), in progress
-- Activity shows what Prepare Images is doing: step, file, progress (#7328), in progress
 - Recipe runner speed: pages flow through stages, cloud pages in parallel, warm models, honest progress (#7329), in progress
 - Activity Runs: steps sit under their recipe run; State and Steps never overlap (#7330), in progress
+- Cloud cost: record what the provider charged; the cap shows spent of cap this month (#7331), in progress
 - Recipe: an already-done stage shows Failed; one failed page must not stop the later stages; page failures keep their error (#7334), in progress
 - Kraken: 6-8 pages at once on one loaded model (batched segment + read, parallel post-processing) (#7335), in progress
 - Cloud steps: 8 pages in flight, prompt caching, one call for all normalise outputs, optional batch API (#7336), in progress
-- Crash (SIGABRT) while entering a provider API key: split-view constraint loop in Models › Providers (#7337), closed
 
-### UX - Mac
+### Testing Overhaul — Never Again
 
-- Pane header: one … menu per pane (what it shows, pin, focus, split, close); drop the left X and kind icon; zoom in its own island (#6741), in progress
-- Toolbar breadcrumb truncates in the middle, so the page number at the end always shows (#6743), closed
+- 30 of 61 guardrail scripts pass against an empty tree (#4382), closed
 
-### Agent View - Researcher
+### Bugs - Crashes
 
-- Can't add a Researcher / Research project from the UI (#1614), closed
+- P0 CRASH: NSToolbar duplicate-identifier exception at launch on macOS 27 seed (clean-install M1 Air) (#3163), in progress
 
-### Library View
+### Bugs - Testing - Lint - SwiftUI
 
-- Canvas & Space: arrangements that propose — by similarity, by a model's grouping, other orders, pieces put back together (#5550), in progress
+- Milestone: drain the 186 SwiftLint warnings — 84 file_length crossings, 9,853 excess lines (#5113), in progress
 
-### Performance - Engine
+### Later (post-release)
 
-- Crash ~25 s after launch with saved scene state: No Observable object of type WorkflowExecutionObserver (main window hosting view) (#4703), in progress
-
-### capture
-
-- Add documents via HTTP / URL + share-in from other apps (Share extension / macOS Services) — cross-platform, no file picker (#2106), in progress
-
-### iPhone
-
-- iOS: review every CRUD path (connections, libraries, projects, items); keep several connections, add and remove one (#6124), in progress
-
-### preview-image-editing
-
-- Readers send the original photograph, not the edited image: Preview edits (edit chain) and Prepare Images renditions are ignored by the model steps (#6296), closed
-
-### Issues not read
-
-GitHub could not be read, so these are only numbers: #7062, #7176, #7177.
+- The local -> cloud -> HF fine-tuning loop is one visible cycle in the recipe (#5941), in progress
 
 ### Other changes
 
-- fix: builder: the Swift run goes only to [check].build_remotes, never to the least-loaded check runner they left out
-- fix: builder: a failed Swift run read as the runner's fault when Xcode 27 marks it with a symbol, not the cross, and lists failures on stderr
-- feat: builder: [train].overlap_min_green: the second train's green bar is a setting, 0 = whenever a build runner is free (owner 2026-12-06: use every machine)
-- fix: builder: train merges are authored by the GitHub App bot, so GitHub shows the builder did the work
-- fix: app: the Models window removes its commands; only three scenes replace .newItem (launch stack overflow in scenesDidChange)
+- fix: release: verify is green again: the default-workflow harness stubs embed_entities/embed_claims, so KG Persist / Finalize never loads a real embedding model on a runner without one
 
 ### Specs
 
-- docs/contributor_manual/specs/OPEN-QUESTIONS.md
-- docs/contributor_manual/specs/ai/ai-settings.md
 - docs/contributor_manual/specs/ai/local-runtimes.md
 - docs/contributor_manual/specs/ai/where-models-run.md
-- docs/contributor_manual/specs/architecture/one-path.md
 - docs/contributor_manual/specs/build-order.md
-- docs/contributor_manual/specs/explore/connections-across-corpora.md
-- docs/contributor_manual/specs/export/public-site.md
-- docs/contributor_manual/specs/harness/audited-action-layer.md: now working: audit.research-source-actions
+- docs/contributor_manual/specs/compute/correct-measure-distil.md
+- docs/contributor_manual/specs/compute/distillation.md
+- docs/contributor_manual/specs/compute/hpc-runner-acenet.md
+- docs/contributor_manual/specs/compute/jobs-and-fine-tuning.md
+- docs/contributor_manual/specs/compute/recipe-steps-at-scale.md
+- docs/contributor_manual/specs/compute/runner-reliability.md
+- docs/contributor_manual/specs/compute/training-and-evaluation.md
+- docs/contributor_manual/specs/explore/networks.md
 - docs/contributor_manual/specs/harness/base-reds-log.md
 - docs/contributor_manual/specs/harness/building-fichero-locally.md
-- docs/contributor_manual/specs/harness/code-organization.md
-- docs/contributor_manual/specs/harness/dependencies.md
-- docs/contributor_manual/specs/harness/deterministic-conductor.md
-- docs/contributor_manual/specs/harness/dev-orchestration-harness.md
-- docs/contributor_manual/specs/harness/engine-startup-lifecycle.md: now working: engine.port-8765-use-it-checks-the-contract, engine.library-scope-stopped-on-every-removal, engine.one-start-route, engine.one-restart-path
-- docs/contributor_manual/specs/harness/observable-data-layer.md
-- docs/contributor_manual/specs/harness/release-and-versioning.md
-- docs/contributor_manual/specs/harness/spec-pipeline.md
-- docs/contributor_manual/specs/importer/capture-and-clip.md
-- docs/contributor_manual/specs/importer/importer.md: now working: importer.language-detection-says-not-reliable, importer.dead-fe-surface-cleanup, importer.one-path.local-client-sends-paths, importer.copy-mode-drop-pairs-layout-with-image, importer.one-path.one-set-importer, importer.one-path.one-file-import-body
+- docs/contributor_manual/specs/harness/engine-startup-lifecycle.md
+- docs/contributor_manual/specs/importer/importer.md: now working: importer.folder-jsonl-corpus-manifest, importer.originals.missing-check-is-bounded, importer.resume.an-interrupted-import-is-offered-again, importer.resume.jobs-are-queued-with-each-batch, importer.resume.no-twin-rows-at-open, importer.repair-redrop-no-reembed, importer.bulk-import-activity-visible, importer.segmentation-automatic-no-toggle
+- docs/contributor_manual/specs/kg/hermeneutic-layer.md
 - docs/contributor_manual/specs/kg/kg-confidence-and-provenance.md
-- docs/contributor_manual/specs/kg/kg-rendering.md: now working: kg.render.show-in-graph-shows-a-graph
-- docs/contributor_manual/specs/release/platform-floor-and-ci.md
-- docs/contributor_manual/specs/safety/undo-trash-rollback.md: now working: safety.trash.listed-like-a-folder, undo.one-path.one-engine-door, safety.snapshot.one-name, safety.snapshot.daily
-- docs/contributor_manual/specs/source/build-notes-identity-and-storage.md
-- docs/contributor_manual/specs/source/build-notes-readings-cascade-orders.md
-- docs/contributor_manual/specs/source/build-notes-shapes-and-anchor.md
-- docs/contributor_manual/specs/source/cataloguing.md
-- docs/contributor_manual/specs/source/editable-reader.md
-- docs/contributor_manual/specs/source/engine-silent-failures.md
-- docs/contributor_manual/specs/source/finding-documents.md
-- docs/contributor_manual/specs/source/formats-and-training.md
-- docs/contributor_manual/specs/source/ground-truth.md
-- docs/contributor_manual/specs/source/historical-text-normalization.md
-- docs/contributor_manual/specs/source/image-enhancement.md
-- docs/contributor_manual/specs/source/image-preparation.md
+- docs/contributor_manual/specs/kg/kg-enrichment.md
+- docs/contributor_manual/specs/kg/kg-entities-and-statements.md
+- docs/contributor_manual/specs/kg/kg-entity-inspector.md
+- docs/contributor_manual/specs/kg/kg-predictions.md
+- docs/contributor_manual/specs/kg/kg-rendering.md
+- docs/contributor_manual/specs/kg/kg-tables.md
+- docs/contributor_manual/specs/kg/ontological-layer.md
+- docs/contributor_manual/specs/kg/reconstruct-the-record.md
+- docs/contributor_manual/specs/kg/things-and-their-lives.md
+- docs/contributor_manual/specs/safety/undo-trash-rollback.md: now working: safety.undo.agents-and-runs-are-not-in-my-stack, safety.undo.marked-inside-the-transaction, safety.trash.listed-like-a-folder, safety.snapshot.one-name
 - docs/contributor_manual/specs/source/models-chains-and-projects.md
-- docs/contributor_manual/specs/source/moving-between-projects.md
+- docs/contributor_manual/specs/source/read-any-hand.md
 - docs/contributor_manual/specs/source/recipes-run.md
-- docs/contributor_manual/specs/source/rights-and-access.md
-- docs/contributor_manual/specs/source/segment-actions.md
-- docs/contributor_manual/specs/source/segment-editor-crud.md
-- docs/contributor_manual/specs/source/segment-editor.md
-- docs/contributor_manual/specs/source/segment-metadata.md
-- docs/contributor_manual/specs/source/segments-bar-and-display.md
-- docs/contributor_manual/specs/source/sharing-two-macs.md
-- docs/contributor_manual/specs/source/source-model.md
-- docs/contributor_manual/specs/source/structured-data.md
-- docs/contributor_manual/specs/source/synced-folder.md
-- docs/contributor_manual/specs/source/wide-onboarding.md
-- docs/contributor_manual/specs/transport/cryptography-policy.md
-- docs/contributor_manual/specs/transport/ios-sign-in.md
-- docs/contributor_manual/specs/transport/multiuser-always-on.md
-- docs/contributor_manual/specs/transport/transport-http-uds.md
-- docs/contributor_manual/specs/ui/about.md
 - docs/contributor_manual/specs/ui/activity-pane.md
-- docs/contributor_manual/specs/ui/affordances-and-commands.md
-- docs/contributor_manual/specs/ui/automation.md
-- docs/contributor_manual/specs/ui/catalogue-table.md
-- docs/contributor_manual/specs/ui/iphone-ipad.md
-- docs/contributor_manual/specs/ui/menus-and-commands.md
 - docs/contributor_manual/specs/ui/models-and-compute-window.md
-- docs/contributor_manual/specs/ui/panes-workspaces.md
-- docs/contributor_manual/specs/ui/preview-magnifier.md
-- docs/contributor_manual/specs/ui/research.md
-- docs/contributor_manual/specs/ui/search.md
-- docs/contributor_manual/specs/ui/sidebar-crud.md
 - docs/contributor_manual/specs/ui/windows-models-recipes-training.md
-- docs/contributor_manual/specs/ui/workflows.md
-- Spec change: models.providers.detail no longer lists the long-page layout test as not built; it names ProviderDetailSplitLayoutTests, ruled by the owner 2026-12-08
-- Spec change: the Test clause drops "no split child has a minimum width without a maximum" (that source check was removed) and names the real ProvidersView laid out in its own split view, ruled by the manager
-- Spec change: new behaviour line for key entry in the provider page, ruled by the manager
-- Spec change: Models & Cluster hosts providers as sidebar rows and pages instead of the Settings AI form, ruled by the owner
-- Spec change: the segments Run Step menu is offered on every selection, not only when the project has steps, ruled by the owner
-- Spec change: the one-rule-document acceptance text no longer quotes the removed document's path, because the step requires that no file name it, ruled by the manager
-- Spec change: moves the package-only train sentence of code-org.core.rung into the new code-org.core.train-skips-hosted so the unbuilt rule stays [GAP], ruled by the manager
-- Spec change: audit.one-log-not-two acceptance text states the deleted writes and the open merge/split writes instead of citing the deleted module, ruled by the manager
-- Spec change: manager 2026-12-06: the one-file-import-body bullet is marked built and cites its tests (#7240)
-- Spec change: panes.status-island.message-budget's verification clause cites the current StatusIslandToolbarItem.swift lines after dropping itemName, ruled by the manager (NOT READY message 54)
-- Spec change: Dismiss no longer parks a step; a parked step takes its dependents behind it, ruled by the manager
-- Spec change: a Swift run is "ended early" only on a listed case that never ran, an early base judges by what ran, a no-suite base run is not green, and local.train.unresolved-rides-alone is new; ordered by the owner through the manager
-- Spec change: adds the behaviour for the builder-fetched milestone issues and the applied _issue-actions file, ruled by the manager
-- Spec change: a missing feed folder on stop means the session is already gone: one stop row, feed cleared, no exception, ruled by the manager
-- Spec change: milestone briefs carry context by path, not pasted text, ruled by the manager
-- Spec change: local.train.red-goes-to-its-step allows a prefix bisect of a red rest no step touches, ruled by the manager
-- Spec change: Run the Recipe is no longer one-folder-only; it acts on any selection and says what it acts on, ruled by the owner (2026-12-05, #7223)
-- Spec change: the probe-train hold lasts the longer of 20 min and swift_probe_min and the canary hold 20 min, ruled by the manager
-- Spec change: the hold lasts [train].swift_probe_min, whatever the pinned harness.toml sets, ruled by the manager
-- Spec change: the held-before-any-build hold lasts [train].swift_probe_min (120 committed) instead of 20 min, ruled by the manager
-- Spec change: the swift-tests GUI line names the runner build-tree path as configuration, ruled by the manager
-- Spec change: local.flow.one-router and local.flow.swift-tests-need-an-unlocked-gui name the Swift unit tests as needing a reachable runner row, not a GUI proof, ruled by the manager
-- Spec change: new local.check.no-foreign-commits-skip-landed; a landed commit is never another lane's, ruled by the manager
-- Spec change: new local.train.swift-tests-need-no-gui-proof; the Swift unit tests no longer need a GUI proof of the runner, ruled by the manager
-- Spec change: socket path fallback for homes over the 104-byte sun_path limit, ruled by the manager
-- Spec change: the index and its "To the manager" list gain two issues; no acceptance text changes, ruled by the manager
-- Spec change: a step heading and its behaviour list gain an issue and a behaviour id; no acceptance text changes, ruled by the manager
-- Spec change: the security milestone's issues are placed by their owner specs' build orders; no acceptance text changes, ruled by the owner 2026-12-05 (work runs spec, steps, issues)
-- Spec change: tier-by-tier spec pass on the manager's delegation from the owner (2026-12-06): reviewed against the code, shrunk to the template, five duplicate paths tagged BROKEN with keep-one steps, APPROVED
-- Spec change: manager-approved fix, step Tests lines name test files by repo path
-- Spec change: owner ruling 2026-12-06 (tier-by-tier spec pass: one snapshot model, per-item versions dropped) and manager approval of the fold; seven safety specs become one APPROVED spec, and the unbuilt versions, run take-back and record behaviours are removed
-- Spec change: manager asked for test paths in every step so the builder can write step briefs
-- Spec change: manager instruction 2026-12-06: build-order steps name test files by path; owner ruling recorded on the agent-write policy line
-- Spec change: manager-approved Fable review of the importer spec; acceptance rewritten to the template, one import path per job added
-- Spec change: owner ruling 2026-12-06 on the two open questions; no behaviour or step changes
-- Spec change: tier-by-tier spec pass (owner ruling 2026-12-06, manager approves): audited-action-layer shrunk to template form and APPROVED; duplicate logs and undo routes become BROKEN steps
-- Spec change: manager-approved review on the owner's delegation; behaviours retagged against the code, one folded into Intent, four one-path items added
-- Spec change: the Build order of source-model.md gains a step for each open issue of the milestone, with lists for the owner and the manager; no behaviour's acceptance text changes, ruled by the owner
-- Spec change: the probe train never takes a stacked step and counts for the base probe's timer and the 2 h alert, ruled by the manager
-- Spec change: while Swift is down a train can be a one-step probe (timer or nothing else can board), ruled by the manager
-- Spec change: release lane, the Mac TestFlight step exports then uploads with altool, ruled by the manager
-- Spec change: the router no longer reaps on its own; reaping is the probe's, ruled by the manager
-- Spec change: the GUI proof stands per ssh target instead of per gate dir; the probe reaps BackgroundShortcutRunner storms and marks load_suspect, ruled by the manager
-- Spec change: owner (2026-11-27 audit)
-- Spec change: a red that named its culprits and landed the rest keeps the size and counts for the gate, ruled by the manager
-- Spec change: spec-no-milestone skips OPEN-/SPEC- files and specs without behaviours and counts TBD as missing; issue-no-behaviour passes an issue a spec cites or a behaviour id names, ruled by the manager
-- Spec change: planned milestones stay notes as well as counts; behaviour-no-issue needs an open issue, ruled by the manager
-- Spec change: a whole-tests rung that ran no case is NOT RUN and an owed-not-run step waits max_wait_min with an alert on the second, ruled by the manager
-- Spec change: local.train.swift-down-holds-app-steps gains the probe, the 20 minute rate and the 2 h alert, ruled by the manager
-- Spec change: one-area-per-train definition now matches area_of and names_for, ruled by the manager
-- Spec change: docs means docs/ or top-level .md and a docs train keeps the security rung, ruled by the reviewer
-- Spec change: the line is built and tested, ruled by the manager
-- Spec change: open questions of three draft specs ruled by their stated picks, ruled by the manager 2026-11-30
-- Spec change: eighteen duplicate behaviour bullets in the source build notes folded into pointers to the owning spec, ruled by the manager 2026-11-30
-- Spec change: open questions closed by citation or by adopting the spec's stated lean, ruled by the manager 2026-11-30
-- Spec change: the Pro is no longer the fallback for a busy pool and the pool lines read role/slots instead of tags, ruled by the manager
-
-### Test this
-
-- A model's place is decided by its address, not its provider type (a remote Ollama/LM Studio skips the egress gate, holds the local lane and is priced free) (#5586)
-- Readers send the original photograph, not the edited image: Preview edits (edit chain) and Prepare Images renditions are ignored by the model steps (#6296)
-- undo-trash-rollback Step 1.4 — the engine lists a project's Trash in the folder listing's own shape (#7252)
+- Spec change: removed the stale "Today nothing at import calls the segmenter. Still wanted" sentences from importer.segmentation-automatic-no-toggle, ruled by the manager
+- Spec change: owner rulings 2026-12-09; acceptance text of ontology.browse.is-a-table-of-what-is-used, ontology.shown.kinds-on-the-entity, ontology.edit.kind-of-an-entity-with-undo, ontology.edit.types-in-the-table and kg.predict.journey.teaches-by-itself reworded
+- Spec change: owner ruling 2026-12-09, the recipe decides; acceptance text of kg.predict.journey.teaches-by-itself and kg.predict.nothing-to-set-up reworded
+- Spec change: owner direction 2026-12-09 (predictions and kinds reviewed, one home each). Retired into kg/kg-predictions.md: kg.compare.link-prediction-is-a-suggestion, explore.network.predicted-links-are-suggestions, and the prediction halves of kg.enrich.ux and kg.enrich.mcp-cli; kg.enrich.ontology-layer (superseded 2026-11-21) retired into kg/ontological-layer.md. No other acceptance text changed.
+- Spec change: hands.claim.baselines-run-on-the-same-pages reworded (two cloud models, the best Claude and the best Gemini) on the owner's ruling of 2026-12-09; hands.ceiling.cap-is-enforced-by-the-script keeps its text and gains a Not built note for the weekly cap.
+- Spec change: hands.journey.compared-with-readers-they-could-use reworded on the owner's ruling of 2026-12-09 (only cloud readers already set up in the Models window, inside their caps; no nudge for a person with none).
+- Spec change: hands.journey.teaches-by-itself and hands.journey.takes-over-by-itself-and-says-so reworded and the open question closed on the owner's ruling of 2026-12-09 (a step in the recipe runs by itself wherever the recipe puts it; a step not in the recipe is run later by the person on a selection, in the place they pick).
+- Spec change: hands.claim.published-report retired and the intent, the claim's framing and the open questions reworded on the owner's ruling of 2026-12-09 (a feature of the app for anyone's own work, everything automatic, plain words, no preprint or public report; the benchmark is the builder's internal evidence).
+- Spec change: acceptance lines reworded, added and one retired (hands.share.open-benchmark-and-board) on the owner's direction of 2026-12-09 (a field-changing result measured against the best public work; the same scribe and the hand's date beside it), by the manager's spec review; test citations now give full paths where the test exists.
+- Spec change: Models window sidebar grouped by where a model runs, clusters as rows, providers as sidebar rows, ruled by the owner (2026-12-09 handoff of the Models window branch)
+- Spec change: a-failed-page-stops-only-that-page added as PARTIAL, ruled by the manager
+- Spec change: cloud-batch-api partly built (recipes-run.speed.cloud-batch-api), ruled by the owner
+- Spec change: one-call-many-outputs built for cloud levels (recipes-run.speed.one-call-many-outputs), ruled by the owner
+- Spec change: cloud-prompt-cached built for Anthropic and OpenRouter (recipes-run.speed.cloud-prompt-cached), ruled by the owner
+- Spec change: cloud default 8 in flight per provider (activity-pane limits, recipes-run.speed.cloud-in-flight), ruled by the owner
+- Spec change: owner, Activity tools as rows and Restart as the one verb (2026-12-08)
+- Spec change: owner, learning loop (2026-12-08)
+- Spec change: a cycle through a stack is broken, and a train-stuck alert names steps no train can board, ruled by the manager
+- Spec change: the diff bound excludes the configured contract snapshots, ruled by the manager
+- Spec change: owner, runner speed (2026-12-08)
+- Spec change: owner, every row has Restart, with a from-scratch mode (2026-12-08)
+- Spec change: owner, the tree follows the work and has one node model (2026-12-08)
+- Spec change: owner, tree rows get thumbnails and a jump (2026-12-08)
+- Spec change: owner, the Activity tree goes Run, Step, File, Segment with lazy children (2026-12-08)
+- Spec change: owner, settings per place measured by a calibration (2026-12-08)
+- Spec change: owner, the order of runner speed work (2026-12-08)
+- Spec change: owner, swap is allowed and lag is not, models stay loaded, knobs measured, local and cloud at once (2026-12-08)
+- Spec change: owner, the same code scales down (2026-12-08)
+- Spec change: owner, the runner scales to the machine (2026-12-08)
+- Spec change: owner, a speed step must work and be fast (2026-12-08)
+- Spec change: owner, GPU first and threads for CPU work (2026-12-08)
+- Spec change: the panel's stage list is the run's real steps, not Set Up's stages, ruled by the manager from the owner's screenshot (#7330)
+- Spec change: drop the superseded Not built and Test (to write) clauses of models.providers.settings-links-here, which models-providers-4 built, ruled by the manager
+- Spec change: a base that stopped at a red package judges every candidate red except one in a package the base never reached, ruled by the manager
+- Spec change: new item local.run.one-pane-per-lane, ruled by the manager
+- Spec change: the whole-tests-against-base item names the rerun's rules and its tests, ruled by the manager
 
 ## 2026.11.12
 What changed since 2026.10.30.

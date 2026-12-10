@@ -81,7 +81,7 @@ def test_a_cut_off_import_is_offered_again_and_makes_no_page_twice(lib):
     jobs.resume(db)
     stopped = jobs.stopped_at_quit(db)
     names = [s["name"] for s in stopped if s["kind"] == interrupted_import.IMPORT_KIND]
-    assert len(names) == 1 and names[0].startswith("Import of Box 3 · ") and names[0].endswith(f" of {FILES:,} files")
+    assert len(names) == 1 and names[0].startswith("Import of Box 3 stopped at ") and names[0].endswith(f" of {FILES:,} files")
 
     own = [s["id"] for s in stopped if s["kind"] == interrupted_import.IMPORT_KIND]
     assert jobs.continue_after_quit(db, own) == own
@@ -96,3 +96,65 @@ def test_a_cut_off_import_is_offered_again_and_makes_no_page_twice(lib):
 
     paths = [d.path for d in db.query(Document) if d.path and d.doc_type != DocType.folder]
     assert len(paths) == FILES and len(set(paths)) == FILES
+
+
+def test_the_synchronous_import_action_writes_and_ends_its_import_row(lib, monkeypatch):
+    from fichero_server.actions.registry import ActionContext, registry
+    from fichero_server.api.routes.ingest import core
+
+    monkeypatch.setattr(core, "_is_allowed_local_path", lambda path: True)
+
+    db, folder, library = lib
+    seen: list[tuple[str, str]] = []
+
+    def on_progress(current, total, fetching=0.0):
+        seen.extend(db.execute_fetchall("SELECT kind, state FROM jobs WHERE kind = ?", [interrupted_import.IMPORT_KIND]))
+
+    ctx = ActionContext(actor="cli", library_path=str(library), is_bootstrap=True, on_progress=on_progress)
+    registry.invoke(db, "import.folder", _request(folder).model_dump(mode="json"), ctx)
+
+    assert seen and set(seen) == {(interrupted_import.IMPORT_KIND, "running")}, seen
+    rows = db.execute_fetchall("SELECT state, subject FROM jobs WHERE kind = ?", [interrupted_import.IMPORT_KIND])
+    assert rows == [("done", str(folder))], rows
+
+
+def test_a_synchronous_import_that_fails_ends_its_row_failed(lib, monkeypatch):
+    from fichero_server.actions.registry import ActionContext, registry
+    from fichero_server.api.routes.ingest import core
+
+    monkeypatch.setattr(core, "_is_allowed_local_path", lambda path: True)
+
+    db, folder, library = lib
+
+    def on_progress(current, total, fetching=0.0):
+        raise RuntimeError("disk gone")
+
+    ctx = ActionContext(actor="cli", library_path=str(library), is_bootstrap=True, on_progress=on_progress)
+    with pytest.raises(Exception):
+        registry.invoke(db, "import.folder", _request(folder).model_dump(mode="json"), ctx)
+
+    rows = db.execute_fetchall("SELECT state FROM jobs WHERE kind = ?", [interrupted_import.IMPORT_KIND])
+    assert rows == [("failed",)], rows
+
+
+def test_dismissing_the_offered_import_removes_it_and_it_is_not_offered_at_the_next_open(lib):
+    db, folder, library = lib
+    row = interrupted_import.begin(db, _request(folder).model_dump(mode="json"))
+    interrupted_import.record_progress(db, row, 100, FILES)
+    jobs.resume(db)  # the process died with the row running
+    assert [s["id"] for s in jobs.stopped_at_quit(db) if s["kind"] == interrupted_import.IMPORT_KIND] == [row]
+
+    deleted, skipped = jobs.delete_jobs(db, [row])
+
+    assert (deleted, skipped) == ([row], [])
+    assert jobs.stopped_at_quit(db) == []
+    jobs.resume(db)  # the next open
+    assert jobs.stopped_at_quit(db) == []
+    assert not db.query(Document), "dismissing runs nothing"
+
+
+def test_a_running_import_is_named_by_its_count_and_not_as_stopped(lib):
+    db, folder, library = lib
+    detail = {"name": "Box 3", "done": 100, "total": FILES}
+    assert interrupted_import._name(db, str(folder), detail) == f"Import of Box 3 · 100 of {FILES:,} files"
+    assert interrupted_import._name(db, str(folder), {**detail, "stopped": True}) == f"Import of Box 3 stopped at 100 of {FILES:,} files"

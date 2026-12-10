@@ -62,6 +62,35 @@ import Testing
     @Test func theFootButtonHasItsWords() {
         #expect(ModelsProviderRules.addButtonTitle == "Add Provider")
     }
+
+    /// `models.providers.add-button-at-sidebar-foot`: the foot button selects Add Provider, which is the find-and-add page in
+    /// the detail pane (no sheet); picking a provider there shows its page.
+    @Test func theFootButtonOpensTheAddPage() {
+        #expect(ModelsWindowModel.addButtonItem == .addProvider)
+        #expect(ModelsWindowModel.detail(for: ModelsWindowModel.addButtonItem) == .findProvider)
+        #expect(ModelsWindowModel.detail(for: .providerPage("openai")) == .providerPage("openai"))
+        #expect(ModelsWindowModel.detail(for: .usableNow) == .candidates(.usableNow))
+        #expect(ModelsWindowModel.detail(for: .allModels) == .table)
+        #expect(ModelsWindowModel.detail(for: nil) == .table)
+    }
+
+    /// Owner 2026-12-09: the sidebar splits the catalog's providers by its own local flag, Local then Cloud; the ones not
+    /// added show only while searching.
+    @Test func providersSplitIntoLocalAndCloudByTheCatalogsFlag() {
+        let rows = ModelsProviderRules.rows(catalog: Self.catalog, added: [
+            .init(type: "apple_vision", enabled: true, hasKey: false, error: nil),
+            .init(type: "anthropic", enabled: true, hasKey: false, error: nil),
+            .init(type: "ollama", enabled: true, hasKey: false, error: nil)
+        ])
+        let split = ModelsProviderRules.sidebarSplit(rows, query: "")
+        #expect(split.local.map(\.type) == ["apple_vision", "ollama"])
+        #expect(split.cloud.map(\.type) == ["anthropic"])
+        let searched = ModelsProviderRules.sidebarSplit(rows, query: "cloud")
+        #expect(searched.local.isEmpty)
+        #expect(searched.cloud.map(\.type) == ["anthropic", "openai"])
+        #expect(ModelsWindowModel.Section.forProvider(isLocal: true) == .local)
+        #expect(ModelsWindowModel.Section.forProvider(isLocal: false) == .cloud)
+    }
 }
 
 /// `models.providers.add` (#6588): the words of the add page and when Save is offered.
@@ -118,6 +147,22 @@ import Testing
 
     @Test func aProviderThatTakesNoKeyOffersNone() {
         #expect(ModelsProviderRules.keyActions(row(local: true, hasKey: false)).isEmpty)
+    }
+
+    /// `models.providers.settings-links-here`: a managed local runtime's page carries its own controls, MLX its runtime too.
+    @Test func aManagedRuntimesPageCarriesItsControls() {
+        func local(_ type: String, local: Bool = true) -> ModelsProviderRules.Row {
+            ModelsProviderRules.rows(
+                catalog: [.init(type: type, name: type, summary: "", isLocal: local, isBuiltin: false, hasKey: false)],
+                added: [.init(type: type, enabled: true, hasKey: false, error: nil)]
+            )[0]
+        }
+        #expect(ModelsProviderRules.runtimeControls(local("omlx")) == .runtimeAndModels)
+        #expect(ModelsProviderRules.runtimeControls(local("kraken")) == .models)
+        #expect(ModelsProviderRules.runtimeControls(local("spacy")) == .models)
+        #expect(ModelsProviderRules.runtimeControls(local("whisper")) == .models)
+        #expect(ModelsProviderRules.runtimeControls(local("ollama")) == ModelsProviderRules.RuntimeControls.none)
+        #expect(ModelsProviderRules.runtimeControls(local("openai", local: false)) == ModelsProviderRules.RuntimeControls.none)
     }
 
     @Test func whereItRunsIsInWords() {

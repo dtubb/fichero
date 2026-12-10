@@ -68,6 +68,14 @@ ANALYZE_CONFIG = {
         ),
         "x-hidden": True,
     },
+    "together": {
+        "type": "array",
+        "description": (
+            "Every reading of one step as {key, prompt}: on a cloud model the page is read once and answers them all, "
+            "and each run takes its own."
+        ),
+        "x-hidden": True,
+    },
 }
 
 
@@ -149,31 +157,34 @@ async def analyze(
         }
 
     # Process with shared logic - analyze uses all inherited config
-    return await process_vision(
-        files=files,
-        documents=documents,
-        prompt=prompt,
-        llm_config=llm_config,
-        library_path=state.get("library_path", ""),
-        task_id=state.get("task_id"),
-        tool_config=tool_config_for(inputs.get("reading_kind"), inputs.get("reading_level")),
-        # Vision-specific
-        vision_mode="llm",  # Analyze always uses LLM
-        max_image_dimension=inputs.get("max_image_dimension", 2048),
-        # All inherited from BASE_CONFIG
-        temperature=inputs.get("temperature"),
-        max_tokens=inputs.get("max_tokens"),
-        output_format=inputs.get("output_format", "text"),
-        output_options={
-            "choices": inputs.get("choices"),
-            "max_words": inputs.get("max_words"),
-            "max_items": inputs.get("max_items"),
-        },
-        reference_values=inputs.get("reference_values"),
-        match_mode=inputs.get("match_mode", "prefer"),
-        context=context,
-        input_metadata=input_metadata,
-        save_to_db=inputs.get("save_to_db", True),
-        save_to_file_flag=inputs.get("save_to_file", False),
-        metadata_field=inputs.get("metadata_field"),
-    )
+    from fichero_server.llm import cloud_pages
+
+    with cloud_pages.reading_together(inputs.get("together")):
+        return await process_vision(
+            files=files,
+            documents=documents,
+            prompt=prompt,
+            llm_config=llm_config,
+            library_path=state.get("library_path", ""),
+            task_id=state.get("task_id"),
+            tool_config=tool_config_for(inputs.get("reading_kind"), inputs.get("reading_level")),
+            # Vision-specific
+            vision_mode="llm",  # Analyze always uses LLM
+            max_image_dimension=inputs.get("max_image_dimension", 2048),
+            # All inherited from BASE_CONFIG
+            temperature=inputs.get("temperature"),
+            max_tokens=inputs.get("max_tokens"),
+            output_format=inputs.get("output_format", "text"),
+            output_options={
+                "choices": inputs.get("choices"),
+                "max_words": inputs.get("max_words"),
+                "max_items": inputs.get("max_items"),
+            },
+            reference_values=inputs.get("reference_values"),
+            match_mode=inputs.get("match_mode", "prefer"),
+            context=context,
+            input_metadata=input_metadata,
+            save_to_db=inputs.get("save_to_db", True),
+            save_to_file_flag=inputs.get("save_to_file", False),
+            metadata_field=inputs.get("metadata_field"),
+        )

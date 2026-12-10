@@ -40,6 +40,16 @@ final class ImageEditorModel {
     /// The inspector highlights this step; the canvas could show an overlay handle.
     var selectedStepIndex: Int?
 
+    /// Steps ⌘Z dropped, newest last, each with the chain length it left behind. A step can come back only
+    /// while the chain is still that long on the same document, so any other edit makes it unreachable (#7260).
+    private var droppedSteps: [DroppedStep] = []
+
+    private struct DroppedStep {
+        let documentId: String
+        let step: ImageEditOperation
+        let chainCount: Int
+    }
+
     /// The `StorageService` image epoch this model has already accounted for.
     ///
     /// Two `ImageEditorModel`s are alive whenever the editor is open — the
@@ -427,7 +437,26 @@ final class ImageEditorModel {
     func undoLastStep() async {
         guard !chain.isEmpty else { return }
         if selectedStepIndex == chain.operations.count - 1 { selectedStepIndex = nil }
-        await removeOperation(at: chain.operations.count - 1)
+        let dropped = chain.operations[chain.operations.count - 1]
+        let before = chain.operations.count
+        await removeOperation(at: before - 1)
+        // Only a drop that took effect can be put back.
+        if chain.operations.count == before - 1 {
+            droppedSteps.append(DroppedStep(documentId: documentId, step: dropped, chainCount: chain.operations.count))
+        }
+    }
+
+    var canRedoStep: Bool {
+        guard let last = droppedSteps.last else { return false }
+        return last.documentId == documentId && last.chainCount == chain.operations.count
+    }
+
+    /// Redo = put the last dropped step back at the end of the chain (one chain PUT, like undo).
+    func redoLastStep() async {
+        guard canRedoStep, let last = droppedSteps.last else { return }
+        let operations = (chain.operations + [last.step]).map(\.raw)
+        await runOp { service in try await service.setOperations(documentId: self.documentId, operations: operations) }
+        if chain.operations.count == last.chainCount + 1 { droppedSteps.removeLast() }
     }
 
     /// Apply the same op across many documents (#1265 batch-apply).

@@ -560,6 +560,124 @@ def test_a_one_step_train_whose_candidate_checks_nothing_is_not_run_never_green(
     assert res.result == "cancelled" and not res.landed and res.again == ["a"]
 
 
+def test_green_runs_says_whether_every_selected_package_ran(tmp_path, monkeypatch):
+    """A red first package stops the later ones: that run is not finished, and no pytest summary line makes it so (trains 00:57, 01:37, 01:41)."""
+    red = {"ok": False, "exit_code": 1, "stdout_tail": "FAILED a/tests/test_x.py::t\n1 failed in 0.1s", "stderr_tail": "", "argv": [], "seconds": 0}
+    green = {**red, "ok": True, "exit_code": 0, "stdout_tail": "1 passed in 0.1s"}
+    monkeypatch.setattr(check_tool, "whole_tests_rung", lambda tree, d, cfg, t: red if d == "a/tests" else green)
+    assert check_tool.green_runs(tmp_path, [], ("a/tests", "b/tests"), check_tool.Config(), 5)["complete"] is False
+    assert check_tool.green_runs(tmp_path, [], ("b/tests", "a/tests"), check_tool.Config(), 5)["complete"] is True
+    assert check_tool.green_runs(tmp_path, [], ("b/tests",), check_tool.Config(), 5)["complete"] is True
+
+
+def _stopped_base_world(tmp_path, monkeypatch, cand_fail: str, whole=("a/tests", "b/tests"), base_fail: str = "FAILED tests/test_x.py::t - assert"):
+    """A train whose base stopped at a red a/ package: the candidate (run first) fails `cand_fail`, the base fails a/tests/test_x.py::t.
+    Whole-dir ids are package-relative, as whole_tests_rung's pytest names them (cwd is the package folder)."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    cand = _commit_file(r, "a.txt")
+    tree = tmp_path / "tree"
+    for f in ("a/tests/test_x.py", "b/tests/test_y.py"):
+        (tree / f).parent.mkdir(parents=True, exist_ok=True)
+        (tree / f).write_text("")
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: whole)
+    tails = iter([cand_fail, base_fail + "\n1 failed in 0.1s"])
+    monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: {"ok": False, "complete": False, "runs": [{"stdout_tail": next(tails)}]})
+    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
+    return rung("whole-tests", cand)
+
+
+def test_a_base_run_that_stopped_at_its_first_red_package_judges_nothing_in_a_package_it_never_reached(tmp_path, monkeypatch):
+    ok, said = _stopped_base_world(tmp_path, monkeypatch, "FAILED tests/test_y.py::u - assert\n1 failed in 0.1s")
+    assert ok is None and "did not run" in said, "a candidate red in b/tests, which the base never ran, is held, not judged"
+
+
+def test_a_base_red_in_the_same_package_the_candidate_is_red_in_is_a_known_red_though_a_later_package_did_not_run(tmp_path, monkeypatch):
+    ok, said = _stopped_base_world(tmp_path, monkeypatch, "FAILED tests/test_x.py::t - assert\n1 failed in 0.1s")
+    assert ok is not None and "did not run" not in said, "the same case red on the base in a package it ran is a known base red"
+
+
+def test_a_base_red_in_a_whole_file_group_that_ran_is_a_known_red_and_one_in_a_group_it_never_reached_is_held(tmp_path, monkeypatch):
+    """Whole FILES run engine-shaped (root-relative ids), one pytest per top-level package, before the whole dirs."""
+    files = ("a/tests/test_g.py", "b/tests/test_h.py")
+    ok, said = _stopped_base_world(tmp_path, monkeypatch, "FAILED a/tests/test_g.py::t - assert\n1 failed", files, "FAILED a/tests/test_g.py::t - assert")
+    assert ok is not None and "did not run" not in said, "the same file red on the base, in the group that ran, is a known base red"
+    (tmp_path / "w2").mkdir()
+    ok, said = _stopped_base_world(tmp_path / "w2", monkeypatch, "FAILED b/tests/test_h.py::t - assert\n1 failed", files, "FAILED a/tests/test_g.py::t - assert")
+    assert ok is None and "did not run" in said, "a red in the file group the base never reached is held"
+
+
+def _rerun_world(tmp_path, monkeypatch, row):
+    """The real train rung with a tree holding p/tests/test_a.py and test_b.py, whole_tests_rung faked to return `row`."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    cand = _commit_file(r, "a.txt")
+    tree = tmp_path / "tree"
+    (tree / "p" / "tests").mkdir(parents=True)
+    for n in ("test_a.py", "test_b.py"):
+        (tree / "p" / "tests" / n).write_text("")
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ("p/tests",))
+    asked = []
+    monkeypatch.setattr(check_tool, "whole_tests_rung", lambda root, d, cfg, t, files=(): asked.append((d, tuple(files))) or row)
+    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
+    return lambda only: rung("whole-tests", cand, only=only), asked
+
+
+def test_a_whole_file_rerun_runs_the_files_in_their_package_and_a_run_of_no_case_is_not_run_never_red(tmp_path, monkeypatch):
+    run, asked = _rerun_world(tmp_path, monkeypatch, {"ok": False, "exit_code": 5, "stdout_tail": "no tests ran in 0.01s"})
+    ok, said = run(["tests/test_a.py::t1", "tests/test_a.py::t2", "tests/test_b.py::t3"])
+    assert asked == [("p/tests", ("tests/test_a.py", "tests/test_b.py"))], "each failing case's whole file once, in the package's own run"
+    assert ok is None and "NOT RUN" in said
+    ok, said = run(["tests/test_gone.py::t"])
+    assert ok is None and "test_gone.py" in said, "a file no dir holds is not run, never read as passing"
+
+
+def test_a_whole_file_rerun_judges_the_selected_cases_only_and_proves_them_passing(tmp_path, monkeypatch):
+    """Another case's red is not the selected case's; a selected case missing from cut, timed-out or unreported output is never green."""
+    mine = "tests/test_a.py::t2"
+    row = {"ok": False, "stdout_tail": f"PASSED {mine}\nFAILED tests/test_a.py::other - assert\n1 failed, 1 passed in 0.1s"}
+    run, _ = _rerun_world(tmp_path, monkeypatch, row)
+    assert run([mine])[0] is True, "shown passing while another case is red"
+    row["stdout_tail"] = "FAILED tests/test_a.py::other - assert\n1 failed in 0.1s"
+    assert run([mine])[0] is None, "the selected case never appears: held, not green"
+    row["stdout_tail"] = f"FAILED {mine} - assert\n1 failed in 0.1s"
+    assert run([mine])[0] is False
+    row.update(stdout_tail=f"PASSED {mine}\nFAILED tests/test_a.py::other - assert", timed_out=True)
+    assert run([mine])[0] is None, "a timed-out run proves nothing"
+
+
+def test_concurrent_reruns_share_no_flag(tmp_path):
+    """Each run builds its own command: pytest_argv has no process-wide switch for -x."""
+    assert not hasattr(check_tool, "KEEP_GOING")
+    argv = check_tool.pytest_argv(tmp_path, ["tests/test_a.py"], check_tool.Config(), package="p", report_passed=True)
+    assert "-x" not in argv[-1] and "'-rp'" in argv[-1]
+
+
+def test_a_red_build_rung_names_the_row_that_failed_and_puts_the_compiler_errors_before_any_tail(tmp_path, monkeypatch):
+    """train-20261208-042637: build-ios was red on KGGraphFindBar.swift:83 and :90, the findings carried the Mac build's
+    "** TEST BUILD SUCCEEDED **" tail, and the worker was told it was red with no error in sight."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    cand = _commit_file(r, "a.txt")
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    err = "fichero/KGGraphFindBar.swift:83:20: error: 'link' is unavailable in iOS\nfichero/KGGraphFindBar.swift:90:20: error: 'link' is unavailable in iOS"
+    rows = [{"name": "build", "ok": True, "stdout_tail": "noise\n** TEST BUILD SUCCEEDED **", "stderr_tail": ""},
+            {"name": "build-ios", "ok": False, "errors": err, "stdout_tail": "CompileSwift ...\n** BUILD FAILED **", "stderr_tail": ""}]
+    monkeypatch.setattr(check_tool, "build", lambda *a, **k: {"ok": False, "stdout_tail": rows[0]["stdout_tail"], "results": rows})
+    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
+    ok, said = rung("build", cand)
+    assert ok is False and said.startswith("build-ios red"), "the rung that failed is named"
+    assert said.index("KGGraphFindBar.swift:83") < said.index("BUILD FAILED") and "KGGraphFindBar.swift:90" in said
+    assert "TEST BUILD SUCCEEDED" not in said, "the green Mac row's tail is not the findings"
+
+
 def test_a_runner_fault_benches_every_slot_of_its_machine_for_two_hours_and_a_canary_there_ends_no_down_fact(state, monkeypatch):
     """local.check.swift-runner-benched (2026-12-06 00:10-02:05: the iMac's TCC deny failed gate, gate2, gate3, gate5, gate6 in turn,
     each right after a canary on gate said fit and ended the down fact)."""

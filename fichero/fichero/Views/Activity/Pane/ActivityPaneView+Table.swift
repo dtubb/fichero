@@ -80,8 +80,13 @@ extension ActivityPaneView {
     // MARK: - The table
 
     func table(_ shown: [ActivityMonitorRow]) -> some View {
-        Table(of: ActivityMonitorRow.self, selection: $selection, sortOrder: $sortOrder, columnCustomization: Binding(
-            get: { prefs.columns(for: prefs.tab) }, set: { value in update { $0.setColumns(value, for: $0.tab) } }
+        let empty = ActivityPane.emptyColumns(in: shown)
+        return Table(of: ActivityMonitorRow.self, selection: $selection, sortOrder: $sortOrder, columnCustomization: Binding(
+            get: { Self.hiding(empty, in: prefs.columns(for: prefs.tab)) },
+            set: { value in
+                // The columns hidden for being empty keep the visibility the person set.
+                update { $0.setColumns(Self.hiding(empty, in: value, restoring: $0.columns(for: $0.tab)), for: $0.tab) }
+            }
         )) {
             // Two builders: one of fourteen columns was past the type checker's time.
             leadingColumns
@@ -124,6 +129,16 @@ extension ActivityPaneView {
         .accessibilityIdentifier("activity.table")
     }
 
+    /// `customization` with the empty columns off (a column empty for every row is hidden, #7330); `restoring` gives back the
+    /// visibility those columns had there.
+    static func hiding(_ empty: Set<ActivityPane.Column>, in customization: TableColumnCustomization<ActivityMonitorRow>,
+                       restoring kept: TableColumnCustomization<ActivityMonitorRow>? = nil)
+        -> TableColumnCustomization<ActivityMonitorRow> {
+        var out = customization
+        for column in empty { out[visibility: column.rawValue] = kept.map { $0[visibility: column.rawValue] } ?? .hidden }
+        return out
+    }
+
     typealias PaneColumns = TableColumnBuilder<ActivityMonitorRow, KeyPathComparator<ActivityMonitorRow>>
 
     /// The Runs tab's columns, on by default.
@@ -136,9 +151,9 @@ extension ActivityPaneView {
                 // Never hidden: a run row reads its tree when its Name cell is first drawn.
                 .disabledCustomizationBehavior(.visibility)
             TableColumn(ActivityPane.Column.state.title(in: prefs.tab), value: \.stateRankKey) { row in stateCell(row) }
-                .width(min: 60, ideal: 160).customizationID(ActivityPane.Column.state.rawValue)
+                .width(min: ActivityPane.Column.stateMinWidth, ideal: 170).customizationID(ActivityPane.Column.state.rawValue)
             TableColumn(ActivityPane.Column.trail.title(in: prefs.tab)) { row in textCell(ActivityPane.progressLine(row)) }
-                .width(min: 80, ideal: 240).customizationID(ActivityPane.Column.trail.rawValue)
+                .width(min: ActivityPane.Column.trailMinWidth, ideal: 240).customizationID(ActivityPane.Column.trail.rawValue)
             TableColumn(ActivityPane.Column.time.title(in: prefs.tab), value: \.secondsKey) { row in textCell(ActivityPane.timeLine(row)) }
                 .width(min: 50, ideal: 80).customizationID(ActivityPane.Column.time.rawValue)
             TableColumn(ActivityPane.Column.cost.title(in: prefs.tab), value: \.costKey) { row in textCell(ActivityPane.costLine(row)) }
@@ -149,24 +164,24 @@ extension ActivityPaneView {
     @PaneColumns
     var otherColumns: some TableColumnContent<ActivityMonitorRow, KeyPathComparator<ActivityMonitorRow>> {
             TableColumn(ActivityPane.Column.model.title(in: prefs.tab), value: \.modelKey) { row in textCell(row.model ?? "") }
-                .customizationID(ActivityPane.Column.model.rawValue).defaultVisibility(.hidden)
+                .width(min: 70, ideal: 120).customizationID(ActivityPane.Column.model.rawValue).defaultVisibility(.hidden)
             TableColumn(ActivityPane.Column.startedBy.title(in: prefs.tab)) { row in textCell(ActivityPane.startedByLine(row)) }
-                .customizationID(ActivityPane.Column.startedBy.rawValue).defaultVisibility(.hidden)
+                .width(min: 80, ideal: 110).customizationID(ActivityPane.Column.startedBy.rawValue).defaultVisibility(.hidden)
             TableColumn(ActivityPane.Column.started.title(in: prefs.tab), value: \.startedKey) { row in
                 textCell(row.started.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "")
             }
-            .customizationID(ActivityPane.Column.started.rawValue).defaultVisibility(.hidden)
+            .width(min: 110, ideal: 140).customizationID(ActivityPane.Column.started.rawValue).defaultVisibility(.hidden)
             TableColumn(ActivityPane.Column.kind.title(in: prefs.tab)) { row in kindCell(row) }
-                .width(22).customizationID(ActivityPane.Column.kind.rawValue).defaultVisibility(.hidden)
+                .width(min: 50, ideal: 50).customizationID(ActivityPane.Column.kind.rawValue).defaultVisibility(.hidden)
             // The Cost and Where tabs' columns (decision 23); off on the Runs tab.
             TableColumn(ActivityPane.Column.tokens.title(in: prefs.tab)) { row in textCell(row.tokens > 0 ? row.tokens.formatted() : "") }
-                .customizationID(ActivityPane.Column.tokens.rawValue).defaultVisibility(.hidden)
+                .width(min: 60, ideal: 80).customizationID(ActivityPane.Column.tokens.rawValue).defaultVisibility(.hidden)
             TableColumn(ActivityPane.Column.toFinish.title(in: prefs.tab)) { row in textCell(ActivityPane.toFinishLine(row)) }
-                .customizationID(ActivityPane.Column.toFinish.rawValue).defaultVisibility(.hidden)
+                .width(min: 70, ideal: 90).customizationID(ActivityPane.Column.toFinish.rawValue).defaultVisibility(.hidden)
             TableColumn(ActivityPane.Column.runsOn.title(in: prefs.tab)) { row in textCell(ActivityPane.whereLine(row)) }
-                .customizationID(ActivityPane.Column.runsOn.rawValue).defaultVisibility(.hidden)
+                .width(min: 70, ideal: 90).customizationID(ActivityPane.Column.runsOn.rawValue).defaultVisibility(.hidden)
             TableColumn(ActivityPane.Column.lane.title(in: prefs.tab)) { row in textCell(row.lane.map { $0.capitalized } ?? "") }
-                .customizationID(ActivityPane.Column.lane.rawValue).defaultVisibility(.hidden)
+                .width(min: 50, ideal: 70).customizationID(ActivityPane.Column.lane.rawValue).defaultVisibility(.hidden)
     }
 
     /// The disclosure of one row, remembered per row and per pane.
@@ -235,8 +250,9 @@ extension ActivityPaneView {
                     .help(ActivityPane.inViewWord).accessibilityLabel(ActivityPane.inViewWord)
             }
             if !line.isEmpty {
+                // The words give way to the buttons and cut with the full line in the tooltip (#7330).
                 Text(line).font(.caption).foregroundStyle(glyph.isFailure ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-                    .lineLimit(1)
+                    .lineLimit(1).truncationMode(.tail).layoutPriority(-1).help(line)
             }
             Spacer(minLength: 0)
             // The row's own Play/Pause and Stop on the selected or hovered row (decision 31), small, as Xcode's.
@@ -249,7 +265,8 @@ extension ActivityPaneView {
                         .accessibilityIdentifier("activity.row.\(row.jobId ?? row.id).control.\(verb.rawValue)")
                 }
             }
-            if let button = row.paneButton {
+            // The row's button shows on the selected or hovered row, so it never draws over the Steps beside it (#7330).
+            if let button = row.paneButton, selection.contains(row.id) || hovered {
                 // Its WORD, never an icon alone (`activity.pane.fix-button-has-words`, #6599).
                 Button(button.title) { press(button, on: row) }
                     .controlSize(.small)
@@ -259,7 +276,9 @@ extension ActivityPaneView {
                     .accessibilityLabel("\(button.title) \(row.name)")
                     .accessibilityIdentifier("activity.row.\(row.jobId ?? row.id).\(button.title.lowercased())")
             }
-        } }
+        }
+        // The cell never draws past its column.
+        .frame(maxWidth: .infinity, alignment: .leading).clipped() }
     }
 
     private func textCell(_ text: String) -> some View {

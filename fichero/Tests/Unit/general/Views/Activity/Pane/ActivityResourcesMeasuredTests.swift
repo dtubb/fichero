@@ -35,6 +35,21 @@ struct ActivityResourcesMeasuredTests {
         #expect(ActivityThisMac().lanesWords == "No lane busy")
     }
 
+    @Test("the Models line says it is the whole Mac, shows load as words, and Fichero's own share apart")
+    func macWordsAreHonest() {
+        let mac = ActivityThisMac(memoryUsedBytes: 12 << 30, memoryTotalBytes: 16 << 30, processorPercent: 100,
+                                  ficheroBytes: 1 << 30)
+        #expect(mac.macWords == "Mac memory 12.0 of 16.0 GB used · Mac load: very busy")
+        #expect(!mac.macWords.contains("%"))
+        #expect(mac.ficheroWords(appBytes: 512 << 20) == "Fichero: 1.5 GB")
+        #expect(mac.ficheroWords(appBytes: nil) == "Fichero: 1.0 GB")
+        #expect(ActivityThisMac().ficheroWords(appBytes: 1 << 30) == "Fichero: —")
+        #expect(ActivityThisMac().macWords == "Mac memory — · Mac load: —")
+        let loads = [5.0, 20, 50, 90].map { ActivityThisMac(processorPercent: $0).loadWord }
+        #expect(loads == ["idle", "light", "busy", "very busy"])
+        #expect(ActivityThisMac.help.contains("whole Mac"))
+    }
+
     @Test("two projects' answers: the Mac once, each lane's work added")
     func merged() {
         let one = ActivityThisMac(memoryTotalBytes: 1, lanes: [.init(lane: "network", busy: 1, width: 4)])

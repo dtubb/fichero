@@ -10,8 +10,6 @@ PyMuPDF is fast and has no system dependencies (unlike pdf2image which needs pop
 import logging
 from pathlib import Path
 
-from PIL import Image
-
 from fichero_server.loaders import kreuzberg_cache  # noqa: F401 — env-var side effect
 from fichero_server.loaders.base import MediaContent, MediaLoader
 
@@ -74,16 +72,12 @@ class PDFLoader(MediaLoader):
             pdf_metadata = getattr(doc, "metadata", None)
             metadata["pdf_metadata"] = dict(pdf_metadata) if pdf_metadata else {}
 
-            # Calculate zoom factor for desired DPI (PyMuPDF default is 72 DPI)
-            zoom = self.dpi / 72.0
-            matrix = fitz.Matrix(zoom, zoom)
+            from fichero_server.media.pdf_render import PdfPages
+
+            with PdfPages(path) as pdf:
+                images.extend(pdf.render(index, self.dpi / 72.0) for index in range(pdf.count))
 
             for page_num, page in enumerate(doc):
-                # Render page to image
-                pix = page.get_pixmap(matrix=matrix)
-                img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-                images.append(img)
-
                 # Extract text if enabled
                 if self.extract_text:
                     page_text = page.get_text()

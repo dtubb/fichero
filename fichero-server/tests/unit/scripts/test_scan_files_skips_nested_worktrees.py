@@ -144,6 +144,7 @@ TESTS_BARE_RGLOB_ALLOWED = {
     "test_recipe_run_100_pages.py": "counts the images of the page folder the person points the perf run at",
     "test_prepare_review_fixes.py": "asserts no .part file is left in the tmp library's files folder",
     "test_token_dir_isolation.py": "asserts nothing was written under the fake Library in tmp_path",
+    "test_check_swift_source_guardrails.py": "asserts the fixture app source it just wrote under tmp_path is intact",
 }
 
 

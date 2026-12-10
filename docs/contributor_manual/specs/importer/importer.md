@@ -133,16 +133,18 @@ the other deleted; Stage 1 does that before anything else is built on the import
   layout file that names its image inside is not matched against the twins; and the behaviour must survive the
   move to one set importer, which is why it rides that step.
 - `importer.format-coverage-gaps` — **[PARTIAL]** (#7263) every format the importer accepts either yields a page
-  with its text or says in words why not. *Built:* the fixture set of accepted formats
-  (`fichero-server/tests/unit/importers/test_ingest_format_fixtures.py`). *Not built:* legacy `.doc`, HEIC
-  stills, and an audio or video file with no transcript beside it, which today lands with no text and no
-  reason. Transcribing audio is not this spec's work; the reason on the page is.
+  with its text or says in words why not. *Built:* the fixture set of accepted formats; a legacy `.doc` lands with
+  its text; audio, video and HEIC stills with no text carry `no_text_reason`, a sentence
+  (`fichero-server/tests/unit/importers/test_ingest_format_fixtures.py`). Transcribing audio is not this spec's
+  work; the reason on the page is. *Not built:* the Mac app does not yet show `no_text_reason`.
 - `importer.image-ingest-limit-200-megapixels` — **[PARTIAL]** (#5183) an image up to 200 megapixels imports and
-  opens. *Built:* the limit (`fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`). *Not built:* a
-  downsampled preview for an image above about 64 megapixels, so a very large page opens as fast as a small one.
+  opens. *Built:* the limit, and the display-size picture an image of 70 megapixels opens from, its original
+  untouched (`fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`). *Not built:* the cause of the
+  `derivatives: queue stalled` log lines has not been looked into.
 - `importer.timecoded-transcript-ingest` — **[PARTIAL]** (#975) `.srt`, `.vtt` and `.sbv` files import as timecoded
-  segments. *Built:* the loader (`fichero-server/tests/unit/loaders/test_transcript_loader.py`). *Not built:*
-  attaching a transcript to the audio or video file of the same name, and the Inspector's click-to-seek.
+  segments. *Built:* the loader, and a subtitle file beside an audio or video file of the same name becomes that
+  recording's text and transcript artifact (`fichero-server/tests/unit/loaders/test_transcript_loader.py`).
+  *Not built:* the Inspector's click-to-seek, and the subtitle file still also imports as a document of its own.
 - `importer.spreadsheet-import-reachable-from-app` — **[PARTIAL]** (#4210) a spreadsheet of records imports from
   Data ▸ Import…. *Built:* the engine's reader and its action `import.xlsx`
   (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`). *Not built:* nothing in the Mac client calls it.
@@ -153,6 +155,9 @@ the other deleted; Stage 1 does that before anything else is built on the import
   uses pypdfium2. Today they use PyMuPDF (`import fitz`, 17 places under `fichero-server/src`). Still wanted:
   PyMuPDF's licence is the one hard block on any build that is not AGPL, and the owner ruled it replaced now
   (`roadmap/questions.yaml`, question 33).
+  Built: the page renders go through `PdfPages` in `fichero-server/src/fichero_server/media/pdf_render.py`
+  (`fichero-server/tests/unit/workflows/test_pdf_batch_render.py`); PDF text and metadata still read through
+  PyMuPDF until #4609.
 - `importer.no-agpl-pdf-dependency` — **[GAP]** (#4609) no module reads a PDF through PyMuPDF: text and metadata
   come through pypdf, pictures through pypdfium2, the dependency is gone from the lock, and a guard fails the
   build if `fitz` or `pymupdf` is imported again.
@@ -196,9 +201,10 @@ the other deleted; Stage 1 does that before anything else is built on the import
   drops the oldest first (`fichero-server/tests/unit/api/test_edited_image_cache_is_bounded.py`).
 - `importer.scale.thumbnail-alias-costs-no-space` — **[OK]** a page's thumbnail is one file with two names, so the
   second name costs nothing (`fichero-server/tests/unit/db/test_thumbnail_alias_sync.py`).
-- `importer.segmentation-automatic-no-toggle` — **[GAP]** (#4822) a page image that can be segmented gets its
-  line segmentation queued at import, with no setting to turn on. Today nothing at import calls the segmenter.
-  Still wanted: lines are what reading, correction and training all stand on.
+- `importer.segmentation-automatic-no-toggle` — **[OK]** (#4822) a page image that can be segmented gets its
+  line segmentation queued at import, with no setting to turn on. *Built:* a page image with no regions artifact and no line segment gets a `segment-lines` job at import that runs
+  Kraken's segmenter; a page with lines gets none; an engine where Kraken is not installed or does not load queues
+  none (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
 - `importer.nlp-auto-at-import` — **[PARTIAL]** (#4830) draft entities are made from a page's text at import.
   *Built:* the draft pass and its rules, below. *Not built:* it is off (`_DEFAULT_ENABLED` is false in
   `fichero-server/src/fichero_server/importers/nlp_draft.py`) and stays off until a person can purge the drafts
@@ -221,21 +227,22 @@ the other deleted; Stage 1 does that before anything else is built on the import
   translation gives one set of entities and claims, each tagged with its language, not two. No library to hand
   shows the fault, so the step builds a two-language fixture first. Kept and tagged by the owner's answer
   (`roadmap/questions.yaml`, question 47).
-- `importer.repair-redrop-no-reembed` — **[PARTIAL]** (#4617) a re-drop made to repair a project embeds only new
+- `importer.repair-redrop-no-reembed` — **[OK]** (#4617) a re-drop made to repair a project embeds only new
   or changed text. *Built:* a row whose text and model are unchanged is skipped
-  (`fichero-server/tests/unit/db/test_embed_skips_unchanged_4617.py`). *Not built:* a re-embed that does happen
-  adds a version to the vector table instead of replacing the old one, so the table grows until compacted.
+  (`fichero-server/tests/unit/db/test_embed_skips_unchanged_4617.py`). *Built:* a re-embed that replaces a row
+  compacts the vector table at once, leaving one live version (`test_re_embedding_changed_text_leaves_one_row_and_one_stored_version`).
 
 ### Progress and scale
 
-- `importer.bulk-import-activity-visible` — **[PARTIAL]** (#3308) a running import shows its progress in Activity
+- `importer.bulk-import-activity-visible` — **[OK]** (#3308) a running import shows its progress in Activity
   as one row that moves, not one event per file. *Built:* the coalescing
-  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). *Not built:* shown to hold at 100,000
-  files; the import half was blocked on Activity work that has since landed.
+  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`); at 100,000 pages one started and one completed
+  row and a progress frame every fifth page.
 - `importer.scale.prepare-pages-counts-what-lands` — **[PARTIAL]** (#3308) the "Prepare pages" row counts a page
-  when its thumbnail lands, so the count moves through the whole wait. *Built:* for a page with no text
-  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). *Not built:* a page with text counts only
-  when its embed job ends, so the row sits still through the thumbnails and then jumps.
+  when its thumbnail lands, so the count moves through the whole wait. *Built:* for a page with no text, and for an
+  image with text (its embed does not count it again; it stays pending until the embed ends)
+  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). *Not built:* a PDF's pages are counted as their
+  text is embedded.
 - `importer.scale.five-thousand-pages-budget` — **[PARTIAL]** (#7264) a folder of 5,000 page images linked from a
   solid-state disk is all rows within 5 minutes, shows its first thumbnail within a minute, has every thumbnail
   within 20 minutes, keeps the engine under 1.5 GB and adds under 1 GB to the project. *Built:* the soak script
@@ -259,29 +266,31 @@ the other deleted; Stage 1 does that before anything else is built on the import
   size and date match what its import recorded (`fichero-server/tests/unit/importers/test_ingest_dedup_scope.py`,
   `fichero-server/tests/unit/importers/test_a_linked_file_is_read_once.py`). A file changed without its size or
   date changing is not noticed; that is the trade rsync makes and it is accepted here.
-- `importer.resume.jobs-are-queued-with-each-batch` — **[PARTIAL]** (#7245) a page's thumbnail job is written in
+- `importer.resume.jobs-are-queued-with-each-batch` — **[OK]** (#7245) a page's thumbnail job is written in
   the transaction that saves the page, so thumbnails start while the folder is still coming in and a quit leaves
   no page without its job. *Built:* for the folder route
-  (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`). *Not built:* the synchronous
-  `import.folder` action, which the command line uses, writes no import row.
+  (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`); the synchronous `import.folder` action, which
+  the command line uses, writes its own import row when none is running for the folder and ends it done, cancelled or
+  failed (same test file).
 - `importer.resume.held-queue-is-not-stalled` — **[PARTIAL]** (#7245) after a restart the pages that wait for
   Continue are shown as held, counted from where they were, and never called stalled. *Built:* held, and no
   stall said (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`). *Not built:* after
   Continue the count starts at 0 of the held pages, not at the thumbnails already made; the open still reads
   every pending page whole.
-- `importer.resume.no-twin-rows-at-open` — **[PARTIAL]** (#7245; related #6209, #6595) opening a project leaves one
+- `importer.resume.no-twin-rows-at-open` — **[OK]** (#7245; related #6209, #6595) opening a project leaves one
   job row per page and stage. *Built:* a waiting, paused or running row is reused
-  (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`). *Not built:* a page whose job had
-  finished while the page was still pending gets a second row.
-- `importer.resume.an-interrupted-import-is-offered-again` — **[PARTIAL]** (#7246) an import cut off by a quit or
+  (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`); a page whose thumbnail job is done and
+  that is still pending gets no second thumbnail row at open, and still gets its embed row (same test file).
+- `importer.resume.an-interrupted-import-is-offered-again` — **[OK]** (#7246) an import cut off by a quit or
   a crash is remembered in the project and offered at the next open: "Import of Letters stopped at 1,000 of
-  2,000 files", Continue or Dismiss. *Built:* the import's own job row, held at open, and Continue running it
-  again with no page twice (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`). *Not built:*
-  the sentence does not say "stopped at"; Dismiss is untested.
-- `importer.resume.launch-alert-is-one-row-per-queue` — **[PARTIAL]** (#7246) what the quit stopped is listed as
-  one item for the import's queue, and Continue is one statement however many pages it holds. *Built:* one item
-  and one UPDATE (`fichero-server/tests/unit/execution/test_continue_is_one_statement.py`). *Not built:* the item
-  is named for the queue, not "Prepare pages"; the alert itself has not been run against the one-item list.
+  2,000 files", Continue or Dismiss. *Built:* the import's own job row is held at open, Continue runs it again with no page
+  twice, and deleting the offered row removes it and runs nothing
+  (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`).
+- `importer.resume.launch-alert-is-one-row-per-queue` — **[OK]** (#7246) what the quit stopped is listed as
+  one item for the import's queue, and Continue is one statement however
+  many pages it holds. *Built:* one item named "Processing imported pages, N pages" and one UPDATE
+  (`fichero-server/tests/unit/execution/test_continue_is_one_statement.py`); the app's alert shows the one-item list as
+  one line (`fichero/Tests/Unit/general/Models/ActivityLaunchAlertTests.swift`).
 
 ### Linked and copied originals
 
@@ -302,35 +311,41 @@ the other deleted; Stage 1 does that before anything else is built on the import
   offers Retry; Retry tries the bookmark, then the last folder used and the project's known roots, relinks what
   it finds and offers to relink the other missing originals of that folder. Still wanted: it is the fix at the
   place the person meets the fault.
-- `importer.originals.locate-folder-relinks-all` — **[PARTIAL]** (#6828) File ▸ Locate Originals takes a folder and
+- `importer.originals.locate-folder-relinks-all` — **[OK]** (#6733) File ▸ Locate Originals takes a folder and
   relinks every missing original under it, by name and size and then by checksum, and reports how many it
   relinked and how many are still missing. *Built:* the plan and the relink
-  (`fichero-server/tests/unit/importers/test_locate_originals_5672.py`); the picked folder is granted before the plan
-  is asked for: access started on the panel URL, a read-write security-scoped bookmark minted, the engine granted,
-  and a refused mint stops the pick with the folder and the reason (#7076; `RefusedMintAtLibraryOpenTests`).
-  *Not built:* the sheet's sentence after a relink, "Relinked N. Still missing: M."
+  (`fichero-server/tests/unit/importers/test_locate_originals_5672.py`); the sentence "Relinked N. Still missing: M." and the picked folder's
+  grant, access started on the panel URL, a read-write security-scoped bookmark minted, the engine granted, and a
+  refused mint stops the pick with the folder and the reason (#7076; `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`,
+  `RefusedMintAtLibraryOpenTests`).
 - `importer.originals.one-is-it-there-test` — **[PARTIAL]** (#6828) one test of "is this original there?" serves
   the sheet, the thumbnail and Retry, so they cannot disagree. *Built:* the engine's one test
   (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`). *Not built:* the sheet's counts ("All N
   originals were found.") and Retry using it.
-- `importer.originals.missing-check-is-bounded` — **[PARTIAL]** (#6828) asking which originals are missing costs
-  one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it.
-  *Built:* the engine's half (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`). *Not
-  built:* the app asks at every folder selected instead of once per open and after a relink, and looks each
-  page up in an array.
+- `importer.originals.missing-check-is-bounded` — **[OK]** (#6828) asking which originals are missing costs
+  one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it. *Built:* the engine's half
+  (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`); the app asks once per open of the
+  project and again only after a relink, and looks each page up in a set
+  (`fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`).
 - `importer.missing-original-fails-in-words` — **[PARTIAL]** (#5818) a step that needs an original that is not
   there stops with a sentence that names the file and where it was last, and is never a blank page or a silent
   skip; a document resumed after a restart finds its source the same way. *Built:* the words
   (`fichero-server/tests/unit/importers/test_missing_original_fails_in_words_5818.py`,
-  `fichero-server/tests/unit/jobs/test_a_waiting_run_says_what_it_waits_for_5818.py`). *Not built:* intake still
-  records a page before its original is copied or known to resolve, and a resumed document's derivative stage
-  can look for its source in the wrong place (was #5408).
+  `fichero-server/tests/unit/jobs/test_a_waiting_run_says_what_it_waits_for_5818.py`); a copy intake whose copy
+  fails and a leave-in-place intake of a file that is not there record no page, and a copied page resumed after a
+  restart has its thumbnail made from the copy in the project (the three tests at the end of
+  `test_missing_original_fails_in_words_5818.py`). *Not built:* a page whose original is reached only through a
+  sandbox bookmark has no test showing it resolves after a restart.
 
 ### Corpora
 
-- `importer.folder-jsonl-corpus-manifest` — **[GAP]** (#1632) a folder that holds a JSONL manifest imports its
+- `importer.folder-jsonl-corpus-manifest` — **[OK]** (#1632) a folder that holds a JSONL manifest imports its
   records with their fields. Still wanted for research corpora that come as a manifest and files. It waits for
-  IIIF and the W3C annotation model, which the owner put first (`roadmap/questions.yaml`, question 49).
+  IIIF and the W3C annotation model, which the owner put first (`roadmap/questions.yaml`, question 49). *Built:* a dropped folder that holds `manifest.jsonl` runs the manifest importer
+  instead of the plain ingest: pages with their text, names, dates and entities, the drop target as the corpus
+  parent, images referenced and not copied, a refused entity a warning, a re-drop repairing a pathless earlier import
+  (`fichero-server/tests/unit/importers/test_manifest_folder_drop.py`). A folder tree with one manifest per
+  subfolder is not scanned; only the dropped folder's own `manifest.jsonl` is read.
 - `importer.merge-portable-library-output` — **[GAP]** (#1651) the output a cluster run brings back merges into
   the project it came from, with no page twice. Still wanted for work done off the machine. Same wait.
 

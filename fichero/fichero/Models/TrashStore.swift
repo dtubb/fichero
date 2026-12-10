@@ -101,10 +101,15 @@ final class TrashStore: ChangeEventConsumer {
     private(set) var isWorking = false
 
     @ObservationIgnored private let client: FicheroClient
+    @ObservationIgnored private let actions: ActionLibraryService
     @ObservationIgnored private let reloadDebouncer: ReloadDebouncer
 
-    init(client: FicheroClient, entries: [TrashEntry] = [], reloadDebouncer: ReloadDebouncer = ReloadDebouncer()) {
+    init(
+        client: FicheroClient, entries: [TrashEntry] = [], reloadDebouncer: ReloadDebouncer = ReloadDebouncer(),
+        actions: ActionLibraryService? = nil
+    ) {
         self.client = client
+        self.actions = actions ?? ActionsService(client: client)
         self.entries = entries
         self.reloadDebouncer = reloadDebouncer
     }
@@ -148,27 +153,35 @@ final class TrashStore: ChangeEventConsumer {
     }
 
     /// Put Back (`safety.trash.put-back`): each item returns to its old folder, or to Sources when
-    /// that folder is gone or in the Trash. Each put-back entry leaves the list in place; `notice`
-    /// holds the engine's sentence about where the last one went.
+    /// that folder is gone or in the Trash. The selection is ONE step on the window's stack
+    /// (`UndoableChange.batch`, named "Put Back 3 Items"), so ⌘Z sends all of it back to the Trash. Each
+    /// put-back entry leaves the list in place; `notice` holds the engine's sentence about where the last
+    /// one went.
     @discardableResult
-    func putBack(_ ids: [String]) async -> String? {
+    func putBack(_ ids: [String], steps: WindowSteps? = nil) async -> String? {
         isWorking = true
         defer { isWorking = false }
         var said: [String] = []
-        for id in ids {
-            do {
-                switch try await client.api.restoreDocumentApiDocumentsDocIdRestorePost(.init(path: .init(docId: id))) {
-                case .ok(let success):
-                    said.append(try success.body.json.message)
-                    entries.removeAll { $0.id == id }
-                case .unprocessableContent:
-                    errorMessage = "Could not put that back."
-                case .undocumented(let code, _):
-                    errorMessage = "Could not put that back (HTTP \(code))."
+        do {
+            try await UndoableChange.batch(
+                ids, named: { UndoableChange.named("Put Back", count: $0, one: "Item", many: "Items") },
+                service: actions, steps: steps, afterEach: { [weak self] in await self?.load() },
+                change: { id in
+                    let result = try await self.actions.invokeAction(
+                        name: "document.restore", params: TrashPutBackParams(docId: id)
+                    )
+                    if let sentence = result.resultObjectStrings["put_back"]?["message"] { said.append(sentence) }
+                    self.entries.removeAll { $0.id == id }
+                    return [result.auditId]
                 }
-            } catch {
-                if error.isCancellationError { break }
-                errorMessage = "Could not put that back: \(error.localizedDescription)"
+            )
+        } catch {
+            if !error.isCancellationError {
+                if case APIError.httpError(_, let message) = error {
+                    errorMessage = message
+                } else {
+                    errorMessage = "Could not put that back: \(error.localizedDescription)"
+                }
             }
         }
         if !said.isEmpty {
@@ -238,5 +251,14 @@ final class TrashStore: ChangeEventConsumer {
 
     func resync() async {
         await load()
+    }
+}
+
+/// `document.restore`'s params for one Put Back: the item, which the engine returns to where it came from.
+struct TrashPutBackParams: Encodable, Sendable {
+    let docId: String
+
+    enum CodingKeys: String, CodingKey {
+        case docId = "doc_id"
     }
 }

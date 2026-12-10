@@ -212,7 +212,14 @@ class ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
+            // The engine answers 400 (bad key format), 404, 503 with `{"detail": ...}`; the contract declares none of
+            // them, so say its reason instead of a bare "HTTP 400".
+            struct Detail: Decodable { let detail: String }
+            if let body = payload.body, let data = try? await Data(collecting: body, upTo: 65_536),
+               let why = (try? JSONDecoder().decode(Detail.self, from: data))?.detail {
+                throw ProviderAPIServiceError.validationError(why)
+            }
             throw ProviderAPIServiceError.unexpectedResponse(statusCode)
         }
     }

@@ -2085,11 +2085,25 @@ class TestLanguageIdentificationTool:
         from fichero_server.workflows.tools.language_identification import language_identification
 
         result = await language_identification(
-            {"text": "the council records show the names and dates", "save_to_db": False},
+            {"text": "Council records, names, dates", "save_to_db": False},
             mock_state,
             mock_llm_config,
         )
         assert result["value"]["primary_language"] is None
+
+    @pytest.mark.asyncio
+    async def test_language_identification_latin_prose_with_function_words_is_english(
+        self, mock_llm_config, mock_state
+    ):
+        from fichero_server.workflows.tools.language_identification import language_identification
+
+        # The one detector (#7242) tells Latin prose by function words: 3 English hits, 0 Spanish.
+        result = await language_identification(
+            {"text": "the council records show the names and dates", "save_to_db": False},
+            mock_state,
+            mock_llm_config,
+        )
+        assert result["value"]["primary_language"] == "en"
 
 
 # =============================================================================

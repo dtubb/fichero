@@ -33,6 +33,9 @@ def openssl_version(python: Path) -> tuple[int, int, int]:
 
 
 def main(argv: list[str]) -> int:
+    if not (Path(__file__).resolve().parent.parent / "fichero-server").is_dir():  # #4382: no repo around me, so nothing was checked
+        print("check_engine_openssl_floor: FAIL: fichero-server/ is not beside scripts/; this is not the repo")
+        return 1
     if not argv or not Path(argv[0]).exists():
         print(f"not run: check_engine_openssl_floor: no staged bundle at {argv[0] if argv else '(no path given)'}")
         return 0

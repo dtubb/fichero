@@ -6,6 +6,8 @@ with its resident size; a cloud model used this morning is listed, not loaded; a
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from datetime import timedelta
 
 from fichero_server.core.timeutil import utc_now
@@ -313,6 +315,26 @@ def test_a_cloud_model_carries_its_places_account(db):
     assert found["claude-sonnet"]["account"] == "needs-key"
     plain = {m["name"]: m for m in activity_models.models(db, held=[], installed=[])}
     assert plain["claude-sonnet"]["account"] is None
+
+
+def test_this_macs_load_is_capped_at_all_cores_and_fichero_share_is_measured(db, monkeypatch):
+    """The load is the Mac's, as a share of all its cores, never above 100; `fichero_bytes` is the engine tree's own RSS."""
+    from fichero_server.core import background_compute
+
+    monkeypatch.setattr(background_compute, "host_cpu_count", lambda: 8)
+    assert activity_models.this_mac(db, load=4.0, fichero=1)["processor_percent"] == 50.0
+    over = activity_models.this_mac(db, load=18.8, fichero=5 * 2**20)  # 235% of 8 cores
+    assert over["processor_percent"] == 100.0
+    assert over["fichero_bytes"] == 5 * 2**20
+    if sys.platform == "darwin":
+        own = activity_models.fichero_resident_bytes()
+        assert own is not None and own > 10 * 2**20, "a running engine holds more than 10 MB"
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        try:
+            assert activity_models.fichero_resident_bytes() > own, "a child process is counted"
+        finally:
+            child.kill()
+            child.wait()
 
 
 def test_this_mac_names_its_gpu_or_says_it_is_not_measured(db):

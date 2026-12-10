@@ -9,20 +9,44 @@ enum ModelsWindowModel {
     /// The scene's title, which the Window menu lists.
     static let windowTitle = "Models & Cluster"
 
-    /// The sidebar's sections: Models (every model, then the found cards), Providers (every provider, local and cloud), then
-    /// over the one list This Mac, Places, Work (`models.window.providers-and-models-in-the-sidebar`).
+    /// The sidebar's sections (`models.window.providers-and-models-in-the-sidebar`, `models.window.places-in-order`, owner
+    /// 2026-12-09): Models (every model, then the found cards), then by where a model runs: Local (this Mac), Shared Fichero
+    /// Projects (another Mac's Fichero Server), Cloud (one call at a time for a step run here), Clusters (a whole recipe sent
+    /// off), then Setup and Work.
     enum Section: String, CaseIterable, Sendable {
-        case models, providers, thisMac, places, work
+        case models, local, shared, cloud, clusters, setup, work
 
         var title: String {
             switch self {
             case .models: "Models"
-            case .providers: "Providers"
-            case .thisMac: "This Mac"
-            case .places: "Places"
+            case .local: "Local"
+            case .shared: "Shared Fichero Projects"
+            case .cloud: "Cloud"
+            case .clusters: "Clusters"
+            case .setup: "Setup"
             case .work: "Work"
             }
         }
+
+        /// The section's short footer: what running there means. Cloud answers a step's calls one at a time while the step
+        /// runs here; a cluster takes the whole recipe and sends the results back.
+        var hint: String? {
+            switch self {
+            case .local: "Runs on this Mac. Nothing leaves it."
+            case .shared: "Another Mac's Fichero Server runs the step and sends the answer back."
+            case .cloud: "Answers one call at a time for a step run on this Mac."
+            case .clusters: "Runs a whole recipe there and sends the results back."
+            case .models, .setup, .work: nil
+            }
+        }
+
+        /// What an empty section says: Shared is drawn even when no other Mac shares with this one.
+        var emptyWords: String? {
+            self == .shared ? "No other Mac shares its Fichero Projects with this one yet." : nil
+        }
+
+        /// The section a catalog provider's row goes in, by the catalog's own local flag.
+        static func forProvider(isLocal: Bool) -> Section { isLocal ? .local : .cloud }
     }
 
     /// A sidebar item: a grouping over the one list.
@@ -32,7 +56,13 @@ enum ModelsWindowModel {
         /// One provider's page by its catalog type, and the find-and-add page (`models.providers.*`, #6588).
         case providerPage(String)
         case addProvider
-        case thisMac
+        /// The AI defaults page, the local downloads page and one cluster's page by its id (`models.providers.settings-links-here`).
+        case defaults, downloads
+        case cluster(String)
+        /// Hugging Face Jobs: a cluster row, since a whole recipe is sent there, not a cloud provider's (owner 2026-12-09).
+        case huggingFaceJobs
+        /// Another Mac sharing its Fichero Projects with this one, by its name: one row per machine in Shared.
+        case otherMac(String)
         case place(ActivityModelEntry.Place)
         case runningNow
         case failedToday
@@ -56,12 +86,17 @@ enum ModelsWindowModel {
             }
         }
 
-        var section: Section {
+        /// The item's section; nil for a provider's, which is Local or Cloud by the catalog's flag
+        /// (`Section.forProvider(isLocal:)`), and for the find-and-add page, which the sidebar's foot opens.
+        var section: Section? {
             switch self {
             case .allModels, .usableNow, .bookmarked, .found: .models
-            case .provider, .providerPage, .addProvider: .providers
-            case .thisMac: .thisMac
-            case .place: .places
+            case .provider, .providerPage, .addProvider: nil
+            case .defaults, .downloads: .setup
+            case .cluster, .huggingFaceJobs: .clusters
+            case .place(.thisMac): .local
+            case .place(.remote), .otherMac: .shared
+            case .place(.cloud): .cloud
             case .runningNow, .failedToday: .work
             }
         }
@@ -72,10 +107,14 @@ enum ModelsWindowModel {
             case .provider(let name): name
             case .providerPage(let type): type
             case .addProvider: ModelsProviderRules.addButtonTitle
+            case .defaults: "Defaults"
+            case .downloads: "Downloads"
+            case .cluster(let id): id
+            case .huggingFaceJobs: "Hugging Face Jobs"
             case .usableNow: "Usable now"
             case .bookmarked: "Bookmarked"
             case .found: "Found"
-            case .thisMac: "This Mac"
+            case .otherMac(let name): name
             case .place(let place): place.title
             case .runningNow: "Running now"
             case .failedToday: "Failed today"
@@ -87,10 +126,14 @@ enum ModelsWindowModel {
             case .allModels: "cpu"
             case .provider, .providerPage: "shippingbox"
             case .addProvider: "plus"
+            case .defaults: "slider.horizontal.3"
+            case .downloads: "arrow.down.circle"
+            case .cluster: "server.rack"
+            case .huggingFaceJobs: "square.stack.3d.up"
             case .usableNow: "checkmark.circle"
             case .bookmarked: "bookmark"
             case .found: "magnifyingglass"
-            case .thisMac: "desktopcomputer"
+            case .otherMac: "desktopcomputer"
             case .place(let place): place.icon
             case .runningNow: "play.circle"
             case .failedToday: "exclamationmark.triangle"
@@ -104,10 +147,14 @@ enum ModelsWindowModel {
             case .provider(let name): "provider.\(name)"
             case .providerPage(let type): "providerPage.\(type)"
             case .addProvider: "addProvider"
+            case .defaults: "defaults"
+            case .downloads: "downloads"
+            case .cluster(let id): "cluster.\(id)"
+            case .huggingFaceJobs: "huggingFaceJobs"
             case .usableNow: "usableNow"
             case .bookmarked: "bookmarked"
             case .found: "found"
-            case .thisMac: "thisMac"
+            case .otherMac(let name): "otherMac.\(name)"
             case .place(let place): "place.\(place.rawValue)"
             case .runningNow: "runningNow"
             case .failedToday: "failedToday"
@@ -115,13 +162,59 @@ enum ModelsWindowModel {
         }
     }
 
-    /// Every item, by section, in the sidebar's order.
+    /// What the detail pane shows for a sidebar item (`models.providers.add-button-at-sidebar-foot`): the sidebar foot's Add
+    /// Provider opens the find-and-add page in the pane, never a sheet; a provider opens its page; a Models list its cards;
+    /// every other item the one table.
+    enum Detail: Equatable, Sendable {
+        case findProvider
+        case providerPage(String)
+        case defaults, downloads
+        case cluster(String)
+        case huggingFaceJobs
+        case candidates(ModelCandidateRules.List)
+        case table
+    }
+
+    /// The item the sidebar foot's Add Provider button selects.
+    static let addButtonItem = Item.addProvider
+
+    static func detail(for item: Item?) -> Detail {
+        switch item {
+        case .addProvider: .findProvider
+        case .providerPage(let type): .providerPage(type)
+        case .defaults: .defaults
+        case .downloads: .downloads
+        case .cluster(let id): .cluster(id)
+        case .huggingFaceJobs: .huggingFaceJobs
+        default: item?.candidateList.map(Detail.candidates) ?? .table
+        }
+    }
+
+    /// Every fixed item, by section, in the sidebar's order. Each where-it-runs section opens with its place's row (every model
+    /// there); the view adds the catalog's providers to Local and Cloud and the set-up clusters to Clusters.
     static let items: [(section: Section, items: [Item])] = [
         (.models, [.allModels, .usableNow, .bookmarked, .found]),
-        (.thisMac, [.thisMac]),
-        (.places, [.place(.remote), .place(.cloud)]),
+        (.local, [.place(.thisMac)]),
+        (.shared, [.place(.remote)]),
+        (.cloud, [.place(.cloud)]),
+        (.clusters, [.huggingFaceJobs]),
+        (.setup, [.defaults, .downloads]),
         (.work, [.runningNow, .failedToday])
     ]
+
+    /// A place row's words in its where-it-runs section: every model there.
+    static func placeRowTitle(_ place: ActivityModelEntry.Place) -> String {
+        switch place {
+        case .thisMac: "Every local model"
+        case .remote: "Every shared model"
+        case .cloud: "Every cloud model"
+        }
+    }
+
+    /// `items` for a build tier: with the models-tab gate off, Downloads is not a row.
+    static func items(modelsTabEnabled: Bool) -> [(section: Section, items: [Item])] {
+        modelsTabEnabled ? items : items.map { group in (section: group.section, items: group.items.filter { $0 != .downloads }) }
+    }
 
     /// One drawn sidebar item: the item, its words and the count of its rows needing you.
     struct SidebarEntry: Equatable {
@@ -131,22 +224,20 @@ enum ModelsWindowModel {
         let badge: Int
     }
 
-    /// The sidebar over the one list: each section's items with their badges, the Providers section after Models with one
-    /// item per provider the list names (local runtimes first, then cloud, each by name).
-    static func sidebar(_ models: [ActivityModelEntry]) -> [(section: Section, entries: [SidebarEntry])] {
-        var result: [(section: Section, entries: [SidebarEntry])] = []
-        for group in items {
-            result.append((section: group.section, entries: group.items.map {
-                SidebarEntry(item: $0, title: $0.title, icon: $0.icon, badge: badge($0, in: models))
-            }))
-            if group.section == .models {
-                let entries = providers(in: models).map {
-                    SidebarEntry(item: .provider($0), title: $0, icon: Item.provider($0).icon, badge: badge(.provider($0), in: models))
-                }
-                result.append((section: .providers, entries: entries))
-            }
+    /// The sidebar over the one list: each section's fixed items with their badges, in `Section`'s order. Shared lists its
+    /// place row, then `otherMacs` (a Mac sharing its Fichero Projects with this one each). The catalog's provider rows and
+    /// the set-up clusters are the view's, split by `ModelsProviderRules.sidebarSplit`.
+    /// `modelsTabEnabled` is the build tier's gate (`FeatureManager.isSettingsModelsTabEnabled`): when off, the Downloads row is not drawn.
+    static func sidebar(
+        _ models: [ActivityModelEntry], modelsTabEnabled: Bool = true, otherMacs: [String] = []
+    ) -> [(section: Section, entries: [SidebarEntry])] {
+        items(modelsTabEnabled: modelsTabEnabled).map { group in
+            let items = group.section == .shared ? group.items + otherMacs.map { Item.otherMac($0) } : group.items
+            return (section: group.section, entries: items.map { item in
+                let title = if case .place(let place) = item { placeRowTitle(place) } else { item.title }
+                return SidebarEntry(item: item, title: title, icon: item.icon, badge: badge(item, in: models))
+            })
         }
-        return result
     }
 
     /// Every provider the one list names, This Mac's first, then remote, then cloud, each place's by name.
@@ -176,7 +267,8 @@ enum ModelsWindowModel {
         case .allModels: rows = models
         case .provider(let name): rows = models.filter { $0.provider == name }
         case .providerPage, .addProvider: rows = []  // drawn from the provider catalog, not the models answer
-        case .thisMac: rows = models.filter { $0.place == .thisMac }
+        case .defaults, .downloads, .cluster, .huggingFaceJobs: rows = []  // their own pages, not the models answer
+        case .otherMac(let name): rows = models.filter { $0.place == .remote && $0.provider == name }
         case .place(let place): rows = models.filter { $0.place == place }
         case .runningNow: rows = models.filter { $0.active || !$0.usingNow.isEmpty }
         case .failedToday: rows = models.filter { $0.lastFailed != nil }
@@ -193,7 +285,9 @@ enum ModelsWindowModel {
     static func needsYouFirst(_ rows: [ActivityModelEntry]) -> [ActivityModelEntry] {
         rows.filter(\.needsYou) + rows.filter { !$0.needsYou }
     }
+}
 
+extension ModelsWindowModel {
     /// The row's one button (`activity.pane.fix-button-has-words`): the fix of its newest failure when it has one, else its
     /// state verb (Unload on a loaded model, Delete on an installed one); nil when there is nothing to press.
     static func button(for row: ActivityModelEntry) -> String? {
@@ -213,7 +307,7 @@ enum ModelsWindowModel {
 
     /// What the window says when the engine refuses an address: the engine's own words, else the status.
     static func addRefusal(code: Int, engineWords: String?) -> String {
-        engineWords ?? "The engine could not add this model (HTTP \(code))."
+        engineWords ?? "The Fichero Server could not add this model (HTTP \(code))."
     }
 
     /// A failure's first action in the verbs' words; nil for an action the window has no word for.
@@ -242,6 +336,15 @@ enum ModelsWindowModel {
     }
 
     /// The row the Inspector shows: the selected id among the item's listed rows; nil when none is selected or it is not listed.
+    /// The verbs a model row takes in the context menu, in order (`models.window.columns-and-verbs-are-activitys`).
+    static let rowVerbs = ["Unload", "Delete"]
+
+    /// Activity's Mail rule for several rows selected: a verb is offered when ANY selected row's one button is it, and it
+    /// applies to those rows only, skipping the rest.
+    static func targets(of verb: String, in rows: [ActivityModelEntry]) -> [ActivityModelEntry] {
+        rows.filter { button(for: $0) == verb }
+    }
+
     static func selectedRow(_ id: ActivityModelEntry.ID?, in rows: [ActivityModelEntry]) -> ActivityModelEntry? {
         id.flatMap { id in rows.first { $0.id == id } }
     }
@@ -261,9 +364,13 @@ enum ModelsWindowModel {
             InspectorLine(label: "Runs on", value: row.place.title),
             InspectorLine(label: "Cost", value: row.costWords),
             InspectorLine(label: "Size", value: row.sizeWords),
-            InspectorLine(label: "Fits here", value: row.fitsWords),
+            InspectorLine(label: "Memory", value: row.memoryWords),
+            InspectorLine(label: "Fits here", value: row.fitsNote.map { "\(row.fitsWords): \($0)" } ?? row.fitsWords),
+            InspectorLine(label: "Licence", value: row.licence ?? "—"),
             InspectorLine(label: "Account", value: row.accountWords),
             InspectorLine(label: "Using now", value: row.usingNow.isEmpty ? "—" : row.usingNow.joined(separator: ", ")),
+            InspectorLine(label: "Today", value: row.pagesToday + row.callsToday == 0 ? "—"
+                          : "\(row.pagesToday) pages · \(row.callsToday) calls"),
             InspectorLine(label: "Last failed", value: row.lastFailed?.words ?? "—")
         ]
     }

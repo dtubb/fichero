@@ -201,6 +201,9 @@ def main(argv=None) -> int:
     va.add_argument("--root", default="."), va.add_argument("--state", help="where the journal lives"), va.add_argument("--build", action="store_true"), va.add_argument("--full", action="store_true", help="also the guards [check].guard_skip leaves to the nightly"), va.add_argument("--no-jail", action="store_true", help="run as the calling user, not the jail user (the nightly's check on a remote Mac, where no jail user exists)")
     db = sub.add_parser("daily-builds", help="what the build rung never compiles ([check.daily_builds]: the iOS app, the Swift test target), on [check].build_remote only; exit 0 green, 1 red, 2 could not run (#6390)")
     db.add_argument("--root", default="."), db.add_argument("--state", help="where the journal lives")
+    wst = sub.add_parser("worker-swift-test", help="a worker's named Swift suites on the iMac tester session ([check].worker_test_remote), in their own tree and derived data, under the runner's heavy lock: --suite Target/Suite [--suite ...]; exit 0 green, 1 red, 2 could not run")
+    wst.add_argument("--suite", action="append", default=[]), wst.add_argument("--root", default="."), wst.add_argument("--state", help="where the journal lives")
+    wst.add_argument("--wait-min", type=float, default=20.0, help="how long to wait for the runner's lock before saying it is busy")
     hv = sub.add_parser("heavy", help="run a heavy command (xcodebuild, a full pytest run) under the machine's one-heavy-job lock; waits, and says who holds it after 30 s: builder heavy -- <cmd>")
     hv.add_argument("--state", help="where the journal and the lock live"), hv.add_argument("argv", nargs=argparse.REMAINDER)
     hb = sub.add_parser("heartbeat", help="the loop's watchdog: an alert row when the journal has no `loop` tick for more than --ticks ticks (once per silence); exit 1 while stale")
@@ -417,6 +420,11 @@ def main(argv=None) -> int:
             return 2
         with journal.heavy("heavy: " + " ".join(argv)[:80]):
             return subprocess.run(argv, env={**os.environ, journal.HEAVY_ENV: "1"}).returncode
+    if a.cmd == "worker-swift-test":
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        rc, msg = check_tool.worker_swift_test(a.root, check_tool.load(Path(a.root)), a.suite, a.wait_min)
+        print(msg)
+        return rc
     if a.cmd == "daily-builds":
         journal.STATE = Path(a.state) if a.state else journal.STATE
         cfg = check_tool.load(Path(a.root))

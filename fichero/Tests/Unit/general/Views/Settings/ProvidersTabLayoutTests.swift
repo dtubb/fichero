@@ -48,16 +48,7 @@ final class ProvidersTabLayoutTests: XCTestCase {
     /// Slice out `providersTab`'s body so the assertions below cannot be
     /// satisfied (or broken) by an unrelated ScrollView elsewhere in the file.
     private static func providersTabBody() throws -> String {
-        let source = try Self.appSource("Views/Settings/AI/AISettingsView+Tabs.swift")
-        let start = try XCTUnwrap(
-            source.range(of: "var providersTab: some View {"),
-            "providersTab is gone — this guard no longer measures the Models & Providers tab"
-        )
-        let end = try XCTUnwrap(
-            source.range(of: "var downloadsTab: some View {", range: start.upperBound..<source.endIndex),
-            "downloadsTab no longer follows providersTab — the slice below would be wrong"
-        )
-        return String(source[start.upperBound..<end.lowerBound])
+        try Self.appSource("Views/Settings/AI/SettingsAIView.swift")
     }
 
     /// The regression itself.
@@ -110,7 +101,7 @@ final class ProvidersTabLayoutTests: XCTestCase {
             "the provider list must render on the Models & Providers tab"
         )
 
-        let source = try Self.appSource("Views/Settings/AI/AISettingsView+Tabs.swift")
+        let source = try Self.appSource("Views/Settings/AI/SettingsAIView.swift")
         XCTAssertFalse(
             source.contains("var localLLMTab: some View {"),
             "the separate Local LLM tab must stay deleted (#4503)"

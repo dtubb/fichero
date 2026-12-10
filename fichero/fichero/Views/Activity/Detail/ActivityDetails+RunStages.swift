@@ -72,6 +72,11 @@ extension ActivityDetails {
         /// The pages the reader is least sure of, on the Read card; empty elsewhere.
         var toCheck: [ToCheckRow] = []
 
+        func with(id: String) -> StageCard {
+            StageCard(id: id, title: title, state: state, done: done, total: total, made: made, why: why, offersSetUp: offersSetUp,
+                      failed: failed, pagesFailed: pagesFailed, readers: readers, toCheck: toCheck)
+        }
+
         var stateWords: String {
             switch state {
             case .done: "Done"
@@ -86,40 +91,74 @@ extension ActivityDetails {
         }
     }
 
-    /// A recipe run's node as Set Up's stages, in Set Up's order: each stage the run ran, or the plan skipped. Empty
-    /// for any other job.
+    /// A recipe run's node as its real stages, in Set Up's order: one card per run of a Set Up stage, named as the engine
+    /// names it (Review 1, Review 2, Translate), each with its own pages; a run no Set Up stage carries follows the run before
+    /// it; a stage the plan skipped is last in its place. Empty for any other job (`activity.run.outline-current-row`, #7330).
     static func stageCards(of node: ActivityJobNode?) -> [StageCard] {
         guard let node, !node.stages.isEmpty || node.summary != nil else { return [] }
         let summary = node.summary
-        return SetupStages.all.compactMap { stage in
-            let runs = node.stages.filter { run in
-                (run.steps + [run.job].compactMap { $0 }).contains { SetupStages.stage(of: $0) == stage }
-            }
-            let skipped = (summary?.skipped ?? []).filter { SetupStages.stage(of: $0.step) == stage }
-            guard !runs.isEmpty || !skipped.isEmpty else { return nil }
-            let state: ActivityStageCardState = runs.isEmpty ? .skipped : Self.state(of: runs.map(\.state))
-            let account = runs.compactMap(\.account).max { $0.pagesTotal < $1.pagesTotal }
-            let failedStage = summary?.failed.first { failure in runs.contains { $0.childId == failure.threadId } }
-            let why: String? = switch state {
-            case .skipped: skipped.first.map { Self.oneSentence($0.why) }
-            case .notRun, .failed, .partial: runs.compactMap(\.why).first.map(Self.oneSentence)
-            default: nil
-            }
-            return StageCard(
-                id: stage.id, title: stage.title, state: state,
-                done: account?.pagesDone ?? 0, total: account?.pagesTotal ?? 0,
-                made: state == .skipped || state == .notRun ? [] : Self.made(stage.id, summary: summary),
-                why: why, offersSetUp: skipped.contains { $0.fix != nil },
-                failed: failedStage.map { failure in
-                    let noun = failure.pagesFailed == 1 ? "page" : "pages"
-                    return Summary.Failed(id: failure.threadId, text: "\(failure.pagesFailed) \(noun) failed",
-                                          offer: failure.offer, threadId: failure.threadId)
-                },
-                pagesFailed: failedStage?.pagesFailed ?? 0,
-                readers: Self.readerLines(of: runs),
-                toCheck: stage.id == "read" ? Self.toCheckRows(summary?.whatToCheck ?? []) : []
-            )
+        struct Entry {
+            let order: [Int]
+            let card: StageCard
         }
+        var entries: [Entry] = []
+        var after = 0
+        for (index, run) in node.stages.enumerated() {
+            let carried = SetupStages.all.indices.filter { slot in
+                (run.steps + [run.job].compactMap { $0 }).contains { SetupStages.stage(of: $0) == SetupStages.all[slot] }
+            }
+            // One run in several Set Up stages is split by them, each named by its stage; one in a single stage or none is named
+            // as the engine names it.
+            let slots: [Int?] = carried.isEmpty ? [nil] : carried
+            for slot in slots {
+                let stage = slot.map { SetupStages.all[$0] }
+                if let slot { after = slot }
+                let engineTitle = slots.count == 1 ? run.title.flatMap { $0.isEmpty ? nil : $0 } : nil
+                let title = engineTitle ?? stage?.title ?? run.steps.joined(separator: ", ")
+                entries.append(Entry(order: [slot ?? after, index], card: card(
+                    run: run, stage: stage, title: title, summary: summary, id: stage.map { "\($0.id)" } ?? run.id)))
+            }
+        }
+        for (slot, stage) in SetupStages.all.enumerated() {
+            let skipped = (summary?.skipped ?? []).filter { SetupStages.stage(of: $0.step) == stage }
+            guard !skipped.isEmpty, !entries.contains(where: { $0.card.id == stage.id }) else { continue }
+            entries.append(Entry(order: [slot, Int.max], card: card(
+                run: nil, stage: stage, title: stage.title, summary: summary, id: stage.id)))
+        }
+        var seen = Set<String>()
+        return entries.sorted { $0.order.lexicographicallyPrecedes($1.order) }.map { entry in
+            // Two runs of one stage (Review 1, Review 2) are two cards: a card's id is never another's.
+            guard seen.insert(entry.card.id).inserted else {
+                return entry.card.with(id: "\(entry.card.id)#\(entry.order[1])")
+            }
+            return entry.card
+        }
+    }
+
+    private static func card(run: ActivityRecipeStage?, stage: SetupStages.Stage?, title: String,
+                             summary: Components.Schemas.RecipeRunSummary?, id: String) -> StageCard {
+        let skipped = stage.map { stage in (summary?.skipped ?? []).filter { SetupStages.stage(of: $0.step) == stage } } ?? []
+        let state: ActivityStageCardState = run.map { Self.state(of: [$0.state]) } ?? .skipped
+        let failedStage = run.flatMap { run in summary?.failed.first { $0.threadId == run.childId } }
+        let why: String? = switch state {
+        case .skipped: skipped.first.map { Self.oneSentence($0.why) }
+        case .notRun, .failed, .partial: run?.why.map(Self.oneSentence)
+        default: nil
+        }
+        return StageCard(
+            id: id, title: title, state: state,
+            done: run?.account?.pagesDone ?? 0, total: run?.account?.pagesTotal ?? 0,
+            made: state == .skipped || state == .notRun ? [] : stage.map { Self.made($0.id, summary: summary) } ?? [],
+            why: why, offersSetUp: skipped.contains { $0.fix != nil },
+            failed: failedStage.map { failure in
+                let noun = failure.pagesFailed == 1 ? "page" : "pages"
+                return Summary.Failed(id: failure.threadId, text: "\(failure.pagesFailed) \(noun) failed",
+                                      offer: failure.offer, threadId: failure.threadId)
+            },
+            pagesFailed: failedStage?.pagesFailed ?? 0,
+            readers: run.map { Self.readerLines(of: [$0]) } ?? [],
+            toCheck: stage?.id == "read" ? Self.toCheckRows(summary?.whatToCheck ?? []) : []
+        )
     }
 
     /// The readers of a stage, as the engine words them, once each, in the engine's order (#6134).

@@ -190,7 +190,7 @@ For the graph find bar, the path chain and the graph List toggle.
   Built: the graph edge payload carries `confidence_band` (`statement_band`,
   `knowledge/_common.py`; none when the figure is unmeasured). Not built: the other statement
   payloads, and the app still holds the thresholds.
-  Tests: `fichero-server/tests/unit/kg/test_statement_band_comes_from_the_engine.py`.
+  Tests: `fichero-server/tests/unit/knowledge/test_statement_band_comes_from_the_engine.py`.
 - `kg.render.correct-where-you-see-it` — **[PARTIAL]** (#4833) a statement can be corrected from
   the sentence or row it is seen in, without opening another window. Built: the "[Edit]" run in
   the inspector digest and the Claims table's Edit (`InlineClaimEditor`, `EditClaimSheet`).

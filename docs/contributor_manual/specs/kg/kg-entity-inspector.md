@@ -247,6 +247,10 @@ block, kind hide/show, mentions/biography), but five capabilities exist NOWHERE 
 app and are KEPT (not dead code), pending a decision on where each re-mounts. All stay [GAP]
 until re-mounted and tested against the new location.
 
+The Inspector's "Suggested" section (what Fichero suggests for the selected entity, with reasons, Accept, Reject…
+and Not Now) is `kg.predict.inspector-suggested-section` in `kg/kg-predictions.md`; the head lines for an entity's
+kinds are `ontology.shown.kinds-on-the-entity` in `kg/ontological-layer.md`. Neither is restated here.
+
 - `kg.entity.notes` — **[GAP]** (→ #4828, → #1682) notes attached to an entity — add / list /
   delete (`EntityDetailView+Notes.swift`'s `EntityNotesSection`). → #1682: `EntityDetailView+
   Notes` constructs `NoteService` directly instead of taking the current `APIClient`'s

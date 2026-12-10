@@ -20,6 +20,9 @@
 > deleted. Section D has no build order here: its lines are built in the steps of `explore/concepts-and-terms.md`,
 > and "→ #NEW-Cn" is the step issue of that spec. Its neighbour is `kg/ontological-layer.md` (what kinds of thing
 > exist); this layer holds what the historian thinks about them.
+>
+> **Reviewed 2026-12-09:** a Build order was added for sections A to C, and the milestone was placed in tier 7 of
+> `build-order.md` after `concepts-and-terms`. No behaviour changed.
 
 ## For a historian
 
@@ -278,6 +281,53 @@ the record a historian's concept is kept in, and a pattern is that concept's pas
   stretch, drawn beside it with their name and the date. Fichero never labels an entity a mediator or an obligatory
   point and never ranks entities by centrality or importance. *Test (to write):* test_agency_reading_is_a_persons.py
   (a model's account cannot write one; the reading links to a statement).
+
+## Build order
+
+Added 2026-12-09 (review of predictions and kinds; the plan table had this milestone with no order). Sections A
+to C are built here. Section D is built in the steps of `explore/concepts-and-terms.md` and stays there:
+`hermeneutic.layer.only-a-person-writes` and `hermeneutic.concept.is-the-framework-record` (#7024),
+`hermeneutic.reading.rests-on-a-stretch` (#7025), `hermeneutic.shown.as-the-persons-everywhere` (#7028),
+`hermeneutic.argument.links-evidence-and-is-the-persons` (#7029), and `hermeneutic.agency.reading-is-the-historians`
+in `kg/people-and-lives.md` Step 6.2. Server before app; each step ships alone.
+
+### Stage 1 — The record on the Fichero Server
+
+#### Step 1.1 — An interpretation can be deleted, rests on a statement or a passage, and carries its source anchor (#7385)
+- Behaviours: `hermeneutic.interpretation-delete`, `hermeneutic.interpretation-linked-to-claim-or-passage`, `hermeneutic.interpretation-has-source-anchor`
+- Tests: fichero-server/tests/unit/api/test_routes_hermeneutics.py, fichero/Tests/Unit/general/Models/InterpretationStoreTests.swift
+- Size: M
+
+Server, with the create form sending the statement or passage (question 2, answered). The anchor is the source
+model's (`source.point.anchor-names-its-segment`); `hermeneutic.reading.rests-on-a-stretch` restates it for the
+layer after the ruling.
+
+#### Step 1.2 — Every change audited, and who made a statement stated by the Fichero Server (#4858, #4868, #4869)
+- Behaviours: `hermeneutic.mutations-are-audited`, `kg.claim.provenance-kind-is-server-stated`
+- Tests: fichero-server/tests/unit/api/test_routes_classification_ontology_actions.py, fichero-server/tests/unit/knowledge/test_claim_provenance_kind.py
+- Size: S
+
+Server.
+
+### Stage 2 — What the person meets
+
+#### Step 2.1 — Says against concludes kept on promotion; the badge reads the stated field; the kind of statement can be set (#7386)
+- Behaviours: `hermeneutic.promote-to-claim-keeps-the-distinction`, `hermeneutic.claim-provenance-badge-reads-the-right-field`, `hermeneutic.claim-type-and-quotation-kind-are-modelled-not-editable`
+- Tests: InterpretationPromoteTests.swift, ClaimProvenanceBadgeTests.swift
+- Depends on: 1.2
+- Size: M
+
+App, with the promote action made undoable on the server. An accepted suggestion of `kg/kg-predictions.md`
+(`kg.predict.accept-makes-a-persons-inference`) is read by the same badge as the person's inference.
+
+#### Step 2.2 — Circle state retired; the layer read, never written, by an agent (#7387)
+- Behaviours: `hermeneutic.pattern-and-circle-state-have-no-app-surface`, `hermeneutic.reachable-by-agent-or-mcp`
+- Tests: fichero-mcp/tests/test_mcp_generated.py, fichero-server/tests/unit/api/test_routes_hermeneutics.py
+- Depends on: 1.1
+- Size: S
+
+Server and tools. By the answers to questions 3 and 4: circle state's code goes, patterns are shown as a concept's
+passages in `explore/concepts-and-terms.md`, and an agent may read this layer and never write it.
 
 ## Test matrix
 

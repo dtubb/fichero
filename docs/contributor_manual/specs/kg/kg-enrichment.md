@@ -1,23 +1,44 @@
 # KG Enrichment, RDF & Linked Data — Design Spec (#4641 · #4624)
 
 > Milestone: kg-enrichment
+> Spec: kg/kg-enrichment.md
 > Manual: TBD — the user manual needs an "Enriching your knowledge graph" section: pulling matches
-> from shared authorities (Wikidata/gazetteers), what a suggested link is before you accept it,
-> and how to export your graph as standards RDF so other tools can read it.
+> from shared authorities (Wikidata/gazetteers), what a proposed match is before you accept it, looking up many
+> names at once, and how to export your graph as standards RDF so other tools can read it.
 >
 > Design-led (Testing Constitution). The Fichero creative director owns this intent;
 > tests enforce it; code makes them pass. **Status: DRAFT — awaiting approval before
 > tests/code.** Tags: [OK] built today · [MISSING] not built · [PARTIAL] backend/service
-> exists, not surfaced or not validated.
+> exists, not surfaced or not validated · [GAP] designed, not built.
+>
+> **Reviewed 2026-12-09** (owner's direction on predictions and kinds). One home each: this file keeps the
+> authorities (Wikidata, the gazetteers, the name files), lookups one at a time and in bulk, and RDF and JSON-LD in
+> and out. **Predictions moved** to `kg/kg-predictions.md` (ids `kg.predict.*`); **kinds of thing** are
+> `kg/ontological-layer.md`'s; place reconciliation and the project's gazetteer are
+> `source/maps-and-georeference.md`'s and `kg/project-gazetteer-and-names.md`'s; an agent that searches for a goal is
+> the Research window's (`ui/research-operations.md`). The table "Retired ids" lists what left. A Build order was
+> added; no acceptance text of a kept line changed except the two lines that lost their prediction half.
 
 ## Intent (the design)
 
 Fichero's knowledge graph is **RDF under the hood and part of the Web of Data**: entities
-and claims can be **enriched** from shared authorities (SPARQL/gazetteers/Wikidata),
-**predicted** from the library's own graph (PyKEEN), and **exchanged** as validated
-JSON-LD — and every one of those capabilities exists across the whole spine:
-**backend → UX → AI (MCP) + CLI → tests → export.** A capability that works in the
-backend but isn't surfaced, or isn't tested at every layer, is not done.
+and claims can be **enriched** from shared authorities (SPARQL/gazetteers/Wikidata), one name at a time or a whole
+selection at once, and **exchanged** as validated JSON-LD — and every one of those capabilities exists across the
+whole spine: **backend → UX → AI (MCP) + CLI → tests → export.** A capability that works in the
+backend but isn't surfaced, or isn't tested at every layer, is not done. A match from outside is a proposal with
+its evidence until a person confirms it, and what an authority says is kept apart from what the sources say.
+
+## Prior art (what we adopt)
+
+- **Reconciliation as OpenRefine does it** (the W3C Reconciliation Service API): a column of names is matched
+  against an authority, each row gets ranked candidates with a score and the features that matched, and a person
+  accepts in bulk above a line or one by one. Adopted for the bulk lookup; the score is shown in words.
+- **Wikidata as a hub** with its links out to VIAF, GeoNames and the Getty vocabularies; the **Linked Places
+  Format** and the World Historical Gazetteer for places; **JSON-LD 1.1**, **SHACL** for shapes.
+- **The factoid model**: an authority's statement is the authority's, kept apart from a source's
+  (`gazetteer.enrichment-kept-apart`).
+- **Not adopted:** silent enrichment at import; a geocoder's first hit taken as identity
+  (`source.geo.geocoder-is-not-identity`).
 
 ## What already exists (inventory — build ON this, don't replace)
 - **SPARQL endpoints in Settings** [OK] — `KnowledgeSettingsView` manages the SPARQL
@@ -35,11 +56,7 @@ backend but isn't surfaced, or isn't tested at every layer, is not done.
   fichero-server/tests/unit/kg/test_wikidata_enrich_routes.py::test_import_marks_claims_wikidata_sourced,
   fichero/Tests/Unit/general/Transport/EntityServiceTransportTests.swift::testEnrichPreviewRoutesThroughTransport,
   fichero/Tests/Unit/general/Transport/EntityServiceTransportTests.swift::testEnrichImportRoutesThroughTransport.
-- **PyKEEN link prediction** [OK backend/service] — train a link-prediction model on the
-  library's claims; `EntityService+KnowledgeGraph` predict / stored / verify;
-  `HeuristicReviewSheet` reviews predicted links → import as claims. CLI: train-pykeen.
-  Pinned: fichero-server/tests/unit/kg/test_pykeen_predictor.py::test_skips_training_below_minimum_corpus
-  (corpus-size guard).
+- **Link prediction** — moved: `kg/kg-predictions.md`, "What exists today".
 - **Authority linking** [OK] — `EntityStore+Authority` (sameAs to authority ids).
 - **Gazetteer geo** [OK backend] — offline gazetteer + opt-in Nominatim (`media/geo.py`).
 - **W3C Web Annotation export** [OK] — `/api/documents/{id}/annotations…` (JSON-LD for
@@ -47,7 +64,37 @@ backend but isn't surfaced, or isn't tested at every layer, is not done.
 - **Structured export** [OK] — JSONL + Parquet + Markdown/DOCX/XLSX/Eleventy
   (`export_service.py`).
 
-## The gaps (what this spec adds)
+## What the person sees
+
+**Where it lives.** (1) The entity card and the Inspector of a selected name: "Enrich from…" in the card's menu and
+the context menu opens the enrichment sheet with the authority's statements to choose from
+(`kg.render.enrichment-is-reachable-from-the-card`, `kg.render.card-shows-authority-fields`,
+`kg.entity.authority-link-create`). (2) The Entities table: with rows selected, Knowledge › Look Up in
+Authorities… starts a bulk lookup; the same command is in the table's context menu. (3) Activity: the lookup is a
+row with its counts, Pause, Resume and Cancel. (4) The review list, group "Proposed matches": the candidates, with
+what matched, decided one by one or with Accept All Strong…. (5) Settings › Knowledge: the sources and the
+external-enrichment switch. (6) File › Export › Knowledge Graph…: RDF and JSON-LD.
+
+**Step by step (bulk).** Select people in the Entities table; choose Look Up in Authorities…; a sheet names the
+sources that serve those kinds, how many names will be sent, what is sent (the name and its dates, never a page),
+and the limits; Start. The row in Activity counts names done and matches found. When it ends, the review list
+opens on "Proposed matches": each row is a name, its best candidate with what matched ("same name; born 1702 in
+both; the place is 12 km away"), a strength word, and its other candidates under a disclosure. Accept, Reject, Not
+Now on the row; Accept All Strong… says how many and is one undo.
+
+**States.** Empty: "No proposed matches. Select names and choose Look Up in Authorities…". Switch off: the command
+is disabled and says "Looking things up outside this Mac is off. Turn it on in Settings › Knowledge."
+Loading: the Activity row's counts; rows arrive as they are found. Error: a source that fails or refuses is named
+on the row and in the sheet ("Wikidata did not answer; 140 names wait"), with Try Again; nothing falls back to
+another source silently. Offline: the offline gazetteer still answers for places, and the sheet says which sources
+need the network.
+
+**Acceptance.** On a fixture with a fake authority, a historian selects twenty people, starts a lookup, pauses and
+resumes it in Activity, sees twenty rows of proposed matches each with what matched, accepts the strong ones in
+one action, undoes it, accepts one by hand, and the entity card shows the authority's fields marked as the
+authority's; exporting the graph as JSON-LD and reading it back gives the same graph.
+
+## Behaviors
 
 ### A. JSON-LD for the KG (entities/claims) — export + import, VALIDATED
 - `kg.jsonld.export` **[OK]** (31e1a2f61) — export entities + claims as **JSON-LD** with a
@@ -177,39 +224,146 @@ fallback, already on). The rest ship off-by-default, one toggle away.
   indistinguishable set — each entity records which layer/pipeline produced it, so a user can
   see provenance and choose what to trust, the same spirit as `kg.enrich.provenance` above but
   for the entity's ORIGIN pipeline rather than an authority-enrichment source.
-- `kg.enrich.ontology-layer` — **[GAP]** (#1678) an ontology layer (proposed classes, types,
-  relationships, higher-order structures) that consumes REVIEWED entities/claims, persists its
-  own outputs with provenance and review state, and is inspectable/acceptable/rejectable
-  before Catalogue or anything else consumes it — kept separate from Catalogue/entity
-  extraction rather than hidden inside them.
-  **Superseded 2026-11-21** (owner's rulings on people, biography and concepts; → `kg/ontological-layer.md`): a
-  layer of classes, types and higher-order structures PROPOSED for a person to accept is withdrawn, since a model
-  proposes no category. The ontological layer is now the short lists of kinds of thing, the historian's types of
-  event and relation, and the sources' own categories kept as written and apart from the historian's
-  (`ontology.kinds.small-closed-set`, `ontology.relations.one-list-the-person-extends`,
-  `ontology.sources.categories-in-their-own-words`). This line stays for its history and is built by none of this
-  spec's work.
 - `kg.enrich.graphrag-evaluation` — **[GAP, parked]** (#740) parked research question, not
   committed to a milestone build: whether a laptop-friendly community-summary GraphRAG
   (nano-graphrag pattern) adds enough value over hybrid retrieval + KG entity expansion to
   justify its added indexing cost, at Fichero's local-model/corpus-size constraints. Filed so
   it isn't forgotten, not because it's scheduled.
 
-### C. Surface the enrichment/prediction UX everywhere
-- `kg.enrich.ux` [PARTIAL] (#4759, → #4828) — Wikidata enrich preview/import + PyKEEN predictions have
-  services + a review sheet; ensure they're reachable from the **entity inspector and the
-  KG tables** (an "Enrich…" / "Suggested links" affordance), not only the Ontology browser.
-  (2026-11-21: the Ontology browser named here is retired; what replaces it is a table of the kinds, types and
-  source categories a project uses, `ontology.browse.is-a-table-of-what-is-used` in `kg/ontological-layer.md`. A
-  predicted link stays a suggestion in a review list, labelled as a model's, and is never drawn as a relation until
-  a person accepts it: `people.relation.proposed-is-never-drawn-as-fact`.)
-  Confirmed unreachable (2026-09-18, → #4828, kg-tables milestone): `WikidataEnrichmentSheet`
-  and `HeuristicReviewSheet` both lost their only entry point with the KG browser, KEPT not
-  deleted. **Coupled to `kg/kg-entity-inspector.md`'s `kg.entity.authority-link-create`:** the
-  Wikidata enrichment sheet's own comment says it builds on the authority link, so the two
-  should re-mount together, not independently of each other.
-- `kg.enrich.mcp-cli` [PARTIAL] (#4760) — expose enrich-preview/import + predict via MCP + CLI so
-  an agent can enrich (some CLI exists: wikidata import, pykeen train).
+### C. Surface the enrichment UX everywhere
+- `kg.enrich.ux` [PARTIAL] (#4759, → #4828) — Wikidata enrich preview/import has a service + a sheet; ensure it is
+  reachable from the **entity inspector and the KG tables** (an "Enrich…" affordance). Confirmed unreachable
+  (2026-09-18, → #4828, kg-tables milestone): `WikidataEnrichmentSheet` lost its only entry point with the KG
+  browser, KEPT not deleted. **Coupled to `kg/kg-entity-inspector.md`'s `kg.entity.authority-link-create`:** the
+  Wikidata enrichment sheet's own comment says it builds on the authority link, so the two should re-mount
+  together, not independently of each other. (2026-12-09: the suggested-links half of this line is
+  `kg.predict.inspector-suggested-section` in `kg/kg-predictions.md`.)
+- `kg.enrich.mcp-cli` [PARTIAL] (#4760) — expose enrich-preview/import via MCP + CLI so
+  an agent can enrich (some CLI exists: wikidata import). (2026-12-09: the predict half is `kg.predict.mcp-and-cli`.)
+
+### E. Lookups in bulk (owner 2026-12-09)
+
+- `kg.enrich.bulk-lookup-is-a-job` — **[GAP]** (#3528) server. A lookup for a selection, a kind or a whole project
+  against the chosen sources is one queued job: a row in Activity with names done, matches found and names waiting,
+  that pauses, resumes, cancels and survives a quit; every request goes through the one polite fetcher with its
+  rate limit and its record of the wire (`research.polite.one-fetcher-every-request`,
+  `research.searchlog.records-the-wire`); an answer is cached per name and source, so a second run asks only for
+  what is new; it stops at the caps on requests and bytes (`research.caps.requests-and-bytes-too`) and says so;
+  it runs only with the external-enrichment switch on and sends the name, its kind and its dates, never a page
+  (`research.privacy.what-leaves-the-mac`). Built: one name at a time (`POST /api/kg/authority/link`,
+  `/authority/refresh`, `/enrich/preview`, `/enrich/import`). The lookup is also a recipe step, look up in
+  authorities, with its contract (`stepcontract.every-step-declares-six`): a recipe may run it on new names when
+  the project allows looking outside the Mac, or a person runs it later on a selection; it runs from the Mac that
+  holds the project or inside a whole recipe run elsewhere (`compute.run.where`), and its matches land as the same
+  proposals either way. *Test wanted:* test_bulk_authority_lookup.py.
+- `kg.enrich.bulk-matches-are-proposals` — **[GAP]** (#3528) server. Each candidate the lookup finds is a proposed
+  link of its type (`kg.attr.links-proposed-per-type`, `gazetteer.links-proposed-confirmed`,
+  `source.geo.gazetteer-candidates`), stored with what matched (the name form, the dates, the place, the kind) and
+  a band from the project's fit (`kg.compare.linking-candidates-on-the-check-set`), `not measured` where there is
+  none; several candidates for one name are all kept; nothing is written to the entity, and enrichment runs only
+  for a link a person confirmed. *Test wanted:* test_bulk_authority_lookup.py.
+- `kg.enrich.bulk-review` — **[GAP]** (#3528) app. Proposed matches are a group of the review list
+  (`review.verbs-in-place`, `review.keyboard-flow`, `review.row-shows-its-evidence`): each row shows what matched
+  in words and its other candidates; Accept All Strong… names the count, is one audited action and one undo; a
+  rejected candidate is not proposed again (`kg.resolve.decision-remembered`); the states read as "What the person
+  sees" says. *Test wanted:* BulkAuthorityReviewTests.swift.
+
+An agent given a goal ("find this person's baptism", "match these 200 people", "which other archives mention this
+house") is not this spec's: it is a lead in the Research window, worked under an approved brief, with staged
+results a person accepts (`research.ops.step.nothing-runs-without-an-approved-brief`,
+`research.ops.staged.read-and-extract-before-accept`, `research.chat.the-agent-proposes-the-person-accepts`,
+`research.ops.caps.per-run-per-day-per-project`, `research.risk.spend-cannot-run-away`). Its tools include this
+section's lookup (`research.sources.sparql-ead-and-keyed-apis`), and what it finds lands as the same proposed
+matches.
+
+## Retired ids (2026-12-09)
+
+| Retired id | Now |
+|---|---|
+| `kg.enrich.ontology-layer` (#1678; superseded 2026-11-21) | `kg/ontological-layer.md`: `ontology.kinds.small-closed-set`, `ontology.relations.one-list-the-person-extends`, `ontology.sources.categories-in-their-own-words` |
+| the prediction half of `kg.enrich.ux` | `kg.predict.inspector-suggested-section`, `kg.predict.tables-show-open-suggestions` |
+| the prediction half of `kg.enrich.mcp-cli` | `kg.predict.mcp-and-cli` |
+| the inventory line on link prediction and its test-matrix row | `kg/kg-predictions.md` |
+
+## Build order
+
+Server before app; routes that exist first; each step ships alone.
+
+### Stage 1 — What is built, reachable
+
+#### Step 1.1 — Enrich from MCP and the command line (#4760)
+- Behaviours: `kg.enrich.mcp-cli`
+- Tests: fichero-mcp/tests/test_mcp_generated.py, fichero-server/tests/unit/kg/test_wikidata_enrich_routes.py
+- Size: S
+
+Tools.
+
+#### Step 1.2 — Enrich… on the card and in the tables; Export Knowledge Graph in the File menu (#4759, #4827)
+- Behaviours: `kg.enrich.ux`, `kg.rdf-export-visible`
+- Tests: fichero/Tests/Unit/general/Transport/EntityServiceTransportTests.swift, EnrichEntryPointTests.swift
+- Depends on: 1.1
+- Size: M
+
+App.
+
+### Stage 2 — Sources, and where a value came from
+
+#### Step 2.1 — The sources as one list, offered by kind, each value saying its source (#4757, #4758)
+- Behaviours: `kg.enrich.sources.settings`, `kg.enrich.per-type`, `kg.enrich.provenance`
+- Tests: fichero-server/tests/unit/knowledge/test_authorities_per_type.py, test_enrichment_sources_settings.py
+- Size: M
+
+Server, then the Settings pane.
+
+#### Step 2.2 — Imported and extracted names kept as layers (#1674)
+- Behaviours: `kg.enrich.imported-vs-extracted-layers`
+- Tests: test_entity_origin_layers.py
+- Size: M
+
+Server.
+
+#### Step 2.3 — Place names get coordinates from the offline gazetteer (#4600)
+- Behaviours: `kg.enrich.geocode-place-entities`
+- Tests: test_geocode_place_entities.py
+- Size: M
+
+Server. Waits for `source/maps-and-georeference.md`'s gazetteer steps (`source.geo.gazetteer-offline`).
+
+### Stage 3 — Many names at once
+
+#### Step 3.1 — A bulk lookup as a job, its matches as proposals (#3528)
+- Behaviours: `kg.enrich.bulk-lookup-is-a-job`, `kg.enrich.bulk-matches-are-proposals`, `kg.enrich.reconciliation-external-authority-scope`
+- Tests: test_bulk_authority_lookup.py
+- Depends on: 2.1
+- Size: M
+
+Server.
+
+#### Step 3.2 — Proposed matches reviewed in bulk (#3528)
+- Behaviours: `kg.enrich.bulk-review`
+- Tests: BulkAuthorityReviewTests.swift
+- Depends on: 3.1
+- Size: M
+
+App.
+
+### Stage 4 — JSON-LD in, and the round trip
+
+#### Step 4.1 — JSON-LD import with its own provenance; export, import, export is stable (#4755, #4756)
+- Behaviours: `kg.jsonld.import`, `kg.jsonld.roundtrip`
+- Tests: fichero-server/tests/unit/kg/test_jsonld_export.py, test_jsonld_import.py
+- Size: M
+
+Server.
+
+#### Step 4.2 — Citation lists filter and sort in the database (#3256)
+- Behaviours: `citations.list-endpoints-filter-in-the-database`
+- Tests: test_reference_query_in_the_database.py
+- Size: S
+
+Server.
+
+Not in a step: `kg.enrich.graphrag-evaluation` (#740, parked research).
 
 ## D. Testing matrix — Swift + UX + backend, per capability (creative-director mandate)
 
@@ -220,11 +374,10 @@ Every capability above is delivered with tests at **all three layers**, or it is
 | jsonld.export.validated | serialize + validate against @context/SHACL; malformed raises | service maps envelope; pure format assertions | export action reachable, shows result/error |
 | jsonld.import.roundtrip | import maps terms + provenance-tags; round-trip stable | service decodes; pure mapping rules | import affordance + honest error |
 | enrich (Wikidata/authority) | preview/import endpoints; gated by switch; 403 when off | EntityService enrich preview/import decode | Enrich… affordance + review + apply in inspector/table |
-| pykeen predictions | train/predict/stored/verify; bounded resource | prediction decode + verify mapping | predictions review + accept/reject |
 | enrichment sources settings | persist/read sources; validation | settings store round-trip | add/remove/toggle a source, no silent fallback |
 | sparql console | query runs; truncation honest | store decode | console runs a query, shows rows/error |
 
-Cross-surface invariant (HARD-GATE): the SAME enrichment/prediction reachable + consistent
+Cross-surface invariant (HARD-GATE): the SAME enrichment reachable + consistent
 from backend, MCP/CLI, and the app; and a validated JSON-LD export re-imports to the same
 graph.
 
@@ -241,11 +394,22 @@ graph.
   <file>" provenance, separate from live Wikidata enrichment (`kg.jsonld.import`).
 - **Validation:** expand/compact always; SHACL where a shape is declared.
 
-**Still open:** none (both former questions are answered above).
+**Still open:** see "Open questions for the owner" at the foot.
 
 Ties: #4641 (authority/Web of Data), #4640 (exporter — add JSON-LD beside JSONL), #4636
 (provenance for enriched/imported values), #4624 (KG tables surface the affordances),
 `source/archival-data-model-plan.md` P8 (authority/linked data).
+
+## Open questions for the owner
+
+1. **An agent that searches for a goal** is the Research window's, with its own rulings on what it may do alone
+   and spend (`ui/research-agent.md`, `ui/research-operations.md`, `ui/research.md`); nothing is asked here. What it
+   finds lands as section E's proposed matches, reviewed like any other.
+2. **Accept All Strong.** Recommendation: offered only where the project has a measured fit for that source and
+   kind; with no fit, matches are decided one by one.
+3. **The default sources for a bulk lookup.** Recommendation: the recommended defaults of section B, by kind, with
+   Wikidata first and its links followed out, as section B says.
+4. **Linked Art and CIDOC-CRM export profiles** (#4826) still wait on the owner's domain review.
 
 ## Future (ideas, not scheduled)
 - (#740) COVERED BY `kg.enrich.graphrag-evaluation` (parked research, already in the spec's Future).

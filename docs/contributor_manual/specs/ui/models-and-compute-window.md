@@ -105,8 +105,14 @@ model, a provider without credit, a place not reachable), remembered per window:
 - **Work** — Running now (every model with a page or call in flight, from Activity's rows), Failed today (every failure
   whose cause is a model or a place, from `failure.kind`), Downloads.
 
-This Mac's own row sits at the top of the sidebar (not a section): "This Mac · 16 GB · 9.2 GB used · Apple M-series
-GPU · memory pressure normal", from `this_mac` of the models answer.
+This Mac's own row sits at the top of the sidebar (not a section), from `this_mac` of the models answer. Its first line
+says what each number is: "Mac memory 11.8 of 16.0 GB used · Mac load: busy · Apple M1 Pro". Memory is the whole Mac's;
+the load is a word (idle, light, busy, very busy) from the one-minute load average as a share of every core, capped at
+100, never a percent above it. A second line, "Fichero: 1.2 GB", is what this app, the engine and their child processes
+hold in memory (resident size: the engine's tree from `this_mac.fichero_bytes`, the app's own added by the app). The row's
+help explains the difference between the Mac's figures and Fichero's share. Tests:
+`fichero-server/tests/unit/api/test_activity_models_6588.py::test_this_macs_load_is_capped_at_all_cores_and_fichero_share_is_measured`,
+`ActivityResourcesMeasuredTests.macWordsAreHonest` (Swift, unrun).
 
 ### Centre (the one table)
 
@@ -183,66 +189,111 @@ filters Activity by `model:`.
 
 ### A. The window and its bones
 
-- `models.window.is-activitys-shape` — **[PARTIAL]** (#6588, #4307) the window is a `NavigationSplitView` with a source
-  list (Models: All Models, Usable now, Bookmarked, Found; Providers; This Mac, Places, Work), the one table and the Inspector, laid out by a pane kind (`PaneKind.models`) so a main
+- `models.window.is-activitys-shape` — **[OK]** (#6588, #4307) the window is a `NavigationSplitView` with a source
+  list (Models: All Models, Usable now, Bookmarked, Found; Providers; Places, Work), the one table and the Inspector, laid out by a pane kind (`PaneKind.models`) so a main
   window can show it as a pane; the toolbar leads with Activity's run controls; the bottom bar is the filter.
-  *Test:* `ModelsWindowLayoutTests.swift` (the three sections, the pane kind, the Inspector follows the selection). **Built:** the sidebar's three sections and the rule that groups the one list under each item (`ModelsWindowModel`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift`. **Also built:** the `Window` scene "Models & Cluster" (Window menu, id `models-cluster`), `PaneKind.models`, `ModelsPaneView` (the `NavigationSplitView`, the one table of size, memory, fits here, account, using now and last failed, and the Inspector), reading the one list through `ModelsAnswerStore`, which Activity's Models tree shares. Tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift` (the window id and title, the pane kind, the sidebar from the model, the needs-you sort, the Inspector following the selection, the shared store) and `ActivityWindowSelectionStateTests.swift` (the scene is a `Window` that removes its commands; the main scene's Window menu opens it). **Also written, without a view test:** the Models section (Usable now the default item, Bookmarked, Found), its Search field and a button column on the rows. **Not built:** the This Mac row's pressure, the run controls, the filter and the column menu.
+  *Test:* `ModelsWindowLayoutTests.swift` (the three sections, the pane kind, the Inspector follows the selection). **Built:** the sidebar's three sections and the rule that groups the one list under each item (`ModelsWindowModel`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift`. **Also built:** the `Window` scene "Models & Cluster" (Window menu, id `models-cluster`), `PaneKind.models`, `ModelsPaneView` (the `NavigationSplitView`, the one table of size, memory, fits here, account, using now and last failed, and the Inspector), reading the one list through `ModelsAnswerStore`, which Activity's Models tree shares. Tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift` (the window id and title, the pane kind, the sidebar from the model, the needs-you sort, the Inspector following the selection, the shared store) and `ActivityWindowSelectionStateTests.swift` (the scene is a `Window` that removes its commands; the main scene's Window menu opens it). **Also written, without a view test:** the Models section (Usable now the default item, Bookmarked, Found), its Search field and a button column on the rows. **Also built (2026-12-09):** in the Models & Cluster window the toolbar leads with Activity's run controls
+  (`ActivityRunControlsBar`) and ends with the search (the owner's ruling: the filter is the toolbar's search there; the
+  pane in a main window keeps the bottom field); the This Mac line carries Activity's own pressure row
+  (`ActivityMacStateRow` over the open project's `ActivityStore.machine`); the column menu is
+  `models.window.columns-and-verbs-are-activitys`.
+- `models.window.list-is-a-tree` — **[OK]** (#6588; app) the list of This Mac, a place, a provider, All Models and Usable now is
+  hierarchical, like Finder's list view: one disclosure row per provider or runtime (Apple Intelligence, Kraken, MLX, spaCy),
+  its models nested under it, in the Name, Where, Size, Memory and Fits columns. A provider's row shows the totals the engine
+  measured, or a dash. Every group starts open, and each sidebar row remembers which groups were closed while the window is
+  open. Picking a provider's row shows that provider's page in the detail pane. In Usable now the groups are where each card
+  was found. *Built:* `ModelsTreeView` and `ModelsProviderTree` (the groups, the totals, the per-row memory of closed groups).
+  *Also built:* the Account, Using now and Last failed lines are the Inspector's (`ModelsWindowModel.inspectorLines`), and a
+  row's button is in its context menu (`ModelsTreeView`).
+  *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProviderTreeTests.swift`.
+- `models.window.places-in-order` — **[PARTIAL]** (#6588; app; owner 2026-12-09) the sidebar is grouped by where a model
+  runs (`models.window.providers-and-models-in-the-sidebar`), and each of those sections opens with its place's row: Local
+  with every local model, Shared Fichero Projects with every shared model and then each other Mac sharing its Fichero
+  Projects with this one (one row per machine), Cloud with every cloud model. There is no separate This Mac section; the
+  This Mac summary line stays at the top of the sidebar. Selecting a place shows the models at that place, in the same
+  provider tree as This Mac's list (`models.window.list-is-a-tree`). *Built:* the place rows in their sections and the
+  other-Mac rows after Shared's place row (`ModelsWindowModel.sidebar(otherMacs:)`). *Not built:* the list of Macs sharing
+  with this one, so Shared draws its empty words; clusters are no longer drawn as other Macs (they have their own
+  section). *Test:* ModelsWindowLayoutTests, placesOrder.
 - `models.window.one-list` — **[PARTIAL]** (#6588; built: `GET /api/activity/models` with place › provider › model,
   `loaded`, `active`, memory, today's pages and calls, `this_mac`; not built: size on disk, `fits_here`, `account`, the
   card's licence, failures today, the Mac's GPU) the window reads ONE engine list, the models answer grown by the columns
   above; the local-models list (`/api/local-models`), the runtimes list (`/api/providers/local-runtimes`), the providers list
   and the clusters list are read by the engine into it, never by the app in parallel. *Test:*
-  `fichero-server/tests/unit/api/test_activity_models_6588.py` (extend: each new field; "—" for what nothing measures). **Built:** `size_bytes`, `licence`, `fits_here` with `needs_bytes`, `fits_note` and `unload_to_fit`, `account`, `using_now`, `last_failed` on each model and `gpu` on `this_mac`, read by `ActivityModelEntry`; tested in `test_activity_models_6588.py`. **Not built:** the window that draws them.
-- `models.window.columns-and-verbs-are-activitys` — **[PARTIAL]** (#6588) the column menu, the kept widths, the verb pattern
+  `fichero-server/tests/unit/api/test_activity_models_6588.py` (extend: each new field; "—" for what nothing measures). **Built:** `size_bytes`, `licence`, `fits_here` with `needs_bytes`, `fits_note` and `unload_to_fit`, `account`, `using_now`, `last_failed` on each model and `gpu` on `this_mac`, read by `ActivityModelEntry`; tested in `test_activity_models_6588.py`. **Also built (2026-12-09):** the window draws every one of them: Size, Memory and
+  Fits here in the table; Memory, Fits here with its note, Licence, Account, Using now, Today (pages and calls) and Last
+  failed in the Inspector (`ModelsWindowModel.inspectorLines`, tested in `ModelsWindowLayoutTests.inspectorLines`); the GPU
+  on the This Mac line. **Not built (needs engine):** the providers catalog and the clusters list folded into the one
+  answer; the window still reads them beside it for the sidebar's provider and cluster rows.
+- `models.window.columns-and-verbs-are-activitys` — **[OK]** (#6588) the column menu, the kept widths, the verb pattern
   (one row button = the fix or the state verb; the rest in the context menu) and the Mail rule for several rows are
-  Activity's (`activity.pane.columns-from-the-header`, `activity.pane.fix-button-has-words`). *Test:* `ModelsWindowVerbsTests.swift`. **Built:** the row's one button as a rule (`ModelsWindowModel.button`), tested in `ModelsWindowLayoutTests.swift`. **Not built:** the column menu, kept widths, the context menu and the Mail rule for several rows.
+  Activity's (`activity.pane.columns-from-the-header`, `activity.pane.fix-button-has-words`). *Test:* `ModelsWindowVerbsTests.swift`. **Built:** the row's one button as a rule (`ModelsWindowModel.button`), tested in `ModelsWindowLayoutTests.swift`. **Also built:** `ModelsTreeView` is a `Table` of `ModelsTreeNode` rows (disclosure per provider) whose header
+  menu shows and hides Where, Size, Memory and Fits, its columns kept in `models.pane.columns` (written only on a real
+  change, #7184); the context menu offers Unload and Delete over the selection by the Mail rule (`ModelsWindowModel.targets`),
+  Delete of several asking once (`ModelsWindowStore.pendingDeletes`). Tested in `ModelsWindowLayoutTests.verbsOverSeveralRows`. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift`.
 - `models.window.needs-you-badge` — **[PARTIAL]** (#6588) each sidebar item is badged with its rows needing you (broken,
   no credit, needs key, not reachable), and those rows sort first. *Test:* `ModelsWindowNeedsYouTests.swift`. **Built:** the count and the sort (`ModelsWindowModel.badge`, `needsYouFirst`), tested in `ModelsWindowLayoutTests.swift`. **Also built:** the badge drawn on each sidebar item (`ModelsWindowModel.sidebar`), tested in `ModelsWindowSceneTests.swift`. **Not built:** a "no credit" row, which the engine does not yet report.
 
 ### A2. Search, bookmark, and what a recipe can reach (owner 2026-11-18)
 
-- `models.search.is-the-finder` — **[PARTIAL]** (#5611, #5612, #5970; built in the engine and in Set Up: the `find-models`
+- `models.search.is-the-finder` — **[OK]** (#5611, #5612, #5970; built in the engine and in Set Up: the `find-models`
   job on the search lane (`recipes/discovery.py` `search_online`, `search_online_for_step`: Zenodo's Kraken repository,
   HTR-United, Hugging Face), what it finds kept in the model store's `discovery/` folder (`keep_hub`, `found_for` per
   language), served as cards by `GET /api/recipes/candidates` with `runs_here`, `cannot_run_because` and `runs_on`, and
-  Set Up's finder with "Searching online…" (`ModelFinderStore.searchOnline`); built in the window, untested by any view test: its Search field and its Found item) the window's search IS the recipe finder's job: one search, one kept result, one card shape; nothing is
-  searched twice and no second catalogue exists.
+  Set Up's finder with "Searching online…" (`ModelFinderStore.searchOnline`); built in the window: its Search field and its Found item, tested over the route's captured answer in
+  `ModelsWindowCandidatesAnswerTests.theSearchIsTheFinder`) the window's search IS the recipe finder's job: one search, one kept result, one card shape; nothing is
+  searched twice and no second catalogue exists. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowCandidatesAnswerTests.swift`.
 - `models.bookmark.kept-not-added` — **[PARTIAL]** (#5460, #6588) a found card is BOOKMARKED, never "added": Bookmark keeps
   the card in the one kept list (`discovery/`, a `bookmarked` mark beside `found_for`) without downloading it, so it
   survives the next search letting it go; Download fetches a bookmarked card; Remove Bookmark lets it go when it is not
   downloaded and not used by a step; a card a step uses cannot lose its bookmark. *Test (to write, in
   `fichero-server/tests/unit/recipes/`):* a bookmarked card outlives a search that no longer finds it; a card a step uses
-  refuses Remove Bookmark with the step named. **Built:** `discovery.bookmark` / `remove_bookmark` and `keep_hub` keeping a bookmarked card, tested in `fichero-server/tests/unit/recipes/test_bookmark_kept_not_added_5460.py`; The routes `POST` and `DELETE /api/recipes/candidates/bookmark` (404 for a card no search found, 409 naming the step for a card a step uses), tested in `fichero-server/tests/unit/recipes/test_bookmark_route_5460.py`; both need an editor or the owner (a viewer gets 403, `source.rights.a-viewer-cannot-spend-keys-or-network`), tested in `fichero-server/tests/unit/security/test_holds_close_6320.py::test_a_viewer_does_not_add_or_bookmark_a_model_card`. `GET /api/recipes/candidates` says on each card `bookmarked` and `bookmark_key` (the key the two routes take), and `discovery.hub_cards` lists a bookmarked card whichever languages are asked, so a card no search finds any more is still listed; this holds for the rules' own list too (a kept card found for German can be ranked for a project in another language), tested in `fichero-server/tests/unit/recipes/test_candidates_say_bookmarked_6588.py`. The app's pure rules for a card's list, one verb and Usable words (`ModelCandidateRules`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelCandidateRulesTests.swift`. The window's Models section (Usable now, Bookmarked, Found), its Search field and its Search Online button, and each card's one verb through `ModelsWindowStore`, are written but have no test of their own (no view test runs them), so the tag stays [PARTIAL]. Delete of an installed row (`model_type` and `model_id` on the models answer, tested in `fichero-server/tests/unit/api/test_activity_models_6588.py`) asks first, then calls the delete route with `confirm=true`. **Not built:** the bookmark glyph, a per-model Unload (the engine has only unload-idle) and a Load verb (the engine has no load route).
-- `models.window.shows-what-a-recipe-can-reach` — **[PARTIAL]** (#6588, #5976, #5974) the default item, Usable now, is
+  refuses Remove Bookmark with the step named. **Built:** `discovery.bookmark` / `remove_bookmark` and `keep_hub` keeping a bookmarked card, tested in `fichero-server/tests/unit/recipes/test_bookmark_kept_not_added_5460.py`; The routes `POST` and `DELETE /api/recipes/candidates/bookmark` (404 for a card no search found, 409 naming the step for a card a step uses), tested in `fichero-server/tests/unit/recipes/test_bookmark_route_5460.py`; both need an editor or the owner (a viewer gets 403, `source.rights.a-viewer-cannot-spend-keys-or-network`), tested in `fichero-server/tests/unit/security/test_holds_close_6320.py::test_a_viewer_does_not_add_or_bookmark_a_model_card`. `GET /api/recipes/candidates` says on each card `bookmarked` and `bookmark_key` (the key the two routes take), and `discovery.hub_cards` lists a bookmarked card whichever languages are asked, so a card no search finds any more is still listed; this holds for the rules' own list too (a kept card found for German can be ranked for a project in another language), tested in `fichero-server/tests/unit/recipes/test_candidates_say_bookmarked_6588.py`. The app's pure rules for a card's list, one verb and Usable words (`ModelCandidateRules`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelCandidateRulesTests.swift`. The window's Models section (Usable now, Bookmarked, Found), its Search field and its Search Online button, and each card's one verb through `ModelsWindowStore`, are written but have no test of their own (no view test runs them), so the tag stays [PARTIAL]. Delete of an installed row (`model_type` and `model_id` on the models answer, tested in `fichero-server/tests/unit/api/test_activity_models_6588.py`) asks first, then calls the delete route with `confirm=true`. **Also built (2026-12-09):** the bookmark glyph on a bookmarked card (`ModelCandidatesListView`). **Not built:** a per-model
+  Unload (the engine has only unload-idle) and a Load verb (the engine has no load route).
+- `models.window.shows-what-a-recipe-can-reach` — **[OK]** (#6588, #5976, #5974) the default item, Usable now, is
   exactly the set of cards Set Up could give a step this minute (`GET /api/recipes/candidates`, every step, filtered to
   `runs_here` true or a reachable `runs_on` with a key and credit); a card that cannot run says why in the finder's own
   words ("No runtime in this build", "Needs a key at <Provider>", "Too big for this Mac"), under Found or Bookmarked,
   never under Usable now. Acceptance: with Kraken installed, a bookmarked HF reader not downloaded and OpenRouter without
   credit, Usable now lists Kraken's cards and no OpenRouter card; Bookmarked lists the HF reader as "After download". *Test
-  (to write):* the window's Usable now equals the candidates route's usable set for a seeded store. **Built:** the acceptance's three cards through `ModelCandidateRules` in `ModelCandidateRulesTests.swift::acceptanceLists`; **Not built:** the equality against the route's own answer.
-- `models.row.use-for-a-step` — **[PARTIAL]** (#5611, #5612; built: `POST /api/recipes/candidates/use` sets a step's
-  reader as a project override "chosen by you", and Set Up's step menu calls it; not built: the window's verb) Use for…
+  (to write):* the window's Usable now equals the candidates route's usable set for a seeded store. **Built:** the acceptance's three cards through `ModelCandidateRules` in `ModelCandidateRulesTests.swift::acceptanceLists`; **Built (2026-12-09):** the equality against the route's own answer: `ModelsWindowCandidatesAnswerTests.usableNowEqualsTheRoutesUsableSet`
+  over `fichero-server/tests/contracts/fixtures/model_candidates.json`, captured from `GET /api/recipes/candidates` with a
+  seeded store (an MLX reader complete here, a bookmarked HF reader not downloaded, the built-in cards). *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelCandidateRulesTests.swift`.
+- `models.row.use-for-a-step` — **[OK]** (#5611, #5612; built: `POST /api/recipes/candidates/use` sets a step's
+  reader as a project override "chosen by you", and Set Up's step menu calls it; built 2026-12-09: the window's Use for…
+  menu on a usable card (`ModelCandidatesListView`, `ModelCandidateRules.useForSteps`, tested in
+  `ModelCandidateRulesTests.useForSteps`) through `RecipeSetupStore.useCandidate`) Use for…
   on a usable card offers the open project's steps that take its kind and sets it as that step's model; the Start plan
-  shows it at once.
+  shows it at once. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelCandidateRulesTests.swift`.
 
 ### A3. Providers and Models in the sidebar, search over every model, add a model, and the window replaces Settings' AI panes (owner 2026-11-24)
 
-- `models.window.providers-and-models-in-the-sidebar` — **[PARTIAL]** (#6588, owner 2026-11-24) the sidebar has two sections
-  beside This Mac, Places and Work: **Models** (All Models: every model, local and cloud, then Usable now, Bookmarked,
-  Found) and **Providers** (one item per provider the one list names: the local runtimes Kraken, MLX, Apple Vision and
-  Apple Intelligence first, then the cloud providers, each by name, each badged with its rows needing you). Each item
-  lists its own rows; the Inspector of a row says what it does, its size, where it runs and its cost. Acceptance: with
-  Kraken and Apple Intelligence on this Mac and an Anthropic model without a key, Providers lists Apple Intelligence,
-  Kraken, Anthropic in that order, Anthropic badged 1; All Models lists all three models; a provider item lists only its
-  own. *Test:* `ModelsWindowLayoutTests.swift::providersSection`, `allModelsAndProviderRows`, `inspectorSaysRunsOnAndCost`.
-  **Built:** `ModelsWindowModel.providers`, `Item.provider`, `Item.allModels`, the Providers section in
-  `ModelsWindowModel.sidebar`, the Inspector's Runs on and Cost lines, tested there. **Not built:** a cloud model's price (the
+- `models.window.providers-and-models-in-the-sidebar` — **[PARTIAL]** (#6588, owner 2026-11-24, regrouped by the owner
+  2026-12-09) under the This Mac line the sidebar has **Models** (All Models: every model, local and cloud, then Usable
+  now, Bookmarked, Found), then one section per kind of place a model runs, in this order: **Local** (this Mac's runtimes
+  and built-ins: Ollama, LM Studio, MLX, Kraken, Apple Intelligence and the like), **Shared Fichero Projects** (other
+  Macs whose Fichero Server shares with this one; drawn with a short empty line when there are none), **Cloud** (the cloud
+  API providers: OpenAI, Anthropic, OpenRouter, Google and the like) and **Clusters** (one row per cluster set up, such as
+  ACENET's, then Hugging Face Jobs, then Add a Cluster…), then Setup and Work; Add Provider stays at the sidebar's foot.
+  A provider goes in Local or Cloud by the catalog's own local flag, nothing new from the Fichero Server. The split says
+  how the work runs: a cloud provider answers one call at a time for a step that runs on this Mac, while a cluster (Hugging
+  Face Jobs included, so it is a cluster row and not a cloud one) is sent the whole recipe, runs every step there and sends
+  the results back. Each of the four sections carries a one-line footer saying so. Each row lists its own models or opens
+  its own page in the detail pane; the Inspector of a row says what it does, its size, where it runs and its cost.
+  *Test:* `ModelsWindowLayoutTests.swift::sections`, `placesOrder`, `providersSection`, `sectionHints`,
+  `huggingFaceJobsIsACluster`, `allModelsAndProviderRows`, `inspectorSaysRunsOnAndCost`;
+  `ModelsProvidersSidebarTests.swift::providersSplitIntoLocalAndCloudByTheCatalogsFlag`.
+  **Built:** `ModelsWindowModel.Section` (order, titles, footers), `ModelsWindowModel.sidebar`,
+  `ModelsProviderRules.sidebarSplit`, `Item.huggingFaceJobs` with its page (`ModelsHuggingFaceJobsPage`), the Inspector's
+  Runs on and Cost lines, tested there. **Not built:** a cloud model's price (the
   models answer carries none; ui-5 and cards-1), whether the project allows cloud use drawn on a cloud row, "what it does".
 - `models.search.over-every-model` — **[PARTIAL]** (#6588, owner 2026-11-24) the window's search field filters the list shown
   by name, provider, place or licence, every word needed, ignoring case and accents; the finder's Search Online reaches
   further (cards, Hugging Face, Zenodo and the cloud providers' lists: by name, job, script, language or period) through
   the one `find-models` job (`models.search.is-the-finder`), not a second catalogue. *Test:*
-  `ModelsWindowLayoutTests.swift::searchOverTheList`. **Built:** the filter over the models answer's rows. **Not built:**
+  `ModelsWindowLayoutTests.swift::searchOverTheList`. **Built:** the filter over the models answer's rows; in the Models & Cluster
+  window the field is the toolbar's search at the top right (`ModelsPaneView(ownWindow:)`), while the pane mounted in
+  the shell window keeps its bottom field (#3163). **Not built:**
   the cloud providers' model lists and a search by job, script, language or period over rows that are not cards.
 - `models.apple-intelligence.is-a-provider-and-a-model` — **[OK]** (#6588, owner 2026-11-24: "missing today") on a Mac where
   the engine can run Apple Intelligence (the fm-bridge present, macOS 26 with Apple Intelligence on:

@@ -187,6 +187,7 @@ public final class FicheroClient: ObservableObject {
         // become redundant and can be stripped — see issue #1710 for the sweep.
         let transport = Self.makeTransport(session: session, transportMode: transportMode)
         let middlewares: [any ClientMiddleware] = [
+            EngineReadyMiddleware(),
             AuthTokenMiddleware(),
             libraryPathProvider.createMiddleware(),
             ConditionalGetMiddleware(),

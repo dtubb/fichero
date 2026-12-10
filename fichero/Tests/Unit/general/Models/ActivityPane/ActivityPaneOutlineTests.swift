@@ -168,3 +168,34 @@ struct ActivityPaneStepOutlineRunTests {
         #expect(failed.reason == "no lines found")
     }
 }
+
+/// `activity.run.outline-current-row` (#7330): a recipe run's steps are the runs it started, listed under it, never beside it.
+struct ActivityPaneRecipeStepsTests {
+    typealias Fix = ActivityPaneFixture
+
+    private func run(_ id: String, thread: String, children: [ActivityMonitorRow]? = nil) -> ActivityMonitorRow {
+        var row = Fix.row(id, .running, kind: .run, name: id, children: children)
+        row.runThreadId = thread
+        return row
+    }
+
+    private func stage(_ thread: String, name: String) -> ActivityMonitorRow {
+        Fix.row("lib|\(thread)", .running, kind: .step, name: name, jobId: thread)
+    }
+
+    @Test("a recipe run discloses its step rows from the engine tree, a step its file rows; the stage runs leave the top level")
+    func recipeRunDisclosesItsStepsAndTheirFiles() throws {
+        let recipe = run("recipe", thread: "t-recipe", children: [stage("t-read", name: "Transcribe (Kraken)"),
+                                                                  stage("t-review", name: "Review the Reading")])
+        let transcribe = run("transcribe", thread: "t-read", children: [
+            Fix.row("t-read-step", .running, kind: .step, name: "Read",
+                    children: [Fix.page("p-a", .running, doc: "a"), Fix.page("p-b", .running, doc: "b")])])
+        let alone = run("alone", thread: "t-alone")
+        let listed = ActivityPane.underRecipeRuns([recipe, transcribe, run("review", thread: "t-review"), alone])
+        let shown = ActivityPane.stepOutline(listed)
+        #expect(Set(shown.map(\.id)) == ["recipe", "alone"], "a run on its own stays top level; a stage run is not a row beside its recipe")
+        let steps = try #require(shown.first { $0.id == "recipe" }?.children)
+        #expect(steps.map(\.name) == ["Transcribe (Kraken)", "Review the Reading"], "the tree's order")
+        #expect(steps[0].children?.compactMap(\.documentId).sorted() == ["a", "b"], "a step opens to its files")
+    }
+}

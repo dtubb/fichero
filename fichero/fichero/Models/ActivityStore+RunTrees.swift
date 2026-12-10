@@ -147,13 +147,17 @@ extension ActivityStore {
         }
     }
 
+    /// Read a run's tree soon, but at most once a second: a frame that arrives while a read is pending joins it, so a
+    /// stream that never pauses still redraws the row once a second (a restarting debounce was starved by it, #7329).
     func scheduleTreeRead(threadId: String) {
-        pendingTreeReads[threadId]?.cancel()
+        guard pendingTreeReads[threadId] == nil else { return }
+        let sinceLast = lastTreeReadAt[threadId].map { ContinuousClock.now - $0 }
+        let wait = max(treeReadDelay, sinceLast.map { treeReadInterval - $0 } ?? .zero)
         pendingTreeReads[threadId] = Task { [weak self] in
-            guard let delay = self?.treeReadDelay else { return }
-            try? await Task.sleep(for: delay)
+            try? await Task.sleep(for: wait)
             guard !Task.isCancelled, let self else { return }
             self.pendingTreeReads[threadId] = nil
+            self.lastTreeReadAt[threadId] = .now
             await self.fetchRunTree(threadId: threadId)
         }
     }

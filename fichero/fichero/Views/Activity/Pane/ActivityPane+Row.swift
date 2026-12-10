@@ -123,6 +123,12 @@ extension ActivityPane {
 
         var isOnByDefault: Bool { Tab.runs.columns.contains(self) }
 
+        /// The State column's least width: its glyph, the eye and one small control (the row's button and the words draw
+        /// only in what is left, cut with a tooltip), and the Steps column's: it never needs to be drawn over (#7330).
+        static let glyphWidth = 16.0, controlWidth = 22.0, cellSpacing = 6.0
+        static let stateMinWidth = glyphWidth + 2 * (controlWidth + cellSpacing) + 2 * cellSpacing
+        static let trailMinWidth = 80.0
+
         /// The column's title on a tab (decision 23): the Files tab names its rows File and its date Last Run, the Cost tab
         /// its dollars Spent; every other title is the column's own.
         func title(in tab: Tab) -> String {
@@ -214,6 +220,19 @@ extension ActivityPane {
     /// Every cell's words a row draws, the name aside (exempt: a name is cut with a middle ellipsis).
     static func cellWords(_ row: ActivityMonitorRow) -> [String] {
         [stateLine(row), timeLine(row), costLine(row)].filter { !$0.isEmpty }
+    }
+
+    /// The columns whose cell is empty for every row, however deep: the table hides them (#7330). Source, Name, State and
+    /// Kind are never listed: they draw a glyph or the row's own name.
+    static func emptyColumns(in rows: [ActivityMonitorRow]) -> Set<Column> {
+        func flat(_ rows: [ActivityMonitorRow]) -> [ActivityMonitorRow] { rows.flatMap { [$0] + flat($0.children ?? []) } }
+        let all = flat(rows)
+        let cells: [(Column, (ActivityMonitorRow) -> String)] = [
+            (.trail, progressLine), (.time, timeLine), (.cost, costLine), (.model, { $0.model ?? "" }),
+            (.startedBy, startedByLine), (.started, { $0.started.map { _ in "x" } ?? "" }),
+            (.tokens, { $0.tokens > 0 ? "x" : "" }), (.toFinish, toFinishLine), (.runsOn, whereLine), (.lane, { $0.lane ?? "" })
+        ]
+        return Set(cells.filter { _, text in !all.contains { !text($0).isEmpty } }.map(\.0))
     }
 
     static let wordBudget = 8

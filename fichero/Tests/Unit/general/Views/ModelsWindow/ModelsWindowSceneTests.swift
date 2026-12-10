@@ -29,11 +29,10 @@ struct ModelsWindowSceneTests {
     @Test("the sidebar's sections and items, each badged with its rows needing you, come from the model")
     func sidebarFromTheModel() {
         let sidebar = ModelsWindowModel.sidebar([broken, idle, keyless])
-        #expect(sidebar.map(\.section) == [.models, .providers, .thisMac, .places, .work])
+        #expect(sidebar.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup, .work])
         let entries = sidebar.flatMap(\.entries)
-        let fixed = entries.filter { $0.item.section != .providers }.map(\.item)
-        #expect(fixed == ModelsWindowModel.items.flatMap(\.items))
-        #expect(entries.first { $0.item == .thisMac }?.badge == 1)
+        #expect(entries.map(\.item) == ModelsWindowModel.items.flatMap(\.items))
+        #expect(entries.first { $0.item == .place(.thisMac) }?.badge == 1)
         #expect(entries.first { $0.item == .place(.cloud) }?.badge == 1)
         #expect(entries.first { $0.item == .runningNow }?.badge == 0)
         #expect(entries.allSatisfy { !$0.title.isEmpty && !$0.icon.isEmpty })
@@ -41,7 +40,7 @@ struct ModelsWindowSceneTests {
 
     @Test("a row needing you is listed first in its item")
     func needsYouSortsFirst() {
-        #expect(ModelsWindowModel.rows(.thisMac, in: [idle, broken]).map(\.name) == ["chandra", "small"])
+        #expect(ModelsWindowModel.rows(.place(.thisMac), in: [idle, broken]).map(\.name) == ["chandra", "small"])
     }
 
     @Test("the Inspector follows the selection: the selected listed row, nothing for none or an unlisted one")

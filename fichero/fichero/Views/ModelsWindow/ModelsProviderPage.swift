@@ -9,9 +9,14 @@ struct ModelsProviderPage: View {
     let store: ModelsProvidersStore
     /// The names of the models the engine lists under this provider.
     let models: [String]
+    /// The on-device runtimes' store (`AppState.localInferenceStore`): a managed local runtime's page draws its downloads,
+    /// provisioning and services from it. Nil draws none.
+    var localInference: LocalInferenceStore?
     @State private var key = ""
     @State private var testResult: String?
     @State private var isWorking = false
+    @State private var saveNote: String?
+    @FocusState private var keyFocused: Bool
 
     var body: some View {
         let actions = ModelsProviderRules.keyActions(row)
@@ -23,16 +28,24 @@ struct ModelsProviderPage: View {
             if row.takesKey {
                 Section("Key") {
                     SecureField(actions.contains("Replace Key") ? "Paste a new key" : "Paste your API key", text: $key)
+                        .focused($keyFocused)
+                        .onSubmit { Task { await saveKey() } }
+                        .onChange(of: keyFocused) { _, focused in if !focused { Task { await saveKey() } } }
                         .accessibilityIdentifier("models.provider.key")
                     HStack {
-                        ForEach(actions, id: \.self) { action in
-                            Button(action) { Task { await perform(action) } }
-                                .disabled(isWorking || (action != "Remove Key" && action != "Test" && !typed))
+                        ForEach(actions.filter { $0 == "Remove Key" || $0 == "Test" }, id: \.self) { action in
+                            Button(action) { Task { await perform(action) } }.disabled(isWorking)
                         }
                     }
+                    if let saveNote { Text(saveNote).foregroundStyle(.secondary) }
                     if let testResult { Text(testResult).foregroundStyle(.secondary) }
                     if let failure = store.failure { Text(failure).foregroundStyle(.red) }
                 }
+            }
+            if let localInference, ModelsProviderRules.runtimeControls(row) != .none {
+                let full = ModelsProviderRules.runtimeControls(row) == .runtimeAndModels
+                LocalRuntimeModelsView(store: localInference, providerType: row.type, showRuntime: full, showServices: full,
+                                       modelsTitle: "On-Device Models", hidesEmptyCatalog: false)
             }
             Section("Models") {
                 if models.isEmpty {
@@ -45,18 +58,32 @@ struct ModelsProviderPage: View {
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
         .navigationTitle(row.name)
+        .task(id: row.type) {
+            if ModelsProviderRules.runtimeControls(row) != .none { await localInference?.load() }
+        }
         .accessibilityIdentifier("models.provider.page")
     }
 
-    private var typed: Bool { ModelsProviderRules.canSave(row, key: key) }
+    /// Saves the typed key (Return or leaving the field); nothing typed does nothing.
+    private func saveKey() async {
+        guard !isWorking, ModelsProviderRules.canSave(row, key: key) else { return }
+        isWorking = true
+        defer { isWorking = false }
+        if await store.replaceKey(type: row.type, key: key) {
+            key = ""
+            saveNote = "Key saved"
+            await store.load()
+        } else {
+            saveNote = nil
+        }
+    }
 
     private func perform(_ action: String) async {
         isWorking = true
         defer { isWorking = false }
         switch action {
-        case "Remove Key": if await store.removeKey(type: row.type) { testResult = nil; await store.load() }
-        case "Test": testResult = await store.test(type: row.type)
-        default: if await store.replaceKey(type: row.type, key: key) { key = ""; await store.load() }
+        case "Remove Key": if await store.removeKey(type: row.type) { testResult = nil; saveNote = nil; await store.load() }
+        default: testResult = await store.test(type: row.type)
         }
     }
 }

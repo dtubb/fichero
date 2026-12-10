@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import sys
 import time
 from pathlib import Path
 
@@ -268,10 +269,14 @@ class TestImageEditChainRoutes:
         transport = httpx.ASGITransport(app=app)
         # The unit conftest re-attaches the auth middleware; a raw httpx
         # AsyncClient (unlike TestClient) isn't covered by the conftest token
-        # injection, so carry the bootstrap bearer token explicitly.
+        # injection, so carry the bootstrap bearer token explicitly: the one the
+        # middleware was pinned to at conftest load, not a fresh read of the key
+        # file, which an earlier test on this worker may have rewritten (401).
+        unit_conftest = sys.modules.get("tests.unit.conftest")
+        token = getattr(unit_conftest, "_UNIT_TEST_AUTH_TOKEN", None) or initialize_token()
         headers = {
             "X-Fichero-Library-Path": str(test_package),
-            "Authorization": f"Bearer {initialize_token()}",
+            "Authorization": f"Bearer {token}",
         }
         async with httpx.AsyncClient(
             transport=transport, base_url="http://testserver", headers=headers
@@ -658,12 +663,22 @@ class TestImagePreviewRoute:
 
 
 class TestFourRotationsReturnTheOriginal:
-    """#7210: four quarter turns, each through the route, leave the page as the photograph was."""
+    """#7210: four quarter turns, each through the route, leave the page as the photograph was.
+
+    The edited picture is a quality-90 JPEG (#6834), so "as it was" allows one re-encode's error per channel; a page
+    left turned differs by about 255 at the marked corner or across the noise.
+    """
+
+    _JPEG_REENCODE_ERROR = 24  # measured 20 at most after four turns of these pages
+
+    def _assert_same_picture(self, shown, original):
+        from PIL import ImageChops
+
+        worst = max(high for _low, high in ImageChops.difference(shown, original).getextrema())
+        assert worst <= self._JPEG_REENCODE_ERROR, worst
 
     @pytest.mark.parametrize("angle", [90, -90])
     def test_four_quarter_turns_render_the_original(self, client, db, tmp_path, angle):
-        from PIL import ImageChops
-
         from fichero_server.db.storage import resolve_edited_source
 
         doc = _make_image_doc(db, tmp_path, name=f"turns{angle}.png", size=(80, 50))
@@ -673,10 +688,10 @@ class TestFourRotationsReturnTheOriginal:
             assert reply.status_code == 200
             shown = Image.open(resolve_edited_source(doc, db)).convert("RGB")
             assert shown.size == (original.size if turn % 2 == 0 else original.size[::-1]), turn
-        assert ImageChops.difference(shown, original).getbbox() is None
+        self._assert_same_picture(shown, original)
 
     def test_four_turns_of_a_photograph_with_an_exif_orientation(self, client, db, tmp_path):
-        from PIL import ImageChops, ImageOps
+        from PIL import ImageOps
 
         from fichero_server.db.storage import resolve_edited_source
 
@@ -693,7 +708,7 @@ class TestFourRotationsReturnTheOriginal:
             assert client.post(f"/api/images/{doc.id}/operations/rotate", json={"angle": -90}).status_code == 200
         shown = Image.open(resolve_edited_source(doc, db)).convert("RGB")
         assert shown.size == upright.size
-        assert ImageChops.difference(shown, upright).getbbox() is None
+        self._assert_same_picture(shown, upright)
 
     def test_the_preview_follows_each_of_four_turns(self, client, db, tmp_path):
         from PIL import ImageChops, ImageStat

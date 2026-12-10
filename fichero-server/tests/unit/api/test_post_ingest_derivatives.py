@@ -579,7 +579,8 @@ class TestAPageWithoutTextGetsNoEmbedJob:
 
         kinds = [r[0] for r in db.execute_fetchall(
             "SELECT kind FROM jobs WHERE subject = ?", (ingested_image.id,))]
-        assert kinds == [derivatives.THUMBNAIL_KIND]
+        # a line-less image also gets a segment-lines job (#4822) where Kraken loads
+        assert [k for k in kinds if k != derivatives.SEGMENT_KIND] == [derivatives.THUMBNAIL_KIND]
 
     def test_the_thumbnail_job_alone_completes_the_page_and_moves_the_count(
         self, ingested_image, test_package, db, monkeypatch
@@ -607,9 +608,7 @@ class TestAPageWithoutTextGetsNoEmbedJob:
         assert db.get(Document, ingested_image.id).status == Status.pending
         assert len(ticks) == 1
 
-    def test_a_page_with_text_keeps_its_embed_job_and_the_thumbnail_does_not_count_it(
-        self, ingested_image, test_package, db, monkeypatch
-    ):
+    def _with_text_after_the_thumbnail(self, ingested_image, test_package, db, monkeypatch):
         from fichero_server.importers import derivatives
 
         ingested_image.page_content = "some words on the page"
@@ -617,10 +616,132 @@ class TestAPageWithoutTextGetsNoEmbedJob:
         ticks: list[str] = []
         monkeypatch.setattr(derivatives, "_progress_add", lambda *a, **k: None)
         monkeypatch.setattr(derivatives, "_progress_tick", lambda library: ticks.append(library))
+        monkeypatch.setattr(derivatives, "_embed_document_tree", lambda *a, **k: None)
+        monkeypatch.setattr(derivatives, "segmenter_available", lambda: False)
         self._queue(ingested_image, test_package, monkeypatch)
         kinds = {r[0] for r in db.execute_fetchall("SELECT kind FROM jobs WHERE subject = ?", (ingested_image.id,))}
         derivatives._thumbnail_stage(ingested_image.id, str(test_package))
+        return derivatives, kinds, ticks
+
+    def test_a_page_with_text_keeps_its_embed_job_and_the_thumbnail_does_not_count_it(
+        self, ingested_image, test_package, db, monkeypatch
+    ):
+        # The thumbnail does not finish the page: the embed job stays and the status stays pending. The count itself
+        # moved to the thumbnail (next test), so the embed's own count is what this name's "count" no longer refers to.
+        derivatives, kinds, _ = self._with_text_after_the_thumbnail(ingested_image, test_package, db, monkeypatch)
 
         assert kinds == {derivatives.THUMBNAIL_KIND, derivatives.EMBED_KIND}
-        assert ticks == []
         assert db.get(Document, ingested_image.id).status == Status.pending
+
+    def test_a_page_with_text_is_counted_once_when_its_thumbnail_lands(
+        self, ingested_image, test_package, db, monkeypatch
+    ):
+        _, _, ticks = self._with_text_after_the_thumbnail(ingested_image, test_package, db, monkeypatch)
+
+        assert len(ticks) == 1
+
+    def test_the_embed_that_follows_does_not_count_the_page_again(self, ingested_image, test_package, db, monkeypatch):
+        derivatives, _, ticks = self._with_text_after_the_thumbnail(ingested_image, test_package, db, monkeypatch)
+
+        derivatives._embed_stage(ingested_image.id, str(test_package))
+
+        assert len(ticks) == 1
+        assert db.get(Document, ingested_image.id).status == Status.completed
+
+    def test_an_embed_with_no_thumbnail_before_it_counts_the_page(self, ingested_image, test_package, db, monkeypatch):
+        from fichero_server.importers import derivatives
+
+        ticks: list[str] = []
+        monkeypatch.setattr(derivatives, "_progress_tick", lambda library: ticks.append(library))
+        monkeypatch.setattr(derivatives, "_embed_document_tree", lambda *a, **k: None)
+
+        derivatives._embed_stage(ingested_image.id, str(test_package))
+
+        assert len(ticks) == 1
+
+
+class TestAPageImageIsSegmentedAtImport:
+    """`importer.segmentation-automatic-no-toggle` (#4822): no setting; Kraken runs on a page with no lines, after the import."""
+
+    def _queue(self, ingested_image, test_package, db, monkeypatch, *, kraken: bool = True):
+        from fichero_server.importers import derivatives
+
+        monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
+        monkeypatch.setattr(derivatives, "segmenter_available", lambda: kraken)
+        monkeypatch.setattr(derivatives, "_progress_add", lambda *a, **k: None)
+        queue_derivatives([ingested_image], library_path=test_package, db=db)
+        return {r[0] for r in db.execute_fetchall("SELECT kind FROM jobs WHERE subject = ?", (ingested_image.id,))}
+
+    def test_a_page_image_gets_a_segmentation_job(self, ingested_image, test_package, db, monkeypatch):
+        from fichero_server.importers import derivatives
+
+        kinds = self._queue(ingested_image, test_package, db, monkeypatch)
+
+        assert kinds == {derivatives.THUMBNAIL_KIND, derivatives.SEGMENT_KIND}
+
+    def test_a_page_with_a_regions_artifact_gets_none(self, ingested_image, test_package, db, monkeypatch):
+        from fichero_server.importers import derivatives
+        from fichero_server.models import Artifact
+
+        db.save(Artifact(document_id=ingested_image.id, source_document_id=ingested_image.id, artifact_type="regions", content=""))
+
+        assert derivatives.SEGMENT_KIND not in self._queue(ingested_image, test_package, db, monkeypatch)
+
+    def test_a_page_whose_import_made_lines_gets_none(self, ingested_image, test_package, db, monkeypatch):
+        from fichero_server.importers import derivatives
+        from fichero_server.models.anchors import SourceAnchor
+        from fichero_server.models.knowledge import ProvenanceKind
+        from fichero_server.models.segments import Segment, SegmentPass, bbox_and_tile_from_anchor
+
+        made = SegmentPass(document_id=ingested_image.id, name="alto", provenance_kind=ProvenanceKind.workflow)
+        db.save(made)
+        anchor = SourceAnchor(document_id=ingested_image.id, rect=[0.1, 0.1, 0.5, 0.1])
+        x, y, w, h, tile = bbox_and_tile_from_anchor(anchor)
+        db.save(Segment(document_id=ingested_image.id, pass_id=made.id, kind="line", anchor=anchor, bbox_x=x, bbox_y=y,
+                        bbox_w=w, bbox_h=h, tile=tile, doc_kind="page", provenance_kind=ProvenanceKind.workflow, version=1))
+
+        assert derivatives.SEGMENT_KIND not in self._queue(ingested_image, test_package, db, monkeypatch)
+
+    def test_without_kraken_the_import_queues_the_thumbnail_alone(self, ingested_image, test_package, db, monkeypatch):
+        from fichero_server.importers import derivatives
+
+        kinds = self._queue(ingested_image, test_package, db, monkeypatch, kraken=False)
+
+        assert kinds == {derivatives.THUMBNAIL_KIND}
+
+    def test_the_job_segments_the_page_with_krakens_segmenter(self, ingested_image, test_package, db, monkeypatch):
+        from fichero_server.importers import derivatives
+        from fichero_server.recipes import regions
+
+        called: list[tuple] = []
+        monkeypatch.setattr(regions, "find_regions", lambda db_, docs, run, model, **kw: called.append((docs, model, kw["provider"])))
+
+        derivatives._segment_job(db, ingested_image.id)
+
+        assert called == [([ingested_image.id], "kraken:blla", "kraken")]
+
+
+class TestAHundredThousandFileImportIsOneActivityRow:
+    """`importer.bulk-import-activity-visible` (#3308): the import's Activity row is one that moves, not one per file."""
+
+    def test_100000_pages_make_one_started_and_one_completed_activity_and_a_progress_frame_every_fifth(
+        self, test_package, monkeypatch
+    ):
+        from fichero_server.importers import derivatives
+
+        activities: list[str] = []
+        frames: list[tuple[int, int]] = []
+        monkeypatch.setattr(derivatives, "_emit_queue_activity", lambda path, **kw: activities.append(kw["message"]))
+        monkeypatch.setattr(derivatives, "_emit_queue_progress", lambda library, done, total: frames.append((done, total)))
+        monkeypatch.setattr(derivatives, "_arm_stall_watchdog", lambda library: None)
+        monkeypatch.setattr(derivatives, "_disarm_stall_watchdog", lambda: None)
+        library = str(test_package)
+        derivatives._progress.pop(derivatives._key(library), None)
+
+        derivatives._progress_add(library, 100_000)
+        for _ in range(100_000):
+            derivatives._progress_tick(library)
+
+        assert activities == ["Processing imported pages started", "Processing imported pages completed (100000 pages)"]
+        assert frames[-1] == (100_000, 100_000)
+        assert len(frames) == 1 + 100_000 // 5

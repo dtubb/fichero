@@ -110,3 +110,33 @@ def test_continue_arms_the_count_from_the_held_pages(lib):
 
     state = derivatives._progress[derivatives._key(library)]
     assert (state["done"], state["total"]) == (0, 4)
+
+
+def test_a_page_whose_thumbnail_job_finished_while_the_page_is_pending_gets_no_second_thumbnail_row(lib):
+    db, library = lib
+    docs = _pending(db, 2)
+    jobs.load_kinds()
+    manager.resume_pending_derivatives(db, library)
+    db.execute("DELETE FROM jobs")
+    jobs.enqueue_many(db, "thumbnail", [d.id for d in docs])
+    db.execute("UPDATE jobs SET state = 'done' WHERE kind = 'thumbnail' AND subject = ?", [docs[0].id])
+
+    manager.resume_pending_derivatives(db, library)
+
+    rows = db.execute_fetchall("SELECT subject, state FROM jobs WHERE kind = 'thumbnail' AND subject = ?", [docs[0].id])
+    assert [r[1] for r in rows] == ["done"], rows
+
+
+def test_a_page_with_its_thumbnail_done_and_its_embed_pending_still_gets_its_embed_row_at_open(lib):
+    db, library = lib
+    docs = _pending(db, 1)
+    jobs.load_kinds()
+    manager.resume_pending_derivatives(db, library)
+    db.execute("DELETE FROM jobs")
+    jobs.enqueue_many(db, "thumbnail", [docs[0].id])
+    db.execute("UPDATE jobs SET state = 'done' WHERE kind = 'thumbnail'")
+
+    manager.resume_pending_derivatives(db, library)
+
+    kinds = sorted(r[0] for r in db.execute_fetchall("SELECT kind FROM jobs WHERE state = 'paused'"))
+    assert "embed" in kinds and "thumbnail" not in kinds, kinds

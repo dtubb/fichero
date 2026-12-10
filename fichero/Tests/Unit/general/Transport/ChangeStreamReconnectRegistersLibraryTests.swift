@@ -150,4 +150,52 @@ struct ChangeStreamReconnectRegistersLibraryTests {
             #expect(ReconnectRegistryURLProtocol.recordedAdds() == [url.path, url.path])
         }
     }
+
+    /// First connect ends cleanly, the next two fail, every later one stays open: a drop after a
+    /// successful connect that the engine recovers from.
+    private final class DropsThenRecoversTransport: ChangeStreamTransport {
+        var connects = 0
+
+        func connect(_ request: URLRequest) async throws
+            -> (status: Int, lines: AsyncThrowingStream<String, any Error>) {
+            connects += 1
+            switch connects {
+            case 1:
+                return (200, AsyncThrowingStream<String, any Error> { $0.finish() })
+            case 2, 3:
+                throw URLError(.networkConnectionLost)
+            default:
+                return (200, AsyncThrowingStream<String, any Error> { _ in })
+            }
+        }
+    }
+
+    /// WHY: #3403. If this goes red, a stream that dropped and came back keeps the "Live updates
+    /// paused" notice on screen, or a single dropped connect shows it. The stream retries by
+    /// itself with backoff: the first failed reconnect stays hidden, the second shows the notice,
+    /// the first successful connect clears it.
+    @Test("a dropped stream shows the paused state only after a second failure, and clears it on reconnect")
+    func pausedStateAppearsOnTheSecondFailureAndClearsOnReconnect() async throws {
+        let transport = DropsThenRecoversTransport()
+        let stream = LibraryChangeStream(
+            baseURL: URL(string: "https://127.0.0.1:8765")!,
+            libraryPath: "/Users/Shared/PausedStateTest.fichero",
+            transport: transport
+        )
+        stream.start()
+        defer { stream.stop() }
+
+        var sawPaused = false
+        var pausedAfterOneFailure = false
+        for _ in 0..<400 where !(transport.connects >= 4 && stream.isConnected) {
+            if transport.connects == 2 && stream.liveUpdatesUnavailable { pausedAfterOneFailure = true }
+            if stream.liveUpdatesUnavailable { sawPaused = true }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+
+        #expect(!pausedAfterOneFailure, "one failed reconnect already showed the paused state")
+        #expect(sawPaused, "two failed reconnects never showed the paused state")
+        #expect(stream.isConnected, "the stream never reconnected")
+        #expect(!stream.liveUpdatesUnavailable, "the paused state stayed after the stream reconnected")
+    }
 }

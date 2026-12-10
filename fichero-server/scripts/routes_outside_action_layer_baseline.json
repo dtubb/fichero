@@ -693,10 +693,6 @@
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/ingest/image_editing.py",
-    "function": "undo_batch_image_operation"
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/ingest/image_editing.py",
     "function": "unsplit_image"
   },
   {
