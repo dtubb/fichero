@@ -2842,10 +2842,11 @@ def _keep_base_reds(ids: list[str], since: str, line: str) -> None:
 
 
 def _tree_ids(tree, ids: list[str], whole: tuple) -> dict[str, str]:
-    """{failing id: the same id from the tree root}. A whole-tests run's ids are relative to ITS rootdir (the tests dir, or its
-    package), so the engine-shaped base run from the root found none of them (exit 4) and every whole-tests red was NOT RUN."""
+    """{failing id: the same id from the tree root}. A whole-tests run names its ids from its package (the tests dir's parent,
+    `whole_tests_rung`), so the engine-shaped base run from the root found none of them (exit 4) and every whole-tests red was
+    NOT RUN. An id found under no package stays as named."""
     root, out = Path(tree), {}
-    dirs = ("", *(p for d in whole if not d.endswith(".py") for p in (d, str(Path(d).parent))))
+    dirs = ("", *(str(Path(d).parent) for d in whole if not d.endswith(".py")))
     for i in ids:
         f, sep, case = i.partition("::")
         pre = next((p for p in dirs if (root / p / f).is_file()), "")
@@ -2857,8 +2858,8 @@ def _judge_head_red(here: dict, base, head_tree, files: list[str], whole: tuple,
     """A red head run judged by its failing test ids (never the output tail). Exit non-zero with no failing id: rerun once, then NOT RUN
     with the exit status. Failing ids that all fail on base too (the base run is the ids themselves, on the base tree) are a `base-red`
     row and base-reds.json, and the head runs again without them, so a head-only failure behind them still shows. Any head-only id is a
-    plain red naming N on head, M of them on base, the ids: no approve action. A whole-tests run names its ids from its own pytest
-    rootdir (the tests dir or its package), so the base run gets them placed in the tree first (`_tree_ids`)."""
+    plain red naming N on head, M of them on base, the ids: no approve action. A whole-tests run names its ids from its package (the
+    tests dir's parent), so the base run gets them placed in the tree first (`_tree_ids`)."""
     left_out: list[str] = []
     seen: list[str] = []
     on_base: set[str] = set()
