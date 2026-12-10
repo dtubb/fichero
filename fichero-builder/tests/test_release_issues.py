@@ -131,3 +131,11 @@ def test_a_second_works_on_the_same_item_makes_no_gh_call(repo, monkeypatch):
     n = len(gh.calls)
     review_page.set_item("rel-2026.12.10-9", status="works")
     assert len(gh.calls) == n
+
+
+def test_review_pages_gh_turns_a_timeout_into_a_failure_result_so_act_never_raises(monkeypatch):
+    def slow(*a, **k):
+        raise subprocess.TimeoutExpired("gh", 120)
+    monkeypatch.setattr(subprocess, "run", slow)
+    rc, text = review_page._gh("issue", "comment")
+    assert rc != 0 and "timed out" in text

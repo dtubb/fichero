@@ -57,11 +57,11 @@ def tag_release(repo, sha: str, version: str, *, gh=None) -> list[str]:
     return out
 
 
-def open_lines(number: int, root=ROOT) -> list[str]:
+def open_lines(number: int) -> list[str]:
     """The behaviour ids whose spec line cites #N and is still [BROKEN] or [GAP]."""
     from fichero_builder import issue_reconcile
     out = []
-    for p in sorted(Path(root, SPECS).rglob("*.md")):
+    for p in sorted(Path(ROOT, SPECS).rglob("*.md")):
         for b in issue_reconcile.parse_bullets(p.name, p.read_text()):
             if b.tag in OPEN and number in b.owned:
                 out.append(f"{b.behavior_id} [{b.tag}]")
@@ -75,19 +75,18 @@ def _number(item: dict) -> int:
     return int(m.group(1))
 
 
-def close_on_ok(item: dict, *, gh=None, root=None) -> str:
-    gh, root = gh or review_page._gh, root or ROOT
+def close_on_ok(item: dict) -> str:
     n, version = _number(item), item.get("release", "")
-    if left := open_lines(n, root):
-        gh("issue", "comment", str(n), "--body", f"The owner marked this OK in dev release {version}, but the spec still has: {', '.join(left)}. Left open.")
+    if left := open_lines(n):
+        review_page._gh("issue", "comment", str(n), "--body", f"The owner marked this OK in dev release {version}, but the spec still has: {', '.join(left)}. Left open.")
         return f"#{n} kept open: {', '.join(left)}"
-    rc, text = gh("issue", "close", str(n), "--comment", f"Closed: in dev release {version} and the owner tested it (verdict: works).")
+    rc, text = review_page._gh("issue", "close", str(n), "--comment", f"Closed: in dev release {version} and the owner tested it (verdict: works).")
     if rc:
         raise RuntimeError(f"gh issue close #{n} failed: {text[-200:]}")
     return f"#{n} closed"
 
 
-def fix_step(item: dict, *, state=None) -> str:
+def fix_step(item: dict) -> str:
     """A fix step on the lane whose landed step cited the issue, its brief citing the owner's note; '' when no lane landed it."""
     from fichero_builder import queue
     n = _number(item)
@@ -95,7 +94,7 @@ def fix_step(item: dict, *, state=None) -> str:
     if lane is None:
         return ""
     step = f"fix-{n}-{sum(1 for s in lane['steps'] if s['step'].startswith(f'fix-{n}-')) + 1}"
-    brief = Path(state or journal.STATE) / f"brief-{lane['id']}-{step}.txt"
+    brief = Path(journal.STATE) / f"brief-{lane['id']}-{step}.txt"
     brief.write_text(f"The owner tested #{n} in dev release {item.get('release')} and it is not OK ({item.get('status')}).\n"
                      f"Owner's note: {item.get('note', '').strip()}\nFix it on this lane; cite #{n} in the commit.\n")
     queue.add(lane["id"], lane["worktree"], step, str(brief), [n])

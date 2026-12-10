@@ -110,7 +110,10 @@ def set_item(item_id: str, status: str | None = None, note: str | None = None, n
 
 def _gh(*args: str) -> tuple[int, str]:
     import subprocess
-    r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=120)
+    try:
+        r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return 124, f"gh {' '.join(args[:2])} timed out"
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
