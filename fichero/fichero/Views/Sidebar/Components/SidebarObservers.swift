@@ -57,11 +57,8 @@ extension SidebarView {
                 onChange: { rebuildCaches(for: libraryId, reason: "conversations") }
             )
 
-            let workflowStore = library.workflowStore
-            observerChains.observe(
-                signature: { workflowStore.workflows.hashValue },
-                onChange: { rebuildCaches(for: libraryId, reason: "workflows") }
-            )
+            // No workflows observer: `buildLibraryGroup` reads no workflow store (the engine mirrors workflows
+            // into the document rows above), so a workflow change rebuilt a group that did not change (#7249).
         }
 
         // The global chain list is mirrored into the view's own `chains`, not rebuilt from.
