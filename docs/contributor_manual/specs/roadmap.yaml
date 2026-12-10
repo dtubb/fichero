@@ -76,7 +76,7 @@ phases:
     title: After 1.0
     lanes: 6
     exit: "Each area gets its own Beta."
-    milestones: [kg-readable-representation, kg-store-and-query, reconstruct-the-record, kg-rendering, kg-confidence-and-provenance, people-and-lives, kg-tables, kg-entity-inspector, kg-enrichment, research-operations, concepts-and-terms, explore]
+    milestones: [kg-readable-representation, kg-store-and-query, reconstruct-the-record, kg-rendering, kg-confidence-and-provenance, people-and-lives, ontological-layer, things-and-their-lives, kg-tables, kg-entity-inspector, kg-enrichment, kg-predictions, research-operations, concepts-and-terms, hermeneutic-layer, explore]
   - id: builder
     title: The builder, beside every phase
     beside: true
@@ -295,7 +295,7 @@ targets:
   - id: after-1.0
     title: "After 1.0"
     at_1_0: "dev or alpha"
-    milestones: [research-operations, people-and-lives, concepts-and-terms, reconstruct-the-record, explore, iiif, automation, applescript, docs-citations-bibliography, "Mac App Store — Sandbox & Distribution", "Later (post-release)", "cand 14"]
+    milestones: [research-operations, people-and-lives, ontological-layer, things-and-their-lives, kg-predictions, concepts-and-terms, reconstruct-the-record, explore, iiif, automation, applescript, docs-citations-bibliography, "Mac App Store — Sandbox & Distribution", "Later (post-release)", "cand 14"]
     specs:
       docs/docs-citations-bibliography.md: docs-citations-bibliography
       explore/concepts-and-terms.md: concepts-and-terms
@@ -308,9 +308,11 @@ targets:
       explore/tables-and-counts.md: explore
       explore/time.md: explore
       export/public-site.md: null
-      kg/ontological-layer.md: people-and-lives
+      kg/kg-predictions.md: kg-predictions
+      kg/ontological-layer.md: ontological-layer
       kg/people-and-lives.md: people-and-lives
       kg/reconstruct-the-record.md: reconstruct-the-record
+      kg/things-and-their-lives.md: things-and-their-lives
       source/attributes-and-prototypes.md: null
       source/catalogue-export.md: null
       source/cataloguing.md: null
