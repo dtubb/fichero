@@ -9,7 +9,7 @@ import re
 import time
 from typing import Callable
 
-from fichero_builder import check_tool, journal, train
+from fichero_builder import check_tool, ci, journal, train
 
 LANE = "base-reds-now"
 SERVER = "server"
@@ -26,7 +26,6 @@ PLANS = tuple(n for n, _p, _d in SWIFT_PLANS) + (SERVER,)
 def summarize(plan: str, rc: int, out: str) -> tuple[int, list[str]]:
     """(tests run, failing cases) read from a plan's whole output. A run that fails with no case named is one case `<plan>: no result`."""
     if plan == SERVER:
-        from fichero_builder import ci
         n = sum(int(m) for m in re.findall(r"\b(\d+) (?:passed|failed|errors?)\b", out.splitlines()[-1] if out.strip() else ""))
         failed = ci.failing(out)
     else:

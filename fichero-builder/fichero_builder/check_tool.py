@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 import difflib
 import fcntl
@@ -2828,7 +2829,7 @@ def _no_case_exit(row: dict) -> bool:
     return bool(re.search(r"\b\d+ passed\b", out)) and not re.search(r"^(?:FAILED|ERROR) |\b\d+ (?:failed|errors?)\b|ERROR collecting", out, re.M)
 
 
-def _keep_base_reds(ids: list[str], since: str, line, plan: str = "", file: str = BASE_REDS_FILE) -> list[str]:
+def _keep_base_reds(ids: list[str], since: str, line: str | Callable[[str], str], plan: str = "", file: str = BASE_REDS_FILE) -> list[str]:
     """Record `ids` as red on the base (`line`: their failure line, or a function of the id); returns the ids that were not in `file` before.
     `plan` (the nightly's tip run) names the test plan the case failed in."""
     with journal.Lock("base-reds"):
