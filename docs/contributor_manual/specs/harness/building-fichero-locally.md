@@ -2138,7 +2138,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   package's tests dir and every whole-tests dir to the end (`green_runs(..., all_reds=True)`): a red package no longer stops the ones after it, and the
   engine-shaped pytest has no `-x`. The ladder's own runs keep their fail-fast. 2026-12-10: 14 nightly attempts each stopped at 1-2 reds in a suite that had grown to ~6,200 tests.
   Tests: `fichero-builder/tests/test_verify_all_reds.py::test_reds_in_three_dirs_are_all_reported_in_one_verify_run_and_a_ladder_run_still_stops_at_the_first`,
-  `::test_the_engine_shaped_run_has_no_x_when_every_red_is_wanted`, `::test_verify_asks_for_every_red`.
+  `::test_the_engine_shaped_run_has_no_x_when_every_red_is_wanted`, `fichero-builder/tests/test_verify_all.py::test_the_suite_part_asks_for_every_red`.
 - `dev-workflows.run.verify-all` [PARTIAL] (#6344; manager 2026-11-02, owner order: the dev build is of everything on origin/integration, fully verified first) —
   `builder verify-all --root R [--build]` verifies R's HEAD in three parts over scratch trees of it: every guard (`[check].guard_glob`
   minus `guard_skip`, from R's own check files), the full engine suite (every `<package>/tests` dir, plus each `[check.whole_tests]` dir as its

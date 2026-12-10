@@ -1518,3 +1518,15 @@ def test_two_steps_that_each_fail_the_same_case_alone_both_go_back_and_the_green
                         rung=lambda name, cand, only=(): (not (name == "whole-tests" and {"b", "d"} & set(cand.split("+"))), red),
                         rungs_for=lambda heads: ["whole-tests"], tid="t", touches=lambda n, h, names: False)
     assert set(r.back) == {"l/b", "l/d"} and r.landed == ["l/a", "l/c"] and r.result == "red", r.bisect
+
+
+def test_the_train_prune_keeps_a_red_the_tip_run_wrote_for_another_plan_and_clears_a_mac_unit_one(tmp_path, monkeypatch):
+    import json as _json
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    (tmp_path / "base-reds.json").write_text(_json.dumps({
+        "UITests.testA()": {"first_seen": 1.0, "line": "l", "base": "b", "plan": "ios-ui"},
+        "NavTests.testB()": {"first_seen": 1.0, "line": "l", "base": "b", "plan": "mac-unit"},
+        "NavTests.testC()": {"first_seen": 1.0, "line": "l", "base": "b"}}))
+    train.base_reds_seen([], None, "", "b2", now=2.0)  # a base run that ran everything and saw no red
+    assert set(_json.loads((tmp_path / "base-reds.json").read_text())) == {"UITests.testA()", "_alerted"}

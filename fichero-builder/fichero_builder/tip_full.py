@@ -92,11 +92,11 @@ def line(r: dict) -> str:
     return f"{r['ts']} tip-full {r['plan']} {r['sha'][:9]}: {r['tests']} tests, {r['failed']} failed, {r['seconds']} s" + (f" log: {r['log']}" if r.get("failed") and r.get("log") else "")
 
 
-def shell(plan: str, sha_tree: str, result: str, server_dir: str = "fichero-server") -> str:
+def shell(plan: str, sha_tree: str, result: str) -> str:
     """The shell line that runs one plan in the clean tree `sha_tree`; a Swift plan keeps its .xcresult at `result`."""
     by = {n: (p, d) for n, p, d in SWIFT_PLANS}
     if plan == SERVER:
-        return f"cd {sha_tree}/{server_dir} && python3 -m pytest tests -q -p no:cacheprovider 2>&1"
+        return f"cd {sha_tree}/fichero-server && python3 -m pytest tests -q -p no:cacheprovider 2>&1"
     p, d = by[plan]
     return (f"cd {sha_tree} && rm -rf {result} && xcodebuild -project fichero/fichero.xcodeproj -scheme 'Fichero (Dev Local)' "
             f"-destination '{d}' -testPlan {p} -jobs 10 -skipPackagePluginValidation -resultBundlePath {result} CODE_SIGNING_ALLOWED=NO test 2>&1")
