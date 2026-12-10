@@ -133,16 +133,18 @@ the other deleted; Stage 1 does that before anything else is built on the import
   layout file that names its image inside is not matched against the twins; and the behaviour must survive the
   move to one set importer, which is why it rides that step.
 - `importer.format-coverage-gaps` — **[PARTIAL]** (#7263) every format the importer accepts either yields a page
-  with its text or says in words why not. *Built:* the fixture set of accepted formats
-  (`fichero-server/tests/unit/importers/test_ingest_format_fixtures.py`). *Not built:* legacy `.doc`, HEIC
-  stills, and an audio or video file with no transcript beside it, which today lands with no text and no
-  reason. Transcribing audio is not this spec's work; the reason on the page is.
+  with its text or says in words why not. *Built:* the fixture set of accepted formats; a legacy `.doc` lands with
+  its text; audio, video and HEIC stills with no text carry `no_text_reason`, a sentence
+  (`fichero-server/tests/unit/importers/test_ingest_format_fixtures.py`). Transcribing audio is not this spec's
+  work; the reason on the page is. *Not built:* the Mac app does not yet show `no_text_reason`.
 - `importer.image-ingest-limit-200-megapixels` — **[PARTIAL]** (#5183) an image up to 200 megapixels imports and
-  opens. *Built:* the limit (`fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`). *Not built:* a
-  downsampled preview for an image above about 64 megapixels, so a very large page opens as fast as a small one.
+  opens. *Built:* the limit, and the display-size picture an image of 70 megapixels opens from, its original
+  untouched (`fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`). *Not built:* the cause of the
+  `derivatives: queue stalled` log lines has not been looked into.
 - `importer.timecoded-transcript-ingest` — **[PARTIAL]** (#975) `.srt`, `.vtt` and `.sbv` files import as timecoded
-  segments. *Built:* the loader (`fichero-server/tests/unit/loaders/test_transcript_loader.py`). *Not built:*
-  attaching a transcript to the audio or video file of the same name, and the Inspector's click-to-seek.
+  segments. *Built:* the loader, and a subtitle file beside an audio or video file of the same name becomes that
+  recording's text and transcript artifact (`fichero-server/tests/unit/loaders/test_transcript_loader.py`).
+  *Not built:* the Inspector's click-to-seek, and the subtitle file still also imports as a document of its own.
 - `importer.spreadsheet-import-reachable-from-app` — **[PARTIAL]** (#4210) a spreadsheet of records imports from
   Data ▸ Import…. *Built:* the engine's reader and its action `import.xlsx`
   (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`). *Not built:* nothing in the Mac client calls it.
