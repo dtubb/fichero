@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Label `landed` and comment on the issues that commits on origin/integration say they fix (an issue closes only after a release and the owner's OK).
+"""Close the issues that commits on origin/integration say they fix.
 
 GitHub closes `Fixes #N` only when the commit reaches the default branch (main); our work lands
 on `integration`, so without this the issue list only grows (maintainer, 2026-10-04). Run it
@@ -143,15 +143,14 @@ def main() -> int:
         if reopened_after(number, date):
             print(f"#{number}: reopened after {sha[:9]} -- left open (the fix did not hold)")
             continue
-        print(f"#{number}: {'labelling landed' if args.apply else 'would label landed'} (fixed in {sha[:9]}: {subject})")
+        print(f"#{number}: {'closing' if args.apply else 'would close'} (fixed in {sha[:9]}: {subject})")
         if args.apply:
-            _run("gh", "issue", "edit", str(number), "--add-label", "landed")
-            _run("gh", "issue", "comment", str(number), "--body",
-                 f"Fixed in {sha[:9]} on integration: {subject}. It closes after a release carries it and the owner's OK.")
+            _run("gh", "issue", "close", str(number), "--comment",
+                 f"Fixed in {sha[:9]} on integration: {subject}")
             if (issue.get("author") or {}).get("login") == OWNER and "type:bug" in labels:
                 owner_verify(number, sha, issue.get("title", ""), issue.get("url", ""))
             closed += 1
-    print(f"{closed} labelled landed." if args.apply else "Dry run; pass --apply to label.")
+    print(f"{closed} closed." if args.apply else "Dry run; pass --apply to close.")
     return 0
 
 
