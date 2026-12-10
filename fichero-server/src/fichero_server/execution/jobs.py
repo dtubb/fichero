@@ -1068,6 +1068,7 @@ def _tool_of(entry: dict[str, Any]) -> dict[str, Any]:
         "seconds": entry.get("seconds"),
         "tokens": call.total_tokens,
         "cost_usd": call.cost_usd if call.priced else None,
+        "cost_estimated": call.cost_source == "price_list",
         "place": call.place,
     }
 
@@ -1342,6 +1343,7 @@ def tree(db: "Database", job_id: str) -> dict[str, Any] | None:
         node["tokens"] = totals.total_tokens
         node["cost_usd"] = totals.cost_usd if totals.priced else None
         node["unpriced_models"] = totals.unpriced_models
+        node["cost_estimated"] = totals.cost_estimated
         # Where the calls under it ran, and how many went to each place (`ai.where.row-names-the-place`, #5582);
         # a call recorded before places carries none and is not counted under a guess.
         places: dict[str, int] = {}

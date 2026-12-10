@@ -45,6 +45,7 @@ DEFAULT_INPUT_TOKENS = 30_000
 _LOCK = threading.Lock()
 _RESERVED: dict[str, float] = {}  # library -> worst cases of the calls in flight
 _TIMEOUTS = (TimeoutError, asyncio.TimeoutError)  # one class from Python 3.11, two on 3.10 (pyproject allows it)
+_ESTIMATED: contextvars.ContextVar[bool] = contextvars.ContextVar("cloud_spend_estimated", default=False)
 _TICKET: contextvars.ContextVar[list[float] | None] = contextvars.ContextVar("cloud_spend_ticket", default=None)
 
 
@@ -368,11 +369,14 @@ def worst_case_usd(config, input_tokens: int | None = None) -> float:
     return priced.cost_usd if priced.priced else UNPRICED_CALL_USD
 
 
-def note_actual(cost_usd: float | None) -> None:
-    """The cost the provider's report gave one call under the open reservation (None: it could not be priced)."""
+def note_actual(cost_usd: float | None, *, provider_reported: bool = False) -> None:
+    """The cost one call under the open reservation had (None: it could not be priced). `provider_reported` is the
+    provider's own charge, not a price-list figure (#7331)."""
     ticket = _TICKET.get()
     if ticket is not None:
         ticket.append(float("nan") if cost_usd is None else cost_usd)
+        if not provider_reported:
+            _ESTIMATED.set(True)
 
 
 #: The workflow runs stopped at a cap, by run id, with the words (#6295): what a recipe run's status says so by, so the app
@@ -467,6 +471,7 @@ async def holding(config, library: str | None, *, input_tokens: int | None = Non
         await asyncio.sleep(0.2)  # the cap is reachable only through calls in flight: they will end
     ticket: list[float] = []
     token = _TICKET.set(ticket)
+    est_token = _ESTIMATED.set(False)
     outcome = "failed"  # a provider error: it answered, nothing is owed beyond what it reported
     try:
         yield
@@ -480,6 +485,8 @@ async def holding(config, library: str | None, *, input_tokens: int | None = Non
         raise
     finally:
         _TICKET.reset(token)
+        estimated = _ESTIMATED.get() or not ticket
+        _ESTIMATED.reset(est_token)
         known = [c for c in ticket if c == c]  # not NaN
         priced_all = len(known) == len(ticket)
         if outcome == "failed":
@@ -489,7 +496,7 @@ async def holding(config, library: str | None, *, input_tokens: int | None = Non
         with _LOCK:
             _RESERVED[library] = max(0.0, _RESERVED.get(library, 0.0) - worst)
             if spent:
-                _book(library, spent, assumed_price=unpriced)
+                _book(library, spent, assumed_price=unpriced and estimated)
 
 
 def plan_line(library: str, *, estimate_usd: float | None, cloud_models: list[tuple[str, str]] | None = None,
@@ -517,7 +524,8 @@ def plan_line(library: str, *, estimate_usd: float | None, cloud_models: list[tu
     over_month = known and estimate_usd > remaining + 1e-9
     over_project = known and project_remaining is not None and estimate_usd > project_remaining + 1e-9
     over_day = known and day_remaining is not None and estimate_usd > day_remaining + 1e-9
-    return {"note": note, "cap_usd": cap, "spent_usd": done, "remaining_usd": remaining, "estimate_usd": estimate_usd,
+    return {"note": note, "cap_usd": cap, "spent_usd": done, "remaining_usd": remaining,
+            "spent_words": f"spent ${done:.2f} of ${cap:.2f} this month", "estimate_usd": estimate_usd,
             # The run cap Start proposes: the best estimate itself, no margin (maintainer's ruling 2026-10-30); written only on confirm.
             "proposed_run_cap_usd": round(estimate_usd, 2) if known and estimate_usd > 0 else None,
             "over": over_month or over_project or over_day, "unpriced": estimate_usd is None,

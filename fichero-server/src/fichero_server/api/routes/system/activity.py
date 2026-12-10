@@ -721,6 +721,7 @@ class TreeTool(BaseModel):
     seconds: Optional[float] = None
     tokens: int = 0
     cost_usd: Optional[float] = Field(None, description="null unless the call is priced")
+    cost_estimated: bool = Field(False, description="`cost_usd` is a price-list figure, not the provider's own charge (#7331)")
     place: Optional[str] = None
 
 
@@ -759,6 +760,8 @@ class JobTree(BaseModel):
     tokens: int = Field(0, description="the model tokens used under this one")
     cost_usd: Optional[float] = Field(
         None, description="what its model calls cost, from the vendored price list; null unless every one is priced")
+    cost_estimated: bool = Field(False, description=(
+        "`cost_usd` includes a price-list figure, not only the provider's own charge: shown as \"estimated\" (#7331)"))
     unpriced_models: list[str] = Field(default_factory=list, description="models under it the price list does not know")
     places: dict[str, int] = Field(default_factory=dict, description=(
         "where the model calls under this one ran, and how many went to each place: this_mac, own_machine, "

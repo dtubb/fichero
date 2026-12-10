@@ -63,6 +63,9 @@ class CloudCapLine(BaseModel):
 
     cap_usd: float = Field(description="the project's cloud spending cap for a month (`answers.cloud_spend_cap_usd`), US$10 unless set")
     spent_usd: float = Field(description="what its cloud calls have cost this (UTC) month, assumed prices included")
+    spent_words: str = Field(default="", description=(
+        "the cap in words, \"spent $N of $M this month\": N is the month's booked total, the providers' own charges where they "
+        "gave one (#7331)"))
     remaining_usd: float = Field(description="what the cap leaves this month")
     estimate_usd: Optional[float] = Field(default=None, description="this run's estimated cloud cost; null when a model has no listed price")
     proposed_run_cap_usd: Optional[float] = Field(default=None, description=(
