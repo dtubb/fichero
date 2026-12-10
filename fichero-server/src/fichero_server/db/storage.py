@@ -699,16 +699,23 @@ def edited_picture_replaced(db: "Database", doc_id: str) -> None:
 
 
 def _enforce_edited_cache_cap(library_root: Path, keep: Path) -> None:
-    """Remove the least recently used cached pictures until the folder is within `EDITED_CACHE_CAP_BYTES`; `keep` stays."""
-    files = [f for f in (library_root / "storage" / "edited").glob("*/*") if f.is_file() and not f.name.startswith(".")]
-    sizes = {f: f.stat().st_size for f in files}
-    total = sum(sizes.values())
-    for oldest in sorted(files, key=lambda f: f.stat().st_mtime_ns):
+    """Remove the least recently used cached pictures until the folder is within `EDITED_CACHE_CAP_BYTES`; `keep` stays.
+
+    A file another job's cap removes between the listing and its stat is skipped, so parallel jobs do not fail here."""
+    stats = {}
+    for f in (library_root / "storage" / "edited").glob("*/*"):
+        if f.is_file() and not f.name.startswith("."):
+            try:
+                stats[f] = f.stat()
+            except FileNotFoundError:
+                continue
+    total = sum(st.st_size for st in stats.values())
+    for oldest in sorted(stats, key=lambda f: stats[f].st_mtime_ns):
         if total <= EDITED_CACHE_CAP_BYTES:
             return
         if oldest != keep:
             oldest.unlink(missing_ok=True)
-            total -= sizes[oldest]
+            total -= stats[oldest].st_size
 
 
 def _jpeg_ready(image: Any) -> Any:
