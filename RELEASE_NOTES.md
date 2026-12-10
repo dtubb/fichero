@@ -2,6 +2,216 @@
 
 *Full commit-level history, day by day, lives in [`CHANGELOG.md`](CHANGELOG.md).*
 
+## 2026.12.10
+What changed since 2026.12.09.
+
+### What's new
+
+- importer: 8 things finished.
+- undo-trash-rollback: 7 things finished.
+- engine-startup-lifecycle: 3 things finished.
+- No milestone: 3 things finished.
+- source-model: 2 things finished.
+
+### audited-action-layer
+
+- HELD(perimeter): actor_from_request() silently falls back to 'system' actor — attribution forgery risk (#2023) (#3129), closed
+
+### engine-startup-lifecycle
+
+- Library/Inspector live updates should not remain paused during normal use (#3403), closed
+- Engine bundle is 1.0 GB / 272 dylibs — trim it (litellm+botocore ~84MB is cost-lookup only) (#3929), in progress
+- Verify the engine's library-path handling under the MAS sandbox container HOME (#3982), closed
+- Launch is slow: every restored library is opened before the app is ready (24 s measured), and each open retries the failing BIGINT widening (#5228), in progress
+- CLI picks the key of the engine it dials up front (by port, socket or a key file per engine), never the newest file (#5419), closed
+- Crash on launch: AppKit 'too many Update Constraints passes' while SwiftUI measures a move-transitioned AppKit control (2026.09.20, macOS 27.0.1) (#5628), in progress
+- At launch the app calls the engine socket before the embedded engine listens: N callers fail and retry, folder access for projects is refused (#6375), in progress
+
+### importer
+
+- Structured transcript ingest: timecoded segments + speaker diarization as artifacts (#975), in progress
+- Pluggable corpus importer: folder of (image + colocated JSON sidecar, XMP-style) → general import (#1632), in progress
+- Large imports (100k images): granular, non-blocking progress surfaced in the Activity monitor (#3308), in progress
+- Migrate off PyMuPDF (AGPL) to pypdfium2 — commercial-lane blocker (#4609), in progress
+- Repair-only re-drop pays for a full re-embed, and lance appends instead of replacing (#4617), closed
+- Kraken segmentation does not run automatically at import (ratified: no toggle, auto-provisioned) (#4822), closed
+- Show images above ~64 MP through tiles or downsampled previews; look into the derivatives queue stalls (#5183), in progress
+- Intake records a page only once it is copied or has a resolvable source (Copy, Leave in place, Move) (#5818), in progress
+- Originals: bookmarks survive renames/moves; Locate Originals relinks a whole folder; 'Original unavailable' offers Retry that finds and relinks (#6733), in progress
+- Missing originals: ask once per open and after a relink, not per folder; give up on a slow volume after 10 s (#6828), closed
+- Import: A page with no text gets an embed job that does nothing and is what ends `pending`; the Prepare pages count do (#6833), closed
+- Import: The edited-image cache is a full-size PNG per page per edit version, made in the request, never removed (#6834), closed
+- One language detector: lang_detect and spacy_ner use multilingual.detect_language (#7242), closed
+- PDF pages render through pypdfium2 (first half of #4609) (#7243), closed
+- Import resume, engine: the held count starts from what is made; no twin row for a finished job; the synchronous action writes its import row (#7245), in progress
+- Import resume, alert: the stopped-at wording, Dismiss tested, the alert run against the one-item list (#7246), closed
+- Formats that land without text say why: .doc, HEIC, audio and video with no transcript (#7263), in progress
+
+### undo-trash-rollback
+
+- undo-trash-rollback Step 1.2 — the daily snapshot has never run: nothing sets a project's snapshot interval (#7250), closed
+- undo-trash-rollback Step 1.3 — Settings calls snapshots 'backups': one name, and the tab shows the daily ones (#7251), closed
+- undo-trash-rollback Step 1.4 — the engine lists a project's Trash in the folder listing's own shape (#7252), closed
+- undo-trash-rollback Step 1.7 — two engine undo doors beside the audited one: KG mutation undo and image batch undo (#7255), closed
+- undo-trash-rollback Step 2.2 — Put Back of a selection is one step on the window's stack (#7257), in progress
+- undo-trash-rollback Step 2.3 — undo's two unpinned rules get their tests (#7258), closed
+- undo-trash-rollback Step 2.5 — every changing answer names its audit rows in the contract (#7259), closed
+- undo-trash-rollback Step 2.6 — the image editor has Redo (#7260), closed
+
+### code-organization
+
+- code-org Step 0.1 — the host-less rung, on the package that exists (#7318), closed
+
+### source-model
+
+- Start plan disagrees with what ran (MCP review 2026-10-08): 'already done on 184 of 203' for a step whose runs did 0 pages; done counts look stale after Start; last_run/last_why null though Start points at a failed run; 'done on 0 of 203; runs on the rest' (#5616), closed
+- One failed step ends the whole run, and every later step repeats the raw error (Kraken dlopen failure: about 12 KB of dyld text) (#5684), closed
+
+### recipes-run
+
+- Recipes: out of credit or a credit limit pauses the run and asks (dialogue), never carries on (#6675), closed
+- Runner: models load and unload in a cycle during a run; each model loads once per run (#7211), in progress
+
+### activity
+
+- A run paused or failed before quit carries on when the app relaunches; derivative work that failed is re-queued at every open (#6584), in progress
+- Activity pane: the rest of Stage 1 after the pane lands (#6588), in progress
+
+### read-any-hand
+
+- read-any-hand 0.5: The field's baselines on the same pages, and what counts as an error (#7357), in progress
+- read-any-hand 4.1: The claim round: registered first, five parts each met or not, the archive's redundancy ablated (#7362), in progress
+- read-any-hand 2.7: A hand's one answer in plain words, with no setup, compared with the readers the person could use (#7388), in progress
+- read-any-hand 2.8: Everything automatic: the lines asked for, teaching, taking over, the second hand faster (#7389), in progress
+
+### recipe-designer
+
+- [models+projects] Recipes as files beside the shipped default workflows (#4950), in progress
+
+### kg-predictions
+
+- SPEC: knowledge-graph predictions and kinds — link suggestions, the lost record, dating the undated, read this next, the silences; one home each (#7364), in progress
+- kg-predictions Step 4.1 — The journey as one answer per project, in plain words; the checks that teach most; each a recipe step, the same wherever it ran (#7391), in progress
+- kg-predictions Step 4.2 — It teaches itself on this Mac, measures itself blind, says which suggestions to trust, and takes over only when better (#7392), in progress
+- kg-predictions Step 4.3 — The journey where the historian works: the ask, the telling, and one page of how it is doing (#7393), in progress
+
+### Builder
+
+- builder: a red the base never judged sends a step back (compile reds, base not run) (#7307), in progress
+
+### Security and dependencies
+
+- Builder: profile and security-scan every batch (perf + security review lenses, measured perf rung and security rung on committed baselines, sweep stream) (#6600), in progress
+
+### No milestone
+
+- Recipe runner: a step runs on a page only when its inputs are there; models fetched first; Kraken loses no line silently (#6673), closed
+- Segment Inspector form: Identity, Text, Shape and Source groups with a row for every stored fact; updated_at and line_progression on the app's Segment; full keyboard use (the edge chords); checked on  (#7074), in progress
+- Activity: a run expands to its recipe steps, then each file/page being processed, then each action, live (#7118), in progress
+- Activity: moving a column crashed the app (#7184), closed
+- Image enhancement: Rotate works once, then does nothing (#7210), in progress
+- Activity Runs table: show what a run is working on and its progress file by file (Run > Step > File rows, live) (#7224), in progress
+- Base red: three Swift unit tests fail on integration in every train (ActivityWindowSelectionState, LogExport, MenuTerminologyBoundary) (#7323), in progress
+- Builder: a canary crash from a stale Swift build triggers one clean rebuild before Swift-down (#7325), closed
+- Recipe runner speed: pages flow through stages, cloud pages in parallel, warm models, honest progress (#7329), in progress
+- Activity Runs: steps sit under their recipe run; State and Steps never overlap (#7330), in progress
+- Cloud cost: record what the provider charged; the cap shows spent of cap this month (#7331), in progress
+- Recipe: an already-done stage shows Failed; one failed page must not stop the later stages; page failures keep their error (#7334), in progress
+- Kraken: 6-8 pages at once on one loaded model (batched segment + read, parallel post-processing) (#7335), in progress
+- Cloud steps: 8 pages in flight, prompt caching, one call for all normalise outputs, optional batch API (#7336), in progress
+
+### Testing Overhaul — Never Again
+
+- 30 of 61 guardrail scripts pass against an empty tree (#4382), closed
+
+### Bugs - Crashes
+
+- P0 CRASH: NSToolbar duplicate-identifier exception at launch on macOS 27 seed (clean-install M1 Air) (#3163), in progress
+
+### Bugs - Testing - Lint - SwiftUI
+
+- Milestone: drain the 186 SwiftLint warnings — 84 file_length crossings, 9,853 excess lines (#5113), in progress
+
+### Later (post-release)
+
+- The local -> cloud -> HF fine-tuning loop is one visible cycle in the recipe (#5941), in progress
+
+### Other changes
+
+- fix: release: verify is green again: the default-workflow harness stubs embed_entities/embed_claims, so KG Persist / Finalize never loads a real embedding model on a runner without one
+
+### Specs
+
+- docs/contributor_manual/specs/ai/local-runtimes.md
+- docs/contributor_manual/specs/ai/where-models-run.md
+- docs/contributor_manual/specs/build-order.md
+- docs/contributor_manual/specs/compute/correct-measure-distil.md
+- docs/contributor_manual/specs/compute/distillation.md
+- docs/contributor_manual/specs/compute/hpc-runner-acenet.md
+- docs/contributor_manual/specs/compute/jobs-and-fine-tuning.md
+- docs/contributor_manual/specs/compute/recipe-steps-at-scale.md
+- docs/contributor_manual/specs/compute/runner-reliability.md
+- docs/contributor_manual/specs/compute/training-and-evaluation.md
+- docs/contributor_manual/specs/explore/networks.md
+- docs/contributor_manual/specs/harness/base-reds-log.md
+- docs/contributor_manual/specs/harness/building-fichero-locally.md
+- docs/contributor_manual/specs/harness/engine-startup-lifecycle.md
+- docs/contributor_manual/specs/importer/importer.md: now working: importer.folder-jsonl-corpus-manifest, importer.originals.missing-check-is-bounded, importer.resume.an-interrupted-import-is-offered-again, importer.resume.jobs-are-queued-with-each-batch, importer.resume.no-twin-rows-at-open, importer.repair-redrop-no-reembed, importer.bulk-import-activity-visible, importer.segmentation-automatic-no-toggle
+- docs/contributor_manual/specs/kg/hermeneutic-layer.md
+- docs/contributor_manual/specs/kg/kg-confidence-and-provenance.md
+- docs/contributor_manual/specs/kg/kg-enrichment.md
+- docs/contributor_manual/specs/kg/kg-entities-and-statements.md
+- docs/contributor_manual/specs/kg/kg-entity-inspector.md
+- docs/contributor_manual/specs/kg/kg-predictions.md
+- docs/contributor_manual/specs/kg/kg-rendering.md
+- docs/contributor_manual/specs/kg/kg-tables.md
+- docs/contributor_manual/specs/kg/ontological-layer.md
+- docs/contributor_manual/specs/kg/reconstruct-the-record.md
+- docs/contributor_manual/specs/kg/things-and-their-lives.md
+- docs/contributor_manual/specs/safety/undo-trash-rollback.md: now working: safety.undo.agents-and-runs-are-not-in-my-stack, safety.undo.marked-inside-the-transaction, safety.trash.listed-like-a-folder, safety.snapshot.one-name
+- docs/contributor_manual/specs/source/models-chains-and-projects.md
+- docs/contributor_manual/specs/source/read-any-hand.md
+- docs/contributor_manual/specs/source/recipes-run.md
+- docs/contributor_manual/specs/ui/activity-pane.md
+- docs/contributor_manual/specs/ui/models-and-compute-window.md
+- docs/contributor_manual/specs/ui/windows-models-recipes-training.md
+- Spec change: removed the stale "Today nothing at import calls the segmenter. Still wanted" sentences from importer.segmentation-automatic-no-toggle, ruled by the manager
+- Spec change: owner rulings 2026-12-09; acceptance text of ontology.browse.is-a-table-of-what-is-used, ontology.shown.kinds-on-the-entity, ontology.edit.kind-of-an-entity-with-undo, ontology.edit.types-in-the-table and kg.predict.journey.teaches-by-itself reworded
+- Spec change: owner ruling 2026-12-09, the recipe decides; acceptance text of kg.predict.journey.teaches-by-itself and kg.predict.nothing-to-set-up reworded
+- Spec change: owner direction 2026-12-09 (predictions and kinds reviewed, one home each). Retired into kg/kg-predictions.md: kg.compare.link-prediction-is-a-suggestion, explore.network.predicted-links-are-suggestions, and the prediction halves of kg.enrich.ux and kg.enrich.mcp-cli; kg.enrich.ontology-layer (superseded 2026-11-21) retired into kg/ontological-layer.md. No other acceptance text changed.
+- Spec change: hands.claim.baselines-run-on-the-same-pages reworded (two cloud models, the best Claude and the best Gemini) on the owner's ruling of 2026-12-09; hands.ceiling.cap-is-enforced-by-the-script keeps its text and gains a Not built note for the weekly cap.
+- Spec change: hands.journey.compared-with-readers-they-could-use reworded on the owner's ruling of 2026-12-09 (only cloud readers already set up in the Models window, inside their caps; no nudge for a person with none).
+- Spec change: hands.journey.teaches-by-itself and hands.journey.takes-over-by-itself-and-says-so reworded and the open question closed on the owner's ruling of 2026-12-09 (a step in the recipe runs by itself wherever the recipe puts it; a step not in the recipe is run later by the person on a selection, in the place they pick).
+- Spec change: hands.claim.published-report retired and the intent, the claim's framing and the open questions reworded on the owner's ruling of 2026-12-09 (a feature of the app for anyone's own work, everything automatic, plain words, no preprint or public report; the benchmark is the builder's internal evidence).
+- Spec change: acceptance lines reworded, added and one retired (hands.share.open-benchmark-and-board) on the owner's direction of 2026-12-09 (a field-changing result measured against the best public work; the same scribe and the hand's date beside it), by the manager's spec review; test citations now give full paths where the test exists.
+- Spec change: Models window sidebar grouped by where a model runs, clusters as rows, providers as sidebar rows, ruled by the owner (2026-12-09 handoff of the Models window branch)
+- Spec change: a-failed-page-stops-only-that-page added as PARTIAL, ruled by the manager
+- Spec change: cloud-batch-api partly built (recipes-run.speed.cloud-batch-api), ruled by the owner
+- Spec change: one-call-many-outputs built for cloud levels (recipes-run.speed.one-call-many-outputs), ruled by the owner
+- Spec change: cloud-prompt-cached built for Anthropic and OpenRouter (recipes-run.speed.cloud-prompt-cached), ruled by the owner
+- Spec change: cloud default 8 in flight per provider (activity-pane limits, recipes-run.speed.cloud-in-flight), ruled by the owner
+- Spec change: owner, Activity tools as rows and Restart as the one verb (2026-12-08)
+- Spec change: owner, learning loop (2026-12-08)
+- Spec change: a cycle through a stack is broken, and a train-stuck alert names steps no train can board, ruled by the manager
+- Spec change: the diff bound excludes the configured contract snapshots, ruled by the manager
+- Spec change: owner, runner speed (2026-12-08)
+- Spec change: owner, every row has Restart, with a from-scratch mode (2026-12-08)
+- Spec change: owner, the tree follows the work and has one node model (2026-12-08)
+- Spec change: owner, tree rows get thumbnails and a jump (2026-12-08)
+- Spec change: owner, the Activity tree goes Run, Step, File, Segment with lazy children (2026-12-08)
+- Spec change: owner, settings per place measured by a calibration (2026-12-08)
+- Spec change: owner, the order of runner speed work (2026-12-08)
+- Spec change: owner, swap is allowed and lag is not, models stay loaded, knobs measured, local and cloud at once (2026-12-08)
+- Spec change: owner, the same code scales down (2026-12-08)
+- Spec change: owner, the runner scales to the machine (2026-12-08)
+- Spec change: owner, a speed step must work and be fast (2026-12-08)
+- Spec change: owner, GPU first and threads for CPU work (2026-12-08)
+- Spec change: the panel's stage list is the run's real steps, not Set Up's stages, ruled by the manager from the owner's screenshot (#7330)
+- Spec change: drop the superseded Not built and Test (to write) clauses of models.providers.settings-links-here, which models-providers-4 built, ruled by the manager
+- Spec change: a base that stopped at a red package judges every candidate red except one in a package the base never reached, ruled by the manager
+- Spec change: new item local.run.one-pane-per-lane, ruled by the manager
+- Spec change: the whole-tests-against-base item names the rerun's rules and its tests, ruled by the manager
+
 ## 2026.11.12
 What changed since 2026.10.30.
 

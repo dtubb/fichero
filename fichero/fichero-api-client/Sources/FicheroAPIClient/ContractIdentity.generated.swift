@@ -6,6 +6,6 @@
 // looks exactly like a real mismatch.
 
 public enum BakedContractIdentity {
-    public static let version = "2026.10.30"
-    public static let sha256 = "187e4e7f48de56217c45fdfcd2589f69da73322cc3c8670189ef27ef65c9ee6c"
+    public static let version = "2026.12.10"
+    public static let sha256 = "88345fbe3a35ce8f9ed4889a738084343f5a78538e921a0e4562ec02ef8e712c"
 }

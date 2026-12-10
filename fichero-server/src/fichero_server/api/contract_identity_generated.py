@@ -7,5 +7,5 @@ of the contract shares byte-for-byte -- including the one the Swift client
 is generated from, so both ends hash the same document.
 """
 
-CONTRACT_VERSION = "2026.10.30"
-CONTRACT_SHA256 = "187e4e7f48de56217c45fdfcd2589f69da73322cc3c8670189ef27ef65c9ee6c"
+CONTRACT_VERSION = "2026.12.10"
+CONTRACT_SHA256 = "88345fbe3a35ce8f9ed4889a738084343f5a78538e921a0e4562ec02ef8e712c"
