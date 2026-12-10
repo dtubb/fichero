@@ -260,7 +260,7 @@ def test_the_verdict_store_must_be_owned_and_private(world, capsys):
 
 def test_the_cited_issues_are_closed_or_commented_through_gh(world):
     """issues.harness-closes-after-integration: one comment per cited issue naming each landed commit (sha, subject, its
-    tests); Fixes/Closes closes; Already built comments the proving test and labels needs-your-test."""
+    tests); Fixes/Closes label `landed` and never close; Already built comments the proving test and labels needs-your-test."""
     world.ready(), world.green()
     (world.seed / "tests").mkdir()
     (world.seed / "tests" / "test_j.py").write_text("def test_j(): pass\n")
@@ -274,7 +274,9 @@ def test_the_cited_issues_are_closed_or_commented_through_gh(world):
     assert go() == 0
     calls = world.gh_log.read_text().splitlines()
     first = world.sha[:7]
-    assert calls[0] == f"issue close 7 --comment landed on integration at {second[:7]}: {first} feat: g (no test file)"
+    assert calls[0] == "issue edit 7 --add-label landed"
+    assert calls[1] == f"issue comment 7 --body landed on integration at {second[:7]}: {first} feat: g (no test file)"
+    assert not [c for c in calls if c.startswith("issue close")], "a landing never closes: only a release and the owner's OK do"
     both = [c for c in calls if c.startswith("issue comment 6116 --body ")]
     assert len(both) == 1, "one comment per issue per landing, every citing commit in it"
     assert f"{first} feat: g (no test file)" in both[0] and f"{second[:7]} docs: j (tests/test_j.py)" in both[0]
@@ -396,12 +398,12 @@ def test_a_red_step_after_the_refresh_can_be_run_again_and_finishes_the_rest(wor
     real = landed.as_worker
     monkeypatch.setattr(landed, "as_worker", lambda j, s: subprocess.CompletedProcess(s, 1, "", "sudo: a password is required"))
     assert world.go("--push") == 1 and rows()[-1]["step"] == "jail-root"
-    assert any(c.startswith("issue close 7") for c in world.gh_log.read_text().splitlines()), "the push is the landing: closed before the refresh"
+    assert "issue edit 7 --add-label landed" in world.gh_log.read_text().splitlines(), "the push is the landing: labelled before the refresh"
     monkeypatch.setattr(landed, "as_worker", real)
     assert world.go("--push") == 0
     assert rows()[-1]["step"] == "done"
     calls = world.gh_log.read_text().splitlines()
-    assert sum(c.startswith("issue close 7") for c in calls) == 1, "the rerun finishes the rest and never closes twice"
+    assert sum(c == "issue edit 7 --add-label landed" for c in calls) == 1, "the rerun finishes the rest and never labels twice"
     assert world.go("--push") == 1, "a finished landing is not run twice"
 
 
@@ -418,7 +420,7 @@ def test_without_push_an_unpushed_sha_is_refused_before_anything_moves_and_a_pus
     assert _g(world.engine, "rev-parse", "integration") != world.sha, "the engine repo's branch stays with origin"
     assert world.go("--push") == 0, "the rerun pushes"
     assert _g(world.origin, "rev-parse", "integration") == world.sha and rows()[-1]["step"] == "done" and rows()[-1]["pushed"] is True
-    assert "issue close 7" in world.gh_log.read_text() and wt.is_dir(), "a landed worktree waits out its grace period (#6204)"
+    assert "issue edit 7 --add-label landed" in world.gh_log.read_text() and wt.is_dir(), "a landed worktree waits out its grace period (#6204)"
 
 
 def test_a_gh_that_times_out_is_a_red_step_never_a_traceback(world, monkeypatch, capsys):
@@ -484,8 +486,9 @@ def test_a_fixes_line_naming_several_issues_closes_each_and_the_done_row_names_w
     journal.append("check", head=head, since=_g(world.engine, "rev-parse", "integration"), ok=True)
     assert cli.main(["landed", head, "--root", str(world.tmp), "--verdicts", str(world.store), "--gh", str(world.tmp / "gh"),
                      "--state", str(world.tmp / "s"), "--push"]) == 0
-    closed = [c.split()[2] for c in world.gh_log.read_text().splitlines() if c.startswith("issue close")]
-    assert closed == ["7", "20", "21", "22"]
+    log = world.gh_log.read_text().splitlines()
+    assert [c.split()[2] for c in log if c.startswith("issue edit") and c.endswith("--add-label landed")] == ["7", "20", "21", "22"]
+    assert not [c for c in log if c.startswith("issue close")]
     assert rows()[-1]["left_open"] == [23, 6116], "#7 has its Fixes line in the first commit; an issue only mentioned in prose is not cited"
     assert "left open: #23, #6116" in capsys.readouterr().out
 
@@ -671,7 +674,7 @@ def test_a_train_landing_cites_only_its_own_commits_never_a_step_that_landed_bef
     journal.append("train", id="train-1", candidate="c" * 40, result="green", landed=["n1/1"], steps=["n1/1"])
     assert world.go("--push", "--train", "train-1", "--train-step", "n1/1") == 0, capsys.readouterr().err
     calls = world.gh_log.read_text()
-    assert "issue close 7 " in calls and "issue comment 6116 " in calls, calls
+    assert "issue edit 7 --add-label landed" in calls and "issue comment 6116 " in calls, calls
     assert "4242" not in calls, "a step that landed before this one is never cited again"
 
 

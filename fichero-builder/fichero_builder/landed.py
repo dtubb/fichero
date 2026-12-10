@@ -227,7 +227,7 @@ def _what(c: dict) -> str:
 
 def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str]:
     """One comment per cited issue per landing (sha, what landed, its tests; every citing commit in it): `Fixes`/`Closes`
-    close with it (the land branch is not the default branch, so GitHub does not), `Part of` comments, `Already built`
+    get the label `landed` and the comment (an issue closes only after a release and the owner's OK: release_issues), `Part of` comments, `Already built`
     comments the proving test and labels the issue needs-your-test. A commit whose short sha an earlier comment on the issue already
     names is not cited again (#7186: a landing's range once re-included old commits); an issue with nothing new is left alone."""
     done = []
@@ -243,8 +243,9 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str
         kinds = {c["kind"] for c in cs}
         body = f"{note}: " + "; ".join(_what(c["commit"]) for c in cs)
         if kinds & {"fixes", "closes"}:
-            _gh(gh, "issue", "close", str(n), "--comment", body)
-            done.append(f"#{n} closed: {note}")
+            _gh(gh, "issue", "edit", str(n), "--add-label", "landed")
+            _gh(gh, "issue", "comment", str(n), "--body", body)
+            done.append(f"#{n} labelled landed: {note}")
         elif kinds == {"already built"}:
             tests = ", ".join(c["rest"] for c in cs if c["rest"]) or "(none named)"
             _gh(gh, "issue", "comment", str(n), "--body", f"already built; the test that proves it: {tests} ({note})")
