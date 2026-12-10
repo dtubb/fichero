@@ -574,15 +574,16 @@ class TestAPageWithoutTextGetsNoEmbedJob:
     ):
         from fichero_server.importers import derivatives
 
-        if not derivatives.segmenter_available():
-            pytest.skip("Kraken does not load on this machine: the line-less image's segment-lines job (#4822) is queued only where it does")
         monkeypatch.setattr(derivatives, "_progress_add", lambda *a, **k: None)
         self._queue(ingested_image, test_package, monkeypatch)
 
         kinds = [r[0] for r in db.execute_fetchall(
             "SELECT kind FROM jobs WHERE subject = ?", (ingested_image.id,))]
-        # where Kraken loads, a line-less image gets a thumbnail and a segment-lines job (#4822), and no embed
-        assert sorted(kinds) == sorted([derivatives.THUMBNAIL_KIND, derivatives.SEGMENT_KIND])
+        # a line-less image gets a thumbnail and no embed; a segment-lines job (#4822) only where Kraken loads
+        expected = [derivatives.THUMBNAIL_KIND]
+        if derivatives.segmenter_available():
+            expected.append(derivatives.SEGMENT_KIND)
+        assert sorted(kinds) == sorted(expected)
 
     def test_the_thumbnail_job_alone_completes_the_page_and_moves_the_count(
         self, ingested_image, test_package, db, monkeypatch
