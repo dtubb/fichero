@@ -1,4 +1,4 @@
-# Read any hand — a blind, held-out proof that a reader on a Mac reads historical hands as well as the best of the field, and knows when it is wrong — Design Spec (#5441, #5338, #7362)
+# Read any hand — any historian teaches Fichero a hand on their own Mac and sees, measured blind on their own pages, how well it is read — Design Spec (#5441, #5338, #7362)
 
 > Milestone: read-any-hand
 > Spec: source/read-any-hand.md
@@ -8,16 +8,17 @@
 > this hand" and "the hand suggests these years" rest on.
 >
 > Design-led (Testing Constitution). **Status: DRAFT 2026-12-09** (rewritten in the template's form from the draft of
-> 2026-11-21, on the owner's direction of 2026-12-09; the owner approves). One of two flagship goals that run in
+> 2026-11-21, on the owner's direction and rulings of 2026-12-09; the owner approves). One of two flagship goals that run in
 > parallel; the other is `kg/reconstruct-the-record.md`. Code facts read from `origin/integration` 4e3fcbf32f, file and
 > function; the field's figures are in "Numbers to beat", each with its source and whether the source page was read.
 > A COMPANION of `source/readers.md` (which reader a script starts with, the bake-off's rows, the "Measured" tables),
 > `source/ground-truth.md` (what counts as truth), `source/checking.md` (verdicts),
 > `compute/training-and-evaluation.md` (the one scorer, held-out pages, the training window),
 > `compute/distillation.md` (the loop, the gate, the cascade) and `compute/correct-measure-distil.md` (the contract every
-> machine step fills; same milestone, built first). This file owns FIVE things: the headline claim and how it is proven;
-> the blind-hands benchmark; the two figures per hand; calibration; and, beside the claim, what the hand alone says about
-> who wrote a page and when. It does not restate the lines those specs own: it cites them, and "Lines this spec amends"
+> machine step fills; same milestone, built first) and `source/wide-onboarding.md` (Set Up, where a project's material
+> is first described). This file owns SIX things: the person's journey from a first hand to a measured reader; the
+> internal bar the builder holds that journey to; the blind-hands benchmark; the figures per hand; calibration; and,
+> beside these, what the hand alone says about who wrote a page and when. It does not restate the lines those specs own: it cites them, and "Lines this spec amends"
 > says which it changes.
 > Tags: **[OK]** built and pinned by a test · **[PARTIAL]** exists in part · **[GAP]** designed, not built ·
 > **[BROKEN]** built and contradicting the line · **[PROPOSED]** waits on an owner's answer. Every non-[OK] line cites
@@ -25,22 +26,45 @@
 
 ## Intent (the design)
 
-**What a historian gets.** A historian with pages in a hand no model has seen corrects about fifty lines and gets a
-reader that is useful on that hand, on their own Mac, and that says word by word how far to trust it. They do not need
-a perfect transcript. They need to know which seven lines in ten they can cite without looking, and which three to look
-at. Until this works, names, statements, links and search are computed on noise: `source/readers.md` measured 3 to 5%
-error on given lines becoming 26 to 90% for the page when columns interleave or lines are found in pieces, and the best
-local reader on an early-modern notarial hand at 41 to 64%.
+**What anyone gets.** A historian with no knowledge of machine learning brings pages in a hand no model has seen.
+Fichero reads them as well as it can, says in plain words that it does not read this hand well yet, and asks for a few
+lines to be corrected. The person corrects them in the Reader. Fichero then teaches itself a reader for that hand on
+their Mac, checks it on pages of theirs it never learned from, and tells them, in words, how good it is, which lines
+they can trust without looking, and how it compares with the other readers they could use. When the new reader is
+better it takes over. A second hand goes faster, because Fichero starts from the nearest hand it already knows. The
+person chooses no model, no split, no threshold and no place to train; nothing on screen uses the vocabulary of
+benchmarks. They do not need a perfect transcript. They need to know which seven lines in ten they can cite without
+looking, and which three to look at.
+
+**Why it matters.** Until this works, names, statements, links and search are computed on noise:
+`source/readers.md` measured 3 to 5% error on given lines becoming 26 to 90% for the page when columns interleave or
+lines are found in pieces, and the best local reader on an early-modern notarial hand at 41 to 64%.
 
 **The ambition (owner, 2026-12-09, paraphrased).** The earlier comparison with protein structure prediction was about
-the size of the result, not its particulars. The aim is a result that people who work on handwritten text recognition,
-in archives and in the digital humanities would find astonishing: top of the field, measured against the best public
-work, and proven in a way that field accepts. This spec says what that result is, how it is proven, and the small steps
-that get there.
+the size of the result, not its particulars: a result that people who work on handwritten text recognition, in
+archives and in the digital humanities would find astonishing. The result is not a publication. It is a feature: any
+person can do this for their own work, on their own material, and Fichero proves it to them on their own archive.
+The benchmark of 24 hands below is the builder's internal evidence that the feature works for anyone; it is not the
+product, and nothing of it is published.
 
-**The headline claim.** On a blind benchmark of historical hands, split by manuscript, spanning at least five
-centuries, six languages and three scripts, that no model, prompt or threshold was tuned on, and a third of which has
-never been on the web:
+**The journey (the product).** Four moments, each automatic, each said in plain words (section M):
+
+1. **The first hand.** Pages are imported and read with the best reader Fichero has for the script. No setup is asked
+   for beyond what Set Up already asks about the material (`source/wide-onboarding.md`). Where the reading is poor the
+   hand's page says so and asks for some lines.
+2. **The first corrections.** Fichero picks the lines whose correction teaches most and the person confirms or fixes
+   them in place (`hands.correct.line-in-place`). Some of the person's pages are set aside silently to measure with
+   (`hands.heldout.one-in-ten-silently`).
+3. **The first measured reader.** When there are enough lines Fichero teaches a reader on this Mac by itself, measures
+   it on the pages set aside, and, if it is better, switches to it and re-reads what nobody corrected. The hand's page
+   then says how many words in a hundred are wrong, what share of lines can be trusted unseen, and how the other
+   readers the person could use did on the same pages.
+4. **The second hand.** A new hand starts from the nearest hand's reader, is asked for fewer lines, and is measured
+   the same way.
+
+**The internal bar (what the builder measures against).** The feature is held to a claim that can fail. On a blind
+benchmark of historical hands, split by manuscript, spanning at least five centuries, six languages and three scripts,
+that no model, prompt or threshold was tuned on, and a third of which has never been on the web:
 
 > a reader that runs entirely on one Mac, taught a hand from at most 400 lines a person corrected, reads whole pages
 > of that hand as well as or better than the best public specialist model and the best cloud model read the same
@@ -48,10 +72,11 @@ never been on the web:
 > (the same hand, the same formulae, the same names) as a constraint, with every figure from pages held out before
 > anyone looked.
 
-The claim has five parts. Each is a number with a threshold, each is reported as met or not met by the claim round
-(`hands.claim.five-parts-each-met-or-not`), and a part that is not met is published as not met.
+The bar has five parts. Each is a number with a threshold, each is reported as met or not met by the builder's claim
+round (`hands.claim.five-parts-each-met-or-not`), and a part that is not met is reported as not met. The same five
+figures, computed on a person's own held-out pages, are what the hand's page tells that person in words.
 
-| Part | What is claimed | Threshold (on the report half of blind held-out pages) | What it is set against |
+| Part | What must hold | Threshold (on the report half of blind held-out pages) | What it is set against |
 |---|---|---|---|
 | 1. Few lines | a hand is learned from few corrected lines | whole-page character error as written at or under 10% with 50 lines on half the hands, and at or under 5% with 400 lines on three hands in four | about 11% on whole pages of unseen sources for the best specialist model with no training on the hand, and 10,000 words of ground truth per hand as the field's guidance ("Numbers to beat", rows G2 and F1) |
 | 2. Against the field | the local reader is as good as the best there is | at 400 lines, error at or under that of (a) the best public specialist model for the script and (b) the best cloud model, asked both with no examples and with the same lines as examples, on the same pages by the same scorer, beyond the noise band; and on public benchmarks, by their own protocol, at or under the best published figure | rows B, G and V |
@@ -60,22 +85,21 @@ The claim has five parts. Each is a number with a threshold, each is reported as
 | 5. The archive constrains | redundancy is used and measured | with the nearest known hand, the corpus's own names and formulae and a second reader switched on, page error falls by a fifth or more, and errors on names by three in ten or more, against the same reader with them off | no public system reports it |
 
 The unsolved part is not reading as such: frontier cloud models now read many well-represented hands well. What the
-field has not shown together is reading that is few-shot, private, calibrated, honest about what is on the page
-(nothing invented, nothing silently modernised), measured on whole pages of hands nobody trained on, and cheap enough
-to run over an archive. Parts 1 to 5 are that, stated so they can fail.
+field has not put in one person's hands is reading that is few-shot, private, calibrated, honest about what is on the
+page (nothing invented, nothing silently modernised), measured on whole pages of their own hand, automatic, and cheap
+enough to run over an archive. The journey is that; parts 1 to 5 are how the builder knows it holds.
 
-**Beside the claim: what the hand says about who and when.** The same vectors that start a new hand from its nearest
+**Beside these: what the hand says about who and when.** The same vectors that start a new hand from its nearest
 known hand also say that two pages years apart were written by one scribe, and bound when an undated page was written.
-These are not the headline (the headline is reading), but each is a result an archivist asks for by name, each has
-public work to be measured against, and each is cheap once the hand index exists: the same scribe, proposed with the
-evidence shown (section K), and the hand's part of a date, as an interval with reasons (section L). The people and
-offices part of dating is `kg/reconstruct-the-record.md`'s.
+Each is a result an archivist asks for by name, each has public work to be measured against, and each is cheap once
+the hand index exists: the same scribe, proposed with the evidence shown (section K), and the hand's part of a date,
+as an interval with reasons (section L). The people and offices part of dating is `kg/reconstruct-the-record.md`'s.
 
 **Where it lives.** The benchmark and the claim round: `scripts/blind_hands/` and its tests under
 `fichero-server/tests/unit/scripts/`. The held-out draw and calibration: `training/held_out.py`,
 `training/calibration.py`. The scorer: `training/evaluation.py`. The bands in the Reader:
-`fichero/fichero/Models/Training/ReaderConfidenceBands.swift`, `ReaderLinesView`. The hand index, the scribe sets and
-the date interval do not exist yet.
+`fichero/fichero/Models/Training/ReaderConfidenceBands.swift`, `ReaderLinesView`. The hand's one answer, the hand
+index, the scribe sets and the date interval do not exist yet.
 
 ### Rulings this spec rests on (owner; paraphrased)
 
@@ -91,12 +115,19 @@ the date interval do not exist yet.
 5. **The ceiling run** (2026-11-21). Open-licensed pages may be read once by a frontier cloud model, under a cap of
    25 USD that a script enforces.
 6. **What is shared** (2026-11-21, 2026-11-22). Adapters may be reused across projects by consent; lines only from
-   openly licensed material; no score board is published. Open question 1 asks whether the claim round's report is a
-   different thing from a board.
+   openly licensed material; no score board is published.
 7. **A figure needs enough behind it** (2026-11-22). A figure is shown only after 100 held-out decisions, or 5
    held-out pages in each half; below that the line says "not enough checked yet" and shows no number.
-8. **The ambition** (2026-12-09). A field-changing result, measured against the best public work; the same scribe and
-   the hand's part of dating sit beside the headline, which stays on reading.
+8. **The ambition** (2026-12-09). A result the field would find astonishing; the same scribe and the hand's part of
+   dating sit beside reading, which stays the centre.
+9. **A feature, not a publication** (2026-12-09). No preprint, no public report. The proof is what a person sees in
+   Fichero about their own hands: a blind measurement on their own held-out pages, with calibration, the trusted
+   share and a comparison with the readers they could use. The five parts and their thresholds stay as the internal
+   acceptance bar the builder measures against.
+10. **Anyone, with everything automatic** (2026-12-09). The capability is for any historian on their own material
+    with no knowledge of machine learning: Fichero picks the held-out pages, decides when to teach and when the new
+    reader takes over, speaks in plain words, needs no setup, and shows no benchmark vocabulary. The 24-hand
+    benchmark is the builder's internal evidence, not the product.
 
 ## Prior art / best practices (what the field has, and what it has not)
 
@@ -127,6 +158,11 @@ the date interval do not exist yet.
   papyri and on the Dead Sea Scrolls). Both report retrieval scores or an error in years; the dating literature's own
   warning is that a single mean error hides how wide the honest interval is. We adopt the descriptors, report an
   interval with its measured coverage, and always show the pages the answer rests on.
+- **What the tools ask of a person.** Training a model in the field's tools means assembling ground truth, choosing
+  training and validation pages, choosing a base model and reading an error curve. `source/wide-onboarding.md` already
+  shows each step's output on the person's own pages; `compute/correct-measure-distil.md` already rules one gesture,
+  one queue and one progress line for every step. We adopt both and remove the remaining choices: the split, the
+  moment to train and the switch are Fichero's, and the result is said in sentences.
 - **What we do differently, and why.** The whole page, not given lines, is the headline grain, because a person reads
   pages. The error is on the text as written. Every figure names its reference kind and its count. A third of the
   blind hands has never been public, because a general model may have seen any page that is on the web. And the
@@ -175,7 +211,7 @@ open on the rest, and the claim report gives it per hand. Two experts differ by 
 5% is at the edge of what two people agree on, and where two people have transcribed the same held-out pages the
 report gives their disagreement beside the reader's error. No blind, leak-free, many-century benchmark with a public
 protocol exists (the nearest are V3's set, whose authors say they cannot rule out exposure to closed models, and V1's,
-which is small and private); building one is itself part of the result.
+which is small and private), so the builder's benchmark has to be its own.
 
 ## What exists today (read 2026-12-09)
 
@@ -219,7 +255,7 @@ never share a manuscript. The manifest holds ids, licences and counts, never pix
 | Track | What is in it | Why it is there | May it leave the Mac |
 |---|---|---|---|
 | Public | hands from public benchmarks, under their published splits | so a figure sits beside the literature's, by the benchmark's own protocol | yes, where the licence is open |
-| Open blind | open-licensed hands from HTR-United and library collections that no round has scored | the claim's main evidence; anyone can rerun it | yes |
+| Open blind | open-licensed hands from HTR-United and library collections that no round has scored | the bar's main evidence; reruns on any build Mac | yes |
 | Private | hands that have never been on the web, on the Macs their pages are on | a general model cannot have seen them; the leak-free part | never; listed in a second manifest that is not committed |
 
 The claim round needs at least 24 hands: at least 8 in each track, at least five centuries, six languages and three
@@ -230,7 +266,13 @@ reports: the page error at 0, 50, 100, 200 and 400 corrected lines; lines-to-tar
 error; the risk-coverage curve and trusted coverage at 2%; invented and dropped lines; seconds a page and peak memory.
 A new hand is added each quarter and scored once before anyone tunes on it.
 
-### How the claim is proven
+### What the person is shown, and what the builder checks
+
+The same measurement exists twice. **For the person**, per hand, on their own project: the error on their held-out
+pages, the calibration behind the bands, the trusted share, and the other readers they could use on the same pages,
+all said in words on the hand's page, in the Reader and in the Train offer (section M). **For the builder**, on the
+24 hands: the five parts of the internal bar, by the rules below. Nothing of the second is shown in the product or
+published.
 
 1. **Registered first.** The hands, the tracks, the configurations, the five thresholds, the scorer's policy and the
    seed are one committed file before the claim round runs; the round refuses a protocol changed after its first row.
@@ -242,7 +284,7 @@ A new hand is added each quarter and scored once before anyone tunes on it.
 4. **As written.** The headline error is on the text as the page has it; a reading that expands an abbreviation or
    modernises a spelling is wrong at this grain, and the normalised figure is shown beside it.
 5. **Ablated.** Each use of the archive's redundancy is switched off in turn, on the same pages.
-6. **Rerun by anyone.** The open tracks rerun from the manifest by one command on a Mac, with the model ids and seed.
+6. **Rerun on any build Mac.** The open tracks rerun from the manifest by one command, with the model ids and seed.
 
 ### Ground truth
 
@@ -250,7 +292,7 @@ The reference for a page is a person's word about it. Who the person is does not
 started from: a model's transcription that a person corrected line by line is a person's page once every line was
 corrected or confirmed. This is `source/ground-truth.md`'s one rule, with no second rule here. Where no person has
 checked a held-out page, a frontier model's reading may be the reference; the figure is then called *agreement*, never
-error, and is never averaged with person-checked figures. No part of the headline claim rests on agreement.
+error, and is never averaged with person-checked figures. No part of the internal bar rests on agreement, and no sentence shown to a person calls agreement an error.
 
 ### The held-out split
 
@@ -351,7 +393,7 @@ built in the Swift client after its engine part.
   or confirmed (`truth.mark.on-a-reading`, `truth.mark.on-a-page`). Where no person checked the page, a frontier
   model's reading may be the reference; the row is labelled model-checked, its figure is called agreement
   (`distill.measure.against-people`), and it is never summed or averaged with person-checked rows. No figure depends
-  on a paid expert, and no part of the headline claim is computed from a model-checked row. *Test (to write):*
+  on a paid expert, and no part of the internal bar is computed from a model-checked row. *Test (to write):*
   test_blind_hands_reference_kind.py (a model-checked page is never in a person-checked mean; a half-corrected page is
   not person-checked; the claim report refuses a model-checked row).
 - `hands.truth.every-figure-says-its-reference` — **[GAP]** (#4947 → #7356) every figure this spec defines carries
@@ -545,7 +587,10 @@ The review queue ordered by what a correction would teach is `distill.queue.unce
   confidence separates right lines from wrong at AUROC 0.85 or better. With both met it says go; otherwise it names
   the one that failed and the figure it reached. *Test (to write):* test_blind_hands_go_rule.py.
 
-### I. The claim, and sharing what was learned
+### I. The internal bar, and sharing what was learned
+
+The `hands.claim.*` lines are the builder's acceptance bar (owner 2026-12-09). Their reports are read by the builder
+and the manager; none is shown in the product and none is published.
 
 - `hands.claim.numbers-to-beat-are-committed` — **[GAP]** (#7357) the figures the claim is set against are one
   committed table beside the manifest: per row the benchmark or collection, the system, the figure, its metric and
@@ -596,10 +641,6 @@ The review queue ordered by what a correction would teach is `distill.queue.unce
   as a test fixture with its manifest version, the scorer and the blind stamps; no score board is published and no
   route or view serves one, because scores are not made public (owner 2026-11-22). *Test (to write):*
   test_open_manifest_publishes_no_board.py.
-- `hands.claim.published-report` — **[PROPOSED]** (#7363; open question 1) the claim round's report for the public
-  and open blind tracks is published once, as a paper or preprint with the manifest, the protocol and the rerun
-  command, and the private track's figures with no text. It is a dated report of one round, not a board: nothing
-  serves or updates it. A person's own project figures are never in it.
 
 ### J. Correct, measure, distil (the step contract)
 
@@ -696,6 +737,100 @@ are the knowledge graph's (`kg/reconstruct-the-record.md`; dates as values with 
   for an undated page, "The hand suggests 1701 to 1712 (8 in 10)" with the pages it rests on as thumbnails that open,
   labelled as evidence and apart from any date a person recorded. *Test (to write):* HandDateIntervalTests.swift.
 
+### M. The person's journey (the product)
+
+Everything here is automatic and said in plain words. It is built from lines other specs own, which it cites and does
+not restate: one gesture, one queue and one progress line (`correct.ui.one-gesture`, `correct.ui.least-sure-first`,
+`correct.ui.progress-line`); the error per hand with its range (`measure.error.per-step-hand-project`,
+`measure.error.range-is-stated`); the step's one answer and its Models row (`loopstate.answer-carries-the-measure`,
+`loopstate.models-row-shows-four`); the switch rule (`loopstate.switch-only-when-measured-better`); the training offer
+(`training.propose.at-threshold`); and Set Up's questions about the material and its compare view
+(`wide.suggest.script-steers-reader-segmenter-training`, `wide.compare.one-view-from-the-pager`).
+
+- `hands.journey.one-answer-per-hand` — **[GAP]** (#5941 → #7388) engine. One answer per hand of a project gives what
+  every surface says about it: its stage (not read well yet; learning, N more lines asked for; teaching now; measured;
+  a better reader is in use), the lines corrected, the error on the report half of the person's held-out pages with
+  its range, the trusted share, the calibration error, the readers it was compared with, and for each stage the code
+  of one sentence with its figures. It is `loopstate.answer-carries-the-measure` with the hand as the scope; the
+  Reader, the Inspector, Models, the Training window and the Train offer read it and compute none of it. Under the
+  floor of `hands.truth.every-figure-says-its-reference` the answer carries no figure and the sentence says how many
+  more pages need a correction. *Test (to write):* test_hand_answer.py (five planted states give the five stages; a
+  hand under the floor has a sentence and no figure).
+- `hands.journey.no-setup-first-hand` — **[GAP]** (#5456 → #7388) engine. A project's first pages in a hand are read
+  with no question beyond those Set Up already asks about the material: the engine picks the measured-best reader for
+  the script (`source/readers.md`), and the person is never asked to choose a model, a split, a threshold, a number of
+  lines or a place to train. A hand is the one the person named in Set Up or, once the hand index exists, the group
+  the index finds; a page whose hand is not known belongs to the project's default hand, so the journey works before
+  any hand is named. Where no reader exists for the script the answer says so and still asks for lines
+  (`wide.picker.empty-says-why`). *Test (to write):* test_first_hand_needs_no_setup.py (a new project with imported
+  pages reaches the stage "not read well yet" with no request that carries a model, a split or a threshold).
+- `hands.journey.plain-words-no-benchmark-vocabulary` — **[GAP]** (#5836 → #7388) engine. Every sentence of the
+  hand's answer is written once, in the engine, in plain words: "About 4 words in 100 are wrong", "You can trust 7
+  lines in 10 without checking them", "Checked on 12 of your pages that Fichero never learned from", "Better than the
+  other readers on your pages". No sentence, label, menu item or tooltip of the journey's surfaces uses a word of a
+  committed list (among them CER, WER, calibration, held-out, benchmark, adapter, LoRA, fine-tune, epoch, checkpoint,
+  ground truth), and a guard fails on one. The technical figures stay available behind one Details disclosure on the
+  hand's page, where the list does not apply; the Reader legend's calibration figure moves there. *Test (to write):*
+  test_plain_words_guard.py (a sentence with a listed word fails; every stage's sentence renders with its figures).
+- `hands.journey.compared-with-readers-they-could-use` — **[GAP]** (#5440 → #7388) engine. When a hand's reader is
+  measured, the readers the person could otherwise use are run on the same held-out pages by the same scorer: the
+  specialist readers on this Mac or free to download for the script, and the cloud readers the project has allowed,
+  only under the project's cloud answer and cap (`llm/egress.py` `require_project_yes`, `recipes/cloud_cap.py`). A
+  cloud reader the project has not allowed is listed as "not compared: your pages stay on this Mac", and nothing is
+  sent to find out. The sentence says "as good as or better than" only where the difference is beyond the project's
+  noise band on the report half; otherwise it says which reader is better and by how much, or "too close to tell". A
+  reading made for the comparison is kept as a reading of that page and reused, never run twice
+  (`training.ab.same-pages-one-scorer`). *Test (to write):* test_hand_compared_with_other_readers.py (a project that
+  said no to the cloud makes no request and lists the cloud reader as not compared; a difference inside the noise band
+  reads "too close to tell").
+- `hands.journey.asks-for-the-lines-that-teach-most` — **[GAP]** (#6280 → #7389) engine. For a hand that is not read
+  well the answer carries an ask: a number of lines and the lines themselves, taken from the step's one queue
+  (`correct.ui.least-sure-first`) and spread over at least ten pages so that the silent draw has pages to set aside.
+  The number is the next point of the hand's curve (50 for a first hand; fewer where the nearest hand's curve says
+  fewer will do). The ask is renewed only when the last one was answered and the hand is still short of its target;
+  a person who ignores it is not asked again for that hand until they correct a line in it. *Test (to write):*
+  test_hand_asks_for_lines.py (the lines come from the queue's order and span ten pages; an unanswered ask is not
+  repeated).
+- `hands.journey.teaches-by-itself` — **[GAP]** (#5941 → #7389) engine. When a hand has the corrected lines of its
+  next curve point and the held-out floor, teaching starts by itself: a per-hand reader on the measured base
+  (`hands.adapter.per-hand-on-the-measured-base`), on this Mac, gently (`training.place.this-mac-gentle`), as a job
+  the person can see and stop in Activity (`loopstate.activity-groups-the-loop`). No sheet opens and no place, base
+  or setting is asked for. Where this Mac cannot do it (memory, by `training.fit.by-memory-before-start`) or it would
+  cost money or leave the Mac, nothing starts and the answer carries the offer of `training.propose.at-threshold`
+  instead, with its price. A project may turn automatic teaching off in its settings. *Test (to write):*
+  test_hand_teaches_by_itself.py (the fiftieth line with the floor met starts one job and no second; a Mac too small
+  gets the offer and no job; the setting off starts nothing).
+- `hands.journey.takes-over-by-itself-and-says-so` — **[GAP]** (#4951 → #7389) engine. A reader taught for a hand is
+  measured on the report half of the person's held-out pages. If it passes the one gate
+  (`loopstate.switch-only-when-measured-better`, `source.train.adopt-only-past-the-noise-band`) it becomes that hand's
+  reader by itself, as one audited, undoable action; pages of the hand that no person corrected are read again as a
+  job, a person's corrections are never overwritten, and the earlier readings are kept as versions. The answer's
+  sentence says what changed ("Fichero now reads this hand better: about 4 words in 100 wrong, was 31") and offers
+  Undo. If it does not pass, nothing changes and the sentence says how many more lines are asked for. *Test (to
+  write):* test_hand_takes_over_by_itself.py (a better reader switches that hand only and leaves a corrected line
+  alone; a too-close one does not switch; undo restores the earlier reader).
+- `hands.journey.second-hand-starts-from-the-nearest` — **[GAP]** (#5341 → #7389) engine. A hand that is new to the
+  project starts from the reader of the nearest hand the project knows (`hands.index.nearest-hand-starts-the-new-one`),
+  and its answer says so in the person's own name for that hand ("This looks like the hand of the 1740s register;
+  starting from what Fichero learned there"). Its first ask is for the number of lines the nearest hand's curve says
+  will reach the target from that start, and its hand page says how many lines the first hand needed and how many
+  this one did. *Test (to write):* test_second_hand_starts_nearer.py (a second hand near the first is asked for fewer
+  lines than a first hand, and its answer names the first).
+- `hands.journey.app-the-hands-page` — **[GAP]** (#5161 → #7390) in the Swift client one view, the hand's summary,
+  draws the engine's answer and is shown in three places: the Inspector's Hand section for the page in view, the
+  hand's row in Models (`loopstate.models-row-shows-four`), and the Training window. It shows the stage's sentence,
+  the words-in-a-hundred and trusted-share sentences, the comparison with the other readers as rows, the lines
+  corrected, and Details. The Train offer shows the same sentence and what more lines should buy
+  (`hands.app.train-offer-shows-the-curve`). What the person sees is in section "What the person sees". *Test (to
+  write):* HandSummaryTests.swift (the five stages from stub answers; no figure under the floor; the comparison rows).
+- `hands.journey.app-asks-and-tells-in-the-reader` — **[GAP]** (#5499 → #7390) in the Swift client the ask is shown
+  once per hand as a sheet on the window ("Fichero does not read this hand well yet. Correct 50 lines and it will
+  learn it." with Correct Lines and Not Now), and afterwards as a count in the Reader's status line; Correct Lines
+  enters the queue with the first asked line focused (`hands.correct.line-in-place`). When a better reader has taken
+  over, the Reader's status line says so with Undo; teaching in progress is a line, never a sheet. *Test (to write):*
+  ReaderHandAskTests.swift (the sheet once per hand; Correct Lines focuses the first asked line; the news line carries
+  Undo).
+
 ## What the person sees
 
 - **Word confidence in the Reader.** *Opener:* the legend appears under the line with the first calibrated reading the
@@ -705,6 +840,18 @@ are the knowledge graph's (`kg/reconstruct-the-record.md`; dates as values with 
   line says the confidence could not be loaded. *Acceptance:* a calibrated reading shows every word in one of the four
   bands with its mark and the legend (bounds, the fit's date and error); an uncalibrated one shows no tint and says
   why; a failed fetch shows plain words and one line saying so, never a tint from an earlier reading.
+- **The hand's page.** *Opener:* the Inspector's Hand section for the page in view, the hand's row in the Models
+  window, and the Training window; all three show the one summary. *Empty:* a hand with nothing corrected: "Fichero
+  has not learned this hand yet", the ask, and no figure. *Loading:* the hand's name and stage first, the figures when
+  the answer arrives. *Error:* one line saying the hand's figures could not be read; no stale figure. *Acceptance:*
+  for a measured hand, the stage's sentence, the words-in-a-hundred sentence with its range, the trusted share, the
+  other readers as rows (each with its sentence or "not compared: your pages stay on this Mac"), the lines corrected,
+  and Details; no word of the plain-words list anywhere outside Details.
+- **The ask and the news.** *Opener:* a sheet on the window, once per hand, the first time a page of a poorly read
+  hand is opened in the Reader; afterwards the Reader's status line. *Empty:* a hand that is read well: no ask.
+  *Loading:* none; the ask is shown only when the answer has it. *Error:* teaching that failed says so in the status
+  line in words and offers Try Again. *Acceptance:* Correct Lines enters the queue at the first asked line; Not Now is
+  kept for that hand; a reader that took over is announced in the status line with Undo.
 - **The progress line.** *Opener:* the Reader's status line for the page in view. *Empty:* no corrected line in this
   hand: no line. *Loading:* the count shows first, the error when it arrives. *Error:* the count alone, with "error
   not available". *Acceptance:* "N lines corrected in this hand, error now X% (a to b)", or "not enough checked yet"
@@ -730,19 +877,23 @@ are the knowledge graph's (`kg/reconstruct-the-record.md`; dates as values with 
 | `readers.bakeoff.the-whole-page-is-measured` (#6822), `readers.page.order-is-scored` (#6865) | `source/readers.md` | unchanged; the benchmark's headline grain, built in that spec's Steps 2.3 and 3.3, which this lane needs by Stage 1 |
 | `distill.measure.against-people` (#5337) | `compute/distillation.md` | unchanged; "agreement" where no person checked is the word used here |
 | `training.eval.policies-named` | `compute/training-and-evaluation.md` | unchanged; this spec's headline policy is `diplomatic` (`hands.metric.as-written-is-the-headline`) |
+| `training.propose.at-threshold` (#5440, #5941) | `compute/training-and-evaluation.md` | for the read step, teaching on this Mac that costs nothing starts by itself (`hands.journey.teaches-by-itself`, owner 2026-12-09); the offer stays for money, another place or a Mac too small |
+| `loopstate.switch-only-when-measured-better` (#4951, #5337) | `compute/correct-measure-distil.md` | the gate is unchanged; for a hand's reader the switch is by itself by default, undoable, and a project may turn that off (`hands.journey.takes-over-by-itself-and-says-so`, owner 2026-12-09) |
+| `correct.ui.progress-line` (#6283), `hands.calib.four-bands-in-the-reader` | `compute/correct-measure-distil.md`, this spec | their wordings follow `hands.journey.plain-words-no-benchmark-vocabulary`; technical figures sit behind Details |
 | `xcorpus.link.same-hand` (#5341), `canvas-organize.hand.same-hand-sets` (#5550) | `explore/connections-across-corpora.md`, `ui/canvas-organize.md` | unchanged; both read section K's proposals and the one hand index, and compute no vectors of their own |
 
 ## Retired ids
 
 | Id | Was | Now |
 |---|---|---|
-| `hands.share.open-benchmark-and-board` | the open part of the benchmark and its board are published | retired: superseded on 2026-11-22 by `hands.share.open-manifest-is-a-fixture-no-board` (no board); what may be published of the claim round is `hands.claim.published-report`, open question 1 |
+| `hands.share.open-benchmark-and-board` | the open part of the benchmark and its board are published | retired: superseded on 2026-11-22 by `hands.share.open-manifest-is-a-fixture-no-board` (no board) |
+| `hands.claim.published-report` | proposed: the claim round's report published once as a paper or preprint | retired by the owner's ruling of 2026-12-09: this is a feature of the app, not a publication; no preprint and no public report. The proof is what the person sees about their own hands, `hands.journey.*` (section M); the claim round stays the builder's internal bar |
 
 ## Build order
 
 Measurement first: Stage 0 is scripts and a report, and is the only stage that runs while the roadmap holds this
-spec at "measurement only". Stages 1 and 2 are product code, each step 25 files or fewer. Stage 3 sits beside the
-claim. Stage 4 is the proof. A step that names a line of another spec waits for that spec's step; it does not rebuild
+spec at "measurement only". Stages 1 and 2 are product code, each step 25 files or fewer; Steps 2.7 to 2.9 are the
+person's journey, which is the product. Stage 3 sits beside it. Stage 4 is the builder's internal bar. A step that names a line of another spec waits for that spec's step; it does not rebuild
 it. `compute/correct-measure-distil.md` Steps 1.1 to 4.2 (#7043 to #7050, this milestone) are built before Steps 1.5
 and 2.6 here. "Server" is the engine and the scripts; "App" is the Swift client.
 
@@ -888,7 +1039,32 @@ Server, then App.
 
 Server, then App for the Models row. Needs `compute/correct-measure-distil.md` Step 4.1 (the switch rule).
 
-### Stage 3 — The same scribe, and the hand's part of a date (beside the claim)
+#### Step 2.7 — A hand's one answer in plain words, with no setup, compared with the readers the person could use (#7388)
+- Behaviours: `hands.journey.one-answer-per-hand`, `hands.journey.no-setup-first-hand`, `hands.journey.plain-words-no-benchmark-vocabulary`, `hands.journey.compared-with-readers-they-could-use`
+- Tests: test_hand_answer.py, test_first_hand_needs_no_setup.py, test_plain_words_guard.py, test_hand_compared_with_other_readers.py
+- Depends on: 1.2, 2.1
+- Size: M
+
+Server. The answer and its sentences come first, so every later surface only draws them. Needs
+`compute/correct-measure-distil.md` Steps 2.1 and 4.1 (the error per hand, the step's one answer).
+
+#### Step 2.8 — Everything automatic: the lines asked for, teaching, taking over, the second hand faster (#7389)
+- Behaviours: `hands.journey.asks-for-the-lines-that-teach-most`, `hands.journey.teaches-by-itself`, `hands.journey.takes-over-by-itself-and-says-so`, `hands.journey.second-hand-starts-from-the-nearest`
+- Tests: test_hand_asks_for_lines.py, test_hand_teaches_by_itself.py, test_hand_takes_over_by_itself.py, test_second_hand_starts_nearer.py
+- Depends on: 2.2, 2.6, 2.7
+- Size: M
+
+Server.
+
+#### Step 2.9 — The hand's page, the ask and the news (#7390)
+- Behaviours: `hands.journey.app-the-hands-page`, `hands.journey.app-asks-and-tells-in-the-reader`
+- Tests: HandSummaryTests.swift, ReaderHandAskTests.swift
+- Depends on: 2.7, 2.8
+- Size: M
+
+App.
+
+### Stage 3 — The same scribe, and the hand's part of a date (beside the journey)
 
 #### Step 3.1 — The same scribe: hand sets proposed across the archive, with evidence, measured (#7359)
 - Behaviours: `hands.scribe.same-hand-proposed-with-evidence`, `hands.scribe.measured-on-known-writers`, `hands.scribe.years-apart-reported`
@@ -914,15 +1090,15 @@ Server.
 
 App.
 
-### Stage 4 — The proof
+### Stage 4 — The builder's internal bar
 
 #### Step 4.1 — The claim round: registered first, five parts each met or not, the redundancy ablated (#7362)
 - Behaviours: `hands.claim.registered-before-the-round`, `hands.claim.five-parts-each-met-or-not`, `hands.claim.archive-redundancy-ablated`, `hands.claim.rerun-from-the-open-part`
 - Tests: test_claim_round_registered.py, test_claim_report.py, test_redundancy_ablation.py, test_open_track_reruns.py
-- Depends on: 0.5, 1.4, 2.4
+- Depends on: 0.5, 1.4, 2.4, 2.8
 - Size: M
 
-Server. The round needs the 24 hands of the three tracks, the standing job, and whichever of Stage 2's readers Stage
+Server; internal, nothing published. The round runs the journey's own automatic path on each hand. It needs the 24 hands of the three tracks, the standing job, and whichever of Stage 2's readers Stage
 0's report kept. A part that is not met is reported as not met; the round is not rerun on the same hands to change it.
 
 #### Step 4.2 — Adapters reused across projects by consent; the open manifest stays a fixture (#7363)
@@ -932,7 +1108,7 @@ Server. The round needs the 24 hands of the three tracks, the standing job, and 
 - Size: M
 
 Server. Adapters pool across projects; lines only from openly licensed material, and a corpus ruled local is refused
-by the publish step. `hands.claim.published-report` joins this step if the owner answers open question 1 with yes.
+by the publish step.
 
 ### Issues of the milestone, by step (2026-12-09)
 
@@ -954,6 +1130,9 @@ by the publish step. `hands.claim.published-report` joins this step if the owner
 | 2.4 | #6976 | server | open |
 | 2.5 | #6977 | server, app | open |
 | 2.6 | #7052 | server, app | open |
+| 2.7 | #7388 | server | open |
+| 2.8 | #7389 | server | open |
+| 2.9 | #7390 | app | open |
 | 3.1 | #7359 | server | open |
 | 3.2 | #7360 | server | open |
 | 3.3 | #7361 | app | open |
@@ -967,9 +1146,9 @@ by the publish step. `hands.claim.published-report` joins this step if the owner
 |-----|---------------|------|------|
 | Scripts (pytest, no engine) | y | the manifest guard and tracks, the curve maths, the figures, the cap ledger, the licence refusal, the go rule, the registered protocol, the claim report | `fichero-server/tests/unit/scripts/` (Stages 0 and 4) |
 | Backend (pytest) | y | the one-in-ten draw, the two halves, every builder's refusal, the fit, the round as a job, the scribe proposals, the date interval | `fichero-server/tests/unit/training/`, `fichero-server/tests/unit/api/` |
-| Pure rule (Swift) | y | band from probability; the next-unsure order; no fit, no tint; a proposed set drawn apart from an accepted one | `fichero/Tests/Unit/general/Models/ReaderConfidenceBandsTests.swift`; SameScribeInspectorTests.swift, HandDateIntervalTests.swift (to write) |
+| Pure rule (Swift) | y | band from probability; the next-unsure order; no fit, no tint; the hand's summary in its five stages; a proposed set drawn apart from an accepted one | `fichero/Tests/Unit/general/Models/ReaderConfidenceBandsTests.swift`; HandSummaryTests.swift, ReaderHandAskTests.swift, SameScribeInspectorTests.swift, HandDateIntervalTests.swift (to write) |
 | Availability (Swift) | y | Show Word Confidence in the View menu; the Inspector's Hand section | with the Reader's and the Inspector's availability suites |
-| MCP / CLI | n | no new tool; a round is a job and is read as one; the hand's interval and the scribe sets are read through the generated routes | — |
+| MCP / CLI | y | the hand's one answer reads the same through the generated tool and command as in the Swift client; a round is a job and is read as one | generated; `fichero-mcp/tests/test_mcp_generated.py` |
 | Click-around (XCUITest, Mac) | y, Stage 3 | accept a proposed hand set; open a page from the interval's reasons | to write with Step 3.3 |
 | iPhone / iPad | n | the bands follow the Reader's own tests there | — |
 | Perf (run on purpose) | y | a round on the corpus on a build Mac; part 4's seconds a page and peak memory | with `readers.page.order-is-scored`'s corpus measure |
@@ -986,6 +1165,7 @@ by the publish step. `hands.claim.published-report` joins this step if the owner
 
 ## Preview harness
 
+`HandSummaryPreview` (Step 2.9) renders the hand's summary in each of its five stages from fixed answers.
 `ReaderConfidenceBandsPreview` (to write with Step 1.3's residue) renders one line in each band, with and without a
 fit, from fixed data. `SameScribeEvidencePreview` and `HandDateIntervalPreview` (Step 3.3) render a proposed set with
 its letters side by side and an interval with its reasons, from fixed data, and are the source of the manual's
@@ -998,6 +1178,8 @@ pictures.
 | `reader.confidence.legend` | the bands' legend under a line |
 | `reader.confidence.next-unsure`, `reader.confidence.previous-unsure` | the two commands |
 | `reader.progress.hand` | the progress line per hand |
+| `hand.summary`, `hand.summary.details`, `hand.summary.compared.<reader>` | the hand's summary, its Details disclosure, a compared reader's row |
+| `reader.hand.ask`, `reader.hand.ask.correct-lines`, `reader.hand.ask.not-now`, `reader.hand.news.undo` | the ask's sheet and its two buttons; Undo on the news line |
 | `inspector.hand.set.<id>` | a hand set's row |
 | `inspector.hand.accept`, `inspector.hand.split`, `inspector.hand.reject` | the three verbs on a proposed set |
 | `inspector.hand.date-interval` | the hand's interval row |
@@ -1009,39 +1191,48 @@ pictures.
 |---|---|---|---|---|
 | View > Show Word Confidence | Show Word Confidence | Tint each word by how sure the reader is | String Catalog | scan; the pure rule in `ReaderConfidenceBandsTests.swift` |
 | `reader.confidence.next-unsure` | Next Unsure Word | Move to the next word the reader is unsure of | String Catalog | [MISSING] |
+| `reader.hand.ask.correct-lines` | Correct Lines | Go to the lines Fichero most needs you to check | String Catalog | [MISSING] |
+| `reader.hand.news.undo` | Undo | Go back to the reader this hand had before | String Catalog | [MISSING] |
+| `hand.summary.details` | Details | The figures behind these sentences | String Catalog | [MISSING] |
 | `inspector.hand.accept` | Accept | These pages are in one hand | String Catalog | [MISSING] |
 | `inspector.hand.split` | Split | Take this page out of the hand set | String Catalog | [MISSING] |
 | `inspector.hand.reject` | Not the Same Hand | These pages are not in one hand | String Catalog | [MISSING] |
 | `inspector.hand.date-interval` | The hand suggests | The years the script points to, and the pages that say so | String Catalog | [MISSING] |
 
-Every notice here is a status line in its pane; none asks the person to act, so none is an alert.
+The ask to correct lines asks the person to act, so it is a sheet on the window, shown once per hand (#7077); every
+other notice here is a status line in its pane.
 
 ## Open questions for the owner
 
-1. **May the claim round's report be published?** The ruling of 2026-11-22 is that no score board is published. A
-   field-changing result has to be shown to the field. (a) Nothing is published; the claim is known only inside the
-   project. (b) One dated report of the claim round, for the public and open blind tracks, as a preprint with the
-   manifest, the protocol and the rerun command; private-track figures with no text; no board, nothing served or
-   updated, no person's project figures (`hands.claim.published-report`). (c) A standing public board. Recommended:
-   (b). It is the proof the direction of 2026-12-09 asks for and is not what the ruling refused.
-2. **Rank the two results that sit beside the claim.** (a) The same scribe (section K) and (b) the hand's part of a
+1. **Rank the two results that sit beside reading.** (a) The same scribe (section K) and (b) the hand's part of a
    date (section L) share the hand index of Step 2.2. Recommended order: (a) then (b), because (b)'s strongest reason
-   is (a)'s accepted sets, and (a) has the clearer public measure; both after Stage 2 and before the claim round, or
-   after it if Stage 2 runs long. The owner may rank either above Stage 2's later steps.
-3. **Are the five thresholds the right ones?** The table in the Intent sets them (10% at 50 lines on half the hands,
-   5% at 400 on three in four; at or under the best specialist and cloud readers; calibration error 0.05 and trusted
-   coverage 70%; 7.5 seconds a page in 24 GB; a fifth less error from redundancy). Recommended: keep them until Stage
-   0's report, then fix them in the registered protocol before the claim round; they may be tightened then, never
-   loosened after a blind row exists.
-4. **Who corrects the private hands' held-out pages?** The claim needs 8 private hands with person-checked held-out
-   pages (about 400 pool lines and 5 held-out pages in each half per hand). Ruled by the manager on 2026-11-30: the
-   benchmark takes what exists and says "not enough checked yet" until then. Recommended: keep that, and count the
-   private track as short in the claim report rather than fill it with model-checked pages.
-5. **Which frontier model for the ceiling and the cloud baseline?** Ruled by the manager on 2026-11-30: the one the
-   cloud bake-off ranks first on print, named in the price table before the run; the run is paid and starts only when
-   a person starts it. The claim's part 2 is stronger against two cloud models from two providers. Recommended: two,
+   is (a)'s accepted sets, and (a) has the clearer public measure; both after the journey (Steps 2.7 to 2.9). The
+   owner may rank either above Stage 2's later steps.
+2. **Are the five thresholds the right ones for the internal bar?** The table in the Intent sets them (10% at 50 lines
+   on half the hands, 5% at 400 on three in four; at or under the best specialist and cloud readers; calibration error
+   0.05 and trusted coverage 70%; 7.5 seconds a page in 24 GB; a fifth less error from redundancy). Recommended: keep
+   them until Stage 0's report, then fix them in the registered protocol before the claim round; they may be tightened
+   then, never loosened after a blind row exists.
+3. **Who corrects the private hands' held-out pages?** The internal bar needs 8 private hands with person-checked
+   held-out pages (about 400 pool lines and 5 held-out pages in each half per hand). Ruled by the manager on
+   2026-11-30: the benchmark takes what exists and says "not enough checked yet" until then. Recommended: keep that,
+   and count the private track as short rather than fill it with model-checked pages.
+4. **Which frontier model for the ceiling and the builder's cloud baseline?** Ruled by the manager on 2026-11-30: the
+   one the cloud bake-off ranks first on print, named in the price table before the run; the run is paid and starts
+   only when a person starts it. Part 2 is stronger against two cloud models from two providers. Recommended: two,
    inside the same 25 USD cap for Stage 0, and a separate cap the owner sets for the claim round.
-6. **Answered** (owner 2026-11-21): the unit of "one in ten" is the page for readings, the decision for names, pairs
+5. **How far does "automatic" go?** This spec makes teaching and the switch automatic where they are free and on
+   this Mac, and keeps an offer with its price where teaching would cost money, go to another place, or not fit this
+   Mac; a project can turn automatic teaching off. Recommended: that. The other reading is automatic everywhere
+   inside the project's caps.
+6. **What does a person who allowed no cloud reader see in the comparison?** This spec compares with the specialist
+   readers on the Mac and lists each cloud reader as "not compared: your pages stay on this Mac". Recommended: that,
+   with no nudge to allow the cloud; the other reading shows the builder's own figure for that cloud reader on a
+   similar public hand, labelled as not theirs.
+7. **Ruled** (owner 2026-12-09): the claim round's report is not published. This is a feature of the app, not a
+   publication: no preprint, no public report, no board; `hands.claim.published-report` is retired, and the proof is
+   what a person sees about their own hands (section M).
+8. **Answered** (owner 2026-11-21): the unit of "one in ten" is the page for readings, the decision for names, pairs
    and claims.
-7. **Answered** (owner 2026-11-21): adapters are pooled across consenting projects; lines only from openly licensed
+9. **Answered** (owner 2026-11-21): adapters are pooled across consenting projects; lines only from openly licensed
    material; a corpus ruled local stays local.
