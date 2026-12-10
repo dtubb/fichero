@@ -863,6 +863,68 @@ Step → File → Tool) and changes what each row is called. Read from the code 
   Files, Modernise" with the graph's name in secondary text, and the table holds that name nowhere. *Tests (to
   write):* `ActivityDetailsToolsLineTests` in fichero/Tests/Unit/general/Views/Activity/.
 
+### Proposed 2026-12-10 (conventions review; DRAFT until the owner rules): what the tree still hides, a file row's verbs, the bars
+
+Activity's part of `reviews/2026-12-10-ux-review-first-pass.md` (section 6), asked for by the owner on 2026-12-10
+(paraphrased: the Run > Step > File hierarchy is weak; judge it against the Mac's conventions). The review was read from
+the code at d27c9306da; its screenshots are still to take (its Step U0). It keeps the ruled structure (the sidebar, the one
+tree, the Inspector, the filter at the bottom) and every line of "Ruled 2026-12-08".
+
+What the review found that the rulings already cover, with nothing new to specify: the table stops at its third level,
+because the view nests three loops where the ruling asks for a tree to any depth (`Views/Activity/Pane/ActivityPaneView+Table.swift:96-108`;
+`activity.run.tree-follows-the-work`, `activity.run.tree-one-node-model`); the row being worked on is not revealed, though
+the functions that find it and its ancestors exist with no caller (`ActivityPane+Files.swift:136-155`;
+`activity.run.outline-current-row`, `activity.run.tree-running-path-opens`). Those lines come first.
+
+What is new:
+
+- `activity.pane.cut-reason-is-readable-on-the-row` — **[GAP]** (#7330, #6441; UX review 2026-12-10; file: U4 of the review) app. A
+  failed row's words in the State column are at most eight (`activity.pane.text-budget`), so the row also gives the whole of
+  it without a trip to the Inspector: the cell's tooltip is the one plain sentence the Inspector shows, and the row's context
+  menu has Copy Details, the same text the Inspector's Copy Details copies. A row that folds finished work ("12 done") has a
+  triangle and opens to the rows it folded, as any row with children does. View › Activity names the two groupings as the
+  sidebar does (Runs, Files), not Group by Run and Group by File. Acceptance: hovering a failed page's State shows the whole
+  sentence; Copy Details on that row puts the Inspector's details on the pasteboard; "12 done" opens to twelve page rows; the
+  View menu and the sidebar use the same two words. *Not built:* the State cell has no tooltip (`ActivityPaneView+Table.swift:252-255`);
+  the context menu is the run verbs only (`Views/Activity/Pane/ActivityPaneVerbs.swift:17-64`); the fold row is drawn as a
+  plain row (`ActivityPaneView+Table.swift:101-105`); the menu's titles are at
+  `App/Menus/FocusedCommands/FocusedCommandButtons+Activity.swift:181-193`. *Tests (to write):* `ActivityRowReasonTests` (the
+  tooltip and the copied text equal the Inspector's sentence and details for a recorded failed row), a fold-row case in
+  `ActivityPaneOutlineTests`, `ActivityMenuWordsTests` (the View menu's two titles equal the sidebar's).
+- `activity.pane.no-project-says-so` — **[GAP]** (#6441; UX review 2026-12-10; file: U4 of the review) app. With no project open the
+  Activity pane and window say so, in the system's empty-content view: "No Project Open", one line ("Open a project to see
+  its work."), and an Open Project… button that is the File menu's command. It is not `activity.pane.empty-says-one-line`'s
+  case (a project with nothing to list). Acceptance: the Activity window opened with every project closed shows the title
+  and the button, and the button opens the project chooser. *Not built:* the pane draws nothing
+  (`Views/Activity/Pane/ActivityPaneView.swift:248-249`). *Tests (to write):* a no-project case in `ActivityPaneFiltersTests`.
+- `activity.pane.file-row-has-its-verbs` — **[GAP]** (#7330, #7118; UX review 2026-12-10; file: U5 of the review; question 10 below) app.
+  A file or page row has verbs of its own in its context menu and in Project › Activity: Show Page (`activity.run.failed-page-inline`'s
+  verb) on every file row, done ones included; Restart
+  on a failed one (`activity.pane.restart-is-the-one-verb`); Copy Details on a failed one. The run's verbs (Pause, Stop,
+  Archive, Delete) stay listed and are dimmed with the reason ("Stop applies to the run"). Acceptance: a done page row offers
+  Show Page; a failed page row offers Restart, Show Page and Copy Details; Stop on a page row is dimmed with its reason. It
+  adds Copy Details to `activity.run.failed-page-inline`'s "exactly Restart and Show Page", which is why it waits for
+  question 10. *Not built:* a file row gets no verb (`Views/Activity/Pane/ActivityPaneVerbs.swift:44-45`). *Tests (to write):*
+  a file-row case per state in `ActivityRowControlsTests`.
+
+Proposed and not written as lines until the owner answers question 11: the Table / Graph / Visual switch moves from the
+content (`Views/Activity/Pane/ActivityCentreView.swift:11-35`) to the window's toolbar, where a Mac window's view switch is,
+and the filter field keeps its place at the bottom (`panes.bar.one-filter-and-options-component`) and offers its tokens as
+the person types (state, model, step, file, date) in place of a placeholder that spells the syntax.
+
+```
+┌ Activity ─────────────── [ Table | Graph | Visual ] ───────────── Pause All  Stop All ┐
+│ ACTIVITY      │ Name                        State             Steps      Time   Cost  │
+│  Runs      2  │ ▾ Read Register 3           ◌ Running         2 of 5     4m left $0.42│
+│  Files        │   ▾ Read                    ◌ Running         12 of 20                │
+│  Recipes      │     ▸ p. 13                 ◌ Reading lines   31 of 40                │
+│ RESOURCES     │       p. 14                 ✗ The model refused the page   [Restart]  │  tooltip: the whole sentence
+│  Cost         │     ▸ 12 done               ✓                             3m    $0.31 │  opens to its twelve pages
+│  ▸ Where      │   ▸ Modernise               ○ Waiting for Read                        │
+│ Archived      │ [Filter  ⌕ state: failed ✕ │ model…                          ]  ⋯     │
+└───────────────┴────────────────────────────────────────────────────────────────────────┘
+```
+
 ### Ruled 2026-12-08 (owner, bug #7330; through the manager): the table is a tree with triangles all the way down
 
 The Activity table is a tree with a disclosure triangle at every level, usually **Recipe run › Step › File (page) › Segment (region or
@@ -4491,6 +4553,21 @@ After `source/recipes-run.md` Step 7.1, which serves the name these rows show.
 - Tests: ActivityStepRowNameTests, ActivityToolRowNameTests, ActivityDetailsToolsLineTests (fichero/Tests/Unit/general/Views/Activity/, to write); test_job_tree_step_rows_carry_the_step_name (fichero-server/tests/unit/execution/, to write)
 - Size: M
 
+### Stage 13 — What the tree still hides (conventions review 2026-12-10; DRAFT until the owner rules)
+
+After the tree lines of "Ruled 2026-12-08" (#7330), which give the rows these steps act on.
+
+#### Step 13.1 — A cut reason is readable on the row; a fold row opens; no project says so
+- Behaviours: `activity.pane.cut-reason-is-readable-on-the-row`, `activity.pane.no-project-says-so`
+- Tests: ActivityRowReasonTests, ActivityMenuWordsTests (fichero/Tests/Unit/general/Views/Activity/Pane/, to write); fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneOutlineTests.swift, fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneFiltersTests.swift (extended)
+- Size: M
+
+#### Step 13.2 — A file row's verbs (after question 10)
+- Behaviours: `activity.pane.file-row-has-its-verbs`
+- Tests: fichero/Tests/Unit/general/Views/Activity/Pane/ActivityRowControlsTests.swift (extended)
+- Depends on: 13.1
+- Size: S
+
 ## Test matrix
 
 Fixture: two recorded job trees from the engine's route (a recipe run with two steps, one step retried on one page and re-run with another model; a second run touching one of the same pages), the run records behind them, and a pane list with one Activity leaf. Every test above reads these; none drives a live engine.
@@ -4512,3 +4589,5 @@ Fixture: two recorded job trees from the engine's route (a recipe run with two s
 ## Open questions — for the owner
 
 9. **Ruled** (manager 2026-11-30; the owner may change it): not built. Question 8 above sets how long history is kept; no setting is added until someone asks for one. Auto-archive of finished runs after N days: a setting, default OFF; wanted at all, and N?
+10. **A file row's verbs (UX review 2026-12-10).** `activity.run.failed-page-inline` gives a failed page "exactly Restart and Show Page". Should every file row offer Show Page, and a failed one Copy Details as well, in its context menu and in Project › Activity (`activity.pane.file-row-has-its-verbs`)? Recommended: yes.
+11. **Where the Table / Graph / Visual switch sits (UX review 2026-12-10).** In the content above the table, as built, or in the window's toolbar? Recommended: the toolbar; a pane in a main window keeps it in its head's menu.

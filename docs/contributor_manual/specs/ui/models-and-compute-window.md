@@ -380,6 +380,67 @@ toolbar's search field, whose results are listed in the sidebar instead (questio
   names); Settings has no clusters view and no "Where models run". *Test (to write):* extend
   `AISettingsPlacementTests.swift` (no cluster control is reachable from Settings).
 
+### A5. Destructive verbs, sheets and the layout, against the Mac's conventions (review 2026-12-10; DRAFT until the owner rules)
+
+The Models window's part of `reviews/2026-12-10-ux-review-first-pass.md` (section 7), asked for by the owner on
+2026-12-10 (paraphrased: the Models & Providers window is weak; judge it against the Mac's conventions). The review was
+read from the code at d27c9306da; its screenshots are still to take (its Step U0). The three lines below each apply a rule
+the window already follows somewhere else, so they wait for no answer. The layout it proposes is A4's with three additions
+and is questions 4 to 6 at the end of this file, not lines.
+
+- `models.destructive.asks-first-everywhere` — **[GAP]** (#6588; UX review 2026-12-10; file: U7 of the review) app. Deleting a
+  downloaded model behaves the same at every door: Setup › Downloads shows the alert the table's Delete shows ("Delete this
+  model?", with the disk it frees and, when a recipe uses it, the steps: `models.manage.delete-a-model`), and Cancel is the
+  default button. Acceptance: Delete on a downloaded model in Setup › Downloads shows that alert and deletes nothing until
+  it is confirmed; Cancel leaves the model installed. *Not built:* the Downloads page's Delete calls the store at once
+  (`Views/Settings/AI/LocalModelsSettingsView.swift:94-96`), while the table asks (`Views/ModelsWindow/ModelsPaneView.swift:45-56`).
+  *Tests (to write):* `ModelsDeleteAsksTests` in fichero/Tests/Unit/general/Views/ModelsWindow/ (both doors set the one
+  confirmation; nothing is deleted before it is answered).
+- `models.defaults.reset-asks-first` — **[GAP]** (#6588; UX review 2026-12-10; file: U7 of the review) app. Reset All Defaults is
+  titled "Reset All Defaults…" and asks first: the alert says how many defaults are set and that each kind of work goes back to
+  the app's own choice; Cancel is the default button. Acceptance: with three defaults set, the button shows the alert naming
+  three; Cancel changes none; Reset clears the three. *Not built:* the button resets at once
+  (`Views/Settings/AI/AISettingsView+Tabs.swift:200-202`). *Tests (to write):* a reset case in
+  `AISettingsDefaultsSurfaceTests` (the count in the alert; nothing reset before it is answered).
+- `models.sheet.esc-cancels` — **[GAP]** (#6588; UX review 2026-12-10; file: U7 of the review) app. In every sheet of the window
+  Esc is Cancel and Return is the default button, and the toolbar button for the Inspector is titled by what a click does
+  (Show Inspector, Hide Inspector), as the main window's is. Acceptance: Esc closes Add by ID or URL with nothing added.
+  *Not built:* that sheet's Cancel has the cancel role and no key (`Views/ModelsWindow/ModelsAddByAddressSheet.swift:19`); the
+  cluster and sign-in sheets have both keys (`Views/Settings/AI/AddClusterSheet.swift:51-66`,
+  `Views/Settings/AI/HpcSignInSheet.swift:46-57`); the toolbar button reads "Inspector"
+  (`Views/ModelsWindow/ModelsPaneView.swift:73-92`). *Tests (to write):* a cancel-key case in `ModelsWindowAddByAddressTests`;
+  the Inspector button's two titles in `ModelsWindowLayoutTests`.
+
+Found and owed to lines that exist: a key or a default that does not save is red text in the page
+(`Views/Settings/AI/AISettingsView.swift:61-66,167`, the provider pages' `store.failure`), where
+`affordances.failure.alert-names-what-and-why` (settled 2026-11-28) asks for an alert; two searches (the Search Online button
+and the "Search models" field) where `models.sidebar.search-finds-local-and-online` has one.
+
+Proposed (questions 4 to 6): one name; one Add control with a remove beside it; Work's two items as filters over the
+table; Default Models as one table.
+
+```
+┌ Models & Providers ───────────────  [+▾]  Show Inspector ── [⌕ Search models             ] ┐
+│ MODELS                  │ [ This Mac | My Providers | Online ]       the search's scope    │
+│  All Models             │ Name            Where     Size   Memory  Fits here │ Inspector  │
+│  Usable Now             │ ▾ Kraken …      This Mac  1.2 GB  …      Yes       │            │
+│  Bookmarked             │                                                    │            │
+│ PROVIDERS  (one each)   │                                                    │            │
+│ CLUSTERS   (one each)   │                                                    │            │
+│ SETUP                   │                                                    │            │
+│  Default Models         │                                                    │            │
+│  Downloads              │                                                    │            │
+│ [+▾] [−]                │  Filter: ( Running now ) ( Failed today )          │            │
+└─────────────────────────┴────────────────────────────────────────────────────┴────────────┘
+  [+▾]  Provider…   Model by ID or URL…   Cluster…   Another Mac…
+
+Setup › Default Models:   Kind of work     Model                        Where
+                          Text             Claude Sonnet              ▾ Anthropic
+                          Vision           Kraken (Spanish hands)     ▾ This Mac
+                          Audio            Not set                    ▾ —
+                                                                        [Reset All Defaults…]
+```
+
 ### B. What a row says
 
 - `models.row.installed-means-it-loads` — **[PARTIAL]** (#6591; `activity.download.installed-means-it-loads` owns the
@@ -662,6 +723,12 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
 - Depends on: 6.2, 3.1
 - Size: M
 
+#### Step 6.4 — Destructive verbs ask first; Esc cancels every sheet (conventions review 2026-12-10)
+- Behaviours: `models.destructive.asks-first-everywhere`, `models.defaults.reset-asks-first`, `models.sheet.esc-cancels`
+- Tests: ModelsDeleteAsksTests (fichero/Tests/Unit/general/Views/ModelsWindow/, to write); fichero/Tests/Unit/general/Views/Settings/AISettingsDefaultsSurfaceTests.swift, fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowAddByAddressTests.swift, fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift (extended)
+- Depends on: 2.5
+- Size: S
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -699,3 +766,14 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
 3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation, and "delete anyway" stays as built (#6588): offered only behind the confirmation that names the steps, beside Choose for…. **Delete a model that a step's default names?** Recommended: refuse with the step named and offer Choose for….
    Built so far (engine, #6588): the delete answers 409 naming the steps and deletes with `?confirm=true`; Choose for… is
    not built. The question stays open for the owner: whether "delete anyway" stays offered beside Choose for….
+4. **The window's name (UX review 2026-12-10).** The code says "Models & Cluster", this spec's title "Models and Cluster", its
+   file name models-and-compute, and the owner's request of 2026-12-10 "Models & Providers". Recommended: **Models &
+   Providers**, used in the window's title, the Window menu, the Settings link and this spec, renamed in one commit.
+5. **One Add control and one search (UX review 2026-12-10).** Today: Search Online and Add by id or URL… in the toolbar, Add
+   a Cluster… in the sidebar's list, Add Provider at its foot, and no way to remove a provider. Recommended: one + pop-up
+   (Provider…, Model by ID or URL…, Cluster…, Another Mac…) with a − for the selected provider or cluster, and A4's one
+   search field with a scope bar (This Mac, My Providers, Online); Work's Running now and Failed today become filters over
+   the table.
+6. **Default Models as one table (UX review 2026-12-10).** Today ten groups, each a provider pop-up and a model pop-up.
+   Recommended: one table, a row per kind of work (kind, model, where), the model chosen from one pop-up grouped by
+   provider.
