@@ -73,7 +73,7 @@ struct ReaderTextEditRunner {
                 )
             }
         } catch let error where ReaderTextEdit.unreachableReason(error) != nil {
-            return unreachable(edit, reason: ReaderTextEdit.unreachableReason(error) ?? "engine unreachable")
+            return unreachable(edit, reason: ReaderTextEdit.unreachableReason(error) ?? "Fichero Server unreachable")
         } catch APIError.httpError(409, _) {
             // Stale (#5001): another reading counts now. Nothing was written; tell the page what counts
             // so it keeps the typed words and offers Keep Mine / Take Theirs / Compare. No refresh. A

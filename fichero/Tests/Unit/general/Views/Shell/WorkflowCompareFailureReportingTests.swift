@@ -70,6 +70,6 @@ struct WorkflowCompareFailureReportingTests {
     @Test("a missing reason says so rather than showing nothing")
     func absentReasonIsStated() throws {
         let bar = try Self.appSource("Views/Shell/Toolbar/WorkflowBar+Compare.swift")
-        #expect(bar.contains("The engine reported no reason"))
+        #expect(bar.contains("Fichero Server reported no reason"))
     }
 }
