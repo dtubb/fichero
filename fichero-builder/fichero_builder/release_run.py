@@ -29,6 +29,8 @@ PLAN: list[list[list[str]]] = [
     [["publish"]], [["merge"]], [["restore"]], [["text"]],
 ]
 STAGES = [s for g in PLAN for c in g for s in c]
+REPAIRS = 3  # a night's repair loops: a red after the freeze is fixed through a train and the run re-freezes, at most this often
+RELEASE_FIX_LANE = "release-fix"
 SOFT = {"mac-testflight"}  # a red row and a text, but the run goes on to publish (the DMG is already built and signed)
 
 
@@ -74,8 +76,11 @@ def _alert(run_id: str, stage: str, alert: Callable[[str], None], msg: str) -> b
 
 
 def run(run_id: str, stages: dict[str, Stage], manager: Callable[[str, str, list[str]], bool], alert: Callable[[str], None],
-        plan: list = PLAN) -> bool:
-    """Run (or resume) the run `run_id`. Returns whether every stage is green. The manager is called at most once per run."""
+        plan: list = PLAN, repair: Callable[[str, int], bool] | None = None) -> bool:
+    """Run (or resume) the run `run_id`. Returns whether every stage is green. The manager is called at most once per run, unless `repair` is
+    given (local.release.repairs-itself): then a red stage after `freeze` asks the manager for a fix, `repair(stage, n)` sends it through a train
+    and returns True once a newer green tip is there, the stages from `freeze` on are reset, and the run goes on from `freeze` under the same
+    run id; at most REPAIRS such loops, then one alert."""
     asked = [any(r["state"] == "manager" for r in rows(run_id))]  # a resumed run whose manager already ran does not start another
     done: set = set()
     soft: list = []
@@ -96,8 +101,10 @@ def run(run_id: str, stages: dict[str, Stage], manager: Callable[[str, str, list
                 failed.append((name, out))
                 return
 
-    for group in plan:
-        failed: list = []
+    order = [n for g in plan for c in g for n in c]
+    gi = 0
+    while gi < len(plan):
+        group, failed, reset = plan[gi], [], False
         while True:
             failed.clear()
             done |= green(run_id)  # the journal is read once per pass through a group
@@ -107,12 +114,28 @@ def run(run_id: str, stages: dict[str, Stage], manager: Callable[[str, str, list
             if not failed:
                 break
             name, out = failed[0]
+            last = (out.strip().splitlines() or [""])[-1]
+            if repair and "freeze" in order and order.index(name) > order.index("freeze"):
+                n = sum(1 for r in rows(run_id) if r["state"] == "repair")
+                if n >= REPAIRS:
+                    return _alert(run_id, name, alert, f"the release {run_id} is red at {name} after {n} repair loops: {last}")
+                _stage_row(run_id, name, "repair", f"repair loop {n + 1}: the manager session was started")
+                if not _try(lambda: (0 if manager(name, out, order) and repair(name, n + 1) else 1, ""))[0] == 0:
+                    return _alert(run_id, name, alert, f"the release {run_id} is red at {name} and its repair did not land on a new green tip: {last}")
+                for st in order[order.index("freeze"):]:
+                    _stage_row(run_id, st, "reset", "re-freezing on the repaired green tip")
+                    done.discard(st)
+                gi = next(i for i, g in enumerate(plan) if ["freeze"] in g)
+                reset = True
+                break
             if asked[0]:
-                return _alert(run_id, name, alert, f"the release {run_id} is red at {name} again after the manager: {(out.strip().splitlines() or [''])[-1]}")
+                return _alert(run_id, name, alert, f"the release {run_id} is red at {name} again after the manager: {last}")
             asked[0] = True
             _stage_row(run_id, name, "manager", "the manager session was started")
-            if not _try(lambda: (0 if manager(name, out, [s for g in plan for c in g for s in c]) else 1, ""))[0] == 0:
-                return _alert(run_id, name, alert, f"the release {run_id} is red at {name} and the manager could not fix it: {(out.strip().splitlines() or [''])[-1]}")
+            if not _try(lambda: (0 if manager(name, out, order) else 1, ""))[0] == 0:
+                return _alert(run_id, name, alert, f"the release {run_id} is red at {name} and the manager could not fix it: {last}")
+        if not reset:  # a repair sends the run back to the freeze group (`gi`)
+            gi += 1
     return not soft
 
 

@@ -384,3 +384,24 @@ def test_the_final_text_of_a_run_with_a_red_mac_testflight_does_not_say_green(tm
     rr._stage_row("r10", "mac-testflight", "green", "")
     st["text"]()
     assert "green on every stage" in texts[-1]
+
+
+def test_a_red_after_the_freeze_repairs_through_a_train_and_resumes_from_freeze_under_the_same_run_id_at_most_3_times():
+    calls, asked, repaired, alerts = [], [], [], []
+    st = stages(calls)
+    st["verify"] = lambda: (calls.append("verify") or ((1, "verify broke") if calls.count("verify") == 1 else (0, "ok")))
+    assert rr.run("r20", st, lambda s, log, lst: asked.append(s) or True, alerts.append, repair=lambda s, n: repaired.append((s, n)) or True)
+    assert asked == ["verify"] and repaired == [("verify", 1)]
+    assert calls.count("freeze") == 2 and calls.count("sweep") == 1 and calls.count("verify") == 2 and calls.count("publish") == 1
+    assert not alerts
+    calls.clear()
+    st = stages(calls)
+    st["verify"] = lambda: (calls.append("verify") or (1, "always red"))
+    assert not rr.run("r21", st, lambda *a: True, alerts.append, repair=lambda s, n: True)
+    assert calls.count("verify") == 4 and len(alerts) == 1 and "after 3 repair loops" in alerts[0]
+
+
+def test_a_repair_that_does_not_land_alerts_once_and_stops():
+    calls, alerts = [], []
+    assert not rr.run("r22", stages(calls, red="verify"), lambda *a: True, alerts.append, repair=lambda s, n: False)
+    assert len(alerts) == 1 and "did not land" in alerts[0] and "publish" not in calls
