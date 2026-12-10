@@ -51,7 +51,8 @@
     "fichero-server/tests/unit/physical": "Folder the canvas-organize spec says its owed engine tests go in; the step that writes them creates it.",
     "fichero/Tests/Unit/general/Views/Training": "Folder the training-window spec says its Swift tests go in; the step that builds the window creates it.",
     "scripts/ruff_baseline.json": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. the ruff ratchet baseline (#6391).",
-    "scripts/slow_path_baseline.json": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. the slow-path ratchet baseline (#6391)."
+    "scripts/slow_path_baseline.json": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. the slow-path ratchet baseline (#6391).",
+    "fichero/fichero-logic/": "a trial branch's folder (wip/host-less-logic-tests), cited as evidence in specs/harness/code-organization.md; never on integration"
   },
   "known_absent_paths": [
     "build/verify_all_needs_fixing.json",
