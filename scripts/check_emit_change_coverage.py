@@ -95,8 +95,6 @@ KNOWN_GAPS: set[str] = {
     # `registry.invoke("import.upload_file")` / `format.import` calls emit through the action
     # layer; this route-body scan cannot see one call down (2026-09-28).
     "fichero-server/src/fichero_server/api/routes/document/documents.py::import_files_together",
-    # Same shape: `_import_uploaded_folder` runs the `import.folder` action, which emits (#4579).
-    "fichero-server/src/fichero_server/api/routes/document/documents.py::import_folder_upload",
     "fichero-server/src/fichero_server/api/routes/workflow/workflows.py::create_node",
 }
 
