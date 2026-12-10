@@ -128,7 +128,7 @@ struct BackendDropAutoRestartTests {
         }
         // What the person reads instead of a sixth spawn.
         #expect(EmbeddedBackendService.foreignEngineDiagnosis(pid: 1975)
-            .hasPrefix("Another engine is already serving on this socket (PID 1975)."))
+            .hasPrefix("Another copy of Fichero Server is already running (PID 1975)."))
     }
     #endif
 

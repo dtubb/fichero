@@ -164,10 +164,10 @@ extension BackendConnectionView {
                 try? await EngineHostSwitch.standard(
                     appState: appState, backendService: backendService, libraryManager: LibraryManager.shared,
                     restart: engineRestart, setHost: { $0.isEmpty ? EngineConfig.clearStoredHost() : EngineConfig.storeHost($0) }
-                ).run(from: EngineConfig.hostString, to: "", notResponding: "This Mac's own engine did not start.")
+                ).run(from: EngineConfig.hostString, to: "", notResponding: "This Mac's own Fichero Server did not start.")
             }
         } label: {
-            Label("Use Own Engine", systemImage: "desktopcomputer")
+            Label("Use Own Server", systemImage: "desktopcomputer")
                 .lineLimit(1)
         }
         .buttonStyle(.borderedProminent)

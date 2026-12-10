@@ -74,7 +74,7 @@ struct ServerAdvancedModelTests {
         model.draft = "https://pro.local:8765"
         var said = ""
         await model.commit(stored: "https://pro.local:8765") { _, _, notResponding in said = notResponding }
-        #expect(said == "The engine did not answer.")
+        #expect(said == "Fichero Server did not answer.")
     }
 
     @Test("an invalid address never reaches the writer; a writer's refusal is shown in its words")

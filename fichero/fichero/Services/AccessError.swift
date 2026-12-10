@@ -71,17 +71,17 @@ enum AccessError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .unauthenticated:
-            return "You're not signed in to this engine."
+            return "You're not signed in to this Fichero Server."
         case .staleBootstrapToken:
-            return "This app's saved engine token is out of date. Restart the engine to refresh it."
+            return "This app's saved token is out of date. Restart Fichero Server to refresh it."
         case .deviceAccessExpired:
             return "This device's access has expired. Re-pair with the Mac to continue."
         case .forbidden(_, let message):
             return message ?? "You don't have access to this."
         case .tlsPinFailure:
-            return "The engine's security certificate didn't match the pinned one."
+            return "Fichero Server's security certificate didn't match the pinned one."
         case .engineUnreachable:
-            return "The Fichero engine isn't reachable."
+            return "Fichero Server isn't reachable."
         case .transport(let description):
             return description
         }

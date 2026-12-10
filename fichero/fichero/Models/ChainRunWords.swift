@@ -12,7 +12,7 @@ enum ChainRunWords {
 
     /// The engine stopped answering the chain's status polls (#6602): the chain may still be running there.
     static func lostTrack(afterFailedPolls count: Int) -> String {
-        "Lost track of the chain: the engine did not answer \(count) status checks in a row. "
+        "Lost track of the chain: Fichero Server did not answer \(count) status checks in a row. "
             + "It may still be running; Activity shows where it is."
     }
 

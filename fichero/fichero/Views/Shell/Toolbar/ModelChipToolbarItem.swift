@@ -96,7 +96,7 @@ struct ModelChipToolbarItem: View {
     private var emptyState: (text: String, spinning: Bool) {
         let cache = WorkflowRunProviderCache.shared
         if loadFailed || cache.lastLoadFailed {
-            return ("The engine did not answer.", false)
+            return ("Fichero Server did not answer.", false)
         }
         if cache.loaded {
             return ("No models available. Add a provider in AI Settings.", false)
