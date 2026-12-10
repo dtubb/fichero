@@ -193,10 +193,13 @@ Each of these is two live paths doing one job. The first stage keeps one and del
 
 ### Knowledge-graph panes (tier 6 work in this milestone)
 
-- `observable.claim-store-scope-is-per-window` — **[GAP]** (#4913) two windows on one library each hold their
-  own claim scope and claims, so one window's entity focus never replaces the other's rows. Today `ClaimStore` is
-  one instance per library (`LibraryManager`) with one `scope`. Still wanted: it is a wrong-data fault, not a
-  refactor.
+- `observable.claim-store-scope-is-per-window` — **[GAP]** (#4913) two windows on one library each read their
+  own claim rows, so one window's entity focus never replaces the other's. *Built:* `ClaimStore` is still one
+  instance per library, but it keeps the rows of every scope it loaded (`claims(for:)`); the entity digest reads its
+  own entity's scope, the mutators and the `deleted` event splice every loaded scope, and `reload()` re-reads every
+  loaded scope. `claims` and `scope` still name the scope loaded last. *Tests:*
+  `ClaimStoreGraphTests.testTwoScopesLoadedAtOnceEachReadTheirOwnClaims`,
+  `ClaimStoreRoutingTests.testEntityDigestReadsItsOwnScopeNotTheLastLoadedOne`.
 - `observable.kg-web-pane-refreshes-on-mutation` — **[GAP]** (#1857) `DocumentKGWebPane` observes the claim and
   entity stores' change token and, when a merge, split, edit or delete lands from any window, re-injects through its
   JS API with no page reload. Today the pane reacts to selection, route and theme only. Still wanted: the pane is
