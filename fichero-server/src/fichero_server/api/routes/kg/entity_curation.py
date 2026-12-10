@@ -482,7 +482,7 @@ async def merge_entities(
 
 
 def batch_set_entity_curation_state_impl(
-    db: Database, request: "BatchEntityCurationRequest", actor: str
+    db: Database, request: "BatchEntityCurationRequest"
 ) -> BatchEntityCurationResponse:
     """Extracted verbatim from the former bare `PATCH /batch-curation`
     route (#4831) -- same 404-on-missing, same skip-if-unchanged, one
@@ -1704,8 +1704,6 @@ from fichero_server.actions.registry import action, ActionContext, ChangeSpec, r
     # not this route's minimal registry-wrapping -- so this stays
     # undoable=False, same honest gap `entity.batch_curation`/
     # `claim.batch_curation` already have for the same reason.
-    # `enrich_import_impl` writes NO MutationLog row at all
-    # (`create_claim_impl` doesn't).
     undoable=False,
 )
 def _action_enrich_import(
@@ -1902,7 +1900,7 @@ def _action_link_authority(
 def _action_batch_entity_curation(
     db: Database, params: "BatchEntityCurationRequest", ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
-    response = batch_set_entity_curation_state_impl(db, params, ctx.actor)
+    response = batch_set_entity_curation_state_impl(db, params)
     spec = ChangeSpec(
         domains=["entity"],
         target_ids=response.entity_ids,
