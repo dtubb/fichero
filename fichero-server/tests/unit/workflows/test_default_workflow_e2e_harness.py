@@ -508,6 +508,10 @@ def _install_deterministic_workflow_stubs(
         fake_structured,
     )
     monkeypatch.setattr(Database, "embed", lambda *args, **kwargs: EmbedOutcome(embedded=False, reason="no_embeddable_text"))
+    # KG Persist / Finalize embeds entities + claims; a runner with no
+    # cached embedding model would otherwise fail the run.
+    monkeypatch.setattr(Database, "embed_entities", lambda *args, **kwargs: 0)
+    monkeypatch.setattr(Database, "embed_claims", lambda *args, **kwargs: 0)
     monkeypatch.setattr(
         "fichero_server.knowledge.entity_vectors.find_similar",
         lambda *args, **kwargs: [],
@@ -1072,6 +1076,10 @@ def _install_twostage_stubs(monkeypatch: pytest.MonkeyPatch) -> None:
         False,
     )
     monkeypatch.setattr(Database, "embed", lambda *args, **kwargs: EmbedOutcome(embedded=False, reason="no_embeddable_text"))
+    # KG Persist / Finalize embeds entities + claims; a runner with no
+    # cached embedding model would otherwise fail the run.
+    monkeypatch.setattr(Database, "embed_entities", lambda *args, **kwargs: 0)
+    monkeypatch.setattr(Database, "embed_claims", lambda *args, **kwargs: 0)
     monkeypatch.setattr(
         "fichero_server.knowledge.entity_vectors.find_similar",
         lambda *args, **kwargs: [],
@@ -1268,6 +1276,10 @@ def test_catalogue_twostage_folder_uses_page_records_for_page_scoped_kg(
     )
     monkeypatch.setattr("fichero_server.llm.resolve_model_alias", lambda p, m: ("fake", "fake-model"))
     monkeypatch.setattr(Database, "embed", lambda *args, **kwargs: EmbedOutcome(embedded=False, reason="no_embeddable_text"))
+    # KG Persist / Finalize embeds entities + claims; a runner with no
+    # cached embedding model would otherwise fail the run.
+    monkeypatch.setattr(Database, "embed_entities", lambda *args, **kwargs: 0)
+    monkeypatch.setattr(Database, "embed_claims", lambda *args, **kwargs: 0)
     monkeypatch.setattr(
         "fichero_server.knowledge.entity_vectors.find_similar",
         lambda *args, **kwargs: [],
