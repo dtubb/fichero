@@ -940,6 +940,7 @@ def run_routed(argv, root, cfg: Config) -> int:
 
 
 HOST_DOWN_S = 600  # a host that failed to connect is not tried for this long, by any ladder or tick (owner 2026-12-01: 164 ssh timeouts overnight)
+SSH_TIMEOUT = 124  # _ssh's code when the command outran its budget (the host connected); ssh's own failure is 255. 124 is timeout(1)'s
 SSH_CONNECT_FAIL = re.compile(r"timed out|connection (refused|closed|reset)|could not resolve|no route|network is unreachable|operation timed out|marked down", re.I)
 
 
@@ -974,14 +975,14 @@ def _host_mark(host: str, down: bool) -> None:
 
 def _ssh(host: str, script: str, timeout_s: float, stdin=None, probe: bool = False) -> subprocess.CompletedProcess:
     """One ssh. A host marked down answers 255 at once without connecting; a connect failure marks it. `probe`: goes through the mark,
-    and a connect clears it."""
+    and a connect clears it. A command that outruns `timeout_s` answers SSH_TIMEOUT, never 255, and marks nothing."""
     if not probe and _host_marked(host):
         return subprocess.CompletedProcess([], 255, b"", f"{host} marked down (a connect failed in the last {HOST_DOWN_S // 60} min)".encode())
     try:
         r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], input=stdin,
                            capture_output=True, timeout=timeout_s)
-    except subprocess.TimeoutExpired as e:  # the command's own budget (ConnectTimeout covers connecting): the host did connect
-        return subprocess.CompletedProcess([], 255, b"", str(e).encode())
+    except subprocess.TimeoutExpired:  # the command's own budget (ConnectTimeout covers connecting): the host did connect
+        return subprocess.CompletedProcess([], SSH_TIMEOUT, b"", f"ssh {host}: the command timed out after {timeout_s:g} s".encode())
     except OSError as e:
         _host_mark(host, True)
         return subprocess.CompletedProcess([], 255, b"", str(e).encode())
@@ -1006,7 +1007,7 @@ def _ship(root, cfg: Config, remote: str = "") -> str:
     # the gate dir and the runner's /tmp are measured apart (#7193): the M4's internal disk sits at 2-4 GB free while its gate dir
     # is on an external disk, so the smaller of the two refused every slot. Each has its own floor.
     df = _ssh(host, f"df -g {base or '.'} | awk 'NR>1 {{print $4}}'; df -g /tmp | awk 'NR>1 {{print $4}}'", 30)
-    if df.returncode == 255:  # ssh's own failure: its reason, not the "marked down" the next ssh would answer
+    if df.returncode in (255, SSH_TIMEOUT):  # ssh's own failure or a hung df: its reason, not the "marked down" the next ssh would answer
         raise OSError(f"{host}: {df.stderr.decode(errors='replace').strip()[-200:]}")
     free = df.stdout.decode().split()
     gate_free, tmp_free = (free + ["", ""])[:2]
@@ -3266,6 +3267,8 @@ def ui(root, changed: list[str], cfg: Config) -> dict:
     gui = _ssh(host, "launchctl print gui/$(id -u) >/dev/null 2>&1", 30)
     if gui.returncode == 255:
         return _rung_not_run("ui", f"runner {host} unreachable", gui.stderr.decode(errors="replace"))
+    if gui.returncode == SSH_TIMEOUT:
+        return _rung_not_run("ui", f"runner {host}: the GUI-session check timed out", gui.stderr.decode(errors="replace"))
     if gui.returncode:
         return _rung_not_run("ui", f"no logged-in GUI session for the ssh user on {host}")
     argv = (*cfg.build[:-1], *(f"-only-testing:{t}" for t in cfg.ui_tests), "test")
