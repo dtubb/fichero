@@ -18,11 +18,6 @@ SPECS = "docs/contributor_manual/specs"
 OPEN = ("BROKEN", "GAP")
 
 
-def _gh(*args: str) -> tuple[int, str]:
-    r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=120)
-    return r.returncode, (r.stdout + r.stderr).strip()
-
-
 def previous_tag(repo, sha: str, version: str) -> str:
     """The newest `v*` tag reachable from sha other than this release's own; '' when there is none."""
     r = subprocess.run(["git", "-C", str(repo), "tag", "--merged", sha, "--list", "v*", "--sort=-version:refname"], capture_output=True, text=True)
@@ -35,9 +30,9 @@ def spec_of(repo, number: int) -> str:
     return Path(r.stdout.split()[0]).stem if r.stdout.split() else ""
 
 
-def tag_release(repo, sha: str, version: str, *, gh=None, add=None) -> list[str]:
+def tag_release(repo, sha: str, version: str, *, gh=None) -> list[str]:
     """One pass over the issues the release carries; returns one line per issue done. Re-running skips an issue already listed, before any gh call."""
-    gh, add = gh or _gh, add or review_page.add
+    gh = gh or review_page._gh
     base = previous_tag(repo, sha, version)
     if not base:
         raise ValueError(f"no previous release tag before v{version}: cannot tell what landed since")
@@ -56,7 +51,7 @@ def tag_release(repo, sha: str, version: str, *, gh=None, add=None) -> list[str]
             rc, text = gh(*args)
             if rc:
                 raise RuntimeError(f"gh {args[1]} #{n} failed: {text[-200:]}")
-        add(f"rel-{version}-{n}", title=f"#{n} {what[0].split(' ', 1)[1]}", area=spec_of(repo, n), build=version, how=[f"Try: {w.split(' ', 1)[1]}" for w in what],
+        review_page.add(f"rel-{version}-{n}", title=f"#{n} {what[0].split(' ', 1)[1]}", area=spec_of(repo, n), build=version, how=[f"Try: {w.split(' ', 1)[1]}" for w in what],
             why=f"landed since {base}; closes once you mark it works", issue=str(n), release=version)
         out.append(f"#{n} labelled, commented, listed")
     return out
@@ -81,7 +76,7 @@ def _number(item: dict) -> int:
 
 
 def close_on_ok(item: dict, *, gh=None, root=None) -> str:
-    gh, root = gh or _gh, root or ROOT
+    gh, root = gh or review_page._gh, root or ROOT
     n, version = _number(item), item.get("release", "")
     if left := open_lines(n, root):
         gh("issue", "comment", str(n), "--body", f"The owner marked this OK in dev release {version}, but the spec still has: {', '.join(left)}. Left open.")

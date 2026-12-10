@@ -42,9 +42,8 @@ class GH:
 
 
 def test_a_release_labels_comments_and_lists_each_issue_it_carries(repo):
-    gh, rows = GH(), []
-    monkey = review_page.add
-    out = release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=gh, add=lambda *a, **k: rows.append((a, k)) or monkey(*a, **k))
+    gh = GH()
+    out = release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=gh)
     assert len(out) == 2
     assert ("issue", "edit", "7", "--add-label", "in-release-2026.12.10") in gh.calls
     assert any(c[:3] == ("issue", "comment", "8") and "In dev release 2026.12.10: " in c[4] and "fix(a): two" in c[4] for c in gh.calls)
@@ -70,7 +69,6 @@ def test_ok_closes_the_issue_with_a_comment_naming_the_release(repo, monkeypatch
     gh = GH()
     monkeypatch.setattr(review_page, "_gh", gh)
     monkeypatch.setattr(release_issues, "ROOT", repo)
-    monkeypatch.setattr(release_issues, "_gh", gh)
     _listed(7)
     review_page.set_item("rel-2026.12.10-7", status="works")
     close = next(c for c in gh.calls if c[:2] == ("issue", "close"))
@@ -81,7 +79,6 @@ def test_ok_on_an_issue_whose_spec_line_is_still_gap_comments_what_is_left_and_s
     gh = GH()
     monkeypatch.setattr(review_page, "_gh", gh)
     monkeypatch.setattr(release_issues, "ROOT", repo)
-    monkeypatch.setattr(release_issues, "_gh", gh)
     _listed(9)
     review_page.set_item("rel-2026.12.10-9", status="works")
     assert not any(c[:2] == ("issue", "close") for c in gh.calls)
@@ -91,7 +88,6 @@ def test_ok_on_an_issue_whose_spec_line_is_still_gap_comments_what_is_left_and_s
 def test_not_ok_with_a_note_queues_a_fix_step_on_the_lane_that_landed_the_issue(repo, monkeypatch, tmp_path):
     gh = GH()
     monkeypatch.setattr(review_page, "_gh", gh)
-    monkeypatch.setattr(release_issues, "_gh", gh)
     queue.add("ln", str(tmp_path / "wt"), "1.1", str(tmp_path / "b"), [7])
     with journal.Lock("queue"):
         lanes = queue.load()
@@ -108,9 +104,8 @@ def test_not_ok_with_a_note_queues_a_fix_step_on_the_lane_that_landed_the_issue(
 def test_a_failing_gh_on_a_verdict_is_a_journal_row_and_the_verdict_stays_saved(repo, monkeypatch):
     def down(*a):
         return 1, "boom"
-    monkeypatch.setattr(review_page, "_gh", GH())
     monkeypatch.setattr(release_issues, "ROOT", repo)
-    monkeypatch.setattr(release_issues, "_gh", down)
+    monkeypatch.setattr(review_page, "_gh", down)
     _listed(7)
     assert review_page.set_item("rel-2026.12.10-7", status="works")["status"] == "works"
     assert review_page.load()["items"][0]["status"] == "works"
@@ -120,9 +115,19 @@ def test_a_failing_gh_on_a_verdict_is_a_journal_row_and_the_verdict_stays_saved(
 def test_a_gh_timeout_on_a_verdict_is_a_journal_row_too(repo, monkeypatch):
     def slow(*a):
         raise subprocess.TimeoutExpired("gh", 120)
-    monkeypatch.setattr(review_page, "_gh", GH())
     monkeypatch.setattr(release_issues, "ROOT", repo)
-    monkeypatch.setattr(release_issues, "_gh", slow)
+    monkeypatch.setattr(review_page, "_gh", slow)
     _listed(7)
     review_page.set_item("rel-2026.12.10-7", status="works")
     assert any("failed:" in r.get("detail", "") for r in journal.read() if r["event"] == "review-verdict")
+
+
+def test_a_second_works_on_the_same_item_makes_no_gh_call(repo, monkeypatch):
+    gh = GH()
+    monkeypatch.setattr(review_page, "_gh", gh)
+    monkeypatch.setattr(release_issues, "ROOT", repo)
+    _listed(9)
+    review_page.set_item("rel-2026.12.10-9", status="works")
+    n = len(gh.calls)
+    review_page.set_item("rel-2026.12.10-9", status="works")
+    assert len(gh.calls) == n

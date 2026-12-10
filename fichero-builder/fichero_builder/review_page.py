@@ -83,6 +83,7 @@ def set_item(item_id: str, status: str | None = None, note: str | None = None, n
         raise ValueError("set needs a status or a note")
     broke = status == "bug" and item.get("status") != "bug"
     noted = bool(note and str(note).strip() and str(note) != item.get("note", ""))
+    was = item.get("status")
     if status is not None:
         item["status"] = status
     if note is not None:
@@ -94,7 +95,7 @@ def set_item(item_id: str, status: str | None = None, note: str | None = None, n
     if item.get("release") and item.get("issue"):
         from fichero_builder import release_issues
         try:
-            if status == "works":
+            if status == "works" and was != "works":
                 detail = release_issues.close_on_ok(item)
             elif (broke or noted) and item.get("status") in ("bug", "polish"):
                 detail = f"fix step {release_issues.fix_step(item) or 'none: no lane landed it'}"
@@ -109,7 +110,7 @@ def set_item(item_id: str, status: str | None = None, note: str | None = None, n
 
 def _gh(*args: str) -> tuple[int, str]:
     import subprocess
-    r = subprocess.run(["gh", *args], capture_output=True, text=True)
+    r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=120)
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
