@@ -283,16 +283,16 @@ final class ArtifactStoreTests: XCTestCase {
 
         store.apply(try Self.event("artifact.updated", artifactIds: ["art-2"], documentIds: ["doc-1"]))
         try await Self.waitForRequests(1)
-        for _ in 0..<50 where store.items.last?.content != "edited elsewhere" {
-            try await Task.sleep(for: .milliseconds(100))  // the splice lands after the response is decoded
+        // The splice lands after the response is decoded; a loaded machine needs more than a fixed pause.
+        for _ in 0..<200 where store.items.last?.content != "edited elsewhere" {
+            try await Task.sleep(for: .milliseconds(50))
         }
 
         XCTAssertEqual(store.items.map(\.id), ["art-1", "art-2"], "the row keeps its place")
-        XCTAssertEqual(store.items[1].content, "edited elsewhere")
+        XCTAssertEqual(store.items.last?.content, "edited elsewhere")
         let requests = MockTransportURLProtocol.recorded()
-        XCTAssertEqual(requests.count, 1, "one by-ids request, no scope re-fetch")
-        XCTAssertEqual(requests.first?.url?.path, "/api/artifacts/")
-        XCTAssertTrue(requests.first?.url?.query?.contains("ids=art-2") == true)
+        XCTAssertEqual(requests.map { $0.url?.path }, ["/api/artifacts/"], "one by-ids request, no scope re-fetch")
+        XCTAssertTrue(requests.first?.url?.query?.contains("ids=art-2") == true, "query: \(requests.first?.url?.query ?? "none")")
     }
 
     /// An `artifact.created` event for the current scope adds the named row.
