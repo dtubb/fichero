@@ -60,7 +60,7 @@ phases:
     lanes: 6
     lane_ids: [research]
     exit: "Correct 100 lines, click Teach on Read, a Kraken reader trains on this Mac and comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; the same training runs on Hugging Face Jobs, and on a cluster on the Alpha channel, and lands as the same card; two Macs share a library on the Beta channel; search finds what it says; an export re-imports unchanged."
-    milestones: [remote-compute, "Sharing & Pairing — Dead-Simple UX", export-roundtrip, search-correct-and-fast, panes-workspaces, modes-to-panes, library-view-modes, sidebar-crud, menus-and-commands, search, export-pipeline, historical-text-normalization]
+    milestones: [remote-compute, "Sharing & Pairing — Dead-Simple UX", export-roundtrip, settings-window, search-correct-and-fast, panes-workspaces, modes-to-panes, library-view-modes, sidebar-crud, menus-and-commands, search, export-pipeline, historical-text-normalization]
     planned: [training-window]
     document: ["manual: teaching-a-reader", "manual: finding", "manual: exporting", "video: teach"]
   - id: phase-5
@@ -195,7 +195,7 @@ targets:
   - id: shell
     title: "1.0 Shell"
     at_1_0: "release"
-    milestones: [panes-workspaces, modes-to-panes, library-view-modes, sidebar-crud, menus-and-commands, affordances-and-commands, "UX - Mac", about, "Keyboard Navigation", "Library View", "Inspector View", "UX - Library & Reading Surface"]
+    milestones: [panes-workspaces, modes-to-panes, library-view-modes, sidebar-crud, menus-and-commands, affordances-and-commands, settings-window, "UX - Mac", about, "Keyboard Navigation", "Library View", "Inspector View", "UX - Library & Reading Surface"]
     specs:
       source/finding-documents.md: "Library View"
       source/moving-between-projects.md: "Library View"
@@ -205,6 +205,7 @@ targets:
       ui/menus-and-commands.md: menus-and-commands
       ui/modes-to-panes.md: modes-to-panes
       ui/panes-workspaces.md: panes-workspaces
+      ui/settings-window.md: settings-window
       ui/sidebar-crud.md: sidebar-crud
   - id: in-and-out
     title: "1.0 In and out"
