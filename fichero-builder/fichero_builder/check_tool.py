@@ -2838,12 +2838,24 @@ def _keep_base_reds(ids: list[str], since: str, line: str) -> None:
         f.write_text(json.dumps(d, indent=1))
 
 
+def _tree_ids(tree, ids: list[str], whole: tuple) -> dict[str, str]:
+    """{failing id: the same id from the tree root}. A whole-tests run's ids are relative to ITS rootdir (the tests dir, or its
+    package), so the engine-shaped base run from the root found none of them (exit 4) and every whole-tests red was NOT RUN."""
+    root, out = Path(tree), {}
+    dirs = ("", *(p for d in whole if not d.endswith(".py") for p in (d, str(Path(d).parent))))
+    for i in ids:
+        f, sep, case = i.partition("::")
+        pre = next((p for p in dirs if (root / p / f).is_file()), "")
+        out[i] = (str(Path(pre) / f) + sep + case) if pre else i
+    return out
+
+
 def _judge_head_red(here: dict, base, head_tree, files: list[str], whole: tuple, cfg: Config, timeout_s: float, since: str, sha: str) -> dict:
     """A red head run judged by its failing test ids (never the output tail). Exit non-zero with no failing id: rerun once, then NOT RUN
     with the exit status. Failing ids that all fail on base too (the base run is the ids themselves, on the base tree) are a `base-red`
     row and base-reds.json, and the head runs again without them, so a head-only failure behind them still shows. Any head-only id is a
-    plain red naming N on head, M of them on base, the ids: no approve action.
-    ponytail: the ids of a whole-tests dir run are relative to its package, so the base run finds none of them and they stay head-only."""
+    plain red naming N on head, M of them on base, the ids: no approve action. A whole-tests run names its ids from its own pytest
+    rootdir (the tests dir or its package), so the base run gets them placed in the tree first (`_tree_ids`)."""
     left_out: list[str] = []
     seen: list[str] = []
     on_base: set[str] = set()
@@ -2867,11 +2879,13 @@ def _judge_head_red(here: dict, base, head_tree, files: list[str], whole: tuple,
             seen += [i for i in ids if i not in seen]
             BASE_RUN[0] = True
             try:
-                b = pytest_rung(base, ids, cfg, timeout_s)
+                placed = _tree_ids(base, ids, whole)
+                b = pytest_rung(base, list(placed.values()), cfg, timeout_s)
             finally:
                 BASE_RUN[0] = False
-            now = set(_failing_ids(b))
-            if not b.get("ok") and not now:  # local.reliable.base-not-run-is-not-run: a timed-out or lost base run never passes on base
+            on_b = set(_failing_ids(b))
+            now = {i for i in ids if placed[i] in on_b}
+            if not b.get("ok") and not on_b:  # local.reliable.base-not-run-is-not-run: a timed-out or lost base run never passes on base
                 why = f"the base run of {len(ids)} failing id(s) {'timed out' if b.get('timed_out') else 'did not run'} and named no failing id"
                 journal.append("check", state="not-run", rung="red-on-base", reason="base not run", detail=why)
                 return {**here, "ok": True, "not_run": True, "skipped": False, "stdout_tail": f"NOT RUN: {why}", "stderr_tail": ""}
