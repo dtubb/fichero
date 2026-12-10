@@ -624,3 +624,64 @@ class TestAPageWithoutTextGetsNoEmbedJob:
         assert kinds == {derivatives.THUMBNAIL_KIND, derivatives.EMBED_KIND}
         assert ticks == []
         assert db.get(Document, ingested_image.id).status == Status.pending
+
+
+class TestAPageImageIsSegmentedAtImport:
+    """`importer.segmentation-automatic-no-toggle` (#4822): no setting; Kraken runs on a page with no lines, after the import."""
+
+    def _queue(self, ingested_image, test_package, db, monkeypatch, *, kraken: bool = True):
+        from fichero_server.importers import derivatives
+
+        monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
+        monkeypatch.setattr(derivatives, "segmenter_available", lambda: kraken)
+        monkeypatch.setattr(derivatives, "_progress_add", lambda *a, **k: None)
+        queue_derivatives([ingested_image], library_path=test_package, db=db)
+        return {r[0] for r in db.execute_fetchall("SELECT kind FROM jobs WHERE subject = ?", (ingested_image.id,))}
+
+    def test_a_page_image_gets_a_segmentation_job(self, ingested_image, test_package, db, monkeypatch):
+        from fichero_server.importers import derivatives
+
+        kinds = self._queue(ingested_image, test_package, db, monkeypatch)
+
+        assert kinds == {derivatives.THUMBNAIL_KIND, derivatives.SEGMENT_KIND}
+
+    def test_a_page_with_a_regions_artifact_gets_none(self, ingested_image, test_package, db, monkeypatch):
+        from fichero_server.importers import derivatives
+        from fichero_server.models import Artifact
+
+        db.save(Artifact(document_id=ingested_image.id, source_document_id=ingested_image.id, artifact_type="regions", content=""))
+
+        assert derivatives.SEGMENT_KIND not in self._queue(ingested_image, test_package, db, monkeypatch)
+
+    def test_a_page_whose_import_made_lines_gets_none(self, ingested_image, test_package, db, monkeypatch):
+        from fichero_server.importers import derivatives
+        from fichero_server.models.anchors import SourceAnchor
+        from fichero_server.models.knowledge import ProvenanceKind
+        from fichero_server.models.segments import Segment, SegmentPass, bbox_and_tile_from_anchor
+
+        made = SegmentPass(document_id=ingested_image.id, name="alto", provenance_kind=ProvenanceKind.workflow)
+        db.save(made)
+        anchor = SourceAnchor(document_id=ingested_image.id, rect=[0.1, 0.1, 0.5, 0.1])
+        x, y, w, h, tile = bbox_and_tile_from_anchor(anchor)
+        db.save(Segment(document_id=ingested_image.id, pass_id=made.id, kind="line", anchor=anchor, bbox_x=x, bbox_y=y,
+                        bbox_w=w, bbox_h=h, tile=tile, doc_kind="page", provenance_kind=ProvenanceKind.workflow, version=1))
+
+        assert derivatives.SEGMENT_KIND not in self._queue(ingested_image, test_package, db, monkeypatch)
+
+    def test_without_kraken_the_import_queues_the_thumbnail_alone(self, ingested_image, test_package, db, monkeypatch):
+        from fichero_server.importers import derivatives
+
+        kinds = self._queue(ingested_image, test_package, db, monkeypatch, kraken=False)
+
+        assert kinds == {derivatives.THUMBNAIL_KIND}
+
+    def test_the_job_segments_the_page_with_krakens_segmenter(self, ingested_image, test_package, db, monkeypatch):
+        from fichero_server.importers import derivatives
+        from fichero_server.recipes import regions
+
+        called: list[tuple] = []
+        monkeypatch.setattr(regions, "find_regions", lambda db_, docs, run, model, **kw: called.append((docs, model, kw["provider"])))
+
+        derivatives._segment_job(db, ingested_image.id)
+
+        assert called == [([ingested_image.id], "kraken:blla", "kraken")]
