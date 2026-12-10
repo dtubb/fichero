@@ -311,22 +311,22 @@ the other deleted; Stage 1 does that before anything else is built on the import
   offers Retry; Retry tries the bookmark, then the last folder used and the project's known roots, relinks what
   it finds and offers to relink the other missing originals of that folder. Still wanted: it is the fix at the
   place the person meets the fault.
-- `importer.originals.locate-folder-relinks-all` — **[PARTIAL]** (#6828) File ▸ Locate Originals takes a folder and
+- `importer.originals.locate-folder-relinks-all` — **[OK]** (#6733) File ▸ Locate Originals takes a folder and
   relinks every missing original under it, by name and size and then by checksum, and reports how many it
-  relinked and how many are still missing. *Built:* the plan and the relink
-  (`fichero-server/tests/unit/importers/test_locate_originals_5672.py`); the picked folder is granted before the plan
-  is asked for: access started on the panel URL, a read-write security-scoped bookmark minted, the engine granted,
-  and a refused mint stops the pick with the folder and the reason (#7076; `RefusedMintAtLibraryOpenTests`).
-  *Not built:* the sheet's sentence after a relink, "Relinked N. Still missing: M."
+  relinked and how many are still missing: "Relinked N. Still missing: M." The plan and the relink
+  (`fichero-server/tests/unit/importers/test_locate_originals_5672.py`); the sentence and the picked folder's
+  grant, access started on the panel URL, a read-write security-scoped bookmark minted, the engine granted, and a
+  refused mint stops the pick with the folder and the reason (#7076; `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`,
+  `RefusedMintAtLibraryOpenTests`).
 - `importer.originals.one-is-it-there-test` — **[PARTIAL]** (#6828) one test of "is this original there?" serves
   the sheet, the thumbnail and Retry, so they cannot disagree. *Built:* the engine's one test
   (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`). *Not built:* the sheet's counts ("All N
   originals were found.") and Retry using it.
-- `importer.originals.missing-check-is-bounded` — **[PARTIAL]** (#6828) asking which originals are missing costs
-  one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it.
-  *Built:* the engine's half (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`). *Not
-  built:* the app asks at every folder selected instead of once per open and after a relink, and looks each
-  page up in an array.
+- `importer.originals.missing-check-is-bounded` — **[OK]** (#6828) asking which originals are missing costs
+  one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it
+  (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`); the app asks once per open of the
+  project and again only after a relink, and looks each page up in a set
+  (`fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`).
 - `importer.missing-original-fails-in-words` — **[PARTIAL]** (#5818) a step that needs an original that is not
   there stops with a sentence that names the file and where it was last, and is never a blank page or a silent
   skip; a document resumed after a restart finds its source the same way. *Built:* the words
