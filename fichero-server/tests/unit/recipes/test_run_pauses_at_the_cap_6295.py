@@ -140,3 +140,33 @@ def test_a_real_batch_paused_at_the_cap_on_page_two_resumes_on_a_raise_and_reads
     db.execute("UPDATE jobs SET state = 'running' WHERE id = ?", [child])  # the step's run goes on
     runner.run(db, subject)
     assert asked == [pages, [pages[1]]], "page 1 is never read again"
+
+
+def test_a_raise_saved_in_set_up_resumes_the_run_paused_at_the_cap_and_the_guard_reads_it(db, resumed):
+    """The cap Set Up saves is the one the guard reads, and saving it is a raise like the raise-to button: the paused run goes on."""
+    from fichero_server.api.routes.system import recipes as routes
+
+    def save(cap):
+        routes._action_save_setup(db, routes.ProjectSetup(answers={"purposes": ["transcribe"], "cloud_spend_cap_usd": cap}), None)
+
+    library = str(routes._library(db))
+    save(100.5)
+    recipe, child = _parked_at(db, library)
+    save(100.5)
+    assert resumed == [], "an unchanged cap resumes nothing"
+    save(150)
+    assert spend.cap_usd(library) == 150.0
+    assert resumed == [child] and spend.stopped_at_cap([child]) is None
+
+
+def _parked_at(db, library):
+    runner.register_job_kinds()
+    recipe = jobs.enqueue(db, runner.KIND, "cap-test", detail=json.dumps(CHECKPOINT))
+    child = jobs.enqueue(db, "workflow", "thread-capped")
+    jobs.set_parent(db, child, recipe)
+    db.execute("UPDATE jobs SET state = 'paused' WHERE id = ?", [child])
+    spend._STOPPED_AT_CAP[child] = {**STOP, "caps": spend.caps_now(library)}
+    row = json.loads(jobs.read_job(db, recipe)["detail"])
+    row["awaiting"] = {"card": "x", "child": child}
+    jobs.save_detail(db, recipe, json.dumps(row), reason="Paused with its run")
+    return recipe, child
