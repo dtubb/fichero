@@ -1048,6 +1048,12 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if h is not None:
             _close_idle(lane, None, handles, procs, "its lane has no step left")
         return False
+    while lane["cursor"] < len(lane["steps"]) and lane["steps"][lane["cursor"]]["state"] == "dropped":  # local.train.steps-off-cursor-still-board
+        journal.append("queue", lane=lane["id"], step=lane["steps"][lane["cursor"]]["step"], state="cursor-advanced", detail="the cursor stood on a dropped step")
+        lane["cursor"] += 1
+        store(lane)
+    if lane["cursor"] >= len(lane["steps"]):
+        return False
     s = lane["steps"][lane["cursor"]]
     if (STACK_DEPTH[0] or s.get("stacked_on") or s.get("stack_held")) and lane.get("kind") != "external":
         if (stk := _stack(lane, s, procs, handles, chains, out)) is not None:
@@ -3473,9 +3479,10 @@ RECENT: list = []  # the last train results, newest last (kept with TRAIN_SIZE i
 
 
 def _waiting_for_train() -> list[tuple[dict, dict]]:
-    """[(lane, step)] of every lane's steps in flight in state `train`, oldest first (the train's queue order); a stacked step comes
-    right behind the step under it, and not at all while that one is not waiting (local.step.stacks-on-a-waiting-step)."""
-    got = sorted([(x, st) for x in filter(_ours, load()) for st in live_steps(x) if st["state"] == "train" and "train_back" not in st],
+    """[(lane, step)] of every step in state `train` of the lanes in [loop].only, wherever the lane's cursor stands, oldest first (the
+    train's queue order; local.train.steps-off-cursor-still-board); a stacked step comes right behind the step under it, and not at all
+    while that one is not waiting (local.step.stacks-on-a-waiting-step)."""
+    got = sorted([(x, st) for x in filter(_ours, load()) for st in x["steps"] if st["state"] == "train" and "train_back" not in st],
                  key=lambda p: p[1].get("train_since", 0))
     return _under_first(got)
 
@@ -3628,6 +3635,11 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     touches_app = procs.touches_app if procs else (lambda lane, step: True)
     waiting = _under_first([(x, s) for x, s in _waiting_for_train()
                             if not s.get("train_id") and not s.get("train_wait_land") and s.get("owed_wait_until", 0) <= _now()])  # a step another train holds is not taken twice; a held one is rebased first
+    first = {}  # one step per lane per train: of a lane's steps off the cursor, the earliest boards first (a stacked step rides with its base)
+    for x, s in waiting:
+        if not s.get("stacked_on"):
+            first[x["id"]] = min(first.get(x["id"], len(x["steps"])), x["steps"].index(s))
+    waiting = [(x, s) for x, s in waiting if s.get("stacked_on") or x["steps"].index(s) == first[x["id"]]]
     keys = {f"{x['id']}/{s['step']}" for x, s in waiting}
     # local.train.swift-down-holds-app-steps (2026-12-04 09:39-12:19: six trains cancelled on a Swift NOT RUN, each carrying an app step)
     down = check_tool.swift_down() if TRAIN[0].swift_down_holds_app_only else None
