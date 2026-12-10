@@ -119,3 +119,20 @@ def test_an_alert_a_person_answers_during_the_session_is_neither_answered_nor_pa
     assert answer_session.sweep(state / "root", ask=ask) == []
     assert queue.load()[0]["steps"][0]["state"] == "blocked"
     assert not _rows("answer")
+
+
+def test_an_open_question_alert_on_a_step_that_is_not_blocked_is_judged_once_without_the_model(state):
+    aid = _question(state)
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        lanes[0]["steps"][0]["state"] = "queued"
+        queue.save(lanes)
+    calls = []
+
+    def ask(root, prompt, model):
+        calls.append(prompt)
+        return "ACTION: none\nTEXT: x"
+    assert answer_session.sweep(state / "root", ask=ask) == []
+    assert answer_session.sweep(state / "root", ask=ask) == []
+    assert len(calls) <= 1
+    assert [(r["id"], r["ok"]) for r in _rows("answer")] == [(aid, False)]

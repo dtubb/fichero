@@ -12,7 +12,6 @@ from pathlib import Path
 
 from fichero_builder import journal, models, queue
 
-ACTIONS = ("send-back", "retry", "park")
 CAP = 12000  # characters of one file in the session's prompt
 SPEC = re.compile(r"docs/contributor_manual/specs/[\w./-]+\.md")
 
@@ -130,6 +129,9 @@ def sweep(root, ask=None) -> list[str]:
             else:
                 journal.append("answer", id=a["id"], action="none", text="a person decides: the guard data changes more than a lowered number", ok=False)
         elif a.get("what", "").startswith("WAITING:") and "send-back" in a.get("actions", []):
+            if s["state"] != "blocked":
+                journal.append("answer", id=a["id"], action="none", text="the step is no longer blocked", ok=False)
+                continue
             try:
                 reply = ask(root, prompt_of(root, a, s), models.for_role(models.load(root), "reviewer").model)
             except (RuntimeError, subprocess.SubprocessError, models.Question) as e:
@@ -141,7 +143,10 @@ def sweep(root, ask=None) -> list[str]:
                     now = queue.load()
                     ln = next((x for x in now if x["id"] == a["lane"]), None)
                     st = next((x for x in (ln or {}).get("steps", []) if x["step"] == a["step"]), None)
-                    if st is None or st["state"] != "blocked" or not _open(a):
+                    if not _open(a):
+                        continue
+                    if st is None or st["state"] != "blocked":
+                        journal.append("answer", id=a["id"], action="none", text="the step is no longer blocked", ok=False)
                         continue
                     _pending(a, text)
                     queue._park(ln, st, f"no ruling covers the question: {a['what'][:200]}")
