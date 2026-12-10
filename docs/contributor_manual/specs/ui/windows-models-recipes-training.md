@@ -60,6 +60,9 @@ On screen, as the owner answered on 2026-11-28 (`../../roadmap/questions.yaml`, 
   page, flow or document, joined on the canvas (today's node). The editor sidebar's palette lists the Tools.
 - **A Tool made of other tools is still a "Tool"**, with "made of 3 tools" (its count) as secondary text.
   "Compound tool" is not said on screen.
+- **What each Step is called** (proposed 2026-12-10, DRAFT until the owner rules): one name per Step, the one Set Up
+  shows, on every screen; the names, the screens that differ today and the rename table are in
+  `../source/recipe-designer.md`, "The names a person sees".
 - **"Run steps…"** is the unsaved sequence the bar runs over a selection; saving it makes a Recipe.
 - **"Stage" is dropped.** Set Up's pages are pages of steps, and Training says Step.
 - **"Workflow", "chain" and "node" appear on no screen.** "Action" stays the engine's audited, undoable edit, never
