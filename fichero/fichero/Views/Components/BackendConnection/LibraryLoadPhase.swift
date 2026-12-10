@@ -44,7 +44,7 @@ enum LibraryLoadPhase: Equatable {
     /// - Parameters:
     ///   - enginePhase: the single connection-state source.
     ///   - ownership: decides "Starting engine…" vs "Connecting…".
-    ///   - hasLoadedSuccessfully: a collection load has succeeded at least once.
+    ///   - loadState: the project's one load state on `LibraryManager`; a failed load shows its own reason.
     ///   - isFetching: a collection load is in flight.
     ///   - isEmpty: the loaded collection has no rows.
     ///   - engineDetail: the honest engine-failure sentence, supplied by
@@ -53,7 +53,7 @@ enum LibraryLoadPhase: Equatable {
     static func resolve(
         enginePhase: EngineSession.Phase,
         ownership: ConnectionPresentation.EngineOwnership,
-        hasLoadedSuccessfully: Bool,
+        loadState: LibraryLoadState,
         isFetching: Bool,
         isEmpty: Bool,
         engineDetail: String,
@@ -69,8 +69,9 @@ enum LibraryLoadPhase: Equatable {
         case .ready:
             break
         }
+        if case .failed(let reason) = loadState { return .failed(message: reason) }
         if let loadErrorMessage { return .failed(message: loadErrorMessage) }
-        if isFetching || !hasLoadedSuccessfully { return .loadingDocuments }
+        if isFetching || loadState != .loaded { return .loadingDocuments }
         return isEmpty ? .empty : .loaded
     }
 }

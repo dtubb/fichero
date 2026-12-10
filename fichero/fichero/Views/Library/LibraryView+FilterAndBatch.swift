@@ -319,7 +319,7 @@ extension LibraryView {
         LibraryLoadPhase.resolve(
             enginePhase: appState.engine.phase,
             ownership: ConnectionPresentation.EngineOwnership.current(),
-            hasLoadedSuccessfully: isConnected,
+            loadState: libraryManager.loadState(for: windowState.libraryId),
             isFetching: isCollectionLoading,
             isEmpty: isCollectionEmpty,
             engineDetail: engineStatusDetail,
