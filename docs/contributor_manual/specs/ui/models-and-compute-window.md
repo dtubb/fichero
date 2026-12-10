@@ -84,10 +84,10 @@ Inspector), Activity's run controls in the toolbar, Activity's verb pattern. The
 | The HPC clusters view, "Where models run" | the window: Clusters, a row and a page per cluster | built in part (`models.settings.clusters-leave-settings`) |
 | Hugging Face: the token, the Jobs target | the token on Hugging Face's provider page (Cloud); Hugging Face Jobs a row under Clusters | built in part (`models.place.hf-jobs`) |
 | Trained models and their scores | the window: rows under Local | not drawn yet (`models.trained.are-rows`) |
-| Allow cloud AI services, the monthly and daily caps (`CloudCapsSection`) | **open question 1** | today they are drawn on the window's Defaults page |
+| Allow cloud AI services, the monthly and daily caps (`CloudCapsSection`) | the window: a native section on the Defaults page, shown read-only on each cloud provider's page (owner, 2026-12-09) | today the old Settings view draws them there |
 | Run Automatically, the speed control | Settings (Activity's) | unchanged |
 
-Settings › AI, after the move, is a link "Open Models & Cluster…" and whatever open question 1 leaves there.
+Settings › AI, after the move, is only a link "Open Models & Cluster…" (owner, 2026-12-09).
 
 ## The window
 
@@ -481,9 +481,11 @@ button is the fix of its newest failure when it has one, else its state verb.
 - `models.settings.one-download-location` — **[GAP]** (#6747) one folder where models are kept, chosen on the Downloads
   page, an external disk allowed; the page says the space used and Reveal in Finder opens it; a missing disk says so and
   offers to download again or pick the folder.
-- `models.settings.keeps-preferences` — **[GAP]** (#4307, #4665; app) Settings › AI holds the link to the window and
-  only what the owner rules is a preference there (open question 1: Allow cloud and the caps); no provider, key,
-  default, download or cluster is reachable from Settings.
+- `models.settings.keeps-preferences` — **[GAP]** (#4307, #4665; app) Settings › AI holds only the link to the window
+  (owner, 2026-12-09: everything about models and where they run moves out of Settings into the window). Allow cloud and
+  the monthly and daily caps are a native section of the window's Defaults page, and each cloud provider's page shows
+  whether cloud is allowed and what is spent of the cap, with a button to that section; no provider, key, default,
+  download, cluster, Allow cloud or cap is reachable from Settings.
 - `models.settings.deep-links-still-land` — **[GAP]** (#4307, #6354; app) an alert's `open-settings` link with
   `settings.ai.providers` opens the window on that provider's page with the key field focused; `settings.ai.localModels`
   opens Downloads. Today the link opens Settings.
@@ -562,7 +564,7 @@ are this milestone, in order; Stage 5 waits on other specs.
 - Depends on: 2.1
 - Size: M
 
-#### Step 2.3 — Native Defaults and Downloads pages; the models folder (#6747)
+#### Step 2.3 — Native Defaults (with Allow cloud and the caps) and Downloads pages; the models folder (#6747)
 - Where: app; a Fichero Server route for the models folder where none exists
 - Behaviours: `models.window.native-pages-only`, `models.sidebar.default-models-and-downloads-are-items`, `models.row.download-reports-bytes`, `models.settings.one-download-location`
 - Tests: fichero/Tests/Unit/general/Views/Settings/AISettingsPlacementTests.swift (extended), a source test that the window constructs no Settings view (new)
@@ -728,13 +730,9 @@ Owed with their steps: a model row's own button (Step 1.1), `models.cluster.test
 
 ## Open questions for the owner
 
-1. **Where do Allow cloud and the cloud spending caps live?** Today they are drawn on the window's Defaults page, because
-   that page is the old Settings view. The spec of 2026-11-18 kept them in Settings as preferences; the manager's ruling
-   of 2026-11-30 (question 8 of the three-windows spec) said the same: Settings keeps Allow cloud, the caps and the link.
-   **Recommended:** Settings. They are a permission and a limit over every project, not a thing with a state; the window
-   shows each read-only where it bears (a cloud provider's page says whether cloud is allowed and what is spent of the
-   cap, with a button that opens Settings). Steps 2.3 and 2.4 are written to this; if the owner rules the Defaults page
-   instead, `models.settings.keeps-preferences` changes by one line and Step 2.3 keeps the section in its native page.
+1. **Where do Allow cloud and the cloud spending caps live?** Ruled by the owner on 2026-12-09: in the window. All of
+   the AI settings move out of Settings into the Models window; Settings › AI keeps only the link
+   (`models.settings.keeps-preferences`). This replaces the 2026-11-18 spec line and the manager's 2026-11-30 ruling.
 2. **The Shared Fichero Projects section: this release or later?** It needs a new Fichero Server route listing the Macs
    sharing with this one (Step 3.3); nothing feeds the section today, so it always shows its empty line.
    **Recommended:** later, after sharing between two Macs is itself solid (`transport/sharing-two-macs.md`). Until then
