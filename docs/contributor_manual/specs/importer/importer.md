@@ -281,15 +281,16 @@ the other deleted; Stage 1 does that before anything else is built on the import
   job row per page and stage. *Built:* a waiting, paused or running row is reused
   (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`); a page whose thumbnail job is done and
   that is still pending gets no second thumbnail row at open, and still gets its embed row (same test file).
-- `importer.resume.an-interrupted-import-is-offered-again` — **[PARTIAL]** (#7246) an import cut off by a quit or
+- `importer.resume.an-interrupted-import-is-offered-again` — **[OK]** (#7246) an import cut off by a quit or
   a crash is remembered in the project and offered at the next open: "Import of Letters stopped at 1,000 of
-  2,000 files", Continue or Dismiss. *Built:* the import's own job row, held at open, and Continue running it
-  again with no page twice (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`). *Not built:*
-  the sentence does not say "stopped at"; Dismiss is untested.
-- `importer.resume.launch-alert-is-one-row-per-queue` — **[PARTIAL]** (#7246) what the quit stopped is listed as
-  one item for the import's queue, and Continue is one statement however many pages it holds. *Built:* one item
-  and one UPDATE (`fichero-server/tests/unit/execution/test_continue_is_one_statement.py`). *Not built:* the item
-  is named for the queue, not "Prepare pages"; the alert itself has not been run against the one-item list.
+  2,000 files", Continue or Dismiss. The import's own job row is held at open, Continue runs it again with no page
+  twice, and deleting the offered row removes it and runs nothing
+  (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`).
+- `importer.resume.launch-alert-is-one-row-per-queue` — **[OK]** (#7246) what the quit stopped is listed as
+  one item for the import's queue, named "Processing imported pages, N pages", and Continue is one statement however
+  many pages it holds. One item and one UPDATE
+  (`fichero-server/tests/unit/execution/test_continue_is_one_statement.py`); the app's alert shows the one-item list as
+  one line (`fichero/Tests/Unit/general/Models/ActivityLaunchAlertTests.swift`).
 
 ### Linked and copied originals
 
