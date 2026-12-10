@@ -19,7 +19,7 @@ from fichero_server.core.timeutil import utc_now
 from fichero_server.db.manager import db_manager
 from fichero_server.execution import jobs
 from fichero_server.workflows import page_retry
-from fichero_server.workflows.run_account import build_account
+from fichero_server.workflows.run_account import build_account, sitting_estimate
 from tests.unit.jobs.test_runs_are_jobs import (  # noqa: F401
     _execute,
     _status,
@@ -249,15 +249,15 @@ def test_compute_run_interrupted_on_start__pages_done_are_kept():
 def test_activity_run_account__a_running_run_says_what_it_waits_for_its_estimate_and_peak_memory():
     """While a run runs its account says what a page waits for (a memory wait, #5537), the time left at
     its own pace, and the peak memory so far."""
-    state = {"files": ["/a", "/b", "/c", "/d"], "parallel_results": {"read": [
-        {"file": "/a", "index": 0, "total": 4, "success": True, "result": {}}]}}
-    now = utc_now()
+    state = {"files": ["/a", "/b", "/c", "/d", "/e", "/f"], "parallel_results": {"read": [
+        {"file": f"/{c}", "index": i, "total": 6, "success": True, "result": {}} for i, c in enumerate("abc")]}}
     account = build_account(
-        status="running", reason=None, state=state, started_at=now - timedelta(seconds=60), now=now,
+        status="running", reason=None, state=state,
         waiting_reason="Waiting: memory is tight: Qwen needs about 3.9 GB, this Mac has about 1.8 GB free",
         live_peaks={"engine_peak_memory_bytes": 2_000_000_000, "model_server_peak_memory_bytes": 3_500_000_000})
     assert account.waiting_reason.startswith("Waiting: memory is tight")
-    assert account.estimate_seconds_left == 180.0
+    now = utc_now()
+    assert sitting_estimate(account, now - timedelta(seconds=60), 0, now) == 60.0
     assert (account.engine_peak_memory_bytes, account.model_server_peak_memory_bytes) == (2_000_000_000, 3_500_000_000)
     assert account.offer is None
 

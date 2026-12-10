@@ -184,7 +184,7 @@ def done_row_words(state: dict[str, Any] | None) -> str | None:
 
 
 def build_account(*, status: str | None, reason: str | None, state: dict[str, Any] | None,
-                  pending_writes: Iterable[Any] = (), started_at: datetime | None = None,
+                  pending_writes: Iterable[Any] = (),
                   run_usage: dict[str, Any] | None = None, live_peaks: dict[str, int] | None = None,
                   waiting_reason: str | None = None, scope_ids: list[str] | None = None,
                   now: datetime | None = None) -> RunAccount:
@@ -238,10 +238,6 @@ def build_account(*, status: str | None, reason: str | None, state: dict[str, An
         reason=reason if run_state in ("failed", "cancelled", "interrupted") else None,
         interrupted=run_state == "interrupted",
     )
-    finished = len(done) + len(failed)
-    if run_state == "running" and started_at is not None and finished and left:
-        elapsed = (ensure_utc(now or utc_now()) - ensure_utc(started_at)).total_seconds()
-        account.estimate_seconds_left = round(max(0.0, elapsed) / finished * left, 1)
     usage = run_usage if isinstance(run_usage, dict) else {}
     for name in ("engine_peak_memory_bytes", "model_server_peak_memory_bytes"):
         setattr(account, name, (live_peaks or {}).get(name) or usage.get(name))
@@ -316,6 +312,32 @@ def _title_failed_pages(db: Any, failures: list[PageFailure]) -> None:
         failure.page = page_title(parent, doc, doc.sequence or 1) if parent else page_title(doc, None, doc.sequence or 1)
 
 
+# The pages a run had settled, and when, the first time this engine saw it running in this sitting. A sitting ends when the run is
+# seen in any other state (paused, waiting for a person, ended), so days of rest or a pause never count as pace.
+_SITTINGS: dict[str, tuple[datetime, int]] = {}
+#: Pages finished in a sitting before the time left is said: one page's time says nothing about the next.
+MIN_PAGES_FOR_AN_ESTIMATE = 3
+
+
+def sitting_estimate(account: RunAccount, since: datetime, done_at_start: int, now: datetime) -> float | None:
+    """Seconds left at the pace of the pages finished since `since` (this sitting), or None before `MIN_PAGES_FOR_AN_ESTIMATE`
+    of them are done (`activity.summary.eta-basis`)."""
+    made = account.pages_done + account.pages_failed - done_at_start
+    elapsed = (ensure_utc(now) - ensure_utc(since)).total_seconds()
+    if made < MIN_PAGES_FOR_AN_ESTIMATE or elapsed <= 0 or not account.pages_left:
+        return None
+    return round(elapsed / made * account.pages_left, 1)
+
+
+def _estimate_for_this_sitting(thread_id: str, account: RunAccount, now: datetime | None = None) -> None:
+    now = now or utc_now()
+    if account.state != "running":
+        _SITTINGS.pop(thread_id, None)
+        return
+    since, start = _SITTINGS.setdefault(thread_id, (now, account.pages_done + account.pages_failed))
+    account.estimate_seconds_left = sitting_estimate(account, since, start, now)
+
+
 async def run_account(db: Any, thread_id: str, *, run: Any = None, state: dict[str, Any] | None = None,
                       pending_writes: Iterable[Any] | None = None) -> RunAccount | None:
     """The account of one run, or None when the project has no record of it. `run`, `state` and
@@ -338,9 +360,10 @@ async def run_account(db: Any, thread_id: str, *, run: Any = None, state: dict[s
     # that stalled the whole engine, health included, for seconds.
     waiting = await asyncio.to_thread(waiting_reason, db, thread_id)
     account = build_account(status=run.status, reason=run.error, state=state, pending_writes=pending_writes or (),
-                            started_at=getattr(run, "started_at", None), run_usage=getattr(run, "run_usage", None),
+                            run_usage=getattr(run, "run_usage", None),
                             live_peaks=_live_peaks(thread_id), waiting_reason=waiting,
                             scope_ids=scope.get("resolved_ids") or scope.get("requested_ids"))
+    _estimate_for_this_sitting(thread_id, account)
     await asyncio.to_thread(_title_failed_pages, db, account.failures)
     if account.state in ("done", "failed", "cancelled", "interrupted"):
         if len(_FINISHED) >= _FINISHED_LIMIT:
