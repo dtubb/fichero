@@ -734,7 +734,10 @@ def _chain_is_identity(operations: list[dict]) -> bool:
         name = str(op.get("op", "")).strip().lower()
         if name in {"mark_blank", "segment", "flip_horizontal", "flip_vertical"}:
             image = apply_operation(image, op)
-        elif name == "rotate" and float((op.get("params") or {}).get("angle", 0)) % 90 == 0:
+        elif (
+            name == "rotate"
+            and float((op.get("params") or {}).get("angle", 0)) % 90 == 0
+        ):
             image = apply_operation(image, op)
         else:
             return False
@@ -768,7 +771,8 @@ def resolve_edited_source(
     _load_pil()
     if Image is None:
         raise RuntimeError("Pillow is required to render saved image edits")
-    if _chain_is_identity(operations):  # nothing to re-encode: the photograph itself is the edited page (#7409)
+    # Nothing to re-encode: the photograph itself is the edited page (#7409).
+    if _chain_is_identity(operations):
         return source
     version = int(chain.updated_at.timestamp() * 1_000_000)
     cache = _edited_folder(db.path.parent, doc.id) / f"{doc.id}__p{page}__{version}.jpg"
