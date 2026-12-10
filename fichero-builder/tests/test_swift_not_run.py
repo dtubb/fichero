@@ -678,7 +678,7 @@ def test_a_red_build_rung_names_the_row_that_failed_and_puts_the_compiler_errors
     assert "TEST BUILD SUCCEEDED" not in said, "the green Mac row's tail is not the findings"
 
 
-def test_a_runner_fault_benches_every_slot_of_its_machine_for_two_hours_and_a_canary_there_ends_no_down_fact(state, monkeypatch):
+def test_a_runner_fault_benches_every_slot_of_its_machine_for_two_hours_and_a_fit_canary_there_lifts_the_bench_and_ends_the_down_fact(state, monkeypatch):
     """local.check.swift-runner-benched (2026-12-06 00:10-02:05: the iMac's TCC deny failed gate, gate2, gate3, gate5, gate6 in turn,
     each right after a canary on gate said fit and ended the down fact)."""
     runs = []

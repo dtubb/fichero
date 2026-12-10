@@ -3766,8 +3766,8 @@ def _swift_canary_record(host: str, out: dict) -> dict:
     journal.append("check", state="swift-canary", rung="swift-canary", runner=host, fit=out["fit"], why=out["why"], cases=out["cases"])
     if out["fit"] is False:
         _rung_alert(f"swift-canary-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"the Swift canary says {host} is unfit: {out['why']}")
-    elif out["fit"] and host.partition(":")[0] not in swift_benched() and not swift_held_lately():  # a benched machine's canary passes where
-        # its real runs fail, and a canary runs where the route lets no Swift run go (2026-12-06 08:21-12:47: fit, a train, held, down)
+    elif out["fit"] and host.partition(":")[0] not in swift_benched() and not swift_held_lately():  # a canary runs where the route lets no
+        # Swift run go (2026-12-06 08:21-12:47: fit, a train, held, down), so a held spell keeps the fact
         swift_down_ran(False, host)  # a case ran there: the down fact ends (it counts toward no green and is no Swift rung)
     return out
 
