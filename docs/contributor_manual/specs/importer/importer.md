@@ -266,20 +266,21 @@ the other deleted; Stage 1 does that before anything else is built on the import
   size and date match what its import recorded (`fichero-server/tests/unit/importers/test_ingest_dedup_scope.py`,
   `fichero-server/tests/unit/importers/test_a_linked_file_is_read_once.py`). A file changed without its size or
   date changing is not noticed; that is the trade rsync makes and it is accepted here.
-- `importer.resume.jobs-are-queued-with-each-batch` — **[PARTIAL]** (#7245) a page's thumbnail job is written in
+- `importer.resume.jobs-are-queued-with-each-batch` — **[OK]** (#7245) a page's thumbnail job is written in
   the transaction that saves the page, so thumbnails start while the folder is still coming in and a quit leaves
   no page without its job. *Built:* for the folder route
-  (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`). *Not built:* the synchronous
-  `import.folder` action, which the command line uses, writes no import row.
+  (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`); the synchronous `import.folder` action, which
+  the command line uses, writes its own import row when none is running for the folder and ends it done, cancelled or
+  failed (same test file).
 - `importer.resume.held-queue-is-not-stalled` — **[PARTIAL]** (#7245) after a restart the pages that wait for
   Continue are shown as held, counted from where they were, and never called stalled. *Built:* held, and no
   stall said (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`). *Not built:* after
   Continue the count starts at 0 of the held pages, not at the thumbnails already made; the open still reads
   every pending page whole.
-- `importer.resume.no-twin-rows-at-open` — **[PARTIAL]** (#7245; related #6209, #6595) opening a project leaves one
+- `importer.resume.no-twin-rows-at-open` — **[OK]** (#7245; related #6209, #6595) opening a project leaves one
   job row per page and stage. *Built:* a waiting, paused or running row is reused
-  (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`). *Not built:* a page whose job had
-  finished while the page was still pending gets a second row.
+  (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`); a page whose thumbnail job is done and
+  that is still pending gets no second thumbnail row at open, and still gets its embed row (same test file).
 - `importer.resume.an-interrupted-import-is-offered-again` — **[PARTIAL]** (#7246) an import cut off by a quit or
   a crash is remembered in the project and offered at the next open: "Import of Letters stopped at 1,000 of
   2,000 files", Continue or Dismiss. *Built:* the import's own job row, held at open, and Continue running it
