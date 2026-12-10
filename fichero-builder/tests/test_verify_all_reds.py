@@ -1,4 +1,4 @@
-"""local.verify.all-reds-at-once (#7410): `verify-all --full` runs every package and whole-tests dir to the end and lists every red."""
+"""dev-workflows.run.verify-all-reds-at-once (#7410): `verify-all --full` runs every package and whole-tests dir to the end and lists every red."""
 from fichero_builder import check_tool
 
 CFG = check_tool.Config()
@@ -28,10 +28,3 @@ def test_reds_in_three_dirs_are_all_reported_in_one_verify_run_and_a_ladder_run_
 def test_the_engine_shaped_run_has_no_x_when_every_red_is_wanted():
     assert "'-x'" in check_tool.pytest_argv("/r", ["a/tests/t.py"], CFG)[-1]  # the argv is `python -I -c <script>`; the pytest args sit in the script
     assert "'-x'" not in check_tool.pytest_argv("/r", ["a/tests/t.py"], CFG, all_reds=True)[-1]
-
-
-def test_verify_asks_for_every_red(monkeypatch):
-    import inspect
-
-    from fichero_builder import verify
-    assert "all_reds=True" in inspect.getsource(verify.verify)

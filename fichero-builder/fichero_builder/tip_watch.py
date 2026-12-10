@@ -151,7 +151,7 @@ def _record(env: Env, st: dict, tip: str, rungs: list, now: float) -> None:
     reds = sorted({c for r in _red(rungs) for c in r.cases})
     whole = next((r for r in rungs if r.name == WHOLE), None)
     env.row("tip", sha=tip, ok=not reds and all(r.ok for r in rungs), counts=whole.counts if whole else {}, reds=reds, new=[c for c in reds if c not in st.get("reds", [])])
-    st["reds_before"], st["reds"] = st.get("reds", []), reds
+    st["reds"] = reds
     if rungs and all(r.ok for r in rungs):
         _green(tip, now, whole.counts if whole else {})
 
@@ -171,17 +171,30 @@ def whole_green() -> str:
         return ""
 
 
-def _new_whole_cases(rung: Rung, st: dict) -> tuple:
-    """The whole-suite rung's failing cases that are neither on the base-reds list (pytest-base-reds.json) nor red at the previous cycle: the only
-    ones that may open an escape. Any other rung keeps its cases."""
-    if rung.name != WHOLE:
-        return rung.cases
+def _base_reds() -> set:
+    """The failing pytest ids already on the base-reds list (pytest-base-reds.json): the nightly tolerates them, so does the watch."""
     from fichero_builder import check_tool
     try:
-        known = set(json.loads((state_file().parent / check_tool.BASE_REDS_FILE).read_text()))
+        return set(json.loads((state_file().parent / check_tool.BASE_REDS_FILE).read_text()))
     except (OSError, ValueError):
-        known = set()
-    return tuple(c for c in rung.cases if c not in known and c not in st.get("reds_before", []))
+        return set()
+
+
+def _new_whole_cases(rung: Rung) -> tuple:
+    """The whole-suite rung's failing cases that are not on the base-reds list: the only ones that may open an escape. Any other rung keeps its cases."""
+    if rung.name != WHOLE:
+        return rung.cases
+    known = _base_reds()
+    return tuple(c for c in rung.cases if c not in known)
+
+
+def tolerated(rungs: list) -> list:
+    """A whole-suite rung whose every failing case is a known base red counts as green (the nightly's rule), so it neither keeps the tip red,
+    nor freezes last_green, nor costs a second verify-all --full; its cases stay on the rung."""
+    for r in rungs:
+        if r.name == WHOLE and r.ok is False and r.cases and not _new_whole_cases(r):
+            r.ok, r.why = True, "only known base reds"
+    return rungs
 
 
 def _red(rs: list) -> list:
@@ -202,7 +215,7 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
     if tip == st.get("watched") and not st.get("not_run"):
         return "unmoved"
     st["watched"], st["watched_at"] = tip, now
-    rungs = counted(env.run_all(tip, st.get("last_green", "")))
+    rungs = tolerated(counted(env.run_all(tip, st.get("last_green", ""))))
     env.row("tip-watch", sha=tip, rungs=[{"rung": r.name, "ok": r.ok, "runner": r.runner, "why": r.why} for r in rungs])
     _record(env, st, tip, rungs, now)
     if lost := [r for r in rungs if r.ok is None]:  # NOT RUN: last-green does not move; retried next cycle
@@ -229,7 +242,7 @@ def cycle(cfg: Cfg, env: Env, now: float | None = None, st: dict | None = None) 
         write(st)
         return "not-run"
     for r in still:
-        r.cases = _new_whole_cases(r, st)
+        r.cases = _new_whole_cases(r)
     if not (still := [r for r in still if r.cases]):  # only known base reds, or reds the previous cycle already had: recorded in the tip row, no escape
         write(st)
         return "known-red"
@@ -271,7 +284,7 @@ def _open_escape(cfg: Cfg, env: Env, st: dict, now: float) -> str:
     if tip == esc["sha"] or now - st.get("watched_at", 0) < cfg.every_min * 60:  # nothing landed since, or not due: no rung runs
         return "waiting"
     st["watched_at"] = now
-    rungs = counted(env.run_all(tip, st.get("last_green", "")))
+    rungs = tolerated(counted(env.run_all(tip, st.get("last_green", ""))))
     _record(env, st, tip, rungs, now)
     if rungs and all(r.ok for r in rungs):
         env.row("escape-closed", sha=tip, step=esc["step"])

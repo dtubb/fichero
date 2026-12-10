@@ -5886,8 +5886,8 @@ The landed tip:
 - `local.tip.whole-suite-rung` [PARTIAL] (#7410) — a train runs only the whole-tests dirs a step owes, so reds landed green. The tip watch
   has one more rung, `whole-suite`: `verify-all --full` (the WHOLE Python suite and the guards) on `[nightly].check_runner`, in a clone of its
   own (never the nightly's), bisected by one pytest id per landing. Each cycle writes a `tip` journal row (sha, ok, counts, reds, new reds)
-  and, when every rung ran green, the state file `tip-green.json` (sha, time, counts); a red case that is new (not in `pytest-base-reds.json`, not red at the previous cycle) goes through the watch's escape, bisected from the sha in
-  `tip-green.json`: a fix step on the owning lane, an alert when none owns it; with no whole-rung green yet it raises one alert and holds, files and reverts nothing. Left: it runs only with `[tip].every_min` in `harness.toml` (pinned: the manager sets 180).
+  and, when every rung ran green, the state file `tip-green.json` (sha, time, counts); a red case that is not in `pytest-base-reds.json` goes through the watch's escape, bisected from the sha in
+  `tip-green.json`: a fix step on the owning lane, an alert when none owns it; with no whole-rung green yet it raises one alert and holds, files and reverts nothing. A whole rung whose every red is a known base red counts as green. Left: it runs only with `[tip].every_min` in `harness.toml` (pinned: the manager sets 180).
   Tests: `fichero-builder/tests/test_tip_watch.py::test_the_whole_suite_rung_red_is_one_escape_with_a_tip_row_and_a_tip_green_file_only_from_a_green`,
   `::test_a_whole_suite_red_with_no_whole_green_or_only_base_reds_holds_nothing_and_reverts_nothing`,
   `::test_a_red_already_red_at_the_previous_cycle_is_not_new_and_a_green_tip_writes_tip_green_json`,

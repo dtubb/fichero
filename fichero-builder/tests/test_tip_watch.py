@@ -187,10 +187,31 @@ def test_a_whole_suite_red_with_no_whole_green_or_only_base_reds_holds_nothing_a
     tip_watch.write({"last_green": "g0"})  # a green the whole rung never checked
     assert tip_watch.cycle(ON, env, now=1) == "known-red"
     assert not f.held and not f.fixes and "escape" not in tip_watch.read() and len(f.alerts) == 1
-    tip_watch.write({**tip_watch.read(), "watched": "old", "reds": []})
+    tip_watch.write({**tip_watch.read(), "watched": "old"})
     assert tip_watch.cycle(ON, env, now=2) == "known-red" and len(f.alerts) == 1, "one alert, not one per cycle"
     _whole_green()
     (journal.STATE / "pytest-base-reds.json").write_text('{"t/test_a.py::test_x": {}}')
     tip_watch.write({"last_green": "g0", "watched": "old"})
-    assert tip_watch.cycle(ON, env, now=3) == "known-red" and not f.held and not f.fixes and not f.reverts
+    assert tip_watch.cycle(ON, env, now=3) == "green" and not f.held and not f.fixes and not f.reverts
     assert tip_watch.held_areas() == set()
+
+
+def test_a_new_whole_suite_red_whose_first_cycle_lost_its_rerun_runner_opens_the_escape_on_the_next_cycle():
+    tip_watch.write({"last_green": "g0"})
+    _whole_green()
+    red = Rung(tip_watch.WHOLE, False, ("t/test_a.py::test_x",), "imac")
+    f = Fake(results=[red], rerun=Rung(tip_watch.WHOLE, None, (), "", "runner lost"))
+    assert tip_watch.cycle(ON, f.env(), now=1) == "not-run" and not f.held
+    f.rerun_res = Rung(tip_watch.WHOLE, False, ("t/test_a.py::test_x",), "imac")
+    assert tip_watch.cycle(ON, f.env(), now=2) == "escape" and f.held == ["app"] and f.fixes
+
+
+def test_a_whole_suite_rung_red_only_on_known_base_reds_is_green_for_the_tip_and_runs_no_rerun_and_closes_an_open_escape():
+    (journal.STATE / "pytest-base-reds.json").write_text('{"t/test_a.py::test_x": {}}')
+    base = Rung(tip_watch.WHOLE, False, ("t/test_a.py::test_x",), "imac")
+    f = Fake(results=[Rung("unit", True, runner="imac"), base], rerun=Rung("unit", None))
+    assert tip_watch.cycle(ON, f.env(), now=1) == "green" and tip_watch.read()["last_green"] == "t1"
+    assert (journal.STATE / "tip-green.json").exists()
+    tip_watch.write({"last_green": "g0", "escape": {"step": "s", "rung": "unit", "cases": [], "area": "app", "lane": "L", "sha": "t0", "at": 1, "landing": "x"}})
+    g = Fake(tip="t2", results=[Rung("unit", True, runner="imac"), Rung(tip_watch.WHOLE, False, ("t/test_a.py::test_x",), "imac")])
+    assert tip_watch.cycle(ON, g.env(), now=10_000) == "green" and tip_watch.held_areas() == set()

@@ -146,3 +146,11 @@ def test_a_guards_red_on_a_check_tree_that_is_not_a_git_repository_rebuilds_the_
     assert len(rec) == 1 and rec[0]["rule"] == "check-tree-rebuilt" and rec[0]["rung"] == "guards" and rec[0]["ok"]
     runs.clear(), made.clear(), broken.update({"t4", "t2"})
     assert not verify.verify(root, jail_required=False, full=True)["parts"]["guards"]["ok"] and runs == ["t2", "t4"], "once: the second red stands"
+
+
+def test_the_suite_part_asks_for_every_red(world, monkeypatch):
+    root, _seen, _ok = world
+    asked = []
+    monkeypatch.setattr(check_tool, "green_runs", lambda tree, files, whole, cfg, t, all_reds=False: (asked.append(all_reds), {"ok": True})[1])
+    monkeypatch.setattr(check_tool, "load", lambda r: check_tool.Config(build_paths=("fichero/",)))
+    assert verify.verify(root, jail_required=False)["ok"] and asked == [True]
