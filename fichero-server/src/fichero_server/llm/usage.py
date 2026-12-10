@@ -104,6 +104,16 @@ class ModelCallUsage(BaseModel):
     priced: bool = False
     """True when ``cost_usd`` is a defensible number (including a free 0.0)."""
 
+    provider_cost_usd: float | None = None
+    """What the provider itself charged for this call (OpenRouter's ``usage.cost``), when it said (#7331)."""
+
+    resolved_model: str | None = None
+    """The model an ``~alias`` resolved to, from the provider's answer; priced by when the alias has no price (#7331)."""
+
+    cost_source: str | None = None
+    """``provider`` (the provider's own charge) or ``price_list`` (tokens times the listed price); None when unpriced.
+    A price-list cost is an estimate wherever it is shown (#7331)."""
+
     free: bool = False
     """True when the call genuinely cost nothing (on-device / built-in)."""
 
@@ -192,12 +202,22 @@ def usage_from_message(message: Any) -> dict[str, int] | None:
             cache_read = int(details.get("cache_read") or 0)
         except (TypeError, ValueError):
             cache_read = 0
-    return {
+    out = {
         "input_tokens": int(usage.get("input_tokens") or 0),
         "output_tokens": int(usage.get("output_tokens") or 0),
         "total_tokens": int(usage.get("total_tokens") or 0),
         "cache_read_tokens": cache_read,
     }
+    meta = getattr(message, "response_metadata", None)
+    if isinstance(meta, dict):
+        raw = meta.get("token_usage")
+        cost = raw.get("cost") if isinstance(raw, dict) else None
+        if isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost >= 0:
+            out["provider_cost_usd"] = float(cost)
+        resolved = meta.get("model_name") or meta.get("model")
+        if isinstance(resolved, str) and resolved:
+            out["resolved_model"] = resolved
+    return out
 
 
 def _registry_entry(model: str, provider: str = "") -> dict[str, Any] | None:
@@ -260,6 +280,8 @@ def price_call(entry: dict[str, Any] | ModelCallUsage) -> ModelCallUsage:
         estimated=bool(entry.get("estimated")),
         method=entry.get("method"),
         place=entry.get("place"),
+        provider_cost_usd=entry.get("provider_cost_usd"),
+        resolved_model=entry.get("resolved_model"),
     )
 
     if provider_is_free(call.provider, call.place):
@@ -267,7 +289,13 @@ def price_call(entry: dict[str, Any] | ModelCallUsage) -> ModelCallUsage:
         # machine. "$0.00" here is a claim, not a placeholder.
         return call.model_copy(update={"cost_usd": 0.0, "priced": True, "free": True})
 
+    if call.provider_cost_usd is not None:  # the provider's own charge beats any price list (#7331)
+        return call.model_copy(update={"cost_usd": call.provider_cost_usd, "priced": True, "free": False,
+                                       "cost_source": "provider"})
+
     registry = _registry_entry(call.model, call.provider)
+    if not registry and call.resolved_model:  # an `~alias` is priced by the model it resolved to
+        registry = _registry_entry(call.resolved_model, call.provider)
     if not registry:
         return call
     input_cost = registry.get("input_cost_per_token")
@@ -280,7 +308,7 @@ def price_call(entry: dict[str, Any] | ModelCallUsage) -> ModelCallUsage:
     cache_cost = registry.get("cache_read_input_token_cost")
     cost = fresh_input * input_cost + max(call.output_tokens, 0) * output_cost
     cost += cached * (cache_cost if cache_cost is not None else input_cost)
-    return call.model_copy(update={"cost_usd": cost, "priced": True, "free": False})
+    return call.model_copy(update={"cost_usd": cost, "priced": True, "free": False, "cost_source": "price_list"})
 
 
 def aggregate_usage(entries: Iterable[dict[str, Any] | ModelCallUsage]) -> UsageTotals:
