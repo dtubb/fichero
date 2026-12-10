@@ -174,7 +174,7 @@ def red_detail(output: str) -> str:
 class Runners:
     """What the nightly does to the world; each takes the frozen sha and returns (rc, output). The tests replace them."""
     head: Callable[[], str]               # the integration head now
-    check: Callable[[str], tuple]         # verify-all --full in a clean tree at sha on check_runner
+    check: Callable[..., tuple]           # (sha, part='check') verify-all --full in a clean tree at sha on check_runner
     dmg: Callable[[str], tuple]           # a clean tree at sha, auto-notes, then the dev DMG on build_machine
     smoke: Callable[[str], tuple]         # the smoke of that DMG on smoke_machine
     publish: Callable[[str], tuple]       # the GitHub dev prerelease and TestFlight
@@ -183,6 +183,7 @@ class Runners:
     cleanup: Callable[[str], tuple] | None = None  # after a green publish: the local DMGs, archives and staging of that and older releases are deleted
     sizes: Callable[[], str] | None = None         # the build folders' sizes, one line each, for the report
     tip: Callable[[str, str, str], tuple] | None = None  # (plan, sha, night) -> one plan of tip_full.PLANS on the frozen sha; None = off
+    probe: Callable[[str, str], bool] | None = None  # (sha, pytest id) -> the test fails at that sha, in its own clone (the tip watch's bisect)
     tree: str = ""                                 # the worktree of the base-reds-now lane, where the tip run's steps are queued
     ci: Callable[[str, str], tuple] | None = None  # (sha, night) -> hosted CI on the frozen sha (local.ci.nightly-gate-on-the-frozen-sha); None = off
 
@@ -337,11 +338,18 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
         # excluded: .gitignore's `.venv/` matches a directory, not a link, so the link would make the clone read as dirty
         return f" && ln -sfn {_q(venv)} {_q(t)}/.venv && echo .venv >> {_q(t)}/.git/info/exclude" if machine == "local" and venv else ""
 
-    def check(sha):
-        t = tree(cfg.check_runner, "check")
+    def check(sha, part="check"):  # the tip watch's whole-suite run passes its own part: a clone of its own, never the nightly's mid-run
+        t = tree(cfg.check_runner, part)
         # a remote Mac has no jail user: the check runs as the ssh login user, its journal beside the tree (not the loop's state path)
         where = f"--no-jail --state {_q(t + '-state')}" if cfg.check_runner != "local" else f"--state {shlex.quote(str(state))}"
         return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)}/fichero-builder && GATE_FOOTPRINT_MB={cfg.check_footprint_mb} PYTHONPATH=. python3 -m fichero_builder verify-all --full --root {_q(t)} {where}", 14400, tail=None)
+
+    def probe(sha, case):
+        t = tree(cfg.check_runner, "tip-probe")
+        f = case.partition("::")[0]
+        script = (f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && {{ [ -e {shlex.quote(f)} ] || cd fichero-server; }} && "
+                  f"python3 -m pytest {shlex.quote(case)} -q -p no:cacheprovider")
+        return _on(cfg.check_runner, script, 3600)[0] == 1  # pytest's 1 = the test failed; any other code (no such test, not run) is no red
 
     def dmg(sha):
         t = tree(cfg.build_machine, "dmg")
@@ -407,7 +415,7 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
     hosted = ci.Hosted(cic, str(root)) if cic.nightly else None
     ci_part = (lambda sha, night: ci.nightly_part(cic, hosted, sha, night, lambda m: (texter or text_owner)(m))) if hosted else None
     return Runners(head=head, check=check, dmg=dmg, smoke=smoke, publish=publish, text=texter or text_owner, test_list=test_list, cleanup=cleanup, sizes=sizes,
-                   tip=tip, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
+                   tip=tip, probe=probe, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
 
 
 def project_venv(root) -> str:

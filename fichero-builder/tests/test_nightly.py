@@ -432,3 +432,18 @@ def test_a_pruned_night_folder_that_another_part_already_removed_is_not_an_error
     real = nightly.shutil.rmtree
     monkeypatch.setattr(nightly.shutil, "rmtree", lambda d, **k: (real(d, **k), real(d, **k)))  # the second part's rmtree finds it gone
     assert nightly.keep_log("2026-11-17", "check", "ok").read_text() == "ok"
+
+
+def test_the_tip_watchs_whole_suite_run_and_probe_have_clones_of_their_own(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append(script) or (1, ""))
+    real = nightly.subprocess.run
+    monkeypatch.setattr(nightly.subprocess, "run", lambda argv, **k: real(argv, **k) if argv[0] == "bash"
+                        else type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
+    cfg = nightly.Cfg((23, 30), (1, 0), "local", "local", "imac", "dev", 14336)
+    r = nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s")
+    r.check("c" * 40), r.check("c" * 40, "tip-check"), r.probe("c" * 40, "tests/unit/test_a.py::test_x")
+    night, tip, probe = seen
+    assert f"{tmp_path}/s/nightly/check" in night and f"{tmp_path}/s/nightly/check" not in tip and f"{tmp_path}/s/nightly/tip-check" in tip
+    assert f"{tmp_path}/s/nightly/tip-probe" in probe and "pytest tests/unit/test_a.py::test_x" in probe
+    assert r.probe("c" * 40, "tests/unit/test_a.py::test_x") is True
