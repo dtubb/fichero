@@ -200,10 +200,13 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   loaded scope. `claims` and `scope` still name the scope loaded last. *Tests:*
   `ClaimStoreGraphTests.testTwoScopesLoadedAtOnceEachReadTheirOwnClaims`,
   `ClaimStoreRoutingTests.testEntityDigestReadsItsOwnScopeNotTheLastLoadedOne`.
-- `observable.kg-web-pane-refreshes-on-mutation` — **[GAP]** (#1857) `DocumentKGWebPane` observes the claim and
-  entity stores' change token and, when a merge, split, edit or delete lands from any window, re-injects through its
-  JS API with no page reload. Today the pane reacts to selection, route and theme only. Still wanted: the pane is
-  the one knowledge-graph surface that goes stale after a merge.
+- `observable.kg-web-pane-refreshes-on-mutation` — **[BUILT, Swift not run]** (#1857) The Reader page swaps its
+  entities and claims in place on `window.fichero.refreshKnowledge` (`document_view.html`, proved by
+  `tests/unit/api/test_reader_refresh_knowledge.py`). `DocumentKGWebPaneCoordinatorMacOS.followKnowledgeStores`
+  observes `claimStore.changeToken` and `entityStore.rowsRevision` and, 300 ms after the last change, evaluates
+  `DocumentKGPaneRoute.refreshKnowledgeScript` once, never `webView.reload()`
+  (`DocumentKGPaneRouteTests.testKnowledgeMutationRefreshesThePageInPlace`, a source check; the Swift tests were
+  not built or run by the worker). Not built: the "single click selects, double click opens" comment on #1857.
 
 ### Acceptance (end to end, on a scratch library)
 
