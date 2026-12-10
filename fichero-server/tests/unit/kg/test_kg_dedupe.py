@@ -299,8 +299,8 @@ class TestEntityDedupeRoute:
         assert db.get(KnowledgeEntity, b.id).merged_into_id == a.id
         # The absorbed spelling survives as an alias on the survivor.
         assert "Quibdo" in db.get(KnowledgeEntity, a.id).aliases
-        audits = list(db.query(EntityMergeAudit))
-        assert len(audits) == 2
+        # One trail per merge, the action row (`audit.merge-history-reads-the-action-record`, #7229).
+        assert list(db.query(EntityMergeAudit)) == []
         action_audits = [
             row for row in db.query(ActionAudit) if row.action_name == "entity.merge"
         ]

@@ -4,6 +4,8 @@ import asyncio
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from fichero_server.db import Database, db_manager
 from fichero_server.models.knowledge import EntityType, KnowledgeClaim, KnowledgeEntity
 from fichero_server.models import DocType, Document, FileType, Workflow
@@ -76,6 +78,28 @@ def test_kg_persist_finalize_preset_recomputes_and_is_idempotent(tmp_path: Path)
     assert db.lance.open_table("kg_entity_embeddings").count_rows() == 2
     assert db.lance.open_table("kg_claim_embeddings").count_rows() == 2
     assert (Path(db.path).parent / "kg.nt").exists()
+
+
+def test_kg_persist_finalize_with_no_embedding_model_fails_the_step_naming_why(tmp_path: Path):
+    """`search.embedding-failure-honesty`: a model that cannot load is an error and the run says so; the step never
+    reports 0 vectors indexed as if there were nothing to embed (#7410)."""
+    from fichero_server.db.embed_process import EmbedderUnavailable
+    from fichero_server.workflows.builder import SystemicErrorDetected
+
+    library_path, parent_doc_id, _pages = _seed_finalize_library(tmp_path)
+    workflow = _load_workflow("KG Persist / Finalize")
+
+    def no_model(*_a, **_k):
+        raise EmbedderUnavailable("The search model is not downloaded.")
+
+    with patch.object(Database, "_embed_texts", side_effect=no_model), pytest.raises(
+        SystemicErrorDetected, match="Step 'KG Persist / Finalize' failed: The search model is not downloaded."
+    ):
+        asyncio.run(
+            build_graph(workflow, skip_cache=True).ainvoke(
+                _workflow_state(library_path, parent_doc_id, task_id="kg-finalize-no-model")
+            )
+        )
 
 
 def _seed_finalize_library(tmp_path: Path) -> tuple[Path, str, list[str]]:

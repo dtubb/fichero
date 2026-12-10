@@ -20,7 +20,7 @@ from pathlib import Path
 from fichero_server.core.timeutil import utc_now
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -549,9 +549,9 @@ class LabelRow(BaseModel):
 )
 async def list_labels(
     kind: Literal["pair", "name", "statement", "link", "all"] = "pair",
-    limit: int = Query(5000, ge=1, le=50000),
-    offset: int = Query(0, ge=0),
-    priors: bool = Query(False, description="Return the share of positive labels per kind, maker and category."),
+    limit: Annotated[int, Query(ge=1, le=50000)] = 5000,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    priors: Annotated[bool, Query(description="Return the share of positive labels per kind, maker and category.")] = False,
     db: Database = Depends(get_library_database),
 ) -> KGGraphListResponse:
     if priors:

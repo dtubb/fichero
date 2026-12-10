@@ -579,8 +579,11 @@ class TestAPageWithoutTextGetsNoEmbedJob:
 
         kinds = [r[0] for r in db.execute_fetchall(
             "SELECT kind FROM jobs WHERE subject = ?", (ingested_image.id,))]
-        # a line-less image also gets a segment-lines job (#4822) where Kraken loads
-        assert [k for k in kinds if k != derivatives.SEGMENT_KIND] == [derivatives.THUMBNAIL_KIND]
+        # a line-less image gets a thumbnail and no embed; a segment-lines job (#4822) only where Kraken loads
+        expected = [derivatives.THUMBNAIL_KIND]
+        if derivatives.segmenter_available():
+            expected.append(derivatives.SEGMENT_KIND)
+        assert sorted(kinds) == sorted(expected)
 
     def test_the_thumbnail_job_alone_completes_the_page_and_moves_the_count(
         self, ingested_image, test_package, db, monkeypatch
