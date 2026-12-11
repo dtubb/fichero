@@ -10,7 +10,7 @@ enum SpliceTransport {
         let body: Data
     }
 
-    final class Protocol: URLProtocol {
+    final class StubProtocol: URLProtocol {
         private static let lock = NSLock()
         nonisolated(unsafe) private static var stubs: [Stub] = []
         nonisolated(unsafe) private static var requests: [URLRequest] = []
@@ -62,7 +62,7 @@ enum SpliceTransport {
     static func client() -> FicheroClient {
         setenv("FICHERO_AUTH_TOKEN", "test-token", 1)
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [Protocol.self]
+        configuration.protocolClasses = [StubProtocol.self]
         return FicheroClient(
             baseURL: URL(string: "https://127.0.0.1:8765")!,
             libraryPath: "/tmp/SpliceTests.fichero",

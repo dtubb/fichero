@@ -6,10 +6,10 @@ import XCTest
 @MainActor
 final class CitationStoreSpliceTests: XCTestCase {
     private func store() async -> CitationStore {
-        SpliceTransport.Protocol.reset([])
+        SpliceTransport.StubProtocol.reset([])
         let store = CitationStore(entityService: EntityService(ficheroClient: SpliceTransport.client()))
         await store.setScope(documentId: "doc-1", force: true)
-        SpliceTransport.Protocol.reset([])
+        SpliceTransport.StubProtocol.reset([])
         return store
     }
 
@@ -19,7 +19,7 @@ final class CitationStoreSpliceTests: XCTestCase {
 
     func testACreatedEventFetchesTheNamedCitationsByIdAndSplicesThem() async throws {
         let store = await store()
-        SpliceTransport.Protocol.reset([
+        SpliceTransport.StubProtocol.reset([
             SpliceTransport.Stub(pathContains: "/inbound", body: SpliceTransport.list([citation("c1", source: "other", target: "doc-1")])),
             SpliceTransport.Stub(pathContains: "/outbound", body: SpliceTransport.list([]))
         ])
@@ -29,24 +29,24 @@ final class CitationStoreSpliceTests: XCTestCase {
         try await SpliceTransport.settle(requests: 3)
 
         XCTAssertEqual(store.inbound.compactMap(\.id), ["c1"])
-        let requests = SpliceTransport.Protocol.recorded()
+        let requests = SpliceTransport.StubProtocol.recorded()
         XCTAssertEqual(requests.count, 3, "one ids request per list, no whole-list re-read")
         XCTAssertTrue(requests.allSatisfy { $0.url?.query?.contains("ids=c1") == true })
     }
 
     func testADeletedEventRemovesTheNamedCitationWithNoFetch() async throws {
         let store = await store()
-        SpliceTransport.Protocol.reset([
+        SpliceTransport.StubProtocol.reset([
             SpliceTransport.Stub(pathContains: "/inbound", body: SpliceTransport.list([citation("c1", source: "other", target: "doc-1")]))
         ])
         store.apply(try SpliceTransport.event("citation.created", ["citation_ids": ["c1"], "document_ids": ["doc-1"]]))
         try await SpliceTransport.settle(requests: 3)
-        SpliceTransport.Protocol.reset([])
+        SpliceTransport.StubProtocol.reset([])
 
         store.apply(try SpliceTransport.event("citation.deleted", ["citation_ids": ["c1"]]))
         try await Task.sleep(for: .seconds(1))
 
         XCTAssertTrue(store.inbound.isEmpty)
-        XCTAssertEqual(SpliceTransport.Protocol.recorded().count, 0)
+        XCTAssertEqual(SpliceTransport.StubProtocol.recorded().count, 0)
     }
 }
