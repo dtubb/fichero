@@ -17,7 +17,7 @@ struct OrdersAndFlowsOutlineView: View {
                 HStack {
                     Text("Orders and Flows").font(.headline)
                     Spacer()
-                    Button("Manage…") { managing = true }.buttonStyle(.link)
+                    Button("Manage…") { managing = true }.buttonStyle(.borderless)
                 }
                 ForEach(model.outlineLines, id: \.self) { line in
                     Text(line).font(.caption).foregroundStyle(.secondary).lineLimit(1)
