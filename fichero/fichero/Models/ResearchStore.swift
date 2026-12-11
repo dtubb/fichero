@@ -280,9 +280,6 @@ final class ResearchStore: ObservableDomainStore {
     }
 
     private func loadNamedTasks(_ ids: [String], projectId: String) async throws -> [ResearchTask] {
-        if let planId = plans.first?.id {
-            return try await researchService.loadTasks(planId: planId, ids: ids)
-        }
         return try await researchService.loadTasks(projectId: projectId, ids: ids)
     }
 

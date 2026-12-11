@@ -150,7 +150,7 @@ final class ReferenceStore: ObservableDomainStore {
                         self.references.append(row)
                     }
                 }
-                if let named = resp._self { self.selfRef = named }
+                if ids.contains(resp._self.id) { self.selfRef = resp._self }
             } catch {
                 self.log.error("Failed to fetch the references a change event named: \(error.localizedDescription, privacy: .public)")
             }
