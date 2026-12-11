@@ -359,10 +359,11 @@ def provider_spend_usd(library: str, provider: str) -> tuple[float, float]:
 def _book(library: str, usd: float, now: datetime | None = None, *, assumed_price: bool = False,
           provider: str | None = None) -> None:
     data = _ledger(library, now)
-    try:
-        by_provider = dict((json.loads((_recipe_dir(library) / LEDGER).read_text(encoding="utf-8")).get("by_provider")) or {})
-    except (OSError, ValueError, AttributeError):
-        by_provider = {}
+    try:  # the whole file, not `_ledger`: a per-provider total outlives the month the rest of the ledger is for
+        raw = json.loads((_recipe_dir(library) / LEDGER).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raw = None
+    by_provider = dict((raw.get("by_provider") if isinstance(raw, dict) else None) or {})  # a ledger written before it had the key
     if provider:
         key = provider.strip().lower()
         month, total = _by_provider(library, key, now)
