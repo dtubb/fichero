@@ -278,7 +278,8 @@ def _review_bytes(root, base: str, head: str, generated=()) -> bytes:
     if images:
         d += ("\n\nImages in this range (binary, not shown above; the manager looks at them): " + ", ".join(images) + "\n").encode()
     if gen:
-        size = lambda n: int(_gitb(root, "cat-file", "-s", f"{head}:{n}")) if _gitb_ok(root, "cat-file", "-e", f"{head}:{n}") else 0
+        def size(n: str) -> int:  # a path the range deleted has no size at the head
+            return int(_gitb(root, "cat-file", "-s", f"{head}:{n}")) if _gitb_ok(root, "cat-file", "-e", f"{head}:{n}") else 0
         d += ("\n\nGenerated files in this range (not shown; their drift guard proves them): "
               + ", ".join(f"{n} ({size(n)})" for n in gen) + "\n").encode()
     return d
