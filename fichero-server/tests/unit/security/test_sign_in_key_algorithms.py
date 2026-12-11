@@ -132,6 +132,36 @@ def test_a_v1_message_still_signs_in_a_p256_key(harness, owner):  # noqa: F811
     assert refused.status_code == 401 and "sign in again" in refused.json()["detail"]
 
 
+@pytest.mark.parametrize("algorithm", [MLDSA])
+def test_each_algorithm_signs_in(harness, owner, algorithm):  # noqa: F811
+    """The accepted algorithms are ML-DSA-65 only, and each signs in."""
+    client, key = _register(harness, owner)
+    assert harness.app_db.get_client(client.id).key_algorithm == algorithm
+    assert _sign_in(harness, client.id, key).status_code == 200
+
+
+def test_a_p384_signature_offered_as_p256_fails(harness, owner):  # noqa: F811
+    """A P-384 client is refused at the challenge, so no signature labelled as any algorithm reaches a verifier."""
+    key = ec.generate_private_key(ec.SECP384R1())
+    client = harness.app_db.create_client(
+        user_id=owner.id, kind="device", name="p384", public_key_pem=_pem(key), key_algorithm="ecdsa-p384-sha384"
+    )
+    refused = harness.client().post("/api/auth/challenge", json={"client_id": client.id})
+    assert refused.status_code == 401 and "sign in again" in refused.json()["detail"]
+
+
+def test_a_v1_message_still_signs_in_a_p256_key(harness, owner):  # noqa: F811
+    """Not any more: a P-256 client signs nothing in, with a v1 message or any other; it is told to sign in again."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    client = harness.app_db.create_client(
+        user_id=owner.id, kind="device", name="old", public_key_pem=_pem(key), key_algorithm=P256
+    )
+    refused = harness.client().post(
+        "/api/auth/sign-in", json={"client_id": client.id, "nonce": "n", "message_version": 1, "signature": "AAAA"}
+    )
+    assert refused.status_code == 401 and "sign in again" in refused.json()["detail"]
+
+
 def _rekey_body(harness, session, new_pem, new_key, *, old_signs=True, new_signs=True):
     client = session.client
     http = harness.client()
