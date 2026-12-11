@@ -1,6 +1,6 @@
 import Foundation
 
-/// The rules of the Models and Cluster window's Providers section, apart from any view (`models.providers.in-sidebar`,
+/// The rules of the Models and Providers window's Providers section, apart from any view (`models.providers.in-sidebar`,
 /// `models.providers.find`, `models.providers.add-button-at-sidebar-foot`, #6588): which provider rows exist, the words of
 /// each row's state, and how search splits them into Added and Available.
 enum ModelsProviderRules {

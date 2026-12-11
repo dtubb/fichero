@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One cluster's page in the Models & Cluster window (`models.providers.settings-links-here`, #6588, #5740): its name and host
+/// One cluster's page in the Models & Providers window (`models.providers.settings-links-here`, #6588, #5740): its name and host
 /// and Sign in (the second factor is answered in the sheet). It replaces the Clusters list that sat in Settings.
 struct ModelsClusterPage: View {
     let cluster: HpcSignInService.Cluster

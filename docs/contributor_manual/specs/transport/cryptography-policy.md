@@ -226,7 +226,7 @@ Most of this spec has no screen: it is the engine, the release scripts and the b
 
 - **Where it opens.** The Settings window, Sharing pane: each connected device's row gains one line, "post-quantum
   key exchange" or "classical key exchange" (`crypto.tls.sharing-reports-key-exchange`), and the pane gains Replace
-  Certificate (`crypto.cert.rotation-with-pin-rollover`). The Models & Cluster window's cluster row gains Replace Key
+  Certificate (`crypto.cert.rotation-with-pin-rollover`). The Models & Providers window's cluster row gains Replace Key
   beside Test Connection (`crypto.ssh.replace-key`, `crypto.ssh.test-connection-says-the-exchange`). Replacing a
   sign-in key has no control: the app does it when the engine accepts a stronger algorithm
   (`crypto.signin.rekey-over-a-session`).

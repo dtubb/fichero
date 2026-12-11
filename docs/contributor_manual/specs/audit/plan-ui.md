@@ -86,7 +86,7 @@ format says; these are the counts above.
 - `library-view-modes` — tier 7 · GAP 43 · BROKEN 8 · Spec: ui/library-view-modes.md — Icons, List, Columns, Table and the canvas
 - `sidebar-crud` — tier 7 · GAP 51 · BROKEN 4 · Spec: ui/sidebar-crud.md — the sidebar's tree and its bar; needs a Build order
 - `menus-and-commands` — tier 7 · GAP 19 · BROKEN 3 · Spec: ui/menus-and-commands.md — the menu bar
-- `ai-settings` — tier 7 · GAP 19 · BROKEN 1 · Spec: ui/models-and-compute-window.md — the Models and Cluster window
+- `ai-settings` — tier 7 · GAP 19 · BROKEN 1 · Spec: ui/models-and-compute-window.md — the Models and Providers window
 - `research` — tier 7 · GAP 70 · BROKEN 9 · Spec: ui/research-agent.md · Also: ui/research.md — the Research window and its agent
 - `automation` — tier 7 · GAP 3 · BROKEN 2 · Spec: ui/automation.md — schedules and triggers; needs a Build order
 - `write-layer` — tier 7 · GAP 6 · BROKEN 0 · Spec: ui/write-layer.md — notes into a draft; needs a Build order

@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import OpenAPIRuntime
 
-/// The Models & Cluster window's verbs over the engine's routes (`models.manage.*`, `models.search.is-the-finder`,
+/// The Models & Providers window's verbs over the engine's routes (`models.manage.*`, `models.search.is-the-finder`,
 /// `models.bookmark.kept-not-added`, #6588): the found cards (the project's `ModelFinderStore`: load, online search,
 /// download), Bookmark and Remove Bookmark, Delete with its confirmation, and Unload. It works out nothing: a card's
 /// verb and words are `ModelCandidateRules`, a row's button is `ModelsWindowModel`.

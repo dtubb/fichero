@@ -1,7 +1,7 @@
 import FicheroAPIClient
 import Foundation
 
-/// The provider rows of the Models and Cluster sidebar (`models.providers.in-sidebar`, #6588): one read of the engine's
+/// The provider rows of the Models and Providers sidebar (`models.providers.in-sidebar`, #6588): one read of the engine's
 /// catalog and of the providers the person has added, through the project's `ProviderAPIService`.
 @MainActor @Observable
 final class ModelsProvidersStore {

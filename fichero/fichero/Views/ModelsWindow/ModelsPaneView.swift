@@ -1,11 +1,11 @@
 import FicheroAPIClient
 import SwiftUI
 
-/// The Models and Cluster window's pane (`models.window.is-activitys-shape`, #6588): a source list (This Mac, Places, Work),
+/// The Models and Providers window's pane (`models.window.is-activitys-shape`, #6588): a source list (This Mac, Places, Work),
 /// the one table and the Inspector, drawn from `ModelsWindowModel` over the engine's one models answer. It decides nothing:
 /// the sections, the order, the badges and the Inspector's lines are the model's.
 struct ModelsPaneView: View {
-    /// True in the Models & Cluster window: its toolbar leads with Activity's run controls and ends with the search, at the
+    /// True in the Models & Providers window: its toolbar leads with Activity's run controls and ends with the search, at the
     /// top right. The pane mounted in the shell window keeps its bottom field and no run controls, because there the one
     /// toolbar search and the run controls are ContentView's (#3163).
     var ownWindow = false
@@ -388,7 +388,7 @@ private struct ToolbarSearch: ViewModifier {
     }
 }
 
-#Preview("The Models and Cluster pane") {
+#Preview("The Models and Providers pane") {
     ModelsPaneView()
         .environment(LibraryManager.shared)
         .frame(width: 1100, height: 600)

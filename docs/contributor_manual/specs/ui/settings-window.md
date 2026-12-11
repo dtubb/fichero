@@ -3,12 +3,12 @@
 > Milestone: settings-window
 > Manual: TBD — a "Settings" section: how to open it (Fichero › Settings…, Command-comma), what each pane holds
 > (General, Reading, AI, Knowledge, Sharing, Accounts, Server), that a change takes effect at once, and where the things
-> that are not preferences live (models and keys in Models & Cluster, a project's snapshots and history with the project).
+> that are not preferences live (models and keys in Models & Providers, a project's snapshots and history with the project).
 
 > **Status: DRAFT — awaiting approval before tests/code.** Written 2026-12-09 from the code at `origin/integration`
 > (4e3fcbf32f). The Mac Settings window never had a spec; its parts are owned by other specs, which this one points at
 > and does not repeat: `ai/ai-settings.md` and `ui/models-and-compute-window.md` (models, providers, keys, downloads,
-> clusters, Allow cloud and the caps: all in the Models & Cluster window, owner ruling 2026-12-09),
+> clusters, Allow cloud and the caps: all in the Models & Providers window, owner ruling 2026-12-09),
 > `source/sharing-two-macs.md` (Server, Sharing, Accounts, pairing), `importer/capture-and-clip.md` (capture rules),
 > `ui/activity-pane.md` (Run automatically), `safety/undo-trash-rollback.md` (snapshots), `kg/kg-enrichment.md`
 > (enrichment sources), `ui/research.md` (MCP servers), `ui/about.md` (About and the build lines),
@@ -73,7 +73,7 @@ The sidebar today, top to bottom (`SettingsView.body`), with the verdict. **Stay
 | Pane today | What it holds | Verdict | Owner of what it holds |
 |---|---|---|---|
 | General | search scope, Run automatically, notifications, Software Update; five groups of dead controls; the build lines | **Stays**, without the dead controls and the build lines | this spec; `search.settings.default-scope`; `activity.automatic.one-place`; `channel.the-choice-is-in-settings` |
-| AI | the link "Open Models & Cluster…", and under it the old providers list on builds with the Models flag | **Stays** as the link only | `models.providers.settings-links-here`, `models.settings.keeps-preferences` (`ui/models-and-compute-window.md`) |
+| AI | the link "Open Models & Providers…", and under it the old providers list on builds with the Models flag | **Stays** as the link only | `models.providers.settings-links-here`, `models.settings.keeps-preferences` (`ui/models-and-compute-window.md`) |
 | Knowledge | the SPARQL endpoints enrichment queries, the default one, add and remove | **Stays** | `kg.enrich.sources.settings` (`kg/kg-enrichment.md`, #4757) |
 | Views › Library | one picker, "Default layout" | **Goes** | the View menu (`ui/library-view-modes.md`) |
 | Views › Source | one picker, the Source pane's position | **Goes** | the View menu (`ui/panes-workspaces.md`) |
@@ -108,7 +108,7 @@ The sidebar, top to bottom: **General · Reading · AI · Knowledge**, then unde
   (Run automatically does this today). Settings raises no alert of its own.
 - **Acceptance.** On a Release build with one project open: Command-comma opens Settings on General; every control in
   General and Reading changes what its label says, at once, and is the same after a quit and relaunch; no control is
-  stored and unread; no sentence says engine, backend or workflow; AI holds one button, which opens Models & Cluster.
+  stored and unread; no sentence says engine, backend or workflow; AI holds one button, which opens Models & Providers.
 
 ## Behaviors
 
@@ -148,7 +148,7 @@ section, not a bullet here: one home per behaviour.
 - `settings.window.deep-link-lands` — **[PARTIAL]** (#7402, #6354; app) one function opens Settings on a pane and a
   control; a view calls the system's open-Settings action, and the one opener for code that is not a view is the only
   place that may send the selector, if no public call reaches it; the window comes forward on that pane with the control in view.
-  A control the Models & Cluster window owns opens that window instead (`models.settings.deep-links-still-land` owns
+  A control the Models & Providers window owns opens that window instead (`models.settings.deep-links-still-land` owns
   that half). *Built:* `AppState.openSettings(tab:)` selects the pane and opens the window; a pairing link opens
   Sharing with the link filled in (`FicheroApp.handleOpenURL`). *Not built:* `SettingsTab.holding(control:)` knows
   only the prefix `settings.ai.`; nothing scrolls to a control; two call sites send the private `showSettingsWindow:`
@@ -435,7 +435,7 @@ screenshots.
 | `settings.reading.reader-text-size` | Reader text size | Make the Reader's text larger or smaller | `settings.reading.readerSize` | [MISSING] |
 | `settings.reading.editor-text-size` | Editor text size | Make text you edit larger or smaller | `settings.reading.editorSize` | [MISSING] |
 | `settings.reading.wrapping` | Wrapping | How a paragraph's last line is set | `settings.reading.wrapping` | [MISSING] |
-| `settings.ai.openModelsWindow` | Open Models & Cluster… | Models, providers and keys are in the Models & Cluster window | `settings.ai.openModels` | [MISSING] |
+| `settings.ai.openModelsWindow` | Open Models & Providers… | Models, providers and keys are in the Models & Providers window | `settings.ai.openModels` | [MISSING] |
 
 Settings asks for no decision, so it shows no alert of its own; a pane's failure (a switch the server refused) is one
 orange line under the control, as Run automatically does today.
