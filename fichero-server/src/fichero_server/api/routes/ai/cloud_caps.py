@@ -9,10 +9,12 @@ from __future__ import annotations
 import asyncio
 from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from fichero_server.api.main import get_library_database_for_write
 from fichero_server.api.routes.auth.accounts import _require_owner_or_bootstrap
+from fichero_server.db import Database
 
 router = APIRouter()
 
@@ -49,7 +51,8 @@ async def get_cloud_caps() -> CloudCaps:
 
 
 @router.put("/ai/cloud-caps", response_model=CloudCapsChanged)
-async def put_cloud_cap(body: CloudCapSetting, request: Request) -> CloudCapsChanged:
+async def put_cloud_cap(body: CloudCapSetting, request: Request,
+                        db: Database = Depends(get_library_database_for_write)) -> CloudCapsChanged:
     """Set or clear one app-wide cap (`app.set_cloud_cap`, audited first: no audit row, no change). Owner only: it decides what
     every project that has no cap of its own may spend."""
     _require_owner_or_bootstrap(request)
@@ -68,5 +71,8 @@ async def put_cloud_cap(body: CloudCapSetting, request: Request) -> CloudCapsCha
                         before={"which": body.which, "cap_usd": before}, after={"which": body.which, "cap_usd": body.cap_usd})
     await asyncio.to_thread(get_app_db().save_chained_account_audit, audit)
     await asyncio.to_thread(spend.set_app_cap_usd, key, body.cap_usd)
+    from fichero_server.recipes import runner  # lazy: it pulls jobs and the workflow runner into the app import
+
+    await asyncio.to_thread(runner.resume_capped_runs, db)  # a run paused at a cap now raised goes on
     now = await asyncio.to_thread(_view)
     return CloudCapsChanged(**now.model_dump(), audit_id=str(audit.id))

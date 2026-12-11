@@ -2206,6 +2206,9 @@ def _action_save_setup(db: Database, params: ProjectSetup, ctx: ActionContext) -
     write_project_setup(library, params.answers if "answers" in sent else before.get("answers"), recipe)
     _propose_steps_gained(library, before.get("recipe"), recipe)
     after = read_project_setup(library)
+    from fichero_server.recipes import runner  # lazy: it pulls jobs and the workflow runner into the app import
+
+    runner.resume_capped_runs(db)  # the cap is one setting: a raise saved here resumes the runs paused at the old one
     return after, ChangeSpec(domains=["project"], target_ids=[], before=before, after=after,
                              emit_type="project.setup_saved")
 
