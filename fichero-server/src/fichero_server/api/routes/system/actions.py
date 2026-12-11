@@ -319,7 +319,7 @@ async def create_action(
     emit_change(
         x_fichero_library_path,
         type="action.created",
-        entity_ids=[action.id],
+        action_ids=[action.id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
@@ -368,7 +368,7 @@ async def update_action(
     emit_change(
         x_fichero_library_path,
         type="action.updated",
-        entity_ids=[action.id],
+        action_ids=[action.id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
@@ -391,7 +391,7 @@ async def delete_action(
     emit_change(
         x_fichero_library_path,
         type="action.deleted",
-        entity_ids=[action_id],
+        action_ids=[action_id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
@@ -423,7 +423,7 @@ async def record_action_use(
     emit_change(
         x_fichero_library_path,
         type="action.updated",
-        entity_ids=[action_id],
+        action_ids=[action_id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
@@ -464,7 +464,7 @@ async def import_action(
         emit_change(
             x_fichero_library_path,
             type="action.created",
-            entity_ids=[action.id],
+            action_ids=[action.id],
             actor=actor,
             origin_window=x_fichero_origin_window,
             origin_user=actor,
@@ -500,7 +500,7 @@ async def create_action_from_node(
     emit_change(
         x_fichero_library_path,
         type="action.created",
-        entity_ids=[action.id],
+        action_ids=[action.id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
@@ -530,7 +530,7 @@ async def create_composite_action(
     emit_change(
         x_fichero_library_path,
         type="action.created",
-        entity_ids=[action.id],
+        action_ids=[action.id],
         actor=actor,
         origin_window=x_fichero_origin_window,
         origin_user=actor,
@@ -605,7 +605,7 @@ def _action_create_action(
         target_ids=[action_obj.id],
         after={"action_id": action_obj.id, "created": True},
         emit_type="action.created",
-        entity_ids=[action_obj.id],
+        action_ids=[action_obj.id],
     )
     return action_to_response(action_obj).model_dump(mode="json"), spec
 
@@ -643,7 +643,7 @@ def _action_delete_action(
         before=before,
         after={"action_id": params.action_id, "deleted": success},
         emit_type="action.deleted",
-        entity_ids=[params.action_id],
+        action_ids=[params.action_id],
     )
     return {"success": success, "action_id": params.action_id}, spec
 
@@ -665,6 +665,6 @@ def _action_restore_action(
         target_ids=[action_obj.id],
         after={"action_id": action_obj.id, "restored": True},
         emit_type="action.created",
-        entity_ids=[action_obj.id],
+        action_ids=[action_obj.id],
     )
     return action_to_response(action_obj).model_dump(mode="json"), spec

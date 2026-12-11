@@ -44,7 +44,7 @@ def _research_note_spec(
         emit_change(
             ctx.library_path,
             type=spec.emit_type,
-            entity_ids=spec.entity_ids,
+            research_ids=spec.research_ids,
             actor=ctx.actor,
             run_id=ctx.run_id,
             origin_window=ctx.origin_window,
@@ -58,7 +58,7 @@ def _research_note_spec(
         before=before,
         after=after,
         emit_type=emit_type,
-        entity_ids=[row_id],
+        research_ids=[row_id],
         emit_fn=_emit,
     )
 

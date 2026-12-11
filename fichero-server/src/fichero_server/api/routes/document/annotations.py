@@ -286,11 +286,15 @@ async def list_annotations(
     kind: AnnotationKind | None = Query(default=None),
     tag: str | None = Query(default=None),
     min_rating: int | None = Query(default=None, ge=1, le=5),
+    ids: list[str] | None = Query(default=None, description="only these row ids (a change event's annotation_ids)"),
     db: Database = Depends(get_library_database),
 ) -> AnnotationListResponse:
     from fichero_server.knowledge.trash_visibility import visible_annotations  # noqa: PLC0415
 
     rows = visible_annotations(db, db.query(Annotation))  # out of view with a trashed document
+    if ids is not None:
+        wanted = set(ids)
+        rows = [r for r in rows if r.id in wanted]
     if document_id is not None:
         rows = [
             r
@@ -709,6 +713,7 @@ async def promote_to_claim(
         emit_change(
             ctx.library_path or "",
             type="annotation.updated",
+            annotation_ids=[ann.id],
             document_ids=_annotation_scope_document_ids(ann),
             actor=ctx.actor,
             origin_window=ctx.origin_window,
@@ -843,6 +848,7 @@ def _action_create_annotation(
         # the mark's words and ink reached the audit chain even with `audit_params` (#5057).
         after={"id": ann.id},
         emit_type="annotation.created",
+        annotation_ids=[ann.id],
         document_ids=_annotation_scope_document_ids(ann),
     )
     return ann.model_dump(mode="json"), spec
@@ -866,6 +872,7 @@ def _action_update_annotation(
         before=before,
         after=after,
         emit_type="annotation.updated",
+        annotation_ids=[ann.id],
         document_ids=_annotation_scope_document_ids(ann),
     )
     return after, spec
@@ -891,6 +898,7 @@ def _action_delete_annotation(
         before=before,
         after=None,
         emit_type="annotation.deleted",
+        annotation_ids=[params.annotation_id],
         document_ids=document_ids,
     )
     return before, spec
@@ -919,6 +927,7 @@ def _action_restore_annotation(
         before=before,
         after=after,
         emit_type="annotation.updated" if before else "annotation.created",
+        annotation_ids=[ann.id],
         document_ids=_annotation_scope_document_ids(ann),
     )
     return after, spec
@@ -1143,6 +1152,7 @@ def _action_duplicate_annotation(
         before=None,
         after=after,
         emit_type="annotation.created",
+        annotation_ids=[copy.id],
         document_ids=_annotation_scope_document_ids(copy),
     )
     return after, spec
@@ -1173,6 +1183,7 @@ def _action_merge_annotation(
         before=before,
         after=after,
         emit_type="annotation.merged",
+        annotation_ids=[params.target_id, params.source_id],
         document_ids=document_ids,
     )
     return after, spec
@@ -1207,6 +1218,7 @@ def _action_unmerge_annotation(
         before=None,
         after=after,
         emit_type="annotation.updated",
+        annotation_ids=restored,
         document_ids=sorted(set(document_ids)),
     )
     return after, spec
@@ -1230,6 +1242,7 @@ def _action_relink_annotation(
         before=before,
         after=after,
         emit_type="annotation.updated",
+        annotation_ids=[ann.id],
         document_ids=_annotation_scope_document_ids(ann),
     )
     return after, spec

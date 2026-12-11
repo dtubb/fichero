@@ -675,13 +675,14 @@ def fichero_annotations_list(
     *,
     document_id: Annotated[Optional[str], Field(description='Document Id')] = None,
     folder_id: Annotated[Optional[str], Field(description='Folder Id')] = None,
+    ids: Annotated[Optional[list[str]], Field(description="only these row ids (a change event's annotation_ids)")] = None,
     kind: Annotated[Optional[str], Field(description='Kind')] = None,
     min_rating: Annotated[Optional[int], Field(description='Min Rating')] = None,
     page_id: Annotated[Optional[str], Field(description='Page Id')] = None,
     tag: Annotated[Optional[str], Field(description='Tag')] = None,
 ) -> Any:
     'List annotations, filterable by document / kind / tag\n\nRoute: GET /api/annotations (toolset `annotations`; reads).'
-    return _rt.call("GET", "/api/annotations", params={"document_id": document_id, "folder_id": folder_id, "kind": kind, "min_rating": min_rating, "page_id": page_id, "tag": tag})
+    return _rt.call("GET", "/api/annotations", params={"document_id": document_id, "folder_id": folder_id, "ids": ids, "kind": kind, "min_rating": min_rating, "page_id": page_id, "tag": tag})
 
 
 def fichero_annotations_create(
@@ -797,13 +798,14 @@ def fichero_annotations_promote_to_claim(
 def fichero_artifacts_list_all(
     *,
     artifact_type: Annotated[Optional[str], Field(description='Filter by artifact type')] = None,
+    ids: Annotated[Optional[list[str]], Field(description="Only these artifact ids (a change event's artifact_ids)")] = None,
     limit: Annotated[Optional[int], Field(description='Max results')] = None,
     offset: Annotated[Optional[int], Field(description='Offset for pagination')] = None,
     run_id: Annotated[Optional[str], Field(description='Filter by producing workflow run (thread id, #4313)')] = None,
     step_name: Annotated[Optional[str], Field(description='Filter by producing workflow node id (#4313)')] = None,
 ) -> Any:
     "List All Artifacts\n\nList all artifacts in the library.\n\nSorted newest-first; a ``run_id``-scoped listing is instead ordered by\npipeline ``sequence`` (then creation date) so a run's passes read in\nexecution order. Filtering, ordering and pagination all run DB-side\n(#4319) — ``count`` is the total match count, not the page size.\n\nRoute: GET /api/artifacts/ (toolset `artifacts`; reads)."
-    return _rt.call("GET", "/api/artifacts/", params={"artifact_type": artifact_type, "limit": limit, "offset": offset, "run_id": run_id, "step_name": step_name})
+    return _rt.call("GET", "/api/artifacts/", params={"artifact_type": artifact_type, "ids": ids, "limit": limit, "offset": offset, "run_id": run_id, "step_name": step_name})
 
 
 def fichero_artifacts_create(
@@ -6028,6 +6030,7 @@ def fichero_multilingual_transliterate_endpoint(
 def fichero_notes_list(
     *,
     folder_id: Annotated[Optional[str], Field(description='Folder Id')] = None,
+    ids: Annotated[Optional[list[str]], Field(description="only these row ids (a change event's note_ids)")] = None,
     kind: Annotated[Optional[str], Field(description='Kind')] = None,
     linked_claim_id: Annotated[Optional[str], Field(description='Linked Claim Id')] = None,
     linked_document_id: Annotated[Optional[str], Field(description='Linked Document Id')] = None,
@@ -6038,7 +6041,7 @@ def fichero_notes_list(
     tag: Annotated[Optional[str], Field(description='Tag')] = None,
 ) -> Any:
     'List Notes\n\nRoute: GET /api/notes (toolset `notes`; reads).'
-    return _rt.call("GET", "/api/notes", params={"folder_id": folder_id, "kind": kind, "linked_claim_id": linked_claim_id, "linked_document_id": linked_document_id, "linked_entity_id": linked_entity_id, "linked_structure_node_id": linked_structure_node_id, "page_id": page_id, "q": q, "tag": tag})
+    return _rt.call("GET", "/api/notes", params={"folder_id": folder_id, "ids": ids, "kind": kind, "linked_claim_id": linked_claim_id, "linked_document_id": linked_document_id, "linked_entity_id": linked_entity_id, "linked_structure_node_id": linked_structure_node_id, "page_id": page_id, "q": q, "tag": tag})
 
 
 def fichero_notes_create(

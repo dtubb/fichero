@@ -181,14 +181,51 @@ final class AnnotationStore: ObservableDomainStore {
 
     nonisolated var changeDomain: String { "annotation" }
 
+    /// Apply one `annotation.*` event to the rows it names (`annotation_ids`): `deleted` drops them in
+    /// place; `created` and `updated` fetch them in one request and splice (replace a held row at its index,
+    /// insert a new row at the top when the event touches the loaded scope). An event that names no row
+    /// changes nothing.
     func apply(_ event: ChangeEvent) {
+        // A deleted or updated row may be held while the event names another scope; a created row needs the scope.
+        if event.verb == "deleted" || event.verb == "updated" {
+            applyNamedRows(event)
+            return
+        }
         guard eventTouchesLoadedScope(event) else { return }
+        applyNamedRows(event)
+    }
+
+    private func applyNamedRows(_ event: ChangeEvent) {
         changeToken &+= 1
+        guard !event.annotationIds.isEmpty else { return }
         switch event.verb {
-        case "created", "updated", "deleted":
-            scheduleReload()
+        case "deleted":
+            let gone = Set(event.annotationIds)
+            annotations.removeAll { gone.contains($0.id) }
+        case "created", "updated":
+            spliceNamedRows(event.annotationIds, inScope: eventTouchesLoadedScope(event))
         default:
             break
+        }
+    }
+
+    private func spliceNamedRows(_ ids: [String], inScope: Bool) {
+        let scopeAtRequest = loadedScope
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let rows = try await self.annotationService.fetch(ids: ids)
+                guard self.loadedScope == scopeAtRequest else { return }  // superseded by another scope
+                for row in rows {
+                    if let index = self.annotations.firstIndex(where: { $0.id == row.id }) {
+                        self.annotations[index] = row
+                    } else if inScope {
+                        self.annotations.insert(row, at: 0)
+                    }
+                }
+            } catch {
+                self.log.error("Failed to fetch the annotations a change event named: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 

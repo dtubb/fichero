@@ -146,6 +146,10 @@ class ChangeSpec:
     #: action exists until slice 4.
     segment_ids: list[str] = field(default_factory=list)
     pass_ids: list[str] = field(default_factory=list)
+    note_ids: list[str] = field(default_factory=list)
+    annotation_ids: list[str] = field(default_factory=list)
+    action_ids: list[str] = field(default_factory=list)
+    research_ids: list[str] = field(default_factory=list)
     # #4205: document id -> parent id, for ids in ``document_ids``. Absent
     # means "parent unknown, fetch it" and NEVER "root", so bulk actions
     # that only have ids may leave it empty without misleading a client.

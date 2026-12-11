@@ -187,27 +187,45 @@ final class ArtifactStore: ObservableDomainStore {
 
     nonisolated var changeDomain: String { "artifact" }
 
-    /// Apply one `artifact.*` change event. A `deleted` event that names its artifacts
-    /// (`artifact_ids`) drops those rows in place, whatever document they hang off: a page
-    /// child's artifact shows under its parent's scope. Every other event that touches the
-    /// current scope (or is unscoped) arms the debounced scope re-fetch, so a workflow event
-    /// storm coalesces into a single trailing reload (#1973).
-    /// ponytail: created/updated still re-fetch the scope; splice them by id once the list
-    /// order a new row takes is known client-side (#4824).
+    /// Apply one `artifact.*` change event. Every verb works on the rows the event names (`artifact_ids`),
+    /// never on the scope: a `deleted` event drops those rows in place, whatever document they hang off (a
+    /// page child's artifact shows under its parent's scope); a `created` or `updated` event fetches those rows
+    /// in one request and splices them in place. A row the store does not hold is taken only when the event
+    /// touches the current scope. An event that names no row changes nothing.
     func apply(_ event: ChangeEvent) {
-        if event.verb == "deleted", !event.artifactIds.isEmpty {
+        guard !event.artifactIds.isEmpty else { return }
+        if event.verb == "deleted" {
             let gone = Set(event.artifactIds)
             items.removeAll { gone.contains($0.id) }
             return
         }
-        guard let scope = currentDocumentId else { return }
-        let ids = Set(event.documentIds)
-        guard ids.isEmpty || ids.contains(scope) else { return }
-        switch event.verb {
-        case "created", "updated", "deleted":
-            scheduleReload()
-        default:
-            break
+        guard event.verb == "created" || event.verb == "updated",
+              let scope = currentDocumentId else { return }
+        let held = Set(items.map(\.id))
+        let inScope = event.documentIds.isEmpty || event.documentIds.contains(scope)
+        let wanted = event.artifactIds.filter { held.contains($0) || inScope }
+        spliceNamedRows(wanted, scope: scope)
+    }
+
+    /// Fetch the named rows in one request and put each into `items` in place: a held row is replaced at its
+    /// index, a new row is appended. Never reassigns `items`.
+    private func spliceNamedRows(_ ids: [String], scope: String) {
+        guard !ids.isEmpty else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let rows = try await self.artifactService.getArtifacts(ids: ids)
+                guard self.currentDocumentId == scope else { return }  // superseded by another selection
+                for row in rows {
+                    if let index = self.items.firstIndex(where: { $0.id == row.id }) {
+                        self.items[index] = row
+                    } else {
+                        self.items.append(row)
+                    }
+                }
+            } catch {
+                self.log.error("Failed to fetch the artifacts a change event named: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 }
