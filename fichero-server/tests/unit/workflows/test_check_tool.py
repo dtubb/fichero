@@ -579,6 +579,55 @@ def test_the_deleted_module_rule_matches_the_full_module_path_never_a_same_named
     assert ct.weakened_by_a_deleted_module(tmp_path, base, "HEAD", "test_a.py", gone), "its tests called pkg_a.models"
     assert not ct.weakened_by_a_deleted_module(tmp_path, base, "HEAD", "test_b.py", gone), "pkg_b.models is still there"
 
+def test_a_test_of_a_deleted_symbol_or_route_is_excused_only_when_everything_it_calls_is_deleted(tmp_path):  # fewer-hand-approvals
+    views_old = '@router.get("/api/old/{id}")\ndef old_handler():\n    return 1\n\n@router.get("/api/keep")\ndef keep_handler():\n    return 2\n'
+    views_new = '@router.get("/api/keep")\ndef keep_handler():\n    return 2\n'
+    head_tests = "from api.views import keep_handler\ndef test_kept():\n    assert keep_handler()\n"
+    cases = {
+        "gone": ("def test_old():\n    assert old_handler()\ndef test_route(client):\n    assert client.get('/api/old/3')\n", True),
+        "both": ("def test_both():\n    assert old_handler() and keep_handler()\n", False),
+        "mixed_routes": ("def test_mixed(client):\n    assert client.get('/api/old/3') and client.get('/api/keep')\n", False),
+        "nothing_called": ("def test_plain():\n    assert 1\n", False),
+    }
+    for name, (removed, want) in cases.items():
+        root = tmp_path / name
+        root.mkdir()
+        g, _ = _git_repo(root)
+        (root / "api").mkdir()
+        (root / "api" / "__init__.py").write_text("")
+        (root / "api" / "views.py").write_text(views_old)
+        (root / "test_views.py").write_text("from api.views import old_handler, keep_handler\n" + removed + "def test_kept():\n    assert keep_handler()\n")
+        g("add", "."), g("commit", "-qm", "t")
+        base = _sha(root)
+        (root / "api" / "views.py").write_text(views_new)
+        (root / "test_views.py").write_text(head_tests)
+        g("commit", "-qam", "the old code and its tests go")
+        cfg = ct.Config()
+        syms, routes = ct.deleted_code(root, base, "HEAD", cfg)
+        assert syms == {"api.views.old_handler"} and len(routes) == 1, name
+        judge = ct.code_judge(root, base, cfg, syms, routes)
+        assert ct.weakened_by_a_deleted_module(root, base, "HEAD", "test_views.py", syms, judge) is want, name
+
+
+def test_a_pinned_change_a_maintainer_batch_approved_is_not_asked_again_for_the_same_blob_and_a_new_blob_is(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    work, g, base, pinned = _project(tmp_path)
+    cfg = ct.load(work)
+    (work / "ci" / "lint_ok.py").write_text("print(1)\n")
+    g("commit", "-qam", "the guard changes")
+    bad, _, _ = ct.pinned_checks(work, base, "HEAD", cfg, pinned)
+    assert bad == ["ci/lint_ok.py: a pinned check file was changed"]
+    bad, noted, _ = ct.pinned_checks(work, base, "HEAD", cfg, pinned, maintainer=True)  # approved: the row records (file, blob)
+    assert not bad and "maintainer batch" in noted
+    bad, noted, _ = ct.pinned_checks(work, base, "HEAD", cfg, pinned)  # a later step of the lane carries the same commit
+    assert not bad and "already approved" in noted
+    (work / "ci" / "lint_ok.py").write_text("print(2)\n")
+    g("commit", "-qam", "the guard changes again")
+    bad, _, _ = ct.pinned_checks(work, base, "HEAD", cfg, pinned)
+    assert bad == ["ci/lint_ok.py: a pinned check file was changed"], "another content is a new ask"
+
+
 def test_the_ladder_excuses_a_deleted_modules_tests_only_when_the_rule_is_named_and_says_so_in_a_row(tmp_path, monkeypatch):  # review -70
     from fichero_builder import journal
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")

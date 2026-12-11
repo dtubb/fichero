@@ -219,7 +219,8 @@ AUTO_RULES = {
                              "owes no red on base: it can only have lost checks, and it still runs green on head",
     "weakened-tests-of-a-deleted-module": "a changed test file whose head is its base with whole top-level tests removed, each of which "
                                           "called a module this diff deletes (`m.<attr>`, m imported), or a deleted test file whose every "
-                                          "test called one, is not refused; anything else is",
+                                          "test called one, is not refused; nor is one whose every repo-imported symbol it uses and every "
+                                          "route path it names this diff also deletes (at least one of them); anything else is",
     "approval-carry-same-file-diffs": "an approve (red-on-base, weakened tests, guard data) carries to the step's new head when each file it "
                                       "named has the same diff from its base (patch-id) at both heads: commits only added elsewhere, or a rebase "
                                       "whose range-diff of those files is empty; any other approval kind never carries",
@@ -2666,13 +2667,14 @@ def _uses(fn, bound: dict) -> set:
     return {bound[x.value.id] for x in ast.walk(fn) if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id in bound}
 
 
-def weakened_by_a_deleted_module(root, since: str, head: str, f: str, gone: set[str]) -> bool:
+def weakened_by_a_deleted_module(root, since: str, head: str, f: str, gone: set[str], judge=None) -> bool:
     """`weakened-tests-of-a-deleted-module`, kept narrow on purpose (reviews -63, -65, -67: every counting rule had a way round it):
     a changed test file is excused only when its head IS its base with whole top-level test functions removed, each of which called
     a module this diff deletes (imports may change); a deleted test file only when every test in it called one. A cut inside a
     surviving test, any change to a class, a helper or a marker, or anything else: refused as before, for the manager."""
-    if not gone:
+    if not gone and judge is None:
         return False
+    uses_gone = judge or (lambda n, imp: bool(_uses(n, imp) & gone))
     try:
         old = ast.parse("\n".join(_lines(root, "show", f"{since}:{f}") or []))
         alive = _git(root, "cat-file", "-e", f"{head}:{f}")["ok"]
@@ -2682,7 +2684,7 @@ def weakened_by_a_deleted_module(root, since: str, head: str, f: str, gone: set[
     imported = _bindings(old)
     if new is None:
         tests = [n for n in ast.walk(old) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name.startswith("test_")]
-        return bool(tests) and all(_uses(n, imported) & gone for n in tests)
+        return bool(tests) and all(uses_gone(n, imported) for n in tests)
     is_test = lambda n: isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name.startswith("test_")  # noqa: E731
     kept = {n.name for n in new.body if is_test(n)}
     removed = [n for n in old.body if is_test(n) and n.name not in kept]
@@ -2693,7 +2695,58 @@ def weakened_by_a_deleted_module(root, since: str, head: str, f: str, gone: set[
                 if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
     dropped = {x for x in names(old) - names(new) if (f"{x[1]}.{x[2]}" if x[0] == "ImportFrom" else x[2]) in gone}  # only the deleted module's own import may go
     imports_ok = names(new) == names(old) - dropped
-    return bool(removed) and imports_ok and all(_uses(n, imported) & gone for n in removed) and body(new) == body(old, removed)
+    return bool(removed) and imports_ok and all(uses_gone(n, imported) for n in removed) and body(new) == body(old, removed)
+
+
+ROUTE_DECORATOR = re.compile(r"@\w+(?:\.\w+)*\.(?:get|post|put|patch|delete|route|websocket)\(\s*[\"'](/[^\"']*)[\"']")
+
+
+def deleted_code(root, since: str, head: str, cfg: Config) -> tuple[set[str], list[re.Pattern]]:
+    """(the dotted names `<module>.<symbol>` of the top-level defs and classes, and the route patterns, that non-test Python files
+    lose in this diff: a deleted file loses all of its own, a changed one the ones its head no longer has). A route with no literal
+    segment (`/{id}`) is left out: it would match any path."""
+    syms: set[str] = set()
+    routes: list[re.Pattern] = []
+    for _s, _m, f in _changes(root, since, head, "--diff-filter=MD"):
+        if not f.endswith(".py") or any(fnmatch.fnmatch(Path(f).name, g) for g in cfg.test_globs):
+            continue
+        try:
+            old = "\n".join(_lines(root, "show", f"{since}:{f}") or [])
+            new = "\n".join(_lines(root, "show", f"{head}:{f}") or [])
+            lost = ({n.name for n in ast.parse(old).body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+                    - {n.name for n in ast.parse(new).body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))})
+        except SyntaxError:
+            continue
+        mods = {f[:-3].replace("/", ".")} | {f[len(r.rstrip("/")) + 1:-3].replace("/", ".") for r in cfg.python_path if f.startswith(r.rstrip("/") + "/")}
+        syms |= {f"{m}.{n}" for m in mods for n in lost}
+        for r in set(ROUTE_DECORATOR.findall(old)) - set(ROUTE_DECORATOR.findall(new)):
+            if re.search(r"/[^/{}]+", r):
+                routes.append(re.compile("(?:^|/)" + re.sub(r"\\\{[^/]*?\\\}", "[^/]+", re.escape(r.strip("/"))) + "/?$"))
+    return syms, routes
+
+
+def repo_tops(root, since: str, cfg: Config) -> set[str]:
+    """First names of the importable code in the repo at base: the top-level folders and each [check].python_path root's children."""
+    out = set()
+    for r in ("", *cfg.python_path):
+        for n in _lines(root, "ls-tree", "--name-only", f"{since}:{r.rstrip('/')}" if r else since) or []:
+            out.add(n[:-3] if n.endswith(".py") else n)
+    return out
+
+
+def code_judge(root, since: str, cfg: Config, gone: set[str], routes: list[re.Pattern]):
+    """`weakened-tests-of-a-deleted-module`'s second leg: a removed test is excused when every repo-imported name it uses is a deleted
+    module or symbol (or inside one) and every `/path` string it names is a deleted route, with at least one of them."""
+    tops = repo_tops(root, since, cfg)
+
+    def judge(fn, imported: dict) -> bool:
+        used = {imported[x.id] for x in ast.walk(fn) if isinstance(x, ast.Name) and x.id in imported} | _uses(fn, imported)
+        used = {u for u in used if u.split(".")[0] in tops}
+        named = {c.value.split("?")[0] for c in ast.walk(fn) if isinstance(c, ast.Constant) and isinstance(c.value, str)
+                 and c.value.startswith("/") and " " not in c.value}
+        return bool(used or named) and all(u in gone or any(u.startswith(g + ".") for g in gone) for u in used) \
+            and all(any(rx.search(n) for rx in routes) for n in named)
+    return judge
 
 
 def _MINE_ROOTS() -> set:
@@ -4729,6 +4782,18 @@ def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
     return [(n, have[n]) for n in names]
 
 
+def _blob(root, rev: str, f: str) -> str:
+    """The blob sha of `f` at `rev`, "" when it is not there (a deleted file has no blob to approve)."""
+    r = _lines(root, "rev-parse", "--verify", "-q", f"{rev}:{f}")
+    return r[0] if r else ""
+
+
+def approved_blobs(f: str) -> set[str]:
+    """The blob shas of pinned file `f` a maintainer batch already approved (`pinned-approved` rows): a later step of the lane that
+    still carries the same content is not asked about again, a different content is."""
+    return {r["blob"] for r in journal.read_cached(markers=(b'"event": "pinned-approved"',)) if r.get("event") == "pinned-approved" and r.get("file") == f}
+
+
 def pinned_checks(root, since: str, head: str, cfg: Config, pinned, protected_ids=(), maintainer: bool = False,
                   approve_weakened: bool | tuple = False, approve_pinned_new: bool = False, rows: bool = True) -> tuple[list[str], str, tuple]:
     """The ladder's pinned-checks rung without a scratch tree: (the refusals, what an approve or a maintainer batch let through, the
@@ -4737,10 +4802,16 @@ def pinned_checks(root, since: str, head: str, cfg: Config, pinned, protected_id
     stricter = stricter_files(root, since, head, cfg, pinned, rows=rows)
     bad = [b for b in pinned_violations(root, since, head, cfg, pinned) if b.split(": ", 1)[0] not in stricter]
     noted = ""
+    if prior := [b for b in bad if b.endswith(": a pinned check file was changed") and _blob(root, head, b.split(": ", 1)[0]) in approved_blobs(b.split(": ", 1)[0])]:
+        noted, bad = "pinned change already approved (same blob): " + "; ".join(b.split(": ", 1)[0] for b in prior), [b for b in bad if b not in prior]
     if maintainer:  # only "a pinned check file was changed/deleted" is noted; a symlink, sitecustomize/.pth, .claude/, a new pinned-path file still refuse
         changed = [b for b in bad if b.endswith((": a pinned check file was changed", ": a pinned check file was deleted")) or " is pinned by name anywhere (" in b]  # a conftest.py edit: the manager's approve excuses it (2026-11-02)
         if changed:
-            noted, bad = "maintainer batch: " + "; ".join(changed), [b for b in bad if b not in changed]
+            noted, bad = (noted + "; " if noted else "") + "maintainer batch: " + "; ".join(changed), [b for b in bad if b not in changed]
+            if rows:
+                for b in changed:
+                    if b.endswith(": a pinned check file was changed") and (blob := _blob(root, head, b.split(": ", 1)[0])):
+                        journal.append("pinned-approved", file=b.split(": ", 1)[0], blob=blob, head=head)
             # a dependency bump changes pyproject.toml with requirements.txt; the approved pyproject is then head's copy under the guards (they
             # compare the two files), else the pinned old pin is judged against head's requirements.txt and stays red. Scripts stay pinned.
             stricter = (*stricter, *(b.split(": ", 1)[0] for b in changed if b.endswith(": a pinned check file was changed") and b.split(": ", 1)[0].endswith("pyproject.toml")))
@@ -4750,8 +4821,11 @@ def pinned_checks(root, since: str, head: str, cfg: Config, pinned, protected_id
             noted, bad = (noted + "; " if noted else "") + "approved new pinned files: " + "; ".join(new), [b for b in bad if b not in new]
     if (weak := weakened_tests(root, since, head, cfg)) and "weakened-tests-of-a-deleted-module" in cfg.auto:
         gone = deleted_modules(root, since, head, cfg)
-        for f in [w for w in weak if weakened_by_a_deleted_module(root, since, head, w, gone)]:
-            journal.append("auto", rule="weakened-tests-of-a-deleted-module", head=head, file=f, detail=f"its lost checks used {', '.join(sorted(gone))}, deleted by this diff")
+        syms, routes = deleted_code(root, since, head, cfg)
+        judge = code_judge(root, since, cfg, gone | syms, routes)
+        for f in [w for w in weak if weakened_by_a_deleted_module(root, since, head, w, gone) or weakened_by_a_deleted_module(root, since, head, w, gone | syms, judge)]:
+            journal.append("auto", rule="weakened-tests-of-a-deleted-module", head=head, file=f,
+                           detail=f"its lost checks used {', '.join(sorted(gone | syms))}{' and routes' if routes else ''}, deleted by this diff")
             weak.remove(f)
     # the manager answered the alert with approve (an owner ruling renamed or dropped them): recorded, not refused; a tuple of files
     # (an approve bound to their content, ladder.approve-is-fingerprinted) excuses only those
