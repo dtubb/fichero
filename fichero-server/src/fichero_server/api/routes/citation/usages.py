@@ -45,7 +45,8 @@ async def list_citation_usages(
         filters["target_document_id"] = target_document_id
     rows = db.query(DocumentCitation, **filters)
     if ids is not None:
-        rows = [c for c in rows if c.id in set(ids)]
+        wanted = set(ids)
+        rows = [c for c in rows if c.id in wanted]
 
     # Batch-lookup claims: collect all claim_ids, then query_in once instead of N+1 gets.
     claim_ids = set()

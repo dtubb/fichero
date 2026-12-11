@@ -195,7 +195,8 @@ async def outbound(
 ) -> CitationListResponse:
     items = db.query(DocumentCitation, source_document_id=document_id)
     if ids is not None:
-        items = [c for c in items if c.id in set(ids)]
+        wanted = set(ids)
+        items = [c for c in items if c.id in wanted]
 
     return CitationListResponse(items=items, count=len(items))
 
@@ -212,7 +213,8 @@ async def inbound(
 ) -> CitationListResponse:
     items = db.query(DocumentCitation, target_document_id=document_id)
     if ids is not None:
-        items = [c for c in items if c.id in set(ids)]
+        wanted = set(ids)
+        items = [c for c in items if c.id in wanted]
 
     return CitationListResponse(items=items, count=len(items))
 

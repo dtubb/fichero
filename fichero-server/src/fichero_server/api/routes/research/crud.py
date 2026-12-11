@@ -424,7 +424,8 @@ async def list_plans(
 ) -> ResearchCrudListResponse:
     plans = db.query(ResearchPlan, project_id=project_id)
     if ids is not None:
-        plans = [p for p in plans if p.id in set(ids)]
+        wanted = set(ids)
+        plans = [p for p in plans if p.id in wanted]
     items = sorted(plans, key=lambda p: p.order_index)
     return ResearchCrudListResponse(items=items, count=len(items))
 
@@ -557,7 +558,8 @@ async def list_tasks(
 ) -> ResearchCrudListResponse:
     tasks = db.query(ResearchTask, plan_id=plan_id)
     if ids is not None:
-        tasks = [t for t in tasks if t.id in set(ids)]
+        wanted = set(ids)
+        tasks = [t for t in tasks if t.id in wanted]
     items = sorted(tasks, key=lambda t: (t.priority, t.created_at))
     return ResearchCrudListResponse(items=items, count=len(items))
 
@@ -577,7 +579,8 @@ async def list_project_tasks(
     plan_ids = {p.id for p in db.query(ResearchPlan, project_id=project_id)}
     tasks = [t for t in db.query(ResearchTask) if t.plan_id in plan_ids]
     if ids is not None:
-        tasks = [t for t in tasks if t.id in set(ids)]
+        wanted = set(ids)
+        tasks = [t for t in tasks if t.id in wanted]
     items = sorted(tasks, key=lambda t: (t.priority, t.created_at))
     return ResearchCrudListResponse(items=items, count=len(items))
 

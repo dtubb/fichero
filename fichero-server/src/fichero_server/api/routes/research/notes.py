@@ -142,7 +142,8 @@ def list_search_sources(
 ) -> ResearchNotesListResponse:
     items = db.query(SearchSource, project_id=project_id)
     if ids is not None:
-        items = [s for s in items if s.id in set(ids)]
+        wanted = set(ids)
+        items = [s for s in items if s.id in wanted]
     return ResearchNotesListResponse(items=items, count=len(items))
 
 
@@ -257,7 +258,8 @@ async def list_notes(
 ) -> list[ResearchNote]:
     notes = db.query(ResearchNote, project_id=project_id)
     if ids is not None:
-        notes = [n for n in notes if n.id in set(ids)]
+        wanted = set(ids)
+        notes = [n for n in notes if n.id in wanted]
     if task_id is not None:
         notes = [n for n in notes if n.task_id == task_id]
     items = sorted(notes, key=lambda n: n.created_at, reverse=True)
@@ -395,7 +397,8 @@ async def list_checklists(
 ) -> ResearchNotesListResponse:
     items = db.query(ResearchChecklist, project_id=project_id)
     if ids is not None:
-        items = [c for c in items if c.id in set(ids)]
+        wanted = set(ids)
+        items = [c for c in items if c.id in wanted]
     return ResearchNotesListResponse(items=items, count=len(items))
 
 
