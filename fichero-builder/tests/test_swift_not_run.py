@@ -111,12 +111,13 @@ def test_a_selection_with_one_unknown_name_and_one_known_one_runs_once_and_names
     assert row["detail"].startswith("FicheroTests/NoSuch matched no test")
 
 
-@pytest.mark.parametrize("tail", [ZERO, "** TEST SUCCEEDED **\n"])
-def test_a_whole_suite_that_also_runs_no_test_is_the_runners_not_run_after_the_selection_fell_back(state, monkeypatch, tail):
+@pytest.mark.parametrize("tail", ["** TEST SUCCEEDED **\n", "Executed 0 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"])
+def test_a_green_run_with_no_test_executed_is_not_run_naming_the_selection(state, monkeypatch, tail):
     runs = []
     _fake_seq(monkeypatch, [tail, tail], runs)
     out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",), swift_test_target="FicheroTests"), only=["FicheroTests/NoSuch"])
     assert out["not_run"] and not out["ok"] and check_tool.ZERO_TESTS in out["stdout_tail"] and runs[-1] == []
+    assert any("FicheroTests/NoSuch" in x.get("detail", "") and "matched no test" in x["detail"] for x in journal.read()), "the selection is still named"
 
 
 @pytest.mark.parametrize("tail", ["** TEST SUCCEEDED **\n", "Executed 0 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"])
