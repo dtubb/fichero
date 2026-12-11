@@ -38,3 +38,15 @@ def test_below_zero_is_refused_and_nothing_changes(harness, monkeypatch):  # noq
     assert client.put("/api/ai/cloud-caps", json={"which": "monthly", "cap_usd": -1}, headers=h).status_code == 422
     assert client.get("/api/ai/cloud-caps", headers=h).json()["monthly_cap_usd"] == 10.0
     assert not [a for a in harness.app_db.list_action_audits() if a.action_name == "app.set_cloud_cap"]
+
+
+def test_setting_an_app_cap_re_checks_the_runs_paused_at_a_cap(harness, monkeypatch):  # noqa: F811
+    """`designer.budget.fix-during-the-run` (#6295): PUT /api/ai/cloud-caps asks the runner to resume the runs paused at the old cap."""
+    from fichero_server.recipes import runner
+
+    calls = []
+    monkeypatch.setattr(runner, "resume_capped_runs", lambda db: calls.append(db))
+    client, h = _owner(harness, monkeypatch)
+    put = client.put("/api/ai/cloud-caps", json={"which": "monthly", "cap_usd": 40}, headers=h)
+    assert put.status_code == 200, put.text
+    assert len(calls) == 1
