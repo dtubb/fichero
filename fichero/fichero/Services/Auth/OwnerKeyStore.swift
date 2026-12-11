@@ -71,9 +71,19 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
             try overwrite(with: key)
             return key
         }
-        let key = MLDSA65.PrivateKey()
-        try add(key)
-        return key
+        return try addOrAdopt(MLDSA65.PrivateKey())
+    }
+
+    /// Stores `key`. When another device or process stored one first (`errSecDuplicateItem`, a simultaneous first
+    /// launch or an iCloud sync race), that stored key wins and is returned instead.
+    func addOrAdopt(_ key: MLDSA65.PrivateKey) throws -> MLDSA65.PrivateKey {
+        do {
+            try add(key)
+            return key
+        } catch KeychainError.status(let code) where code == errSecDuplicateItem {
+            guard let winner = try loadExisting() else { throw KeychainError.status(code) }
+            return winner
+        }
     }
 
     /// Makes the replacement key and keeps it in its own item; the current key is untouched.
@@ -106,7 +116,7 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
 
     private func add(_ signer: MLDSA65.PrivateKey) throws {
         var status = SecItemAdd(baseQuery.merging(attributes(for: signer)) { $1 } as CFDictionary, nil)
-        if status == errSecDuplicateItem { throw KeychainError.status(status) }  // another device or process won: load it
+        if status == errSecDuplicateItem { throw KeychainError.status(status) }  // the caller adopts the stored key
         if Self.needsLocalFallback(status) {
             Self.logger.warning("No keychain entitlement (OSStatus \(status)): the owner key is kept on this Mac only, not synced")
             status = SecItemAdd(localQuery.merging(attributes(for: signer)) { $1 } as CFDictionary, nil)
