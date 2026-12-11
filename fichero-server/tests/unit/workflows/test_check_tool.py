@@ -628,6 +628,24 @@ def test_a_pinned_change_a_maintainer_batch_approved_is_not_asked_again_for_the_
     assert bad == ["ci/lint_ok.py: a pinned check file was changed"], "another content is a new ask"
 
 
+def test_an_approved_pyproject_bump_stays_head_s_copy_for_the_guards_on_a_later_run_of_the_same_blob(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    work, g, base, pinned = _project(tmp_path)
+    (work / "harness.toml").write_text((work / "harness.toml").read_text().replace('"harness.toml"]', '"harness.toml", "pyproject.toml"]'))
+    g("commit", "-qam", "pin pyproject")
+    base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=work, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "-C", str(pinned), "pull", "-q"], check=True, capture_output=True)
+    (work / "pyproject.toml").write_text("[tool.pytest.ini_options]\naddopts = '-q'\n")
+    (work / "requirements.txt").write_text("a==2\n")
+    g("add", "."), g("commit", "-qm", "a dependency bump")
+    cfg = ct.load(work)
+    bad, _, stricter = ct.pinned_checks(work, base, "HEAD", cfg, pinned, maintainer=True)
+    assert not bad and "pyproject.toml" in stricter
+    bad, noted, stricter = ct.pinned_checks(work, base, "HEAD", cfg, pinned)  # a retry or a later step: same blob
+    assert not bad and "already approved" in noted and "pyproject.toml" in stricter
+
+
 def test_the_ladder_excuses_a_deleted_modules_tests_only_when_the_rule_is_named_and_says_so_in_a_row(tmp_path, monkeypatch):  # review -70
     from fichero_builder import journal
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")

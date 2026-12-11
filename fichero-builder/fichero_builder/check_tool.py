@@ -4804,6 +4804,7 @@ def pinned_checks(root, since: str, head: str, cfg: Config, pinned, protected_id
     noted = ""
     if prior := [b for b in bad if b.endswith(": a pinned check file was changed") and _blob(root, head, b.split(": ", 1)[0]) in approved_blobs(b.split(": ", 1)[0])]:
         noted, bad = "pinned change already approved (same blob): " + "; ".join(b.split(": ", 1)[0] for b in prior), [b for b in bad if b not in prior]
+        stricter = (*stricter, *(b.split(": ", 1)[0] for b in prior if b.split(": ", 1)[0].endswith("pyproject.toml")))  # as for a maintainer batch below
     if maintainer:  # only "a pinned check file was changed/deleted" is noted; a symlink, sitecustomize/.pth, .claude/, a new pinned-path file still refuse
         changed = [b for b in bad if b.endswith((": a pinned check file was changed", ": a pinned check file was deleted")) or " is pinned by name anywhere (" in b]  # a conftest.py edit: the manager's approve excuses it (2026-11-02)
         if changed:
