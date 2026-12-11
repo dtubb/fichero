@@ -1363,7 +1363,14 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   `[check.whole_tests]` directory that any of its steps owes. A failing case is run once on the train's base (kept per
   base sha and selection, like `local.train.swift-tests-against-base`); the candidate is red only for cases that fail
   on it and pass on the base, and a base that could not run judges nothing. A step lands only from a train that ran
-  the directories it owes. A whole-tests rung that ran no case is NOT RUN (held, never green): a candidate whose diff is under no
+  the directories it owes. The tests a step owes board with it (the train's spec carries each step's `owed`) and join the train's whole-tests selection beside the
+  dirs its diff maps to, so a step's owed file is run even when the candidate's diff maps to none of it (2026-12-07: trains 130147 and 132726
+  ran none of `test_no_model_work_in_gets.py` and the step waited ~70 h). A train row's `landed` lists only the steps that land; a step held
+  for owed tests is under the row's `owed_not_run` (key -> the tests not run). A rerun of the failing cases that executes no test ends the train
+  `unresolved` by tooling (the rerun's row carries `unresolved_by_tooling`, no step is sent back), and a red of a one-step train goes to that step
+  with no search (2026-12-11 17:12: a one-step train came back unresolved when pytest said "no tests ran" on the rerun). Tests:
+  `fichero-builder/tests/test_train_queue.py::test_a_boarded_steps_owed_tests_ride_in_the_train_spec`, `::test_a_train_row_lists_landed_only_the_steps_that_land_and_a_held_step_under_its_own_key`,
+  `fichero-builder/tests/test_train.py::test_the_trains_whole_selection_holds_what_its_steps_owe_beside_what_the_diff_maps_to`, `::test_a_one_step_train_that_is_red_sends_that_step_back_with_no_search`, `::test_a_rerun_that_ran_no_test_is_unresolved_by_tooling_with_its_own_row_and_sends_nothing_back`. A whole-tests rung that ran no case is NOT RUN (held, never green): a candidate whose diff is under no
   `[check.whole_tests]` prefix, a run with no pytest row and a run whose output says no test ran. A step sent back as
   owed-not-run waits `[train].max_wait_min` before it boards again, and the second time raises one alert instead of boarding every minute
   (2026-12-05: six one-step trains were green in 1-3 s and boarded again 35 s later). Tests: `fichero-builder/tests/test_train.py::test_the_train_runs_the_owed_whole_dirs_once_and_is_red_only_for_cases_green_on_its_base`, `fichero-builder/tests/test_train_queue.py::test_a_step_never_lands_from_a_train_that_did_not_run_its_owed_dirs`, `::test_a_step_back_from_owed_not_run_waits_max_wait_min_and_the_second_time_raises_one_alert`, `fichero-builder/tests/test_swift_not_run.py::test_a_one_step_train_whose_candidate_checks_nothing_is_not_run_never_green`.

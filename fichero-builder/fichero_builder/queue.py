@@ -3835,7 +3835,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             alert("-", "train", f"the merge train {tid} could not run: {type(e).__name__}: {e}"[:300], str(journal.path()), [])
             res = train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec], result="error")
         else:
-            held = owed_held(res, spec)  # local.train.landed-is-pushed: a step held for its owed tests is not landed
+            held = owed_held(res, spec)  # local.train.whole-tests-against-base: a step held for its owed tests is not landed
             journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=[k for k in res.landed if k not in held],
                            **({"owed_not_run": held} if held else {}),
                            back=res.back, again=res.again, bisect=res.bisect, extra_runs=res.extra_runs, seconds=round(_now() - t0, 1),

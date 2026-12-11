@@ -107,7 +107,7 @@ def test_a_guards_red_standing_blocks_a_flaky_swift_clearing_when_no_step_is_fou
     r = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,
                         rungs_for=lambda hs: ["build", "swift-tests", "guards"], tid="t", touches_swift=lambda h: True,
                         touches=lambda name, h, names: False)
-    assert r.landed == [] and r.result == "unresolved", "a flaky swift red clears only itself; the guards red stands"
+    assert r.landed == [] and r.result == "red" and set(r.back) == {"l/a"}, "a flaky swift red clears only itself; the guards red stands, and the one step owns it"
 
 
 def test_the_flaky_recheck_runs_on_the_rest_merge_not_on_the_original_candidate(tmp_path, monkeypatch):
@@ -413,7 +413,7 @@ def test_the_train_runs_the_owed_whole_dirs_once_and_is_red_only_for_cases_green
 
 
 def test_the_trains_whole_selection_holds_what_its_steps_owe_beside_what_the_diff_maps_to():
-    """local.train.owed-tests-board-with-the-step: a step's owed test is run even when the candidate's diff maps to none of it."""
+    """local.train.whole-tests-against-base: a step's owed test is run even when the candidate's diff maps to none of it."""
     cfg = types.SimpleNamespace(whole_tests={"fichero-server/": "fichero-server/tests"})
     owed = ["fichero-server/tests/unit/api/test_no_model_work_in_gets.py"]
     assert train.whole_dirs(["README.md"], cfg, owed) == tuple(owed), "the diff maps to nothing: the owed file still runs"
@@ -436,6 +436,34 @@ def test_a_whole_tests_red_searches_the_steps_that_touch_it_with_only_the_failin
     assert set(r.back) == {"l/b"} and "alone on the land branch fails pkg/tests/test_x.py::test_a" in r.back["l/b"]["findings"]
     assert [(c, o) for n, c, o in seen if o] == [("d", ("pkg/tests/test_x.py::test_a",)), ("b", ("pkg/tests/test_x.py::test_a",))]
     assert not any(c in ("a", "a+b", "a+b+c") for _n, c, _o in seen) and r.landed == ["l/a", "l/c", "l/d"]
+
+
+def test_a_one_step_train_that_is_red_sends_that_step_back_with_no_search():
+    """local.train.whole-tests-against-base: no bisect and no rest run; the one step goes back with the red's output."""
+    seen = []
+
+    def rung(name, cand, only=()):
+        seen.append((name, cand, tuple(only)))
+        return (name != "whole-tests", "RED: 1 case(s) fail on the candidate and pass on the base b\nfailing: pkg/tests/test_x.py::test_a\n")
+    r = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda heads: ("+".join(heads), {}), rung=rung,
+                        rungs_for=lambda heads: ["whole-tests", "unit"], tid="t", touches=lambda n, h, names: False)
+    assert set(r.back) == {"l/a"} and r.result == "red" and r.landed == [] and "pkg/tests/test_x.py::test_a" in r.back["l/a"]["findings"]
+    assert not any("prefix" in b for b in r.bisect) and all(c == "a" for _n, c, _o in seen), "no prefix bisect, no rest run: one candidate throughout"
+
+
+def test_a_rerun_that_ran_no_test_is_unresolved_by_tooling_with_its_own_row_and_sends_nothing_back():
+    """local.train.whole-tests-against-base: 2026-12-11 17:12, pytest said no tests ran on a rerun (ids not rooted where it runs)."""
+    red = "RED: 1 case(s) fail on the candidate and pass on the base b\nfailing: pkg/tests/test_x.py::test_a\n"
+
+    def rung(name, cand, only=()):
+        if only:
+            return None, "whole-tests: NOT RUN: the rerun executed no test case\nno tests ran in 0.01s"
+        return (not (name == "whole-tests" and "b" in cand.split("+")), red)
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "abc"], merge=lambda heads: ("+".join(heads), {}), rung=rung,
+                        rungs_for=lambda heads: ["whole-tests", "unit"], tid="t", touches=lambda n, h, names: True)
+    assert r.result == "unresolved" and r.back == {} and r.landed == [] and r.again == ["l/a", "l/b", "l/c"]
+    assert r.why and "no test" in r.why and any(x.get("unresolved_by_tooling") for x in r.rungs), "its own row, not a cancel"
+    assert any("tooling" in b for b in r.bisect)
 
 
 def test_a_red_only_two_steps_make_together_sends_the_newest_back_naming_the_other():

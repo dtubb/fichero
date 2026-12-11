@@ -459,7 +459,7 @@ def test_a_step_never_lands_from_a_train_that_did_not_run_its_owed_dirs(world):
 
 
 def test_a_boarded_steps_owed_tests_ride_in_the_train_spec(world):
-    """local.train.owed-tests-board-with-the-step: the step's `owed` goes into the spec the train runs, so its Python selection holds them."""
+    """local.train.whole-tests-against-base: the step's `owed` goes into the spec the train runs, so its Python selection holds them."""
     t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=2))
     owed = ["fichero-server/tests/unit/api/test_no_model_work_in_gets.py"]
     t.fake.procs.chain = lambda lane, step, stage: {"ok": True, "head": "h" + step["step"], "why": "", "findings": "", **({"owed": owed} if step["step"] == "1" else {})}
@@ -473,7 +473,7 @@ def test_a_boarded_steps_owed_tests_ride_in_the_train_spec(world):
 
 
 def test_a_train_row_lists_landed_only_the_steps_that_land_and_a_held_step_under_its_own_key(world):
-    """local.train.landed-is-pushed: a step held for owed-not-run is not in `landed` (2026-12-07: trains 130147 and 132726 said landed, nothing was pushed)."""
+    """local.train.whole-tests-against-base: a step held for owed-not-run is not in `landed` (2026-12-07: trains 130147 and 132726 said landed, nothing was pushed)."""
     t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=2))
     t.fake.procs.chain = lambda lane, step, stage: {"ok": True, "head": "h" + step["step"], "why": "", "findings": "", **({"owed": ["pkg/tests"]} if step["step"] == "1" else {})}
     t.fake.procs.train_run = lambda spec, tid: train.Result(id=tid, candidate="c", steps=[x["key"] for x in spec], landed=[x["key"] for x in spec], result="green",

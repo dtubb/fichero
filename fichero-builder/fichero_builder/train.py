@@ -164,8 +164,14 @@ class Infra(OutOfTime):
     """A rung proved nothing about the steps (not run, ran no case, lost its runner) and its retry on another runner did too: result `infra`."""
 
 
+class Tooling(OutOfTime):
+    """local.train.whole-tests-against-base: a rerun of the failing cases executed no test (ids not rooted where it runs): the
+    search proved nothing, so the train ends unresolved with its own row and no step is sent back."""
+
+
 NO_VERDICT = ("cancelled", "swift-held", "infra", "interrupted")  # results that say nothing about the steps: no size memory, no recent list, no ride
 INTERRUPT = threading.Event()  # set when the loop stops: the train ends `interrupted` at its next rung
+RERUN_NO_TEST = "the rerun executed no test case"
 INFRA_WORDS = re.compile(r"no tests ran|collected 0 items|\b0 tests? (?:ran|executed)\b", re.I)
 
 
@@ -233,6 +239,10 @@ def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
     if len(e.args) >= 3 and e.args[2] == "interrupted":
         res.again, res.result, res.why = [s["key"] for s in steps if s["key"] not in res.back], "interrupted", "the loop stopped"
         res.bisect.append(f"interrupted by a loop stop {'%.0f' % (clock() - e.args[1])} s in: the steps wait for the next train")
+        return res
+    if isinstance(e, Tooling):
+        res.again, res.result, res.why = [s["key"] for s in steps if s["key"] not in res.back], "unresolved", "the rerun of the failing cases ran no test"
+        res.bisect.append("unresolved by tooling: the rerun of the failing cases ran no test, so it judges nothing: no step is sent back")
         return res
     if isinstance(e, BaseRed):
         res.again, res.result, res.base_red = [s["key"] for s in steps if s["key"] not in res.back], "unresolved", True
@@ -416,6 +426,9 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             t0 = clock()
             ok, out = rung(name, c, only=sorted(new))
             res.rungs.append(row := _row(rung, name, ok, out, round(clock() - t0, 1), "search", c))
+            if ok is None and RERUN_NO_TEST in out:  # the rerun ran no test: its own row, the train is unresolved by tooling
+                row["unresolved_by_tooling"] = True
+                raise Tooling(res, t_start, out)
             if ok is None:  # held: no runner, never a red
                 raise (BaseNotRun if row.get("base_not_run") else BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
             res.bisect.append(f"{s['key']} alone, {f'the {len(new)} new case(s)' if new else 'the suites its diff affects'}: {'green' if ok else 'red'}")
@@ -448,6 +461,9 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
                     journal.append("flaky", train=tid, rung=name, cases=sorted(new), detail=f"{len(new)} case(s) of {name} red on {tid}'s candidate, "
                                    f"green alone and on a rerun: {', '.join(sorted(new))}"[:600])
                 return "flaky", {}, None, True
+        if culprit is None and len(keep) == 1:  # local.train.whole-tests-against-base: red on the candidate and not flaky: it is that step's, no search
+            culprit = keep[0]
+            res.bisect.append(f"{name}: a one-step train: the red is {culprit['key']}'s")
         if culprit is None and name not in ("swift-tests", "ui-smoke") and not touching and len(remaining) > 1:
             # no step alone fails it and none touches it: the rest is split like the candidate (halves, then single steps), never left unresolved
             res.bisect.append(f"no step alone fails the new {'cases' if name != 'guards' else 'guard reds'}: the rest is bisected over prefixes")
@@ -1089,13 +1105,13 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 if r["unplaced"]:
                     return None, f"whole-tests: NOT RUN: no whole-tests dir or tree path holds {', '.join(r['unplaced'])}"
                 if r["ok"]:
-                    return (None, f"whole-tests: NOT RUN: the rerun executed no test case\n{said[-600:]}") if INFRA_WORDS.search(said) else (True, said)
+                    return (None, f"whole-tests: NOT RUN: {RERUN_NO_TEST}\n{said[-600:]}") if INFRA_WORDS.search(said) else (True, said)
                 if r["timed_out"]:
                     return None, f"whole-tests: NOT RUN: the rerun timed out\n{said[-600:]}"
                 if named & set(only):
                     return False, said
                 if not named:
-                    return (None, f"whole-tests: NOT RUN: the rerun executed no test case\n{said[-600:]}") if INFRA_WORDS.search(said) else (False, said)
+                    return (None, f"whole-tests: NOT RUN: {RERUN_NO_TEST}\n{said[-600:]}") if INFRA_WORDS.search(said) else (False, said)
                 # only other cases are red: the selected ones count as passing only when the output shows each of them passed
                 if all(f"PASSED {i}" in said for i in only):
                     return True, said
