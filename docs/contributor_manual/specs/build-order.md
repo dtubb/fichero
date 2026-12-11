@@ -100,7 +100,8 @@ landings follow this order, tiers 1 and 2 first. The server API spec was written
 21 gaps counted on that line (GAP 9 to 30). The recipe tools spec was written the same day and is line 17's Also (GAP 8 to
 13, BROKEN 4 to 5). The libraries and registry spec was written the same day and is line 4's Also (GAP 15 to 17,
 BROKEN 5 to 6). The audio and video sources spec was written on 2026-12-11 and is
-line 14's Also (GAP 71 to 75, BROKEN 0 to 4).
+line 14's Also (GAP 71 to 75, BROKEN 0 to 4). The notes spec was written on 2026-12-11 and is line 21's Also (GAP 11 to 15,
+BROKEN 0 to 2); it takes over the three note lines of ui/write-layer.md, one of them a gap (write-layer GAP 6 to 5).
 
 Audited so far: observable-data-layer and transport-http-uds (verdicts file 1), audited-action-layer,
 engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). The rest are listed, not yet audited.
@@ -159,7 +160,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | kg-lenses-and-the-inspector | MISSING | - | no spec | - | - | 3 | - | no | no | no lane |
 | kg-readable-representation | in order 20 | kg/kg-paragraph-realisation.md | yes | 3 | 0 | 25 | - | no | no | lane-kg-readable-representation |
 | kg-rendering | in order 23 | kg/kg-rendering.md | yes | 16 | 4 | 7 | - | no | no | lane-kg-rendering |
-| kg-store-and-query | in order 21 | kg/kg-store-and-query.md | yes | 11 | 0 | 4 | - | no | no | lane-kg-store-and-query |
+| kg-store-and-query | in order 21 | kg/kg-store-and-query.md | yes | 15 | 2 | 4 | - | no | no | lane-kg-store-and-query |
 | kg-tables | in order 28 | kg/kg-tables.md | no | 27 | 2 | 42 | - | no | no | no lane |
 | Later (post-release) | parked | - | no spec | - | - | 8 | - | no | no | no lane |
 | layers-on-the-source | MISSING | ui/layers-on-the-source.md | no | 23 | 0 | 0 | - | no | no | no lane |
@@ -220,7 +221,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | version-and-contract-integrity | MISSING | harness/version-and-contract-integrity.md | no | 9 | 0 | 3 | - | no | no | no lane |
 | workflow-node-config | in order 17 | ui/workflow-node-config.md | no | 13 | 5 | 12 | - | no | no | no lane |
 | workflows | in order 19 | ui/workflows.md | yes | 20 | 9 | 53 | - | no | no | no lane |
-| write-layer | MISSING | ui/write-layer.md | no | 6 | 0 | 7 | - | no | no | no lane |
+| write-layer | MISSING | ui/write-layer.md | no | 5 | 0 | 7 | - | no | no | no lane |
 | xcode-build-configs | MISSING | testing/xcode-build-configs.md | no | 6 | 0 | 4 | - | no | no | no lane |
 
 ## In order
@@ -245,7 +246,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 18. `recipes-window` — tier 5 · GAP 12 · BROKEN 0 · Spec: ui/recipes-window.md — one Recipes window (owner 2026-12-10; the spec is a draft the owner approves): the main window's Workflows mode moves there, hidden in the main window first and mounted in the window from the views that exist; the words are recipe, step, tool, instructions and ingredients; training is part of a step, fine-tuned there with its runs and results (the server half is remote-compute's, tier 4); Models and Providers keeps the models; tools also run from the run bar and the context menu. The step's Language group and Translate as a step of its own wait on the approval of source/languages-scripts-signs.md, which stays with source-model for its built lines
 19. `workflows` — tier 5 · GAP 20 · BROKEN 9 · Spec: ui/workflows.md — the recipe editor and bar (the old word is workflow)
 20. `kg-readable-representation` — tier 6 · GAP 3 · BROKEN 0 · Spec: kg/kg-paragraph-realisation.md — the buildable steps sit in the realisation spec; the rulings stay in kg/kg-readable-representation.md
-21. `kg-store-and-query` — tier 6 · GAP 11 · BROKEN 0 · Spec: kg/kg-store-and-query.md — one link table of names, statement ends as ids, counts in SQL, bounded walks (2026-11-20 review). Added 2026-12-10: the SPARQL query surface, whose routes are called today and whose console no behaviour places, with the endpoint setting. Beside it, spec queued, source/notes.md: a person's notes, their links through the one typed link, backlinks and notes on a document (9 operations, most called by the app, and 3 actions with no spec)
+21. `kg-store-and-query` — tier 6 · GAP 15 · BROKEN 2 · Spec: kg/kg-store-and-query.md · Also: source/notes.md — one link table of names, statement ends as ids, counts in SQL, bounded walks (2026-11-20 review). Added 2026-12-10: the SPARQL query surface, whose routes are called today and whose console no behaviour places, with the endpoint setting. Beside it, source/notes.md, a draft the owner approves (GAP 4 and BROKEN 2 of this line's counts): a person's notes, their links through the one typed link, backlinks and notes on a document (9 operations, most called by the app, and the note actions); linking two notes is not audited today, the app can make no link, and a document's note is a second record that merges into the one note
 22. `reconstruct-the-record` — tier 6 · GAP 20 · BROKEN 0 · Spec: kg/reconstruct-the-record.md — flagship: the cross-archive check set first, then the graph of people, places and events measured on it (correct, measure, distil: Step 0.4 and Step 2.4)
 23. `kg-rendering` — tier 6 · GAP 16 · BROKEN 4 · Spec: kg/kg-rendering.md — the graph drawn, inspected and read (2026-11-20 review)
 24. `kg-confidence-and-provenance` — tier 6 · GAP 27 · BROKEN 4 · Spec: kg/kg-confidence-and-provenance.md — what a confidence means, where it came from, the extractor taught on this Mac (2026-11-20 review)
