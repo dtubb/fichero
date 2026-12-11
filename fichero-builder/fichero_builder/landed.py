@@ -235,11 +235,16 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str
     by_issue: dict[int, list[dict]] = {}
     for c in cited:
         by_issue.setdefault(c["number"], []).append(c)
-    if by_issue:  # `gh issue edit --add-label` fails on a label the repo lacks
-        try:
-            steps.ensure_labels(gh, ["landed", "needs-your-test"])
-        except steps.Refused as e:
-            raise Red(str(e)) from None
+    labels = []  # `gh issue edit --add-label` fails on a label the repo lacks: made once, before the first edit, never for an issue left alone
+
+    def label(n: int, name: str) -> None:
+        if not labels:
+            try:
+                steps.ensure_labels(gh, ["landed", "needs-your-test"])
+            except steps.Refused as e:
+                raise Red(str(e)) from None
+            labels.append(name)
+        _gh(gh, "issue", "edit", str(n), "--add-label", name)
     for n, cs in by_issue.items():
         said = _gh(gh, "issue", "view", str(n), "--json", "comments", "--jq", ".comments[].body")
         if not (cs := [c for c in cs if c["commit"]["sha"][:7] not in said]):
@@ -248,13 +253,13 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str
         kinds = {c["kind"] for c in cs}
         body = f"{note}: " + "; ".join(_what(c["commit"]) for c in cs)
         if kinds & {"fixes", "closes"}:
-            _gh(gh, "issue", "edit", str(n), "--add-label", "landed")
+            label(n, "landed")
             _gh(gh, "issue", "comment", str(n), "--body", body)
             done.append(f"#{n} labelled landed: {note}")
         elif kinds == {"already built"}:
             tests = ", ".join(c["rest"] for c in cs if c["rest"]) or "(none named)"
             _gh(gh, "issue", "comment", str(n), "--body", f"already built; the test that proves it: {tests} ({note})")
-            _gh(gh, "issue", "edit", str(n), "--add-label", "needs-your-test")
+            label(n, "needs-your-test")
             done.append(f"#{n} already built, labelled needs-your-test")
         else:
             _gh(gh, "issue", "comment", str(n), "--body", body)
