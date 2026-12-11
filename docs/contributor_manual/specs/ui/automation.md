@@ -13,6 +13,12 @@
 > on, what it is missing); the pane-by-pane RENDITION of a schedule/trigger node (which
 > pane shows what) is owned by `modes-to-panes.md` and only cross-referenced here.
 >
+> **SUPERSEDED 2026-12-11 by `../source/recipes-run-by-themselves.md`** (owner 2026-12-10, paraphrased: schedules and
+> triggers stay as a capability with a UX and a spec of their own, and batches retire). That spec owns what a person
+> sets so a recipe runs unasked. The lines below describe the older schedules and file triggers as the code has them,
+> and are deleted with that code by that spec's Step 5.1; its table "What it replaces" maps each line. Nothing new is
+> built from this file. The two `automation.applescript.*` lines stay here until scripting has a spec of its own.
+>
 > Tags: **[OK]** true today · **[BROKEN]** regression, code contradicts a ruling ·
 > **[GAP]** intended, never built · **[PROPOSED]** decided here, not yet built.
 
