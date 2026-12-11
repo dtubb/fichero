@@ -8,4 +8,4 @@ is generated from, so both ends hash the same document.
 """
 
 CONTRACT_VERSION = "2026.10.30"
-CONTRACT_SHA256 = "79cbe8e2255c19dd60678546fc428eafc5cbbb5465999ef9a3603900c8421882"
+CONTRACT_SHA256 = "6e1f88176ad34dbae66a50f300f9c4c057a68d0ca21ab7ae94203fdac91ef4f3"
