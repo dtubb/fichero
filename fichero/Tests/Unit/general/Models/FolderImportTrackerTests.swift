@@ -39,4 +39,17 @@ struct FolderImportTrackerTests {
         #expect(FolderImportTracker.ancestors(of: "f", parentOf: { parents[$0] }) == ["b", "a"])
         #expect(FolderImportTracker.ancestors(of: "x", parentOf: { _ in nil }).isEmpty)
     }
+
+    @Test("the row draws the spinner while importing, the error mark with its reason once failed, nothing after")
+    func rowMark() {
+        let tracker = FolderImportTracker()
+        #expect(tracker.rowMark(for: "f1") == nil)
+        tracker.begin(folderId: "f1")
+        #expect(tracker.rowMark(for: "f1") == .spinner)
+        tracker.fail(folderId: "f1", reason: "No canvases found")
+        #expect(tracker.rowMark(for: "f1") == .errorMark(reason: "No canvases found"))
+        tracker.dismissError(folderId: "f1")
+        #expect(tracker.rowMark(for: "f1") == nil)
+        #expect(tracker.rowMark(for: "other") == nil)
+    }
 }

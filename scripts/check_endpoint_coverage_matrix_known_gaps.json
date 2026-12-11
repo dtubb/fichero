@@ -1411,15 +1411,6 @@
     "surface": "Preview image editing tools",
     "surface_home": "drafted"
   },
-  "POST /api/ingest/xlsx": {
-    "class": "app-todo",
-    "area": "sources",
-    "why": "importing a spreadsheet; action import.xlsx exists",
-    "spec": "docs/contributor_manual/specs/importer/importer.md",
-    "surface": "File > Import",
-    "action": "import.xlsx",
-    "surface_home": "drafted"
-  },
   "POST /api/kg/claims/dedupe": {
     "class": "app-todo",
     "area": "knowledge",

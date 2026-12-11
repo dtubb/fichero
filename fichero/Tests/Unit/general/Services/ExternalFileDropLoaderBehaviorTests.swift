@@ -140,4 +140,56 @@ final class ExternalFileDropLoaderBehaviorTests: XCTestCase {
             // Expected: the ladder skips the flavor and reports nothing readable.
         }
     }
+
+    // MARK: - Dock drop (#4182)
+
+    /// A folder opened by the system (Dock icon) makes the batches a content-pane drop of the same folder at the
+    /// library root makes, and never opens as a library.
+    func testADockDroppedFolderMakesTheSameBatchesAsAWindowDrop() throws {
+        let folder = try makeRealFolder(named: "Box 12")
+
+        let dock = DroppedURLs.appOpenImportBatches(folder, inboxId: "inbox")
+        let window = ContentView.contentDropBatches(urls: [folder], browsedFolderId: nil, inboxId: "inbox")
+
+        XCTAssertEqual(dock, window)
+        XCTAssertEqual(dock, [LibraryRootImportBatch(parentId: nil, urls: [folder])])
+    }
+
+    func testADockOpenedLibraryPackageAndALinkMakeNoImportBatch() {
+        let library = scratchDirectory.appendingPathComponent("Mine.fichero")
+        try? FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        XCTAssertTrue(DroppedURLs.appOpenImportBatches(library, inboxId: nil).isEmpty)
+        XCTAssertTrue(DroppedURLs.appOpenImportBatches(URL(string: "https://example.org/a.pdf")!, inboxId: nil).isEmpty)
+    }
+
+    // MARK: - A PDF by drop and by link (#2386)
+
+    /// A PDF dropped with no file URL (Preview, Mail) is staged to a readable file and lands in the import batch.
+    func testAPDFByDropReachesTheImportBatch() async throws {
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.pdf.identifier, visibility: .all) { completion in
+            completion(Data("%PDF-1.4 x".utf8), nil)
+            return nil
+        }
+        let loaded = try await ExternalFileDropLoader.loadAnyFileURL(from: provider)
+
+        let dropped = DroppedURLs.classify([loaded])
+        XCTAssertEqual(dropped.importURLs, [loaded])
+        XCTAssertEqual(
+            ContentView.contentDropBatches(urls: dropped.importURLs, browsedFolderId: "f1", inboxId: nil),
+            [LibraryRootImportBatch(parentId: "f1", urls: [loaded])]
+        )
+        DroppedURLs.removeTemporaryDirectories(externalDropTemporaryDirectories(for: [loaded]))
+    }
+
+    /// A PDF link is not downloaded: it is refused as remote and makes no import batch.
+    func testAPDFLinkIsRefusedAsRemoteAndMakesNoBatch() {
+        let link = URL(string: "https://example.org/paper.pdf")!
+        let dropped = DroppedURLs.classify([link])
+        XCTAssertEqual(dropped.remoteURLs, [link])
+        XCTAssertTrue(dropped.importURLs.isEmpty)
+        XCTAssertTrue(
+            ContentView.contentDropBatches(urls: dropped.importURLs, browsedFolderId: nil, inboxId: nil).isEmpty
+        )
+    }
 }

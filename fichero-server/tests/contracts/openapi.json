@@ -29820,7 +29820,7 @@
           "documents"
         ],
         "summary": "Import Files Together",
-        "description": "Import files dropped together (multipart, one `files` part each): images and their\nPAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent\nalone cannot pair -- its layout file is not in the request -- so a drop of several files\ncomes here, one file or many.",
+        "description": "Import files dropped together (multipart, one `files` part each): images and their\nPAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent\nalone cannot pair -- its layout file is not in the request -- so a drop of several files\ncomes here, one file or many. When every part's filename is a path inside one folder\n(`Top/sub/a.jpg`) the folder is rebuilt and imported as a local folder drop is (#4579).",
         "operationId": "import_files_together_api_documents_import_batch_post",
         "parameters": [
           {
@@ -34152,6 +34152,16 @@
                 "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Owner access required for server-path ingest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -85942,6 +85952,11 @@
             "type": "object",
             "title": "Failed",
             "default": {}
+          },
+          "folder_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Folder Id"
           }
         },
         "type": "object",

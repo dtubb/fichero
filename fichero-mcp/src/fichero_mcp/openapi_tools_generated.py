@@ -2441,7 +2441,7 @@ def fichero_documents_import_files_together(
     fields: Annotated[Optional[dict[str, str]], Field(description='Multipart text fields, name to value.')] = None,
     uploads: Annotated[Optional[dict[str, str]], Field(description='Multipart files: form field name to a file path on the machine this MCP server runs on.')] = None,
 ) -> Any:
-    'Import Files Together\n\nImport files dropped together (multipart, one `files` part each): images and their\nPAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent\nalone cannot pair -- its layout file is not in the request -- so a drop of several files\ncomes here, one file or many.\n\nRoute: POST /api/documents/import-batch (toolset `documents`; changes data, as the agent account when one exists).'
+    "Import Files Together\n\nImport files dropped together (multipart, one `files` part each): images and their\nPAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent\nalone cannot pair -- its layout file is not in the request -- so a drop of several files\ncomes here, one file or many. When every part's filename is a path inside one folder\n(`Top/sub/a.jpg`) the folder is rebuilt and imported as a local folder drop is (#4579).\n\nRoute: POST /api/documents/import-batch (toolset `documents`; changes data, as the agent account when one exists)."
     return _rt.call("POST", "/api/documents/import-batch", params={"parent_id": parent_id}, files=_rt.multipart(fields, uploads))
 
 

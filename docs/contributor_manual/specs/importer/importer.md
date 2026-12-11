@@ -147,7 +147,9 @@ the other deleted; Stage 1 does that before anything else is built on the import
   *Not built:* the Inspector's click-to-seek, and the subtitle file still also imports as a document of its own.
 - `importer.spreadsheet-import-reachable-from-app` — **[PARTIAL]** (#4210) a spreadsheet of records imports from
   Data ▸ Import…. *Built:* the engine's reader and its action `import.xlsx`
-  (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`). *Not built:* nothing in the Mac client calls it.
+  (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`); File ▸ Import… on a spreadsheet reads it first and
+  the person picks a document per record or one for the file (`ImportService+Spreadsheet.swift`). *Not built:* a
+  column-mapping panel; only that per-record / one-document choice exists.
 
 ### PDFs
 
@@ -180,11 +182,16 @@ the other deleted; Stage 1 does that before anything else is built on the import
   error mark, reveal) is untested, and a corpus import answers no folder id. Tracked with the Dock drop, the
   same step.
 - `import.dock-drop-folder-reliable` — **[PARTIAL]** (#4182) a folder dropped on the Dock icon imports like one
-  dropped on the window and the sidebar updates live. *Built:* the app takes the URL. *Not built:* no test, and
-  it does not go through the same call as a window drop.
-- `importer.remote-folder-upload` — **[GAP]** (#4579) a client on another machine sends a whole folder and gets
+  dropped on the window and the sidebar updates live. *Built:* the app takes the URL and imports it through the same batches as a window drop
+  (`DroppedURLs.appOpenImportBatches`; `ExternalFileDropLoaderBehaviorTests`). *Not built:* the row's live
+  update on a Dock drop is not exercised by a UI test.
+- `importer.remote-folder-upload` — **[PARTIAL]** (#4579) a client on another machine sends a whole folder and gets
   the same folder of pages a local drop gives. Still wanted: it is the only way a phone or a second Mac imports
   more than loose files. Built as an entry to the one set importer, not a new importer.
+  *Built:* `POST /api/documents/import-batch`, when every part's filename is a path inside one folder, rebuilds the
+  tree under a temp folder from the parts' relative paths and runs `import.folder` on it
+  (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`). *Not built:* no client (app, CLI)
+  calls it yet.
 
 ### After a page lands
 
@@ -201,10 +208,38 @@ the other deleted; Stage 1 does that before anything else is built on the import
   drops the oldest first (`fichero-server/tests/unit/api/test_edited_image_cache_is_bounded.py`).
 - `importer.scale.thumbnail-alias-costs-no-space` — **[OK]** a page's thumbnail is one file with two names, so the
   second name costs nothing (`fichero-server/tests/unit/db/test_thumbnail_alias_sync.py`).
-- `importer.segmentation-automatic-no-toggle` — **[OK]** (#4822) a page image that can be segmented gets its
-  line segmentation queued at import, with no setting to turn on. *Built:* a page image with no regions artifact and no line segment gets a `segment-lines` job at import that runs
-  Kraken's segmenter; a page with lines gets none; an engine where Kraken is not installed or does not load queues
-  none (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
+- `importer.no-model-work-at-import` — **[OK]** (#4822) import queues only what import itself needs (thumbnails,
+  text, embed) and never a segment-lines job; which segmenter runs on a page (Kraken, YOLO or none) is a step of the
+  project's recipe, set in the recipe designer, run through the runner and shown in Activity like every step
+  (`prep.regions.open-default`, `prep.yolo.regions-card` in `source/image-preparation.md`, `recipes-run.steps.find-lines`
+  in `source/recipes-run.md`). *Built:* a page image gets a thumbnail job and no segment job, with Kraken installed
+  or not; a recipe's find-regions step with the Kraken provider runs Kraken's segmenter on an imported page
+  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). Kraken is still provisioned when a recipe picks it.
+- `importer.nothing-automatic-audit` — **[PARTIAL]** (#4822, owner 2026-12-10: nothing runs automatically unless it is a step of the
+  chosen recipe; `recipes.nothing-automatic-outside-the-recipe` in `source/recipe-designer.md`) every job the engine starts
+  without a person asking or a recipe step running it, read from the queueing paths on 2026-12-11. Verdicts: *import-itself*
+  (thumbnails, page pictures, text already in the file), *recipe-step* (belongs in the recipe, a `[GAP]` line there), *owner to
+  decide*, *person-asked* (a person's action started it), *upkeep* (the library's own data, no model).
+
+  | Job | Where it starts | File | Verdict |
+  |---|---|---|---|
+  | `thumbnail` | at import | `importers/derivatives.py` `queue_derivatives` | import-itself |
+  | `segment-lines` | at import: removed (#4822) | `importers/derivatives.py` | recipe-step (find-regions) |
+  | `embed` | at import | `importers/derivatives.py` `queue_derivatives` | owner to decide (search embedding) |
+  | `nlp-draft` (names) | at import, only when the ingestion setting is on (default off) | `importers/derivatives.py`, `importers/nlp_draft.py` | recipe-step (`find-names-tag-words`): `recipes.auto-names-draft-is-a-step` |
+  | `embed` after a correction | a person's edit, after a quiet period | `actions/page_text_cache.py` `queue_reembed` | owner to decide (search embedding) |
+  | `read-names-again` | a person's correction, same setting as `nlp-draft` | `actions/page_text_cache.py` | recipe-step, with `nlp-draft` |
+  | `embed-knowledge` backfill | a claims or entity search finds vectors missing | `api/routes/kg/claim_search.py`, `db/embeddings.py` | owner to decide (search embedding) |
+  | tie of a reading to lines | a page reading is saved, or lines arrive | `checking/tie_text.py` | recipe-step: `recipes.auto-tie-text-is-a-step` |
+  | knowledge-graph retrain | every tenth review label | `api/routes/kg/review.py` | recipe-step: `recipes.auto-retrain-is-a-step` |
+  | reader search | Set Up's save | `recipes/discovery.py` | owner to decide: `recipes.auto-set-up-search-is-a-step` |
+  | image-marker repair, run-log tidy | library open, once | `maintenance/image_marker_repair.py`, `workflows/run_log_tidy.py` | upkeep |
+  | edited picture | a person edits a page picture | `importers/derivatives.py` `enqueue_edited_picture` | person-asked |
+  | synced-folder reads, kept export, downloads, training, schedules, file watchers | a person set them up or pressed the button | `sync_folder.py`, `kept_export.py`, `llm/local_models.py`, `training/`, `workflows/scheduler.py` | person-asked |
+
+  *Not changed in code:* the names draft is off by default and its queueing is entangled with the run's "stages the run takes"
+  (`recipes/runner.py`), so removing it needs the owner's ruling on `importer.nlp-auto-at-import`; embeddings wait for the
+  owner's ruling on search embedding.
 - `importer.nlp-auto-at-import` — **[PARTIAL]** (#4830) draft entities are made from a page's text at import.
   *Built:* the draft pass and its rules, below. *Not built:* it is off (`_DEFAULT_ENABLED` is false in
   `fichero-server/src/fichero_server/importers/nlp_draft.py`) and stays off until a person can purge the drafts
@@ -467,9 +502,9 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 
 ### Stage 4 — After a page lands
 
-#### Step 4.1 — segmentation is queued at import (#4822)
-- Behaviours: `importer.segmentation-automatic-no-toggle`
-- Tests: new: a page image gets a segmentation job at import with no setting, and a page that already has lines gets none; the new tests are cases in `fichero-server/tests/unit/api/test_post_ingest_derivatives.py`
+#### Step 4.1 — import queues no model work (#4822)
+- Behaviours: `importer.no-model-work-at-import`, `importer.nothing-automatic-audit`
+- Tests: new: a page image gets no segmentation job at import, and a recipe's find-regions step runs Kraken on an imported page; the new tests are cases in `fichero-server/tests/unit/api/test_post_ingest_derivatives.py`
 - Size: M
 
 #### Step 4.2 — the draft purge in the app, then the draft pass on (#4830)

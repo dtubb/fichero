@@ -53,7 +53,6 @@ EMBED_KIND = "embed"
 EMBED_KNOWLEDGE_KIND = "embed-knowledge"  # subject "claims" or "entities"
 NLP_KIND = "nlp-draft"
 EDITED_KIND = "edited-picture"
-SEGMENT_KIND = "segment-lines"  # Kraken's line segmentation of a page image (`importer.segmentation-automatic-no-toggle`)
 
 # Types whose derivative is worth generating eagerly. Everything else keeps the
 # existing lazy path (the storage endpoints still call ensure_thumbnail on a
@@ -89,33 +88,6 @@ def needs_nlp(doc: Document) -> bool:
     from fichero_server.importers.nlp_draft import needs_nlp as _needs_nlp
 
     return _needs_nlp(doc)
-
-
-def segmenter_available() -> bool:
-    """Whether Kraken can segment on this machine: it ships in the bundle (no download), so an engine without it, or whose
-    native libraries do not load, queues no segmentation and the import goes on without draft lines."""
-    from fichero_server.llm.kraken_runtime import runtime_status
-
-    return bool(runtime_status()["loads"])
-
-
-def needing_segmentation(db: "Database", docs: list[Document]) -> list[str]:
-    """The ids of the page images that have no lines yet: an image (a PDF's pages are cut from it later), with no regions
-    artifact and no line segment on it. A page whose lines came with the import (ALTO, PAGE) or an earlier segmentation is left."""
-    from fichero_server.models import Artifact, Segment
-    from fichero_server.models.segments import SegmentPass
-
-    images = [doc.id for doc in docs if doc.file_type == FileType.image]
-    if not images:
-        return []
-    found = {a.document_id for a in db.query_fields_in(Artifact, ("document_id", "artifact_type"), "document_id", images)
-             if a.artifact_type == "regions"}
-    passes = {p.id: p.document_id for p in db.query_fields_in(SegmentPass, ("id", "document_id", "deleted_at"), "document_id", images)
-              if not p.deleted_at}
-    if passes:
-        found |= {passes[s.pass_id] for s in db.query_fields_in(Segment, ("pass_id", "kind", "deleted_at"), "pass_id", list(passes))
-                  if s.kind == "line" and not s.deleted_at}
-    return [doc_id for doc_id in images if doc_id not in found]
 
 
 def needs_embedding(doc: Document) -> bool:
@@ -192,15 +164,12 @@ def queue_derivatives(
         if auto_nlp_enabled() and NLP_KIND not in taken else []
     )
     futures: list[Future] = []
-    segment_db = db if db is not None else _library_db(library)
-    # No setting: a page image with no lines is segmented in the background, if Kraken is here (`segmenter_available`).
-    segment_queued = needing_segmentation(segment_db, docs) if docs and segmenter_available() else []
-    if not queued and not embed_queued and not nlp_queued and not segment_queued:
+    if not queued and not embed_queued and not nlp_queued:
         return futures
     from fichero_server.execution import jobs
 
     register_job_kinds()
-    db = segment_db
+    db = db if db is not None else _library_db(library)
     # Thumbnails run on their own lane, so an image never waits behind a
     # ~1.3s embed of an earlier page (user, live 2026-08-19). The NLP draft
     # runs on the model lane with the embeds, never interleaved with them
@@ -211,7 +180,6 @@ def queue_derivatives(
         jobs.enqueue_many(db, THUMBNAIL_KIND, queued, held=not arrived)
         + jobs.enqueue_many(db, EMBED_KIND, embed_queued, held=not arrived)
         + jobs.enqueue_many(db, NLP_KIND, nlp_queued, held=not arrived)
-        + jobs.enqueue_many(db, SEGMENT_KIND, segment_queued, held=not arrived)
     )
 
     def committed() -> None:
@@ -1386,16 +1354,6 @@ def _thumbnail_job(db: "Database", doc_id: str) -> Path | None:
     return thumb
 
 
-def _segment_job(db: "Database", doc_id: str) -> None:
-    """The segmentation kind: Kraken finds the page's regions and lines and saves them as the page's `regions` artifact,
-    the same call the Find Regions step makes. A page with no image to look at saves nothing."""
-    from fichero_server.api.change_stream import emit_change
-    from fichero_server.recipes import regions
-
-    regions.find_regions(db, [doc_id], "", "kraken:blla", provider="kraken", person=False, progress=False)
-    emit_change(_library_of(db), type="document.updated", document_ids=[doc_id], actor="derivatives")
-
-
 def _embed_job(db: "Database", doc_id: str) -> None:
     """The embed kind: the stage, loud (a failure ends the job failed in words, owner 2026-11-13)."""
     token = LOUD.set(True)
@@ -1456,7 +1414,6 @@ def register_job_kinds() -> None:
     jobs.register_kind(NLP_KIND, lambda db, doc_id: _nlp_stage(doc_id, _library_of(db)),
                        model="spacy", name="Read names (NLP draft)",
                        lane="embed")  # a small model: runs beside the big ones, never the heavy lane
-    jobs.register_kind(SEGMENT_KIND, _segment_job, model="kraken:blla", name="Find lines")  # the model lane, as Find Regions' pages
     # The import's "Processing imported pages" row (`background_jobs_snapshot`, id `derivatives`)
     # stands for these stages: its Pause and Stop reach them, its details show each (#5621, #5623).
-    jobs.register_queue("derivatives", (THUMBNAIL_KIND, EMBED_KIND, NLP_KIND, SEGMENT_KIND), "Processing imported pages")
+    jobs.register_queue("derivatives", (THUMBNAIL_KIND, EMBED_KIND, NLP_KIND), "Processing imported pages")

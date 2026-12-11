@@ -363,7 +363,7 @@ was closed or moved beyond this list).
 
 Every body read fresh at HEAD (2026-09-19), including areas that moved this week: provider
 keys live in section K now; Kraken's runtime is verified working with
-the gap being import-time wiring (`importer.md`'s `importer.segmentation-automatic-no-toggle`,
+the segmenter being a recipe step, not import-time wiring (`importer.md`'s `importer.no-model-work-at-import`,
 #4822); pytz is declared. **No issue among these 24 mentions Kraken, HPC, or remote compute** —
 a negative result stated plainly, not assumed.
 

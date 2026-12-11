@@ -51,6 +51,9 @@ extension SidebarView {
         // no-op. That missing routing was the broken-import root cause.
         let parentId = importDestinationFolderId(in: library)
 
+        let urls = await offerSpreadsheets(in: urls, library: library, parentId: parentId, mode: mode)
+        if urls.isEmpty { return }
+
         logger.info("Importing \(urls.count) files to library: \(library.displayName)")
         do {
             let outcome = try await library.importService.importFiles(urls, mode: mode, parentId: parentId)
