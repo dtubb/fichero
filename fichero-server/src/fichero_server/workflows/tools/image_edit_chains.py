@@ -165,6 +165,7 @@ def persist_workflow_renditions(
     Returns a report, including what it could NOT place and why, so a caller
     can be honest about a no-op instead of reporting success.
     """
+    from fichero_server.db.document_paths import stored_path_in_package
     from fichero_server.importers.ingest import _copy_to_library
 
     report: dict[str, Any] = {
@@ -224,7 +225,7 @@ def persist_workflow_renditions(
             rendition = Rendition(
                 document_id=doc.id,
                 role=role,
-                path=str(stored),
+                path=stored_path_in_package(stored, package_path),
                 produced_from=str(output),
                 pixel_width=width,
                 pixel_height=height,
@@ -320,6 +321,7 @@ def persist_workflow_child_regions(
     The converged model allows both: a child either has renditions or falls
     back to rendering its region of the parent.
     """
+    from fichero_server.db.document_paths import stored_path_in_package
     from fichero_server.importers.ingest import _copy_to_library
     from fichero_server.models import DocType
 
@@ -398,7 +400,7 @@ def persist_workflow_child_regions(
                 doc_type=DocType.chunk,
                 file_type=parent.file_type,
                 name=f"{parent.name} {name} {index}",
-                path=str(stored),
+                path=stored_path_in_package(stored, package_path),
                 sequence=index,
                 region_in_parent=region,
                 metadata={
@@ -419,7 +421,7 @@ def persist_workflow_child_regions(
                 Rendition(
                     document_id=child.id,
                     role=role,
-                    path=str(stored),
+                    path=stored_path_in_package(stored, package_path),
                     produced_from=str(output),
                     pixel_width=child_width,
                     pixel_height=child_height,

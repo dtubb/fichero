@@ -81,7 +81,7 @@ class TestTheCrop:
         assert rendition is not None
         assert rendition.document_id == entry.id
         assert rendition.role == REGION_CROP_ROLE
-        assert Path(rendition.path).is_file()
+        assert (test_package / rendition.path).is_file()
 
     def test_the_crop_is_the_size_the_region_describes(self, db, tmp_path, test_package):
         """A quarter-height band of an 800px page is 200px tall."""
@@ -116,7 +116,7 @@ class TestTheCrop:
         page = _page(db, tmp_path)
         entry = _entry(db, page, [0.0, 0.0, 1.0, 0.5])
 
-        stored = Path(materialize_region_crop(db, entry, test_package).path)
+        stored = test_package / materialize_region_crop(db, entry, test_package).path
 
         assert stored.is_file()
         assert "/T/" not in str(stored) or str(test_package) in str(stored)

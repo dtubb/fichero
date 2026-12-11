@@ -3805,6 +3805,7 @@ def _substitute_region_crops(
     substituted = list(files)
     try:
         from fichero_server.db import db_manager
+        from fichero_server.db.document_paths import package_file
         from fichero_server.media.region_crops import (
             RegionCropUnavailable,
             materialize_region_crop,
@@ -3828,7 +3829,7 @@ def _substitute_region_crops(
                 continue
             rendition = materialize_region_crop(db, document, library_path)
             if rendition is not None and rendition.path:
-                substituted[index] = rendition.path
+                substituted[index] = str(package_file(library_path, rendition.path))
                 logger.info(
                     "entry-scoped run: %s will be processed on its own crop",
                     doc_id,
