@@ -157,10 +157,13 @@ Each of these is two live paths doing one job. The first stage keeps one and del
 ### A mutator splices
 
 - `observable.kg-store-mutators-splice` — **[OK]** (#7237) the knowledge-graph stores' own mutators splice the
-  one row they changed: `ClaimStore.delete`, `.link`, `.merge`, `.setCuration` and `.patch`,
+  one row they changed. *Built:* `ClaimStore.delete`, `.link`, `.merge`, `.setCuration` and `.patch`,
   `CitationStore.associate`, `ReferenceStore.runExtractor`, `.patchReference` and `.resolveReference`,
   `InterpretationStore.create` and `.update`. None calls `reload()`; a row absent from the list is left absent, and
-  `setCuration` with an ambiguous server count fetches each requested row in the list by id.
+  `setCuration` with an ambiguous server count fetches each requested row in the list by id. *Tests:*
+  `fichero/Tests/Unit/general/Models/ClaimStoreTests.swift`,
+  `fichero/Tests/Unit/general/Models/KGStoreMutatorSpliceTests.swift`,
+  `fichero/Tests/Unit/general/Models/InterpretationStoreTests.swift`.
 - `observable.action-and-backup-store-mutators-splice` — **[PARTIAL]** (#7238) `ActionStore.createAction`,
   `.deleteAction` and `.importAction`, `BackupStore.create` and `.delete`, `AuditStore.undo`,
   `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed. *Built:* all but

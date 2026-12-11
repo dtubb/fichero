@@ -147,8 +147,7 @@ final class ClaimStore: ObservableDomainStore {
     /// count still lets us trust the FULL request ONLY IF it exactly matches
     /// — a partial count with no id list is genuinely ambiguous, and painting
     /// a state the server never confirmed is worse than guessing, so that
-    /// case fetches each requested row that is in the list by id and splices
-    /// the fetched copy.
+    /// case fetches each listed requested row by id and splices it.
     func setCuration(
         claimIds: [String],
         to state: Components.Schemas.ClaimCurationState,
@@ -204,10 +203,8 @@ final class ClaimStore: ObservableDomainStore {
     /// that makes the list jump reads as an edit that failed.
     ///
     /// A patch cannot move a claim out of the current scope — neither
-    /// `source_document_id` nor `entity_ids` is patchable. When the id is
-    /// absent from the list (the claim was edited from a surface holding a
-    /// different scope) the list is left as it is; the caller gets the
-    /// updated claim back.
+    /// `source_document_id` nor `entity_ids` is patchable. An id absent from
+    /// the list (edited from another scope) leaves the list as it is.
     @discardableResult
     func patch(
         claimId: String,

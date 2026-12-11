@@ -223,11 +223,11 @@ final class ClaimStoreTests: XCTestCase {
             ),
             Stub(
                 pathContains: "/api/claims/c1", method: "GET", status: 200,
-                body: try! JSONSerialization.data(withJSONObject: Self.claimJSON(id: "c1", curationState: "curated"))
+                body: try JSONSerialization.data(withJSONObject: Self.claimJSON(id: "c1", curationState: "curated"))
             ),
             Stub(
                 pathContains: "/api/claims/c2", method: "GET", status: 200,
-                body: try! JSONSerialization.data(withJSONObject: Self.claimJSON(id: "c2"))
+                body: try JSONSerialization.data(withJSONObject: Self.claimJSON(id: "c2"))
             )
         ])
 
@@ -255,7 +255,7 @@ final class ClaimStoreTests: XCTestCase {
             Stub(pathContains: "/api/kg/claims/merge", method: "POST", status: 200,
                  body: Self.auditJSON(sourceIds: ["c2"], targetId: "c1")),
             Stub(pathContains: "/api/claims/c1", method: "GET", status: 200,
-                 body: try! JSONSerialization.data(withJSONObject: Self.claimJSON(id: "c1", text: "merged text")))
+                 body: try JSONSerialization.data(withJSONObject: Self.claimJSON(id: "c1", text: "merged text")))
         ])
 
         _ = try await store.merge(absorbedIds: ["c2"], into: "c1")
@@ -364,7 +364,7 @@ final class ClaimStoreTests: XCTestCase {
         MockTransportURLProtocol.reset([
             Stub(
                 pathContains: "/api/claims/elsewhere", method: "PATCH", status: 200,
-                body: try! JSONSerialization.data(withJSONObject: ["id": "elsewhere", "text": "edited"] as [String: Any])
+                body: try JSONSerialization.data(withJSONObject: ["id": "elsewhere", "text": "edited"] as [String: Any])
             )
         ])
 

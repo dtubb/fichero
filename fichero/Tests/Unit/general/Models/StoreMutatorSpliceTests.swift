@@ -43,7 +43,7 @@ struct StoreMutatorSpliceTests {
     }
 
     private static func json(_ object: [String: Any]) -> Data {
-        try! JSONSerialization.data(withJSONObject: object)
+        (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
     }
 
     private static func snapshot(_ id: String) -> [String: Any] {

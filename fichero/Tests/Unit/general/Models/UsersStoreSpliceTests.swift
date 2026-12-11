@@ -42,7 +42,7 @@ struct UsersStoreSpliceTests {
     }
 
     private static func json(_ object: [String: Any]) -> Data {
-        try! JSONSerialization.data(withJSONObject: object)
+        (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
     }
 
     private static func user(_ id: String, active: Bool = true) -> [String: Any] {

@@ -91,7 +91,7 @@ final class KGStoreMutatorSpliceTests: XCTestCase {
         await store.setScope(documentId: "doc-1")
         MockTransportURLProtocol.reset([
             Stub(pathContains: "/api/citations/graph/citations/c1", method: "PATCH", status: 200,
-                 body: try! JSONSerialization.data(withJSONObject: [
+                 body: try JSONSerialization.data(withJSONObject: [
                      "id": "c1", "source_document_id": "doc-2", "target_document_id": "doc-1",
                      "target_citation_text": "Ada 1843"
                  ] as [String: Any]))
@@ -107,7 +107,7 @@ final class KGStoreMutatorSpliceTests: XCTestCase {
         let store = ReferenceStore(entityService: EntityService(ficheroClient: Self.session()))
         MockTransportURLProtocol.reset([
             Stub(pathContains: "/api/references/r1", method: "PATCH", status: 200,
-                 body: try! JSONSerialization.data(withJSONObject: ["id": "r1", "title": "New"] as [String: Any]))
+                 body: try JSONSerialization.data(withJSONObject: ["id": "r1", "title": "New"] as [String: Any]))
         ])
 
         try await store.patchReference("r1", patch: ["title": "New"])
