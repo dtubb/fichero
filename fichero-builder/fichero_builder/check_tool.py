@@ -3606,6 +3606,16 @@ def swift_selectors(names, target: str) -> list[str]:
     return sorted(out)
 
 
+def selection_missed(only, log: str) -> list[str]:
+    """The `-only-testing` selectors whose suite the run's log never shows as started. Only the lines a runner prints for a suite that ran
+    count: the `Command line invocation:` header repeats every selector and would name them all as run. ponytail: a Swift Testing
+    `@Suite("display name")` prints its display name, so such a suite can be listed as missed, which only makes the journal note longer."""
+    def ran(name: str) -> bool:
+        n = re.escape(name)
+        return bool(re.search(rf"Test Suite '(?:\w+\.)?{n}' started|Suite (?:\"{n}\"|{n}\b) started|Test Case '-\[(?:\w+\.)?{n} ", log))
+    return [x for x in only if not ran(x.split("/")[1] if "/" in x else x)]
+
+
 DISK_FULL = re.compile(r"No space left on device|ENOSPC|disk is full", re.I)
 ZERO_TESTS = "the Swift test tool executed 0 tests"  # a NOT RUN reason the velocity watchdog counts
 
@@ -4043,8 +4053,12 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     if not names and not failed and (count == 0 or (not t["ok"] and COULD_NOT_RUN.search(full + "\n" + out))):
         # dev-workflows.check.swift-tests-command (2026-12-03: six 0-test runs on the Pro read RED and sent three steps back): a run
         # that executed no case, or could not launch its host and names no failing case, is NOT RUN, never red and never green
-        if only and count == 0 and t["ok"]:
-            return not_run(f"the runner could not run the tests (not a test failure): the selection {', '.join(only)[:200]} matched no test", out[-300:])
+        if only and count == 0 and t["ok"]:  # the selection is the builder's error, never the step's: the whole suite runs in this call
+            missed = selection_missed(only, full + "\n" + out)
+            journal.append("check", state="swift-selection-empty", rung="swift-tests", runner=host, selectors=list(only),
+                           detail=f"{', '.join(missed)[:300]} matched no test (a class renamed or moved, a Swift Testing suite named the XCTest way, or a test the step deleted): the whole suite runs instead")
+            left = None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0))
+            return {**swift_tests(root, cfg, (), left, stuck_retried), "selection_missed": missed}
         if m := COULD_NOT_RUN.search(full + "\n" + out):
             return not_run(f"the runner could not run the tests (not a test failure): {count} test(s) executed: {m.group(0)}", out[-300:], fault=True)
         return not_run(ZERO_TESTS, out, fault=True)  # the reason the velocity watchdog counts
@@ -4069,6 +4083,10 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
             failed = ran_failed
             early = {"early": True, "selected": len(only) if only else "whole", "ran": ran_suites, "cut_at_s": cut_at, "never_ran": never_ran,
                      "ran_failing": ran_failing}
+    missed = selection_missed(only, full + "\n" + out) if only else []
+    if missed:  # the runner ran the names that matched and said nothing of the rest
+        journal.append("check", state="swift-selection-empty", rung="swift-tests", runner=host, selectors=list(only),
+                       detail=f"{', '.join(missed)[:300]} matched no test (a class renamed or moved, a Swift Testing suite named the XCTest way, or a test the step deleted); the others ran")
     journal.append("check", state="swift-tests", rung="swift-tests", ok=t["ok"], seconds=secs, tests=count, failures=failed, runner=host,
                    suites=len(only) if only else "whole", build_reused=bool(xctestrun))  # the selection's size beside its time: SWIFT_SELECT_MAX is set from these
     swift_down_ran(bool(t["ok"]), host)  # it executed cases: Swift is up
@@ -4078,8 +4096,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
                 f"selected, {ran_suites} ran, cut at {cut_at} s)")
     if not t["ok"]:
         return {"ok": False, "skipped": False, "stdout_tail": f"RED: {head}\nfailing: {', '.join(names) or '(no test name read)'}\n" + out[-2000:],
-                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names, "failures": failed, "seconds": secs, **early}
-    return {"ok": True, "skipped": False, "stdout_tail": head, "stderr_tail": "", "results": [row]}
+                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names, "failures": failed, "seconds": secs, **early, **({"selection_missed": missed} if missed else {})}
+    return {"ok": True, "skipped": False, "stdout_tail": head, "stderr_tail": "", "results": [row], **({"selection_missed": missed} if missed else {})}
 
 
 def perf(root, since: str, changed: list[str], cfg: Config) -> dict:
