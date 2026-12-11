@@ -101,6 +101,7 @@ def materialize_region_crop(
     existing = existing_region_crop(db, document)
     if existing is not None:
         return existing
+    from fichero_server.db.document_paths import package_file, stored_path_in_package
 
     if region.rendition_id:
         raise RegionCropUnavailable(
@@ -116,7 +117,7 @@ def materialize_region_crop(
         raise RegionCropUnavailable(
             f"{document.id} is a band of a parent with no file to cut from"
         )
-    source = Path(parent.path)
+    source = package_file(library_path, parent.path) if library_path else Path(parent.path)
     if not source.is_file():
         raise RegionCropUnavailable(f"parent image missing on disk: {source}")
 
@@ -163,7 +164,7 @@ def materialize_region_crop(
     rendition = Rendition(
         document_id=document.id,
         role=REGION_CROP_ROLE,
-        path=str(stored),
+        path=stored_path_in_package(stored, package),
         produced_from=str(source),
         # The frame this crop IS. Recorded, never implied — the whole reason a
         # tool may safely measure against it.

@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from fichero_server.db.document_paths import package_file
 from fichero_server.media.frame_map import (
     FrameMap,
     Unmappable,
@@ -190,11 +191,6 @@ def _upright_size_of(path: Path) -> tuple[float, float]:
     return float(width), float(height)
 
 
-def _absolute(library_root: Path, stored: str) -> Path:
-    candidate = Path(stored)
-    return candidate if candidate.is_absolute() else library_root / candidate
-
-
 def _rendition_map(db: Any, rendition: Any, photograph: Path, photo_size: tuple[float, float], library_root: Path, _depth: int = 0) -> FrameMap | None:
     """The upright photograph's pixels to this rendition's; None when it is the photograph's own frame. Raises `Unmappable`
     for a rendition whose place on the page is not recorded (a flattened page, a turn with no angle, a missing parent)."""
@@ -203,7 +199,7 @@ def _rendition_map(db: Any, rendition: Any, photograph: Path, photo_size: tuple[
     if _depth > 8:
         raise Unmappable("renditions chain too deep to follow")
     region = rendition.transform
-    path = _absolute(library_root, rendition.path)
+    path = package_file(library_root, rendition.path)
     if region is None:
         return _same_frame_map(rendition, path, photograph, photo_size)
     own = ((float(rendition.pixel_width), float(rendition.pixel_height))
@@ -221,7 +217,7 @@ def _rendition_map(db: Any, rendition: Any, photograph: Path, photo_size: tuple[
             raise Unmappable(f"{rendition.role} was made from a rendition that is not in the library")
         found = _rendition_map(db, row, photograph, photo_size, library_root, _depth + 1)  # lands in the parent's raw pixels
         # a turn is of the parent's UPRIGHT picture
-        return _onto_upright(found, _absolute(library_root, row.path)) if found is not None else identity(photo_size)
+        return _onto_upright(found, package_file(library_root, row.path)) if found is not None else identity(photo_size)
 
     role = rendition.role
     orientation, _, up = _file_frame(path)
@@ -328,7 +324,7 @@ def _scan_renditions(db: Any, doc: Any, photograph: Path, library_root: Path) ->
     from fichero_server.models import Rendition
 
     rows = [r for r in db.query(Rendition, document_id=doc.id)
-            if r.role not in _NOT_THE_PAGE and r.materialized and _absolute(library_root, r.path).is_file()]
+            if r.role not in _NOT_THE_PAGE and r.materialized and package_file(library_root, r.path).is_file()]
     skipped: list[tuple[Any, str]] = []
     if not rows:
         return None, skipped
@@ -388,7 +384,7 @@ def current_page_image(db: Any, doc: Any, *, library_root: Path | str | None = N
     newest, skipped = _newest_rendition(db, doc, photograph, root)
     if newest is not None:
         row, made = newest
-        return PageImage(str(_absolute(root, row.path)), RENDITION, str(photograph), made, why=f"the newest rendition ({row.role})",
+        return PageImage(str(package_file(root, row.path)), RENDITION, str(photograph), made, why=f"the newest rendition ({row.role})",
                          passed_over=len(skipped))
     if skipped:
         return PageImage(str(photograph), ORIGINAL, str(photograph), passed_over=len(skipped),

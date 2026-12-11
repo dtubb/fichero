@@ -144,7 +144,7 @@ def test_a_segment_picture_follows_the_segments_frame(db, marked, expect_ink):
                   metadata={"frame": FRAME_UPRIGHT} if marked else {})
     db.save(row)
     rendition = segment_picture(db, row.id, options=SegmentPictureOptions(mask=False, margin=0.0))
-    with Image.open(rendition.path) as picture:
+    with Image.open(db.path.parent / rendition.path) as picture:
         dark = _darkness(picture.convert("L"))
     assert (dark > 0.5) is expect_ink
 
@@ -190,7 +190,7 @@ def test_a_person_made_line_inherits_the_passes_frame(db, tmp_path, marked):
                     tile=tile, doc_kind="page", provenance_kind=ProvenanceKind.human, version=1, metadata={})
     db.save(child)
     picture = segment_picture(db, child.id, options=SegmentPictureOptions(mask=False, margin=0.0))
-    with Image.open(picture.path) as shown:
+    with Image.open(db.path.parent / picture.path) as shown:
         assert _darkness(shown.convert("L")) > 0.5
 
 
@@ -208,7 +208,7 @@ def test_a_region_node_is_cut_from_the_frame_it_names(db, tmp_path, frame, expec
     child = Document(name="entry", parent_id=parent.id, doc_type=DocType.chunk, file_type=FileType.image, region_in_parent=region)
     db.save(child)
     rendition = materialize_region_crop(db, child, db.path.parent)
-    with Image.open(rendition.path) as shown:
+    with Image.open(db.path.parent / rendition.path) as shown:
         assert (_darkness(shown.convert("L")) > 0.5) is expect_ink
 
 
