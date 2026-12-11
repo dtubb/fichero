@@ -310,7 +310,7 @@ The card's own behaviours (`source.model.card-id`, `cloud-pin-is-honest`, `weigh
   fichero-server/tests/unit/llm/ (skipped with its reason only where the stock weights are not in the model store; an
   import failure fails, never skips).
   **Built 2026-11-21:** Ultralytics is a declared engine dependency
-  (`ultralytics>=8.4.226` in `fichero-server/pyproject.toml`), locked in `fichero-server/uv.lock` at the bundle's pin
+  (`ultralytics>=8.4.175` in `fichero-server/pyproject.toml`), locked in `fichero-server/uv.lock` at the bundle's pin
   (`[tool.fichero.mlx_bundle]`), and the bundle step installs under the lock's constraints
   (`scripts/install_mlx_into_engine_bundle.py`). Measured 2026-11-21 on a 16 GB M1 under the lock's environment with the
   stock weights: the matrix's YOLO row ran ok, one load across two passes of the six sample pages, 5.2 s for the
