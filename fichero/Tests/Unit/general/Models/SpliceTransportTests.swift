@@ -85,7 +85,7 @@ enum SpliceTransport {
 
     /// Wait until `count` requests were recorded, then let the store finish splicing.
     static func settle(requests count: Int = 1) async throws {
-        for _ in 0..<50 where Protocol.recorded().count < count { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<50 where StubProtocol.recorded().count < count { try await Task.sleep(for: .milliseconds(100)) }
         try await Task.sleep(for: .milliseconds(300))
     }
 }
