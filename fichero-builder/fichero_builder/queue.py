@@ -3713,7 +3713,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
 def _board(waiting: list, base_tid: str) -> tuple[str, list]:
     """A new train id; the steps `waiting` take its seats (`train_id`, `train_pos`). (tid, the train's spec)."""
     tid = "train-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())) + ("-2" if base_tid else "")
-    spec = [{"key": f"{x['id']}/{s['step']}", "head": s["head"]} for x, s in waiting]
+    spec = [{"key": f"{x['id']}/{s['step']}", "head": s["head"], "owed": list(s.get("owed") or [])} for x, s in waiting]  # the owed tests board with the step
     with journal.Lock("queue"):
         lanes = load()
         for i, (x, s) in enumerate(waiting):
@@ -3835,7 +3835,9 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             alert("-", "train", f"the merge train {tid} could not run: {type(e).__name__}: {e}"[:300], str(journal.path()), [])
             res = train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec], result="error")
         else:
-            journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=res.landed,
+            held = owed_held(res, spec)  # local.train.whole-tests-against-base: a step held for its owed tests is not landed
+            journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=[k for k in res.landed if k not in held],
+                           **({"owed_not_run": held} if held else {}),
                            back=res.back, again=res.again, bisect=res.bisect, extra_runs=res.extra_runs, seconds=round(_now() - t0, 1),
                            size=size, left=left, **ar, **({"ci": res.ci} if res.ci else {}), **({"aside": res.aside} if res.aside else {}),
                            **({"runner": res.runner, "reason": res.why} if res.result in ("infra", "interrupted") else {}),
@@ -3911,6 +3913,26 @@ def rules_problem(root) -> str:
     return ""
 
 
+def _owed_short(st: dict, res: train.Result) -> list:
+    """The tests a step owes that the train's whole-tests rung did not run."""
+    ran = {d for r in res.rungs if r.get("name") == "whole-tests" and r.get("ok") for d in r.get("dirs") or ()}
+    return sorted(set(st.get("owed") or ()) - ran)
+
+
+def owed_held(res: train.Result, spec: list) -> dict:
+    """key -> the owed tests this train did not run, for each cleared step that owes any (local.train.whole-tests-against-base): those steps
+    are held, not landed. Read from the queue, like apply_train, for the steps still on this train at their head."""
+    heads = {x["key"]: x["head"] for x in spec}
+    held = {}
+    for lane in load():
+        for st in lane["steps"]:
+            key = f"{lane['id']}/{st['step']}"
+            if key in res.landed and heads.get(key) == st.get("head") and st["state"] == "train" and st.get("train_id") == res.id \
+                    and (short := _owed_short(st, res)):
+                held[key] = short
+    return held
+
+
 def apply_train(res: train.Result, spec: list) -> None:
     """The train's verdict onto its steps, under the queue lock: a cleared step goes back to `done` (its chain then rebases and lands it,
     in train order), a sent-back one gets its failure as `train_back` (the next tick sends it to the lane), an unjudged one waits again.
@@ -3926,8 +3948,7 @@ def apply_train(res: train.Result, spec: list) -> None:
                     continue
                 if res.result not in (*train.NO_VERDICT, "timeout", "error") and key not in res.aside:  # local.train.fair-boarding: a verdict is a ride
                     st["train_rides"] = st.get("train_rides", 0) + 1
-                ran = {d for r in res.rungs if r.get("name") == "whole-tests" and r.get("ok") for d in r.get("dirs") or ()}
-                if key in res.landed and (short := sorted(set(st.get("owed") or ()) - ran)):  # local.train.whole-tests-against-base
+                if key in res.landed and (short := _owed_short(st, res)):  # local.train.whole-tests-against-base
                     st.pop("train_id", None)
                     # a train that ran none of what a step owes proved nothing: the step waits [train].max_wait_min before it boards again,
                     # and the second time raises one alert instead of looping every minute
@@ -3956,7 +3977,7 @@ def apply_train(res: train.Result, spec: list) -> None:
                 elif key in res.back:
                     st["train_back"] = {"ok": False, **res.back[key]}
                     st["train_red_head"] = st["head"]  # named in a train red: the size floor leaves it out until its head changes
-                elif res.result == "unresolved" and not res.base_red and len(spec) == 1 and st.get("train_unresolved_head") == st["head"]:
+                elif res.result == "unresolved" and not res.base_red and not res.tooling and len(spec) == 1 and st.get("train_unresolved_head") == st["head"]:
                     # local.train.unresolved-rides-alone: unresolved with others, then alone, on a base that judged: the red is its own
                     red = next((r for r in reversed(res.rungs) if not r.get("ok") and r.get("tail")), {})
                     why = f"the merge train {res.id} is red with this step alone in it, after a train that left it unjudged"
@@ -3967,7 +3988,7 @@ def apply_train(res: train.Result, spec: list) -> None:
                     continue
                 else:
                     st.pop("train_id", None)
-                    if res.result == "unresolved":  # local.train.unresolved-rides-alone: it boards alone next
+                    if res.result == "unresolved" and not res.tooling:  # local.train.unresolved-rides-alone: it boards alone next (a tooling result judged nothing)
                         st["train_unresolved_head"] = st["head"]
                     if res.result == "cancelled":  # its base did not land: it boards the next train at once (speed idea 4)
                         st["train_due"] = res.id
@@ -5549,7 +5570,8 @@ def real_procs(root) -> Procs:
         pinned = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch))
         deadline = time.time() + TRAIN[0].max_run_min * 60
         merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=tip_watch.scans_on_train(TRAIN[0].security_perf, TRAIN[0].scans_at_tip), area=area,
-                                                    infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once)
+                                                    infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once,
+                                                    owed={x["head"]: x.get("owed") or [] for x in spec})
         cicfg = ci.load(tomllib.loads((root / "harness.toml").read_text()))  # local.ci.*: read each train, so a change needs no restart
         hosted = ci.Hosted(cicfg, str(repo)) if cicfg.train != "off" else None
         base_sha = base or land_tool.resolve_branch(repo, branch)

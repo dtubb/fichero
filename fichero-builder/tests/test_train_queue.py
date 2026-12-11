@@ -458,6 +458,34 @@ def test_a_step_never_lands_from_a_train_that_did_not_run_its_owed_dirs(world):
     assert states()["l1"] == "landed"
 
 
+def test_a_boarded_steps_owed_tests_ride_in_the_train_spec(world):
+    """local.train.whole-tests-against-base: the step's `owed` goes into the spec the train runs, so its Python selection holds them."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=2))
+    owed = ["fichero-server/tests/unit/api/test_no_model_work_in_gets.py"]
+    t.fake.procs.chain = lambda lane, step, stage: {"ok": True, "head": "h" + step["step"], "why": "", "findings": "", **({"owed": owed} if step["step"] == "1" else {})}
+    seen = []
+    t.fake.procs.train_run = lambda spec, tid: seen.append(spec) or train.Result(id=tid, candidate="c", steps=[x["key"] for x in spec], result="error")
+    queue.TRAIN_SIZE[0] = 0
+    hs: dict = {}
+    for _ in range(6):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    assert seen and {x["key"]: x["owed"] for x in seen[0]} == {"l1/1": owed, "l2/2": []}
+
+
+def test_a_train_row_lists_landed_only_the_steps_that_land_and_a_held_step_under_its_own_key(world):
+    """local.train.whole-tests-against-base: a step held for owed-not-run is not in `landed` (2026-12-07: trains 130147 and 132726 said landed, nothing was pushed)."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=2))
+    t.fake.procs.chain = lambda lane, step, stage: {"ok": True, "head": "h" + step["step"], "why": "", "findings": "", **({"owed": ["pkg/tests"]} if step["step"] == "1" else {})}
+    t.fake.procs.train_run = lambda spec, tid: train.Result(id=tid, candidate="c", steps=[x["key"] for x in spec], landed=[x["key"] for x in spec], result="green",
+                                                            rungs=[{"name": "whole-tests", "ok": True, "dirs": []}])
+    queue.TRAIN_SIZE[0] = 0
+    hs: dict = {}
+    for _ in range(6):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    (row,) = [r for r in journal.read() if r["event"] == "train"]
+    assert row["landed"] == ["l2/2"] and row["owed_not_run"] == {"l1/1": ["pkg/tests"]}
+
+
 def test_the_train_size_and_the_last_results_survive_a_restart(world):
     t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=1, max_steps=4))
     t.result = "red"
@@ -1378,6 +1406,27 @@ def test_steps_left_unresolved_together_board_alone_next_and_a_step_red_alone_go
     assert {tr[0] for tr in t.trains[1:4]} == {"l1/1", "l2/2", "l3/3"}
     sent = [r for r in journal.read() if r.get("state") == "train-sent-back"]
     assert {r["lane"] for r in sent} == {"l1", "l3"} and "alone in it" in sent[0]["detail"], "the base-red one is never sent back"
+
+
+def test_a_tooling_unresolved_train_stamps_no_step_and_sends_none_back_even_alone(world):
+    """local.train.whole-tests-against-base: a rerun that ran no test judges nothing; its steps do not ride alone for it, and the same
+    tooling failure on a one-step train never sends the step back as red."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=3))
+
+    def run_train(spec, tid):
+        keys = [x["key"] for x in spec]
+        t.trains.append(keys)
+        return train.Result(id=tid, candidate="c", steps=keys, again=keys, result="unresolved", tooling=True,
+                            rungs=[{"name": "whole-tests", "ok": False, "tail": "no tests ran"}])
+    t.fake.procs.train_run = run_train
+    hs: dict = {}
+    for _ in range(3):
+        queue.tick(t.fake.procs, hs, workers_n=3, push=True, out=lambda s: None)
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    for _ in range(8):
+        queue.tick(t.fake.procs, hs, workers_n=3, push=True, out=lambda s: None)
+    assert not [r for r in journal.read() if r.get("state") == "train-sent-back"]
+    assert not any(st.get("train_unresolved_head") for lane in queue.load() for st in lane["steps"])
 
 
 def _stack_cycle_lanes(tmp):
