@@ -125,7 +125,6 @@ enum AboutAcknowledgements {
         .init(name: "SwiftUI & AppKit", license: "Apple platform frameworks",
               url: URL(string: "https://developer.apple.com/xcode/swiftui/")!, layer: .app),
         .init(name: "Sparkle", license: "MIT License", url: URL(string: "https://sparkle-project.org")!, layer: .app),
-        .init(name: "PythonKit", license: "Apache License 2.0", url: URL(string: "https://github.com/pvieito/PythonKit")!, layer: .app),
         .init(name: "Swift OpenAPI Generator", license: "Apache License 2.0",
               url: URL(string: "https://github.com/apple/swift-openapi-generator")!, layer: .app),
         .init(name: "SwiftNIO", license: "Apache License 2.0", url: URL(string: "https://github.com/apple/swift-nio")!, layer: .app),
