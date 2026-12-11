@@ -41,8 +41,8 @@ phases:
     lanes: 6
     lane_ids: [sharing-pairing-dead-simple-ux]
     exit: "Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection and see it in Activity under the same names; no screen says workflow or chain."
-    milestones: [engine-startup-lifecycle, image-enhancement, workflow-node-config, workflows, preview-surface, reader-view, ai-settings]
-    planned: [recipes-window, platform-floor-and-ci]
+    milestones: [engine-startup-lifecycle, image-enhancement, workflow-node-config, recipes-window, workflows, preview-surface, reader-view, ai-settings]  # recipes-window: placed 2026-12-10 (build-order.md line 18), no longer planned
+    planned: [platform-floor-and-ci]
     document: ["manual: recipes-steps-and-tools", "manual: activity", "article: what-fichero-is", "video: core-loop"]
   - id: phase-3
     title: Choose and compare
@@ -61,7 +61,7 @@ phases:
     lane_ids: [research]
     exit: "Correct 100 lines, click Teach on Read, a Kraken reader trains on this Mac and comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; the same training runs on Hugging Face Jobs, and on a cluster on the Alpha channel, and lands as the same card; two Macs share a library on the Beta channel; search finds what it says; an export re-imports unchanged."
     milestones: [remote-compute, "Sharing & Pairing — Dead-Simple UX", export-roundtrip, settings-window, search-correct-and-fast, panes-workspaces, modes-to-panes, library-view-modes, sidebar-crud, menus-and-commands, search, export-pipeline, historical-text-normalization]
-    planned: [training-window]
+    # training-window is no longer planned as a milestone (owner 2026-12-10): training is part of a step, drawn by recipes-window; its spec rides on remote-compute
     document: ["manual: teaching-a-reader", "manual: finding", "manual: exporting", "video: teach"]
   - id: phase-5
     title: A whole app
@@ -401,7 +401,7 @@ gaps:
     - {spec: source/undeciphered-scripts.md, why: "declares `undeciphered-scripts`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
     - {spec: ui/canvas-organize.md, why: "declares `canvas-organize`, which the plan's 11.2 does not list", target: after-1.0, proposed: "canvas-organize (GitHub #370, paused; a rotating lane)"}
     - {spec: ui/catalogue-table.md, why: "declares `catalogue-table`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
-    - {spec: ui/recipes-window.md, why: "declares `recipes-window`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window (planned in phase-2; to be created)"}
+    - {spec: ui/recipes-window.md, why: "declares `recipes-window`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window (in phase-2, build-order.md line 18 since 2026-12-10; to be created on GitHub)"}
     - {spec: ui/research-agent.md, why: "declares `research-agent`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "research-agent (planned in phase-5; to be created), or `research`"}
-    - {spec: ui/training-window.md, why: "declares `training-window`, which the plan's 11.2 does not list", target: teach, proposed: "training-window (planned in phase-4; to be created)"}
-    - {spec: ui/windows-models-recipes-training.md, why: "declares `recipes-window`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window (planned in phase-2; to be created)"}
+    - {spec: ui/training-window.md, why: "declares `training-window`, which the plan's 11.2 does not list", target: teach, proposed: "remote-compute, whose line owns the spec (no milestone of its own: owner 2026-12-10, training is part of a step in the Recipes window)"}
+    - {spec: ui/windows-models-recipes-training.md, why: "declares `recipes-window`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window (in phase-2, build-order.md line 18 since 2026-12-10; to be created on GitHub)"}
