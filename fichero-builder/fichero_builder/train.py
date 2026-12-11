@@ -1114,6 +1114,10 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     return None, "swift-tests: NOT RUN: the diff compiles Swift, no suite is affected and no [check].swift_smoke is set"
                 sel = list(cfg.swift_smoke)
                 facts.last = {"selection": f"no suite affected: the smoke set, {len(sel)} suite(s)"}
+            if name == "swift-tests" and sel is None and cfg.swift_smoke and not check_tool.swift_whole_why(files, cfg, types is not None):
+                # more than SWIFT_SELECT_MAX suites: the smoke set; the whole plan is the tip watch's and the daily build's
+                sel = list(cfg.swift_smoke)
+                facts.last = {"selection": f"more than {check_tool.SWIFT_SELECT_MAX} suites: the smoke set, {len(sel)} suite(s); the whole plan is for the tip watch and the daily build"}
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, rows_only=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7); the unit tests need no GUI proof (#6589), only ui-smoke does

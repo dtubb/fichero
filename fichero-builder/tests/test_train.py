@@ -1166,6 +1166,34 @@ def test_an_empty_swift_selection_over_compiled_swift_with_no_smoke_set_is_held_
     assert ran == [] and ok is None and "[check].swift_smoke" in out
 
 
+def _wide_selection_rung(monkeypatch, tmp_path, **cfg_kw):
+    """The swift-tests rung over a Swift diff whose selection is over SWIFT_SELECT_MAX suites (swift_affected says None); (ok, row, runs)."""
+    from fichero_builder import check_tool
+    rung, _head, _ = _real_rung(monkeypatch, tmp_path, [], build_paths=("fichero/",), swift_test_target="FicheroTests", swift_test_dir="fichero/Tests/Unit", **cfg_kw)
+    monkeypatch.setattr(check_tool, "swift_affected", lambda *a, **k: None)
+    ran = []
+
+    def swift_tests(tree, c, sel, left):
+        ran.append(list(sel))
+        return {"ok": True, "results": [{}], "stdout_tail": "swift-tests: 9 tests, 0 failed"}
+    monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
+    cand = _commit_file(tmp_path / "r0", "fichero/fichero/Views/Wide.swift")
+    ok, out = rung("swift-tests", cand)
+    return ok, train._row(rung, "swift-tests", ok, out, 1.0, "train", cand), ran
+
+
+def test_a_swift_selection_over_the_cap_runs_the_smoke_set_not_the_whole_plan(monkeypatch, tmp_path):
+    smoke = ("FicheroTests/ContractCompatibilityTests", "FicheroTests/AppEngineContractTests")
+    ok, row, ran = _wide_selection_rung(monkeypatch, tmp_path, swift_smoke=smoke)
+    assert ok is True and ran == [list(smoke)]
+    assert row["selection"] == "more than 150 suites: the smoke set, 2 suite(s); the whole plan is for the tip watch and the daily build"
+
+
+def test_a_swift_selection_over_the_cap_with_no_smoke_set_runs_the_whole_plan(monkeypatch, tmp_path):
+    ok, row, ran = _wide_selection_rung(monkeypatch, tmp_path)
+    assert ok is True and ran == [[]] and row["selection"].startswith("whole: more than 150 suites")
+
+
 def test_a_diff_is_docs_only_when_every_path_is_docs_and_none_is_a_file_a_guard_reads():
     """local.train.one-area-per-train: docs, app (any build path), other; an unreadable or empty diff is app."""
     gi = {"check_agents": ["AGENTS.md", "fichero-server/src"], "check_spec": ["docs/contributor_manual", "scripts"]}

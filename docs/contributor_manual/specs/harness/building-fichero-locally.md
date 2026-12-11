@@ -1765,7 +1765,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
 - `local.train.swift-affected-suites` [OK] (#6589; built 2026-11-26) — with `[check].swift_test_target` and `[check].swift_test_dir`
   set (unset: the whole suite, as before), the train's swift-tests run only the suites its Swift diff can affect: a changed test
   file's own suites, and for any other changed Swift file the test files named after its type or naming it; a changed non-Swift
-  build input (other than the project file, file lists, docs), or more than 150 suites (296 suites cost what the whole plan did), runs the whole suite; no affected suite is
+  build input (other than the project file, file lists, docs, and a data file under the `Fixtures` directory beside `[check].swift_test_dir`), runs the whole suite; no affected suite is
   green with that said, and its row's `selection` says `no suite affected`, never `whole` (test: `fichero-builder/tests/test_train.py::test_an_empty_swift_selection_is_labelled_no_suite_affected`).
   2026-12-04 (#6589; trains 003125, 050436, 060446-2, 085413, 132509 were green in 6-42 s over generated contract Swift with no Swift test
   run): no affected suite is green only when the diff changes no `.swift` file under `[check].build_paths`; when it does, the rung runs
@@ -1778,7 +1778,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   testing stays incremental in the runner's one kept DerivedData (`<gate>/derived`, never wiped per tree). Tests:
   `fichero-builder/tests/test_speed_tests.py::test_swift_affected_picks_the_suites_a_changed_type_can_reach_and_falls_back_to_everything`,
   `::test_a_second_build_reuses_the_same_derived_dir_and_never_a_fresh_one`,
-  `::test_a_test_plan_the_unit_run_does_not_use_keeps_the_selection_and_the_whole_run_says_why`. Fixed 2026-11-26
+  `::test_a_test_plan_the_unit_run_does_not_use_keeps_the_selection_and_the_whole_run_says_why`. A changed fixture selects only the suites whose test files name it (its file name without the extension), never the whole plan (Swift ran the whole plan in 4 of 12 runs because a fixture changed; test: `fichero-builder/tests/test_speed_tests.py::test_a_changed_fixture_selects_only_the_suites_that_name_it`). More than 150 affected suites (296 suites cost what the whole plan did; 7 of 12 runs): with `[check].swift_smoke` set, the train runs the smoke set, its row's `selection` says `more than 150 suites: the smoke set, N suite(s); the whole plan is for the tip watch and the daily build`; with none set it runs the whole suite as before. Tests: `fichero-builder/tests/test_train.py::test_a_swift_selection_over_the_cap_runs_the_smoke_set_not_the_whole_plan`, `::test_a_swift_selection_over_the_cap_with_no_smoke_set_runs_the_whole_plan`. Fixed 2026-11-26
   (train-20261126-152959 ran all 5077 tests for 1080 s, then a base run to the 30-minute cap): the keys are read from the
   pinned rules, so a hand edit of the loop's checkout never reaches a train; a test plan other than the `-testPlan` the run uses
   is not a unit build input; the swift-tests row of the `train` journal row says `selection` (`N suite(s)` or `whole: <why>`),
