@@ -107,8 +107,7 @@
   "docs/contributor_manual/specs/ui/segment-editor.md::segment-editor.edge.merge-across-passes",
   "docs/contributor_manual/specs/ui/segment-editor.md::segment-editor.edge.stale",
   "docs/contributor_manual/specs/ui/segment-editor.md::segment-editor.merge-lines",
-  "docs/contributor_manual/specs/ui/workflows.md::workflows.text-reflow.ai-refinement-works",
-  "docs/contributor_manual/specs/ui/write-layer.md::write.zettel-notes-linked-with-backlinks"
+  "docs/contributor_manual/specs/ui/workflows.md::workflows.text-reflow.ai-refinement-works"
  ],
  "no_ux_section": [
   "docs/contributor_manual/specs/ai/ai-settings.md",
