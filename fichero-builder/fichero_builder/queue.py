@@ -4027,9 +4027,10 @@ def _safe(fn, *a):
     return r
 
 
-def _land_cleared_off_cursor(lane: dict, procs: Procs, handles: dict, workers_n: int, push: bool, out, chains: dict | None) -> bool:
+def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: bool, out) -> bool:
     """A step a train cleared lands wherever its lane's cursor stands (2026-12-11: four stayed `done` once the cursor had moved past,
-    and held later steps in train_waits). The cursor is put on it for one tick_lane pass, then back where it was."""
+    and held later steps in train_waits). The cursor is put on it for one tick_lane pass, then back where it was. The pass gets its own empty
+    handles and chains: the lane's worker handle and running chain belong to the step the cursor really stands on."""
     busy = False
     for key in [x["step"] for i, x in enumerate(lane["steps"]) if i != lane["cursor"] and x["state"] == "done" and x.get("train_cleared") and x.get("head")]:
         cur = next((x for x in load() if x["id"] == lane["id"]), None)
@@ -4040,7 +4041,7 @@ def _land_cleared_off_cursor(lane: dict, procs: Procs, handles: dict, workers_n:
         cur["cursor"] = names.index(key)
         snapshot(cur)
         try:
-            busy = tick_lane(cur, procs, handles, workers_n, push, out, chains) or busy
+            busy = tick_lane(cur, procs, {}, workers_n, push, out, {}) or busy
         finally:
             back = next(x for x in load() if x["id"] == lane["id"])
             snapshot(back)
@@ -4065,7 +4066,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
             if stale.act(lane, q=importlib.import_module(__name__), chains=chains, hours=STALE_H[0], now=_now(), gh="gh"):
                 lane = next(x for x in load() if x["id"] == lane["id"])
             snapshot(lane)  # #6589 reliab-1: what a `store` of this copy tells an outside change from
-            busy = _land_cleared_off_cursor(lane, procs, handles, workers_n, push, out, chains) or busy
+            busy = _land_cleared_off_cursor(lane, procs, workers_n, push, out) or busy
             busy = tick_lane(lane, procs, handles, workers_n, push, out, chains) or busy
             if procs.cleanup_ref:
                 with journal.Lock("queue"):  # a concurrent `builder done` resets land-<lane>; re-read the lane inside the lock, so HEAD is checked against the current queue

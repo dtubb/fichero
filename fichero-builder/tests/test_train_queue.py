@@ -1577,3 +1577,23 @@ def test_a_cleared_step_behind_its_lanes_cursor_whose_head_is_not_upstream_is_la
     assert sorted(lands) == ["l1/1", "l3/3"]
     assert lanes["l1"]["steps"][0]["state"] == "landed" and lanes["l1"]["cursor"] == 1
     assert lanes["l3"]["steps"][0]["state"] == "landed"
+
+
+def test_the_off_cursor_landing_pass_leaves_the_lanes_worker_handle_and_chain_alone(world):
+    from concurrent.futures import Future
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lane = queue.load()[0]
+    lane["cursor"] = 1
+    lane["steps"][0].update(state="done", head="h1", train_cleared="train-X", train_pos=0)
+    lane["steps"].append(dict(lane["steps"][0], step="2", state="checking", head="h2"))
+    lane["steps"][1].pop("train_cleared")
+    queue.save([lane] + queue.load()[1:])
+    t.fake.procs.on_branch = lambda ln, head: True
+    fut, handle = Future(), object()
+    fut.set_result({"ok": True, "head": "h2"})
+    fut.head = "h2"
+    handles, chains = {lane["id"]: handle}, {lane["id"]: fut}
+    queue._land_cleared_off_cursor(queue.load()[0], t.fake.procs, 2, True, lambda s: None)
+    assert not any(r.get("state") == "stale-result" for r in journal.read()), "the cursor step's result is not judged against the cleared step"
+    assert handles == {lane["id"]: handle} and chains == {lane["id"]: fut}, "the cursor step's handle and finished chain are not the cleared step's"
+    assert queue.load()[0]["steps"][0]["state"] == "landed"
