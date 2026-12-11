@@ -503,7 +503,7 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 ### Stage 4 — After a page lands
 
 #### Step 4.1 — import queues no model work (#4822)
-- Behaviours: `importer.no-model-work-at-import`
+- Behaviours: `importer.no-model-work-at-import`, `importer.nothing-automatic-audit`
 - Tests: new: a page image gets no segmentation job at import, and a recipe's find-regions step runs Kraken on an imported page; the new tests are cases in `fichero-server/tests/unit/api/test_post_ingest_derivatives.py`
 - Size: M
 
