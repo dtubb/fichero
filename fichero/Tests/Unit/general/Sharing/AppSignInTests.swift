@@ -25,7 +25,7 @@ struct AppSignInTests {
     func signsTheChallenge() async throws {
         let key = MLDSA65.PrivateKey()
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n1", expiresAt: 99, engineID: "engine-a"))
-        let service = AppSignInService(transport: transport, keys: FixedOwnerProvider(key), clients: MemoryClientID("client-1"))
+        let service = AppSignInService(transport: transport, keys: FixedOwner(key), clients: MemoryClientID("client-1"))
         let token = try await service.signIn()
         #expect(token == "session-token")
         let sent = try #require(transport.signIns.first)
@@ -38,7 +38,7 @@ struct AppSignInTests {
     @Test("with no registered client, sign-in says so instead of calling the engine")
     func notRegistered() async {
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 1, engineID: "e"))
-        let service = AppSignInService(transport: transport, keys: FixedOwnerProvider(MLDSA65.PrivateKey()), clients: MemoryClientID(nil))
+        let service = AppSignInService(transport: transport, keys: FixedOwner(MLDSA65.PrivateKey()), clients: MemoryClientID(nil))
         await #expect(throws: AppSignInService.Failure.notRegistered) { try await service.signIn() }
         #expect(transport.challengeCalls == 0)
     }
@@ -48,7 +48,7 @@ struct AppSignInTests {
         let key = MLDSA65.PrivateKey()
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         let clients = MemoryClientID(nil)
-        let service = AppSignInService(transport: transport, keys: FixedOwnerProvider(key), clients: clients)
+        let service = AppSignInService(transport: transport, keys: FixedOwner(key), clients: clients)
         _ = try await service.bootstrapOwner(launchSecret: "ab", displayName: "Daniel", clientName: "Fichero", host: "Mac")
         let first = try #require(transport.firstRuns.first)
         #expect(first.launchSecret == "ab" && first.publicKeyPEM == key.publicKey.pemRepresentation)
@@ -61,7 +61,8 @@ extension AppSignInTests {
     @Test("a second launch signs in with the remembered client and registers nothing")
     func secondLaunchSignsInOnly() async throws {
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
-        let service = AppSignInService(transport: transport, keys: FixedOwnerProvider(MLDSA65.PrivateKey()), clients: MemoryClientID("client-1"))
+        let service = AppSignInService(
+            transport: transport, keys: FixedOwner(MLDSA65.PrivateKey()), clients: MemoryClientID("client-1"))
         _ = try await service.signIn()
         _ = try await service.signIn()  // an engine restart signs in again
         #expect(transport.firstRuns.isEmpty && transport.migrations.isEmpty && transport.signIns.count == 2)
@@ -72,7 +73,7 @@ extension AppSignInTests {
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         transport.challengeRefusal = 401
         let clients = MemoryClientID("gone")
-        let service = AppSignInService(transport: transport, keys: FixedOwnerProvider(MLDSA65.PrivateKey()), clients: clients)
+        let service = AppSignInService(transport: transport, keys: FixedOwner(MLDSA65.PrivateKey()), clients: clients)
         await #expect(throws: AppSignInService.Failure.notRegistered) { try await service.signIn() }
         #expect(clients.clientID() == nil)
     }
@@ -82,7 +83,7 @@ extension AppSignInTests {
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         transport.challengeRefusal = 503
         let clients = MemoryClientID("client-1")
-        let service = AppSignInService(transport: transport, keys: FixedOwnerProvider(MLDSA65.PrivateKey()), clients: clients)
+        let service = AppSignInService(transport: transport, keys: FixedOwner(MLDSA65.PrivateKey()), clients: clients)
         await #expect(throws: SignInRefusal.refused(statusCode: 503)) { try await service.signIn() }
         #expect(clients.clientID() == "client-1")
     }
@@ -93,7 +94,7 @@ extension AppSignInTests {
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         transport.firstRunRefusal = 409
         let clients = MemoryClientID(nil)
-        let service = AppSignInService(transport: transport, keys: FixedOwnerProvider(key), clients: clients)
+        let service = AppSignInService(transport: transport, keys: FixedOwner(key), clients: clients)
         _ = try await service.bootstrapOwner(launchSecret: "ab", displayName: "Daniel", clientName: "Fichero", host: "Mac")
         #expect(transport.migrations.first?.publicKeyPEM == key.publicKey.pemRepresentation)
         #expect(clients.clientID() == "migrated-client")
@@ -104,7 +105,7 @@ extension AppSignInTests {
     func otherRefusalsStop() async {
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         transport.firstRunRefusal = 401
-        let service = AppSignInService(transport: transport, keys: FixedOwnerProvider(MLDSA65.PrivateKey()), clients: MemoryClientID(nil))
+        let service = AppSignInService(transport: transport, keys: FixedOwner(MLDSA65.PrivateKey()), clients: MemoryClientID(nil))
         await #expect(throws: SignInRefusal.refused(statusCode: 401)) {
             try await service.bootstrapOwner(launchSecret: "ab", displayName: "D", clientName: "F", host: "M")
         }
@@ -116,7 +117,7 @@ extension AppSignInTests {
     @Test("a re-key signs with the old and the new key, and only the engine's acceptance moves the new key in")
     func rekeyReplacesTheKeyAfterTheEngineConfirms() async throws {
         let old = MLDSA65.PrivateKey()
-        let keys = FixedOwnerProvider(old)
+        let keys = FixedOwner(old)
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         let service = AppSignInService(transport: transport, keys: keys, clients: MemoryClientID("client-1"))
         try await service.rekey()
@@ -132,7 +133,7 @@ extension AppSignInTests {
     @Test("a failed re-key leaves the old key in place and drops the staged one")
     func failedRekeyKeepsTheOldKey() async throws {
         let old = MLDSA65.PrivateKey()
-        let keys = FixedOwnerProvider(old)
+        let keys = FixedOwner(old)
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         transport.rekeyRefusal = 401
         let service = AppSignInService(transport: transport, keys: keys, clients: MemoryClientID("client-1"))
@@ -199,7 +200,7 @@ private final class FakeTransport: SignInTransport, @unchecked Sendable {
     }
 }
 
-private final class FixedOwnerProvider: OwnerKeyProviding, @unchecked Sendable {
+private final class FixedOwner: OwnerKeyProviding, @unchecked Sendable {
     private(set) var current: MLDSA65.PrivateKey
     private(set) var staged: MLDSA65.PrivateKey?
     init(_ initial: MLDSA65.PrivateKey) { self.current = initial }
