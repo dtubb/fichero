@@ -14,6 +14,8 @@ nonisolated struct GeneratedSignInTransport: SignInTransport, @unchecked Sendabl
         case .ok(let okResponse):
             let body = try okResponse.body.json
             return SignInChallenge(nonce: body.nonce, expiresAt: body.expiresAt, engineID: body.engineId)
+        case .unauthorized:
+            throw Failure.refused(statusCode: 401)
         case .unprocessableContent:
             throw Failure.refused(statusCode: 422)
         case .undocumented(let statusCode, _):
@@ -27,6 +29,8 @@ nonisolated struct GeneratedSignInTransport: SignInTransport, @unchecked Sendabl
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.sessionToken
+        case .unauthorized:
+            throw Failure.refused(statusCode: 401)
         case .unprocessableContent:
             throw Failure.refused(statusCode: 422)
         case .undocumented(let statusCode, _):
@@ -42,6 +46,10 @@ nonisolated struct GeneratedSignInTransport: SignInTransport, @unchecked Sendabl
         switch response {
         case .ok:
             return
+        case .unauthorized:
+            throw Failure.refused(statusCode: 401)
+        case .forbidden:
+            throw Failure.refused(statusCode: 403)
         case .unprocessableContent:
             throw Failure.refused(statusCode: 422)
         case .undocumented(let statusCode, _):
