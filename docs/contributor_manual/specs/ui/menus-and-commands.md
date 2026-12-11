@@ -777,7 +777,7 @@ Every command has one row: one logical group (its menu-bar home), the surfaces i
 | Go | Back, Forward, Enclosing Folder (Go Up), Reveal in Sidebar | all | ⌘[ , ⌘] , ⌘↑ (Finder) | system |
 | Page | Reader Lens ▸, Zoom ▸ (Actual Size, Fit, In, Out), Magnifier ▸, Loupe ▸, Rotate Left/Right, Next/Previous Page, Next/Previous Doubtful Word, Renditions ▸, Use for Reading (#6414) | P, R | ⌘0 Actual Size, ⌘9 Zoom to Fit (Page keeps it; the Canvas duplicate goes), ⌘+/⌘−, Loupe ⌥⌘L and Lock Loupe ⇧⌘L kept, Magnifier ⇧⌘M/⌥⌘M kept, Rotate Left ⌥⌘← and Rotate Right ⌥⌘→ (from ⌘L/⌘R, section 4), Doubtful Word ⌃⌘G/⇧⌃⌘G kept | — |
 | Project | Set Up…, Start, Run the Recipe on This Item (#6411), Run Again (#6437), Run a Step Again ▸, Find the Documents, Train a Model…, Make Available in Every Project, SPARQL Console…, Workflows ▸, Chat ▸, Rename/Share/Delete Project…, Show in Finder | S, L (the recipe items on every row kind) | ⇧⌘⏎ Start kept, ⌥⌘R Run the Recipe on This Item, ⌥⇧⌘R Run Again, ⇧⌘D leaves (Find the Documents: none) | `play.rectangle`, `arrow.clockwise` |
-| Window | Activity, tabs, workspaces windows | — | ⌥⌘0 kept | — |
+| Window | Activity, Models & Providers, tabs, workspaces windows | — | ⌥⌘0 kept, ⌥⌘9 Models & Providers | — |
 | Help | Save Logs…, Send Logs…, Language Coverage…, Feature Tiers… | — | — | — |
 
 Items that MOVE: Page › Segments → Edit › Segments ▸ (ruled); Canvas › Jump Back/Forward → Go › Back/Forward (one history, `source.editor.select-takes-you-there-and-back`); Group/Ungroup of pages (`RotateImageCommands.swift:61`) → the Library's Group as Stack / Ungroup under Edit, beside Edit › Segments ▸ Group of segments, with different names ("Group as Stack" for pages, "Group" for segments); Rotate out of Page's chord slots (section 4); Find the Documents keeps its Project home and loses its chord; the Reader's Correct This Line… and Create Named Order join Edit › Segments ▸ as its last rows; the Source pane's Enhance and Clean up the folder leave their own toolbar for the Edit pane (#6436).
@@ -824,6 +824,7 @@ The owner's feedback on Activity (too many clocks, too much text) is a rule for 
 | ⌃⌘I | Inspector | none (Finder ⌥⌘I) | CHANGE to ⌥⌘I |
 | ⌃⌘J/B/H, ⌃⌥⌘<key>, ⌃⌘1–5 | Preview modes, Representation, Sidebar modes | none | KEEP (the View family with ⌃) |
 | ⌥⌘0 | Activity | none | KEEP |
+| ⌥⌘9 | Models & Providers (Window menu, beside Activity) | none | NEW: ⌥⌘1–5 are workspaces, ⌥⌘0 is Activity |
 | ⌃⌘R | root layout (`ContentView+RootLayout.swift:134`) | none | VERIFY its label; drop if it is a dead item |
 | ⌥⇧⌘W | `ViewMenuPaneSections.swift:306` | ⌥⌘W Close All | VERIFY; drop |
 | **Segments ▸ (settled proposals)** | Select All Segments | — | ⌥⌘A outside the Reader (⌘A inside) |

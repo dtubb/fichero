@@ -1,13 +1,17 @@
 import Foundation
+import SwiftUI
 
-/// The rules of the Models and Cluster window's list, apart from any view (`models.window.is-activitys-shape`,
+/// The rules of the Models and Providers window's list, apart from any view (`models.window.is-activitys-shape`,
 /// `models.window.needs-you-badge`, `models.window.columns-and-verbs-are-activitys`, #6588): the sidebar's sections, the
 /// rows needing you counted and sorted first, and the row's one button.
 enum ModelsWindowModel {
     /// The window's scene id: `openWindow(id: ModelsWindowModel.windowID)`.
     static let windowID = "models-cluster"
     /// The scene's title, which the Window menu lists.
-    static let windowTitle = "Models & Cluster"
+    static let windowTitle = "Models & Providers"
+    /// The Window menu item's chord, ⌥⌘9: ⌥⌘0 is Activity's, ⌥⌘1–5 are the workspaces.
+    static let menuShortcutKey: KeyEquivalent = "9"
+    static let menuShortcutModifiers: EventModifiers = [.option, .command]
 
     /// The sidebar's sections (`models.window.providers-and-models-in-the-sidebar`, `models.window.places-in-order`, owner
     /// 2026-12-09): Models (every model, then the found cards), then by where a model runs: Local (this Mac), Shared Fichero
