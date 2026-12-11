@@ -240,6 +240,45 @@ A reading is named by a second, shorter table, since a reading is a thing and a 
 "Abbreviations expanded", "Normalised spelling", "Modernised", "Translation, English". That table and the screens
 that show it are `segment-editor-crud.md`'s (`source.editor.reading-names-come-from-one-table`).
 
+### Instructions and ingredients; a tool's name (owner 2026-12-10, paraphrased; DRAFT until the owner approves)
+
+Two words join Recipe, Step and Tool. **Instructions**: what a tool or step is told to do, its prompt and the
+settings that shape the result. **Ingredients**: what a step takes in, the pages, lines and readings it needs, each
+from the project's material or from an earlier step; what a step writes is under **Makes** (pending owner ruling,
+Recipes question 2). The definitions, the table of where each word appears and the words they meet are in
+`../ui/windows-models-recipes-training.md`, "The words"; the Inspector's groups are `../ui/recipes-window.md`'s
+(`recipes-window.inspector.step-groups`). This section is Set Up's part and the names of tools.
+
+The rename table above and Translate as a step of its own (section 6b) are this spec's position as written, pending
+owner ruling (Recipes question 6, which is this spec's questions 10 to 19).
+
+- `designer.names.set-up-says-instructions` [GAP] (#6052; app) — where a page of Set Up shows or edits what a step is
+  told to do, the group is titled Instructions, as the Review page's "Instructions for each pass" is today; a page
+  that gains a prompt gains it under that word. Set Up does not say Ingredients: it orders the steps so that each
+  step's ingredients are there, and a step that cannot run for want of one says which step makes it
+  (`recipes-run.md`, section 13). Material stays the word for what the project holds. Acceptance: no page of Set Up
+  titles a step's prompt or settings "Prompt", "Settings" or "Configuration" as a group. *Tests (to write):*
+  `SetUpWordsTests` in fichero/Tests/Unit/general/Views/Onboarding/ (a check over Set Up's string keys).
+- `designer.names.set-up-says-choose-the-steps` [BROKEN] (#6052; app) — the page that lists the steps is titled
+  "Choose the Steps". Today its label says "Choose the Stages" (the click-around test PrepareImagesSetupUITests finds
+  it by that text), though "Stage" was dropped on 2026-11-28. Acceptance: no string of Set Up a person reads holds
+  "Stage" or "Stages". *Tests (to write):* `SetUpWordsTests` in fichero/Tests/Unit/general/Views/Onboarding/.
+- `designer.names.tools-have-a-names-table` [GAP] (#6052; Fichero Server) — every tool has one name in words, served
+  with the tool by the tool routes and shown wherever a tool is listed: the Recipes window's Tools section and
+  palette, the bar and the context menu's Run Tool. The names follow the rule of the steps' table: title case as a
+  menu item is, British spelling, no abbreviation (HTR, OCR, SVO, KG, LLM), no name of a model or a library, and
+  never a node id. The table is written with this step, one row per registered tool (101 on 2026-12-11), before any
+  tool is shown in the bar. Acceptance: every registered tool has a name, no two tools share one, and a test fails on
+  a name holding one of the listed abbreviations. *Tests (to write):* `test_tool_names_are_the_table` in
+  fichero-server/tests/unit/recipes/.
+- `designer.names.open-in-the-editor-opens-recipes` [GAP] (#6052; app) — "Open in the Editor" is on Set Up's Ready
+  page and on each page of steps; it closes Set Up and opens the Recipes window on that recipe or step
+  (`recipes-window.window.ways-in`). "Adjust in the editor" (`designer.step.adjust-in-the-editor`) opens the same
+  window on the project's copy. Project › Train › Train a Model… no longer opens Set Up
+  (`recipes-window.teach.train-a-model-opens-here`); Set Up's own train offers stay. Acceptance: with Set Up open on
+  Read, "Open in the Editor" leaves the Recipes window front with Read Each Line selected under This Project.
+  *Tests (to write):* `SetUpOpensTheEditorTests` in fichero/Tests/Unit/general/Views/Onboarding/.
+
 Where each surface changes is in its own spec: the run's answers in `recipes-run.md` (`recipes-run.names.*`), Activity
 in `ui/activity-pane.md` (`activity.names.*`), the Run Step menus and the run sheet in `segment-actions.md`
 (`segment-actions.menu-names-are-the-step-names`), the Reader and the Inspector's readings in `segment-editor-crud.md`.
@@ -2211,3 +2250,14 @@ questions under "Open questions for the owner (the 2026-12-10 design review)" ar
 - Tests: test_translate_candidates_and_cost, test_translation_check_is_a_separate_pass, test_a_translation_is_not_checked_until_a_person_checks, test_translate_measure_is_chrf (fichero-server/tests/unit/recipes/, to write)
 - Depends on: 20.2
 - Size: M
+
+#### Step 20.4 — The tools' names table (Fichero Server)
+- Behaviours: `designer.names.tools-have-a-names-table`
+- Tests: test_tool_names_are_the_table (fichero-server/tests/unit/recipes/, to write)
+- Size: M
+
+#### Step 20.5 — Set Up's words and its link to the Recipes window (app)
+- Behaviours: `designer.names.set-up-says-instructions`, `designer.names.set-up-says-choose-the-steps`, `designer.names.open-in-the-editor-opens-recipes`
+- Tests: SetUpWordsTests, SetUpOpensTheEditorTests (fichero/Tests/Unit/general/Views/Onboarding/, to write)
+- Work: after `../ui/recipes-window.md` Step 1.2, which makes the window the link opens.
+- Size: S

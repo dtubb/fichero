@@ -58,6 +58,26 @@ still a "Tool", with "made of 3 tools" as secondary text. What it calls a **chai
 ids, the engine's packages and routes and the Swift type names keep their names, and the lines below keep the code's
 words until the vocabulary step of the roadmap's Phase 2 rewords the labels they describe.
 
+## The mode moves to the Recipes window (owner 2026-12-10, paraphrased)
+
+The main window's Workflows mode moves into the Recipes window: it is hidden in the main window, and editing lives in
+Recipes (`recipes-window.md`, which owns the hiding, the window and the ways into it:
+`recipes-window.main-sidebar.has-no-workflows`, `recipes-window.main-window.opening-a-step-opens-recipes`). What that
+changes for this spec:
+
+- **The editor** (sections A, B, E and F: the canvas, a tool's settings, presets, folders) is unchanged in what it
+  does. Where it is mounted changes: it is a step's Canvas view in the Recipes window, and the main window no longer
+  shows it.
+- **Running** (section C) and **the bar** (section D) stay in the main window. The bar gains the three lines of
+  2026-12-10 at the end of section D: it lists tools as well as steps, dims by ingredients, and offers Edit
+  Instructions….
+- **Selection routing** (section C2): once the mode is hidden, a workflow is not a thing the main window's panes
+  select, and `workflows.selection.library-row-opens-editor` is met by the redirect: what opened the canvas in the
+  main window opens the Recipes window on that row. The line stays as written until the hiding lands, because the
+  code it describes is still mounted. `workflows.bar.scope-uses-the-real-primary-selection` is about the bar, which
+  stays, and is not touched by the move.
+- **The words** on screen gain Instructions and Ingredients (`windows-models-recipes-training.md`, "The words").
+
 ## Intent (the design)
 
 A **workflow** is a saved, named, ordered graph of **tool nodes** — each node one
@@ -411,6 +431,23 @@ refs), `run_comparison.py`/`model_comparison.py` (the Compare Models feature).
   request beyond loading a tree not yet held (`WorkflowStepRunGlance`,
   `WorkflowStepInspectPopover.swift`). Pinned: `WorkflowStepRunGlanceTests`.
 
+- `workflows.bar.lists-tools-as-well-as-steps` — **[GAP]** (#4797; owner 2026-12-10; app) the bar lists tools as
+  well as steps, each named in words (a step by the steps' table, a tool by the tools' names table,
+  `designer.names.tools-have-a-names-table`), and a tool chosen there runs alone on the selection with its own
+  instructions. It waits on Fichero Server running one tool alone (`recipes-window.tools.one-tool-runs-alone`): today
+  a run names a saved workflow, so the bar's verbs are shipped steps only. *Test (to write):* WorkflowBarPolicyTests,
+  theBarListsToolsBesideSteps.
+- `workflows.bar.dims-by-ingredients` — **[GAP]** (#4797; owner 2026-12-10; app) a step or tool the selection cannot
+  feed is shown dimmed with help that names the missing ingredient ("Needs lines"), from the same projection of the
+  selection through `accepted_inputs` that decides today which verbs show
+  (`workflows.bar.selection-projected-through-accepted-inputs`); the app keeps no second rule. Whether such a verb is
+  dimmed or left out is one setting of that projection, and this line sets it to dimmed. *Test (to write):*
+  WorkflowBarPolicyTests, aVerbTheSelectionCannotFeedIsDimmedAndSaysWhatItNeeds.
+- `workflows.bar.edit-instructions-opens-recipes` — **[GAP]** (#4797, #6052; owner 2026-12-10; app) Option-click, or
+  Edit Instructions… in a verb's menu, opens that step or tool in the Recipes window (`recipes-window.window.ways-in`);
+  the bar edits no instructions itself. *Test (to write):* WorkflowBarWordsTests,
+  editInstructionsOpensTheRecipesWindowOnThatRow.
+
 ### E. Default/locked workflows and folders
 
 - `workflows.defaults.locked-container-refuses-drops` — **[OK]** the Default
@@ -626,6 +663,18 @@ Swift, after the Stage 1-3 regeneration. Pure types are verified with a standalo
 #### Step 4.7 — The bar's unsaved sequence is "Run steps…"; saving it makes a Recipe (#4797)
 - Behaviours: `workflows.bar.unsaved-sequence-is-run-steps`
 - Tests: WorkflowBarWordsTests (to write)
+- Size: S
+
+#### Step 4.8 — The bar dims by ingredients and offers Edit Instructions… (#4797)
+- Behaviours: `workflows.bar.dims-by-ingredients`, `workflows.bar.edit-instructions-opens-recipes`
+- Tests: WorkflowBarPolicyTests, WorkflowBarWordsTests (to write)
+- Work: after `recipes-window.md` Step 1.2, which makes the window Edit Instructions… opens.
+- Size: S
+
+#### Step 4.9 — The bar lists tools as well as steps (#4797)
+- Behaviours: `workflows.bar.lists-tools-as-well-as-steps`
+- Tests: WorkflowBarPolicyTests (to write)
+- Work: after `recipes-window.md` Step 4.2 (Fichero Server runs one tool alone) and `../source/recipe-designer.md` Step 20.4 (the tools' names).
 - Size: S
 
 ### Stage 5 — Swift: the canvas
