@@ -41,7 +41,7 @@ phases:
     lanes: 6
     lane_ids: [sharing-pairing-dead-simple-ux]
     exit: "Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection and see it in Activity under the same names; no screen says workflow or chain."
-    milestones: [engine-startup-lifecycle, image-enhancement, workflow-node-config, recipes-window, workflows, preview-surface, reader-view, ai-settings]  # recipes-window: placed 2026-12-10 (build-order.md line 18), no longer planned
+    milestones: [engine-startup-lifecycle, image-enhancement, workflow-node-config, recipes-window, automation, workflows, preview-surface, reader-view, ai-settings]  # recipes-window: placed 2026-12-10 (build-order.md line 18), no longer planned; automation: placed 2026-12-11 (line 19), with its tier 5 neighbours
     planned: [platform-floor-and-ci]
     document: ["manual: recipes-steps-and-tools", "manual: activity", "article: what-fichero-is", "video: core-loop"]
   - id: phase-3
@@ -323,6 +323,7 @@ targets:
       source/source-survey.md: null
       source/structured-data.md: null
       source/undeciphered-scripts.md: null
+      source/recipes-run-by-themselves.md: automation
       ui/automation.md: automation
       ui/canvas-organize.md: null
       ui/catalogue-table.md: null
