@@ -30,8 +30,14 @@ def test_priced_calls_and_the_remote_lane_run_in_the_cloud():
 def test_a_remote_read_runs_on_a_cluster_or_in_the_cloud_by_its_target():
     hugging_face = SimpleNamespace(target=read_job.TARGET)
     cluster = SimpleNamespace(target="narval")
-    assert activity._runs_on(read_job.KIND, hugging_face, None) == "cloud"
+    # Hugging Face Jobs is a cluster-like place (owner 2026-12-11), listed as the Models window lists it.
+    assert activity._runs_on(read_job.KIND, hugging_face, None) == "cluster"
     assert activity._runs_on(read_job.KIND, cluster, None) == "cluster"
+
+
+def test_a_provider_call_stays_cloud_and_local_work_stays_this_mac():
+    assert activity._runs_on("ask-a-model", None, 0.01) == "cloud"
+    assert activity._runs_on("find-regions", None, None) == "this-mac"
 
 
 def test_the_listed_row_carries_where_it_runs(client, db, tmp_path):
@@ -65,3 +71,11 @@ def test_a_workflow_run_runs_where_its_page_jobs_ran(db):
     db.execute("UPDATE jobs SET detail = ? WHERE id = ?",
                [json.dumps({"usage": [{"place": "provider", "provider": "openrouter"}]}), page])
     assert activity._run_runs_on(db, "thread-where") == "cloud"
+
+
+def test_a_run_whose_page_job_is_on_the_remote_lane_runs_on_a_cluster(db):
+    jobs._ensure(db)
+    jobs.register_kind("test-remote-page-kind", None, model=None, lane="remote", name="A remote page")
+    page = jobs.enqueue(db, "test-remote-page-kind", "doc-2", started_by="workflow")
+    db.execute("UPDATE jobs SET parent_id = ? WHERE id = ?", ["thread-remote:Files", page])
+    assert activity._run_runs_on(db, "thread-remote") == "cluster"

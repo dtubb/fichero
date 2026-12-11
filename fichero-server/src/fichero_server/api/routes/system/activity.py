@@ -253,13 +253,13 @@ def _lane_of(kind: str) -> Optional[str]:
 
 
 def _runs_on(kind: str, remote: Any, cost_usd: Optional[float]) -> str:
-    """Where a listed row runs (the Where tab, #6588): a remote read on its target (Hugging Face is the cloud, anything
-    else a cluster); the remote lane and any priced call (even at $0) the cloud; everything else this Mac."""
+    """Where a listed row runs (the Where tab, #6588): a remote read is a cluster, whether its target is Hugging Face Jobs or a
+    Slurm cluster (the app names the place from the row's `remote.target`); any other remote-lane kind and any priced call
+    (even at $0) is the cloud, a call to a cloud model provider; everything else this Mac."""
     from fichero_server.remote_read import job as read_job
 
     if kind == read_job.KIND:
-        target = getattr(remote, "target", None)
-        return "cloud" if target in (None, read_job.TARGET) else "cluster"
+        return "cluster"
     if _lane_of(kind) == "remote" or cost_usd is not None:
         return "cloud"
     return "this-mac"
@@ -280,16 +280,17 @@ def _run_failure(run: Any) -> Any:
 
 
 def _run_runs_on(db: Database, thread_id: str) -> Optional[str]:
-    """Where a workflow run runs (the Where tab, #6588): where its page jobs ran. The cloud when any page's job is on the
-    remote lane or made a call to a provider (its recorded `usage` place), else this Mac; None before any page job."""
+    """Where a workflow run runs (the Where tab, #6588): where its page jobs ran. A cluster when any page's job is on the
+    remote lane (sent to Hugging Face Jobs or a cluster), else the cloud when one made a call to a provider (its recorded
+    `usage` place), else this Mac; None before any page job."""
     from fichero_server.execution import jobs as job_queue
 
     rows = job_queue.page_jobs_of_run(db, thread_id)
     if not rows:
         return None
-    for kind, detail in rows:
-        if _lane_of(kind) == "remote":
-            return "cloud"
+    if any(_lane_of(kind) == "remote" for kind, _detail in rows):
+        return "cluster"
+    for _kind, detail in rows:
         try:
             usage = (json.loads(detail) if detail else {}).get("usage") or []
         except (TypeError, ValueError):
@@ -412,7 +413,7 @@ class LiveBlock(BaseModel):
     folders_total: Optional[int] = None
     model: Optional[str] = Field(None, description="the model the running stage uses, by its own name; null when unknown")
     where: Optional[str] = Field(None, description=(
-        "where it runs in words: 'on this Mac', 'on your own machine' or 'in the cloud'; null when unknown "
+        "where it runs in words: 'on this Mac', 'on your own machine', 'on a cluster' or 'in the cloud'; null when unknown "
         "(`activity.summary.where-and-model`, #5960)"))
     stages: list[StageCount] = Field(default_factory=list, description=(
         "the run's stages in Set Up's order with their state and pages (`activity.summary.stage-counts`, #5960); empty for a workflow run "

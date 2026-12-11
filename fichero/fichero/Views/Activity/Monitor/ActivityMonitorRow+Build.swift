@@ -94,6 +94,7 @@ extension ActivityMonitorRow {
         row.ended = job.finishedAt ?? job.failedAt
         row.costEstimateUsd = job.costEstimateUsd
         row.runsOn = job.runsOn
+        row.remoteTarget = job.remote?.target
         row.lane = job.lane
         row.ranOnText = job.ranOn.map(\.words)
         row.blockedBy = job.blockedBy
