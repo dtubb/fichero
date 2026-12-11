@@ -81,6 +81,11 @@ enum TestHostTransportGuard {
         "swiftpm-testing-helper",
         "xctest"
     ]
+
+    /// Set only by the XCTest classes that assert on the real transports a
+    /// `FicheroClient` builds (they construct clients and never dial). Cleared in
+    /// their `tearDown`, so the guard stays armed for every other test.
+    nonisolated(unsafe) static var liveTransportsAllowedForTest = false
 }
 
 /// The typed failure a test-host engine dial produces (#4511).
