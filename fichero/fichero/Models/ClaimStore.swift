@@ -31,14 +31,6 @@ import OSLog
 @MainActor
 @Observable
 final class ClaimStore: ObservableDomainStore {
-    /// The scope the store is currently loaded against. Determines which query
-    /// `reload()` re-issues and which change events the store reacts to.
-    enum Scope: Equatable {
-        case none
-        case document(String)
-        case entity(String)
-    }
-
     // ─── Published domain state (views read these directly) ───
     private(set) var claims: [Components.Schemas.KnowledgeClaim] = [] {
         didSet { claimsRevision &+= 1 }
@@ -54,13 +46,8 @@ final class ClaimStore: ObservableDomainStore {
     /// Separate from `claims`: that list is the flat `/api/claims` scope.
     let graphs = ClaimGraphs()
 
-    /// Monotonic counter bumped on every applied `claim.*` change event,
-    /// regardless of scope. Views that keep their own (differently-scoped) claim
-    /// load — e.g. the OntologyBrowser entity-detail panel's cross-document merge
-    /// or the inspector's grouped KG read — observe this token and resync their
-    /// own list when it changes. This is how those not-yet-store-backed surfaces
-    /// retire their `.ficheroClaim*` NotificationCenter receivers (#1862) while
-    /// keeping their bespoke load logic (iterate, never replace).
+    /// Monotonic counter bumped on every applied `claim.*` change event, regardless of scope. Views that keep
+    /// their own differently-scoped claim load observe it and resync their own list (#1862; iterate, never replace).
     private(set) var changeToken: Int = 0
 
     // ─── Transport: the EXISTING generated wrappers, unchanged ───
@@ -372,23 +359,34 @@ final class ClaimStore: ObservableDomainStore {
 
     nonisolated var changeDomain: String { "claim" }
 
+    /// Created, updated, linked and merged events fetch the named claim ids in one request and splice them;
+    /// a deleted event removes the ids. A `claim.updated` without `claim_ids` (curation rules) bumps `changeToken` only.
     func apply(_ event: ChangeEvent) {
+        let ids = event.claimIds
         switch event.verb {
         case "updated", "merged", "linked", "created":
-            // Reconstructing the grouped/scoped list from ids alone isn't cheap;
-            // reload the current scope (a single document/entity-scoped query).
             changeToken &+= 1
-            scheduleReload()
+            if !ids.isEmpty { fetchAndSplice(ids, dropsMissing: event.verb == "merged") }
         case "deleted":
             changeToken &+= 1
-            let deleted = Set(event.claimIds)
-            claims.removeAll { claim in
-                guard let id = claim.id else { return false }
-                return deleted.contains(id)
-            }
-            graphs.remove(ids: deleted)
+            ClaimSplice.remove(Set(ids), from: &claims, graphs: graphs)
         default:
             break
+        }
+    }
+
+    private func fetchAndSplice(_ ids: [String], dropsMissing: Bool) {
+        let requested = scope
+        guard requested != .none else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let rows = try await self.entityService.listClaims(limit: max(ids.count, 1), ids: ids)
+                guard self.scope == requested else { return }  // superseded by another selection
+                ClaimSplice.apply(rows, dropsMissingOf: dropsMissing ? ids : nil, scope: requested, into: &self.claims, graphs: self.graphs)
+            } catch {
+                self.log.error("Failed to fetch the claims a change event named: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 

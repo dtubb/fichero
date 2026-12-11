@@ -109,13 +109,52 @@ final class ActionStore: ObservableDomainStore {
 
     nonisolated var changeDomain: String { "action" }
 
+    /// A created or updated event fetches only the named action ids and splices them into `actions`; a deleted
+    /// event removes them. The two derived lists, categories and recent actions, are re-fetched on their own
+    /// (never the whole action list).
     func apply(_ event: ChangeEvent) {
         changeToken &+= 1
+        let ids = event.actionIds
         switch event.verb {
-        case "created", "updated", "deleted":
-            scheduleReload()
+        case "deleted":
+            guard !ids.isEmpty else { return }
+            let gone = Set(ids)
+            actions.removeAll { gone.contains($0.id) }
+            recentActions.removeAll { gone.contains($0.id) }
+            refreshDerivedLists()
+        case "created", "updated":
+            guard !ids.isEmpty else { return }
+            spliceNamedRows(ids)
         default:
             break
+        }
+    }
+
+    /// Fetch the named rows in one request and put each into `actions` in place: a held row is replaced at its
+    /// index, a new row is appended. Never reassigns `actions` wholesale.
+    private func spliceNamedRows(_ ids: [String]) {
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let rows = try await self.actionsService.fetch(ids: ids)
+                for row in rows {
+                    if let index = self.actions.firstIndex(where: { $0.id == row.id }) {
+                        self.actions[index] = row
+                    } else {
+                        self.actions.append(row)
+                    }
+                }
+                self.refreshDerivedLists()
+            } catch {
+                self.log.error("Failed to fetch the actions a change event named: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    private func refreshDerivedLists() {
+        Task { [weak self] in
+            await self?.loadCategories()
+            await self?.loadRecentActions()
         }
     }
 

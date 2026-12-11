@@ -5,7 +5,7 @@ import json
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from fichero_server.api.auth import action_context
@@ -419,9 +419,13 @@ async def create_plan(
 @router.get("/projects/{project_id}/plans", response_model=ResearchCrudListResponse)
 async def list_plans(
     project_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
     db: Database = Depends(get_library_database),
 ) -> ResearchCrudListResponse:
     plans = db.query(ResearchPlan, project_id=project_id)
+    if ids is not None:
+        wanted = set(ids)
+        plans = [p for p in plans if p.id in wanted]
     items = sorted(plans, key=lambda p: p.order_index)
     return ResearchCrudListResponse(items=items, count=len(items))
 
@@ -549,9 +553,13 @@ async def create_task(
 @router.get("/plans/{plan_id}/tasks", response_model=ResearchCrudListResponse)
 async def list_tasks(
     plan_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
     db: Database = Depends(get_library_database),
 ) -> ResearchCrudListResponse:
     tasks = db.query(ResearchTask, plan_id=plan_id)
+    if ids is not None:
+        wanted = set(ids)
+        tasks = [t for t in tasks if t.id in wanted]
     items = sorted(tasks, key=lambda t: (t.priority, t.created_at))
     return ResearchCrudListResponse(items=items, count=len(items))
 
@@ -559,6 +567,7 @@ async def list_tasks(
 @router.get("/projects/{project_id}/tasks", response_model=ResearchCrudListResponse)
 async def list_project_tasks(
     project_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
     db: Database = Depends(get_library_database),
 ) -> ResearchCrudListResponse:
     """All tasks across every plan in a project.
@@ -569,6 +578,9 @@ async def list_project_tasks(
     """
     plan_ids = {p.id for p in db.query(ResearchPlan, project_id=project_id)}
     tasks = [t for t in db.query(ResearchTask) if t.plan_id in plan_ids]
+    if ids is not None:
+        wanted = set(ids)
+        tasks = [t for t in tasks if t.id in wanted]
     items = sorted(tasks, key=lambda t: (t.priority, t.created_at))
     return ResearchCrudListResponse(items=items, count=len(items))
 
@@ -772,6 +784,7 @@ class ResearchStepRestoreParams(BaseModel):
 
 
 def _research_spec(
+    kind: str,
     verb: str,
     row_id: str,
     *,
@@ -795,6 +808,7 @@ def _research_spec(
             ctx.library_path,
             type=spec.emit_type,
             research_ids=spec.research_ids,
+            row_kind=spec.row_kind,
             actor=ctx.actor,
             origin_window=ctx.origin_window,
             origin_user=ctx.actor,
@@ -805,6 +819,7 @@ def _research_spec(
                 ctx.library_path,
                 type=f"document.{verb}",
                 research_ids=spec.research_ids,
+                row_kind=spec.row_kind,
                 actor=ctx.actor,
                 origin_window=ctx.origin_window,
                 origin_user=ctx.actor,
@@ -818,6 +833,7 @@ def _research_spec(
         after=after,
         emit_type=f"research.{verb}",
         research_ids=[row_id],
+        row_kind=kind,
         emit_fn=_emit,
     )
 
@@ -838,7 +854,7 @@ def _invert_restore_snapshot(before, after, ctx):
 @action("research.project.create", ProjectCreateRequest, domains=["research"], undoable=True, invert=_invert_create_project)
 def _action_create_project(db, params: ProjectCreateRequest, ctx: ActionContext):
     project = create_project_impl(db, params)
-    return project, _research_spec("created", project.id, after=project.model_dump(mode="json"))
+    return project, _research_spec("project", "created", project.id, after=project.model_dump(mode="json"))
 
 
 def _invert_update_project(before, after, ctx):
@@ -857,7 +873,7 @@ def _action_update_project(db, params: ResearchProjectUpdateParams, ctx: ActionC
         params.project_id,
         ProjectUpdateRequest.model_validate(params.model_dump(exclude={"project_id"})),
     )
-    return updated, _research_spec(
+    return updated, _research_spec("project",
         "updated",
         updated.id,
         before=before.model_dump(mode="json"),
@@ -872,7 +888,7 @@ def _invert_delete_project(before, after, ctx):
 @action("research.project.delete", ResearchProjectDeleteParams, domains=["research"], undoable=True, invert=_invert_delete_project)
 def _action_delete_project(db, params: ResearchProjectDeleteParams, ctx: ActionContext):
     before = delete_project_impl(db, params.project_id)
-    return {"status": "deleted", "id": params.project_id}, _research_spec(
+    return {"status": "deleted", "id": params.project_id}, _research_spec("project",
         "deleted",
         params.project_id,
         before=before,
@@ -883,7 +899,7 @@ def _action_delete_project(db, params: ResearchProjectDeleteParams, ctx: ActionC
 @action("research.project.restore", ResearchProjectRestoreParams, domains=["research"], undoable=False)
 def _action_restore_project(db, params: ResearchProjectRestoreParams, ctx: ActionContext):
     project = restore_project_impl(db, params.snapshot)
-    return project, _research_spec("updated", project.id, after=project.model_dump(mode="json"))
+    return project, _research_spec("project", "updated", project.id, after=project.model_dump(mode="json"))
 
 
 def _invert_create_plan(before, after, ctx):
@@ -899,7 +915,7 @@ def _action_create_plan(db, params: ResearchPlanCreateParams, ctx: ActionContext
         PlanCreateRequest.model_validate(params.model_dump(exclude={"planning_payload"})),
         planning_payload=params.planning_payload,
     )
-    return plan, _research_spec("created", plan.id, after=plan.model_dump(mode="json"))
+    return plan, _research_spec("plan", "created", plan.id, after=plan.model_dump(mode="json"))
 
 
 def _invert_update_plan(before, after, ctx):
@@ -916,7 +932,7 @@ def _action_update_plan(db, params: ResearchPlanUpdateParams, ctx: ActionContext
         params.plan_id,
         PlanUpdateRequest.model_validate(params.model_dump(exclude={"plan_id"})),
     )
-    return updated, _research_spec(
+    return updated, _research_spec("plan",
         "updated",
         updated.id,
         before=before.model_dump(mode="json"),
@@ -927,13 +943,13 @@ def _action_update_plan(db, params: ResearchPlanUpdateParams, ctx: ActionContext
 @action("research.plan.delete", ResearchPlanDeleteParams, domains=["research"], undoable=True, invert=lambda before, after, ctx: None if not before else ("research.plan.restore", {"snapshot": before}))
 def _action_delete_plan(db, params: ResearchPlanDeleteParams, ctx: ActionContext):
     before = delete_plan_impl(db, params.plan_id)
-    return {"status": "deleted", "id": params.plan_id}, _research_spec("deleted", params.plan_id, before=before, after={"id": params.plan_id})
+    return {"status": "deleted", "id": params.plan_id}, _research_spec("plan", "deleted", params.plan_id, before=before, after={"id": params.plan_id})
 
 
 @action("research.plan.restore", ResearchPlanRestoreParams, domains=["research"], undoable=False)
 def _action_restore_plan(db, params: ResearchPlanRestoreParams, ctx: ActionContext):
     plan = restore_plan_impl(db, params.snapshot)
-    return plan, _research_spec("updated", plan.id, after=plan.model_dump(mode="json"))
+    return plan, _research_spec("plan", "updated", plan.id, after=plan.model_dump(mode="json"))
 
 
 def _invert_create_task(before, after, ctx):
@@ -945,7 +961,7 @@ def _invert_create_task(before, after, ctx):
 @action("research.task.create", TaskCreateRequest, domains=["research"], undoable=True, invert=_invert_create_task)
 def _action_create_task(db, params: TaskCreateRequest, ctx: ActionContext):
     task = create_task_impl(db, params)
-    return task, _research_spec("created", task.id, after=task.model_dump(mode="json"))
+    return task, _research_spec("task", "created", task.id, after=task.model_dump(mode="json"))
 
 
 @action("research.task.update", ResearchTaskUpdateParams, domains=["research"], undoable=True, invert=lambda before, after, ctx: None if not before else ("research.task.restore", {"snapshot": before}))
@@ -958,19 +974,19 @@ def _action_update_task(db, params: ResearchTaskUpdateParams, ctx: ActionContext
         params.task_id,
         TaskUpdateRequest.model_validate(params.model_dump(exclude={"task_id"})),
     )
-    return updated, _research_spec("updated", updated.id, before=before.model_dump(mode="json"), after=updated.model_dump(mode="json"))
+    return updated, _research_spec("task", "updated", updated.id, before=before.model_dump(mode="json"), after=updated.model_dump(mode="json"))
 
 
 @action("research.task.delete", ResearchTaskDeleteParams, domains=["research"], undoable=True, invert=lambda before, after, ctx: None if not before else ("research.task.restore", {"snapshot": before}))
 def _action_delete_task(db, params: ResearchTaskDeleteParams, ctx: ActionContext):
     before = delete_task_impl(db, params.task_id)
-    return {"status": "deleted", "id": params.task_id}, _research_spec("deleted", params.task_id, before=before, after={"id": params.task_id})
+    return {"status": "deleted", "id": params.task_id}, _research_spec("task", "deleted", params.task_id, before=before, after={"id": params.task_id})
 
 
 @action("research.task.restore", ResearchTaskRestoreParams, domains=["research"], undoable=False)
 def _action_restore_task(db, params: ResearchTaskRestoreParams, ctx: ActionContext):
     task = restore_task_impl(db, params.snapshot)
-    return task, _research_spec("updated", task.id, after=task.model_dump(mode="json"))
+    return task, _research_spec("task", "updated", task.id, after=task.model_dump(mode="json"))
 
 
 def _invert_create_step(before, after, ctx):
@@ -982,7 +998,7 @@ def _invert_create_step(before, after, ctx):
 @action("research.step.create", StepCreateRequest, domains=["research"], undoable=True, invert=_invert_create_step)
 def _action_create_step(db, params: StepCreateRequest, ctx: ActionContext):
     step = create_step_impl(db, params)
-    return step, _research_spec("created", step.id, after=step.model_dump(mode="json"), mirrors_document=False)
+    return step, _research_spec("step", "created", step.id, after=step.model_dump(mode="json"), mirrors_document=False)
 
 
 @action("research.step.update", ResearchStepUpdateParams, domains=["research"], undoable=True, invert=lambda before, after, ctx: None if not before else ("research.step.restore", {"snapshot": before}))
@@ -995,16 +1011,16 @@ def _action_update_step(db, params: ResearchStepUpdateParams, ctx: ActionContext
         params.step_id,
         StepUpdateRequest.model_validate(params.model_dump(exclude={"step_id"})),
     )
-    return updated, _research_spec("updated", updated.id, before=before.model_dump(mode="json"), after=updated.model_dump(mode="json"), mirrors_document=False)
+    return updated, _research_spec("step", "updated", updated.id, before=before.model_dump(mode="json"), after=updated.model_dump(mode="json"), mirrors_document=False)
 
 
 @action("research.step.delete", ResearchStepDeleteParams, domains=["research"], undoable=True, invert=lambda before, after, ctx: None if not before else ("research.step.restore", {"snapshot": before}))
 def _action_delete_step(db, params: ResearchStepDeleteParams, ctx: ActionContext):
     before = delete_step_impl(db, params.step_id)
-    return {"status": "deleted", "id": params.step_id}, _research_spec("deleted", params.step_id, before=before, after={"id": params.step_id}, mirrors_document=False)
+    return {"status": "deleted", "id": params.step_id}, _research_spec("step", "deleted", params.step_id, before=before, after={"id": params.step_id}, mirrors_document=False)
 
 
 @action("research.step.restore", ResearchStepRestoreParams, domains=["research"], undoable=False)
 def _action_restore_step(db, params: ResearchStepRestoreParams, ctx: ActionContext):
     step = restore_step_impl(db, params.snapshot)
-    return step, _research_spec("updated", step.id, after=step.model_dump(mode="json"), mirrors_document=False)
+    return step, _research_spec("step", "updated", step.id, after=step.model_dump(mode="json"), mirrors_document=False)

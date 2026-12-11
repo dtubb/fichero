@@ -9,7 +9,13 @@
         "operation_id": "list_actions_api_actions_get",
         "summary": "List Actions",
         "path_params": [],
-        "query_params": [],
+        "query_params": [
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          }
+        ],
         "request_model": null,
         "response_model": "ActionListResponse"
       },
@@ -2616,6 +2622,11 @@
         "path_params": [],
         "query_params": [
           {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          },
+          {
             "name": "reference_id",
             "required": false,
             "type": "string"
@@ -2734,7 +2745,13 @@
         "path_params": [
           "document_id"
         ],
-        "query_params": [],
+        "query_params": [
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          }
+        ],
         "request_model": null,
         "response_model": "CitationListResponse"
       },
@@ -2746,7 +2763,13 @@
         "path_params": [
           "document_id"
         ],
-        "query_params": [],
+        "query_params": [
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          }
+        ],
         "request_model": null,
         "response_model": "CitationListResponse"
       },
@@ -2845,6 +2868,11 @@
             "name": "epistemic_status",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
           },
           {
             "name": "include_descendants",
@@ -4239,7 +4267,13 @@
         "path_params": [
           "document_id"
         ],
-        "query_params": [],
+        "query_params": [
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          }
+        ],
         "request_model": null,
         "response_model": "DocumentCitationsResponse"
       },
@@ -5623,6 +5657,11 @@
             "name": "framework_id",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
           }
         ],
         "request_model": null,
@@ -11080,7 +11119,13 @@
         "path_params": [
           "plan_id"
         ],
-        "query_params": [],
+        "query_params": [
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          }
+        ],
         "request_model": null,
         "response_model": "ResearchCrudListResponse"
       },
@@ -11154,7 +11199,13 @@
         "path_params": [
           "project_id"
         ],
-        "query_params": [],
+        "query_params": [
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          }
+        ],
         "request_model": null,
         "response_model": "ResearchNotesListResponse"
       },
@@ -11167,6 +11218,11 @@
           "project_id"
         ],
         "query_params": [
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          },
           {
             "name": "task_id",
             "required": false,
@@ -11184,7 +11240,13 @@
         "path_params": [
           "project_id"
         ],
-        "query_params": [],
+        "query_params": [
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          }
+        ],
         "request_model": null,
         "response_model": "ResearchCrudListResponse"
       },
@@ -11196,7 +11258,13 @@
         "path_params": [
           "project_id"
         ],
-        "query_params": [],
+        "query_params": [
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          }
+        ],
         "request_model": null,
         "response_model": "ResearchNotesListResponse"
       },
@@ -11208,7 +11276,13 @@
         "path_params": [
           "project_id"
         ],
-        "query_params": [],
+        "query_params": [
+          {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          }
+        ],
         "request_model": null,
         "response_model": "ResearchCrudListResponse"
       },

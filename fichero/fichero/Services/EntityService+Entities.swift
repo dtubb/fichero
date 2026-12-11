@@ -111,13 +111,15 @@ extension EntityService {
         entityId: String? = nil,
         includeDescendants: Bool = false,
         limit: Int = 100,
-        offset: Int = 0
+        offset: Int = 0,
+        ids: [String]? = nil
     ) async throws -> [Components.Schemas.KnowledgeClaim] {
         let response = try await client.api.listClaimsApiClaimsGet(
             query: .init(
                 entityId: entityId,
                 sourceDocumentId: sourceDocumentId,
                 includeDescendants: includeDescendants,
+                ids: ids,
                 limit: limit,
                 offset: offset
             ),

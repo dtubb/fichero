@@ -224,10 +224,11 @@ extension EntityService {
 
     /// Fetch interpretations for a document through the generated OpenAPI client.
     func listDocumentInterpretations(
-        documentId: String
+        documentId: String,
+        ids: [String]? = nil
     ) async throws -> [Components.Schemas.Interpretation] {
         let response = try await client.api.listInterpretationsApiHermeneuticsInterpretationsGet(
-            query: .init(documentId: documentId)
+            query: .init(documentId: documentId, ids: ids)
         )
         switch response {
         case .ok(let okResponse):

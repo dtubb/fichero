@@ -16,7 +16,7 @@ extension ActionLibraryService {
             case .ok(let okResponse):
                 actions = try decodeModels(from: try okResponse.body.json.items, as: ActionItem.self)
                 logger.info("Loaded \(self.actions.count) actions")
-            case .undocumented:
+            case .unprocessableContent, .undocumented:
                 throw ActionLibraryError.serverError
             }
         } catch {
@@ -26,6 +26,19 @@ extension ActionLibraryService {
         }
 
         isLoading = false
+    }
+
+    /// The actions a change event named, in ONE request (`GET /api/actions?ids=`). Leaves the service's own
+    /// list alone: the store splices the answer.
+    func fetch(ids: [String]) async throws -> [ActionItem] {
+        guard !ids.isEmpty else { return [] }
+        let response = try await client.api.listActionsApiActionsGet(query: .init(ids: ids))
+        switch response {
+        case .ok(let okResponse):
+            return try decodeModels(from: try okResponse.body.json.items, as: ActionItem.self)
+        case .unprocessableContent, .undocumented:
+            throw ActionLibraryError.serverError
+        }
     }
 
     /// Load categories

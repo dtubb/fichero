@@ -3,7 +3,7 @@
 from fichero_server.core.timeutil import utc_now
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from fichero_server.api.auth import action_context
@@ -32,9 +32,10 @@ router = APIRouter()
 
 
 def _research_note_spec(
+    kind: str,
     row_id: str,
     *,
-    emit_type: str,
+    verb: str,
     before: dict[str, Any] | None = None,
     after: dict[str, Any] | None = None,
 ) -> ChangeSpec:
@@ -45,6 +46,7 @@ def _research_note_spec(
             ctx.library_path,
             type=spec.emit_type,
             research_ids=spec.research_ids,
+            row_kind=spec.row_kind,
             actor=ctx.actor,
             run_id=ctx.run_id,
             origin_window=ctx.origin_window,
@@ -57,8 +59,9 @@ def _research_note_spec(
         target_ids=[row_id],
         before=before,
         after=after,
-        emit_type=emit_type,
+        emit_type=f"research.{verb}",
         research_ids=[row_id],
+        row_kind=kind,
         emit_fn=_emit,
     )
 
@@ -134,9 +137,13 @@ async def create_search_source(
 @off_loop
 def list_search_sources(
     project_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
     db: Database = Depends(get_library_database),
 ) -> ResearchNotesListResponse:
     items = db.query(SearchSource, project_id=project_id)
+    if ids is not None:
+        wanted = set(ids)
+        items = [s for s in items if s.id in wanted]
     return ResearchNotesListResponse(items=items, count=len(items))
 
 
@@ -246,9 +253,13 @@ async def create_note(
 async def list_notes(
     project_id: str,
     task_id: str | None = None,
+    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
     db: Database = Depends(get_library_database),
 ) -> list[ResearchNote]:
     notes = db.query(ResearchNote, project_id=project_id)
+    if ids is not None:
+        wanted = set(ids)
+        notes = [n for n in notes if n.id in wanted]
     if task_id is not None:
         notes = [n for n in notes if n.task_id == task_id]
     items = sorted(notes, key=lambda n: n.created_at, reverse=True)
@@ -381,9 +392,13 @@ async def create_checklist(
 )
 async def list_checklists(
     project_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
     db: Database = Depends(get_library_database),
 ) -> ResearchNotesListResponse:
     items = db.query(ResearchChecklist, project_id=project_id)
+    if ids is not None:
+        wanted = set(ids)
+        items = [c for c in items if c.id in wanted]
     return ResearchNotesListResponse(items=items, count=len(items))
 
 
@@ -477,9 +492,9 @@ def _action_create_source(
     db: Database, params: SearchSourceCreateRequest, ctx: ActionContext
 ) -> tuple[SearchSource, ChangeSpec]:
     source = create_search_source_impl(db, params)
-    return source, _research_note_spec(
+    return source, _research_note_spec("source",
         source.id,
-        emit_type="note.updated",
+        verb="created",
         after=source.model_dump(mode="json"),
     )
 
@@ -495,9 +510,9 @@ def _action_delete_source(
     db: Database, params: SearchSourceIdParams, ctx: ActionContext
 ) -> tuple[dict[str, Any], ChangeSpec]:
     before = delete_search_source_impl(db, params.source_id)
-    return {"status": "deleted", "id": params.source_id}, _research_note_spec(
+    return {"status": "deleted", "id": params.source_id}, _research_note_spec("source",
         params.source_id,
-        emit_type="note.updated",
+        verb="deleted",
         before=before,
         after={"id": params.source_id},
     )
@@ -508,9 +523,9 @@ def _action_restore_source(
     db: Database, params: SearchSourceRestoreParams, ctx: ActionContext
 ) -> tuple[SearchSource, ChangeSpec]:
     source = restore_search_source_impl(db, params.snapshot)
-    return source, _research_note_spec(
+    return source, _research_note_spec("source",
         source.id,
-        emit_type="note.updated",
+        verb="updated",
         after=source.model_dump(mode="json"),
     )
 
@@ -532,9 +547,9 @@ def _action_create_note(
     db: Database, params: NoteCreateRequest, ctx: ActionContext
 ) -> tuple[ResearchNote, ChangeSpec]:
     note = create_note_impl(db, params)
-    return note, _research_note_spec(
+    return note, _research_note_spec("note",
         note.id,
-        emit_type="note.created",
+        verb="created",
         # The id is all the undo needs; the whole row put the text in the audit chain (#5057).
         after={"id": note.id},
     )
@@ -558,9 +573,9 @@ def _action_update_note(
         params.note_id,
         NoteUpdateRequest.model_validate(params.model_dump(exclude={"note_id"})),
     )
-    return note, _research_note_spec(
+    return note, _research_note_spec("note",
         note.id,
-        emit_type="note.updated",
+        verb="updated",
         before=before_note.model_dump(mode="json"),
         after=note.model_dump(mode="json"),
     )
@@ -580,9 +595,9 @@ def _action_delete_note(
     db: Database, params: NoteIdParams, ctx: ActionContext
 ) -> tuple[dict[str, Any], ChangeSpec]:
     before = delete_note_impl(db, params.note_id)
-    return {"status": "deleted", "id": params.note_id}, _research_note_spec(
+    return {"status": "deleted", "id": params.note_id}, _research_note_spec("note",
         params.note_id,
-        emit_type="note.updated",
+        verb="deleted",
         before=before,
         after={"id": params.note_id},
     )
@@ -593,9 +608,9 @@ def _action_restore_note(
     db: Database, params: NoteRestoreParams, ctx: ActionContext
 ) -> tuple[ResearchNote, ChangeSpec]:
     note = restore_note_impl(db, params.snapshot)
-    return note, _research_note_spec(
+    return note, _research_note_spec("note",
         note.id,
-        emit_type="note.updated",
+        verb="updated",
         after=note.model_dump(mode="json"),
     )
 
@@ -617,9 +632,9 @@ def _action_create_checklist(
     db: Database, params: ChecklistCreateRequest, ctx: ActionContext
 ) -> tuple[ResearchChecklist, ChangeSpec]:
     checklist = create_checklist_impl(db, params)
-    return checklist, _research_note_spec(
+    return checklist, _research_note_spec("checklist",
         checklist.id,
-        emit_type="note.updated",
+        verb="created",
         after=checklist.model_dump(mode="json"),
     )
 
@@ -647,9 +662,9 @@ def _action_update_checklist(
             params.model_dump(exclude={"checklist_id", "item_id"})
         ),
     )
-    return checklist, _research_note_spec(
+    return checklist, _research_note_spec("checklist",
         checklist.id,
-        emit_type="note.updated",
+        verb="updated",
         before=before_checklist.model_dump(mode="json"),
         after=checklist.model_dump(mode="json"),
     )
@@ -666,9 +681,9 @@ def _action_delete_checklist(
     db: Database, params: ChecklistIdParams, ctx: ActionContext
 ) -> tuple[dict[str, Any], ChangeSpec]:
     before = delete_checklist_impl(db, params.checklist_id)
-    return {"status": "deleted", "id": params.checklist_id}, _research_note_spec(
+    return {"status": "deleted", "id": params.checklist_id}, _research_note_spec("checklist",
         params.checklist_id,
-        emit_type="note.updated",
+        verb="deleted",
         before=before,
         after={"id": params.checklist_id},
     )
@@ -679,8 +694,8 @@ def _action_restore_checklist(
     db: Database, params: ChecklistRestoreParams, ctx: ActionContext
 ) -> tuple[ResearchChecklist, ChangeSpec]:
     checklist = restore_checklist_impl(db, params.snapshot)
-    return checklist, _research_note_spec(
+    return checklist, _research_note_spec("checklist",
         checklist.id,
-        emit_type="note.updated",
+        verb="updated",
         after=checklist.model_dump(mode="json"),
     )

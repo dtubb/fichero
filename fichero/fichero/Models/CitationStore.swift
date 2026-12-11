@@ -120,33 +120,48 @@ final class CitationStore: ObservableDomainStore {
 
     nonisolated var changeDomain: String { "citation" }
 
-    /// Apply one `citation.*` change event. A delete with known `citation_ids`
-    /// is a cheap in-place removal (the beachball rule keeps it synchronous);
-    /// creates/updates touching the current scope arm the debounced re-fetch.
-    /// `inbound` (citations from *other* documents) can't be scoped by this
-    /// document's `document_ids`, so it relies on reconnect `resync()` for drift.
+    /// Apply one `citation.*` change event. A delete removes the named ids in place. A create or update fetches
+    /// only the named ids from the inbound, outbound and usage lists of the current document (the server returns
+    /// only those that belong to it) and splices each result into its list. An event that names no id changes nothing.
     func apply(_ event: ChangeEvent) {
-        guard let scope = currentDocumentId else { return }
+        guard let scope = currentDocumentId, !event.citationIds.isEmpty else { return }
         switch event.verb {
         case "deleted":
             let removed = Set(event.citationIds)
-            if !removed.isEmpty {
-                inbound.removeAll { $0.id.map(removed.contains) ?? false }
-                outbound.removeAll { $0.id.map(removed.contains) ?? false }
-                usages.removeAll { $0.citation.id.map(removed.contains) ?? false }
-            } else if scopeMatches(event, scope) {
-                scheduleReload()
-            }
+            inbound.removeAll { $0.id.map(removed.contains) ?? false }
+            outbound.removeAll { $0.id.map(removed.contains) ?? false }
+            usages.removeAll { $0.citation.id.map(removed.contains) ?? false }
         case "created", "updated":
-            if scopeMatches(event, scope) { scheduleReload() }
+            spliceNamedRows(event.citationIds, scope: scope)
         default:
             break
         }
     }
 
-    /// True when the event is unscoped or its `document_ids` cover our scope.
-    private func scopeMatches(_ event: ChangeEvent, _ scope: String) -> Bool {
-        let ids = Set(event.documentIds)
-        return ids.isEmpty || ids.contains(scope)
+    /// Fetch the named rows once per list and put each into its list in place; never reassigns a list.
+    private func spliceNamedRows(_ ids: [String], scope: String) {
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                async let inboundRows = self.entityService.inboundCitations(forDocumentId: scope, ids: ids)
+                async let outboundRows = self.entityService.outboundCitations(forDocumentId: scope, ids: ids)
+                async let usageRows = self.entityService.citationUsages(sourceDocumentId: scope, ids: ids)
+                let (inb, out, use) = try await (inboundRows, outboundRows, usageRows)
+                guard self.currentDocumentId == scope else { return }  // superseded by another selection
+                for row in inb { Self.splice(row, id: row.id, into: &self.inbound, idOf: { $0.id }) }
+                for row in out { Self.splice(row, id: row.id, into: &self.outbound, idOf: { $0.id }) }
+                for row in use { Self.splice(row, id: row.citation.id, into: &self.usages, idOf: { $0.citation.id }) }
+            } catch {
+                self.log.error("Failed to fetch the citations a change event named: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    private static func splice<Row>(_ row: Row, id: String?, into list: inout [Row], idOf: (Row) -> String?) {
+        if let id, let index = list.firstIndex(where: { idOf($0) == id }) {
+            list[index] = row
+        } else {
+            list.append(row)
+        }
     }
 }

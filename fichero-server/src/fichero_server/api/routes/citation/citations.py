@@ -190,9 +190,13 @@ async def list_citations(
 )
 async def outbound(
     document_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these citation ids (a change event's citation_ids)"),
     db: Database = Depends(get_library_database),
 ) -> CitationListResponse:
     items = db.query(DocumentCitation, source_document_id=document_id)
+    if ids is not None:
+        wanted = set(ids)
+        items = [c for c in items if c.id in wanted]
 
     return CitationListResponse(items=items, count=len(items))
 
@@ -204,9 +208,13 @@ async def outbound(
 )
 async def inbound(
     document_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these citation ids (a change event's citation_ids)"),
     db: Database = Depends(get_library_database),
 ) -> CitationListResponse:
     items = db.query(DocumentCitation, target_document_id=document_id)
+    if ids is not None:
+        wanted = set(ids)
+        items = [c for c in items if c.id in wanted]
 
     return CitationListResponse(items=items, count=len(items))
 
@@ -308,6 +316,7 @@ def _action_create_citation(
         after={"citation_id": citation.id},
         emit_type="citation.created",
         citation_ids=[citation.id],
+        row_kind="citation",
         document_ids=[citation.source_document_id],
     )
     return citation.model_dump(mode="json"), spec
@@ -331,6 +340,7 @@ def _action_patch_citation(
         after=citation.model_dump(mode="json"),
         emit_type="citation.updated",
         citation_ids=[citation.id],
+        row_kind="citation",
         document_ids=[citation.source_document_id],
     )
     return citation.model_dump(mode="json"), spec
@@ -354,6 +364,7 @@ def _action_delete_citation(
         after=None,
         emit_type="citation.deleted",
         citation_ids=[params.citation_id],
+        row_kind="citation",
         document_ids=[before["source_document_id"]],
     )
     return None, spec
@@ -376,6 +387,7 @@ def _action_restore_citation(
         after=citation.model_dump(mode="json"),
         emit_type="citation.created",
         citation_ids=[citation.id],
+        row_kind="citation",
         document_ids=[citation.source_document_id],
     )
     return citation.model_dump(mode="json"), spec
