@@ -16,7 +16,7 @@ extension ActionLibraryService {
             case .ok(let okResponse):
                 actions = try decodeModels(from: try okResponse.body.json.items, as: ActionItem.self)
                 logger.info("Loaded \(self.actions.count) actions")
-            case .undocumented:
+            case .unprocessableContent, .undocumented:
                 throw ActionLibraryError.serverError
             }
         } catch {

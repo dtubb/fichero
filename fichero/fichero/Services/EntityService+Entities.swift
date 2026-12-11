@@ -119,9 +119,9 @@ extension EntityService {
                 entityId: entityId,
                 sourceDocumentId: sourceDocumentId,
                 includeDescendants: includeDescendants,
+                ids: ids,
                 limit: limit,
-                offset: offset,
-                ids: ids
+                offset: offset
             ),
         )
 
