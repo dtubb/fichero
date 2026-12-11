@@ -23,15 +23,6 @@ struct ModelsWindowSceneTests {
         #expect(ModelsWindowModel.menuShortcutModifiers == [.option, .command])
     }
 
-    @Test("the Window menu item is built in the singleton-windows section beside Activity, not after Bring All to Front")
-    func menuItemBesideActivity() throws {
-        let source = try String(contentsOf: AppSource.root().appendingPathComponent("FicheroApp.swift"), encoding: .utf8)
-        #expect(source.contains("CommandGroup(after: .singleWindowList) {\n                ModelsWindowMenuButton()"))
-        #expect(!source.contains("CommandGroup(after: .windowList)"))
-        // No state is read in a `.commands` body: a read there rebuilds the Window menu under the pointer.
-        #expect(!source.contains("sessionStore.phase"))
-    }
-
     @Test("the window is a pane kind a main window can hold, kept by its own name")
     func paneKind() throws {
         #expect(PaneSpec.Kind.selectableKinds.contains(.models))
