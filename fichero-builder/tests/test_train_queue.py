@@ -1541,3 +1541,39 @@ def test_a_stacked_step_whose_base_is_not_its_lanes_earliest_train_step_does_not
     queue.TRAIN_SIZE[0] = 3
     queue.train_when_due(fake.procs, None)
     assert taken == [["la/1"]], "3 rides with 2, and 2 waits for 1"
+
+
+def _cleared_behind_the_cursor(t, upstream):
+    """One lane, steps 1 and 2: step 1 cleared by a train, the cursor already on step 2 (queued). A second lane's step waits behind it."""
+    lanes = queue.load()
+    lanes[0]["cursor"] = 1
+    lanes[0]["steps"][0].update(state="done", head="h1", train_cleared="train-X", train_pos=0)
+    lanes[0]["steps"].append(dict(lanes[0]["steps"][0], step="2", state="blocked", head="h2", why="x"))
+    lanes[0]["steps"][1].pop("train_cleared")
+    lanes[1]["steps"][0].update(state="done", head="h3", train_cleared="train-X", train_pos=1)
+    queue.save(lanes)
+    t.fake.procs.on_branch = lambda lane, head: upstream and head == "h1"
+    lands = []
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: lands.append(key) or (0, f"landed {head}")
+    for _ in range(3):
+        queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None)
+    return lands
+
+
+def test_a_cleared_step_behind_its_lanes_cursor_whose_head_is_upstream_lands_and_holds_no_later_step(world):
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lands = _cleared_behind_the_cursor(t, upstream=True)
+    lanes = {x["id"]: x for x in queue.load()}
+    assert lanes["l1"]["steps"][0]["state"] == "landed" and "train-X" in lanes["l1"]["steps"][0]["why"]
+    assert lanes["l1"]["cursor"] == 1 and lanes["l1"]["steps"][1]["state"] == "blocked", "the cursor stays on its step"
+    assert lands == ["l3/3"], "the upstream one needs no landing; the one behind it was not held"
+    assert lanes["l3"]["steps"][0]["state"] == "landed"
+
+
+def test_a_cleared_step_behind_its_lanes_cursor_whose_head_is_not_upstream_is_landed_at_once(world):
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lands = _cleared_behind_the_cursor(t, upstream=False)
+    lanes = {x["id"]: x for x in queue.load()}
+    assert sorted(lands) == ["l1/1", "l3/3"]
+    assert lanes["l1"]["steps"][0]["state"] == "landed" and lanes["l1"]["cursor"] == 1
+    assert lanes["l3"]["steps"][0]["state"] == "landed"
