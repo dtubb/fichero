@@ -27,12 +27,15 @@ def test_priced_calls_and_the_remote_lane_run_in_the_cloud():
     assert activity._runs_on("test-remote-kind-6588", None, None) == "cloud"
 
 
-def test_a_remote_read_on_hugging_face_or_a_cluster_is_a_cluster_and_a_provider_call_stays_cloud():
-    """Hugging Face Jobs is a place a step is sent to run, like ACENET: cluster. Cloud is a priced provider call."""
+def test_a_remote_read_runs_on_a_cluster_or_in_the_cloud_by_its_target():
     hugging_face = SimpleNamespace(target=read_job.TARGET)
     cluster = SimpleNamespace(target="narval")
+    # Hugging Face Jobs is a cluster-like place (owner 2026-12-11), listed as the Models window lists it.
     assert activity._runs_on(read_job.KIND, hugging_face, None) == "cluster"
     assert activity._runs_on(read_job.KIND, cluster, None) == "cluster"
+
+
+def test_a_provider_call_stays_cloud_and_local_work_stays_this_mac():
     assert activity._runs_on("ask-a-model", None, 0.01) == "cloud"
     assert activity._runs_on("find-regions", None, None) == "this-mac"
 
