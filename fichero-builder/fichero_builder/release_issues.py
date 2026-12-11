@@ -40,12 +40,17 @@ def tag_release(repo, sha: str, version: str, *, gh=None) -> list[str]:
     for c in landed.cited_issues(repo, base, sha):
         by.setdefault(c["number"], []).append(c["commit"])
     out, listed = [], {i.get("id") for i in review_page.load()["items"]}
+    label, made = f"in-release-{version}", False
     for n, commits in sorted(by.items()):
         if f"rel-{version}-{n}" in listed:
             out.append(f"#{n} already listed: left alone")
             continue
         what = [f"{c['sha'][:7]} {c['subject']}" for c in {c['sha']: c for c in commits}.values()]
-        label = f"in-release-{version}"
+        if not made:  # `gh issue edit --add-label` fails on a label the repo lacks; a pass with nothing to do makes no call
+            rc, text = gh("label", "create", label, "--force")
+            if rc:
+                raise RuntimeError(f"gh label create {label} failed: {text[-200:]}")
+            made = True
         for args in (("issue", "edit", str(n), "--add-label", label),
                      ("issue", "comment", str(n), "--body", f"In dev release {version}: " + "; ".join(what))):
             rc, text = gh(*args)

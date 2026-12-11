@@ -45,6 +45,8 @@ def test_a_release_labels_comments_and_lists_each_issue_it_carries(repo):
     gh = GH()
     out = release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=gh)
     assert len(out) == 2
+    assert gh.calls[0] == ("label", "create", "in-release-2026.12.10", "--force"), "the label exists before any issue edit adds it (#7410)"
+    assert sum(c[:2] == ("label", "create") for c in gh.calls) == 1
     assert ("issue", "edit", "7", "--add-label", "in-release-2026.12.10") in gh.calls
     assert any(c[:3] == ("issue", "comment", "8") and "In dev release 2026.12.10: " in c[4] and "fix(a): two" in c[4] for c in gh.calls)
     items = {i["id"]: i for i in review_page.load()["items"]}

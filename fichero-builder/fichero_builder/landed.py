@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, jail, journal, land_tool
+from fichero_builder import check_tool, jail, journal, land_tool, steps
 
 
 def _git(repo, *args) -> subprocess.CompletedProcess:
@@ -235,6 +235,11 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str
     by_issue: dict[int, list[dict]] = {}
     for c in cited:
         by_issue.setdefault(c["number"], []).append(c)
+    if by_issue:  # `gh issue edit --add-label` fails on a label the repo lacks
+        try:
+            steps.ensure_labels(gh, ["landed", "needs-your-test"])
+        except steps.Refused as e:
+            raise Red(str(e)) from None
     for n, cs in by_issue.items():
         said = _gh(gh, "issue", "view", str(n), "--json", "comments", "--jq", ".comments[].body")
         if not (cs := [c for c in cs if c["commit"]["sha"][:7] not in said]):

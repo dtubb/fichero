@@ -274,8 +274,9 @@ def test_the_cited_issues_are_closed_or_commented_through_gh(world):
     assert go() == 0
     calls = world.gh_log.read_text().splitlines()
     first = world.sha[:7]
-    assert calls[0] == "issue edit 7 --add-label landed"
-    assert calls[1] == f"issue comment 7 --body landed on integration at {second[:7]}: {first} feat: g (no test file)"
+    assert calls[1:3] == ["label create landed", "label create needs-your-test"], "the labels are created before any issue edit adds them (#7410)"
+    assert calls[3] == "issue edit 7 --add-label landed"
+    assert calls[4] == f"issue comment 7 --body landed on integration at {second[:7]}: {first} feat: g (no test file)"
     assert not [c for c in calls if c.startswith("issue close")], "a landing never closes: only a release and the owner's OK do"
     both = [c for c in calls if c.startswith("issue comment 6116 --body ")]
     assert len(both) == 1, "one comment per issue per landing, every citing commit in it"
