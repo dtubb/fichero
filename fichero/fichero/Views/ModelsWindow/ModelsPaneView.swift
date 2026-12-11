@@ -77,6 +77,11 @@ struct ModelsPaneView: View {
                     .accessibilityIdentifier("models.toolbar.searchOnline")
             }
             ToolbarItem {
+                Button { item = ModelsWindowModel.addButtonItem } label: { Label("Add Provider", systemImage: "plus.circle") }
+                    .help("Add Provider")
+                    .accessibilityIdentifier("models.toolbar.addProvider")
+            }
+            ToolbarItem {
                 Button { addsModel = true } label: { Label("Add by id or URL…", systemImage: "plus") }
                     .disabled(store == nil)
                     .accessibilityIdentifier("models.toolbar.add")
@@ -173,7 +178,9 @@ struct ModelsPaneView: View {
         let split = ModelsProviderRules.sidebarSplit(providers?.rows ?? [], query: search)
         let rows = section == .local ? split.local : split.cloud
         ForEach(rows) { row in
-            Label(row.name, systemImage: "shippingbox")
+            Label { Text(row.name) } icon: {
+                ProviderLogoView(logo: row.logo, color: Components.Schemas.ProviderCatalogResponse.color(named: row.colorName), size: 18)
+            }
                 .badge(row.state.needsYou ? Text(row.state.words) : Text?.none)
                 .tag(ModelsWindowModel.Item.providerPage(row.type))
                 .accessibilityIdentifier("models.sidebar.providerPage.\(row.type)")
@@ -188,6 +195,9 @@ struct ModelsPaneView: View {
         } else if providers != nil, rows.isEmpty, search.isEmpty {
             Text(section == .local ? "No local provider added yet" : "No cloud provider added yet")
                 .font(.caption).foregroundStyle(.secondary)
+            Button { item = ModelsWindowModel.addButtonItem } label: { Label("Add Provider…", systemImage: "plus") }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("models.sidebar.\(section.rawValue).addProvider")
         }
     }
 
@@ -258,12 +268,18 @@ struct ModelsPaneView: View {
 extension ModelsPaneView {
     // MARK: Providers
 
-    /// The find-and-add page: every provider, Added then Available, by the search (`models.providers.find`).
+    /// The Add Provider page: every catalog provider with its logo, Local then Cloud, with a search; choosing one opens its
+    /// key or address step (`models.providers.find`, `models.providers.add`).
     private var findProviderPage: some View {
-        let groups = ModelsProviderRules.groups(providers?.rows ?? [], query: search)
+        let sections = ModelsProviderRules.addPageSections(providers?.rows ?? [], query: search)
         return List {
-            Section("Added") { providerLines(groups.added, empty: "Nothing added matches.") }
-            Section("Available") { providerLines(groups.available, empty: "Nothing available matches.") }
+            Section {
+                TextField("Search providers", text: $search)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("models.providers.find.search")
+            }
+            Section("Local") { providerLines(sections.local, empty: "No local provider.") }
+            Section("Cloud") { providerLines(sections.cloud, empty: "No cloud provider.") }
         }
         .accessibilityIdentifier("models.providers.find")
     }
@@ -274,12 +290,16 @@ extension ModelsPaneView {
         }
         ForEach(rows) { row in
             Button { item = .providerPage(row.type) } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.name)
-                    Text("\(row.summary) · \(row.state.words)").font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    ProviderLogoView(logo: row.logo, color: Components.Schemas.ProviderCatalogResponse.color(named: row.colorName), size: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.name)
+                        Text("\(row.summary) · \(row.state.words)").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("models.providers.find.\(row.type)")
         }
     }
 

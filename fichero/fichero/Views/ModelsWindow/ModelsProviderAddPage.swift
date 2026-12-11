@@ -19,6 +19,13 @@ struct ModelsProviderAddPage: View {
         let words = ModelsProviderRules.addWords(for: row)
         Form {
             Section {
+                HStack(spacing: 12) {
+                    ProviderLogoView(logo: row.logo, color: Components.Schemas.ProviderCatalogResponse.color(named: row.colorName), size: 40)
+                    Text(row.name).font(.title2)
+                }
+                .accessibilityIdentifier("models.provider.header")
+            }
+            Section {
                 LabeledContent("What it is", value: words.what)
                 LabeledContent("Cost", value: words.cost)
                 LabeledContent("Reads", value: words.reads)

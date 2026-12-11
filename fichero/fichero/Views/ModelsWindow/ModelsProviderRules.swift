@@ -15,6 +15,10 @@ enum ModelsProviderRules {
         let hasKey: Bool
         var keyURL: String?
         var readsPictures = false
+        /// The catalog's bundled logo and its own SF Symbol and colour name (`models.providers.logos`).
+        var logoAsset: String?
+        var symbol = "puzzlepiece.extension"
+        var colorName = ""
     }
 
     /// What the sidebar needs of one provider the person has added.
@@ -60,7 +64,13 @@ enum ModelsProviderRules {
         let keyURL: String?
         let readsPictures: Bool
         let isLocal: Bool
+        var logoAsset: String?
+        var symbol = "puzzlepiece.extension"
+        var colorName = ""
         var id: String { type }
+
+        /// The logo the sidebar row, the add page and the provider page draw: the catalog entry's `logoAsset`, else its symbol.
+        var logo: ProviderLogo { ProviderLogo(asset: logoAsset, symbol: symbol) }
     }
 
     /// One row per catalog entry, in the catalog's order. A provider not added is `.notAdded`; an added one is an error
@@ -88,7 +98,8 @@ enum ModelsProviderRules {
 
     private static func row(_ line: CatalogLine, added: Bool, state: State) -> Row {
         Row(type: line.type, name: line.name, summary: line.summary, isAdded: added, state: state,
-            takesKey: !line.isLocal && !line.isBuiltin, keyURL: line.keyURL, readsPictures: line.readsPictures, isLocal: line.isLocal)
+            takesKey: !line.isLocal && !line.isBuiltin, keyURL: line.keyURL, readsPictures: line.readsPictures, isLocal: line.isLocal,
+            logoAsset: line.logoAsset, symbol: line.symbol, colorName: line.colorName)
     }
 
     /// The words of the add page (`models.providers.add`): what the provider is, what it costs, what it reads.
@@ -130,6 +141,14 @@ enum ModelsProviderRules {
         let found = groups(rows, query: query)
         let shown = found.added + (query.trimmingCharacters(in: .whitespaces).isEmpty ? [] : found.available)
         return (shown.filter(\.isLocal), shown.filter { !$0.isLocal })
+    }
+
+    /// The Add Provider page's providers, Local then Cloud by the catalog's flag, every catalog provider (added ones too, with
+    /// their state), filtered by the same words as the search (`models.providers.add`).
+    static func addPageSections(_ rows: [Row], query: String) -> (local: [Row], cloud: [Row]) {
+        let found = groups(rows, query: query)
+        let all = found.added + found.available
+        return (all.filter(\.isLocal), all.filter { !$0.isLocal })
     }
 
     /// What the provider page offers for the key, by the row's state: nothing for a provider that takes none, Replace and
