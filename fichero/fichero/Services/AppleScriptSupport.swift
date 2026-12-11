@@ -83,6 +83,16 @@ func runAsyncWithoutBlocking<T: Sendable>(_ operation: @escaping @Sendable () as
 
 /// Bridge to communicate with the Fichero backend API for AppleScript commands.
 /// Uses the generated OpenAPI client for typed, pinned, authed transport.
+extension ActionLibraryService {
+    /// `invokeAction` with params as a JSON object's text; the one invoke call is in `ActionInvokeService.swift`.
+    @discardableResult
+    func invokeAction(name: String, paramsJSON: String, client clientName: String) async throws -> ActionInvokeResult {
+        let payload = try JSONDecoder().decode(
+            Components.Schemas.InvokeActionRequest.ParamsPayload.self, from: Data(paramsJSON.utf8))
+        return try await invokeAction(name: name, params: payload, client: clientName)
+    }
+}
+
 @MainActor
 class AppleScriptBridge {
     static let shared = AppleScriptBridge()

@@ -86,20 +86,6 @@ extension ActionLibraryService {
         }
     }
 
-    /// The same call with params given as a JSON object's text (the AppleScript verbs' direct parameter).
-    @discardableResult
-    func invokeAction(
-        name: String,
-        paramsJSON: String,
-        client clientName: String
-    ) async throws -> ActionInvokeResult {
-        let payload = try JSONDecoder().decode(
-            Components.Schemas.InvokeActionRequest.ParamsPayload.self,
-            from: Data(paramsJSON.utf8)
-        )
-        return try await invokeAction(name: name, params: payload, client: clientName)
-    }
-
     /// Undo a previously invoked action by replaying its recorded inverse —
     /// `POST /api/actions/audit/{auditId}/undo`. The backend looks up the audit
     /// row, runs the action's `invert`, and writes a *new* audit row for the
@@ -272,7 +258,7 @@ struct ActionInvokeResult: Decodable {
     /// The string fields of each top-level object in the answer, by key (`put_back.message` from `document.restore`).
     var resultObjectStrings: [String: [String: String]] = [:]
 
-    /// The whole answer as JSON text, for a surface that hands it on unread (the AppleScript verbs).
+    /// The whole answer as JSON text (the AppleScript verbs hand it on unread).
     var resultJSON: String?
 
     static func objectStrings(_ value: Any?) -> [String: [String: String]] {

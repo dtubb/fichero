@@ -313,6 +313,18 @@ Earlier documents, now folded in or kept as the manual:
 4. In the chat, a request that changes data shows what it will change and waits; after the
    confirm it runs as the signed-in person and can be undone.
 
+## What the person sees
+
+The layer has no window of its own; the person meets it through four doors. Opener: the Edit menu's Undo (⌘Z) reverses the last
+audited change in the window; the Shortcuts app and Siri run the App Intents; a script run in Script Editor or `osascript` runs
+an AppleScript verb; the chat transcript shows each tool call.
+- Empty: with nothing to undo the Undo item is disabled; an AppleScript verb whose action returns nothing answers `{}`.
+- Loading: an intent or a verb waits on the engine's answer; the chat shows the tool call while it runs.
+- Error: a refused action (a permission or tier refusal, a validation failure) is shown in the engine's words: as the script
+  error text for an AppleScript verb, as the intent's error in Shortcuts, as the refusal line in the chat.
+- Acceptance: each door's change has one audit row naming its client, and undoing it from the app leaves the library as it was
+  (the end-to-end list below).
+
 ## Build order
 
 Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.md`).
