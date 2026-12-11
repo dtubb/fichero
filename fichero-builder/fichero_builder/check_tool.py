@@ -2903,10 +2903,10 @@ def _keep_base_reds(ids: list[str], since: str, line: str | Callable[[str], str]
 
 def _tree_ids(tree, ids: list[str], whole: tuple) -> dict[str, str]:
     """{failing id: the same id from the tree root}. A whole-tests run names its ids from its package (the tests dir's parent,
-    `whole_tests_rung`), so the engine-shaped base run from the root found none of them (exit 4) and every whole-tests red was
-    NOT RUN. An id found under no package stays as named."""
+    `whole_tests_rung`) or from the tests dir itself when the package has no pytest config, so the engine-shaped base run from the
+    root found none of them (exit 4) and every whole-tests red was NOT RUN. An id found under no package stays as named."""
     root, out = Path(tree), {}
-    dirs = ("", *(str(Path(d).parent) for d in whole if not d.endswith(".py")))
+    dirs = ("", *(str(Path(d).parent) for d in whole if not d.endswith(".py")), *(d for d in whole if not d.endswith(".py")))  # a package without its own pytest config roots at the tests dir itself
     for i in ids:
         f, sep, case = i.partition("::")
         pre = next((p for p in dirs if (root / p / f).is_file()), "")
