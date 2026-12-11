@@ -318,13 +318,13 @@ the generated client; Swift renders the served order and never ranks.
   and any other job the engine starts without a person asking is either a step of the recipe or is listed, with its verdict,
   in the audit table of `importer.nothing-automatic-audit` (`importer/importer.md`). *Built:* the segmenter (a find-regions
   step; `prep.regions.open-default`). *Not built:* the steps below.
-- `recipes.auto-names-draft-is-a-step` — **[GAP]** (TODO-ISSUE) the free names draft (`nlp-draft`, #4830) is queued at import
+- `recipes.auto-names-draft-is-a-step` — **[GAP]** (→ #4822) the free names draft (`nlp-draft`, #4830) is queued at import
   when the ingestion setting is on (off by default); it should run only as the recipe's `find-names-tag-words` step.
-- `recipes.auto-tie-text-is-a-step` — **[GAP]** (TODO-ISSUE) the tie of a page reading to the page's lines (`checking/tie_text.py`,
+- `recipes.auto-tie-text-is-a-step` — **[GAP]** (→ #4822) the tie of a page reading to the page's lines (`checking/tie_text.py`,
   runs a Kraken recognition model after a reading is saved) should be a step of the recipe, not a follow-on nobody named.
-- `recipes.auto-retrain-is-a-step` — **[GAP]** (TODO-ISSUE) the knowledge-graph match retrain queued after every ten review labels
+- `recipes.auto-retrain-is-a-step` — **[GAP]** (→ #4822) the knowledge-graph match retrain queued after every ten review labels
   (`api/routes/kg/review.py`) should be a recipe step or a person's action.
-- `recipes.auto-set-up-search-is-a-step` — **[GAP]** (TODO-ISSUE) the reader search Set Up's save queues by itself
+- `recipes.auto-set-up-search-is-a-step` — **[GAP]** (→ #4822) the reader search Set Up's save queues by itself
   (`recipes/discovery.py`, `by_itself`) is network work nobody asked for at that moment; the owner decides whether it stays.
 
 ## Prior art / best practices (don't invent from scratch)

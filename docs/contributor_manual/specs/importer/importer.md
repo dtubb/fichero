@@ -215,7 +215,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
   in `source/recipes-run.md`). *Built:* a page image gets a thumbnail job and no segment job, with Kraken installed
   or not; a recipe's find-regions step with the Kraken provider runs Kraken's segmenter on an imported page
   (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). Kraken is still provisioned when a recipe picks it.
-- `importer.nothing-automatic-audit` — **[OK]** (#4822, owner 2026-12-10: nothing runs automatically unless it is a step of the
+- `importer.nothing-automatic-audit` — **[PARTIAL]** (#4822, owner 2026-12-10: nothing runs automatically unless it is a step of the
   chosen recipe; `recipes.nothing-automatic-outside-the-recipe` in `source/recipe-designer.md`) every job the engine starts
   without a person asking or a recipe step running it, read from the queueing paths on 2026-12-11. Verdicts: *import-itself*
   (thumbnails, page pictures, text already in the file), *recipe-step* (belongs in the recipe, a `[GAP]` line there), *owner to
