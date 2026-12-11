@@ -28,9 +28,15 @@ def test_an_id_already_named_from_the_tree_root_stays(tmp_path):
     assert check_tool._tree_ids(tmp_path, [i], ("fichero-builder/tests",)) == {i: i}
 
 
-def test_an_id_named_from_the_tests_dir_is_not_what_the_run_names_and_stays_unplaced(tmp_path):
+def test_a_package_with_no_pytest_config_names_its_ids_from_the_tests_dir_and_they_are_placed_there(tmp_path):
+    (_tree(tmp_path) / "pyproject.toml").unlink()
+    i = "test_old.py::test_old"
+    assert check_tool._tree_ids(tmp_path, [i], ("fichero-builder/tests",)) == {i: "fichero-builder/tests/test_old.py::test_old"}
+
+
+def test_an_id_found_in_no_package_stays_as_named(tmp_path):
     _tree(tmp_path)
-    assert check_tool._tree_ids(tmp_path, ["test_old.py::test_old"], ("fichero-builder/tests",)) == {"test_old.py::test_old": "test_old.py::test_old"}
+    assert check_tool._tree_ids(tmp_path, ["test_gone.py::test_x"], ("fichero-builder/tests",)) == {"test_gone.py::test_x": "test_gone.py::test_x"}
 
 
 def test_a_whole_tests_file_entry_adds_no_prefix(tmp_path):
