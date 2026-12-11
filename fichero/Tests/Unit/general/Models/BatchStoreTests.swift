@@ -32,7 +32,6 @@ private final class BatchStoreMockURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
-@MainActor
 private final class Locked<T>: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: T
@@ -41,6 +40,7 @@ private final class Locked<T>: @unchecked Sendable {
     func set(_ newValue: T) { lock.lock(); stored = newValue; lock.unlock() }
 }
 
+@MainActor
 @Suite("BatchStore", .serialized)
 struct BatchStoreTests {
 
