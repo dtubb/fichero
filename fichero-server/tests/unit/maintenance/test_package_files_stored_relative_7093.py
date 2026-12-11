@@ -94,3 +94,20 @@ def test_the_open_reads_only_rows_that_mention_a_package_folder(db, test_package
     finally:
         db.get = real_get
     assert done["rewritten"] == [mine.id] and seen == [mine.id]
+
+
+def test_a_rendition_path_into_an_earlier_location_becomes_relative_too(db, test_package, app_db):
+    from fichero_server.models import Rendition
+
+    _own_file(test_package)
+    doc = _doc(db, "files/62/fcd61f1a_page.png")
+    rendition = Rendition(document_id=doc.id, role="enhanced", path=f"{OLD}/files/62/fcd61f1a_page.png")
+    outside = Rendition(document_id=doc.id, role="scan", path="/Volumes/Archive/scans/page1.png")
+    db.save(rendition)
+    db.save(outside)
+    done = package_paths.relativize_on_open(db)
+    assert rendition.id in done["rewritten"]
+    assert db.get(Rendition, rendition.id).path == "files/62/fcd61f1a_page.png"
+    assert db.get(Rendition, outside.id).path == "/Volumes/Archive/scans/page1.png"
+    assert package_paths.relativize_on_open(db)["rewritten"] == []
+

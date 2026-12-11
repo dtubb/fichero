@@ -8759,6 +8759,15 @@ class Database(DatabaseEmbeddingMixin):
             f"SELECT id FROM {table} WHERE path LIKE '/%.fichero/%' OR CAST(metadata AS VARCHAR) LIKE '%.fichero/%'")
         return [r[0] for r in rows]
 
+    def rendition_ids_mentioning_package_folder(self) -> list[str]:
+        """Ids of renditions whose path is absolute through a `.fichero/` folder (#7093)."""
+        from fichero_server.models import Rendition
+
+        table = self._sql_table_name(Rendition)
+        self._ensure_table(Rendition)
+        rows, _ = self._execute_fetch_with_columns(f"SELECT id FROM {table} WHERE path LIKE '/%.fichero/%'")
+        return [r[0] for r in rows]
+
     def _sql_table_name(self, obj_or_model) -> str:
         """Quote a table name for DuckDB SQL."""
         return f'"{self._table_name(obj_or_model)}"'
