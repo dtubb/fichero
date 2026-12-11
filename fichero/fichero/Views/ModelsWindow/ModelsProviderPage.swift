@@ -22,11 +22,7 @@ struct ModelsProviderPage: View {
         let actions = ModelsProviderRules.keyActions(row)
         Form {
             Section {
-                HStack(spacing: 12) {
-                    ProviderLogoView(row: row, size: 40)
-                    Text(row.name).font(.title2)
-                }
-                .accessibilityIdentifier("models.provider.header")
+                ModelsProviderHeader(row: row)
             }
             Section {
                 LabeledContent("State", value: row.state.words)

@@ -271,11 +271,6 @@ extension ModelsPaneView {
     private var findProviderPage: some View {
         let sections = ModelsProviderRules.addPageSections(providers?.rows ?? [], query: search)
         return List {
-            Section {
-                TextField("Search providers", text: $search)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("models.providers.find.search")
-            }
             Section("Local") { providerLines(sections.local, empty: "No local provider.") }
             Section("Cloud") { providerLines(sections.cloud, empty: "No cloud provider.") }
         }

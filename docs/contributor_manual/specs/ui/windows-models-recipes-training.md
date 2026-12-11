@@ -210,11 +210,20 @@ find and add one.
   Clusters, since a whole recipe is sent there rather than one call at a time. A row carries its state in words and a mark: "Key saved", "Needs a key", "Off", or an error
   badge. No tabs and no embedded Settings form. *Built:* `ModelsProviderRules` and the sidebar's provider rows from the catalog, with each state in words; error states arrive with the provider page (step 2.4). *Built (models-providers-3):* the window's sidebar has no Settings item and `ModelsPaneView` embeds neither `AISettingsView` nor `ProvidersView`; the engine's catalog already lists Whisper, Kraken, MLX, spaCy, Apple Vision, Apple Intelligence, Ollama, LM Studio, Hugging Face and the cloud providers. *Built (2026-12-09):* a row for each cluster set up, and Hugging Face Jobs, under Clusters (`ModelsClusterSection`, `Item.huggingFaceJobs`); `ModelsProviderRules.sidebarSplit` puts each catalog row in Local or Cloud (test: ModelsProvidersSidebarTests, providersSplitIntoLocalAndCloudByTheCatalogsFlag). When the providers cannot be read, the sidebar's failure line gives the decode reason in full, selectable, with a tooltip, never a cut-off "Client e...". The engine's real catalog and provider answers (kraken, yolo, whisper, mock, OpenRouter; null key variable, logo and default model; places this_mac and own_machine) decode into the generated types and become rows. *Tests:* ModelsProvidersSidebarTests, everyProviderIsARowWithItsState, theWindowEmbedsNoSettingsForm (the sidebar has no Settings entry); ModelsProvidersEngineAnswersTests, everyCatalogProviderIsARowAndTheAddedOnesAreMarked, anAddedOpenRouterIsARowWithItsState; ProviderAnswersDecodeTests (fichero-api-client).
 - `models.providers.find` — **[PARTIAL]** (#6588; app) the sidebar's search finds providers too, including ones not added yet
-  (the engine's catalog), in two groups: "Added" and "Available". An empty search says what was searched. *Built:* the search splits rows into Added and Available, and the Add Provider page lists both. *Tests:*
+  (the engine's catalog), in two groups: "Added" and "Available". An empty search says what was searched. *Built:* the search splits rows into Added and Available (`ModelsProviderRules.groups`); the Add Provider page filters by the same search, the sidebar's own, with no second field (`models.providers.add-page-local-and-cloud`). *Tests:*
   ModelsProvidersSidebarTests, searchFindsAvailableProvidersGroupedAddedAndAvailable; ModelsProvidersEngineAnswersTests, aNotAddedOpenRouterIsFoundBySearchAsAvailable (a provider not added, such as OpenRouter, is found from the engine's real catalog).
+- `models.providers.logos` — **[PARTIAL]** (#6588; owner 2026-12-11; app) each provider is drawn with its own logo: the
+  catalog entry's bundled `logoAsset` when it has one, else the catalog's own SF Symbol and colour, never a generic box. The
+  sidebar row (18 pt, label unchanged), the Add Provider page's rows (28 pt) and the provider page's header (40 pt) use the
+  one `ProviderLogoView`; the logo is decorative and hidden from VoiceOver. *Tests:* ModelsProviderLogosTests.
+- `models.providers.add-page-local-and-cloud` — **[PARTIAL]** (#6588; owner 2026-12-11; app) the Add Provider page lists every
+  catalog provider with its logo under "Local" and "Cloud" (by the catalog's local flag), filtered by the sidebar's search;
+  choosing one opens its key or address step in the detail pane and saves to the one key store (#5369). A + in the window's
+  toolbar and an "Add Provider…" button in an empty Local or Cloud section open the same page. *Tests:*
+  ModelsProviderLogosTests (the sections).
 - `models.providers.add-button-at-sidebar-foot` — **[OK]** (#6588; owner 2026-12-08; app) the sidebar has an "Add Provider"
   button at its foot (a + with its label, the macOS sidebar footer). It opens the find-and-add page in the detail pane,
-  never a sheet. *Built:* the button in the sidebar's bottom inset selects the find page; it opens the add page with step 2.3. The item-to-page rule is `ModelsWindowModel.detail(for:)`. *Test:* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift`.
+  never a sheet; the toolbar + and the empty-section button open the same page (`models.providers.add-page-local-and-cloud`). *Built:* the button in the sidebar's bottom inset selects the find page; it opens the add page with step 2.3. The item-to-page rule is `ModelsWindowModel.detail(for:)`. *Test:* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift`.
 - `models.providers.add` — **[PARTIAL]** (#6588; app) picking an available provider, or the foot button, opens the add flow in the
   detail pane: what the provider is, what it costs, what it reads, then the key (paste, Save to Keychain, Test) on the same
   page. A provider that needs no key (a local runtime) shows Add only. *Built:* `ModelsProviderAddPage` in the detail pane (what it is, cost, what it reads, key field, Save to Keychain through `setAPIKey`, Test after saving) and `ModelsProviderRules.addWords`/`canSave`. *Not built:* a server URL for Ollama and LM Studio. *Tests:* ModelsProvidersAddTests (the words, when Save is offered).
@@ -227,8 +236,8 @@ find and add one.
 
 #### What the person sees (providers)
 
-- **Where it opens:** Window › Models & Cluster, Providers section; the foot button opens Add Provider.
-- **Empty:** no provider added: the section says "No providers yet" and the foot button is the one verb.
+- **Where it opens:** Window › Models & Cluster, Providers section; the foot button, the toolbar + and an empty section's "Add Provider…" open Add Provider.
+- **Empty:** no provider added: the section says "No providers yet" and offers "Add Provider…" (the foot button and the toolbar + open the same page).
 - **Loading:** rows draw from the catalog read; a row says "Checking…" until its state is known.
 - **Error:** a provider whose state could not be read shows an error badge and says why on its page.
 - **Acceptance:** search "anthropic": it lists under Available when not added; the page opens in the detail pane with the key
@@ -268,7 +277,7 @@ drawn in becomes one. A third, the Training window's split view, was specified a
 - Size: S
 
 #### Step 2.2 — Provider rows, search, foot button, add page, provider page (built in part, #6588)
-- Behaviours: `models.providers.in-sidebar`, `models.providers.find`, `models.providers.add-button-at-sidebar-foot`, `models.providers.add`, `models.providers.detail`
+- Behaviours: `models.providers.in-sidebar`, `models.providers.find`, `models.providers.logos`, `models.providers.add-page-local-and-cloud`, `models.providers.add-button-at-sidebar-foot`, `models.providers.add`, `models.providers.detail`
 - Tests: ModelsProvidersSidebarTests, ModelsProvidersAddTests, ModelsProvidersDetailTests, ProviderDetailSplitLayoutTests
 - Built: see the `[PARTIAL]` lines above. Not built: spend, a server URL for Ollama and LM Studio, the remaining rows of step models-providers-3.
 

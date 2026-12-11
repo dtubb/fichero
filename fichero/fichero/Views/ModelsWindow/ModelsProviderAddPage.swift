@@ -19,11 +19,7 @@ struct ModelsProviderAddPage: View {
         let words = ModelsProviderRules.addWords(for: row)
         Form {
             Section {
-                HStack(spacing: 12) {
-                    ProviderLogoView(row: row, size: 40)
-                    Text(row.name).font(.title2)
-                }
-                .accessibilityIdentifier("models.provider.header")
+                ModelsProviderHeader(row: row)
             }
             Section {
                 LabeledContent("What it is", value: words.what)

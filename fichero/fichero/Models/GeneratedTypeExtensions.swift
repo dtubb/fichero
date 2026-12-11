@@ -102,13 +102,12 @@ extension Components.Schemas.ProviderCatalogResponse: @retroactive Identifiable 
     public var swiftUIColor: Color { Self.color(named: color) }
 
     /// The catalog's colour name as a SwiftUI colour (the accent colour for a name it does not know).
-    public static func color(named name: String) -> Color {
-        let named: [String: Color] = [
-            "blue": .blue, "green": .green, "orange": .orange, "purple": .purple, "red": .red, "gray": .gray, "grey": .gray,
-            "pink": .pink, "yellow": .yellow, "cyan": .cyan, "indigo": .indigo, "mint": .mint, "teal": .teal
-        ]
-        return named[name.lowercased()] ?? .accentColor
-    }
+    public static func color(named name: String) -> Color { namedColors[name.lowercased()] ?? .accentColor }
+
+    private static let namedColors: [String: Color] = [
+        "blue": .blue, "green": .green, "orange": .orange, "purple": .purple, "red": .red, "gray": .gray, "grey": .gray,
+        "pink": .pink, "yellow": .yellow, "cyan": .cyan, "indigo": .indigo, "mint": .mint, "teal": .teal
+    ]
 }
 
 // MARK: - OpenAPIObjectContainer Helpers
