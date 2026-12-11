@@ -231,7 +231,7 @@ final class ActionVerbsRunThroughInvokeTests: XCTestCase {
     /// One route: the invoke call (and the `X-Fichero-Client` header) live in `ActionInvokeService.swift` only.
     func testAnAppleScriptActionGoesThroughActionInvokeServiceCarryingItsClientHeader() throws {
         let service = try source("Services/ActionInvokeService.swift")
-        XCTAssertTrue(service.contains("headers: .init(xFicheroClient: clientName, xFicheroOriginWindow: originWindow)"))
+        XCTAssertTrue(service.contains("headers: .init(xFicheroOriginWindow: originWindow, xFicheroClient: clientName)"))
         let bridge = try source("Services/AppleScriptSupport.swift")
         XCTAssertTrue(bridge.contains("paramsJSON: String, client clientName: String"))
         XCTAssertTrue(bridge.contains("return try await invokeAction(name: name, params: payload, client: clientName)"))
