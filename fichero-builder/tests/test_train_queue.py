@@ -1543,20 +1543,22 @@ def test_a_stacked_step_whose_base_is_not_its_lanes_earliest_train_step_does_not
     assert taken == [["la/1"]], "3 rides with 2, and 2 waits for 1"
 
 
-def _cleared_behind_the_cursor(t, upstream):
+def _cleared_behind_the_cursor(t, upstream, handles=None, chains=None, extra=False):
     """One lane, steps 1 and 2: step 1 cleared by a train, the cursor already on step 2 (queued). A second lane's step waits behind it."""
     lanes = queue.load()
     lanes[0]["cursor"] = 1
     lanes[0]["steps"][0].update(state="done", head="h1", train_cleared="train-X", train_pos=0)
     lanes[0]["steps"].append(dict(lanes[0]["steps"][0], step="2", state="blocked", head="h2", why="x"))
     lanes[0]["steps"][1].pop("train_cleared")
+    if extra:
+        lanes[0]["steps"].append(dict(lanes[0]["steps"][1], step="4", state="queued", head="", why=""))
     lanes[1]["steps"][0].update(state="done", head="h3", train_cleared="train-X", train_pos=1)
     queue.save(lanes)
     t.fake.procs.on_branch = lambda lane, head: upstream and head == "h1"
     lands = []
     t.fake.procs.land_cleared = lambda lane, head, push, tid, key: lands.append(key) or (0, f"landed {head}")
     for _ in range(3):
-        queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None)
+        queue.tick(t.fake.procs, {} if handles is None else handles, workers_n=2, push=True, out=lambda s: None, chains=chains)
     return lands
 
 
@@ -1579,21 +1581,19 @@ def test_a_cleared_step_behind_its_lanes_cursor_whose_head_is_not_upstream_is_la
     assert lanes["l3"]["steps"][0]["state"] == "landed"
 
 
-def test_the_off_cursor_landing_pass_leaves_the_lanes_worker_handle_and_chain_alone(world):
-    from concurrent.futures import Future
+def test_landing_a_cleared_step_off_the_cursor_keeps_the_session_of_the_worker_on_the_cursor_step(world):
     t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
-    lane = queue.load()[0]
-    lane["cursor"] = 1
-    lane["steps"][0].update(state="done", head="h1", train_cleared="train-X", train_pos=0)
-    lane["steps"].append(dict(lane["steps"][0], step="2", state="checking", head="h2"))
-    lane["steps"][1].pop("train_cleared")
-    queue.save([lane] + queue.load()[1:])
-    t.fake.procs.on_branch = lambda ln, head: True
-    fut, handle = Future(), object()
-    fut.set_result({"ok": True, "head": "h2"})
-    fut.head = "h2"
-    handles, chains = {lane["id"]: handle}, {lane["id"]: fut}
-    queue._land_cleared_off_cursor(queue.load()[0], t.fake.procs, 2, True, lambda s: None)
-    assert not any(r.get("state") == "stale-result" for r in journal.read()), "the cursor step's result is not judged against the cleared step"
-    assert handles == {lane["id"]: handle} and chains == {lane["id"]: fut}, "the cursor step's handle and finished chain are not the cleared step's"
-    assert queue.load()[0]["steps"][0]["state"] == "landed"
+    lanes = queue.load()
+    lanes[0].update(feed="feed-dir", session_steps=3, sent_misses=1)
+    queue.save(lanes)
+    handle, stopped = object(), []
+    t.fake.procs.alive = lambda h: True
+    t.fake.procs.stop = lambda ln: stopped.append(ln["id"])
+    handles, chains = {"l1": handle}, {}
+    lands = _cleared_behind_the_cursor(t, upstream=True, handles=handles, chains=chains, extra=True)
+    lane = {x["id"]: x for x in queue.load()}["l1"]
+    assert lane["steps"][0]["state"] == "landed" and lane["cursor"] == 1
+    assert (lane["feed"], lane["session_steps"], lane.get("sent_misses")) == ("feed-dir", 3, 1), "the cursor step's worker session is not ended"
+    assert handles == {"l1": handle} and not stopped and chains == {}
+    assert not any(r.get("state") == "session-fresh" for r in journal.read())
+    assert lands == ["l3/3"]
