@@ -19,6 +19,7 @@ clusters or the recipe itself (#5453), and someone has to write each missing one
 The MCP is generated the same way as the CLI, from the same contract. Adding a route adds its
 tool. An agent picks **toolsets** (OpenAPI tags) at start, so it sees the tools for its job and
 not all 831. Hand-written tools retire as generated ones cover their routes: one route, one tool.
+The toolsets are to be the fifteen areas of the API (`architecture/server-api.md`, `server-api.areas.toolsets-are-the-areas`).
 
 Two surfaces drive the app rather than the engine, and they are not routes:
 
