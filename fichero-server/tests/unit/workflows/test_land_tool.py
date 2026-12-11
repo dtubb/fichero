@@ -201,6 +201,28 @@ def test_a_docs_asset_image_leaves_the_review_text_and_is_named_and_any_other_bi
         assert "binary" in str(e)
 
 
+def test_a_commit_touching_only_a_generated_file_fits_the_cap_and_lists_it_and_an_unguarded_entry_is_refused(tmp_path):
+    g, base = _repo(tmp_path)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "check_gen.py").write_text("# the drift guard\n")
+    g("add", "."), g("commit", "-qm", "guard")
+    base = subprocess.run(["git", "-C", str(tmp_path), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    (tmp_path / "gen" / "sub").mkdir(parents=True)
+    (tmp_path / "gen" / "sub" / "Types.swift").write_text("let x = 1\n" * 20000)
+    g("add", "."), g("commit", "-qm", "the generated client")
+    cfg = {"review_generated": [{"glob": "gen/**", "guard": "scripts/check_gen.py"}]}
+    rules = L.generated_rules(tmp_path, "HEAD", cfg)
+    d = L.review_diff(tmp_path, base, "HEAD", cap=5000, generated=rules)
+    assert "the generated client" in d and "let x = 1" not in d
+    assert "Generated files in this range (not shown; their drift guard proves them): gen/sub/Types.swift (200000)" in d
+    assert len(L.review_groups(tmp_path, base, "HEAD", 5000, rules)) == 1
+    with pytest.raises(ValueError, match="over the"):  # without the rule the same commit is over the cap
+        L.review_diff(tmp_path, base, "HEAD", cap=5000)
+    for bad in ({"glob": "gen/**"}, {"glob": "gen/**", "guard": "scripts/missing.py"}, "gen/**"):
+        with pytest.raises(ValueError, match="review_generated"):
+            L.generated_rules(tmp_path, "HEAD", {"review_generated": [bad]})
+
+
 def test_the_review_diff_is_never_truncated_and_binary_is_refused(tmp_path):  # review 4 B4
     g, base = _repo(tmp_path)
     (tmp_path / "evil.py").write_text("import os\n")

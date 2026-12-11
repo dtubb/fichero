@@ -477,6 +477,9 @@ branch = "integration"   # the branch the Lead pushes a green head to
 pinned_dir = "/Users/Shared/fichero-pinned"
 # Regexes over every ADDED line and commit message; any hit refuses the land (the public/private boundary).
 boundary = ['/Users/(?!Shared/)[A-Za-z0-9._-]+/', 'sk-ant-[A-Za-z0-9_-]{8,}', 'gh[ps]_[A-Za-z0-9]{20,}', 'BEGIN [A-Z ]*PRIVATE KEY']
+# Generated files the review does not read: each names the drift guard that proves the file is the generator's output (a guard that is
+# not a file of the head refuses the review). The generated Swift API client joins this list with its guard when it is committed (#7309).
+review_generated = [{glob = "fichero/fichero/Services/AppleScript/ActionVerbRows*.swift", guard = "scripts/check_sdef_current.py"}]
 
 # dev-workflows.run.nightly-build (#6665): one dev build a night of the integration head frozen at freeze_at, from a clean tree.
 # After no_new_steps_at a lane's step starts only if its median land time fits before freeze_at. The machines are "local" or

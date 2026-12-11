@@ -235,11 +235,38 @@ def review_cap(context: int) -> int:
 REVIEW_IMAGE = re.compile(r"^docs/assets/.+\.(?:png|jpe?g|gif|webp|pdf|ico|icns|heic|tiff?)$", re.IGNORECASE)
 
 
-def _review_bytes(root, base: str, head: str) -> bytes:
-    names = _gitb(root, "diff", "--name-only", "-z", f"{base}..{head}").decode("utf-8", "replace").split("\0")
-    images = sorted(n for n in names if n and REVIEW_IMAGE.match(n))
-    if images:  # per commit, so a commit that touches only images keeps its message (a path-limited `git log` drops it)
-        skip = [f":(exclude,literal){n}" for n in images]
+def _glob_rx(glob: str) -> re.Pattern:
+    """A path glob as a regex: `**` crosses folders, `*` and `?` stay inside one."""
+    out, i = "", 0
+    while i < len(glob):
+        if glob.startswith("**", i):
+            out, i = out + ".*", i + 2
+        else:
+            out, i = out + {"*": "[^/]*", "?": "[^/]"}.get(glob[i], re.escape(glob[i])), i + 1
+    return re.compile(out + r"\Z")
+
+
+def generated_rules(root, head: str, land_cfg: dict) -> list[tuple[re.Pattern, str]]:
+    """[land].review_generated: a list of {glob, guard} tables. A path it matches leaves the review text (the way an image does)
+    because a drift guard proves the file is the generator's output. An entry with no glob, no guard, or a guard that is not a
+    file of `head` is refused: nothing unguarded hides from review."""
+    rules = []
+    for e in land_cfg.get("review_generated", []):
+        glob, guard = (e.get("glob"), e.get("guard")) if isinstance(e, dict) else (None, None)
+        if not glob or not guard:
+            raise ValueError(f"harness.toml [land].review_generated entry {e!r} needs a glob and a guard")
+        if not _gitb_ok(root, "cat-file", "-e", f"{head}:{guard}"):
+            raise ValueError(f"harness.toml [land].review_generated {glob!r}: its guard {guard!r} is not a file at {head[:10]}")
+        rules.append((_glob_rx(glob), guard))
+    return rules
+
+
+def _review_bytes(root, base: str, head: str, generated=()) -> bytes:
+    names = [n for n in _gitb(root, "diff", "--name-only", "-z", f"{base}..{head}").decode("utf-8", "replace").split("\0") if n]
+    images = sorted(n for n in names if REVIEW_IMAGE.match(n))
+    gen = sorted(n for n in names if any(rx.match(n) for rx, _ in generated))
+    if images or gen:  # per commit, so a commit that touches only these keeps its message (a path-limited `git log` drops it)
+        skip = [f":(exclude,literal){n}" for n in images + gen]
         shas = _gitb(root, "rev-list", "--reverse", f"{base}..{head}").decode().split()
         d = b"\n".join(_gitb(root, "show", "-s", s) + b"\n"  # the header always: a pathspec that matches nothing hides it
                         + _gitb(root, "show", "--format=", "--full-index", "--no-ext-diff", "--no-textconv", "--text", s, "--", ".", *skip)
@@ -250,25 +277,30 @@ def _review_bytes(root, base: str, head: str) -> bytes:
         raise ValueError("binary content in the diff (a NUL byte): the reviewer cannot read it, refused")
     if images:
         d += ("\n\nImages in this range (binary, not shown above; the manager looks at them): " + ", ".join(images) + "\n").encode()
+    if gen:
+        def size(n: str) -> int:  # a path the range deleted has no size at the head
+            return int(_gitb(root, "cat-file", "-s", f"{head}:{n}")) if _gitb_ok(root, "cat-file", "-e", f"{head}:{n}") else 0
+        d += ("\n\nGenerated files in this range (not shown; their drift guard proves them): "
+              + ", ".join(f"{n} ({size(n)})" for n in gen) + "\n").encode()
     return d
 
 
-def review_diff(root, base: str, head: str, cap: int = review_cap(200_000)) -> str:
+def review_diff(root, base: str, head: str, cap: int = review_cap(200_000), generated=()) -> str:
     """What the reviewer reads: EVERY commit of the range, oldest first, as text (no attributes, no textconv), or a
     refusal. Never truncated. Not the net diff: a line added in one commit and removed in the next is still history
     (review 5 N4)."""
-    d = _review_bytes(root, base, head)
+    d = _review_bytes(root, base, head, generated)
     if len(d) > cap:
         raise ValueError(f"diff is {len(d)} bytes, over the {cap} cap: split the work, the reviewer must see all of it")
     return d.decode("utf-8", "replace")
 
 
-def review_groups(root, base: str, head: str, cap: int) -> list[tuple[str, str]]:
+def review_groups(root, base: str, head: str, cap: int, generated=()) -> list[tuple[str, str]]:
     """base..head as consecutive (base, tip) commit groups, oldest first, each whose review_diff fits `cap`; together
     they are the whole range. A single commit over the cap cannot be split: refused, never truncated."""
     groups, start, prev, size = [], base, base, 0
     for sha in _git(root, "rev-list", "--reverse", f"{base}..{head}").split():
-        n = len(_review_bytes(root, prev, sha))  # `git log -p` of a range is its commits' entries joined by a blank line
+        n = len(_review_bytes(root, prev, sha, generated))  # `git log -p` of a range is its commits' entries joined by a blank line
         if n > cap:
             raise ValueError(f"commit {sha[:10]} alone is {n} bytes, over the {cap} cap: split the commit, the reviewer must see all of it")
         if size and size + 1 + n > cap:
