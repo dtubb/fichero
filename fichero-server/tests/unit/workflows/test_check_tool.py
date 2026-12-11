@@ -1212,7 +1212,7 @@ def test_a_whole_tests_list_runs_its_test_files_engine_shaped_beside_the_changed
     assert ct._whole_tests(["docs/a.md"], cfg) == ()
     ran = []
     ok = {"ok": True, "argv": [], "exit_code": 0, "timed_out": False, "seconds": 1, "stdout_tail": "", "stderr_tail": ""}
-    monkeypatch.setattr(ct, "pytest_rung", lambda tree, fs, cfg, t: (ran.append(("engine", tuple(fs))), {**ok, "name": "pytest"})[1])
+    monkeypatch.setattr(ct, "pytest_rung", lambda tree, fs, cfg, t, all_reds=False: (ran.append(("engine", tuple(fs))), {**ok, "name": "pytest"})[1])
     monkeypatch.setattr(ct, "whole_tests_rung", lambda tree, d, cfg, t: (ran.append(("whole", d)), {**ok, "name": "pytest"})[1])
     r = ct.green_runs("/t", ["tests/test_new.py"], ("builder/tests", "tests/scripts/test_db_guardrail.py"), cfg, 60)
     assert r["ok"] and ran == [("engine", ("tests/test_new.py", "tests/scripts/test_db_guardrail.py")), ("whole", "builder/tests")]
@@ -1332,7 +1332,7 @@ def test_the_ready_check_skips_its_guard_copy_with_no_guards_because_the_guards_
 def test_the_green_run_is_one_pytest_per_package_so_two_tests_dirs_never_shadow_each_other(monkeypatch):
     """Real check 2026-11-02: fichero-server/tests and fichero-builder/tests in one pytest: `tests.test_queue_verb` not found."""
     seen = []
-    monkeypatch.setattr(ct, "pytest_rung", lambda tree, fs, cfg, t: seen.append(fs) or {"argv": fs, "exit_code": 0, "ok": True, "seconds": 0,
+    monkeypatch.setattr(ct, "pytest_rung", lambda tree, fs, cfg, t, all_reds=False: seen.append(fs) or {"argv": fs, "exit_code": 0, "ok": True, "seconds": 0,
                                                                                          "stdout_tail": "", "stderr_tail": ""})
     r = ct.green_runs(".", ["fichero-server/tests/a/test_x.py", "fichero-builder/tests/test_y.py", "fichero-server/tests/test_z.py"], (), ct.Config(), 5)
     assert seen == [["fichero-server/tests/a/test_x.py", "fichero-server/tests/test_z.py"], ["fichero-builder/tests/test_y.py"]]
