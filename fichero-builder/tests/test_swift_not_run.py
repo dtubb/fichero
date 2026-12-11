@@ -86,8 +86,9 @@ def _fake_seq(monkeypatch, tails: list, runs: list):
     monkeypatch.setattr(check_tool, "_swift_here", lambda *a: pytest.fail("never on this Mac"))
 
 
-ZERO = "Executed 0 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"
-SOME = "Test Suite 'KnownTests' started\nExecuted 3 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"
+INVOCATION = "Command line invocation:\n  /usr/bin/x -only-testing:FicheroTests/NoSuch -only-testing:FicheroTests/AlsoGone -only-testing:FicheroTests/KnownTests test\n"
+ZERO = INVOCATION + "Executed 0 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"
+SOME = INVOCATION + "Test Suite 'KnownTests' started\nExecuted 3 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"
 
 
 def test_a_selection_that_runs_no_test_runs_the_whole_suite_in_the_same_call_naming_the_names_that_matched_nothing(state, monkeypatch):

@@ -3607,9 +3607,13 @@ def swift_selectors(names, target: str) -> list[str]:
 
 
 def selection_missed(only, log: str) -> list[str]:
-    """The `-only-testing` selectors whose suite the run's log never names (a suite that ran prints its own name). ponytail: a log cut
-    to its tail can miss a suite that ran, which only makes the journal note longer."""
-    return [x for x in only if not re.search(rf"\b{re.escape(x.split('/')[1] if '/' in x else x)}\b", log)]
+    """The `-only-testing` selectors whose suite the run's log never shows as started. Only the lines a runner prints for a suite that ran
+    count: the `Command line invocation:` header repeats every selector and would name them all as run. ponytail: a Swift Testing
+    `@Suite("display name")` prints its display name, so such a suite can be listed as missed, which only makes the journal note longer."""
+    def ran(name: str) -> bool:
+        n = re.escape(name)
+        return bool(re.search(rf"Test Suite '(?:\w+\.)?{n}' started|Suite (?:\"{n}\"|{n}\b) started|Test Case '-\[(?:\w+\.)?{n} ", log))
+    return [x for x in only if not ran(x.split("/")[1] if "/" in x else x)]
 
 
 DISK_FULL = re.compile(r"No space left on device|ENOSPC|disk is full", re.I)
