@@ -13,7 +13,7 @@
 > **Owns / Does not own.** This spec OWNS what a person sets so that a recipe, a step or a tool runs unasked: the
 > record Fichero Server keeps for it, its five actions, how each kind of "when" starts a run, the refusals, and where
 > the app shows and sets it (a group in the Recipes window's Inspector, one sheet, a list in Activity). It replaces
-> `../ui/automation.md`, whose lines describe the older schedules and file triggers until Step 5.1 here removes them.
+> `../ui/automation.md`, whose lines describe the older schedules and file triggers until Stage 5 here removes them.
 > It does NOT own: a recipe run itself (`recipes-run.md`); runs as jobs, the job kinds and Activity's list
 > (`../ui/activity-pane.md`); tying a folder on disk to a project (`synced-folder.md`); the re-read of an edited line
 > (`segment-actions.md`); the Recipes window (`../ui/recipes-window.md`); removing a run's results (#1832); the
@@ -295,7 +295,7 @@ Every test named is owed. Fichero Server tests go in its `tests/unit/recipes/`, 
 
 ### F. What goes: the older schedules and file triggers (a later step)
 
-Removed in Step 5.1, after the record, the set time and the app's group exist. The feature was never released, so
+Removed in Stage 5, after the record, the set time and the app's group exist. The feature was never released, so
 the removal changes no behaviour a released build has. Counted on 2026-12-11.
 
 | Goes | Size | Replaced by |
@@ -309,12 +309,16 @@ the removal changes no behaviour a released build has. Counted on 2026-12-11.
 | The sidebar rows for schedules and triggers, the Automation view modes, New Schedule and New Trigger, the verbs under Project › Workflows, two View menu items, the part of Settings, the `automation` flag | | Project › Recipe › Runs by Itself… |
 | `SegmentRereadScheduler` in the app | 28 lines | `recipes.auto.changed.the-server-queues-the-re-read` |
 
-- `recipes.auto.removal.the-older-surface-goes` — **[GAP]** (#7174; Fichero Server and the app) the rows above are
-  deleted in one removal batch, with the contract, the generated client, the command line and MCP regenerated in the
-  same step, and the lines of `../ui/automation.md` that describe them deleted with it. Before any table is dropped
-  the step counts the schedule and trigger rows in the owner's projects and reports them; a row found is carried
-  into an entry or listed, never dropped unseen. *Test (to write):* test_server_api_shape, no path says schedules or
-  triggers, and SchedulesAndTriggersAreGoneTests in the app.
+- `recipes.auto.removal.the-apps-surface-goes` — **[GAP]** (#494; app) the app's rows above are deleted in one
+  step: the Automation views and services, the sidebar rows, the view modes, the Add menu items, the menu verbs, the
+  part of Settings and the `automation` flag. After it the app calls no schedules or triggers operation. *Test (to
+  write):* SchedulesAndTriggersAreGoneTests, noMenuSidebarRowOrSettingNamesAScheduleOrTrigger.
+- `recipes.auto.removal.the-servers-surface-goes` — **[GAP]** (#7174; Fichero Server) the server's rows above are
+  deleted in one step, with the contract, the generated client, the command line and MCP regenerated in it, and the
+  lines of `../ui/automation.md` that describe the older surface deleted with it. Before any table is dropped the
+  step counts the schedule and trigger rows in the owner's projects and reports them; a row found is carried into an
+  entry or listed, never dropped unseen. *Test (to write):* test_server_api_shape, no path says schedules or
+  triggers.
 - `recipes.auto.removal.unblocks-batches` — **[GAP]** (#7174; Fichero Server) the scheduler and the watcher are
   the only callers that tie schedules and triggers to the batch manager. With the record, the set time and this
   removal landed, nothing here calls a batch, which is what `server-api.names.batches-go-schedules-run-as-jobs`
@@ -325,7 +329,7 @@ the removal changes no behaviour a released build has. Counted on 2026-12-11.
 
 | Line there | Here |
 |---|---|
-| `automation.schedule.crud`, `automation.trigger.crud`, `automation.schedule.pause-resume`, `automation.run-now`, `automation.run-history.backend`, `automation.timezone-correctness`, `automation.feature-gated`, `automation.creation-affordance`, `automation.run-history.rendition`, `automation.sidebar-node.dead-end` | Describe the older surface. They stay there, with their tests, until Step 5.1 deletes both. |
+| `automation.schedule.crud`, `automation.trigger.crud`, `automation.schedule.pause-resume`, `automation.run-now`, `automation.run-history.backend`, `automation.timezone-correctness`, `automation.feature-gated`, `automation.creation-affordance`, `automation.run-history.rendition`, `automation.sidebar-node.dead-end` | Describe the older surface. They stay there, with their tests, until Stage 5 deletes both. |
 | `automation.audit-trail` (#4739) | Section B. |
 | `automation.unattended-throttle` (#4740) | `recipes.auto.run.carries-its-entry`. |
 | `automation.schedule.runs-on-chosen-documents` (#5410) | `recipes.auto.record.scope`. |
@@ -339,42 +343,66 @@ so it can land in a tier 2 lane if one is free.
 
 ### Stage 1 — Fichero Server: the record and its five actions
 
-#### Step 1.1 — The record, its reads and the five actions
-- Behaviours: `recipes.auto.record.one-per-recipe`, `recipes.auto.record.what-it-runs`, `recipes.auto.record.scope`, `recipes.auto.record.scope-is-never-a-path`, `recipes.auto.record.kinds-of-when`, `recipes.auto.reads.list-one-and-runs`, `recipes.auto.reads.what-runs-by-itself-lists-them`, `recipes.auto.actions.set`, `recipes.auto.actions.remove`, `recipes.auto.actions.pause-and-resume`, `recipes.auto.actions.run-now`, `recipes.auto.actions.audited-and-in-every-door`, `recipes.auto.refusal.who-may-set-one`
-- Tests: test_runs_by_itself_record, test_runs_by_itself_scope, test_runs_by_itself_reads, test_runs_by_itself_actions, test_what_runs_by_itself_lists_the_entries (to write)
+#### Step 1.1 — The record and its reads
+- Behaviours: `recipes.auto.record.one-per-recipe`, `recipes.auto.record.what-it-runs`, `recipes.auto.record.kinds-of-when`, `recipes.auto.reads.list-one-and-runs`, `recipes.auto.reads.what-runs-by-itself-lists-them`
+- Tests: test_runs_by_itself_record, test_runs_by_itself_reads, test_what_runs_by_itself_lists_the_entries (to write)
 - Work: counts the schedule and trigger rows in the owner's projects and reports them.
 - Size: M
 
-#### Step 1.2 — Pages added read the record; a run carries its entry
-- Behaviours: `recipes.auto.added.the-import-reads-the-record`, `recipes.auto.run.carries-its-entry`, `recipes.auto.refusal.the-recipe-cannot-run`, `recipes.auto.refusal.nothing-new-writes-no-row`
-- Tests: test_runs_by_itself_added, test_runs_by_itself_run, test_runs_by_itself_refusals (to write)
+#### Step 1.2 — An entry's scope
+- Behaviours: `recipes.auto.record.scope`, `recipes.auto.record.scope-is-never-a-path`
+- Tests: test_runs_by_itself_scope (to write)
 - Depends on: 1.1
+- Size: S
+
+#### Step 1.3 — The five actions
+- Behaviours: `recipes.auto.actions.set`, `recipes.auto.actions.remove`, `recipes.auto.actions.pause-and-resume`, `recipes.auto.actions.run-now`, `recipes.auto.actions.audited-and-in-every-door`
+- Tests: test_runs_by_itself_actions (to write)
+- Depends on: 1.1
+- Size: M
+
+#### Step 1.4 — Pages added read the record; a run carries its entry; who may set one
+- Behaviours: `recipes.auto.added.the-import-reads-the-record`, `recipes.auto.run.carries-its-entry`, `recipes.auto.refusal.who-may-set-one`, `recipes.auto.refusal.the-recipe-cannot-run`, `recipes.auto.refusal.nothing-new-writes-no-row`
+- Tests: test_runs_by_itself_added, test_runs_by_itself_run, test_runs_by_itself_refusals (to write)
+- Depends on: 1.2, 1.3
 - Size: M
 
 ### Stage 2 — Fichero Server: a set time on the job queue
 
-#### Step 2.1 — The waiting job, armed at open, a missed time, the refusals that apply
-- Behaviours: `recipes.auto.at.one-waiting-job`, `recipes.auto.at.armed-when-the-project-opens`, `recipes.auto.at.a-missed-time-runs-once-at-open`, `recipes.auto.refusal.a-paid-step-waits-at-the-cap`, `recipes.auto.refusal.the-last-run-is-still-going`, `recipes.auto.refusal.three-failures-pause-it`
-- Tests: test_runs_at_a_set_time, test_runs_by_itself_refusals (to write)
-- Depends on: 1.1
+#### Step 2.1 — The waiting job, armed at open, a missed time
+- Behaviours: `recipes.auto.at.one-waiting-job`, `recipes.auto.at.armed-when-the-project-opens`, `recipes.auto.at.a-missed-time-runs-once-at-open`
+- Tests: test_runs_at_a_set_time (to write)
+- Depends on: 1.3
 - Size: M
+
+#### Step 2.2 — The cap, a run still going, three failures
+- Behaviours: `recipes.auto.refusal.a-paid-step-waits-at-the-cap`, `recipes.auto.refusal.the-last-run-is-still-going`, `recipes.auto.refusal.three-failures-pause-it`
+- Tests: test_runs_by_itself_refusals (to write)
+- Depends on: 2.1
+- Size: S
 
 ### Stage 3 — The app
 
-#### Step 3.1 — The Inspector group, the sheet and the menus
-- Behaviours: `recipes.auto.app.inspector-group`, `recipes.auto.app.outside-a-project-says-so`, `recipes.auto.app.sheet-is-one-sentence`, `recipes.auto.app.a-refused-when-shows-the-servers-sentence`, `recipes.auto.app.a-disk-folder-is-not-chosen-here`, `recipes.auto.app.menus`, `recipes.auto.words.runs-by-itself-is-the-one-name`
-- Tests: RunsByItselfGroupTests, RunsByItselfSheetTests, RunsByItselfMenuTests, RunsByItselfWordsTests (to write)
-- Depends on: 1.2
+#### Step 3.1 — The Inspector group and the sheet
+- Behaviours: `recipes.auto.app.inspector-group`, `recipes.auto.app.outside-a-project-says-so`, `recipes.auto.app.sheet-is-one-sentence`, `recipes.auto.app.a-refused-when-shows-the-servers-sentence`, `recipes.auto.app.a-disk-folder-is-not-chosen-here`
+- Tests: RunsByItselfGroupTests, RunsByItselfSheetTests (to write)
+- Depends on: 1.4
 - Work: after the Recipes scene exists (`../ui/recipes-window.md` Step 1.2).
 - Size: M
 
-#### Step 3.2 — Activity: the list, the waiting row's words, Started By
+#### Step 3.2 — The menus and the words
+- Behaviours: `recipes.auto.app.menus`, `recipes.auto.words.runs-by-itself-is-the-one-name`
+- Tests: RunsByItselfMenuTests, RunsByItselfWordsTests (to write)
+- Depends on: 3.1
+- Size: S
+
+#### Step 3.3 — Activity: the list, the waiting row's words, Started By
 - Behaviours: `recipes.auto.app.activity-lists-them`, `recipes.auto.app.activity-words`
 - Tests: ActivityRunsByItselfTests (to write)
 - Depends on: 2.1
 - Size: S
 
-#### Step 3.3 — iPhone and iPad: the list with pause and resume
+#### Step 3.4 — iPhone and iPad: the list with pause and resume
 - Behaviours: `recipes.auto.app.small-screens-read-and-pause`
 - Tests: RunsByItselfSmallScreenTests (to write)
 - Depends on: 3.1
@@ -385,16 +413,22 @@ so it can land in a tier 2 lane if one is free.
 #### Step 4.1 — The action queues the re-read; the app's collector goes
 - Behaviours: `recipes.auto.changed.the-server-queues-the-re-read`
 - Tests: test_runs_by_itself_changed (to write)
-- Depends on: 1.1
+- Depends on: 1.3
 - Size: S
 
 ### Stage 5 — The older schedules and file triggers are removed
 
-#### Step 5.1 — The removal batch
-- Behaviours: `recipes.auto.removal.the-older-surface-goes`, `recipes.auto.removal.unblocks-batches`
-- Tests: test_server_api_shape, SchedulesAndTriggersAreGoneTests (to write)
-- Depends on: 2.1, 3.1, 4.1
-- Size: L
+#### Step 5.1 — The app's Automation surface goes
+- Behaviours: `recipes.auto.removal.the-apps-surface-goes`
+- Tests: SchedulesAndTriggersAreGoneTests (to write)
+- Depends on: 3.2, 3.3, 4.1
+- Size: M
+
+#### Step 5.2 — The 17 operations, the second scheduler and the second watcher go
+- Behaviours: `recipes.auto.removal.the-servers-surface-goes`, `recipes.auto.removal.unblocks-batches`
+- Tests: test_server_api_shape (to write)
+- Depends on: 2.2, 5.1
+- Size: M
 
 ### Stage 6 — When another recipe finishes (only when a project needs it)
 
