@@ -208,10 +208,13 @@ the other deleted; Stage 1 does that before anything else is built on the import
   drops the oldest first (`fichero-server/tests/unit/api/test_edited_image_cache_is_bounded.py`).
 - `importer.scale.thumbnail-alias-costs-no-space` — **[OK]** a page's thumbnail is one file with two names, so the
   second name costs nothing (`fichero-server/tests/unit/db/test_thumbnail_alias_sync.py`).
-- `importer.segmentation-automatic-no-toggle` — **[OK]** (#4822) a page image that can be segmented gets its
-  line segmentation queued at import, with no setting to turn on. *Built:* a page image with no regions artifact and no line segment gets a `segment-lines` job at import that runs
-  Kraken's segmenter; a page with lines gets none; an engine where Kraken is not installed or does not load queues
-  none (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
+- `importer.no-model-work-at-import` — **[OK]** (#4822) import queues only what import itself needs (thumbnails,
+  text, embed) and never a segment-lines job; which segmenter runs on a page (Kraken, YOLO or none) is a step of the
+  project's recipe, set in the recipe designer, run through the runner and shown in Activity like every step
+  (`prep.regions.open-default`, `prep.yolo.regions-card` in `source/image-preparation.md`, `recipes-run.steps.find-lines`
+  in `source/recipes-run.md`). *Built:* a page image gets a thumbnail job and no segment job, with Kraken installed
+  or not; a recipe's find-regions step with the Kraken provider runs Kraken's segmenter on an imported page
+  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). Kraken is still provisioned when a recipe picks it.
 - `importer.nlp-auto-at-import` — **[PARTIAL]** (#4830) draft entities are made from a page's text at import.
   *Built:* the draft pass and its rules, below. *Not built:* it is off (`_DEFAULT_ENABLED` is false in
   `fichero-server/src/fichero_server/importers/nlp_draft.py`) and stays off until a person can purge the drafts
@@ -474,9 +477,9 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 
 ### Stage 4 — After a page lands
 
-#### Step 4.1 — segmentation is queued at import (#4822)
-- Behaviours: `importer.segmentation-automatic-no-toggle`
-- Tests: new: a page image gets a segmentation job at import with no setting, and a page that already has lines gets none; the new tests are cases in `fichero-server/tests/unit/api/test_post_ingest_derivatives.py`
+#### Step 4.1 — import queues no model work (#4822)
+- Behaviours: `importer.no-model-work-at-import`
+- Tests: new: a page image gets no segmentation job at import, and a recipe's find-regions step runs Kraken on an imported page; the new tests are cases in `fichero-server/tests/unit/api/test_post_ingest_derivatives.py`
 - Size: M
 
 #### Step 4.2 — the draft purge in the app, then the draft pass on (#4830)
