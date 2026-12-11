@@ -55,6 +55,8 @@ struct ImportServiceTests {
         let message = records.offerMessage(fileName: "catalogo.xlsx")
         #expect(message.hasPrefix("catalogo.xlsx has 2 records, one document each."))
         #expect(message.contains("nombre: Carta 1"))
+        let one = try SpreadsheetRecords(responseData: Data(#"{"records":[{"nombre":"Carta 1"}],"count":1}"#.utf8))
+        #expect(one.offerMessage(fileName: "uno.xlsx").hasPrefix("uno.xlsx has 1 record, one document each."))
 
         let root = try AppSource.root()
         let service = try String(contentsOf: root.appendingPathComponent("Services/Import/ImportService+Spreadsheet.swift"))

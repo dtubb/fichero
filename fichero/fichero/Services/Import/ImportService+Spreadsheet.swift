@@ -29,8 +29,11 @@ struct SpreadsheetRecords: Equatable {
 
     /// The question put to the person before the records are made.
     func offerMessage(fileName: String) -> String {
-        let rows = count == 1 ? "1 record" : "\(count) records"
-        return "\(fileName) has \(rows), one document each.\n\n" + sample.joined(separator: "\n")
+        let sentence = AttributedString(
+            localized: "\(fileName) has ^[\(count) record](inflect: true), one document each.",
+            comment: "Spreadsheet import offer: the file name and how many rows it has, one document each"
+        )
+        return String(sentence.characters) + "\n\n" + sample.joined(separator: "\n")
     }
 }
 
@@ -52,7 +55,10 @@ extension ImportService {
         case .ok(let okResponse):
             return try SpreadsheetRecords(responseData: JSONEncoder().encode(try okResponse.body.json))
         case .forbidden(let error):
-            throw ImportServiceError.engineRefused((try? error.body.json)?.detail.sentence ?? "The engine refused that file.")
+            throw ImportServiceError.engineRefused((try? error.body.json)?.detail.sentence ?? String(
+                localized: "The engine refused that file.",
+                comment: "Spreadsheet import: the engine refused the file and sent no sentence"
+            ))
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ImportServiceError.serverError(detail?.detail?.description ?? "Validation error")
