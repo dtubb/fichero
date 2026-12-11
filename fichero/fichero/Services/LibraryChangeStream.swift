@@ -47,6 +47,14 @@ struct ChangeEvent: Decodable, Sendable {
     let segmentIds: [String]
     /// Pass rows touched (`pass.*`). Same as `segmentIds` above.
     let passIds: [String]
+    /// Note rows touched (`note.*`, and `note_link` events), so `NoteStore` splices the named rows.
+    let noteIds: [String]
+    /// Annotation rows touched (`annotation.*`).
+    let annotationIds: [String]
+    /// Action rows touched (`action.*`).
+    let actionIds: [String]
+    /// Research rows touched (`research.*`, and a research note's `note.*` events).
+    let researchIds: [String]
     let runId: String?
     let actor: String
     let originWindow: String?
@@ -77,6 +85,10 @@ struct ChangeEvent: Decodable, Sendable {
         case interpretationIds = "interpretation_ids"
         case segmentIds = "segment_ids"
         case passIds = "pass_ids"
+        case noteIds = "note_ids"
+        case annotationIds = "annotation_ids"
+        case actionIds = "action_ids"
+        case researchIds = "research_ids"
         case runId = "run_id"
         case actor
         case originWindow = "origin_window"
@@ -97,6 +109,10 @@ struct ChangeEvent: Decodable, Sendable {
         interpretationIds = try container.decodeIfPresent([String].self, forKey: .interpretationIds) ?? []
         segmentIds = try container.decodeIfPresent([String].self, forKey: .segmentIds) ?? []
         passIds = try container.decodeIfPresent([String].self, forKey: .passIds) ?? []
+        noteIds = try container.decodeIfPresent([String].self, forKey: .noteIds) ?? []
+        annotationIds = try container.decodeIfPresent([String].self, forKey: .annotationIds) ?? []
+        actionIds = try container.decodeIfPresent([String].self, forKey: .actionIds) ?? []
+        researchIds = try container.decodeIfPresent([String].self, forKey: .researchIds) ?? []
         runId = try container.decodeIfPresent(String.self, forKey: .runId)
         actor = try container.decodeIfPresent(String.self, forKey: .actor) ?? "system"
         originWindow = try container.decodeIfPresent(String.self, forKey: .originWindow)
@@ -130,6 +146,10 @@ struct ChangeEvent: Decodable, Sendable {
         interpretationIds = ids("interpretation_ids")
         segmentIds = ids("segment_ids")
         passIds = ids("pass_ids")
+        noteIds = ids("note_ids")
+        annotationIds = ids("annotation_ids")
+        actionIds = ids("action_ids")
+        researchIds = ids("research_ids")
         runId = nil
         actor = metadata["actor"] ?? "system"
         // The folded activity frame carries no origin-window tag, so window-level

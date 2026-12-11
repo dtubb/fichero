@@ -60,6 +60,9 @@ On screen, as the owner answered on 2026-11-28 (`../../roadmap/questions.yaml`, 
   page, flow or document, joined on the canvas (today's node). The editor sidebar's palette lists the Tools.
 - **A Tool made of other tools is still a "Tool"**, with "made of 3 tools" (its count) as secondary text.
   "Compound tool" is not said on screen.
+- **What each Step is called** (proposed 2026-12-10, DRAFT until the owner rules): one name per Step, the one Set Up
+  shows, on every screen; the names, the screens that differ today and the rename table are in
+  `../source/recipe-designer.md`, "The names a person sees".
 - **"Run steps…"** is the unsaved sequence the bar runs over a selection; saving it makes a Recipe.
 - **"Stage" is dropped.** Set Up's pages are pages of steps, and Training says Step.
 - **"Workflow", "chain" and "node" appear on no screen.** "Action" stays the engine's audited, undoable edit, never
@@ -81,7 +84,10 @@ So, on screen: **Recipe** › **Step** › **Tool**, as the list above defines t
 
 ## The pattern (the layout all three share)
 
-One `Window` scene and one pane kind per window, a `NavigationSplitView` in three columns:
+One `Window` scene and one pane kind per window, a `NavigationSplitView` in three columns. The pane kind is how the
+window is built: no main window shows Models & Cluster as a pane, as none shows Activity (owner 2026-12-10,
+`models.main-window.no-models-pane` in `models-and-compute-window.md`, `activity.main-window.no-pane-kind` in
+`activity-pane.md`). The columns:
 
 | Column | Holds | Models & Cluster | Recipes | Training |
 |---|---|---|---|---|

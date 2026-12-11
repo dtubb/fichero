@@ -699,16 +699,23 @@ def edited_picture_replaced(db: "Database", doc_id: str) -> None:
 
 
 def _enforce_edited_cache_cap(library_root: Path, keep: Path) -> None:
-    """Remove the least recently used cached pictures until the folder is within `EDITED_CACHE_CAP_BYTES`; `keep` stays."""
-    files = [f for f in (library_root / "storage" / "edited").glob("*/*") if f.is_file() and not f.name.startswith(".")]
-    sizes = {f: f.stat().st_size for f in files}
-    total = sum(sizes.values())
-    for oldest in sorted(files, key=lambda f: f.stat().st_mtime_ns):
+    """Remove the least recently used cached pictures until the folder is within `EDITED_CACHE_CAP_BYTES`; `keep` stays.
+
+    A file another job's cap removes between the listing and its stat is skipped, so parallel jobs do not fail here."""
+    stats = {}
+    for f in (library_root / "storage" / "edited").glob("*/*"):
+        if f.is_file() and not f.name.startswith("."):
+            try:
+                stats[f] = f.stat()
+            except FileNotFoundError:
+                continue
+    total = sum(st.st_size for st in stats.values())
+    for oldest in sorted(stats, key=lambda f: stats[f].st_mtime_ns):
         if total <= EDITED_CACHE_CAP_BYTES:
             return
         if oldest != keep:
             oldest.unlink(missing_ok=True)
-            total -= sizes[oldest]
+            total -= stats[oldest].st_size
 
 
 def _jpeg_ready(image: Any) -> Any:
@@ -721,12 +728,36 @@ def _jpeg_ready(image: Any) -> Any:
     return image if image.mode in ("RGB", "L") else image.convert("RGB")
 
 
+def _chain_is_identity(operations: list[dict]) -> bool:
+    """True when the chain is only quarter turns, flips and pixel-free marks that cancel out (#7409).
+
+    The turns and flips are composed on a 2x3 picture of six distinct values: it comes back as it was only when the
+    net transform is the identity."""
+    from fichero_server.media.image_ops import apply_operation
+
+    probe = Image.frombytes("L", (2, 3), bytes(range(6)))
+    image = probe
+    for op in operations:
+        name = str(op.get("op", "")).strip().lower()
+        if name in {"mark_blank", "segment", "flip_horizontal", "flip_vertical"}:
+            image = apply_operation(image, op)
+        elif (
+            name == "rotate"
+            and float((op.get("params") or {}).get("angle", 0)) % 90 == 0
+        ):
+            image = apply_operation(image, op)
+        else:
+            return False
+    return image.tobytes() == probe.tobytes() and image.size == probe.size
+
+
 def resolve_edited_source(
     doc: "Document", db: "Database", *, page: int = 1, wait: bool = True
 ) -> Path | None:
     """Return the cached replay of a document's saved edit chain, if any.
 
-    The picture is one full-size JPEG (quality 90) per page, the newest edit's. With `wait` it is made here when missing
+    The picture is one full-size JPEG (quality 90) per page, the newest edit's, made from the photograph in one pass; a
+    chain whose turns and flips cancel returns the photograph itself, not a re-encode (#7409). With `wait` it is made here when missing
     (an export or a workflow step needs the edited page itself). Without `wait` (a thumbnail or display request) a missing
     picture is queued for the background job and the original is returned until it exists.
     """
@@ -744,6 +775,12 @@ def resolve_edited_source(
     operations = [op for op in chain.operations if int(op.get("page", page)) == page]
     if not operations:
         return source
+    _load_pil()
+    if Image is None:
+        raise RuntimeError("Pillow is required to render saved image edits")
+    # Nothing to re-encode: the photograph itself is the edited page (#7409).
+    if _chain_is_identity(operations):
+        return source
     version = int(chain.updated_at.timestamp() * 1_000_000)
     cache = _edited_folder(db.path.parent, doc.id) / f"{doc.id}__p{page}__{version}.jpg"
     if cache.exists():
@@ -755,9 +792,6 @@ def resolve_edited_source(
 
             enqueue_edited_picture(db, doc.id)
         return source
-    _load_pil()
-    if Image is None:
-        raise RuntimeError("Pillow is required to render saved image edits")
     with Image.open(source) as opened:
         image = ImageOps.exif_transpose(opened).copy()
     for op in operations:

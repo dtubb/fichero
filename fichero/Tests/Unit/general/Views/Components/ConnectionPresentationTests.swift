@@ -272,7 +272,7 @@ struct ConnectionPresentationTests {
         let pane = LibraryLoadPhase.resolve(
             enginePhase: phase,
             ownership: .externalLocal,
-            hasLoadedSuccessfully: false,
+            loadState: .loading,
             isFetching: false,
             isEmpty: true,
             engineDetail: popover.detail,
@@ -289,12 +289,28 @@ struct ConnectionPresentationTests {
 
     // MARK: - Library load phase (#4372)
 
+    /// `engine.library-load-state-is-one-machine`: the pane reads the project's one load state.
+    @Test("each library load state maps to one pane phase, and a failed load shows its reason")
+    func loadStateMapsToPhase() {
+        func phase(_ state: LibraryLoadState, fetching: Bool = false) -> LibraryLoadPhase {
+            LibraryLoadPhase.resolve(
+                enginePhase: .ready, ownership: .appManaged, loadState: state,
+                isFetching: fetching, isEmpty: false, engineDetail: "", loadErrorMessage: nil)
+        }
+        #expect(phase(.notLoaded) == .loadingDocuments)
+        #expect(phase(.awaitingGrant) == .loadingDocuments)
+        #expect(phase(.loading) == .loadingDocuments)
+        #expect(phase(.loaded) == .loaded)
+        #expect(phase(.loaded, fetching: true) == .loadingDocuments)
+        #expect(phase(.failed("Folder access was refused")) == .failed(message: "Folder access was refused"))
+    }
+
     @Test("connecting and loading are different answers, never both")
     func connectingAndLoadingAreDistinct() {
         let connecting = LibraryLoadPhase.resolve(
             enginePhase: .starting,
             ownership: .remote,
-            hasLoadedSuccessfully: false,
+            loadState: .loading,
             isFetching: false,
             isEmpty: true,
             engineDetail: "",
@@ -306,7 +322,7 @@ struct ConnectionPresentationTests {
         let starting = LibraryLoadPhase.resolve(
             enginePhase: .starting,
             ownership: .appManaged,
-            hasLoadedSuccessfully: false,
+            loadState: .loading,
             isFetching: false,
             isEmpty: true,
             engineDetail: "",
@@ -318,7 +334,7 @@ struct ConnectionPresentationTests {
         let loading = LibraryLoadPhase.resolve(
             enginePhase: .ready,
             ownership: .appManaged,
-            hasLoadedSuccessfully: false,
+            loadState: .loading,
             isFetching: true,
             isEmpty: true,
             engineDetail: "",
@@ -342,7 +358,7 @@ struct ConnectionPresentationTests {
             let resolved = LibraryLoadPhase.resolve(
                 enginePhase: phase,
                 ownership: .appManaged,
-                hasLoadedSuccessfully: false,
+                loadState: .loading,
                 isFetching: true,
                 isEmpty: true,
                 engineDetail: "The engine stopped responding.",
@@ -359,7 +375,7 @@ struct ConnectionPresentationTests {
         let resolved = LibraryLoadPhase.resolve(
             enginePhase: .ready,
             ownership: .appManaged,
-            hasLoadedSuccessfully: true,
+            loadState: .loaded,
             isFetching: false,
             isEmpty: true,
             engineDetail: "",
@@ -374,7 +390,7 @@ struct ConnectionPresentationTests {
         let resolved = LibraryLoadPhase.resolve(
             enginePhase: .ready,
             ownership: .appManaged,
-            hasLoadedSuccessfully: true,
+            loadState: .loaded,
             isFetching: false,
             isEmpty: false,
             engineDetail: "",
@@ -389,7 +405,7 @@ struct ConnectionPresentationTests {
         let resolved = LibraryLoadPhase.resolve(
             enginePhase: .ready,
             ownership: .appManaged,
-            hasLoadedSuccessfully: true,
+            loadState: .loaded,
             isFetching: false,
             isEmpty: true,
             engineDetail: "",

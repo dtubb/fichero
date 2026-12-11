@@ -189,3 +189,13 @@ def test_the_typed_reading_is_the_tables_and_none_without_a_type():
     typed = _typed_failure(cb.provider_stopped_error("openrouter", "key"))
     assert typed["category"] == "auth" and typed["kind"] == "key-refused"
     assert _typed_failure(StructuredDecodeError("x"))["kind"] == "model-error"
+
+
+def test_a_file_missing_inside_the_librarys_own_storage_is_a_fichero_bug():
+    cache = FileNotFoundError(2, "No such file or directory", "/Volumes/D/My.fichero/storage/edited/ab/ab12__p1__3.png")
+    f = classify(cache)
+    assert f.kind == "unexpected"
+    assert f.exception_type == "FileNotFoundError" and "No such file or directory" in f.detail
+    original = FileNotFoundError(2, "No such file or directory", "/Volumes/D/Scans/page 1.jpg")
+    assert _kind(original) == "files-unavailable"
+    assert _kind(FileNotFoundError(2, "No such file or directory", "/Volumes/D/My.fichero/files/page.jpg")) == "files-unavailable"

@@ -1,7 +1,7 @@
 # UI — Activity as a pane — Design Spec (#6441)
 
 > Milestone: activity
-> Manual: TBD — the "Activity" section must say that Activity is a pane like Library or Reader: it can sit in any window beside the Inspector, be grouped by run or by file, and that Run Automatically is a setting.
+> Manual: TBD — the "Activity" section must say that Activity is a window of its own (Window › Activity), never a pane of the main window (owner 2026-12-10, decision 43), that its rows can be grouped by run or by file, and that Run Automatically is a setting.
 >
 > **Owns / Does not own.** This spec OWNS the Activity monitor: the one job model in the engine (jobs, lanes, the throttle, durability,
 > automatic work), the pane and the window (the table, the Inspector, the verbs, the sidebar, the Models tree, the log, the graphs),
@@ -33,16 +33,16 @@
 | `Views/Activity/Window/ActivityMonitorWindow.swift` | a SwiftUI `Table` with disclosure rows over the one job model (`ActivityJobNode`, `GET /api/activity/jobs`, `/jobs/{id}`), columns name, state, progress, started, time, cost, errors, model; its own selection state (`ActivityWindowSelectionState.shared`); the details view embedded at line 63; a toolbar | the same table as a PANE's content, its selection the window's selection, its details in the Inspector; the hierarchy recipe › step › version › item; Group by Run or by File; a filter bar |
 | `ActivityGroupsView.swift`, `ActivityWindowGroups.swift` (both deleted, #6441) | NOW, UP NEXT, DONE TODAY (`activity.window.now-upnext-done-today`), the one button per row | kept as the table's section rows; the one button kept; no second list |
 | `Views/Activity/Detail/ActivityDetailsView.swift`, `ActivityDetails.swift` (+Recipe, +RunStages, +ToCheck, Log, StageCards, PageGrid) | the ONE details view (#5561, `activity.details.one-view`): heading, state and why, pages, failed pages with Read Again, log, resources, actions; also mounted in the sidebar mode (`ContentView+DetailLayout.swift:285`, `ContentView+Navigation.swift:385`) | the same view, mounted ONCE, as the Inspector's Activity section for the selected row |
-| the sidebar `.activity` mode: `SidebarViewTypes.activity(ActivitySelection?)`, `ActivityJobsView.swift` (`ActivityJobRow`), `OpeningSelection` "activity-browser" | a mode whose content is a job list plus the details view | RE-HOMED: the mode's content is the Activity pane (the modes → panes ruling, `modes-to-panes.md`); the list view deleted |
+| the sidebar `.activity` mode: `SidebarViewTypes.activity(ActivitySelection?)`, `ActivityJobsView.swift` (`ActivityJobRow`), `OpeningSelection` "activity-browser" | a mode whose content is a job list plus the details view | RETIRED (owner 2026-12-10, decision 43; it was re-homed onto the pane on 2026-11-08): the main window has no Activity mode, and Activity is reached by opening its window (`activity.main-window.no-sidebar-mode`); the list view deleted |
 | `Views/Shell/Toolbar/ActivityStatusToolbarItem.swift` (`ActivityModeButton`, `BackendWorkPill`, `ActivityPopoverSummaryView`) | the toolbar status item: the mode button toggles automatic work, the pill, the popover SUMMARY (`activity.popover.summary`) | the popover stays a summary and its Show reveals the pane; the mode toggle leaves the toolbar: Run Automatically is a SETTING, the pane shows its state |
 | `Models/ActivityStore+RunTrees.swift` (`loadRunTree`, `setJobPaused`, `cancelJob`, `retryJob`, `useNextCandidate`, `readPagesAgain`), `Services/ActivityJobTypes.swift` (`ActivityJobNode.kind`, `children`, `leaves`, `Failure.retried`) | the one store and the job tree, read per run, patched by the change stream (`activity.window.table`) | the same store serves both groupings; the versions of a step come from the tree and the run record, never a second read |
 | engine: `GET /api/activity` (`types`, `levels`, `since`, `until`, `search`), `GET /api/activity/jobs`, `/jobs/{id}` (`depth`), `/jobs/{id}/pages?stage=` (`activity.run.page-states`), the run record (`activity.run.record-keeps-all-history`), `group: "earlier"` (`activity.window.history-group`) | every fact the pane needs exists: per run, per stage, per page, with history | no new route; one provisional query parameter named below |
-| `Models/PaneList.swift` (`PaneKind`: library, preview, reading, inspector, chat, segments; `PaneScope`; `PaneConfig`), `Views/Shell/PaneHead/PaneKindSelector.swift` | the pane system: a leaf has a kind and a scope; the kind switcher on every head (`panes.head.kind-switcher-everywhere`) | `PaneKind.activity`, scoped by library (nil = every open library, as the window merges today, `activity.window.all-projects`) |
-| `menus-and-commands.md` command table: Window › Activity ⌥⌘0 KEEP; Project › Activity › Stop, Read Again (`menus.project.activity-stop-read-again`, `FocusedActivityRunButtons`) | the commands act on the window's one selected run | the same commands act on the pane's selection wherever the pane is; new verbs join the table, no new chord |
+| `Models/PaneList.swift` (`PaneKind`: library, preview, reading, inspector, chat, segments; `PaneScope`; `PaneConfig`), `Views/Shell/PaneHead/PaneKindSelector.swift` | the pane system: a leaf has a kind and a scope; the kind switcher on every head (`panes.head.kind-switcher-everywhere`) | `PaneKind.activity`, scoped by library (nil = every open library, as the window merges today, `activity.window.all-projects`); since 2026-12-10 the kind is what the Activity window is built from and no main window offers it (decision 43, `activity.main-window.no-pane-kind`) |
+| `menus-and-commands.md` command table: Window › Activity ⌥⌘0 KEEP; Project › Activity › Stop, Read Again (`menus.project.activity-stop-read-again`, `FocusedActivityRunButtons`) | the commands act on the window's one selected run | the same commands act on the Activity window's selection (the pane is in that window only, decision 43); new verbs join the table, no new chord |
 
 ## Decisions (owner, 2026-11-08, from #6441 and its comments)
 
-1. **Activity is a pane kind**, embeddable in the main view like Library, Reader or Segments; the generic Activity window is that pane plus the existing Inspector.
+1. **Activity is a pane kind**, embeddable in the main view like Library, Reader or Segments; the generic Activity window is that pane plus the existing Inspector. **Superseded in part 2026-12-10 (decision 43):** the pane is not embeddable in a main window; it is what the Activity window is built from, and nothing else shows it.
 2. **One hierarchical table** with disclosure triangles (made exact 2026-11-14: a row's children are WHAT IT WORKS ON, its files or the rows it blocks; steps are the trail cell, versions the Inspector, `activity.pane.children-are-what-it-works-on`); the Inspector on the right shows the selected row. **Superseded in part 2026-11-28 (#7118, "Ruled 2026-11-28" below):** By Run, a run opens to its Steps, a step to its files, a file to its Tools (**superseded 2026-12-08, `activity.run.tools-are-rows`:** the Tools are rows of the tree between the step and the file, not a list under the file); "steps are the trail cell" no longer holds.
 3. **Several versions of one step are siblings** under the step, never a second tree.
 4. **Group by Run or Group by File** is ONE switch in the pane header over the SAME data; the pane OPENS grouped BY RUN and By File is one switch away (DECIDED by the owner 2026-11-08 15:45); a row shows what runs now and expands to what has run per file; a file expands to its path through the steps (step, model, version, result, time, cost).
@@ -94,8 +94,8 @@
     another Mac, the cloud, a cluster). The tab picks the grouping and the columns; the rows are the same. Recipes is a filter
     token, not a tab (a run row already names its recipe). The tabs replace decision 4's Group by switch: Runs is By Run, Files
     is By File.
-24. **Pause, Continue and Stop are toolbar buttons** in the Activity window AND in a main window while its Activity pane has the
-    focus, acting on the selection by the Mail rule; beside them the Inspector toggle.
+24. **Pause, Continue and Stop are toolbar buttons** in the Activity window, acting on the selection by the Mail rule; beside them the Inspector toggle. (The clause that
+    also put them in a main window holding an Activity pane went on 2026-12-10, decision 43: no main window has that pane.)
 25. **The bottom panel shows figures and graphs, together**, per tab: Runs, pages per minute and the counts; Cost, spend over
     time and today's by provider and tokens; Where, each place's load. The engine supplies the history (pages and spend per
     minute) from what it already records.
@@ -113,7 +113,8 @@
 30. **Xcode's run controls, global.** At the FAR LEFT of the Activity window's toolbar, and of every main window's (right of
     its sidebar), ONE **Play/Pause** button that turns into the other, and **Stop** on its own. They act on ALL work on this
     engine, every open project, the same in both windows: Pause pauses everything (a person's runs too); Play continues only
-    what that Pause paused; Stop stops everything. A row's own Play/Pause and Stop are in the row (decision 31).
+    what that Pause paused; Stop stops everything. A row's own Play/Pause and Stop are in the row (decision 31). The main
+    window's pair stays after decision 43 (2026-12-10): it is a toolbar control over all work and shows none of Activity's rows.
 31. **A row's own controls are in the row**: the selected (or hovered) row shows Play/Pause and Stop in its trailing cell; the
     selection's verbs stay in the context menu and Project › Activity. The toolbar holds no selection verbs (supersedes 24).
 32. **A sidebar, not tabs** (supersedes 23): the window is a source list on the left, the table in the middle, the Inspector
@@ -141,11 +142,22 @@
     node graph with each node's counts, work as a timeline of bars per lane or per model, a cluster as its jobs on a
     timeline). Every sidebar item offers the views that mean something for it.
 40. **Activity's views are panes**: the sidebar, the centre and the graphs are built from the app's pane code (the pane head,
-    the footer `PaneFilterBar`), so each can open in a main window as a pane as well as in the Activity window.
+    the footer `PaneFilterBar`), so the Activity window is laid out from them. **Superseded in part 2026-12-10 (decision 43):** none of them opens in a main window.
 41. **The graphs are their own pane**: at the bottom of the centre by default, and like any pane it can be made full size.
 42. **Show everything the engine knows**, by resource: a model's memory held (its process's resident size; Kraken's readers
     as the engine sizes them), when it loaded, its pages, calls and seconds today; a cluster job's time queued and time run,
     its node hours and cost; this Mac's memory, processor and lanes busy. Nothing guessed: what nothing measures reads "—".
+
+### Ruled 2026-12-10 (owner, through the manager; paraphrased; supersedes decision 1 in part and the main-window clauses of decisions 24 and 40)
+
+43. **Activity is a window only.** A main window shows no Activity pane, no Activity Graphs pane, no Activity mode in its
+    sidebar and no Activity section in its Inspector. Activity is the Activity window (Window › Activity, ⌥⌘0), which a
+    person places beside the main window. The same rule holds for the Models window (`models-and-compute-window.md`,
+    `models.main-window.no-models-pane`).
+44. **A main window only opens the window.** What a main window keeps: the toolbar's status item, which shows that work is
+    going and whose popover is a summary with a Show that opens the Activity window; Show in Activity on a page or a
+    folder, which opens the window on that file's row; Window › Activity; and the global run controls of decision 30.
+    None of them draws Activity's table, graphs or details inside the main window.
 
 ## States and what a person may do in each
 
@@ -207,20 +219,20 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
 
 ## Behaviors
 
-- `activity.pane.is-a-pane-kind` — **[OK]** (built #6441: `PaneKind.activity`, the head's kind switcher, the sidebar's Activity mode shows the pane; #6441, decision 1; `panes.head.kind-switcher-everywhere`, `modes-to-panes.md`) `PaneKind` gains `.activity`: any pane can become Activity from its head's kind switcher, an Activity pane can be split, moved, saved in a workspace and restored like the others (`PaneList`, `PaneConfig`), and its `PaneScope.libraryId` says whose work it shows (nil: every open library merged, the project label as a prefix, `activity.window.project-prefix`; a library: that one). The sidebar `.activity` mode is RE-HOMED onto it: choosing Activity in the sidebar shows an Activity pane where the mode's job list stood, `ActivityJobsView` and the "activity-browser" opening selection are deleted, and the mode's selection is the pane's. Acceptance: a Reader pane switched to Activity shows the table scoped to the window's library; the workspace saved and restored has an Activity leaf; the sidebar's Activity shows the same pane. *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneKindTests.swift`, the existing `PaneHeadKindSwitcherParityTests.swift`.
+- `activity.pane.is-a-pane-kind` — **[OK]** (superseded in part 2026-12-10 by `activity.main-window.no-pane-kind` and `activity.main-window.no-sidebar-mode`: no main window offers or mounts the pane and the sidebar has no Activity mode; what stays is the kind the Activity window is built from) (built #6441: `PaneKind.activity`, the head's kind switcher, the sidebar's Activity mode shows the pane; #6441, decision 1; `panes.head.kind-switcher-everywhere`, `modes-to-panes.md`) `PaneKind` gains `.activity`: any pane can become Activity from its head's kind switcher, an Activity pane can be split, moved, saved in a workspace and restored like the others (`PaneList`, `PaneConfig`), and its `PaneScope.libraryId` says whose work it shows (nil: every open library merged, the project label as a prefix, `activity.window.project-prefix`; a library: that one). The sidebar `.activity` mode is RE-HOMED onto it: choosing Activity in the sidebar shows an Activity pane where the mode's job list stood, `ActivityJobsView` and the "activity-browser" opening selection are deleted, and the mode's selection is the pane's. Acceptance: a Reader pane switched to Activity shows the table scoped to the window's library; the workspace saved and restored has an Activity leaf; the sidebar's Activity shows the same pane. *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneKindTests.swift`, the existing `PaneHeadKindSwitcherParityTests.swift`.
 - `activity.pane.one-outline-table` — **[OK]** (built #6441: the flat two-level table, the remembered disclosure, double-click discloses, sortable columns (Name, State, Time, Cost, Model, Started), pages under a multi-page file (a page node's `file_id` and `file_name`, 2026-11-27); #6441, decision 2; REVISED by the review 2026-11-13 night: flat and two levels) the pane's content is ONE outline table over the one job model, FLAT (no NOW / UP NEXT / DONE TODAY / History / background section rows: sorted by state then start, at most View › Group by State), TWO levels: a run row (or a job of its own) and, under a disclosure, its FILES (a document with its page count, pages under a further disclosure only for a multi-page document; a file row is one distinct `document_id` among the page nodes of the run's tree, in the tree's order, its state the worst of its pages' (failed over running over waiting over done) and its count the pages under it; a run whose tree names no document has no disclosure); steps and versions live in the Inspector (`activity.pane.versions-are-siblings` moves there); the columns and verbs are the one table and list above (no stage bar, no subtitle: the trail is the one progress; `errors` folded into state), sortable, the disclosure state remembered per row and per pane; a single click selects (multi-select as in Finder), a double-click DISCLOSES the row and selects it (one wording; decision 8); the context menu is the one verb list. The table is `ActivityMonitorWindow`'s `Table` moved into the pane kind, reading the same store (`ActivityStore+RunTrees`), not a new view. Acceptance: a recipe run over three documents opens to three file rows, a 120-page register to one file row that opens to its pages; the failed page's reason reads on its row; the disclosure state survives a window close and reopen; no section header row exists. *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneOutlineTests.swift` (`aMultiPageFileIsOneRowOverItsPages`), `fichero-server/tests/unit/execution/test_a_page_names_its_file_6441.py`, the existing `ActivityTableTests.swift`.
   Built (2026-11-27): pages under a multi-page file, which needs the engine's page nodes to name their document.
 - `activity.pane.versions-are-siblings` — **[OK]** (built #6441: the versions in the Inspector for a run or file row, the one that counts marked, a one-page retry its own version; #6441, decision 3; `activity.retry.page-within-run`, `activity.retry.one-row`, `activity.run.record-keeps-all-history`) (shown in the Inspector's Activity section for the selected run, not as table rows: `activity.pane.one-outline-table`) when a step ran more than once — a Restart, Read Again, Use Next Candidate (`useNextCandidate`), a re-run with another model or settings — each run of it is a VERSION row, a SIBLING under the step (newest first), with its model (the card id), its version (the card id's `@version`, else the attempt number), its result (pages done, failed, the measured figure when the step has one), its time and its cost; the version whose results COUNT is marked ("counts"); the versions come from the job tree's attempts and the run record (`page_retry` marks a retried page, `run_account` prices each attempt), never from a second tree or a second read. Acceptance: a step read twice with two models shows two sibling rows naming each model, the second marked counts; retrying one failed page adds a version row holding that one page. *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneVersionsTests.swift`, the existing `ActivityTableTests.swift`.
-- `activity.pane.group-by-run-or-by-file` — **[OK]** (built #6441: the two groupings over the same rows, a selected file kept selected across the switch; #6441, decision 4) (superseded in its control by decision 23: the **Runs** and **Files** tabs of the window's toolbar, a main window's pane its head's lens menu, `activity.window.toolbar-tabs`; the grouping below is unchanged) ONE switch, **Group by: Run | File**, over the SAME data, a new pane opening BY RUN (decision 4, decided) with By File one click away: by Run is the outline above (a row and what it works on, `activity.pane.children-are-what-it-works-on`); by File lists each FILE (page or document) the scope's runs touched, a file row showing what runs on it NOW and expanding to its PATH THROUGH THE STEPS in run order (step › version, each with model, version, result, time, cost, the counting version marked), so a person reads a page's whole history in one place; the switch is per pane, remembered, and the selection survives it (the selected page stays selected in the other grouping); the data is the run trees and per-page states the store already holds (`loadRunTree`, `GET /api/activity/jobs/{id}/pages`) joined by document id in the app; for history older than the loaded trees the pane reads the runs that touched a file through `GET /api/activity/jobs` with a `document_id` filter — the ONE provisional contract point of this spec, one query parameter on an existing route, added only if the app-side join is too slow on a 100k-page library. Acceptance: Group by File on a project with two runs shows a page with two steps and, under the read step, the two versions with their models; switching back to Run keeps that page selected. *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneGroupByFileTests.swift`, the existing `ActivityTableTests.swift`.
-- `activity.pane.inspector-shows-the-selected-row` — **[OK]** (built #6441: `ActivityInspectorSection` in both Inspectors, the pick it is given a pure function (`ActivityPane.pick`); #6441, decision 2; `activity.details.one-view`, #5561) the EXISTING Inspector column shows the selected row in an **Activity** section that IS the one details view (`ActivityDetailsView`: heading, state and why, stage bar and page grid for a run, pages done and failed with Read Again, what it made, details and log disclosures, resources, actions), mounted there and nowhere else: the Activity Detail window (`FicheroApp.swift:694`) and the details' mounts inside the window and the sidebar mode go; selecting a run, a step, a version or a file shows its details; with nothing selected the section shows nothing (`activity.window.no-empty-prose`); in a main window the Inspector shows the Activity section while the Activity pane holds the focus (the last pane clicked) and a row is selected, and the document's sections again once another pane takes the focus; the Inspector's other sections stay for a selected page (so a file row's Inspector shows the page's own sections too). Acceptance: selecting a version row shows its heading, model and pages in the Inspector; selecting nothing shows an empty section; no Activity Detail window exists. *Test:* `fichero/Tests/Unit/general/Views/Activity/Pane/ActivityInspectorSectionTests.swift` (the section per row kind, the empty state), the existing `ActivityDetailsTests.swift`.
+- `activity.pane.group-by-run-or-by-file` — **[OK]** (built #6441: the two groupings over the same rows, a selected file kept selected across the switch; #6441, decision 4) (superseded in its control by decision 23: the **Runs** and **Files** tabs of the window's toolbar, `activity.window.toolbar-tabs`; the grouping below is unchanged) ONE switch, **Group by: Run | File**, over the SAME data, a new pane opening BY RUN (decision 4, decided) with By File one click away: by Run is the outline above (a row and what it works on, `activity.pane.children-are-what-it-works-on`); by File lists each FILE (page or document) the scope's runs touched, a file row showing what runs on it NOW and expanding to its PATH THROUGH THE STEPS in run order (step › version, each with model, version, result, time, cost, the counting version marked), so a person reads a page's whole history in one place; the switch is per pane, remembered, and the selection survives it (the selected page stays selected in the other grouping); the data is the run trees and per-page states the store already holds (`loadRunTree`, `GET /api/activity/jobs/{id}/pages`) joined by document id in the app; for history older than the loaded trees the pane reads the runs that touched a file through `GET /api/activity/jobs` with a `document_id` filter — the ONE provisional contract point of this spec, one query parameter on an existing route, added only if the app-side join is too slow on a 100k-page library. Acceptance: Group by File on a project with two runs shows a page with two steps and, under the read step, the two versions with their models; switching back to Run keeps that page selected. *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneGroupByFileTests.swift`, the existing `ActivityTableTests.swift`.
+- `activity.pane.inspector-shows-the-selected-row` — **[OK]** (built #6441: `ActivityInspectorSection` in both Inspectors, the pick it is given a pure function (`ActivityPane.pick`); #6441, decision 2; `activity.details.one-view`, #5561) the EXISTING Inspector column shows the selected row in an **Activity** section that IS the one details view (`ActivityDetailsView`: heading, state and why, stage bar and page grid for a run, pages done and failed with Read Again, what it made, details and log disclosures, resources, actions), mounted there and nowhere else: the Activity Detail window (`FicheroApp.swift:694`) and the details' mounts inside the window and the sidebar mode go; selecting a run, a step, a version or a file shows its details; with nothing selected the section shows nothing (`activity.window.no-empty-prose`); a main window's Inspector does not show the section (owner 2026-12-10, `activity.main-window.no-inspector-section`; until that is built it shows it while an Activity pane holds the focus); the Inspector's other sections stay for a selected page (so a file row's Inspector shows the page's own sections too). Acceptance: selecting a version row shows its heading, model and pages in the Inspector; selecting nothing shows an empty section; no Activity Detail window exists. *Test:* `fichero/Tests/Unit/general/Views/Activity/Pane/ActivityInspectorSectionTests.swift` (the section per row kind, the empty state), the existing `ActivityDetailsTests.swift`.
   Built (2026-11-27): ActivityInspectorSectionTests.swift, the test for the section per row kind and the empty state (the section itself is built).
-- `activity.window.is-the-pane-plus-inspector` — **[OK]** (built #6441: one window, the pane plus `.inspector`; the popover's Show and Open Activity focus an Activity pane already in the window, else open the window; #6441, decision 1) the generic Activity window (Window › Activity, ⌥⌘0 kept in the command table) is ONE Activity pane plus the Inspector column, built from the pane kind with a `PaneList` of one leaf, not a view tree of its own: `ActivityMonitorWindow`'s body becomes the pane; its selection is the window's ONE selection: the Activity window is a single `Window` scene, so its selection is the one `ActivityWindowSelectionState` (Show in Activity writes it, then opens the window), while an Activity pane in a main window writes that window's `WindowState.activityPick`, which the main window's Inspector reads; the toolbar status item's popover stays the summary (`activity.popover.summary`) and its Show opens this window or reveals an Activity pane already in the front window. Acceptance: the window's view tree is a pane list with one Activity leaf and the Inspector; Show in the popover brings the pane forward. *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityWindowIsAPaneTests.swift`.
+- `activity.window.is-the-pane-plus-inspector` — **[OK]** (built #6441: one window, the pane plus `.inspector`; the popover's Show and Open Activity focus an Activity pane already in the window, else open the window; #6441, decision 1) the generic Activity window (Window › Activity, ⌥⌘0 kept in the command table) is ONE Activity pane plus the Inspector column, built from the pane kind with a `PaneList` of one leaf, not a view tree of its own: `ActivityMonitorWindow`'s body becomes the pane; its selection is the window's ONE selection: the Activity window is a single `Window` scene, so its selection is the one `ActivityWindowSelectionState` (Show in Activity writes it, then opens the window); the toolbar status item's popover stays the summary (`activity.popover.summary`) and its Show opens this window (owner 2026-12-10, `activity.main-window.opens-the-window`: no main window holds an Activity pane to reveal, and `WindowState.activityPick` goes with `activity.main-window.no-inspector-section`). Acceptance: the window's view tree is a pane list with one Activity leaf and the Inspector; Show in the popover brings the window forward. *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityWindowIsAPaneTests.swift`.
 - `activity.pane.history-kept-and-filterable` — **[OK]** (built #6441: one filter field, the tokens kept per pane; #6441, decision 5; `activity.window.history-group`, `activity.run.record-keeps-all-history`) history is KEPT (every ended run, of any kind, in the same flat table after the live rows, as the engine's `group: "earlier"` already marks it; no History section row; Archive Finished… and Archive Failed hide it, `activity.pane.archive-old-runs`) and FILTERABLE through one filter field in the pane header that takes tokens as Finder's search does — recipe, step, model, state, date (a day or a range), file, started by — combined with AND (typed as `key: value`, the value matched case-insensitively as a substring of the row's name, step trail, model, state words, file names or starter; `date:` takes `today`, `YYYY-MM-DD` or `YYYY-MM-DD..YYYY-MM-DD` against the row's start; text with no key matches the name; an unknown key is plain text), applied to both groupings, per pane and remembered; the engine's existing filters serve what they can (`GET /api/activity`'s `types`, `since`, `until`, `search`; the job list's kinds) and the rest is filtered in the app over the loaded trees; a filter that hides everything says "No activity matches" in one line. Acceptance: the token "model: Kraken" with "state: failed" shows the one failed Kraken version and its page; clearing the tokens shows everything; the tokens survive a relaunch. *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneFiltersTests.swift`, the existing `ActivityHistoryGroupTests.swift` and `test_activity_order_live_run_first.py`.
 - `activity.pane.run-automatically-is-a-setting` — **[GAP]** **[SUPERSEDED]** by `activity.pane.automatic-work-setting-and-row-verbs` (owner rulings 2026-11-14 afternoon) (#6441, owner ruling; `activity.window.background-group`, `activity.recipe.declares-automatic`) **Run Automatically** is a SETTING, not a toolbar mode: in Settings › General a plain label **Run automatically** with one sentence under it ("Fichero processes new and changed pages in the background: thumbnails, text, names and search."), and the same in each project's settings with "Use the app's setting" as its default (the project's answer wins when set); the toolbar's `ActivityModeButton` goes. The pane only SHOWS the state as one line at the top of its background section ("Running automatically" or "Automatic work is paused") and offers the two verbs there and in the command table, worded so that neither can be read as the other: **Pause Automatic Work** / **Resume Automatic Work** for the background lane, **Pause Run** / **Resume Run** / **Stop Run** on a run row (the one button's titles, `activity.window.one-button`), never a bare "Pause" or "Run" anywhere in Activity. Acceptance: turning the setting off in Settings shows "Automatic work is paused" in every Activity pane and no background row starts; the run row's button reads "Pause Run"; the background line's reads "Pause Automatic Work". *Test:* the superseding line's, `activity.pane.automatic-work-setting-and-row-verbs`.
   Superseded (2026-11-23): by activity.pane.automatic-work-setting-and-row-verbs (owner rulings 2026-11-14).
 - `activity.pane.automatic-work-setting-and-row-verbs` — **[PARTIAL]** (built #6441: Settings › General's switch, "Automatic work paused" in the status bar, Project › Activity's Pause / Resume Automatic Work, the toolbar's `ActivityModeButton` gone; not built: the project's own setting; #6441, owner ruling; `activity.window.background-group`, `activity.recipe.declares-automatic`) **Run Automatically** is a SETTING, not a toolbar mode: in Settings › General a plain label **Run automatically** with one sentence under it ("Fichero processes new and changed pages in the background: thumbnails, text, names and search."), and the same in each project's settings with "Use the app's setting" as its default (the project's answer wins when set); the toolbar's `ActivityModeButton` goes. The pane has no section rows (`activity.pane.less-is-more-table`), so it SHOWS the state only as the last item of its one status bar while automatic work is paused ("Automatic work paused"; nothing while it runs) and offers the two verbs in the command table, worded so that neither can be read as the other: **Pause Automatic Work** / **Resume Automatic Work** for the background lane; a row's verbs are the one verb list's (**Pause**, **Continue**, **Stop**, **Restart**), whose help and accessibility label name the row ("Pause Letters"). Acceptance: turning the setting off in Settings shows "Automatic work is paused" in every Activity pane and no background row starts; a running row's button reads Pause and a paused one's Continue (never Resume); the command reads "Pause Automatic Work". *Test:* `fichero/Tests/Unit/general/Models/RunAutomaticallySettingTests.swift`. Supersedes `activity.pane.run-automatically-is-a-setting`.
   Not built (2026-11-23): the project's own setting.
-- `activity.pane.commands-through-the-table` — **[PARTIAL]** (built #6441: the verbs in Project › Activity through the focused pane, Pause / Resume Automatic Work, Show in Activity in a page's context menu and File menu, View › Activity ▸; not built: Copy Link, which waits on `profile.links.one-link-two-forms` (#6439); #6441; `menus.one-command-table`, `menus.chords-are-standard-mac`, #6435) every Activity verb lives in the one command table and acts on the pane's selection wherever the pane is: Window › Activity (⌥⌘0, kept); Project › Activity › Stop, Read Again (as built, `menus.project.activity-stop-read-again`, now on the pane's focused selection); Pause / Continue, Restart, Archive, Put Back, Delete, Pause Automatic Work / Resume Automatic Work, **Show in Activity** (from a page or folder's context menu: reveals the file's row in Group by File), **Group by Run** / **Group by File** and **Show Archived** (View › Activity ▸, no chord), Archive Finished…, Archive Failed, Copy Link (the row's deep link, `profile.links.one-link-two-forms`); each appears in the menu bar, the pane's context menu and the Inspector's actions from the one definition; no new chord (the uniqueness test is the judge). Acceptance: the command table lists each verb once with its surfaces; Show in Activity on a page reveals its file row; the uniqueness test passes unchanged. *Test:* the existing `MenuShortcutUniquenessTests.swift`; `fichero/Tests/Unit/general/Models/ActivityPane/ActivityCommandsTests.swift`.
+- `activity.pane.commands-through-the-table` — **[PARTIAL]** (built #6441: the verbs in Project › Activity through the focused pane, Pause / Resume Automatic Work, Show in Activity in a page's context menu and File menu, View › Activity ▸; not built: Copy Link, which waits on `profile.links.one-link-two-forms` (#6439); #6441; `menus.one-command-table`, `menus.chords-are-standard-mac`, #6435) every Activity verb lives in the one command table and acts on the Activity window's selection (the pane is in that window only, decision 43): Window › Activity (⌥⌘0, kept); Project › Activity › Stop, Read Again (as built, `menus.project.activity-stop-read-again`, now on the pane's focused selection); Pause / Continue, Restart, Archive, Put Back, Delete, Pause Automatic Work / Resume Automatic Work, **Show in Activity** (from a page or folder's context menu: reveals the file's row in Group by File), **Group by Run** / **Group by File** and **Show Archived** (View › Activity ▸, no chord), Archive Finished…, Archive Failed, Copy Link (the row's deep link, `profile.links.one-link-two-forms`); each appears in the menu bar, the pane's context menu and the Inspector's actions from the one definition; no new chord (the uniqueness test is the judge). Acceptance: the command table lists each verb once with its surfaces; Show in Activity on a page reveals its file row; the uniqueness test passes unchanged. *Test:* the existing `MenuShortcutUniquenessTests.swift`; `fichero/Tests/Unit/general/Models/ActivityPane/ActivityCommandsTests.swift`.
   Not built (2026-11-23): Copy Link, which waits on profile.links.one-link-two-forms (#6439).
 - `activity.pane.one-glyph-per-state` — **[OK]** (built #6441: `ActivityPane.glyph`; #6441, decision 8) every row's STATE is ONE glyph, the system's where one exists, never a word beside it: waiting a hollow circle, running the indeterminate spinner (`ProgressView` circular, the Mac's), done a GREEN check in a filled circle (decision 26), failed a RED X in a filled circle, paused the pause glyph, stopped the stop glyph, skipped a dash; the glyph carries the state's name as its accessibility label and tooltip, so the word exists for VoiceOver and hover only; no timestamp is written as text where a glyph or a bar says it (a running row shows its spinner and its trail, or "12 of 40" when it has no stages, not "started 14:02"; a done row shows its check and ONE time, the duration or the finish time by the column's choice, never both; "about 12 min left" stays, as the one time of a running row). Acceptance: a row in each of the seven states shows the glyph and no state word; a running row has no timestamp text; VoiceOver reads "running" on the spinner. *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityStateGlyphTests.swift`, the existing `ActivityTableTests.swift`.
 - `activity.pane.default-columns` — **[OK]** (built #6441: six on, four in the header menu, kept per pane; #6441, decision 8; REVISED by the review: Cost ON, the owner asked twice) the table's columns and their defaults are the one column table above (source glyph, name, state, trail, time, cost on; model, started by, started, kind glyph off, and the Cost and Where tabs' tokens, to finish, runs on, lane), each a plain toggle in the header's menu (right-click, as every Mac table), remembered per pane; the Inspector shows every fact for the selected row, so nothing is lost by hiding a column. Acceptance: a fresh pane has the six default columns; turning Model on in the header menu adds it and survives a relaunch; the Inspector shows the model whether the column is on or off; the Steps cell counts only work of more than one item, never "0 of 1" or "1 of 1" (the state glyph says it; #6588, 2026-11-14 night). *Test:* `fichero/Tests/Unit/general/Models/ActivityPane/ActivityDefaultColumnsTests.swift`, the existing `ActivityTableTests.swift`.
@@ -569,7 +581,7 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
   | `ActivityDetailsView`'s `.sheet(item: $trace)` and `RunTraceView`'s compare sheet and popover | the run's trace, two runs compared | the Inspector's Details and Log disclosures; compare is dropped, the Inspector's versions side by side (open question 4, the owner 2026-11-14) |
   | the toolbar status item's popover (`ActivityStatusToolbarItem.swift:123`) | the summary and Show | KEPT as the summary (`activity.popover.summary`); its Show reveals the one window |
   | `ProjectRunStrip`'s caps popover | change the caps when stopped at a cap | the failed row's fix button opens Settings › AI (`open-settings`) |
-  | the sidebar `.activity` mode's job list (`ActivityJobsView`) | a job list plus details | the pane (`activity.pane.is-a-pane-kind`) |
+  | the sidebar `.activity` mode's job list (`ActivityJobsView`) | a job list plus details | the Activity window's table; the mode itself goes (`activity.main-window.no-sidebar-mode`) |
   | the window's own `ActivityModeButton` copies (window toolbar, details view) | Run Now / Run Automatically | the setting (`activity.automatic.one-place`) |
 
   Acceptance: the app has one `Window` scene for Activity; `detailWindowID` and every `openWindow` of it are gone; a double-click
@@ -654,7 +666,7 @@ working, on which files, and what blocks it; the engine smarter about work that 
 ### Made exact 2026-11-14 (the spec review; the owner's open calls taken at the manager's recommendation, his to overturn)
 
 The wireframe (revised 2026-11-14 afternoon, decisions 22-29: Activity Monitor's toolbar and bottom panel, the Inspector on
-the right; the same pane in a main window keeps the table and drops Time, Cost and the trail first as it narrows):
+the right; a narrow window keeps the table and drops Time, Cost and the trail first):
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -832,6 +844,99 @@ view's per-step rates (decision 37); no second model.
   row is paused in the same words and never failed as "The run stopped on an error in Fichero" (#7088;
   `fichero-server/tests/unit/recipes/test_a_run_whose_project_closed_is_paused_7088.py`).
 
+### Proposed 2026-12-10 (design review; DRAFT until the owner rules): a row says its step, a Tool row its tool, a workflow's name only in the details
+
+Activity's half of `source/recipe-designer.md`'s "The names a person sees" (asked for by the owner on 2026-12-10,
+paraphrased: Activity and run titles name a step after the workflow that runs it). It keeps the 2026-11-28 tree (Run →
+Step → File → Tool) and changes what each row is called. Read from the code at a6114b99b2. Nothing below is built.
+
+- `activity.names.step-row-says-the-step` — **[BROKEN]** (#7118, #6052) a step's row under a recipe run is named by
+  the shipped workflow that carries it out ("Transcribe (Kraken)", "Modernización (Spanish)", "Extract Entities"): the
+  job tree's `display_name` is the run record's name, and the same name titles the Details' Stages list (with "Step
+  <step id>" under it), the Recipes view's step rows, the run strip and a failed step's line. The Steps column and
+  the step cards say the Set Up page's title, so one run shows two names for one step. Proposed: every one of them
+  shows the `name` the engine serves for the step (`recipes-run.names.every-run-answer-carries-the-step-name`), a run
+  per target its target's name; no raw step id is shown under it. Acceptance: a run of Read, Modernise and Translate
+  into English lists three step rows with exactly those names in By Run, in the Details and in the Recipes view, and
+  "Modernización" appears on none of them. *Tests (to write):* `ActivityStepRowNameTests` in
+  fichero/Tests/Unit/general/Views/Activity/; `test_job_tree_step_rows_carry_the_step_name` in
+  fichero-server/tests/unit/execution/.
+- `activity.names.tool-row-says-the-tool-in-words` — **[BROKEN]** (#7118, #6052) a Tool row and the rows of "What this
+  run made" are named by the workflow's node id and the artifact's type as stored ("modern", "transcribe ·
+  transcription"). Proposed: a Tool row is named by the Tool's label in words with its model beside it ("Translate ·
+  <model>"), and a made thing by what it is in the reader's words ("Translation, English", from
+  `source.editor.reading-names-come-from-one-table`). Acceptance: no row of the tree or of the made list shows a node
+  id or a raw artifact type. *Tests (to write):* `ActivityToolRowNameTests` in
+  fichero/Tests/Unit/general/Views/Activity/.
+- `activity.names.workflow-name-only-in-the-details` — **[GAP]** (#7118, #6052) the shipped workflow's name is shown in
+  one place in Activity: the Inspector's Details for a selected step row, on a line "Tools" that lists the step's
+  Tools in order and, as secondary text, the name of the saved graph they come from, with Open in the Editor. It is
+  never a row's name, a column's value or part of a sentence. Acceptance: selecting the Modernise step shows "Tools:
+  Files, Modernise" with the graph's name in secondary text, and the table holds that name nowhere. *Tests (to
+  write):* `ActivityDetailsToolsLineTests` in fichero/Tests/Unit/general/Views/Activity/.
+
+### Proposed 2026-12-10 (conventions review; DRAFT until the owner rules): what the tree still hides, a file row's verbs, the bars
+
+Activity's part of `reviews/2026-12-10-ux-review-first-pass.md` (section 6), asked for by the owner on 2026-12-10
+(paraphrased: the Run > Step > File hierarchy is weak; judge it against the Mac's conventions). The review was read from
+the code at d27c9306da; its screenshots are still to take (its Step U0). It keeps the ruled structure (the sidebar, the one
+tree, the Inspector, the filter at the bottom) and every line of "Ruled 2026-12-08".
+
+What the review found that the rulings already cover, with nothing new to specify: the table stops at its third level,
+because the view nests three loops where the ruling asks for a tree to any depth (`Views/Activity/Pane/ActivityPaneView+Table.swift:96-108`;
+`activity.run.tree-follows-the-work`, `activity.run.tree-one-node-model`); the row being worked on is not revealed, though
+the functions that find it and its ancestors exist with no caller (`ActivityPane+Files.swift:136-155`;
+`activity.run.outline-current-row`, `activity.run.tree-running-path-opens`). Those lines come first.
+
+What is new:
+
+- `activity.pane.cut-reason-is-readable-on-the-row` — **[GAP]** (#7330, #6441; UX review 2026-12-10; file: U4 of the review) app. A
+  failed row's words in the State column are at most eight (`activity.pane.text-budget`), so the row also gives the whole of
+  it without a trip to the Inspector: the cell's tooltip is the one plain sentence the Inspector shows, and the row's context
+  menu has Copy Details, the same text the Inspector's Copy Details copies. A row that folds finished work ("12 done") has a
+  triangle and opens to the rows it folded, as any row with children does. View › Activity names the two groupings as the
+  sidebar does (Runs, Files), not Group by Run and Group by File. Acceptance: hovering a failed page's State shows the whole
+  sentence; Copy Details on that row puts the Inspector's details on the pasteboard; "12 done" opens to twelve page rows; the
+  View menu and the sidebar use the same two words. *Not built:* the State cell has no tooltip (`ActivityPaneView+Table.swift:252-255`);
+  the context menu is the run verbs only (`Views/Activity/Pane/ActivityPaneVerbs.swift:17-64`); the fold row is drawn as a
+  plain row (`ActivityPaneView+Table.swift:101-105`); the menu's titles are at
+  `App/Menus/FocusedCommands/FocusedCommandButtons+Activity.swift:181-193`. *Tests (to write):* `ActivityRowReasonTests` (the
+  tooltip and the copied text equal the Inspector's sentence and details for a recorded failed row), a fold-row case in
+  `ActivityPaneOutlineTests`, `ActivityMenuWordsTests` (the View menu's two titles equal the sidebar's).
+- `activity.pane.no-project-says-so` — **[GAP]** (#6441; UX review 2026-12-10; file: U4 of the review) app. With no project open the
+  Activity pane and window say so, in the system's empty-content view: "No Project Open", one line ("Open a project to see
+  its work."), and an Open Project… button that is the File menu's command. It is not `activity.pane.empty-says-one-line`'s
+  case (a project with nothing to list). Acceptance: the Activity window opened with every project closed shows the title
+  and the button, and the button opens the project chooser. *Not built:* the pane draws nothing
+  (`Views/Activity/Pane/ActivityPaneView.swift:248-249`). *Tests (to write):* a no-project case in `ActivityPaneFiltersTests`.
+- `activity.pane.file-row-has-its-verbs` — **[GAP]** (#7330, #7118; UX review 2026-12-10; file: U5 of the review; question 10 below) app.
+  A file or page row has verbs of its own in its context menu and in Project › Activity: Show Page (`activity.run.failed-page-inline`'s
+  verb) on every file row, done ones included; Restart
+  on a failed one (`activity.pane.restart-is-the-one-verb`); Copy Details on a failed one. The run's verbs (Pause, Stop,
+  Archive, Delete) stay listed and are dimmed with the reason ("Stop applies to the run"). Acceptance: a done page row offers
+  Show Page; a failed page row offers Restart, Show Page and Copy Details; Stop on a page row is dimmed with its reason. It
+  adds Copy Details to `activity.run.failed-page-inline`'s "exactly Restart and Show Page", which is why it waits for
+  question 10. *Not built:* a file row gets no verb (`Views/Activity/Pane/ActivityPaneVerbs.swift:44-45`). *Tests (to write):*
+  a file-row case per state in `ActivityRowControlsTests`.
+
+Proposed and not written as lines until the owner answers question 11: the Table / Graph / Visual switch moves from the
+content (`Views/Activity/Pane/ActivityCentreView.swift:11-35`) to the window's toolbar, where a Mac window's view switch is,
+and the filter field keeps its place at the bottom (`panes.bar.one-filter-and-options-component`) and offers its tokens as
+the person types (state, model, step, file, date) in place of a placeholder that spells the syntax.
+
+```
+┌ Activity ─────────────── [ Table | Graph | Visual ] ───────────── Pause All  Stop All ┐
+│ ACTIVITY      │ Name                        State             Steps      Time   Cost  │
+│  Runs      2  │ ▾ Read Register 3           ◌ Running         2 of 5     4m left $0.42│
+│  Files        │   ▾ Read                    ◌ Running         12 of 20                │
+│  Recipes      │     ▸ p. 13                 ◌ Reading lines   31 of 40                │
+│ RESOURCES     │       p. 14                 ✗ The model refused the page   [Restart]  │  tooltip: the whole sentence
+│  Cost         │     ▸ 12 done               ✓                             3m    $0.31 │  opens to its twelve pages
+│  ▸ Where      │   ▸ Modernise               ○ Waiting for Read                        │
+│ Archived      │ [Filter  ⌕ state: failed ✕ │ model…                          ]  ⋯     │
+└───────────────┴────────────────────────────────────────────────────────────────────────┘
+```
+
 ### Ruled 2026-12-08 (owner, bug #7330; through the manager): the table is a tree with triangles all the way down
 
 The Activity table is a tree with a disclosure triangle at every level, usually **Recipe run › Step › File (page) › Segment (region or
@@ -848,10 +953,10 @@ level did not record is empty, never guessed.
   step row shows its state, pages done of total, its time, its model and its cost, the step running first, then the done and the
   waiting ones, and a triangle that opens its files. Acceptance: a step on 12 of 20 pages reads "12 of 20", its time, model and
   cost, and opening it lists its files. *Test (to write):* ActivityRunTreeLevelTests.stepRowCarriesStateProgressTimeModelCost.
-- `activity.run.tree-file-level` — **[GAP]** (#7330) a file row (a page) shows its state, its progress, its time, its model and its
+- `activity.run.tree-file-level` — **[PARTIAL]** (#7330) a file row (a page) shows its state, its progress, its time, its model and its
   cost, a failed one its reason (`activity.run.failed-page-inline`), and a triangle that opens the segments of a segment-scoped step.
   Acceptance: a page being worked on reads its state, progress and time, and a failed page its reason on the row. *Test (to write):*
-  ActivityRunTreeLevelTests.fileRowCarriesStateProgressTimeModelCost.
+  ActivityRunTreeLevelTests.fileRowCarriesStateProgressTimeModelCost. *Built:* every step of a run lists one file row per page it ran on, each with state, time, cost, model and its own reason; the source step that lists a run's pages and has none under it is named "Choose files", never "Files". *Test:* `fichero-server/tests/unit/execution/test_step_rows_hold_file_rows_activity.py`. *Not built:* the Swift "n of m pages" text in the Steps column.
 - `activity.run.tree-segment-level` — **[GAP]** (#7330) a segment row (a region or a line) of a page being worked on shows its
   state, its progress, its time, its model and its cost; it is listed only when the step works on segments (Find Lines, Read) and
   the engine's tree carries them. Acceptance: opening a page in a Find Lines step lists the regions or lines being worked on, each with
@@ -958,8 +1063,7 @@ Owner, 2026-12-08, adds (bug #7330, through the manager): every row has Restart.
   filter field at the top of `activity.pane.history-kept-and-filterable` and the window's Group by row) the pane's one bottom
   bar is the app's: **Metadata** (the column toggles of the one column table, `activity.pane.default-columns`, the same as the
   header's menu) and the **Filter** field (`PaneFilterField`: the tokens as typed, its menu what the list shows: Show
-  Archived, Failed, Needs You, Started by automatic, Today); the status line's figures move to the bottom panel in the window
-  and stay as the bar's trailing text in a main window's pane. Nothing of Activity's is a custom control at the top but the
+  Archived, Failed, Needs You, Started by automatic, Today); the status line's figures move to the bottom panel in the window. Nothing of Activity's is a custom control at the top but the
   toolbar's verbs and tabs. Acceptance: the pane's view tree has one `PaneFilterBar` at the bottom holding a
   `PaneFilterField` and the Metadata menu, and no filter field above the table. *Built 2026-11-14 night:* the bar holds
   `PaneMetadataButton` (each column of the tab, on or off), `PaneFilterField` (its menu: Show Archived, Failed, Today,
@@ -976,7 +1080,7 @@ Owner, 2026-12-08, adds (bug #7330, through the manager): every row has Restart.
   while an Activity pane holds the focus (`docs/assets/activity-pane/window-toolbar-verbs.png`); the More menu (⋯) is in
   the toolbar too. *Removed 2026-11-15:* `ActivityToolbarVerbsBar` and its tests went when the run controls (`activity.window.run-controls`) took its place in both toolbars.
 - `activity.window.bottom-panel` — **[PARTIAL]** (#6588; decision 25; supersedes the one-line status bar of
-  `activity.pane.less-is-more-table` for the window: a main window's pane keeps the one line) the window's foot is a panel per
+  `activity.pane.less-is-more-table` for the window) the window's foot is a panel per
   tab, figures AND a graph together: **Runs** pages done per minute over the last hour (a sparkline) and "N running · N
   waiting · N blocked · N need you"; **Files** pages done, failed and untouched today; **Cost** spend per hour over the day,
   today's total by provider, tokens; **Where** each place's load (this Mac's lanes busy of their width, calls in flight to
@@ -1078,8 +1182,7 @@ Owner, 2026-12-08, adds (bug #7330, through the manager): every row has Restart.
   is a `NavigationSplitView`: a source list (Runs, Files, Recipes, Cost; Models, a section of its own,
   `activity.window.models-tree`; Archived), the table, the Inspector. Each item is a grouping plus a column set over the
   same rows (Runs, Files, Cost as the tabs had them; Archived the archived rows by run); the item is remembered per window;
-  each item's count of rows needing you is its badge. A main window's Activity pane offers the same items in its head's
-  lens menu. Acceptance: choosing Files lists by file; Archived lists only archived rows and Show Archived leaves the More
+  each item's count of rows needing you is its badge. Acceptance: choosing Files lists by file; Archived lists only archived rows and Show Archived leaves the More
   menu. *Built 2026-11-15:* the window is a `NavigationSplitView` laid out by the pane (sidebar, centre, the window's Inspector beside the centre); the source list Activity (Runs, Files), Resources (Cost, Where), Archived (`ActivityPane.Tab.archived`: the archived rows only); Runs badged with the rows needing you (`ActivityPane.needsYouCount`); the tabs left the toolbar, which leads with the run controls (`docs/assets/activity-pane/window-sidebar.png`). *Built since:* Recipes (`ActivityPane.Tab.recipes`, `activity.window.recipes`) and the models under Where (`ActivityPane.Tab.place`, `activity.window.models-tree`). *Not yet:* Show Archived leaving the More menu (still in it, `ActivityPaneView+Chrome.swift`). *Test:* `ActivityWindowSidebarTests.swift`. *Built 2026-11-16, #6661:* opening the window ended the app with "more Update Constraints in Window passes than there are views in the window", because the centre runs under the sidebar and the Inspector, so the minimum it reports is its own plus both side columns' widths, and the window counts the sidebar again; a centre minimum read from the table did not fit the 980 pt window, and the passes looped. Every column's range is now fixed (`ActivityPaneView+WindowLayout.swift`: sidebar 180–260, Inspector 280–440, centre at least 160 × 300) and the window's minimum width is derived from them with each side column at its widest (1140 pt). *Test:* `fichero/Tests/Unit/general/Views/Activity/Pane/ActivityWindowLayoutTests.swift`.
 - `activity.window.models-tree` — **[PARTIAL]** (#6588; decision 33) the sidebar's Models section is place › provider › model:
   **This Mac** (Kraken, each embedding model, MLX and Ollama models), **Remote** (another Mac by name, a cluster: ACENET),
@@ -1126,10 +1229,11 @@ Owner, 2026-12-08, adds (bug #7330, through the manager): every row has Restart.
   `ActivityCentreViewsTests.swift`. *Built 2026-11-16:* the window's centre carries the picker (`ActivityCentreView`: Runs, Files, Archived and Where offer Table, Graph and Visual; Recipes and Cost Table and Graph), the choice kept per item in the pane's prefs (`centreViews`); Table is the rows (or Recipes' outline) over the graphs as before, Graph the item's graphs full size, Visual a timeline (`ActivityTimeline`: each row's work a bar from its start to its end, a run drawn by its pages, on the line of its lane or its model, coloured by state). *Built 2026-11-17:* Recipes offers Visual too: each recipe's newest run drawn as its steps, node after node in the order they ran, each with its model, pages done and failed and time a page, tinted by how it went (`ActivityRunGraph`, from the Recipes answer). *Not yet:* a run's node graph on the node editor's own canvas (it needs the run's stored workflow, which the Recipes answer does not carry), a cluster's jobs on a timeline (its phases), seen on screen. *Test:* `ActivityCentreViewsTests.swift` (`offered`, `remembered`, `timeline`).
 - `activity.window.views-are-panes` — **[PARTIAL]** (#6588; decision 40; `panes.chrome.one-filter-pattern`) the Activity
   sidebar, the centre (with its views) and the graphs are pane kinds of the app's pane system, with its head and its footer
-  (`PaneFilterBar`), so a main window can show any of them as a pane, and the Activity window is those panes in its own
-  layout; no Activity-only chrome. Acceptance: a main window offers "Activity Graphs" and "Activity" panes; the Activity
-  window's centre is the same view type. *Test:* `ActivityPaneKindsTests.swift`. *Built 2026-11-16:* the pane kind `activityGraphs` ("Activity Graphs"; `PaneKind`, `PaneSpec.Kind`, `PaneFocus`) is this: a main window's kind menu offers it beside Activity, a workspace keeps it, and focused it is its own kind for Split and Close; it is `ActivityPaneView` in its graphs-only mode (the app's pane head with its kind switcher, its lens the item whose graphs it draws, the history read as the window reads it), so the window's centre and the pane are one view type. *Not yet:* the Activity window's sidebar as a pane of its own; the window assembled from pane-list leaves rather than its own split view; seen on screen. *Test:* `ActivityPaneKindsTests.swift` (`offered`, `kept`, `focused`), `PaneHeadKindSwitcherParityTests.swift`.
-- `activity.graphs.own-pane` — **[OK]** (#6588; decision 41; supersedes the fixed panel of `activity.window.bottom-panel` and
+  (`PaneFilterBar`), and the Activity window is those panes in its own
+  layout; no Activity-only chrome. No main window shows any of them (owner 2026-12-10, `activity.main-window.no-pane-kind`,
+  which takes back the offer built below). Acceptance: the Activity window's centre and its graphs are the same view type,
+  with the app's pane head and footer. *Test:* `ActivityPaneKindsTests.swift`. *Built 2026-11-16:* the pane kind `activityGraphs` ("Activity Graphs"; `PaneKind`, `PaneSpec.Kind`, `PaneFocus`) is this: a main window's kind menu offers it beside Activity, a workspace keeps it, and focused it is its own kind for Split and Close; it is `ActivityPaneView` in its graphs-only mode (the app's pane head with its kind switcher, its lens the item whose graphs it draws, the history read as the window reads it), so the window's centre and the pane are one view type. *Not yet:* the Activity window's sidebar as a pane of its own; the window assembled from pane-list leaves rather than its own split view; seen on screen. *Test:* `ActivityPaneKindsTests.swift` (`offered`, `kept`, `focused`), `PaneHeadKindSwitcherParityTests.swift`.
+- `activity.graphs.own-pane` — **[OK]** (in the Activity window only since 2026-12-10: a main window opening the graphs as a pane goes with `activity.main-window.no-pane-kind`) (#6588; decision 41; supersedes the fixed panel of `activity.window.bottom-panel` and
   the fixed height of `activity.window.graph-on-every-view`) the graphs are a pane: under the centre by default, its divider
   dragged, and maximised full size like any pane (and back); it follows the sidebar's selection. Acceptance: maximising it
   fills the window's centre; restoring it gives the height it had. *Built 2026-11-15:* the graphs' Full Size button fills the centre with them (kept per window, `@SceneStorage`) and Show the Table brings the rows back. A main window opening it as a pane is `activity.window.views-are-panes`, below. *Test:* `ActivityBottomPanelTests.swift` extended. *Built 2026-11-16, #6661:* the graphs' height is kept per window by `ActivityGraphsSplitStack` (`@SceneStorage`), so Full Size and back gives the height it had. *Test:* `fichero/Tests/Unit/general/Views/Activity/Pane/ActivityWindowLayoutTests.swift`. *Built 2026-11-16:* a main window opens the graphs as a pane of its own, "Activity Graphs" (`activity.window.views-are-panes`). *Test:* `ActivityPaneKindsTests.swift`.
@@ -1142,6 +1246,158 @@ Owner, 2026-12-08, adds (bug #7330, through the manager): every row has Restart.
   measures is "—", never 0. Acceptance: an embedder loaded shows its resident megabytes; Kraken shows "~2.5 GB (estimated)";
   a cluster job of 40 min queued and 12 min run reads both. *Test:* `fichero-server/tests/unit/api/test_activity_models_6588.py`
   extended, `test_cluster_job_times_6588.py`. *Built 2026-11-16:* a remote read stamps each shard when it is sent, first seen running and seen ended, and its status answers `times` (time queued and time run summed over its shards, node hours, and cost where the target has a price), drawn in the run's Inspector ("40 min queued · 12 min run · 0.2 node-hours"); the Models answer carries `this_mac` (memory used of its total from the kernel's share free, the processor's last-minute load over its cores, each lane's jobs running of its width), drawn on This Mac's row under Where with the busy lanes in its help; each model's memory as before. *Not yet:* `loaded_at` (nothing records when a model loaded); the Inspector of a model or a place; the Graph view of them over time; a cluster's own report of node hours and cost (Slurm's accounting); seen on screen. *Test:* `fichero-server/tests/unit/remote_read/test_cluster_job_times_6588.py`, `test_activity_models_6588.py` (`test_this_mac_is_measured_or_says_it_is_not`), `ActivityResourcesMeasuredTests.swift`. *Built 2026-11-20:* (#6745) `models_held` also lists each loaded YOLO layout model, with no size (nothing measures it); test `test_a_loaded_kraken_and_yolo_model_are_listed_loaded_6745`.
+
+### Ruled 2026-12-10: Activity is a window only (decisions 43 and 44)
+
+These lines take out of the main window what the lines above put there. Each is **[GAP]** until the app code it names is
+gone. The work is one issue, "Remove the Activity and Models panes from the main window (owner ruling 2026-12-10)", filed from
+`_issue-actions/activity-pane.txt` when this spec lands (it has no number before that); #6441 and #6588 are the issues that
+built what goes. The Models pane goes in the same change (`models-and-compute-window.md`, `models.main-window.no-models-pane`).
+Paths are under `fichero/fichero/`.
+
+- `activity.main-window.no-pane-kind` — **[GAP]** (#6441, #6588; decision 43; supersedes the main-window half of
+  `activity.pane.is-a-pane-kind`, `activity.window.views-are-panes` and `activity.graphs.own-pane`; app) no pane head of a
+  main window offers Activity or Activity Graphs in its kind switcher, no main window mounts `ActivityPaneView`, and a
+  workspace holds no Activity or Activity Graphs leaf (what a workspace saved with one does on restore is question 12).
+  The kind stays only as what the Activity window is built from. Hosted today, and removed by this line:
+  `Views/Shell/ContentView/Layout/PaneSpec.swift` (`Kind.selectableKinds` offers `activity` and `activityGraphs`),
+  `Views/Shell/PaneHead/PaneChromeMenu.swift` (the kind rows built from that list),
+  `Views/Shell/ContentView/Layout/ContentView+PaneSpecs.swift` (the two leaves that mount `ActivityPaneView` and the focus
+  they set), `Views/Shell/ContentView/Layout/PaneFocus.swift` (`activity`, `activityGraphs`),
+  `Views/Shell/ContentView/ContentView+StateDisplay.swift`, `App/Menus/UndoRouting.swift`,
+  `App/Menus/WorkspacesMenuBody.swift` and `Views/Shell/WindowLayout/WorkspaceLayoutPreview.swift` (the arms that name the
+  two kinds in a main window), and `Models/PaneList.swift` (`PaneKind.activity` and `.activityGraphs` as leaves a main
+  window's pane list may hold). Acceptance: the kind menu of every pane head in a main window lists neither Activity nor
+  Activity Graphs; the main window's view tree holds no `ActivityPaneView`; the Activity window still shows its table,
+  its graphs and its Inspector. *Test:* MainWindowHasNoActivityPaneTests (fichero/Tests/Unit/general/Views/Shell/, to
+  write); `ActivityPaneKindsTests.swift`, `ActivityPaneKindTests.swift` and `PaneHeadKindSwitcherParityTests.swift`
+  changed to say the kinds are not offered.
+- `activity.main-window.no-sidebar-mode` — **[GAP]** (#6441; decision 43; supersedes the re-homing of
+  `activity.pane.is-a-pane-kind`; the carried section's open question 5 asked whether the mode is kept; app) the main
+  window's sidebar has no Activity mode and no row that lists runs or jobs: nothing a person chooses in the sidebar puts
+  Activity's table or a run's details in the main window's panes. Hosted today, and removed by this line:
+  `Models/SidebarViewTypes.swift` (`.activity(ActivitySelection?)`), `App/ViewModeTypes.swift` (`activity`),
+  `Models/SidebarItem.swift` (`activity`, `activityRun`), `Views/Sidebar/State/SidebarStateManagers.swift`
+  (`SidebarBrowserDestination.activity`), `Views/Shell/ContentView/ContentView+Navigation.swift` (the `.activity` arm,
+  lines 369 to 390: the mode's `ActivityPaneView` and `ActivityDetailsView`),
+  `Views/Shell/ContentView/Layout/ContentView+DetailLayout.swift` (the `.activity` arms, lines 202 to 283 and 528),
+  `Views/Shell/PaneContentPlan.swift` (`activityRun`) and `Views/Shell/ContentView/ContentView+Persistence.swift` (a session
+  saved in the Activity mode, or as "batches" or "batch", restores to the Library, not to `.activity`). The compact
+  stack's Activity screen, which a device with one window uses, is question 13. Acceptance: the sidebar of a main window
+  lists no Activity; a session saved in the Activity mode opens on the Library. *Test:* MainWindowHasNoActivityModeTests
+  (fichero/Tests/Unit/general/Views/Shell/, to write).
+- `activity.main-window.no-inspector-section` — **[GAP]** (#6441; decision 43; supersedes the main-window clause of
+  `activity.pane.inspector-shows-the-selected-row` and of `activity.window.is-the-pane-plus-inspector`; app) a main
+  window's Inspector never shows the Activity section; the section belongs to the Activity window's Inspector alone.
+  Hosted today, and removed by this line: `Views/Shell/ContentView/Layout/ContentView+DetailLayout.swift` (lines 548 to
+  563: `ActivityInspectorSection(pick:)` and `inspectsActivity`), `Models/WindowState.swift` (`activityPick`) and its
+  writers in `ContentView+Navigation.swift` and `ContentView+PaneSpecs.swift`. Acceptance: with a run going, a main
+  window's Inspector shows the document's sections whatever pane has the focus; the Activity window's Inspector shows the
+  selected row as before. *Test:* MainWindowHasNoActivityPaneTests (the same file, to write);
+  `ActivityInspectorSectionTests.swift` unchanged.
+- `activity.main-window.opens-the-window` — **[GAP]** (#6441; decision 44; `activity.popover.summary`) what a main window
+  keeps of Activity only opens the Activity window: the toolbar's status item shows that work is going, its popover is the
+  summary, and Show and Open Activity in it always open the window (today they first look for an Activity pane in the
+  front window: `Views/Shell/Toolbar/ActivityStatusToolbarItem.swift`, lines 175 and 183, and `revealActivityPane` in
+  `Views/Shell/ContentView/ContentView+EventHandlers.swift`, which goes); Show in Activity on a page or a folder writes the
+  window's selection and opens the window, as built; Window › Activity (⌥⌘0) is unchanged. The global run controls of
+  decision 30 stay in the main window's toolbar (`ContentView+Toolbar.swift`, `ActivityRunControlsBar`): they act on all
+  work and show none of Activity's rows. Acceptance: Show in the popover opens the Activity window from a main window in
+  any layout; no command in a main window changes what its own panes show to Activity. *Test:*
+  `ActivityWindowIsAPaneTests.swift` (changed: Show opens the window), MainWindowHasNoActivityPaneTests (to write).
+
+### Proposed 2026-12-11 (surface review; DRAFT until the owner rules): the job kinds and their names
+
+The Fichero Server surface review of 2026-12-10 found that no spec names a job kind, though `activity.every-kind-reports`
+is about that list. This is the list, read from the registry (`fichero-server/src/fichero_server/execution/jobs.py`,
+`register_kind`, `kind_name`) with every module's kinds loaded. The review counted 47 kinds; the registry holds 52 today:
+`convert-a-model`, `find-lines`, `find-regions`, `read-a-line`, `read-a-page` and `workflow-step` are registered and were
+not in its list, and its `worker` is not a registered kind.
+
+How to read it. **Name in Activity** is what a row of the kind shows: the recipe job's name where the recipe's job list
+has one for the kind, else the name the kind registers, else its id. **Lane** is the queue it waits in (the nine lanes of
+"Never in the way: lanes and throttling"). **Model** is the model it declares, so that work for one model is grouped.
+**Row**: a *queued* kind is run by its lane; a *handed in* kind is run by something else (a recipe run, a provider call)
+and reports its row. **Stops while running**: the kind has a stop of its own that reaches running work. Every queued
+kind pauses, resumes, cancels and retries while it waits, through the one job API (`activity.pause.per-job`,
+`fichero-server/tests/unit/jobs/test_every_kind_has_its_controls.py`); `run-a-recipe` and `workflow` also pause while
+they run. **Proposed name** is given only where this spec proposes a change.
+
+| Kind | Name in Activity | Lane | Model | Row | Stops while running | Proposed name |
+|---|---|---|---|---|---|---|
+| `arrange-folder` | Keep a synced folder arranged | database | — | queued | — | — |
+| `ask-a-model` | (none: the row shows `ask-a-model`) | local-ml | — | handed in | — | Ask a model |
+| `batch` | Batch | local-ml | — | handed in | — | — |
+| `chain` | Chain run | local-ml | — | handed in | yes | — |
+| `check` | Check | remote | — | queued | yes | — |
+| `check-lines` | Check lines against the page | local-ml | — | queued | yes | — |
+| `cloud-batch` | Cloud batch | remote | — | queued | yes | — |
+| `compare-line-finders` | Compare the line finders | local-ml | — | queued | — | — |
+| `convert-a-model` | Convert a model for MLX | local-ml | — | handed in | — | — |
+| `cut-into` | Cut into words or characters | database | — | handed in | — | — |
+| `download-model` | Download a model | network | — | queued | yes | — |
+| `edited-picture` | Make edited pictures | images | — | queued | — | — |
+| `embed` | Embed for search | embed | embedder | queued | — | — |
+| `embed-knowledge` | Embed claims and entities for search | embed | embedder | queued | — | Embed statements and entities for search |
+| `evaluate-models` | Evaluate models on held-out pages | local-ml | — | queued | yes | — |
+| `find-documents-in-a-folder` | Find documents in a folder | images | — | queued | yes | — |
+| `find-lines` | Find lines | local-ml | — | handed in | — | — |
+| `find-models` | Find reading models online | search | — | queued | — | — |
+| `find-regions` | Find regions | local-ml | — | handed in | — | — |
+| `gather-reasons` | Gather a palaeographer's reasons | remote | — | queued | yes | — |
+| `image-operation` | Image operation | images | — | queued | — | — |
+| `import-folder` | Import a folder | database | — | queued | — | — |
+| `import-iiif` | Import from IIIF | network | — | queued | — | — |
+| `kg_metrics` | Recompute knowledge-graph figures | database | — | queued | — | — |
+| `make-a-vector` | Make vectors for search | embed | embedder | queued | — | — |
+| `metrics` | Recompute library figures | database | — | queued | — | — |
+| `nlp-draft` | Read names (NLP draft) | embed | spacy | queued | — | Read names |
+| `read-a-line` | Read each line | local-ml | — | handed in | — | — |
+| `read-a-page` | Read the whole page | local-ml | — | handed in | — | — |
+| `read-at-scale` | Read at scale | remote | — | queued | yes | — |
+| `read-from-folder` | Read back a synced folder | database | — | queued | — | — |
+| `read-names-again` | Read names again after a correction | embed | spacy | queued | — | — |
+| `reanchor` | Check page shapes against their images | database | — | queued | — | — |
+| `reasons-ab` | Measure the reasons A/B | remote | — | queued | — | — |
+| `reindex` | Reindex search | embed | embedder | queued | — | — |
+| `repair` | Repair the library | database | — | queued | — | — |
+| `repair-reading-fields` | Put back the text of reading fields (repair) | database | — | queued | — | Put back the text of reading fields |
+| `retrain-link-predictor` | Retrain the link predictor | local-ml | — | queued | — | — |
+| `run-a-recipe` | Run the recipe | recipes | — | queued | yes | — |
+| `segment-lines` | Find lines | local-ml | kraken:blla | queued | — | Find lines on imported pages |
+| `thumbnail` | Make thumbnails | images | — | queued | — | — |
+| `tidy-the-run-history` | Tidy the run history (housekeeping) | database | — | queued | — | Tidy the run history |
+| `tie-text-to-lines` | Tie text to lines | local-ml | — | queued | yes | — |
+| `train-a-model` | Train a model | remote | — | queued | yes | — |
+| `train-on-this-mac` | Train a reader on this Mac | local-ml | kraken:train | queued | yes | — |
+| `train-regions-on-this-mac` | Train a layout model on this Mac | local-ml | yolo:train | queued | yes | — |
+| `try-a-stage` | Try a stage on the sample pages | tries | — | queued | — | — |
+| `vector_repair` | Repair search vectors | embed | embedder | queued | — | — |
+| `workflow` | Workflow run | local-ml | — | handed in | yes | Recipe run |
+| `workflow-step` | Step | local-ml | — | handed in | — | — |
+| `write-kept-export` | Update kept export | database | — | queued | — | — |
+| `write-to-folder` | Write to a synced folder | database | — | queued | — | — |
+
+41 kinds are queued and 11 handed in; 15 stop while running. One row stands for many jobs:
+"Processing imported pages" is the queue `derivatives` (`thumbnail`, `embed`, `nlp-draft`, `segment-lines`).
+
+- `activity.kinds.the-table-is-the-registry` — **[GAP]** (#5359) every registered job kind is a row of the table above,
+  with its name, its lane and what it is; a kind added, renamed or moved to another lane without its row fails a test.
+  Today the table is written by hand from one reading of the registry and nothing compares the two. Acceptance: the
+  test loads every module's kinds and fails naming a kind that has no row, a row that has no kind, or a name or lane
+  that differs. *Test:* to write, test_every_job_kind_is_in_the_spec_table (`fichero-server/tests/unit/jobs/`).
+- `activity.kinds.every-kind-has-a-name` — **[BROKEN]** (#5359) every kind has a name in words, so no row shows an id.
+  Today `ask-a-model` registers no name and the recipe's job list has none for it, so its row reads "ask-a-model".
+  Acceptance: no registered kind's name equals its id, and none holds a hyphen-joined or underscore-joined id.
+  *Test:* to write, test_every_job_kind_has_a_name_in_words (`fichero-server/tests/unit/jobs/`).
+- `activity.kinds.names-in-the-products-words` — **[GAP]** (#6441) a kind's name uses the words of the Recipe Designer
+  (recipe, step, tool) and of the graph (statement), says what is done and not how, and is the name of one kind only.
+  Today: "Workflow run" beside "Run the recipe"; "Embed claims and entities for search"; "Read names (NLP draft)",
+  "Put back the text of reading fields (repair)" and "Tidy the run history (housekeeping)" carry a note in brackets;
+  `find-lines` and `segment-lines` are both "Find lines". "Chain run" and "Batch" stay as they are until chains and
+  batches are settled (`architecture/one-path.md`, its question 4). Acceptance: the names in the Proposed column are
+  the registered names, and no two kinds share a name. *Test:* to write, test_job_kind_names_use_the_products_words
+  (`fichero-server/tests/unit/jobs/`).
 
 ## The one job model, the lanes, the throttle, durability and automatic work (carried from the former Activity spec, merged 2026-11-18)
 
@@ -1438,7 +1694,7 @@ The Activity window (`ActivityMonitorWindow.swift`) becomes a SwiftUI `Table` wi
   is waiting and the main reason, the last three errors, and the Mac's state (memory pressure,
   heat, battery, in use), read from the engine (`activity.popover.summary`). The separate lists — `ActivityJobRow` in the sidebar mode, `IngestProgressView`,
   `ConversionNotice`, Settings' download bars, `BackendWorkPill` — become views of the same rows or
-  are retired. Whether the `.activity` sidebar mode survives at all is an open question.
+  are retired. Whether the `.activity` sidebar mode survives at all is an open question. (Answered 2026-12-10: it does not, `activity.main-window.no-sidebar-mode`.)
 
 #### 3. Pause and start: global and per job
 
@@ -2410,7 +2666,7 @@ and node, not by job); a retry action for failed pages.
 - `activity.details.follows-the-row` — **[OK]** (#5561) the view follows the selected row: it
   changes when another row is selected, updates when the table's tree re-read updates that row,
   and opens no stream, poll or fetch of its own beyond the log read. Pinned: `fichero/Tests/Unit/general/Models/ActivityDetailsTests.swift` (a tree re-read on the change stream updates the same selection; no other read).
-- `activity.details.one-mount` — **[OK]** (#5561, #5560) the ⓘ button, double-click, the detail
+- `activity.details.one-mount` — **[OK]** (the mount in the Preview pane of the `.activity` mode goes with the mode, `activity.main-window.no-sidebar-mode`, 2026-12-10) (#5561, #5560) the ⓘ button, double-click, the detail
   below the table, the Preview pane of the `.activity` mode and the compact stack all mount this
   one view for the row's job id and library, and a job of its own has details like any run. Built: the details window, the detail below the table, the Preview pane, the compact stack, and the Reader (its log alone); a job of its own has details (pinned: `fichero/Tests/Unit/general/Models/ActivityDetailsTests.swift`, `ActivityTableTests`).
 - `activity.details.engine-carries-what-it-shows` — **[OK]** (#5561) every node of
@@ -3757,7 +4013,7 @@ Identifiers: `activity.window` · `activity.table` · `activity.row.<jobId>` · 
 4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: kept, re-found, flagged only if it cannot be found; never withdrawn automatically. **What happens to a claim a person confirmed when the text under it changes?** *Recommend:* keep
    it, re-find its excerpt in the new text the way highlights are re-found (`highlight_reanchor.py`),
    and flag it only if it cannot be found. Never withdraw a person's claim automatically.
-5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation (one path): retired once the window has the table. **Is the `.activity` sidebar mode kept?** *Recommend:* retire it once the window has the table;
+5. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation (one path): retired once the window has the table. The owner's ruling of 2026-12-10 retires it (`activity.main-window.no-sidebar-mode`). **Is the `.activity` sidebar mode kept?** *Recommend:* retire it once the window has the table;
    the island and the window are enough (modes → panes ruling: nodes, not modes).
 6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: a line of the starter recipes for handwritten material, so it is per project. **Kraken at import: on by default?** The 2026-09-04 ruling says yes; the code never wired it.
    *Recommend:* it becomes one line of the starter recipes for handwritten material, so the
@@ -3903,7 +4159,7 @@ Workflow-runner review, 2026-10-01 (read, one scheduled run reproduced, Kraken t
 - Depends on: none
 - Size: M
 
-`PaneKind.activity` with its scope; the kind switcher lists it; the sidebar mode's content becomes the pane; `ActivityJobsView` and the "activity-browser" opening selection deleted.
+`PaneKind.activity` with its scope; the kind switcher lists it; the sidebar mode's content becomes the pane; `ActivityJobsView` and the "activity-browser" opening selection deleted. Since 2026-12-10 Step 14.1 takes back the kind switcher's offer and the sidebar mode; the kind stays as what the Activity window is built from.
 
 #### Step 1.2 — the one outline table, versions as siblings (#6441)
 - Behaviours: `activity.pane.one-outline-table`, `activity.pane.versions-are-siblings`
@@ -4451,6 +4707,49 @@ already name. Nothing here blocks Stages 1 to 5; a step burns down with its issu
 
 The redefinition (Delete removes, Archive hides) and the rest of the verbs live in `activity-pane.md` (`activity.pane.archive-old-runs`, Stage 2).
 
+### Stage 12 — A row says its step (design review 2026-12-10; DRAFT until the owner rules)
+
+After `source/recipes-run.md` Step 7.1, which serves the name these rows show.
+
+#### Step 12.1 — Step rows, Tool rows and the made list say the step and the tool in words; the workflow's name only in the Details
+- Behaviours: `activity.names.step-row-says-the-step`, `activity.names.tool-row-says-the-tool-in-words`, `activity.names.workflow-name-only-in-the-details`
+- Tests: ActivityStepRowNameTests, ActivityToolRowNameTests, ActivityDetailsToolsLineTests (fichero/Tests/Unit/general/Views/Activity/, to write); test_job_tree_step_rows_carry_the_step_name (fichero-server/tests/unit/execution/, to write)
+- Size: M
+
+### Stage 13 — What the tree still hides (conventions review 2026-12-10; DRAFT until the owner rules)
+
+After the tree lines of "Ruled 2026-12-08" (#7330), which give the rows these steps act on.
+
+#### Step 13.1 — A cut reason is readable on the row; a fold row opens; no project says so
+- Behaviours: `activity.pane.cut-reason-is-readable-on-the-row`, `activity.pane.no-project-says-so`
+- Tests: ActivityRowReasonTests, ActivityMenuWordsTests (fichero/Tests/Unit/general/Views/Activity/Pane/, to write); fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneOutlineTests.swift, fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneFiltersTests.swift (extended)
+- Size: M
+
+#### Step 13.2 — A file row's verbs (after question 10)
+- Behaviours: `activity.pane.file-row-has-its-verbs`
+- Tests: fichero/Tests/Unit/general/Views/Activity/Pane/ActivityRowControlsTests.swift (extended)
+- Depends on: 13.1
+- Size: S
+
+### Stage 14 — Activity leaves the main window (owner 2026-12-10)
+
+Beside the other stages: it removes code and waits on none of them. Steps 1.1 and 5.8 built the offer this stage takes
+back. The Models pane goes in the same change (`models-and-compute-window.md`, Step 6.5).
+
+#### Step 14.1 — No Activity pane, mode or Inspector section in a main window; what is left opens the window (#6441)
+- Behaviours: `activity.main-window.no-pane-kind`, `activity.main-window.no-sidebar-mode`, `activity.main-window.no-inspector-section`, `activity.main-window.opens-the-window`
+- Tests: MainWindowHasNoActivityPaneTests, MainWindowHasNoActivityModeTests (fichero/Tests/Unit/general/Views/Shell/, to write); fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneKindTests.swift, fichero/Tests/Unit/general/Models/ActivityPane/ActivityWindowIsAPaneTests.swift, fichero/Tests/Unit/general/Views/Shell/PaneHeadKindSwitcherParityTests.swift (changed)
+- Size: M
+
+### Stage 15 — The job kinds and their names (surface review 2026-12-10; DRAFT until the owner rules)
+
+Beside the other stages: it changes names and adds tests, and waits on none of them.
+
+#### Step 15.1 — Every kind has a name in the product's words, and the table is kept by a test
+- Behaviours: `activity.kinds.every-kind-has-a-name`, `activity.kinds.names-in-the-products-words`, `activity.kinds.the-table-is-the-registry`
+- Tests: test_every_job_kind_has_a_name_in_words, test_job_kind_names_use_the_products_words, test_every_job_kind_is_in_the_spec_table (fichero-server/tests/unit/jobs/, to write)
+- Size: S
+
 ## Test matrix
 
 Fixture: two recorded job trees from the engine's route (a recipe run with two steps, one step retried on one page and re-run with another model; a second run touching one of the same pages), the run records behind them, and a pane list with one Activity leaf. Every test above reads these; none drives a live engine.
@@ -4472,3 +4771,8 @@ Fixture: two recorded job trees from the engine's route (a recipe run with two s
 ## Open questions — for the owner
 
 9. **Ruled** (manager 2026-11-30; the owner may change it): not built. Question 8 above sets how long history is kept; no setting is added until someone asks for one. Auto-archive of finished runs after N days: a setting, default OFF; wanted at all, and N?
+10. **A file row's verbs (UX review 2026-12-10).** `activity.run.failed-page-inline` gives a failed page "exactly Restart and Show Page". Should every file row offer Show Page, and a failed one Copy Details as well, in its context menu and in Project › Activity (`activity.pane.file-row-has-its-verbs`)? Recommended: yes.
+11. **Where the Table / Graph / Visual switch sits (UX review 2026-12-10).** In the content above the table, as built, or in the window's toolbar? Recommended: the toolbar (no main window has the pane, decision 43).
+12. **A workspace saved with an Activity, Activity Graphs or Models leaf (2026-12-10).** Once no main window shows those panes, what does such a workspace do when it is restored? Recommended: it opens without that leaf, the neighbouring pane taking its room, and nothing else opens by itself.
+13. **The compact stack's Activity screen (2026-12-10).** An iPhone, and an iPad in one narrow window, have no second window to open. Does the compact stack keep its Activity screen there? Recommended: yes, on a device with one window only; the Mac's main window loses it with the mode.
+14. **The names of the job kinds (surface review 2026-12-10).** The table under "the job kinds and their names" proposes seven new names. Are they right, and should the two ids spelled with an underscore (`kg_metrics`, `vector_repair`) be respelled with a hyphen like the rest, which changes stored rows? Recommended: take the seven names; leave the two ids, which no person sees.

@@ -190,8 +190,8 @@ filters Activity by `model:`.
 ### A. The window and its bones
 
 - `models.window.is-activitys-shape` — **[OK]** (#6588, #4307) the window is a `NavigationSplitView` with a source
-  list (Models: All Models, Usable now, Bookmarked, Found; Providers; Places, Work), the one table and the Inspector, laid out by a pane kind (`PaneKind.models`) so a main
-  window can show it as a pane; the toolbar leads with Activity's run controls; the bottom bar is the filter.
+  list (Models: All Models, Usable now, Bookmarked, Found; Providers; Places, Work), the one table and the Inspector, laid out by a pane kind (`PaneKind.models`), which the window alone uses: no main
+  window shows it as a pane (owner 2026-12-10, `models.main-window.no-models-pane`); the toolbar leads with Activity's run controls; the bottom bar is the filter.
   *Test:* `ModelsWindowLayoutTests.swift` (the three sections, the pane kind, the Inspector follows the selection). **Built:** the sidebar's three sections and the rule that groups the one list under each item (`ModelsWindowModel`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift`. **Also built:** the `Window` scene "Models & Cluster" (Window menu, id `models-cluster`), `PaneKind.models`, `ModelsPaneView` (the `NavigationSplitView`, the one table of size, memory, fits here, account, using now and last failed, and the Inspector), reading the one list through `ModelsAnswerStore`, which Activity's Models tree shares. Tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift` (the window id and title, the pane kind, the sidebar from the model, the needs-you sort, the Inspector following the selection, the shared store) and `ActivityWindowSelectionStateTests.swift` (the scene is a `Window` that removes its commands; the main scene's Window menu opens it). **Also written, without a view test:** the Models section (Usable now the default item, Bookmarked, Found), its Search field and a button column on the rows. **Also built (2026-12-09):** in the Models & Cluster window the toolbar leads with Activity's run controls
   (`ActivityRunControlsBar`) and ends with the search (the owner's ruling: the filter is the toolbar's search there; the
   pane in a main window keeps the bottom field); the This Mac line carries Activity's own pressure row
@@ -380,6 +380,67 @@ toolbar's search field, whose results are listed in the sidebar instead (questio
   names); Settings has no clusters view and no "Where models run". *Test (to write):* extend
   `AISettingsPlacementTests.swift` (no cluster control is reachable from Settings).
 
+### A5. Destructive verbs, sheets and the layout, against the Mac's conventions (review 2026-12-10; DRAFT until the owner rules)
+
+The Models window's part of `reviews/2026-12-10-ux-review-first-pass.md` (section 7), asked for by the owner on
+2026-12-10 (paraphrased: the Models & Providers window is weak; judge it against the Mac's conventions). The review was
+read from the code at d27c9306da; its screenshots are still to take (its Step U0). The three lines below each apply a rule
+the window already follows somewhere else, so they wait for no answer. The layout it proposes is A4's with three additions
+and is questions 4 to 6 at the end of this file, not lines.
+
+- `models.destructive.asks-first-everywhere` — **[GAP]** (#6588; UX review 2026-12-10; file: U7 of the review) app. Deleting a
+  downloaded model behaves the same at every door: Setup › Downloads shows the alert the table's Delete shows ("Delete this
+  model?", with the disk it frees and, when a recipe uses it, the steps: `models.manage.delete-a-model`), and Cancel is the
+  default button. Acceptance: Delete on a downloaded model in Setup › Downloads shows that alert and deletes nothing until
+  it is confirmed; Cancel leaves the model installed. *Not built:* the Downloads page's Delete calls the store at once
+  (`Views/Settings/AI/LocalModelsSettingsView.swift:94-96`), while the table asks (`Views/ModelsWindow/ModelsPaneView.swift:45-56`).
+  *Tests (to write):* `ModelsDeleteAsksTests` in fichero/Tests/Unit/general/Views/ModelsWindow/ (both doors set the one
+  confirmation; nothing is deleted before it is answered).
+- `models.defaults.reset-asks-first` — **[GAP]** (#6588; UX review 2026-12-10; file: U7 of the review) app. Reset All Defaults is
+  titled "Reset All Defaults…" and asks first: the alert says how many defaults are set and that each kind of work goes back to
+  the app's own choice; Cancel is the default button. Acceptance: with three defaults set, the button shows the alert naming
+  three; Cancel changes none; Reset clears the three. *Not built:* the button resets at once
+  (`Views/Settings/AI/AISettingsView+Tabs.swift:200-202`). *Tests (to write):* a reset case in
+  `AISettingsDefaultsSurfaceTests` (the count in the alert; nothing reset before it is answered).
+- `models.sheet.esc-cancels` — **[GAP]** (#6588; UX review 2026-12-10; file: U7 of the review) app. In every sheet of the window
+  Esc is Cancel and Return is the default button, and the toolbar button for the Inspector is titled by what a click does
+  (Show Inspector, Hide Inspector), as the main window's is. Acceptance: Esc closes Add by ID or URL with nothing added.
+  *Not built:* that sheet's Cancel has the cancel role and no key (`Views/ModelsWindow/ModelsAddByAddressSheet.swift:19`); the
+  cluster and sign-in sheets have both keys (`Views/Settings/AI/AddClusterSheet.swift:51-66`,
+  `Views/Settings/AI/HpcSignInSheet.swift:46-57`); the toolbar button reads "Inspector"
+  (`Views/ModelsWindow/ModelsPaneView.swift:73-92`). *Tests (to write):* a cancel-key case in `ModelsWindowAddByAddressTests`;
+  the Inspector button's two titles in `ModelsWindowLayoutTests`.
+
+Found and owed to lines that exist: a key or a default that does not save is red text in the page
+(`Views/Settings/AI/AISettingsView.swift:61-66,167`, the provider pages' `store.failure`), where
+`affordances.failure.alert-names-what-and-why` (settled 2026-11-28) asks for an alert; two searches (the Search Online button
+and the "Search models" field) where `models.sidebar.search-finds-local-and-online` has one.
+
+Proposed (questions 4 to 6): one name; one Add control with a remove beside it; Work's two items as filters over the
+table; Default Models as one table.
+
+```
+┌ Models & Providers ───────────────  [+▾]  Show Inspector ── [⌕ Search models             ] ┐
+│ MODELS                  │ [ This Mac | My Providers | Online ]       the search's scope    │
+│  All Models             │ Name            Where     Size   Memory  Fits here │ Inspector  │
+│  Usable Now             │ ▾ Kraken …      This Mac  1.2 GB  …      Yes       │            │
+│  Bookmarked             │                                                    │            │
+│ PROVIDERS  (one each)   │                                                    │            │
+│ CLUSTERS   (one each)   │                                                    │            │
+│ SETUP                   │                                                    │            │
+│  Default Models         │                                                    │            │
+│  Downloads              │                                                    │            │
+│ [+▾] [−]                │  Filter: ( Running now ) ( Failed today )          │            │
+└─────────────────────────┴────────────────────────────────────────────────────┴────────────┘
+  [+▾]  Provider…   Model by ID or URL…   Cluster…   Another Mac…
+
+Setup › Default Models:   Kind of work     Model                        Where
+                          Text             Claude Sonnet              ▾ Anthropic
+                          Vision           Kraken (Spanish hands)     ▾ This Mac
+                          Audio            Not set                    ▾ —
+                                                                        [Reset All Defaults…]
+```
+
 ### B. What a row says
 
 - `models.row.installed-means-it-loads` — **[PARTIAL]** (#6591; `activity.download.installed-means-it-loads` owns the
@@ -547,6 +608,28 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
   fichero-server/tests/unit/api/ (the settings a Kraken, a YOLO and a cloud card offer; a refused value; Reset; the
   run's record), and ModelRunSettingsTests.swift (the rows drawn from the answer).
 
+### H. A window only, never a pane of the main window (owner 2026-12-10)
+
+- `models.main-window.no-models-pane` — **[GAP]** (#6588; `activity.main-window.no-pane-kind` in `activity-pane.md`; app)
+  the Models window is a window only (Window menu, beside the main window and the Activity window): no pane head of a main
+  window offers Models in its kind switcher, no main window mounts `ModelsPaneView`, a workspace holds no Models leaf
+  (`activity-pane.md`, question 12), and nothing in a main window's sidebar or Inspector stands in for it. A main window
+  reaches it only by opening it: the Window menu, Settings' link, the deep links that land on a model or a provider, and
+  Activity's Models tree. Hosted today, and removed by this line (paths under `fichero/fichero/`):
+  `Views/Shell/ContentView/Layout/PaneSpec.swift` (`Kind.selectableKinds` offers `models`),
+  `Views/Shell/ContentView/Layout/ContentView+PaneSpecs.swift` (`modelsPane`, which mounts `ModelsPaneView()` in a main
+  window's leaf), `Views/Shell/ContentView/Layout/PaneFocus.swift` (`models`),
+  `Views/Shell/ContentView/ContentView+StateDisplay.swift`, `App/Menus/UndoRouting.swift` and
+  `Views/Shell/WindowLayout/WorkspaceLayoutPreview.swift` (the arms that name the kind in a main window),
+  `Models/PaneList.swift` (`PaneKind.models` as a leaf a main window's pane list may hold) and
+  `Views/ModelsWindow/ModelsPaneView.swift` (what `ownWindow` switches for the pane: the bottom filter field of #3163 and
+  the missing run controls). The kind stays only as what the window is built from. The work is the one issue
+  "Remove the Activity and Models panes from the main window (owner ruling 2026-12-10)", filed from `_issue-actions/activity-pane.txt` when
+  this lands. Acceptance: the kind menu of every pane head in a main window lists no Models; the main window's view tree
+  holds no `ModelsPaneView`; the window opens from the Window menu and from Settings as before. *Test:*
+  MainWindowHasNoModelsPaneTests (fichero/Tests/Unit/general/Views/Shell/, to write);
+  `ModelsWindowSceneTests.swift` and `ModelsWindowLayoutTests.swift` changed to say the kind is not offered.
+
 ## Build order
 
 ### Stage 1 — The window over the one list
@@ -662,12 +745,23 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
 - Depends on: 6.2, 3.1
 - Size: M
 
+#### Step 6.4 — Destructive verbs ask first; Esc cancels every sheet (conventions review 2026-12-10)
+- Behaviours: `models.destructive.asks-first-everywhere`, `models.defaults.reset-asks-first`, `models.sheet.esc-cancels`
+- Tests: ModelsDeleteAsksTests (fichero/Tests/Unit/general/Views/ModelsWindow/, to write); fichero/Tests/Unit/general/Views/Settings/AISettingsDefaultsSurfaceTests.swift, fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowAddByAddressTests.swift, fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift (extended)
+- Depends on: 2.5
+- Size: S
+
+#### Step 6.5 — The Models pane leaves the main window (owner 2026-12-10; #6588)
+- Behaviours: `models.main-window.no-models-pane`
+- Tests: MainWindowHasNoModelsPaneTests (fichero/Tests/Unit/general/Views/Shell/, to write); fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift, fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift (changed)
+- Size: S
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
 |-----|---------------|------|------|
 | Pure rule (Swift) | y | the row's glyph from `loaded`/`active`/`broken`/account; the one button is the fix; needs-you first | `fichero/Tests/Unit/general/Views/ModelsWindow/` |
-| Availability (Swift) | y | the window opens from Settings and from Activity's Models tree; the pane kind is offered | the same |
+| Availability (Swift) | y | the window opens from Settings and from Activity's Models tree; no main window offers the pane kind (`models.main-window.no-models-pane`) | the same |
 | Backend (pytest) | y | the one list's fields; "—" for the unmeasured; fits here from injected memory; account from a stub probe | `fichero-server/tests/unit/api/test_activity_models_6588.py` and the files named above |
 | MCP | y | `fichero_local_models`, `fichero_providers`, `fichero_hpc_clusters` read the same facts | `fichero-mcp/tests/test_mcp_generated.py` |
 | CLI | n | — | — |
@@ -693,9 +787,20 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
 ## Open questions for the owner
 
 1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the pane kind first. **Window or pane first?** Recommended: the pane kind first (Activity's own rule, `activity.window.views-are-panes`),
-   with the window as that pane plus the Inspector; the Settings button opens the window.
+   with the window as that pane plus the Inspector; the Settings button opens the window. **Superseded in part 2026-12-10 (owner):** the window only; no main window shows the pane (`models.main-window.no-models-pane`).
 2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: it stays; the window shows it read-only. **Does the HF monthly cap stay in Settings with the cloud caps, or move with the token?** Recommended: stays (a cap is
    a preference); the window shows it read-only on the Hugging Face Jobs row.
 3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation, and "delete anyway" stays as built (#6588): offered only behind the confirmation that names the steps, beside Choose for…. **Delete a model that a step's default names?** Recommended: refuse with the step named and offer Choose for….
    Built so far (engine, #6588): the delete answers 409 naming the steps and deletes with `?confirm=true`; Choose for… is
    not built. The question stays open for the owner: whether "delete anyway" stays offered beside Choose for….
+4. **The window's name (UX review 2026-12-10).** The code says "Models & Cluster", this spec's title "Models and Cluster", its
+   file name models-and-compute, and the owner's request of 2026-12-10 "Models & Providers". Recommended: **Models &
+   Providers**, used in the window's title, the Window menu, the Settings link and this spec, renamed in one commit.
+5. **One Add control and one search (UX review 2026-12-10).** Today: Search Online and Add by id or URL… in the toolbar, Add
+   a Cluster… in the sidebar's list, Add Provider at its foot, and no way to remove a provider. Recommended: one + pop-up
+   (Provider…, Model by ID or URL…, Cluster…, Another Mac…) with a − for the selected provider or cluster, and A4's one
+   search field with a scope bar (This Mac, My Providers, Online); Work's Running now and Failed today become filters over
+   the table.
+6. **Default Models as one table (UX review 2026-12-10).** Today ten groups, each a provider pop-up and a model pop-up.
+   Recommended: one table, a row per kind of work (kind, model, where), the model chosen from one pop-up grouped by
+   provider.

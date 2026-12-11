@@ -82,7 +82,7 @@ def load(rules: dict) -> Cfg:
 
 def size_after(size: int, res: Result, cfg: Cfg) -> int:
     """The next train's size: unchanged after a base red (no step was to blame) or an infra or interrupted result, else next_size."""
-    return size if res.base_red or res.result in ("infra", "interrupted") else next_size(size, verdict(res), cfg)
+    return size if res.base_red or res.tooling or res.result in ("infra", "interrupted") else next_size(size, verdict(res), cfg)
 
 
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
@@ -137,6 +137,7 @@ class Result:
     extra_runs: int = 0                          # rung runs beyond the first pass over the candidate
     result: str = ""                             # green | red | conflict | unresolved
     ci: dict = field(default_factory=dict)       # local.ci.train-lands-on-green-checks: the hosted checks of the candidate
+    tooling: bool = False                        # a rerun of the failing cases ran no test: the train judged nothing, no step rides alone for it
     base_red: bool = False                       # the land branch was red on the same Swift selection: the size is unchanged
     aside: list = field(default_factory=list)    # app steps set aside on a Swift NOT RUN while the rest landed: they wait again
     runner: str = ""                             # infra: the runner whose rung proved nothing
@@ -164,8 +165,14 @@ class Infra(OutOfTime):
     """A rung proved nothing about the steps (not run, ran no case, lost its runner) and its retry on another runner did too: result `infra`."""
 
 
+class Tooling(OutOfTime):
+    """local.train.whole-tests-against-base: a rerun of the failing cases executed no test (ids not rooted where it runs): the
+    search proved nothing, so the train ends unresolved with its own row and no step is sent back."""
+
+
 NO_VERDICT = ("cancelled", "swift-held", "infra", "interrupted")  # results that say nothing about the steps: no size memory, no recent list, no ride
 INTERRUPT = threading.Event()  # set when the loop stops: the train ends `interrupted` at its next rung
+RERUN_NO_TEST = "the rerun executed no test case"
 INFRA_WORDS = re.compile(r"no tests ran|collected 0 items|\b0 tests? (?:ran|executed)\b", re.I)
 
 
@@ -233,6 +240,11 @@ def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
     if len(e.args) >= 3 and e.args[2] == "interrupted":
         res.again, res.result, res.why = [s["key"] for s in steps if s["key"] not in res.back], "interrupted", "the loop stopped"
         res.bisect.append(f"interrupted by a loop stop {'%.0f' % (clock() - e.args[1])} s in: the steps wait for the next train")
+        return res
+    if isinstance(e, Tooling):
+        res.again, res.result, res.why = [s["key"] for s in steps if s["key"] not in res.back], "unresolved", "the rerun of the failing cases ran no test"
+        res.tooling = True
+        res.bisect.append("unresolved by tooling: the rerun of the failing cases ran no test, so it judges nothing: no step is sent back")
         return res
     if isinstance(e, BaseRed):
         res.again, res.result, res.base_red = [s["key"] for s in steps if s["key"] not in res.back], "unresolved", True
@@ -371,6 +383,15 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
 MAX_SEARCHES = 3  # culprit searches one train makes: the first red, then a rest that is still red, then once more
 
 
+def _held(res, t_start, row, out):
+    """A rerun of the failing cases that did not give a verdict (`ok is None`): one that ran no test is unresolved by tooling with its own
+    row; any other is held (no runner, base not run, base red, out of time), never a red."""
+    if RERUN_NO_TEST in out:
+        row["unresolved_by_tooling"] = True
+        raise Tooling(res, t_start, out)
+    raise (BaseNotRun if row.get("base_not_run") else BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
+
+
 def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, touches_swift, touches, reds_of) -> Result:
     """Every red of the candidate (`reds`: (rung, output, new cases), in RUNG_ORDER) is searched for its step, the culprit goes back, and
     the rest runs again; a rest that is still red is searched again (at most MAX_SEARCHES). Nothing lands while any chain's red stands:
@@ -416,8 +437,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             t0 = clock()
             ok, out = rung(name, c, only=sorted(new))
             res.rungs.append(row := _row(rung, name, ok, out, round(clock() - t0, 1), "search", c))
-            if ok is None:  # held: no runner, never a red
-                raise (BaseNotRun if row.get("base_not_run") else BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
+            if ok is None:
+                _held(res, t_start, row, out)
             res.bisect.append(f"{s['key']} alone, {f'the {len(new)} new case(s)' if new else 'the suites its diff affects'}: {'green' if ok else 'red'}")
             if not ok:
                 culprit = s
@@ -438,7 +459,7 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             ok, out = rung(name, cur[0], only=sorted(new))
             res.rungs.append(row := _row(rung, name, ok, out, round(clock() - t0, 1), "flaky", cur[0]))
             if ok is None:
-                raise (BaseNotRun if row.get("base_not_run") else BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
+                _held(res, t_start, row, out)
             res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
             if ok:
                 if name == "swift-tests":
@@ -448,6 +469,9 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
                     journal.append("flaky", train=tid, rung=name, cases=sorted(new), detail=f"{len(new)} case(s) of {name} red on {tid}'s candidate, "
                                    f"green alone and on a rerun: {', '.join(sorted(new))}"[:600])
                 return "flaky", {}, None, True
+        if culprit is None and len(keep) == 1:  # local.train.whole-tests-against-base: red on the candidate and not flaky: it is that step's, no search
+            culprit = keep[0]
+            res.bisect.append(f"{name}: a one-step train: the red is {culprit['key']}'s")
         if culprit is None and name not in ("swift-tests", "ui-smoke") and not touching and len(remaining) > 1:
             # no step alone fails it and none touches it: the rest is split like the candidate (halves, then single steps), never left unresolved
             res.bisect.append(f"no step alone fails the new {'cases' if name != 'guards' else 'guard reds'}: the rest is bisected over prefixes")
@@ -889,6 +913,12 @@ def budget(n: int) -> int:
     return math.ceil(math.log2(n)) + 1 if n > 1 else 0
 
 
+def whole_dirs(files: list[str], cfg, owed=()) -> tuple:
+    """The whole-tests selection of a train: the dirs its diff maps to and every test its steps owe (local.train.whole-tests-against-base)."""
+    from fichero_builder import check_tool
+    return tuple(sorted({*check_tool._whole_tests(files, cfg), *owed}))
+
+
 def swift_changed(files: list[str], build_paths: tuple) -> bool:
     return bool(build_paths) and any(f.startswith(tuple(build_paths)) for f in files)
 
@@ -984,7 +1014,7 @@ def _writable(tree) -> None:
 
 
 def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False, area: str = "",
-                 infra: bool = False, python_at_once: bool = False):
+                 infra: bool = False, python_at_once: bool = False, owed: dict | None = None):
     """(merge, rung, rungs_for) over the engine repo, as the ladder runs them: jailed, in a scratch tree of the candidate. `rung` carries
     `touches_swift(head)` for the Swift search; a swift-tests run is cut at `deadline`. `infra` ([train].infra_is_not_red): every command of a
     rung ends at `deadline` (its process group killed), no engine test falls back to this Mac, and a rung that proved nothing returns
@@ -1083,13 +1113,13 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 if r["unplaced"]:
                     return None, f"whole-tests: NOT RUN: no whole-tests dir or tree path holds {', '.join(r['unplaced'])}"
                 if r["ok"]:
-                    return (None, f"whole-tests: NOT RUN: the rerun executed no test case\n{said[-600:]}") if INFRA_WORDS.search(said) else (True, said)
+                    return (None, f"whole-tests: NOT RUN: {RERUN_NO_TEST}\n{said[-600:]}") if INFRA_WORDS.search(said) else (True, said)
                 if r["timed_out"]:
                     return None, f"whole-tests: NOT RUN: the rerun timed out\n{said[-600:]}"
                 if named & set(only):
                     return False, said
                 if not named:
-                    return (None, f"whole-tests: NOT RUN: the rerun executed no test case\n{said[-600:]}") if INFRA_WORDS.search(said) else (False, said)
+                    return (None, f"whole-tests: NOT RUN: {RERUN_NO_TEST}\n{said[-600:]}") if INFRA_WORDS.search(said) else (False, said)
                 # only other cases are red: the selected ones count as passing only when the output shows each of them passed
                 if all(f"PASSED {i}" in said for i in only):
                     return True, said
@@ -1114,6 +1144,10 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     return None, "swift-tests: NOT RUN: the diff compiles Swift, no suite is affected and no [check].swift_smoke is set"
                 sel = list(cfg.swift_smoke)
                 facts.last = {"selection": f"no suite affected: the smoke set, {len(sel)} suite(s)"}
+            if name == "swift-tests" and sel is None and cfg.swift_smoke and not check_tool.swift_whole_why(files, cfg, types is not None):
+                # more than SWIFT_SELECT_MAX suites: the smoke set; the whole plan is the tip watch's and the daily build's
+                sel = list(cfg.swift_smoke)
+                facts.last = {"selection": f"more than {check_tool.SWIFT_SELECT_MAX} suites: the smoke set, {len(sel)} suite(s); the whole plan is for the tip watch and the daily build"}
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, rows_only=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7); the unit tests need no GUI proof (#6589), only ui-smoke does
@@ -1176,7 +1210,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         """local.train.whole-tests-against-base: every [check.whole_tests] dir the combined diff owes, once on the candidate; a red is
         judged on the train's base, kept per base sha and selection: red only for cases that fail here and pass there."""
         from fichero_builder import ci
-        dirs = check_tool._whole_tests(files, cfg)
+        dirs = whole_dirs(files, cfg, owed_now())
         if not dirs:  # the steps owe dirs (rungs_for judged them), the candidate's diff names none: nothing ran, so it is not green
             return None, "whole-tests: NOT RUN: the candidate's diff is under no [check.whole_tests] prefix, so no dir ran"
         facts.last = {"dirs": list(dirs)}
@@ -1246,6 +1280,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     heads_now: list = []
 
+    def owed_now() -> list:  # what the steps in this selection owe, by head (the spec's `owed`)
+        return [t for h in heads_now for t in (owed or {}).get(h, ())]
+
     def guards_on(sha: str, names: list[str]) -> dict:
         """Only `names` of the guards, over a scratch tree of `sha` (the train's base)."""
         tree = None
@@ -1299,7 +1336,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def rungs_for(heads):
         heads_now[:] = list(heads)
         files = sorted({f for h in heads for f in _git(repo, "diff", "--name-only", f"{base}...{h}").stdout.split()})
-        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, check_tool._whole_tests(files, cfg), scans, bool(cfg.ui_smoke), area)
+        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, whole_dirs(files, cfg, owed_now()), scans, bool(cfg.ui_smoke), area)
         if "swift-tests" in names and cfg.swift_tests and cfg.swift_canary and "t" not in canary:  # beside the guards: a fit runner costs no wall time
             canary["t"] = threading.Thread(target=check_tool.swift_canaries, args=(repo, cfg), name=f"canary-{tid}")
             canary["t"].start()

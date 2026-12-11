@@ -1470,6 +1470,7 @@ def register_generated_openapi_commands(
         ctx: typer.Context,
         document_id: Optional[str] = typer.Option(None, '--document-id', help='Document Id.'),
         folder_id: Optional[str] = typer.Option(None, '--folder-id', help='Folder Id.'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="only these row ids (a change event's annotation_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
         kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
         min_rating: Optional[int] = typer.Option(None, '--min-rating', help='Min Rating.'),
         page_id: Optional[str] = typer.Option(None, '--page-id', help='Page Id.'),
@@ -1481,6 +1482,7 @@ def register_generated_openapi_commands(
             params = {
                 "document_id": document_id,
                 "folder_id": folder_id,
+                "ids": _list_values(ids),
                 "kind": kind,
                 "min_rating": min_rating,
                 "page_id": page_id,
@@ -1765,6 +1767,7 @@ def register_generated_openapi_commands(
     def artifacts_list_all_get(
         ctx: typer.Context,
         artifact_type: Optional[str] = typer.Option(None, '--artifact-type', help='Filter by artifact type.'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these artifact ids (a change event's artifact_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
         limit: Optional[int] = typer.Option(None, '--limit', help='Max results.'),
         offset: Optional[int] = typer.Option(None, '--offset', help='Offset for pagination.'),
         run_id: Optional[str] = typer.Option(None, '--run-id', help='Filter by producing workflow run (thread id, #4313)'),
@@ -1775,6 +1778,7 @@ def register_generated_openapi_commands(
             endpoint_path = "/api/artifacts/"
             params = {
                 "artifact_type": artifact_type,
+                "ids": _list_values(ids),
                 "limit": limit,
                 "offset": offset,
                 "run_id": run_id,
@@ -12752,6 +12756,7 @@ def register_generated_openapi_commands(
     def notes_list_notes_get(
         ctx: typer.Context,
         folder_id: Optional[str] = typer.Option(None, '--folder-id', help='Folder Id.'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="only these row ids (a change event's note_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
         kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
         linked_claim_id: Optional[str] = typer.Option(None, '--linked-claim-id', help='Linked Claim Id.'),
         linked_document_id: Optional[str] = typer.Option(None, '--linked-document-id', help='Linked Document Id.'),
@@ -12766,6 +12771,7 @@ def register_generated_openapi_commands(
             endpoint_path = "/api/notes"
             params = {
                 "folder_id": folder_id,
+                "ids": _list_values(ids),
                 "kind": kind,
                 "linked_claim_id": linked_claim_id,
                 "linked_document_id": linked_document_id,

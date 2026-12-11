@@ -13,7 +13,9 @@
 > Scope with other specs: the guards that COUNT dead and duplicate code are `harness/code-organization.md`, section G
 > (`code-org.dead.*`, `code-org.dup.*`, `code-org.review.monthly-numbers`). This spec owns the REMOVALS those counts
 > fall by, and the rule for new work. Three findings are already a behaviour of another spec and stay there (table
-> "Owned by another spec"); they get no second line here.
+> "Owned by another spec"); they get no second line here. The shape the API is left in once the route modules of
+> section D are gone (the areas, the names, the door for a write, the classes of an operation the app does not call) is
+> `architecture/server-api.md`; this spec keeps the removals.
 
 ## Intent
 

@@ -4311,6 +4311,7 @@ class Database(DatabaseEmbeddingMixin):
         artifact_type: str | None = None,
         run_id: str | None = None,
         step_name: str | None = None,
+        ids: list[str] | None = None,
         hide_trashed: bool = False,
         limit: int,
         offset: int = 0,
@@ -4348,6 +4349,13 @@ class Database(DatabaseEmbeddingMixin):
             if value is not None:
                 clauses.append(f"{column} = ${column}")
                 params[column] = value
+        if ids is not None:
+            # ``ids=[]`` matches nothing: a change event that names no row fetches no row.
+            if not ids:
+                return [], 0
+            marks = ", ".join(f"$artifact_id{index}" for index in range(len(ids)))
+            clauses.append(f"id IN ({marks})")
+            params.update({f"artifact_id{index}": value for index, value in enumerate(ids)})
         if hide_trashed:
             clauses.append(
                 "(document_id IS NULL OR document_id NOT IN (SELECT id FROM documents WHERE deleted_at IS NOT NULL))"

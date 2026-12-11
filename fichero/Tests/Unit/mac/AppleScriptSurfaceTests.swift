@@ -42,8 +42,9 @@ final class AppleScriptSurfaceTests: XCTestCase {
     func testEveryCocoaCommandClassExistsInSource() throws {
         let sdef = try Self.sdef()
         let services = try AppSource.root().appendingPathComponent("Services")
-        let sources = try FileManager.default
-            .contentsOfDirectory(at: services, includingPropertiesForKeys: nil)
+        // Recursive: the generated verbs' one class lives in Services/AppleScript/.
+        let walker = try XCTUnwrap(FileManager.default.enumerator(at: services, includingPropertiesForKeys: nil))
+        let sources = try walker.compactMap { $0 as? URL }
             .filter { $0.pathExtension == "swift" }
             .map { try String(contentsOf: $0, encoding: .utf8) }
             .joined(separator: "\n")
@@ -162,6 +163,68 @@ final class AppleScriptSurfaceTests: XCTestCase {
     func testNoWindowErrorIsSelfDescribing() {
         let message = String(describing: FicheroUICapture.CaptureError.noWindow)
         XCTAssertTrue(message.contains("window"))
+    }
+}
+
+/// `audit.app-intents-use-typed-entities-not-raw-ids` (#3304): an intent parameter that names a record is
+/// an AppEntity with a query, never a typed id, and the delete intent asks before it runs. Source scan:
+/// the intents need a running app to execute.
+final class ActionIntentsTypedEntitiesTests: XCTestCase {
+
+    private func intentsSource() throws -> String {
+        let url = try AppSource.root().appendingPathComponent("Intents/FicheroActionIntents.swift")
+        return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    func testNoIntentParameterIsARawRecordId() throws {
+        let source = try intentsSource()
+        let rawId = /@Parameter\(title: "[^"]*\bIDs?"\)/
+        XCTAssertTrue(source.matches(of: rawId).isEmpty, "an intent parameter is titled as a raw id")
+        for entity in ["EntityAppEntity", "DocumentAppEntity", "WorkflowAppEntity"] {
+            XCTAssertTrue(source.contains(entity), "no intent takes a \(entity)")
+        }
+    }
+
+    func testEveryRecordEntityHasAQuery() throws {
+        let url = try AppSource.root().appendingPathComponent("Intents/FicheroAppEntities.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        for entity in ["DocumentAppEntity", "EntityAppEntity", "WorkflowAppEntity"] {
+            XCTAssertTrue(source.contains("struct \(entity): AppEntity"), entity)
+        }
+        XCTAssertGreaterThanOrEqual(source.matches(of: /static let defaultQuery/).count, 3)
+    }
+
+    func testDeleteIntentRequestsConfirmationBeforeInvoking() throws {
+        let source = try intentsSource()
+        let confirm = try XCTUnwrap(source.range(of: "requestConfirmation("))
+        let invoke = try XCTUnwrap(source.range(of: "invokeAuditedAction(\"document.delete\""))
+        XCTAssertLessThan(confirm.lowerBound, invoke.lowerBound)
+    }
+}
+
+/// `audit.applescript-is-a-door-onto-the-action-layer` (#5262): every generated engine verb runs the one
+/// `FicheroActionCommand`, which sends the action through `POST /api/actions/invoke`. Source scan.
+final class ActionVerbsRunThroughInvokeTests: XCTestCase {
+
+    private func source(_ name: String) throws -> String {
+        try String(contentsOf: try AppSource.root().appendingPathComponent(name), encoding: .utf8)
+    }
+
+    func testGeneratedVerbsAreBoundToTheOneActionCommand() throws {
+        let sdef = try source("Fichero.sdef")
+        let generated = try XCTUnwrap(sdef.range(of: "BEGIN GENERATED ACTION VERBS"))
+        let bound = sdef[generated.upperBound...].components(separatedBy: "<cocoa class=\"FicheroActionCommand\"/>")
+        XCTAssertGreaterThan(bound.count, 50)
+        XCTAssertTrue(try source("Services/AppleScript/FicheroActionCommand.swift").contains("@objc(FicheroActionCommand)"))
+    }
+
+    func testTheActionCommandInvokesThroughTheBridgeNotAHandWrittenRoute() throws {
+        let command = try source("Services/AppleScript/FicheroActionCommand.swift")
+        XCTAssertTrue(command.contains("ActionVerbTable.actionForVerb[verb]"))
+        XCTAssertTrue(command.contains("AppleScriptBridge.shared.invokeAction(name: action"))
+        let bridge = try source("Services/AppleScriptSupport.swift")
+        XCTAssertTrue(bridge.contains("invokeActionApiActionsInvokePost"))
+        XCTAssertTrue(bridge.contains("xFicheroClient: \"applescript\""))
     }
 }
 #endif

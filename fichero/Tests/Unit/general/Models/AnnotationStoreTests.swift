@@ -289,4 +289,49 @@ final class AnnotationStoreTests: XCTestCase {
         let requests = MockTransportURLProtocol.recorded()
         XCTAssertEqual(requests.count, 1, "a failed promote must not attempt the follow-up merge fetch")
     }
+
+    // MARK: - apply: events splice the rows they name (#7234)
+
+    private static func annotationEvent(_ type: String, annotationIds: [String], documentIds: [String]) throws -> ChangeEvent {
+        let payload: [String: Any] = [
+            "type": type, "actor": "test", "annotation_ids": annotationIds, "document_ids": documentIds
+        ]
+        return try JSONDecoder().decode(ChangeEvent.self, from: JSONSerialization.data(withJSONObject: payload))
+    }
+
+    /// An `annotation.created` event for the loaded scope fetches that one annotation by id and inserts it:
+    /// one request, filtered by the id, no scope list fetch.
+    func testACreatedEventFetchesTheNamedAnnotationByIdAndSplicesIt() async throws {
+        let store = await Self.storeScopedToDocument("doc-1")
+        let list = try JSONSerialization.data(withJSONObject: [
+            "items": [try JSONSerialization.jsonObject(with: Self.annotationJSON(id: "a5", documentId: "doc-1"))],
+            "count": 1
+        ])
+        MockTransportURLProtocol.reset([Stub(pathContains: "/api/annotations", method: "GET", status: 200, body: list)])
+
+        store.apply(try Self.annotationEvent("annotation.created", annotationIds: ["a5"], documentIds: ["doc-1"]))
+        for _ in 0..<50 where MockTransportURLProtocol.recorded().isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        try await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertEqual(store.annotations.map(\.id), ["a5"])
+        let requests = MockTransportURLProtocol.recorded()
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertTrue(requests.first?.url?.query?.contains("ids=a5") == true)
+    }
+
+    /// An `annotation.deleted` event drops the named row in place and fetches nothing.
+    func testADeletedEventRemovesTheNamedAnnotationWithNoFetch() async throws {
+        let store = await Self.storeScopedToDocument("doc-1")
+        MockTransportURLProtocol.reset([
+            Stub(pathContains: "/api/annotations", method: "POST", status: 200, body: Self.annotationJSON(id: "a1", documentId: "doc-1"))
+        ])
+        _ = await store.addNote(scope: .document("doc-1"), text: "x")
+        MockTransportURLProtocol.reset([])
+
+        store.apply(try Self.annotationEvent("annotation.deleted", annotationIds: ["a1"], documentIds: ["doc-1"]))
+        try await Task.sleep(for: .seconds(1))
+
+        XCTAssertTrue(store.annotations.isEmpty)
+        XCTAssertEqual(MockTransportURLProtocol.recorded().count, 0)
+    }
 }

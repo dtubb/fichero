@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import io
+import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -16,6 +18,22 @@ from fichero_server.api.auth import initialize_token
 from fichero_server.api.main import app
 from fichero_server.api.routes.ingest import image_editing
 from fichero_server.models import DocType, Document, FileType
+
+
+@pytest.fixture(autouse=True)
+def _engine_temp_dir_is_this_tests_own(tmp_path_factory, monkeypatch):
+    """The editor writes under `tempfile.gettempdir()/fichero-image-edits`. With TMPDIR unset that is the shared /tmp,
+    where another user's copy of the folder made the crop write a PermissionError (#7409, as #7316)."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path_factory.mktemp("engine-tmp")))
+
+
+@pytest.fixture(autouse=True)
+def _basetemp_is_an_allowed_library_root(tmp_path_factory, monkeypatch):
+    """The test library lives under pytest's basetemp; a TMPDIR on another disk made every `client` request a 403
+    before the route ran (#7409, as #7316)."""
+    # ponytail: one file only, as in test_enhance_three_doors.py; the suite-wide home is the pinned tests/conftest.py.
+    roots = [r for r in (os.environ.get("FICHERO_LIBRARY_ALLOWED_ROOTS", "").strip(), str(tmp_path_factory.getbasetemp())) if r]
+    monkeypatch.setenv("FICHERO_LIBRARY_ALLOWED_ROOTS", os.pathsep.join(roots))
 
 
 def _make_image_doc(db, tmp_path, name: str = "sample.jpg", size: tuple[int, int] = (80, 50)):
@@ -665,20 +683,13 @@ class TestImagePreviewRoute:
 class TestFourRotationsReturnTheOriginal:
     """#7210: four quarter turns, each through the route, leave the page as the photograph was.
 
-    The edited picture is a quality-90 JPEG (#6834), so "as it was" allows one re-encode's error per channel; a page
-    left turned differs by about 255 at the marked corner or across the noise.
+    A chain whose turns and flips cancel resolves to the photograph itself, so nothing is re-encoded (#7409).
     """
-
-    _JPEG_REENCODE_ERROR = 24  # measured 20 at most after four turns of these pages
-
-    def _assert_same_picture(self, shown, original):
-        from PIL import ImageChops
-
-        worst = max(high for _low, high in ImageChops.difference(shown, original).getextrema())
-        assert worst <= self._JPEG_REENCODE_ERROR, worst
 
     @pytest.mark.parametrize("angle", [90, -90])
     def test_four_quarter_turns_render_the_original(self, client, db, tmp_path, angle):
+        from PIL import ImageChops
+
         from fichero_server.db.storage import resolve_edited_source
 
         doc = _make_image_doc(db, tmp_path, name=f"turns{angle}.png", size=(80, 50))
@@ -688,10 +699,11 @@ class TestFourRotationsReturnTheOriginal:
             assert reply.status_code == 200
             shown = Image.open(resolve_edited_source(doc, db)).convert("RGB")
             assert shown.size == (original.size if turn % 2 == 0 else original.size[::-1]), turn
-        self._assert_same_picture(shown, original)
+        assert ImageChops.difference(shown, original).getbbox() is None
+        assert resolve_edited_source(doc, db) == Path(doc.path)
 
     def test_four_turns_of_a_photograph_with_an_exif_orientation(self, client, db, tmp_path):
-        from PIL import ImageOps
+        from PIL import ImageChops, ImageOps
 
         from fichero_server.db.storage import resolve_edited_source
 
@@ -706,9 +718,37 @@ class TestFourRotationsReturnTheOriginal:
         upright = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
         for _ in range(4):
             assert client.post(f"/api/images/{doc.id}/operations/rotate", json={"angle": -90}).status_code == 200
-        shown = Image.open(resolve_edited_source(doc, db)).convert("RGB")
+        # The chain cancels, so the photograph itself comes back: read upright, as every reader of a source reads it.
+        shown = ImageOps.exif_transpose(Image.open(resolve_edited_source(doc, db))).convert("RGB")
         assert shown.size == upright.size
-        self._assert_same_picture(shown, upright)
+        assert ImageChops.difference(shown, upright).getbbox() is None
+
+    @pytest.mark.parametrize(("there", "back"), [({"angle": 90}, {"angle": -90}), ({"angle": 180}, {"angle": 180})])
+    def test_a_turn_and_its_turn_back_give_the_original(self, client, db, tmp_path, there, back):
+        from fichero_server.db.storage import resolve_edited_source
+
+        doc = _make_image_doc(db, tmp_path, name="turn-back.png", size=(80, 50))
+        original_bytes = Path(doc.path).read_bytes()
+        assert client.post(f"/api/images/{doc.id}/operations/rotate", json=there).status_code == 200
+        assert resolve_edited_source(doc, db) != Path(doc.path)
+        assert client.post(f"/api/images/{doc.id}/operations/rotate", json=back).status_code == 200
+        assert resolve_edited_source(doc, db).read_bytes() == original_bytes
+
+    def test_a_real_crop_is_encoded_once_from_the_original(self, client, db, tmp_path):
+        from PIL import ImageChops
+
+        from fichero_server.db.storage import _EDITED_JPEG_QUALITY, resolve_edited_source
+
+        doc = _make_image_doc(db, tmp_path, name="turn-crop.png", size=(80, 50))
+        original = Image.open(doc.path).convert("RGB")
+        for angle in (90, 90, 90, 90):
+            assert client.post(f"/api/images/{doc.id}/operations/rotate", json={"angle": angle}).status_code == 200
+        crop = {"left": 5, "top": 4, "width": 40, "height": 30}
+        assert client.post(f"/api/images/{doc.id}/operations/crop", json=crop).status_code == 200
+        once = io.BytesIO()
+        original.crop((5, 4, 45, 34)).save(once, format="JPEG", quality=_EDITED_JPEG_QUALITY)
+        shown = Image.open(resolve_edited_source(doc, db)).convert("RGB")
+        assert ImageChops.difference(shown, Image.open(once).convert("RGB")).getbbox() is None
 
     def test_the_preview_follows_each_of_four_turns(self, client, db, tmp_path):
         from PIL import ImageChops, ImageStat

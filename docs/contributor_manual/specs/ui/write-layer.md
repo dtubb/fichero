@@ -50,25 +50,11 @@ stays short rather than inventing behaviors the code doesn't have.
 
 ## Behaviors
 
-- `write.zettel-notes-crud` — **[OK]** a note is created, read, updated (patch), and deleted
-  through one typed API; scoped to a page, a folder, or neither (a free-floating note), never
-  both a page and a folder at once. Pinned:
-  `test_routes_notes.py::TestNotesCRUD::test_create_get_patch_delete_note`,
-  `::test_list_notes_filters`, `::test_linked_structure_node_id_create_patch_and_filter`,
-  `::test_page_scoped_note_create_list_and_delete`,
-  `::test_folder_scoped_note_create_list_and_delete`.
-- `write.zettel-notes-linked-with-backlinks` — **[OK]** two notes link bidirectionally
-  (`NoteLink`, typed `link_type`: follows/references/contradicts/supports/free), a note cannot
-  link to itself, and both directions are queryable (`backlinks` = who points here,
-  `forward-links` = who this note points to) — "the graph IS the analysis," per the route's own
-  description. Reachable app-side via `NoteStore.links(for:)`, rendered in `NoteDetailView`/
-  `NotesInspectorPane`. Pinned: `test_routes_notes.py::TestNoteLinks::test_create_and_delete_link`,
-  `::test_backlinks_and_forward_links`, `::test_rejects_self_link`.
-- `write.zettel-notes-are-library-nodes` — **[GAP]** (#2110) a Zettelkasten note is a floating
-  object today — reachable only from an Inspector pane bound to whatever document/folder is
-  selected — not a first-class node in the library/sidebar tree the way a document or a
-  workspace is. #2110's own title asks for notes "as nodes"; the CRUD and linking underneath
-  are there (above), the node-model integration is not. Not built.
+A person's notes themselves (the note, its links and backlinks, a note as a thing of the library) are owned by
+`source/notes.md` since 2026-12-11: `write.zettel-notes-crud` is `notes.note.one-record` there,
+`write.zettel-notes-linked-with-backlinks` is `notes.links.both-ways`, and `write.zettel-notes-are-library-nodes`
+(#2110) is `notes.shown.in-the-library`. This spec keeps what is written from them.
+
 - `write.composition-surface` — **[GAP]** (#2109, #2108) a Scrivener-like binder that holds
   source-tied fragments (notes, quotes, claims) and lets a researcher drag them into a draft,
   writing prose around them (markdown or rich text). #2109 is the keystone sub-issue of the
@@ -93,9 +79,7 @@ stays short rather than inventing behaviors the code doesn't have.
 
 | Leg | This surface? | Pins | File |
 |-----|---------------|------|------|
-| Backend (pytest) | y | note CRUD, links, backlinks/forward-links | `fichero-server/tests/unit/api/test_routes_notes.py` |
 | Backend (pytest) | n | no compile/export-with-citations endpoint exists to test | — |
-| Availability (Swift) | y | `NoteStore.links(for:)` reaches both link directions | `NoteService.swift`, consumed by `NoteDetailView`/`NotesInspectorPane` |
 | Availability (Swift) | n | no composition surface, outliner, or drag-fragment affordance exists | — |
 | Click-around (XCUITest) | n | no dedicated flow test found (nothing to click around yet) | — |
 

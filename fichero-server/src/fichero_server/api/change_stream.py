@@ -61,6 +61,10 @@ CHANGE_ID_LISTS: tuple[str, ...] = (
     "interpretation_ids",
     "segment_ids",
     "pass_ids",
+    "note_ids",
+    "annotation_ids",
+    "action_ids",
+    "research_ids",
 )
 
 
@@ -125,6 +129,12 @@ class ChangeEvent(BaseModel):
     #: both. Added now so `CHANGE_ID_LISTS` is complete from the start.
     segment_ids: list[str] = Field(default_factory=list)
     pass_ids: list[str] = Field(default_factory=list)
+    #: Rows of the note, annotation, action and research domains (#4427), so a
+    #: store of that domain updates the named rows alone.
+    note_ids: list[str] = Field(default_factory=list)
+    annotation_ids: list[str] = Field(default_factory=list)
+    action_ids: list[str] = Field(default_factory=list)
+    research_ids: list[str] = Field(default_factory=list)
     run_id: str | None = None
     actor: str = "system"  # ui | chat | workflow | import | system
     document_parents: dict[str, str] = Field(
@@ -567,6 +577,10 @@ def emit_change(
     interpretation_ids: Iterable[str] = (),
     segment_ids: Iterable[str] = (),
     pass_ids: Iterable[str] = (),
+    note_ids: Iterable[str] = (),
+    annotation_ids: Iterable[str] = (),
+    action_ids: Iterable[str] = (),
+    research_ids: Iterable[str] = (),
     run_id: str | None = None,
     actor: str = "system",
     metadata: dict[str, str] | None = None,
@@ -597,6 +611,10 @@ def emit_change(
             "interpretation_ids": interpretation_ids,
             "segment_ids": segment_ids,
             "pass_ids": pass_ids,
+            "note_ids": note_ids,
+            "annotation_ids": annotation_ids,
+            "action_ids": action_ids,
+            "research_ids": research_ids,
         }
         deduped = {name: _dedupe_keep_order(given[name]) for name in CHANGE_ID_LISTS}
         event = ChangeEvent(

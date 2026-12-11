@@ -60,6 +60,7 @@ from fichero_server.media.transcript_alignment_service import (
     resolve_transcript,
 )
 from fichero_server.models import Artifact, ArtifactTypeListResponse, Document
+from fichero_server.knowledge.trash_visibility import trashed_document_ids
 from fichero_server.core.off_loop import off_loop
 
 logger = logging.getLogger(__name__)
@@ -148,6 +149,11 @@ class ArtifactCreateRequest(BaseModel):
 class ArtifactUpdateActionParams(BaseModel):
     artifact_id: str
     patch: "ArtifactUpdate"
+
+
+class ArtifactMoveActionParams(BaseModel):
+    artifact_id: str
+    document_id: str = Field(description="The document the artifact moves to")
 
 
 class ArtifactDeleteActionParams(BaseModel):
@@ -480,6 +486,9 @@ async def list_all_artifacts(
     step_name: Optional[str] = Query(
         None, description="Filter by producing workflow node id (#4313)"
     ),
+    ids: Optional[list[str]] = Query(
+        None, description="Only these artifact ids (a change event's artifact_ids)"
+    ),
     limit: int = Query(100, ge=1, le=500, description="Max results"),
     offset: int = Query(0, ge=0, description="Offset for pagination"),
     db: Database = Depends(get_library_database),
@@ -495,6 +504,7 @@ async def list_all_artifacts(
         artifact_type=artifact_type or None,
         run_id=run_id or None,
         step_name=step_name or None,
+        ids=ids,
         hide_trashed=True,  # a trashed document's artifacts are out of view with it
         limit=limit,
         offset=offset,
@@ -512,8 +522,9 @@ async def list_artifact_types(
 
     Useful for filtering UI.
     """
+    trashed = trashed_document_ids(db)  # a trashed document's artifact types are out of view with it
     artifacts = db.query(Artifact)
-    types = set(a.artifact_type for a in artifacts if a.artifact_type)
+    types = set(a.artifact_type for a in artifacts if a.artifact_type and a.document_id not in trashed)
     items = sorted(types)
     return ArtifactTypeListResponse(items=items, count=len(items))
 
@@ -572,7 +583,8 @@ def list_document_artifacts(
             query_kwargs["artifact_type"] = artifact_type
         all_artifacts.extend(db.query(Artifact, **query_kwargs))
 
-    artifacts = all_artifacts
+    trashed = trashed_document_ids(db)  # a trashed document's artifacts are out of view with it
+    artifacts = [a for a in all_artifacts if a.document_id not in trashed]
 
     # Sort: non-page artifacts newest-first; page-child artifacts by page
     # sequence ascending so transcription panels read in document order (#1271).
@@ -1143,6 +1155,36 @@ def _action_update_artifact(
         document_ids=[artifact.document_id],
     )
     return _artifact_response(db, artifact).model_dump(mode="json"), spec
+
+
+@action(
+    "artifact.move",
+    ArtifactMoveActionParams,
+    domains=["artifact", "document"],
+    undoable=True,
+    invert=_invert_artifact_to_restore,
+)
+def _action_move_artifact(
+    db: Database, params: ArtifactMoveActionParams, ctx: ActionContext
+) -> tuple[dict, ChangeSpec]:
+    artifact = db.get(Artifact, params.artifact_id)
+    if not artifact:
+        raise HTTPException(status_code=404, detail=f"Artifact not found: {params.artifact_id}")
+    if not db.get(Document, params.document_id):
+        raise HTTPException(status_code=404, detail=f"Document not found: {params.document_id}")
+    before = artifact.model_dump(mode="json")
+    artifact.document_id = params.document_id
+    db.save(artifact)
+    spec = ChangeSpec(
+        domains=["artifact", "document"],
+        target_ids=[artifact.id],
+        before=before,
+        after=artifact.model_dump(mode="json"),
+        emit_type="artifact.updated",
+        artifact_ids=[artifact.id],
+        document_ids=sorted({before["document_id"], artifact.document_id}),
+    )
+    return artifact.model_dump(mode="json"), spec
 
 
 @action(

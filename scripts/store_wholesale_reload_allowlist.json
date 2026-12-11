@@ -1,19 +1,5 @@
 [
   {
-    "file": "fichero/fichero/Models/ArtifactStore.swift",
-    "method": "apply",
-    "class": "violation",
-    "reason": "known offender traced 2026-09-18; a deleted event now drops its named rows in place, created/updated still schedule a scope reload",
-    "issue": 1961
-  },
-  {
-    "file": "fichero/fichero/Models/AnnotationStore.swift",
-    "method": "apply",
-    "class": "violation",
-    "reason": "known offender traced 2026-09-18, same change-stream-lacks-item-ids constraint as ArtifactStore.apply",
-    "issue": 1970
-  },
-  {
     "file": "fichero/fichero/Models/ActionStore.swift",
     "method": "createAction",
     "class": "violation",
@@ -81,13 +67,6 @@
     "method": "remove",
     "class": "violation",
     "reason": "#4824 sweep 2026-09-18 \u2014 falls back to refresh() on a failed/errored removal instead of leaving the optimistic in-place removal as-is",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/NoteStore.swift",
-    "method": "apply",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 scheduleReload() on change-stream events, class-wide pattern",
     "issue": 4824
   },
   {

@@ -77,6 +77,16 @@ def has_supplied_api_key(provider: str) -> bool:
     return supplied_api_key(provider) is not None
 
 
+def has_api_key(provider: str) -> bool:
+    """Whether a usable key is held for `provider`: the app's supplied key, else a readable
+    engine-keychain item (a key the CLI saved). One answer for every surface (#5369)."""
+    if has_supplied_api_key(provider):
+        return True
+    from fichero_server.security import keychain
+
+    return keychain.has_api_key(provider)
+
+
 def supplied_providers() -> frozenset[str]:
     """Which providers currently have an app-supplied key. Snapshot, so callers
     cannot mutate the store through it."""

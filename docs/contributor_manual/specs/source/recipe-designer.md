@@ -29,6 +29,9 @@
 > **Ruled 2026-10-30 (the maintainer):** open questions 5, 7, 8 and 9 of the 2026-10-30 additions (page order, the two
 > caps, no margin on the estimate, fewer pages as a Start), recorded under "Rulings (the maintainer, 2026-10-30)";
 > question 6 (the defaults table's rows) stays open.
+> **Added 2026-12-10, DRAFT until the owner rules (nothing is built until then):** "The names a person sees" (after
+> "The words"), section 6b "Translate: the step end to end", Stage 20 of the build order and the open questions 10 to
+> 19 (`designer.names.*`, `designer.translate.*`). A design review asked for by the owner on 2026-12-10.
 > Replaces: `recipe-ranking-and-compare.md` (the 2026-10-24 first draft on this branch, `git mv`'d here).
 > Sources: two design briefs of 2026-10-24 (local working notes, not in the repository; their facts are
 > inlined in the appendix "Screens review facts") and the owner's directions of 2026-10-24, paraphrased.
@@ -84,6 +87,162 @@ old words.
   Up page where the offer appears.
 - **Checked line**: a line whose reading a person has confirmed or corrected; the ground truth every
   measure on the person's pages uses.
+
+## The names a person sees (design review 2026-12-10; DRAFT until the owner rules)
+
+Asked for by the owner on 2026-12-10 (paraphrased): the words a person sees for a step are not the same from one
+screen to the next. Set Up names a step by what it does for the person; the Run Step menu, Activity, the run sheet,
+the Inspector and the Reader's Showing menu name it after the shipped workflow that carries it out. This section is
+the inventory, the one rule, and the rename table. Nothing in it is built; each line below is **[GAP]** or
+**[BROKEN]** and names the test that would pin it. It extends "The words" above (Recipe, Step, Tool) and changes
+none of its answers. Facts read from the code at a6114b99b2, file and function.
+
+### Inventory: where a step's name comes from today
+
+A step has five names in the code, and each surface picks its own:
+
+| Layer (internal) | Where it is written | Example |
+|---|---|---|
+| Page of steps (`Stage.title`) | `recipes/stages.py` `STAGES` | Read · Normalise · Translate · Names |
+| Step (the job's topic title) | `recipes/seed/topics.yaml`, read as `RecipeStep.title` | Read each line · Translate, transliterate or normalise · Find names |
+| Target of a step that runs once per target | `recipes/answers.py` `NORMALISE_TITLES`, `normalise_run_titles` | As written · Modernised · Translation into English |
+| Shipped workflow (`WORKFLOW_FOR_JOB`, the preset's `name`) | `resources/default_workflows/*.json` | Transcribe (Kraken) · Transcribe HTR · Modernización (Spanish) · Extract Entities · Extract SVO → Claims |
+| Tool node of that workflow (node id, node label, tool id) | the same files | `modern` · Modernización · `analyze` |
+
+Every step, with each name a person can meet for it today:
+
+| Step id (job) | Page | Step name (Set Up row, Ready, Models › Use for…) | Workflow name (Run Step ▸, run sheet, Activity step row and Stages list, Inspector and Reader group headers) | Words while it runs (`runner._DOING`) |
+|---|---|---|---|---|
+| `split-pages` | Prepare Images | Split pages | Split Pages | Splitting the pages |
+| `prepare-the-image` | Prepare Images | Prepare the image | none (a card, not a workflow) | Preparing the images |
+| `find-the-script` | none | Find the script | Classify Script | Running find-the-script |
+| `find-regions` | Find Regions | Find regions | none (a card) | Finding regions |
+| `find-lines` | Find Lines | Find lines | Detect Segments (Kraken) · Detect Segments (Apple Vision, lines only) | Finding the lines |
+| `leave-out` | Leave Out | Leave out | none (a card) | Leaving out what is not writing |
+| `read-a-line` | Read | Read each line | Transcribe (Kraken) · Read Lines (Kraken lines, vision model) | Reading each line |
+| `read-a-page` | Read | Read the whole page | Transcribe HTR | Reading the whole page |
+| `correct` | Read | Review the reading | Review the Reading | Reviewing the reading |
+| `tie-text-to-lines` | Read | Tie text to lines | none (a check card: "Check on the pages") | Running tie-text-to-lines |
+| `translate-transliterate-normalise`, a level | Normalise | Translate, transliterate or normalise | Modernización (Spanish) | Running translate-transliterate-normalise |
+| `translate-transliterate-normalise`, a language | Translate | Translate, transliterate or normalise | Modernización (Spanish) | Running translate-transliterate-normalise |
+| `find-documents-in-a-folder` | Organise | Find documents in a folder | none (a card) | Running find-documents-in-a-folder |
+| `split-into-entries` | Organise | Split into entries | none (a card) | Running split-into-entries |
+| `find-names-tag-words` | Names | Find names | Extract Entities | Finding names |
+| `find-statements` | Statements | Find statements | Extract SVO → Claims | Finding statements |
+| `work-out-dates` | Dates & Times | Work out dates | Work Out Dates | Running work-out-dates |
+| `make-a-vector` | Search | Make vectors for search | none (the embed job) | Making vectors for search |
+| `describe-for-the-catalogue` | Catalogue | Describe for the catalogue | none (a card) | Running describe-for-the-catalogue |
+
+Every surface, with the layer it shows:
+
+| Surface | What names the step there today | Code |
+|---|---|---|
+| Set Up: left list, page heading, Choose toggles | the page's title | `SetupFlow.swift`, `SetupStageChooser.swift` |
+| Set Up: step rows, Ready's boxes; Models & Cluster › Use for… | the step's name | `RecipeSetupStore.title(of:)`, `ModelCandidatesListView.swift` |
+| Set Up: the runs under a step | the target's name ("2 runs: As written · Modernised") | `RecipeStepsView.swift`, the assemble answer's `run_titles` |
+| Set Up: Ready's "will run" list (behind the wide Set Up flag) | the raw job id (`read-a-line`) | `ReadyWillRunView.swift` |
+| Run Step ▸ on segments, pages and folders; the run sheet's Step menu | the workflow's name; two runs of one workflow are told apart by step id ("Modernización (Spanish) (translate-transliterate-normalise, 1 of 2)") | `redo_steps[].name` in `api/routes/system/recipes.py`, `RunStepAgainOnSelectionMenu.distinctNames` |
+| Activity: a recipe run's row | "Run the recipe: <the recipe's title>" | `recipes/runner.py` |
+| Activity: a step's row under the run; the Details' Stages list; the Recipes view; the run strip | the workflow's name, with "Step <step id>" under it in Details | the job tree's `display_name`, `ActivityDetails+Recipe.swift`, `workflows/activity_recipes.py` |
+| Activity: a Tool row; "What this run made" | the workflow's node id (`modern`), "<node id> · <artifact type>" | `execution/runner.py` `node_name`, `ActivityMadeList.swift` |
+| Activity: the Steps column, the step cards and bar | the page's title | `recipes/live_stages.py`, `ActivityTrail.swift` |
+| Activity: Up Next | the page's title; a run that translates is listed as "Normalise" | `api/routes/system/activity.py` (`stage_of` called without `translation`) |
+| Activity: the line that says what is running | words per job; a job with none says "Running <job id> with <model>" | `runner.doing_words` |
+| A run's sentences: did not run, failed | step ids ("2 steps (correct; translate-transliterate-normalise) did not run"); "while it ran <workflow name>" | `recipes/runner.py`, `llm/failure.py` |
+| Inspector: the Text section | the reading's kind capitalised, the raw producing step, "level modernised" | `InspectorTextSection.swift` |
+| Inspector: Artifacts; Reader: the Showing menu | groups headed by the workflow's name; a row's second line is the node's label | `ArtifactListView.swift`, `ReaderArtifactMenu.swift` |
+| Reader: the shown reading, a line's versions | the level's raw id ("as_written", "modernised") | `ShownReadingLabel.swift`, `ReaderLineVersions.swift` |
+| CLI and MCP help (generated from the route docs) | step ids for `--steps`, "Stage" for a page, "The eleven stages of Set Up" (the list has sixteen) | `fichero-cli` and `fichero-mcp` generated files |
+
+No screen says "HTR" in Swift text; it reaches the person only through the workflow name "Transcribe HTR" on the
+surfaces of the fourth and seventh rows.
+
+### The one rule
+
+**A step has one name, the one Set Up shows on its row, and that is its name everywhere a person looks.** A step that
+runs once per target is named by its target. The name of a shipped workflow and of a Tool inside it are details:
+shown where a person opens the step to see how it is carried out, and nowhere else.
+
+- `designer.names.one-name-per-step` [GAP] (#6052) — the engine serves every step's name from one place (the job's
+  topic title in `recipes/seed/topics.yaml`) as a field `name` on every answer that lists steps or runs of steps: the
+  recipe's steps, Start's plan, `redo_steps`, a run's status, the job tree's step rows, the Recipes view, a failure's
+  `step` and the estimate's rows. No answer names a step by its workflow's name, a node id or a job id, and the app
+  composes no step name of its own. Acceptance: for a recipe with Read, Normalise (Modernised) and Names, every one
+  of those answers names the runs "Read Each Line", "Modernise" and "Find Names", and none holds "Transcribe (Kraken)",
+  "Modernización" or "Extract Entities" outside a field named `workflow` or `tool`. *Tests (to write):*
+  `test_a_step_has_one_name_on_every_answer` in fichero-server/tests/unit/recipes/.
+- `designer.names.a-run-per-target-is-named-by-its-target` [GAP] (#6052) — a step that runs once per target names each
+  run by the target, from one table in the engine (`answers.normalise_run_titles`, extended): "Expand Abbreviations",
+  "Normalise Spelling", "Modernise", "Write As Written", "Translate into English". The name is the run's `name`
+  wherever `designer.names.one-name-per-step` serves one, so two runs of one step are never told apart by a step id
+  or "1 of 2". The table is built today and reaches only the assemble answer's `run_titles`. Acceptance: with Modernised
+  and English asked, Start's plan and `redo_steps` hold "Modernise" and "Translate into English". *Tests (to write):*
+  `test_a_run_per_target_is_named_by_its_target` in fichero-server/tests/unit/recipes/.
+- `designer.names.the-rename-table` [GAP] (#6052) — the step names are those of the table below: in title case as a
+  menu item is, in British spelling (normalise, modernise, organise, catalogue), with no abbreviation (HTR, OCR, SVO,
+  KG, LLM) and no name of a model, a library or a language that is not the target. Acceptance: the topic registry's
+  job titles equal the table's column "Name everywhere", and a test fails on a title holding one of the listed
+  abbreviations. *Tests (to write):* `test_step_names_are_the_rename_table` in fichero-server/tests/unit/recipes/.
+- `designer.names.workflow-and-tool-names-are-details` [GAP] (#6052) — the name of a shipped workflow and the label of
+  a Tool are shown in two places: the Recipes window's editor, where the step's Tools are edited (`recipes-window.md`),
+  and the detail of a run (Activity's Tool rows and the Inspector's Details for a step, `activity-pane.md`). They are
+  never the title of a menu item, a run's or a step's row, a group header, a picker row or a sentence. A Tool's row is
+  named by its label in words, never by a node id. Acceptance: in the app's sources no menu item, row name or header
+  reads `workflowName`, `workflow.name` or a node id for a recipe step outside those two places. *Tests (to write):*
+  `StepNamesOnEverySurfaceTests` in fichero/Tests/Unit/general/App/ (a source scan with the two places allowed).
+- `designer.names.help-says-step-and-the-names` [BROKEN] (#6052) — the route docs the CLI and MCP help are generated
+  from say "stage" for a page of steps and "The eleven stages of Set Up" for a list of sixteen, and describe `--steps`
+  by step ids without saying where the names are listed. Proposed: they say "step", give no count, and say that
+  `recipes list-jobs` lists each step's id with its name. The generated files are regenerated, never edited.
+  *Tests (to write):* `test_recipe_help_says_step` in fichero-server/tests/unit/recipes/ (the route docs hold no
+  "stage" as a person-facing word and no count).
+
+### The rename table
+
+The left columns are today's; "Name everywhere" is proposed. Where the step's name in Set Up already says what the
+step does, the proposal is that name in title case; the workflow's name stops being shown (the rule above), and the
+preset files keep their keys.
+
+| Step id (job) | Step name today | Workflow name today | Name everywhere |
+|---|---|---|---|
+| `split-pages` | Split pages | Split Pages | Split Pages |
+| `prepare-the-image` | Prepare the image | none | Prepare the Image |
+| `find-the-script` | Find the script | Classify Script | Find the Script |
+| `find-regions` | Find regions | none | Find Regions |
+| `find-lines` | Find lines | Detect Segments (Kraken), Detect Segments (Apple Vision, lines only) | Find Lines |
+| `put-in-order` | Put in order | none | Put in Order |
+| `refine-shapes` | Refine shapes | none | Refine Shapes |
+| `leave-out` | Leave out | none | Leave Out |
+| `read-a-line` | Read each line | Transcribe (Kraken), Read Lines (Kraken lines, vision model) | Read Each Line |
+| `read-a-page` | Read the whole page | Transcribe HTR | Read the Whole Page |
+| `correct` | Review the reading | Review the Reading | Review the Reading |
+| `tie-text-to-lines` | Tie text to lines | none ("Check on the pages" in Activity) | Tie Text to Lines |
+| `find-where-readers-disagree` | Find where the readers disagree | none | Find Where the Readers Disagree |
+| `translate-transliterate-normalise`, target `as_written` | Translate, transliterate or normalise | Modernización (Spanish) | Write As Written |
+| the same, target `expanded` | the same | the same | Expand Abbreviations |
+| the same, target `regularised` | the same | the same | Normalise Spelling |
+| the same, target `modernised` | the same | the same | Modernise |
+| the same, target `translation:<language>` (its own step once section 6b is built) | the same | the same | Translate into <Language> |
+| `find-documents-in-a-folder` | Find documents in a folder | none | Find Documents in a Folder |
+| `split-into-entries` | Split into entries | none | Split into Entries |
+| `find-names-tag-words` | Find names | Extract Entities | Find Names |
+| `place-in-a-gazetteer` | Place in a gazetteer | none | Place in a Gazetteer |
+| `link-to-authorities` | Link to authorities | none | Link to Authorities |
+| `find-statements` | Find statements | Extract SVO → Claims | Find Statements |
+| `work-out-dates` | Work out dates | Work Out Dates | Work Out Dates |
+| `pull-out-passages` | Pull out passages | none | Pull Out Passages |
+| `find-a-tables-cells` | Find a table's cells | none | Find a Table's Cells |
+| `extract-to-a-table` | Extract to a table | none | Extract to a Table |
+| `make-a-vector` | Make vectors for search | none | Make Searchable |
+| `describe-for-the-catalogue` | Describe for the catalogue | none | Describe for the Catalogue |
+
+A reading is named by a second, shorter table, since a reading is a thing and a run is a doing: "As written",
+"Abbreviations expanded", "Normalised spelling", "Modernised", "Translation, English". That table and the screens
+that show it are `segment-editor-crud.md`'s (`source.editor.reading-names-come-from-one-table`).
+
+Where each surface changes is in its own spec: the run's answers in `recipes-run.md` (`recipes-run.names.*`), Activity
+in `ui/activity-pane.md` (`activity.names.*`), the Run Step menus and the run sheet in `segment-actions.md`
+(`segment-actions.menu-names-are-the-step-names`), the Reader and the Inspector's readings in `segment-editor-crud.md`.
 
 ## Intent (the design)
 
@@ -673,6 +832,126 @@ from the kind, a default kind per kind of project; each will be its own id when 
   precision and recall against checked names; Statements → F1 against checked triples; a stage with no
   measure yet says so.
 
+### 6b. Translate: the step end to end (design review 2026-12-10; DRAFT until the owner rules)
+
+Asked for by the owner on 2026-12-10 (paraphrased): a person chooses what to translate in Set Up, and no translation
+workflow was ever designed to run it. Read from the code at a6114b99b2.
+
+**What exists.**
+
+| Part | Today | Where |
+|---|---|---|
+| The choice | Translate is a page of Set Up with one question, "Into which language?", one language, saved as `translate_into` | `recipes/stages.py` |
+| How it runs | it has no step of its own: the language joins Normalise's levels as `translation:<tag>` and runs as one more run of the Normalise step, on the Modernización workflow's one model call with the prompt "Translate this page into <language>." | `recipes/answers.py` `with_translation`, `recipes/start.py` `WORKFLOW_FOR_JOB`, `_level_prompt` |
+| What it reads | the page's picture and its transcription together; the prompt says to read the picture where the transcription is silent | `recipes/start.py` |
+| What it writes | one reading of kind `translation` on the whole page, and an artifact of type `translation`. Neither records the language. Nothing is on a line or a region unless the run was started on chosen segments | `workflows/tools/analyze.py`, `llm/working_lines.py` `write_readings` |
+| When a page is done | when it holds a `translation` artifact by the step's model, whatever its language | `recipes/done.py` |
+| The model | any text model that carries the job; with the cloud allowed and a key set, the cheapest cloud text model with a listed price | `recipes/assemble.py` `_cloud_text_pick` |
+| Checking | none in the recipe. A second-model check exists as a Tool (`text_translate_review`) in the shipped Translate workflow, which no recipe step uses | `workflows/tools/text_translate_review.py` |
+| Proof | the plan is pinned (the language reaches the run's prompt; the run counts under Translate); no test runs a translation through a recipe run to a reading | fichero-server/tests/unit/recipes/, the 6452 and 5660 files |
+| Other translators, not used by the step | three shipped workflows (Translate; Translate to English (Historical); Translate the Reviewed Transcription), the Tool `text_translate`, the audited action `artifact.translate` (the one path that records the target language), and Apple's on-device translator, built and wired to no Tool | `resources/default_workflows/`, `workflows/tools/text_translate.py`, `api/routes/document/artifacts.py`, `llm/apple_translation.py` |
+| In the Reader | designed, not built: Parallel Text, a translation aligned by clause to its lines, a line's versions | `segment-editor-crud.md` (`source.editor.parallel-text-view`, `source.editor.translation-aligned-by-clause-to-line-ranges`, `source.editor.reader-line-discloses-its-versions`) |
+
+So a language chosen in Set Up does start a run, and the run asks a model for a translation. What is missing is the
+step: its own Tools, the reading it reads, a reading that says its language, a done rule that knows the language, a
+check, a measure, and the name (the run is "Modernización (Spanish)" on every surface outside Set Up).
+
+**Prior art.** A translation is a reading of its source, kept beside it and never in its place (TEI's parallel
+`<div type="translation" xml:lang>` linked by `corresp`; the reading kinds of `readings-and-apparatus.md`). Machine
+translation is measured against a reference with chrF (Popović 2015), which needs no model and no tokeniser, and a
+person's post-edit of the machine's draft is the standard review. Translating the checked text, and not the picture
+again, is what the shipped "Translate the Reviewed Transcription" workflow already argues for.
+
+**The design.**
+
+1. **A step of its own.** Translate is a step with its own job and its own Tools: *the chosen reading* → **Translate**
+   (`text_translate`) → **Check the Translation** (`text_translate_review`, when asked). The three shipped translate
+   workflows and the Modernización call's translation branch fold into it; Normalise keeps its levels and loses
+   `translation:<tag>`. A saved recipe that holds `translation:<tag>` among Normalise's levels is read as the
+   Translate step with that language.
+2. **Input: the text, not the picture.** The step reads each line's current reading, the one that counts
+   (`source.reading.chosen-is-worked-out`), in reading order, with the line numbers. A question on the page, "Translate
+   from", offers the current reading and each level the recipe makes before it (Modernised, Normalised spelling); it
+   is the `input_reading` that Run Step on a selection already takes (`segment-actions.md`). No picture is sent. A
+   page with no reading waits, as every text step does (`recipes-run.md` section 13).
+3. **Output: one reading per language.** For each language asked, the page gets one reading of kind `translation`
+   with its language tag, the reading it was made from, the step, the model and the place. It is prose with its own
+   paragraphs; it is tied to regions and then aligned by clause to line ranges by the rules `segment-editor-crud.md`
+   already has. Run on chosen segments, each segment gets its own. Nothing is overwritten: another model's, or a
+   person's, is a sibling. "Into which language?" becomes "Into which languages?", and on a cloud model the
+   languages of one page are asked in one request (`recipes-run.speed.one-call-many-outputs`).
+4. **Model, place and cost.** The page lists candidates as every model-run page does (Stage 16), from three places:
+
+   | Place | Candidate | Cost | Limits the row says |
+   |---|---|---|---|
+   | This Mac | Apple's on-device translator | none | only the language pairs installed in System Settings; made for modern prose, so period spelling should be translated from Modernised; a missing pair is refused by name, never replaced |
+   | This Mac | an installed text model that lists the language | none | memory and speed as measured on this Mac |
+   | Cloud | the cheapest text model with a listed price (today's rule), or the person's pick | text tokens in and out: the page's text once, plus one translation per language; no picture tokens | the project's and the run's caps; the provider's batch at its lower price when "cheaper, later" is on |
+
+   The estimate's row for the step is counted from the characters of the text to translate and the model's listed
+   price, then corrected from booked usage as every row is (Step 18.1).
+5. **Review.** Two kinds, both optional. A **second model** checks the draft against the source and writes its
+   proposals as a separate pass with a reason per change, as Review does for a reading
+   (`designer.review.proposals-are-a-separate-pass`); it never rewrites the draft. A **person** reads the translation
+   beside its source in Parallel Text and edits it in line; the edit is a person's reading derived from the model's,
+   and it becomes the one that counts. Until a person has confirmed or edited it, a model's translation says
+   "not checked" wherever it is shown (the Immersive reader already words this). A source line edited after it was
+   translated marks the translation out of date; a free local model translates it again, a paid one is offered
+   (`segment-actions.rerun-never-pays-unasked`).
+6. **Measure.** chrF of the model's translation against the translations a person has checked, on the pages that
+   have one, with the count; with none, the row says it is not measured yet. It fills Translate's row of
+   `designer.stage.measure-table`.
+7. **In the Reader.** Nothing new is designed here. The translation is shown by the lines `segment-editor-crud.md`
+   already holds; what this step adds is that each one arrives with its language, so those views can name it
+   ("Translation, English").
+
+**Behaviours.**
+
+- `designer.translate.is-its-own-step` [GAP] (#6052, #6452) — Translate has its own job in the registry and its own
+  Tools (the chosen reading, Translate, Check the Translation); the Translate page carries that job and no longer
+  shares Normalise's; a recipe saved with `translation:<tag>` among Normalise's levels is read as the Translate step
+  with that language, and saved again in the new shape. The three shipped translate workflows and the translation
+  branch of the Normalise run are removed in the same step, their callers moved. Acceptance: a recipe with only
+  Translate ticked has one step, Translate; Start plans one run for it named "Translate into English", and no run of
+  the Modernización workflow. *Tests (to write):* `test_translate_is_its_own_step` in fichero-server/tests/unit/recipes/.
+- `designer.translate.reads-the-chosen-reading` [GAP] (#6052, #7112) — the step sends text only: each line's current
+  reading by default, or the level chosen under "Translate from", which lists only levels the recipe makes earlier.
+  A line that lacks the chosen reading is skipped and counted, never read from another reading in its place. No
+  picture is sent. Acceptance: with Translate from set to Modernised on a page where 18 of 20 lines have one, the
+  request holds those 18 lines' modernised text and no image, and the run says 2 lines were skipped. *Tests (to
+  write):* `test_translate_reads_the_chosen_reading` in fichero-server/tests/unit/recipes/.
+- `designer.translate.one-reading-per-language` [BROKEN] (#6052, #3325) — a translation made by the step records no
+  language today: the language is in the prompt only, so two translations of one page cannot be told apart and a
+  view cannot name one. Proposed: each language asked gives the page one reading of kind `translation` holding its
+  language tag, the reading it was made from, the step, the model and the place; "Into which languages?" takes
+  several; nothing is overwritten. Acceptance: with English and French asked, a page ends with two translation
+  readings tagged `en` and `fr`, each naming the source reading, beside the readings that were there. *Tests (to
+  write):* `test_a_translation_says_its_language` in fichero-server/tests/unit/recipes/.
+- `designer.translate.candidates-per-place-with-cost` [GAP] (#6052, #6168) — the Translate page lists Apple's on-device
+  translator (free; offered for the pairs installed; a pair not installed is refused naming the pair, with where to
+  install it), installed text models that list the language, and cloud text models with their listed price. A cloud
+  row's cost is text tokens in and out per language, with no picture tokens, and the estimate's row is counted from
+  the text to translate. Acceptance: on a Mac with the Spanish to English pair installed, the page offers Apple's
+  translator at no cost, and choosing French says the pair is not installed. *Tests (to write):*
+  `test_translate_candidates_and_cost` in fichero-server/tests/unit/recipes/.
+- `designer.translate.a-second-model-checks-when-asked` [GAP] (#6052, #3907) — the page's question "Have a second model
+  check the translation?" (off until answered; see the open question) adds Check the Translation: its proposals are a
+  separate pass with a reason per change, shown beside the draft with Accept, and the draft is never rewritten.
+  Acceptance: with the check on, a page holds the draft and a pass of proposals; accepting one writes a new reading.
+  *Tests (to write):* `test_translation_check_is_a_separate_pass` in fichero-server/tests/unit/recipes/.
+- `designer.translate.not-checked-until-a-person-checks` [GAP] (#6052, #6463) — a model's translation carries "not
+  checked" until a person confirms it or edits it; an edit is a person's reading derived from the model's and becomes
+  the one that counts; a source line edited afterwards marks the translation out of date, and it is made again by
+  itself only by a free local model. Acceptance: after one edit in Parallel Text the page's counting translation is
+  the person's, the model's is kept, and the mark is gone. *Tests (to write):*
+  `test_a_translation_is_not_checked_until_a_person_checks` in fichero-server/tests/unit/recipes/.
+- `designer.translate.measured-with-chrf` [GAP] (#6052) — the step's measure is chrF against the translations a person
+  has checked, with how many pages it is from; with none it says "not measured yet". It fills Translate's row of
+  `designer.stage.measure-table`. Acceptance: with three checked pages, the page shows one number and "3 pages".
+  *Tests (to write):* `test_translate_measure_is_chrf` in fichero-server/tests/unit/recipes/.
+
+How the run behaves is `recipes-run.md`'s (`recipes-run.translate.*`).
+
 ### 7. On every stage page: candidates found, filtered, then ranked by one rule
 
 **Exists.** One candidate list per step from the shipped cards, the models here, Kraken's repository,
@@ -1080,11 +1359,13 @@ its basis, and it learns from the project's booked costs (`designer.budget.estim
   change the step's model for the remaining pages, stop here and keep what is done), with the booked figure so
   far; pressing raise sets the cap and resumes the run (the run's own Resume, #5932/#5933), never silently.
   *Test:* `test_run_cap_fix_in_place.py` (a paused run resumes after the cap is
-  raised through the action; a stop keeps the finished pages). Built 2026-11-02 (engine, one path): the cap hold pauses the step's run and the recipe parks on it (`spend._STOPPED_AT_CAP`, which now records the caps it stopped under); a raised cap resumes it by the one Resume (`runner.resume_capped_runs` → `pause_recipe`, called after the cap route writes), from the run's own checkpoint, no page read again; a lowered or unchanged cap never does (`spend.raised_cap_stops`; `test_run_pauses_at_the_cap_6295.py`). *Built since, in the app:* the run's Activity details offer Change Caps… with the raise buttons and both cap fields (`ActivityDetailsCapStop`). *Left, now `designer.budget.cap-stop-says-the-booked-figure`:* the booked figure and the run strip; Stop here is the run's own Stop (a run paused at the cap waits off the lane, so Stop ends it now with its finished pages kept; `test_stop_here_ends_a_run_paused_at_the_cap_and_keeps_what_is_done`).
+  raised through the action; a stop keeps the finished pages). Built 2026-11-02 (engine, one path): the cap hold pauses the step's run and the recipe parks on it (`spend._STOPPED_AT_CAP`, which now records the caps it stopped under); a raised cap resumes it by the one Resume (`runner.resume_capped_runs` → `pause_recipe`, called after the cap route writes, after a Set Up save (`project.save_setup`) and after `PUT /api/ai/cloud-caps`; a later Undo of the save restores the old cap but does not pause the run again, which is accepted: the run resumed under the cap it was saved with), from the run's own checkpoint, no page read again; a lowered or unchanged cap never does (`spend.raised_cap_stops`; `test_run_pauses_at_the_cap_6295.py`). *Built since, in the app:* the run's Activity details offer Change Caps… with the raise buttons and both cap fields (`ActivityDetailsCapStop`). *Left, now `designer.budget.cap-stop-says-the-booked-figure`:* the booked figure and the run strip; Stop here is the run's own Stop (a run paused at the cap waits off the lane, so Stop ends it now with its finished pages kept; `test_stop_here_ends_a_run_paused_at_the_cap_and_keeps_what_is_done`).
   *Test, by path, 2026-11-27:*
   `fichero-server/tests/unit/recipes/test_run_pauses_at_the_cap_6295.py::test_an_unchanged_or_lowered_cap_resumes_nothing_and_a_raised_one_resumes_by_the_one_resume`,
   `fichero-server/tests/unit/recipes/test_run_pauses_at_the_cap_6295.py::test_a_real_batch_paused_at_the_cap_on_page_two_resumes_on_a_raise_and_reads_page_two_only`,
   `fichero-server/tests/unit/recipes/test_run_pauses_at_the_cap_6295.py::test_stop_here_ends_a_run_paused_at_the_cap_and_keeps_what_is_done`,
+  `fichero-server/tests/unit/recipes/test_run_pauses_at_the_cap_6295.py::test_a_cap_raised_by_saving_set_up_resumes_a_run_paused_at_it`,
+  `fichero-server/tests/unit/api/test_cloud_caps_route_6346.py::test_setting_an_app_cap_re_checks_the_runs_paused_at_a_cap`,
   `fichero-server/tests/unit/recipes/test_run_pauses_at_the_cap_6295.py::test_a_run_paused_at_the_cap_says_so_in_its_status_for_the_apps_offer`,
   `fichero/Tests/Unit/general/Models/CloudCapFixTests.swift::aRunPausedAtACapOffersTheChangeByTheEnginesField`.
 - `designer.budget.cap-stop-says-the-booked-figure` [GAP] (#6295; app) — split from
@@ -1407,6 +1688,34 @@ On the open questions of the 2026-10-30 additions; question 6 (the defaults tabl
    the maintainer's judgement on each cell (which reader for damaged handwriting; whether Review defaults on
    for a large cloud model) is what makes the table right. *Recommend:* rule row by row on approval; the
    table is data, so a changed row is a one-line change and a test.
+
+## Open questions for the owner (the 2026-12-10 design review)
+
+Each has a recommendation; the lines of "The names a person sees" and section 6b are written to it.
+
+10. **The rename table.** Is the column "Name everywhere" right, row by row? Three rows are new words and not only a
+    change of case: "Write As Written" (the `as_written` target), "Make Searchable" (was "Make vectors for search")
+    and "Translate into <Language>". *Recommend:* the table as written.
+11. **Pages and steps.** Set Up's pages (Read, Names) and the steps on them (Read Each Line, Find Names) are two sets
+    of names. Does a run say the step's name (recommended: a run is of one step, and a page can hold several), or the
+    page's?
+12. **Where a workflow's and a Tool's name may show.** The 2026-11-28 answer keeps Tool rows at the bottom of
+    Activity's tree. *Recommend:* those rows and the Recipes window's editor are the detail views; no other place
+    shows a workflow's or a Tool's name. Or should Activity's Tool rows move to the Inspector's Details?
+13. **Normalise and Translate: two pages, or one?** *Recommend:* two, as built (#5668), each run named by its target.
+14. **Several languages at once?** *Recommend:* yes ("Into which languages?"), since each is one more reading and a
+    cloud model answers them in one request.
+15. **What Translate reads by default.** *Recommend:* each line's current reading, text only, with "Translate from"
+    offering the levels the recipe makes. The other choice is Modernised whenever the recipe makes it.
+16. **Is the second model's check on or off by default?** The shipped Translate workflow double-checks by default
+    (#3907); in a recipe it doubles the step's cloud cost. *Recommend:* off until the person turns it on, as Read's
+    second model is.
+17. **Apple's on-device translator as a candidate.** *Recommend:* yes, as the free choice for modern text and for
+    text translated from Modernised, with its limits said on the row.
+18. **The measure.** *Recommend:* chrF against checked translations, since it needs no model and no new dependency.
+19. **What "not set up" looked like.** The code starts a run for a chosen language when the step has a model. With
+    the cloud off and no installed text model the step is skipped with "Translate, transliterate or normalise has no
+    model". Is that the screen this review was asked about, or another?
 
 ## Appendix: screens review facts (2026-10-24, read from the code; inlined so nothing cites a local note)
 
@@ -1877,4 +2186,28 @@ The gate step measures CER and WER on the held-out checked pages (the measure of
 - Behaviours: `designer.rank.fix-buttons-collapse-into-the-finder`, `designer.measure.on-your-pages-says-its-page-count`
 - Tests: none yet; each behaviour above says what is not built
 - Depends on: 19.6
+- Size: M
+
+### Stage 20 — One name for a step everywhere; Translate as a step of its own (design review 2026-12-10; DRAFT until the owner rules)
+
+Engine first. Step 20.1 serves the names; the app's surfaces follow it in their own specs (`recipes-run.md` Step 7.1,
+`ui/activity-pane.md` Step 12.1, `segment-actions.md` Step 1.7, `segment-editor-crud.md` Step 1.41). Steps 20.2 and
+20.3 build Translate's own step; the run's side is `recipes-run.md` Step 7.2. Nothing here starts before the open
+questions under "Open questions for the owner (the 2026-12-10 design review)" are answered.
+
+#### Step 20.1 — The names table: one name per step, a run per target named by its target, the help
+- Behaviours: `designer.names.one-name-per-step`, `designer.names.a-run-per-target-is-named-by-its-target`, `designer.names.the-rename-table`, `designer.names.workflow-and-tool-names-are-details`, `designer.names.help-says-step-and-the-names`
+- Tests: test_a_step_has_one_name_on_every_answer, test_a_run_per_target_is_named_by_its_target, test_step_names_are_the_rename_table, test_recipe_help_says_step (fichero-server/tests/unit/recipes/, to write); StepNamesOnEverySurfaceTests (fichero/Tests/Unit/general/App/, to write)
+- Size: M
+
+#### Step 20.2 — Translate is its own step: its Tools, the reading it reads, a reading per language
+- Behaviours: `designer.translate.is-its-own-step`, `designer.translate.reads-the-chosen-reading`, `designer.translate.one-reading-per-language`
+- Tests: test_translate_is_its_own_step, test_translate_reads_the_chosen_reading, test_a_translation_says_its_language (fichero-server/tests/unit/recipes/, to write)
+- Depends on: 20.1
+- Size: M
+
+#### Step 20.3 — Translate's candidates and cost, the second model's check, not checked until a person checks, the measure
+- Behaviours: `designer.translate.candidates-per-place-with-cost`, `designer.translate.a-second-model-checks-when-asked`, `designer.translate.not-checked-until-a-person-checks`, `designer.translate.measured-with-chrf`
+- Tests: test_translate_candidates_and_cost, test_translation_check_is_a_separate_pass, test_a_translation_is_not_checked_until_a_person_checks, test_translate_measure_is_chrf (fichero-server/tests/unit/recipes/, to write)
+- Depends on: 20.2
 - Size: M

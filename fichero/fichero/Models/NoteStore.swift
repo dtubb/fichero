@@ -212,13 +212,41 @@ final class NoteStore: ObservableDomainStore {
 
     nonisolated var changeDomain: String { "note" }
 
+    /// Apply one `note.*` event to the rows it names (`note_ids`): `deleted` drops them in place;
+    /// `created` and `updated` fetch them in one request and splice (replace a held row at its index,
+    /// insert a new row that belongs to the current scope at the top). An event that names no row changes nothing.
     func apply(_ event: ChangeEvent) {
         changeToken &+= 1
+        guard !event.noteIds.isEmpty else { return }
         switch event.verb {
-        case "created", "updated", "deleted":
-            scheduleReload()
+        case "deleted":
+            let gone = Set(event.noteIds)
+            notes.removeAll { $0.id.map(gone.contains) ?? false }
+        case "created", "updated":
+            spliceNamedRows(event.noteIds)
         default:
             break
+        }
+    }
+
+    private func spliceNamedRows(_ ids: [String]) {
+        let scopeAtRequest = scope
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let rows = try await self.noteService.fetch(ids: ids)
+                guard self.scope == scopeAtRequest else { return }  // superseded by another scope
+                for row in rows {
+                    guard let rowId = row.id else { continue }
+                    if let index = self.notes.firstIndex(where: { $0.id == rowId }) {
+                        self.notes[index] = row
+                    } else if Self.belongs(row, to: scopeAtRequest) {
+                        self.notes.insert(row, at: 0)
+                    }
+                }
+            } catch {
+                self.log.error("Failed to fetch the notes a change event named: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 

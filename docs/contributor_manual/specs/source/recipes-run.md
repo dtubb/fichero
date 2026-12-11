@@ -1062,6 +1062,51 @@ as the serial path on the fixture pages, segments, readings and order identical 
 no page lost or done twice, no failure, memory flat, and the app and the desktop responsive (the main-thread hitch probe under 100 ms); (3) pages a minute at the target. Faster but wrong, or right
 but not faster, is not done.
 
+### 16. A run says the step's name, and Translate runs as its own step (design review 2026-12-10; DRAFT until the owner rules)
+
+The run's half of `recipe-designer.md`'s "The names a person sees" and section 6b (asked for by the owner on
+2026-12-10, paraphrased: the same step has different names from one screen to the next, and no translation
+workflow was designed). Read from the code at a6114b99b2. Nothing below is built.
+
+- `recipes-run.names.every-run-answer-carries-the-step-name` — **[BROKEN]** (#6212, #6052) what a run's answers name a
+  step by today is the shipped workflow: Start's plan (`workflow` on each card), `redo_steps[].name`, the stored
+  run's `workflow_name`, the job tree's step row and the estimate's rows all read "Transcribe (Kraken)",
+  "Modernización (Spanish)" or "Extract Entities", and a run's status steps carry no name at all, so the failure of a
+  step is named by its workflow. Proposed: each of those answers carries `name`, the step's one name
+  (`designer.names.one-name-per-step`), and for a run per target the target's
+  (`designer.names.a-run-per-target-is-named-by-its-target`); the workflow's name stays beside it in a field named
+  `workflow`, for the detail views. Acceptance: a run of Read, Modernise and Find Names on three pages answers
+  `name` "Read Each Line", "Modernise" and "Find Names" in the plan, `redo_steps`, the status and the job tree.
+  *Tests (to write):* `test_a_runs_answers_carry_the_step_name` in fichero-server/tests/unit/recipes/.
+- `recipes-run.names.sentences-say-the-step-in-words` — **[BROKEN]** (#6212, #5685) three sentences name a step by an id.
+  The line that says what is running has words for eleven jobs and says "Running translate-transliterate-normalise
+  with <model>" for the others (`runner.doing_words`); "did not run" and "Running step …" sentences list step ids;
+  Up Next lists a run that translates as "Normalise" (its page is looked up without the run's `translation`).
+  Proposed: every one of them says the step's name, and the running line is the name with "…" and the model
+  ("Modernise… with <model>") for any job with no words of its own. Acceptance: no sentence a run serves holds a job
+  id or a step id, and a translating run waits in Up Next as "Translate into English". *Tests (to write):*
+  `test_a_runs_sentences_hold_no_step_id` in fichero-server/tests/unit/recipes/.
+- `recipes-run.translate.runs-to-a-reading-in-a-recipe-run` — **[GAP]** (#6212, #6452) no test runs a translation
+  through a recipe run: the run through every step asks Normalise for one level and no language, and the 6452 file
+  pins the plan only. Proposed, with `designer.translate.is-its-own-step`: a recipe with Read and Translate (English)
+  run on three pages with a stub model ends with each page holding one translation reading in English made from its
+  reading, the step done, and the summary counting the pages translated. *Tests (to write):*
+  `test_a_recipe_run_translates_to_a_reading` in fichero-server/tests/unit/recipes/.
+- `recipes-run.translate.done-is-per-language-and-source` — **[BROKEN]** (#6212, #6452) a page counts as translated when
+  it holds any `translation` artifact by the step's model (`recipes/done.py`), so after English is done a run asked
+  for French skips every page, and a page whose reading was corrected since is never translated again. Proposed: a
+  page is done for a language when it holds a translation reading in that language, by the step's model, made from
+  the reading the step would read now. Acceptance: with English done, adding French runs every page for French and
+  none for English; correcting one line of one page leaves that page, and no other, to run again. *Tests (to
+  write):* `test_translate_done_is_per_language_and_source` in fichero-server/tests/unit/recipes/.
+- `recipes-run.translate.out-of-date-is-said-and-never-paid-unasked` — **[GAP]** (#6212, #6069) a translation whose
+  source reading changed is marked out of date on the page and in the run's summary ("4 pages have a translation
+  older than their text"); Run again on what was missed includes them when the step's model is free on this Mac,
+  and offers them with their cost when it is paid, as `segment-actions.rerun-never-pays-unasked` does for a line.
+  Acceptance: after an edit on a page translated by a cloud model, nothing runs by itself and the summary offers the
+  page with its price. *Tests (to write):* `test_an_out_of_date_translation_is_offered` in
+  fichero-server/tests/unit/recipes/.
+
 ## Changes to existing behaviours
 
 1. **Resume after a crash resumes in place.** `activity.durable.lease-not-fail` (P) and
@@ -1278,6 +1323,21 @@ the paused word are engine work. The word waits on the pause lane's proposal (`r
 - Behaviours: `recipes-run.engine.failure-in-words-no-raw-text`, `recipes-run.journey.run-one-step-on-a-folder-or-file`, `recipes-run.kraken.reliability-measured`
 - Tests: the Test line of each behaviour above
 - Depends on: 6.3
+- Size: M
+
+### Stage 7 — The step's name on every answer; Translate in a run (design review 2026-12-10; DRAFT until the owner rules)
+
+After `recipe-designer.md` Step 20.1 (the names) for 7.1, and Step 20.2 (Translate's own step) for 7.2.
+
+#### Step 7.1 — Every run answer carries the step's name; no sentence holds a step id
+- Behaviours: `recipes-run.names.every-run-answer-carries-the-step-name`, `recipes-run.names.sentences-say-the-step-in-words`
+- Tests: test_a_runs_answers_carry_the_step_name, test_a_runs_sentences_hold_no_step_id (fichero-server/tests/unit/recipes/, to write)
+- Size: M
+
+#### Step 7.2 — A recipe run translates to a reading; done per language and source; out of date said
+- Behaviours: `recipes-run.translate.runs-to-a-reading-in-a-recipe-run`, `recipes-run.translate.done-is-per-language-and-source`, `recipes-run.translate.out-of-date-is-said-and-never-paid-unasked`
+- Tests: test_a_recipe_run_translates_to_a_reading, test_translate_done_is_per_language_and_source, test_an_out_of_date_translation_is_offered (fichero-server/tests/unit/recipes/, to write)
+- Depends on: 7.1
 - Size: M
 
 ## Test matrix

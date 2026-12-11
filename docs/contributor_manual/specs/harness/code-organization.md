@@ -23,6 +23,14 @@
 > approved its cut on 2026-12-06 after a Fable review, with its fixes folded in (tools 6.2, three-way pins, hosted
 > tests reach moved types as `public`, compile conditions stay, no double link, two batches in Step 0.2, the hosted-run
 > skip for a package-only train); no line of sections A to G changed its acceptance text.
+>
+> Added 2026-12-10: section I, a design review of the engine client (plugin, contract size, alternatives, fit with the
+> core module). It is a proposal, AWAITING OWNER, with five questions; it adds no behaviour and changes no acceptance text.
+>
+> Added 2026-12-11: section J, the layout of the Fichero Server package, with Stage 6 of the build order and the
+> table "Measured a third time". It is written from the Fichero Server surface review of 2026-12-10 (its section
+> "Server code layout") and recounted on the tree; it is a **DRAFT until the owner rules**, and no line of sections A
+> to I changed its acceptance text. The Swift core module (section H, Stage 0) stays first in the order.
 
 ## Intent
 
@@ -93,6 +101,30 @@ counted again, by the guards where a guard exists and by a text scan where none 
 What the second column says: the file guards held (nothing new was misplaced), and the size rules with no guard did
 not (five more modules passed 3,000 lines in three weeks, the two largest Builder modules among them). The size
 ratchet of Step 1.3 is the oldest unbuilt guard that would have stopped a measured rise.
+
+### Measured a third time (2026-12-11, at `a3b09b7f20`): the Fichero Server package
+
+The two tables above stay as written. These are the figures section J stands on. The surface review of 2026-12-10
+counted at `5522c8e30d`; the last column is a count on today's tree by a scan of the syntax tree of every module
+under `fichero-server/src/fichero_server` (`git ls-files`, `wc -l`, `ast`).
+
+| What | The review (2026-12-10) | 2026-12-11 |
+|---|---|---|
+| Modules; lines | 840; 358,000 | 840; 358,270 |
+| Modules over 1,000 lines; over 1,500; over 3,000 | 78; not given; 10 | 78; 44; 10 |
+| The largest | `db/__init__.py` 9,166; `api/routes/document/segments.py` 7,221; `execution/jobs.py` 6,500; `workflows/tools/vision_base.py` 6,439; `llm/__init__.py` 5,155; `api/routes/document/documents.py` 4,711 | 9,174; 7,221; 6,500; 6,439; 5,155; 4,711; then `workflows/tools/extractors.py` 3,577, `api/routes/system/recipes.py` 3,449, `api/main.py` 3,257, `models/__init__.py` 3,182 |
+| Methods of the one `Database` class in `db/__init__.py` | 276 | 251 lines that open a method (`def` at class depth) |
+| Audited actions (`@action`), and how many are defined in a module under `api/routes/` | 480; 470 | 480; 470 |
+| Router modules over 1,000 lines | 33 | 32 |
+| Modules outside `api/` that import from `api.routes` | 53 | 57, every one inside a function (none at the top of a module) |
+| Private names (a leading underscore) one router imports from another | 56 | 86 import statements in 49 router modules, bringing 82 distinct names across 63 pairs of modules |
+| Folders under `api/routes/`; modules loose beside them | 17 | 16 folders and 7 loose modules |
+| Modules loose at the package root beside `__init__.py` and `__main__.py` | 20 | 18 |
+| Shim modules that assign `sys.modules[__name__]` | 6, none under `api/routes` | 6, all under `workflows/` |
+| Permission dependencies named `_require_*` defined in routers | 14 | 12 distinct names |
+
+Where the two columns differ the method differs or the tree moved; the review does not give its scan. Each count of
+section J is fixed by its guard on the day the guard lands (Step 6.1), not by either column.
 
 ## Behaviours
 
@@ -615,6 +647,245 @@ A move is a move: no behaviour changes in the batch that moves a file.
   `check_swift_layer_direction --list` prints no file the scan calls free; `check_swift_hostless_share` baseline
   raised again.
 
+### I. The engine client: a design review (proposal, AWAITING OWNER, 2026-12-10)
+
+> **Status: AWAITING OWNER.** A review asked for on 2026-12-10: is there now a better way for the app to reach Fichero
+> Server than the generated client chosen a year ago. Nothing in this section is a behaviour yet and no acceptance line
+> of sections A to H changes. The bar is today's design, which works. The five questions at the end each carry a
+> recommended answer.
+
+**Today.** The engine writes `openapi.json` (committed in `fichero/fichero-api-client/Sources/FicheroAPIClient/`, 3.76 MB).
+Apple's swift-openapi-generator runs as a build plugin (range `1.6.0..<1.13.0`, pinned 1.10.3) and writes `Types.swift`
+and `Client.swift` into the build folder; neither is committed. Two transports: URLSession for https and
+async-http-client on NIO for the Unix socket. Eighteen hand-written files in the package (about 174 KB) hold the
+transports, the certificate pinning, the middlewares and the error reading. The `check_openapi_*` guards,
+`check_generated_wrapper_drift` and `check_contract_identity_current` keep the contract, the client and the app in step.
+
+**Measured 2026-12-10** (the contract at `5522c8e30d`; the generated files as #7309 committed them on the branch
+`code-organization-part2`, generator 1.12.2, the same contract version with one operation more):
+
+| What | Count | How counted |
+|---|---|---|
+| The contract | OpenAPI 3.0.3, 869 paths, 1,033 operations in 94 tags, 1,579 named schemas, 1,600 parameters | `json` over `openapi.json` |
+| `Types.swift` | 306,744 lines, 15.6 MB | `wc` |
+| `Client.swift` | 96,383 lines, 4.6 MB | `wc` |
+| Where the lines of `Types.swift` are | `Operations` 187,804 (61 in 100); `Components` 94,408 (31 in 100, all of it schemas); `APIProtocol` and its extension 24,516 (8 in 100) | top-level declarations |
+| Lines per operation | 181 in `Types.swift` (median 185, largest 346) and 93 in `Client.swift`: 274 generated lines for each route | the same scan |
+| Lines per schema | mean 63, median 43; the largest are `SearchClaimHit` 1,363, `KnowledgeClaim` 1,348, `Document` 1,165 | the same scan |
+| Doc comments | 121,716 of the 403,127 lines (30 in 100) | lines that start `///` |
+| The validation answer (`422`) | declared on 896 operations; about 51 lines each in `Types.swift` and 18 in `Client.swift`, about 61,000 lines (15 in 100) | the `UnprocessableContent` blocks |
+| Operations the app's code names | 605 of 1,033 (59 in 100), from 183 files (`Services` 106, `Models` 69, `App` 4, `Views` 4); 2 more are named only in tests | generated function names as whole words in `fichero/fichero`, comments removed |
+| Operations the store layer reaches by name or by a dialled path | 706; 327 are not reached | `scripts/check_endpoint_coverage_matrix.py` |
+| Tags with no caller in the app | 21 of 94, 112 operations | the same scan, by tag |
+| Schemas the 605 operations reach | 1,090 of 1,579 | `$ref` closure |
+| App files that import the client; that name a generated type; distinct schema types named | 611; 378; 449 | text scan |
+| Sites that read the typed `422` case; the `.undocumented` case | 409 in 121 files; 434 | `git grep` |
+| Enums | 228 sites, 937 values in all, the largest has 26 values; 25 value sets are written twice or more (55 sites) | `json` |
+| Schemas with the same shape as another | 114 in 37 groups (22 `…ListResponse`, 10 deleted and status answers) | shapes compared with titles and descriptions removed |
+| Bodies written inline in a route, not named | 59 of about 2,300 (52 answers, 7 requests) | `json` |
+| Commits that changed the client's `openapi.json` in 30 days | 124 (115 with a diff: 16,180 lines added, 703 removed) | `git log --since=2026-11-10` |
+| Places that pass the plugin trust flag | 29 lines in 17 files (`harness.toml`, `scripts/`, the workflow, the Xcode Cloud script) | `git grep -c skipPackagePluginValidation` |
+
+Not measured: build time. The builder keeps a build log only for a red build (`check_tool.py`), and what it records of
+a green one is the whole build's seconds, not the client module's. The runner this review ran on had a load average
+over 200 from other lanes: a resolve of the package took 205 s and 536 MB, and the build was stopped unfinished after
+22 minutes. That is a measure of the runner, not of the client, and no number is taken from it. The only figures are
+upstream's, from the generator's pull request 866 (opened 2026-02, still open): a single generated file of 687,829
+lines took 170 s in a forced debug rebuild; in a second comparison there, one file in one module took 5 min 24 s debug
+and 12 min release. This client is 403,127 lines, so the order is one to two minutes debug and several minutes release
+each time the contract changes, on a quiet machine. That is an estimate from another machine and another contract, and
+it is the first thing to replace with a measurement (question 2).
+
+**1. Keep the plugin, commit the output, or something else.** Keep the plugin.
+
+- Committing the output puts 20 MB and 403,127 lines into the tree and rewrites part of them in every one of the 124
+  contract commits of a month. The contract identity alone already needs a rule for rebase conflicts
+  (`harness.toml`, `generated` and `rebake`); the generated client would be the same conflict, far larger, in every
+  lane that adds a route. The compiler reads the same lines either way, so no compile time is saved. The manager
+  declined #7309 for these reasons and the numbers agree.
+- What committing would save is the generator's own build (OpenAPIKit, Yams, the argument parser) on a cold runner and
+  the trust flag. The runners keep their build folder, so the first is paid once per runner. The second is already
+  paid: the flag is in every `xcodebuild` command, and the host-less rung (Step 0.1) runs `swift test`, which takes no
+  such flag.
+- The plugin has one cost that is real: no reviewer sees the generated diff. A contract change is reviewed as
+  `openapi.json`, and a type the app uses wrongly is a compile error.
+
+**2. Why 300,000 lines of types, and what would shrink them.** The size is the number of routes, not the shape of the
+schemas. Six lines in ten of `Types.swift` are the per-operation `Input` and `Output` types; three in ten are schemas.
+
+- *Schema shape is not the cause.* There is no giant enum (the largest has 26 values). Bodies are named, not inline
+  (59 of about 2,300). The duplicated shapes are 114 small schemas, about 5,000 lines if every group became one: worth
+  doing in the engine as tidying, not for size.
+- *Fewer routes is the first fix and it is already a behaviour.* `code-org.dead.route-names-its-caller` counts 260
+  operations no hand-written code calls. Each one deleted in the engine removes 274 generated lines and its schemas for
+  every surface, with no filter to keep.
+- *A filter to the operations the app calls.* The generator has one (`filter:` with `operations`, `tags`, `paths`,
+  `schemas` in `openapi-generator-config.yaml`; it keeps what the chosen operations reach). By operation it keeps 605
+  of 1,033 routes and 1,090 of 1,579 schemas: about 250,000 of the 403,000 lines, 38 in 100 fewer (operations and
+  schemas counted, the client and the protocol taken in proportion). By tag it drops only the 21 unused tags, 112
+  operations, about 11 in 100. The cost is a list of 605 names that must hold every operation the app calls. It would
+  be written by `sync_openapi_schema.sh` from the same scan the coverage guard runs, never by hand, and checked by a
+  guard; a lane that calls an operation for the first time runs the sync, and a missing name is a compile error, never
+  a silent gap. It is one more generated file that parallel lanes touch, one line per operation.
+- *The `422` answer.* It is 15 in 100 of the generated lines and the same type on 896 operations. The engine could
+  stop declaring it per route and the app read it in one place (`EngineErrorDetail` already decodes that body). That
+  edits 409 sites in 121 files, so it comes after the filter, if at all.
+- *Several targets by area.* Not with this generator: each target gets its own `Components.Schemas`, so `Document` in
+  two targets is two Swift types and every shared schema needs a conversion. One target for types and one for the
+  client (which the generator supports through `additionalImports`) saves nothing, since both change with every
+  contract change. The generator itself is moving here: from 1.13 the output is nine files, not two (recorded in
+  `code-org.ratchet.generated-warnings-fixed-at-source`), which lets the compiler work on them in parallel, and
+  upstream's pull request 866 measures, against its 5 min 24 s for one file, 3 min 7 s for about twenty files in three
+  modules, 2 min 15 s for a split by layer and 1 min 33 s for a split into modules (debug). The repo is held below 1.13 only by
+  the import warnings of upstream issue 947. Lifting that cap is the split that costs the repo nothing.
+
+**3. Alternatives in 2026.** None beats today on reliability, so none is recommended.
+
+- *A hand-written thin client over shared `Codable` types.* The app was this until #2414 moved it to the generated
+  client, and the shadow-type and typed-field guards exist because hand-kept types drifted from the engine. 605 calls
+  and 449 types written by hand would be smaller to compile and would lose the one property the design was chosen
+  for: a contract change that breaks the app fails the build.
+- *A generator of our own that writes less* (plain `Codable` structs and one short function per route). It would
+  write far fewer lines. It would also be a second generator to keep correct for nullable fields, dates, binary and
+  multipart bodies and streams, and all 183 calling files are written against Apple's shapes. A second path, refused.
+- *Another generator.* OpenAPI Generator's Swift 6 client needs Java and runs outside SwiftPM, so its output would be
+  committed or scripted (point 1 again), and its answers are not typed per status code. This review found no Swift
+  generator stricter than Apple's; that search was short and is not proof there is none.
+- *Typed RPC over the socket (gRPC or Connect).* It needs a second contract beside OpenAPI. The CLI and the MCP
+  server are generated from the one OpenAPI contract (`harness/surfaces-from-openapi.md`) and a second Mac reaches the
+  engine over https with the same client; an RPC for the local socket only would make two contracts and two clients.
+
+**4. How this fits the core module (section H).**
+
+- Nothing in the recommendation moves the boundary: `FicheroCore` depends on `FicheroAPIClient` by path
+  (`code-org.core.package`) and the generated types stay in that one module. They are never generated a second time
+  into the core package.
+- The core module makes the client's compile time matter more, not less. The host-less rung builds the client package
+  in its own kept folder, so a contract change is compiled twice per runner, once for `swift test` and once for the
+  app. 129 of the 306 free files import `FicheroAPIClient` and 37 import `OpenAPIRuntime`, so generated types are in
+  the core module's public surface and a contract change rebuilds the core module and then the app.
+- The client-glue cluster (Step 4.1) moves the app's glue (`Services/APIClient*.swift`, `EngineConfig`, the change
+  stream) into the core package. The client package's own 18 hand-written files stay where they are. If the filter is
+  adopted, its scan reads `fichero/fichero`, `fichero/fichero-core` and both test trees, as
+  `code-org.core.guards-scan-the-package` says for every other guard, or the first moved file that calls an operation
+  breaks the build.
+- Order: the measurement (question 2) can land with Step 0.1's rung, which already builds the package. The filter and
+  the cap lift wait for Step 4.1, so the scan is written once, over both trees.
+
+**Recommendation.** Keep Apple's generator as a build plugin and keep its output out of the tree. Measure the client's
+compile time in the rung that already builds it. Then shrink what the generator is given, in this order, each step
+kept only if the measurement falls: delete the routes nobody calls (already a behaviour), lift the generator cap when
+upstream issue 947 ships, filter to the operations the app calls. Leave the `422` answer and the schema tidying for
+later. No alternative client is worth its risk.
+
+**Questions for the owner** (each with a recommended answer):
+
+1. Keep the build plugin and Apple's generator, with the output not committed, and close the search for another client
+   (hand-written, another generator, RPC)? **Recommend: yes.** It is the design here where a contract change that
+   breaks the app fails the build, and committing the output costs conflicts in every lane and saves no compile time.
+2. Add a timing of the client module's compile to the host-less rung, kept for green runs too, before any change is
+   made for speed? **Recommend: yes.** No timing of the client module is kept today, so no option here can be judged;
+   this is a small change to a rung that exists.
+3. Filter the generated client to the operations the app calls (605 of 1,033 today), the list written by the sync tool
+   and checked by a guard? **Recommend: yes, after question 2, and only if the measured compile time falls by a third
+   or more.** Below that the list is one more generated file for lanes to collide on and is not worth it.
+4. Lift the generator cap to the first release that carries the fix for upstream issue 947, as its own step with a
+   timing before and after? **Recommend: yes.** It is already the plan of `code-org.ratchet.generated-warnings-fixed-at-source`;
+   the nine-file output is the one split that costs the repo nothing.
+5. Declare the `422` answer once and read it in one place, in place of 896 per-route copies (409 sites in 121 files to
+   edit)? **Recommend: not now.** It is 15 in 100 of the generated lines but the widest edit on this list; decide it
+   again with the timings of questions 2 to 4 in hand.
+
+### J. The Fichero Server package: one package per area, thin routers (surface review 2026-12-10; DRAFT until the owner rules)
+
+Sections A and D rule where a Python module lives, the size line and the split rule. This section adds what they do
+not say: which package a piece of logic belongs to, and which way the imports point. It is no second layout: the
+no-shim rule (`code-org.folders.python-no-shim-modules`), the split rule (`code-org.size.python-split`) and the size
+ratchet (`code-org.size.python-file`) are used as written.
+
+**What the tree is today.** The packages are by technical layer and by history. Three things matter more than any
+file's size. The logic lives in the routers: 470 of the 480 audited actions are defined in modules under
+`api/routes/`, and `api/routes/document/segments.py` is 7,221 lines. The layers point the wrong way: modules outside
+`api/` import from `api.routes` (`sync_folder.py`, `kept_export.py`, `llm/__init__.py`, `remote_read/`, `importers/`),
+so a service depends on a router, and routers import each other's private names. Two folders are grab-bags:
+`api/routes/document/` holds sources, segments, readings, hands, rights, the canvas organizer and transfer between
+Macs; `api/routes/system/` holds recipes, activity, chat, storage, settings, fonts and topics; `workflows/` holds the
+recipe executor and its tools, and also the activity store, library sync, the scheduler and the file watcher.
+
+**The areas.** The fifteen areas of the API (`architecture/server-api.md`): library, sources, segments, readings,
+recipes, activity, models, knowledge, search, explore, export, sharing, research, integrations, system. The logic
+package of the models area is named `ai/` in code, because `models/` is the package of record classes and stays.
+
+- `code-org.layers.routers-are-thin` [GAP] — A module under `api/routes/` holds route functions and their request and
+  answer shapes, and calls its area's package; it defines no audited action. Counted, not yet refused: 470 actions are
+  defined in routers today. Test (to write): `check_engine_package_layout` counts `@action` definitions under
+  `api/routes/` against a baseline that only falls (#2566, #2569).
+- `code-org.layers.nothing-imports-routes` [GAP] — No module outside `api/` imports from `api`, at the top of the
+  module or inside a function: a service never depends on a router. The review counted 53 such modules; a scan of
+  every import statement counts 57 today. Test (to write): `check_engine_package_layout` counts them against a
+  baseline that only falls (#2566).
+- `code-org.layers.no-private-names-across-routers` [GAP] — No router imports a name with a leading underscore from
+  another router: what two routers share is a public name of an area package or of the one dependencies module
+  of `api/` (`code-org.layers.one-deps-module`). The review counted
+  56; a scan counts 86 such import statements today. Test (to write): `check_engine_package_layout` counts them
+  against a baseline that only falls (#2569).
+- `code-org.layers.one-deps-module` [GAP] — The dependencies routers share live in one new module, `deps`, under `api/`: the
+  permission dependencies now defined in separate routers and imported privately across them, and one helper that
+  invokes an action, in `actions/`, in place of the `_invoke` wrappers routers define for themselves. Acceptance: no
+  router defines a `_require_*` dependency or an `_invoke` wrapper another module imports, and the contract is
+  unchanged. Test: scripts/check_openapi_route_set_current.py; the private-names count of
+  `check_engine_package_layout` lowered (#2569).
+  Test: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
+- `code-org.layers.services-own-what-they-share` [GAP] — What a module outside `api/` needs from a router moves out
+  of the router into the area package that owns it, one area a batch, readings first (`segment_readings` and
+  `reading_orders` are the most imported). Acceptance: the count of `code-org.layers.nothing-imports-routes` is zero
+  and its baseline file is empty. Test: the count of `check_engine_package_layout` lowered per batch (#2566).
+- `code-org.layers.actions-live-with-their-area` [GAP] — An audited action and the helpers only it uses are defined
+  in its area's package (`segments/`, `sources/`, `recipes/`, `activity/`, `knowledge/`, `search/`…), in `actions.py`
+  or a few modules by concern; the router keeps the routes. One router a batch, largest first: segments, documents,
+  recipes, activity, entities, search. Acceptance: the count of `code-org.layers.routers-are-thin` is zero, the
+  action registry lists the same names as before the move, and the contract is unchanged. Test:
+  scripts/check_openapi_route_set_current.py; `check_python_file_size_ratchet` lowered per module (#2566).
+  Test: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
+- `code-org.layers.database-by-area` [GAP] — The one `Database` class is assembled from one mixin module per area
+  beside the embedding mixin that exists (one each for segments, documents, knowledge and jobs, under `db/`); the
+  search result classes at the top of `db/__init__.py` go to `search/`; `db/__init__.py`, `llm/__init__.py` and
+  `models/__init__.py` re-export and hold no logic, as `code-org.size.python-file` already says of a package
+  `__init__`. Acceptance: each of the three is under 200 lines and every importer's line is unchanged. Test:
+  `check_python_file_size_ratchet` lowered for the three modules (#2566).
+- `code-org.layers.one-package-per-area` [GAP] — Each area's logic is one package, `fichero_server/<area>/`: its
+  actions, its services, and the records that are only its own. `execution/jobs.py` (the scheduler, the kind
+  registry, the lanes and the job record, four concerns) and the activity modules of `workflows/` become `activity/`;
+  library sync becomes part of `sharing/`. `db/`, `core/`, `security/`, `actions/`, `models/` and `observability/`
+  stay as packages every area uses. A package of two modules (`books/`, `citations/`, `editorial/`, `retrieval/`)
+  joins its area when that area's package is made, not before. Acceptance: `check_engine_package_layout` lists the
+  fifteen area packages and the shared ones and refuses any other new package. Test (to write): that rule of
+  `check_engine_package_layout` (#2566).
+- `code-org.layers.router-folders-are-the-areas` [GAP] — The folders under `api/routes/` are the fifteen areas and no
+  module sits loose beside them: `document/` dissolves into sources, segments, readings and explore, `system/`
+  dissolves, export leaves `ingest/`. A router folder and its path prefix change name in the same step, so this
+  rides with the path renames of `architecture/server-api.md`. Acceptance: the folder names under `api/routes/` are
+  the fifteen area names. Test (to write): that rule of `check_engine_package_layout` (#2569).
+- `code-org.layers.app-assembly-in-three` [GAP] — `api/main.py` (3,257 lines) is three modules under `api/`: the
+  registration of routers, startup, and the rules for library paths and allowed roots. Acceptance: no module under
+  `api/` outside `api/routes/` is over the size line. Test: `check_python_file_size_ratchet` lowered for the module;
+  scripts/check_openapi_route_set_current.py (#2566).
+  Test: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
+
+**Not worth it (non-goals).** These were weighed in the review and are not done:
+
+- Moving the routers out of `api/routes/` into the area packages. The rule of section A works; fifteen folder names
+  in place of today's are enough.
+- Dissolving `media/`, `formats/`, `importers/` and `loaders/` into `sources/`. They are coherent, of a good size and
+  import cleanly; a module moves only when it is touched for another reason.
+- Splitting `workflows/tools/`. It is one module a tool already. `workflows/tools/vision_base.py` (6,439 lines) is one
+  tool family's internals: it is split by concern under the size ratchet, and no move between areas earns anything.
+- Renaming the record package `models/` so that it does not collide with the models area. The area's logic package is
+  `ai/` in code; one code name that differs from the product's word is cheaper than moving 13,000 lines of records.
+- Bringing every module under 1,500 lines. The ratchet holds the line and the moves take the top of the list.
+- Moving code the removal batches delete (about 8,100 lines of route modules and what only they reach). The moves
+  come after the removals, and `check_vulture_ratchet` (Step 1.3) finds the rest.
+
 ## Build order
 
 How a lane works this build order (2026-12-06). The milestone is in tier 1, worked by one lane beside the feature lanes,
@@ -634,6 +905,10 @@ one step at a time, and no step of it may hold a feature lane up:
   A Swift file bound for the core module is not first moved by Step 2.4: it moves once.
 - A guard step lands its guard with today's count as its baseline in one batch; lowering a count is never part of
   the batch that adds the guard.
+- Stage 6 (the Fichero Server package, section J) comes after Stage 0 and after the removal batches of
+  `architecture/server-api.md`, so the Swift core module stays first and dead code is not moved. Its Steps 6.2 and
+  6.5, and Step 2.2, touch no route and can run beside the removals in a second lane; Step 6.4 edits one router a
+  batch and is scheduled against the tier that owns that router (segments with tier 3, recipes with tier 5).
 
 ### Stage 0 — the Swift core module: the ground (first; owner 2026-12-06)
 
@@ -849,6 +1124,63 @@ Tests: <fichero/fichero-core/Tests/FicheroCoreTests/IdentityStoreTests.swift>, <
 - Depends on: 0.4, 4.7
 - Size: M (one feature per batch; the guard's `--list` names the files)
 Tests: <fichero-server/tests/unit/scripts/test_check_swift_layer_direction.py>, <fichero-server/tests/unit/scripts/test_check_swift_hostless_share.py>
+
+### Stage 6 — the Fichero Server package (section J; surface review 2026-12-10; DRAFT until the owner rules)
+
+Nine moves in this order. Each is a pure move: functions and classes change file, every importer is repointed in the
+same batch, nothing is left behind, the contract diff is empty and the unit tests pass unchanged apart from import
+lines. Each lands alone. The second of the nine, the loose root modules into their packages, is Step 2.2 above (18
+modules today) and is not repeated here; it sits between Steps 6.1 and 6.2.
+
+#### Step 6.1 — the two guards, with the three counts as baselines
+- Behaviours: `code-org.layers.routers-are-thin`, `code-org.layers.nothing-imports-routes`, `code-org.layers.no-private-names-across-routers`
+- Tests: (to write) `check_engine_package_layout` and `check_python_file_size_ratchet`, each with `--self-test`, baselined on the day's tree; the two are the guards of Steps 1.1 and 1.3 and are written once
+- Size: M
+
+#### Step 6.2 — one dependencies module under `api/`, one action helper
+- Behaviours: `code-org.layers.one-deps-module`
+- Tests: scripts/check_openapi_route_set_current.py; the private-names baseline of `check_engine_package_layout` lowered
+- Depends on: 6.1
+- Size: M
+Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
+
+#### Step 6.3 — invert the imports: what services need leaves the routers (one area a batch, readings first)
+- Behaviours: `code-org.layers.services-own-what-they-share`
+- Tests: the outside-importers baseline of `check_engine_package_layout` lowered per batch, to zero
+- Depends on: 6.1
+- Size: M (one area each)
+
+#### Step 6.4 — actions out of routers (one router a batch: segments, documents, recipes, activity, entities, search)
+- Behaviours: `code-org.layers.actions-live-with-their-area`
+- Tests: scripts/check_openapi_route_set_current.py; the actions-in-routers baseline lowered per batch; `check_python_file_size_ratchet` lowered per module
+- Depends on: 6.2, 6.3
+- Size: M (one router each)
+Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
+
+#### Step 6.5 — `db/__init__.py` into one mixin module per area; `llm/__init__.py` and `models/__init__.py` re-export only
+- Behaviours: `code-org.layers.database-by-area`
+- Tests: `check_python_file_size_ratchet` lowered for the three modules
+- Depends on: 6.1
+- Size: M (one module each)
+
+#### Step 6.6 — jobs and the activity parts of `workflows/` into `activity/`; library sync into `sharing/`
+- Behaviours: `code-org.layers.one-package-per-area`
+- Tests: the package rule of `check_engine_package_layout`; `check_python_file_size_ratchet` lowered for `execution/jobs.py`
+- Depends on: 6.4
+- Size: M
+
+#### Step 6.7 — the router folders take the fifteen area names (with the path renames)
+- Behaviours: `code-org.layers.router-folders-are-the-areas`
+- Tests: the folder rule of `check_engine_package_layout`; scripts/check_openapi_route_set_current.py
+- Depends on: 6.4
+- Size: M
+
+#### Step 6.8 — `api/main.py` into three modules
+- Behaviours: `code-org.layers.app-assembly-in-three`
+- Tests: `check_python_file_size_ratchet` lowered for the module; scripts/check_openapi_route_set_current.py
+- Depends on: 6.7
+- Size: S
+Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 
 ## Test matrix
 

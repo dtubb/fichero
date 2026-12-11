@@ -280,6 +280,21 @@ def test_swift_affected_picks_the_suites_a_changed_type_can_reach_and_falls_back
     assert check_tool.swift_affected(tmp_path, ["fichero/fichero/Views/SegmentTool.swift"], check_tool.Config()) is None, "no target: everything"
 
 
+def test_a_changed_fixture_selects_only_the_suites_that_name_it(tmp_path):
+    """Swift ran the whole plan in 4 of 12 runs because a file under Tests/Fixtures changed: a fixture maps to the suites naming it."""
+    t = tmp_path / "fichero" / "Tests" / "Unit" / "general"
+    t.mkdir(parents=True)
+    (tmp_path / "fichero" / "Tests" / "Fixtures" / "pages").mkdir(parents=True)
+    (t / "PageTests.swift").write_text('struct PageTests {\n  let u = fixture("sample-page", "json")\n}\n')
+    (t / "OtherTests.swift").write_text("struct OtherTests {\n}\n")
+    cfg = check_tool.Config(build_paths=("fichero/",), swift_test_target="FicheroTests", swift_test_dir="fichero/Tests/Unit")
+    fx = ["fichero/Tests/Fixtures/pages/sample-page.json"]
+    assert check_tool.swift_whole_why(fx, cfg) == ""
+    assert check_tool.swift_affected(tmp_path, fx, cfg) == ["FicheroTests/PageTests"]
+    assert check_tool.swift_affected(tmp_path, ["fichero/Tests/Fixtures/unused.json"], cfg) == []
+    assert check_tool.swift_affected(tmp_path, ["fichero/fichero/Assets.xcassets/Contents.json"], cfg) is None, "a resource outside Fixtures: everything"
+
+
 def test_the_swift_tests_never_run_without_a_build_remote(tmp_path, monkeypatch):
     Fake(monkeypatch, tmp_path)
     r = check_tool.swift_tests(tmp_path, check_tool.Config(swift_tests=SWIFT))

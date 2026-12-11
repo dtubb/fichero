@@ -23,6 +23,19 @@ extension FicheroIntentSupport {
     }
 
     @MainActor
+    static func activeWorkflowService() throws -> WorkflowService {
+        let manager = LibraryManager.shared
+        if let currentLibraryId = manager.currentLibraryId,
+           let currentLibrary = manager.getLibrary(id: currentLibraryId) {
+            return currentLibrary.workflowService
+        }
+        if let globalLibrary = manager.globalLibrary {
+            return globalLibrary.workflowService
+        }
+        throw FicheroIntentError.noOpenLibrary
+    }
+
+    @MainActor
     static func activeDocumentService() throws -> DocumentService {
         let manager = LibraryManager.shared
         if let currentLibraryId = manager.currentLibraryId,
@@ -185,6 +198,47 @@ struct KnowledgeClaimQuery: EntityQuery {
         let service = try FicheroIntentSupport.activeEntityService()
         let claims = try await service.listClaims(limit: 25)
         return claims.compactMap(ClaimAppEntity.init)
+    }
+}
+
+// MARK: - WorkflowAppEntity
+//
+// A saved workflow, so RunWorkflowIntent takes a picked workflow, not a typed id (#3304).
+struct WorkflowAppEntity: AppEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Workflow")
+    static let defaultQuery = WorkflowEntityQuery()
+
+    let id: String
+    let name: String
+
+    init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)")
+    }
+}
+
+struct WorkflowEntityQuery: EntityQuery {
+    @MainActor
+    func entities(for identifiers: [String]) async throws -> [WorkflowAppEntity] {
+        let service = try FicheroIntentSupport.activeWorkflowService()
+        var results: [WorkflowAppEntity] = []
+        for id in identifiers {
+            if let workflow = try? await service.getWorkflow(id) {
+                results.append(WorkflowAppEntity(id: workflow.id, name: workflow.name))
+            }
+        }
+        return results
+    }
+
+    @MainActor
+    func suggestedEntities() async throws -> [WorkflowAppEntity] {
+        let service = try FicheroIntentSupport.activeWorkflowService()
+        let workflows = try await service.listWorkflows(summary: true)
+        return workflows.map { WorkflowAppEntity(id: $0.id, name: $0.name) }
     }
 }
 

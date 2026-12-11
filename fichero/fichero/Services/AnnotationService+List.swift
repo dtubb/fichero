@@ -17,6 +17,16 @@ extension AnnotationService {
         await load(query: .init(folderId: folderId))
     }
 
+    /// The annotations a change event named, in ONE request (`GET /api/annotations?ids=`). Leaves the
+    /// service's own list alone: the store splices the answer.
+    func fetch(ids: [String]) async throws -> [DocumentAnnotation] {
+        guard !ids.isEmpty else { return [] }
+        syncLibraryPath()
+        let response = try await client.api.listAnnotationsApiAnnotationsGet(.init(query: .init(ids: ids)))
+        guard case .ok(let okResponse) = response else { throw URLError(.badServerResponse) }
+        return try okResponse.body.json.items.compactMap { annotation(from: $0) }
+    }
+
     private func load(
         query: Operations.ListAnnotationsApiAnnotationsGet.Input.Query
     ) async {

@@ -90,7 +90,7 @@ class TestActionlibCreate:
 
         # (e) emit fired with the action.created type + the new id
         assert "action.created" in _emit_types(emit_spy)
-        assert any(k.get("entity_ids") == [new_id] for _a, k in emit_spy)
+        assert any(k.get("action_ids") == [new_id] for _a, k in emit_spy)
 
     def test_undo_create_deletes_action(self, db, emit_spy):
         result = registry.invoke(db, "actionlib.create", _create_params("Temp"), _ctx())
@@ -166,7 +166,7 @@ class TestActionlibDelete:
 
         # (e) emit fired with action.deleted + the id
         assert "action.deleted" in _emit_types(emit_spy)
-        assert any(k.get("entity_ids") == [action_id] for _a, k in emit_spy)
+        assert any(k.get("action_ids") == [action_id] for _a, k in emit_spy)
 
     def test_undo_delete_restores_action(self, db, emit_spy):
         action_id = self._seed_custom(db, "Recoverable")

@@ -253,4 +253,72 @@ final class ArtifactStoreTests: XCTestCase {
 
         XCTAssertEqual(store.items.map(\.id), ["art-1"])
     }
+
+    // MARK: - apply: a created or updated artifact is spliced from one by-ids fetch (#7234)
+
+    private static func event(_ type: String, artifactIds: [String], documentIds: [String]) throws -> ChangeEvent {
+        let payload: [String: Any] = [
+            "type": type, "actor": "test", "artifact_ids": artifactIds, "document_ids": documentIds
+        ]
+        return try JSONDecoder().decode(ChangeEvent.self, from: JSONSerialization.data(withJSONObject: payload))
+    }
+
+    private static func waitForRequests(_ count: Int) async throws {
+        for _ in 0..<50 where MockTransportURLProtocol.recorded().count < count {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        try await Task.sleep(for: .milliseconds(300))  // let the splice land
+    }
+
+    /// An `artifact.updated` event for one artifact changes that one row: one request, filtered by the id,
+    /// and no fetch of the document scope.
+    func testAnUpdatedEventSplicesTheNamedRowFromOneByIdsFetch() async throws {
+        let store = await Self.storeWithTwoArtifacts()
+        var fresh = Self.artifactJSON(id: "art-2", documentId: "doc-1")
+        fresh["content"] = "edited elsewhere"
+        let body = try JSONSerialization.data(withJSONObject: ["items": [fresh], "count": 1])
+        MockTransportURLProtocol.reset([
+            Stub(pathContains: "/api/artifacts", method: "GET", status: 200, body: body)
+        ])
+
+        store.apply(try Self.event("artifact.updated", artifactIds: ["art-2"], documentIds: ["doc-1"]))
+        try await Self.waitForRequests(1)
+        // The splice lands after the response is decoded; a loaded machine needs more than a fixed pause.
+        for _ in 0..<200 where store.items.last?.content != "edited elsewhere" {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+
+        XCTAssertEqual(store.items.map(\.id), ["art-1", "art-2"], "the row keeps its place")
+        XCTAssertEqual(store.items.last?.content, "edited elsewhere")
+        let requests = MockTransportURLProtocol.recorded()
+        XCTAssertEqual(requests.map { $0.url?.path }, ["/api/artifacts/"], "one by-ids request, no scope re-fetch")
+        XCTAssertTrue(requests.first?.url?.query?.contains("ids=art-2") == true, "query: \(requests.first?.url?.query ?? "none")")
+    }
+
+    /// An `artifact.created` event for the current scope adds the named row.
+    func testACreatedEventAppendsTheNamedRow() async throws {
+        let store = await Self.storeWithTwoArtifacts()
+        let body = try JSONSerialization.data(withJSONObject: [
+            "items": [Self.artifactJSON(id: "art-3", documentId: "doc-1")], "count": 1
+        ])
+        MockTransportURLProtocol.reset([
+            Stub(pathContains: "/api/artifacts", method: "GET", status: 200, body: body)
+        ])
+
+        store.apply(try Self.event("artifact.created", artifactIds: ["art-3"], documentIds: ["doc-1"]))
+        try await Self.waitForRequests(1)
+
+        XCTAssertEqual(store.items.map(\.id), ["art-1", "art-2", "art-3"])
+    }
+
+    /// A created artifact of another document is not this scope's row: nothing is fetched.
+    func testACreatedEventForAnotherDocumentFetchesNothing() async throws {
+        let store = await Self.storeWithTwoArtifacts()
+
+        store.apply(try Self.event("artifact.created", artifactIds: ["art-9"], documentIds: ["doc-2"]))
+        try await Task.sleep(for: .seconds(1))
+
+        XCTAssertEqual(MockTransportURLProtocol.recorded().count, 0)
+        XCTAssertEqual(store.items.count, 2)
+    }
 }

@@ -1,0 +1,138 @@
+"""local.queue.auto-answer-questions: a question alert a ruling covers is answered by one answer session; one nothing covers goes to
+manager/questions-pending.md and its step parks; a guard-data alert that only lowers a ratchet is approved by itself."""
+from __future__ import annotations
+
+import subprocess
+
+import pytest
+
+from fichero_builder import answer_session, journal, queue
+
+
+@pytest.fixture
+def state(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "root" / "docs" / "contributor_manual" / "specs").mkdir(parents=True)
+    (tmp_path / "root" / "harness.toml").write_text('[models]\nproviders = ["claude-code"]\nreviewer = { provider = "claude-code", model = "opus" }\n')
+    (tmp_path / "b1").write_text("brief: see docs/contributor_manual/specs/x.md")
+    (tmp_path / "root" / "docs" / "contributor_manual" / "specs" / "x.md").write_text("the workflow editor is off screen")
+    queue.add("ln", str(tmp_path / "wt"), "1.1", str(tmp_path / "b1"), [7])
+    queue.add("ln", str(tmp_path / "wt"), "1.2", str(tmp_path / "b1"), [8])
+    return tmp_path
+
+
+def _question(state):
+    q = journal.STATE / "question-ln-1.1.txt"
+    q.write_text("QUESTION: is the workflow canvas in scope?\n")
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        s = lanes[0]["steps"][0]
+        s.update(state="blocked", waiting="is the workflow canvas in scope?")
+        queue.save(lanes)
+    return queue.alert("ln", "1.1", "WAITING: is the workflow canvas in scope?", str(q), ["send-back", "retry", "park"])
+
+
+def _rows(event):
+    return [r for r in journal.read() if r["event"] == event]
+
+
+def test_a_question_a_ruling_covers_is_sent_back_with_the_answer(state):
+    (journal.STATE / "manager").mkdir(parents=True)
+    (journal.STATE / "manager" / "rulings.md").write_text("2026-11-28: the workflow editor is off screen")
+    aid = _question(state)
+    prompts = []
+
+    def ask(root, prompt, model):
+        prompts.append((prompt, model))
+        return "ACTION: send-back\nTEXT: out of scope, the editor is off screen (ruling 2026-11-28)"
+    assert answer_session.sweep(state / "root", ask=ask) == [aid]
+    assert "workflow canvas" in prompts[0][0] and "off screen" in prompts[0][0] and prompts[0][1] == "opus"
+    row = _rows("answer")[0]
+    assert (row["id"], row["action"]) == (aid, "send-back") and "ruling 2026-11-28" in row["text"]
+    assert (next(r for r in _rows("alert-answer") if r["id"] == aid)["action"]) == "send-back"
+    assert answer_session.sweep(state / "root", ask=ask) == [], "answered once"
+
+
+def test_a_question_nothing_covers_is_written_for_the_owner_and_its_step_parks(state):
+    aid = _question(state)
+
+    def ask(root, prompt, model):
+        return "ACTION: none\nTEXT: no ruling names it"
+    assert answer_session.sweep(state / "root", ask=ask) == [aid]
+    assert "is the workflow canvas in scope?" in (journal.STATE / "manager" / "questions-pending.md").read_text()
+    lane = queue.load()[0]
+    assert next(s for s in lane["steps"] if s["step"] == "1.1")["state"] == "parked"
+    assert _rows("answer")[0]["action"] == "park"
+
+
+def _guard_alert(state, old: str, new: str, same_as_integration=False):
+    repo = state / "wt"
+    subprocess.run(["git", "init", "-q", "-b", "integration", str(repo)], check=True)
+
+    def g(*a):
+        return subprocess.run(["git", "-C", str(repo), "-c", "user.name=a", "-c", "user.email=a@b", *a], check=True, capture_output=True)
+    (repo / "base.json").write_text(old)
+    g("add", "."), g("commit", "-qm", "base")
+    g("update-ref", "refs/remotes/origin/integration", "HEAD")
+    (repo / "base.json").write_text(new)
+    g("commit", "-qam", "lane")
+    if same_as_integration:
+        g("update-ref", "refs/remotes/origin/integration", "HEAD")
+    diff = subprocess.run(["git", "-C", str(repo), "diff", "HEAD~1", "HEAD"], capture_output=True, text=True).stdout
+    (state / "g.diff").write_text(diff)
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        lanes[0]["steps"][0].update(state="blocked", approve_kind="guard-data", head=head, approvals=["approve_guard_data"])
+        queue.save(lanes)
+    return queue.alert("ln", "1.1", "guards red at abc with guard data changed by the batch: base.json", str(state / "g.diff"), ["approve", "send-back"])
+
+
+def test_a_ratchet_lowered_guard_data_alert_is_approved_by_itself(state):
+    aid = _guard_alert(state, '{"baseline": 45}\n', '{"baseline": 44}\n')
+
+    def no_model(*a):
+        pytest.fail("a guard-data alert needs no session")
+    assert answer_session.sweep(state / "root", ask=no_model) == [aid]
+    assert _rows("answer")[0]["action"] == "approve"
+    assert queue.load()[0]["steps"][0].get("approve_guard_data")
+
+
+def test_a_ratchet_raised_guard_data_alert_still_alerts(state):
+    aid = _guard_alert(state, '{"baseline": 44}\n', '{"baseline": 45}\n')
+    assert answer_session.sweep(state / "root", ask=lambda *a: pytest.fail("no session")) == []
+    assert not any(r["id"] == aid for r in _rows("alert-answer"))
+
+
+def test_a_ratchet_raised_to_what_integration_already_carries_is_approved(state):
+    aid = _guard_alert(state, '{"baseline": 44}\n', '{"baseline": 45}\n', same_as_integration=True)
+    assert answer_session.sweep(state / "root", ask=lambda *a: pytest.fail("no session")) == [aid]
+    assert "byte-identical" in _rows("answer")[0]["text"]
+
+
+def test_an_alert_a_person_answers_during_the_session_is_neither_answered_nor_parked_again(state):
+    aid = _question(state)
+
+    def ask(root, prompt, model):
+        journal.append("alert-answer", id=aid, action="retry", ok=True, detail="by a person")
+        return "ACTION: none\nTEXT: nothing covers it"
+    assert answer_session.sweep(state / "root", ask=ask) == []
+    assert queue.load()[0]["steps"][0]["state"] == "blocked"
+    assert not _rows("answer")
+
+
+def test_an_open_question_alert_on_a_step_that_is_not_blocked_is_judged_once_without_the_model(state):
+    aid = _question(state)
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        lanes[0]["steps"][0]["state"] = "queued"
+        queue.save(lanes)
+    calls = []
+
+    def ask(root, prompt, model):
+        calls.append(prompt)
+        return "ACTION: none\nTEXT: x"
+    assert answer_session.sweep(state / "root", ask=ask) == []
+    assert answer_session.sweep(state / "root", ask=ask) == []
+    assert len(calls) <= 1
+    assert [(r["id"], r["ok"]) for r in _rows("answer")] == [(aid, False)]

@@ -192,7 +192,7 @@ class TestListProviders:
 
 class TestCreateProvider:
     def test_create_provider(self, client):
-        with patch("fichero_server.api.routes.ai.providers.set_api_key"):
+        with patch("fichero_server.api.routes.ai.providers.supply_api_key"):
             r = client.post("/api/providers", json={
                 "name": "My Anthropic",
                 "provider_type": "anthropic",

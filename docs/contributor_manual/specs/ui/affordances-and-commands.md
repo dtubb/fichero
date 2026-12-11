@@ -253,6 +253,61 @@ the focused pane (Kind ▸, View As ▸, Pin, Full Screen, Show Tools Row, Close
 neighbour is (Close under File, Full Screen under View, Pin under Window). *Pick:* (a); the placement is
 `menus-and-commands.md`'s to record once ruled.
 
+### For the owner: the Inspector's layout and a line's words (conventions review 2026-12-10)
+
+From `reviews/2026-12-10-ux-review-first-pass.md`, sections 3 and 4, asked for by the owner on 2026-12-10
+(paraphrased: the Inspector's layout and editing a line are weak; judge them against the Mac's
+conventions for autosave, Escape, Undo and inspectors). The review was read from the code; its
+screenshots are still to take (its Step U0). The three lines under J marked Q26, Q27 or Q28 hold the
+pick until it is answered.
+
+**Q26. How is the Inspector laid out for a line?** Today: the four section icons, under Source a second
+row of tabs (Content, Info, Outline, Order), and for a line a form, then four titled boxes (Readings,
+Details, History, Links and Rights), then an Order list with a scroll of its own, at most 260 points
+high. Options: (a) one row of tabs and under it ONE scrolling form of sections, each with a title and a
+disclosure triangle, a closed section staying closed, an empty one hidden, shared values and "Multiple
+Values" for several lines; (b) today's rows and boxes, with the doubled "Readings" title removed and the
+Order list in the column's scroll. *Pick:* (a): it is how a Mac inspector is built (Xcode, Keynote), a
+person closes what they do not use, and nothing scrolls inside something that scrolls. It reorders the
+sections ruled on 2026-09-27 (`source/build-notes-inspector.md`, ruling 2) and removes none.
+
+```
+(a)  │ (▤) (✎) (◇) (▦)                 │      (b)  │ (▤) (✎) (◇) (▦)                 │
+     │ Page › Region 2 › Line 4        │           │ [Content│Info│Outline│Order]    │
+     │ [picture of the line          ] │           │ Page › Region 2 › Line 4  Add▾ 🗑│
+     │ ▾ Readings                 3  ⋯ │           │ ┌ form ───────────────────────┐ │
+     │ ▾ Kind and Direction            │           │ ┌ Readings ───────────────────┐ │
+     │ ▸ Hands                         │           │ ┌ Details ┐ ┌ History ┐ …       │
+     │ ▸ Certainty and Damage          │           │ ┌ Order (its own scroll) ─────┐ │
+     │ ▸ Order   ▸ History   ▸ Links…  │           │ [Filter                       ] │
+```
+
+**Q27. When are a line's words saved?** Today five editors save by four rules: the Lines row on Return
+or its Save button, and a typed line that was not committed is gone when the window closes; the
+Inspector's Edit… on Save, its draft dropped when another line is selected; Correct This Line… on Save,
+with no Undo; the served page by itself, two seconds after typing stops or on leaving the line. Options:
+(a) a line is saved when the person leaves it (Return, Tab, a click elsewhere, the page or the pane
+changing, the window closing, quitting) and two seconds after typing stops; Esc puts back what was saved
+and leaves the field; ⌘Z, with the focus outside a field, takes back one save; no Save button, Q19's
+mark says where the line stands; (b) explicit Save everywhere, with a question before a draft is
+dropped; (c) today. *Pick:* (a): it is the served page's rule already and a Mac list's (a renamed file,
+a table cell), and nothing typed is ever lost. Return moves to the next line's field; ⌥Return breaks the
+line inside the field; Split Line at Caret takes a chord of its own. That last part changes
+`affordances.reader.line-edit-is-commands`, which lists Return as Split Line at Caret, and agrees with
+`source.lineeditor.on-the-image` ("Return commits and moves to the next line"): the two lines disagree
+today and this question settles which stands.
+
+**Q28. One place to correct a line: the row, or the sheet?** Q18's pick makes Correct This Line… the
+one correction sheet, reached from the Reader, the outline, the menu bar and the Inspector. Decision 8 of
+`reader-view.md`'s readings proposal (2026-12-10, awaiting the owner) recommends removing that sheet in
+favour of the row's field. Both cannot be built. Options: (a) the row in the Reader is the one editor;
+Correct This Line… selects that row's field (opening a Reader pane on the page if none shows it), and
+the sheet and its route are deleted; the row shows the line's picture at the pane's width; (b) the sheet
+is the one editor, moved onto the audited action so that it gains ⌘Z, and the row's field becomes
+read-only text that opens it. *Pick:* (a): a correction is made where the line is read, twenty lines are
+corrected without twenty sheets, and the sheet is the only editor with no Undo. Q18's pick for the
+Inspector (it offers the action and holds no editor) stands either way.
+
 ## Intent
 
 Fichero is a complex tool for people who use it all day. It favours DENSITY with visible affordances
@@ -1604,6 +1659,8 @@ is the issue still to file.
 - `affordances.reader.says-which-reading` — **[PARTIAL]** (#7111; owner 2026-12-01; file: A53; Q20) app. Text the Reader shows or offers for editing says whose it is: the Content pane's caption and Correct This Line's field name the reading (the reader, the pass, "edited by hand"); a line with several versions shows their count beside its triangle; a doubtful word's agreement is in its tooltip and a legend, not in its tint alone; the Reader's zoom percentage is in its bar. *Built:* a line's caption in the Lines lens (who and at what level) and the pass's title in the head. *Not built:* the five R4 rows of the Reader table. *Tests:* `ReaderLabelsTests` (to write: each label as a pure function of the reading shown).
 - `affordances.reader.menus-check-the-state-in-use` — **[GAP]** (#7111; owner 2026-12-01; file: A53) app. A Reader menu that sets a state marks the state in use, the default included: Font ▸ checks "Automatic" when no family is chosen. *Not built:* the one R5 row of the Reader table. *Tests:* `ReaderMenuStateTests` (to write: exactly one item of the menu is checked for every state of the store).
 - `affordances.reader.edit-shows-commit-and-cancel` — **[GAP]** (#6476, #7111; owner 2026-12-01; file: A53; Q19) app. While a line's words differ from what is saved, the line shows it: a mark on the line ("Edited", then "Saving…", then "Saved") with Revert beside it, in the Page lens as in the Lines lens. The Content pane's edit has Cancel beside Done. A Return that splits a line, and a ⌫ that joins two, say so in the same place, with Undo. A click on a line's picture does one thing, and what a modifier adds is in its tooltip and in the menu. The find field wears a magnifying glass, not the filter's glyph. Zoom to Fit is dimmed where it would do what Actual Size does. *Not built:* the six R6 rows of the Reader table. *Tests:* `ReaderEditStateTests` (to write: the mark as a pure function of the editor's state; Cancel restores the text; a split and a join each post the notice).
+- `affordances.reader.a-typed-line-is-never-lost` — **[GAP]** (#6476, #7111; UX review 2026-12-10; file: U2 of `reviews/2026-12-10-ux-review-first-pass.md`; Q27) app. Words a person typed into a line and did not yet save are never dropped without a word. Leaving the line saves it if it changed: Return, Tab, a click elsewhere, another line selected, the pane showing another page or another kind, the window closing, the app quitting. A save that fails keeps the typed words in the field and shows the failure alert (`affordances.failure.alert-names-what-and-why`); the window does not close over a failed save without asking. Acceptance: type in line 4 of the Lines lens and close the window, reopen it, and line 4 shows the typed words as the person's reading; the same after selecting line 5 and after switching the pane to another page. *Not built:* the Lines row keeps a draft only while its view lives and saves on Return or Save (`Views/Reader/Page/Lines/ReaderLinesView.swift:296-303,353-362`, `Models/ReaderLines.swift:115-199`); the Inspector's Edit… drops its draft when the selection changes (`Views/Inspector/Source/SegmentInspectorView.swift:186-191`) and goes with `affordances.inspector.offers-actions-never-edits`. *Tests:* `ReaderLineLeaveSavesTests` (to write: the editor's commit as a pure function of each leaving event; a failed commit keeps the draft and sets the failure prompt).
+- `affordances.reader.one-saving-rule-for-a-line` — **[GAP]** (#6476, #6435, #7111; UX review 2026-12-10; file: U3 of `reviews/2026-12-10-ux-review-first-pass.md`; Q27, Q28) app. A line's words are edited by one rule wherever they are typed, the Lines row and the served page alike: Return saves the line if it changed and puts the caret in the next line's field, Tab the same and ⇧Tab the previous line's; ⌥Return breaks the line inside the field; Esc puts back what was saved and leaves the field; two seconds after typing stops the line saves by itself; with the focus outside a field ⌘Z takes back one save, one line per ⌘Z. There is no Save button; the mark of `affordances.reader.edit-shows-commit-and-cancel` says where the line stands. One editor remains: Correct This Line… selects the line's field in the Reader, and its sheet and route are deleted (Q28's pick). Acceptance: with the caret in line 4, type, press Return, type, press Return: lines 4 and 5 each hold a person's reading and the caret is in line 6; Esc in a changed line shows the saved words again; ⌘Z twice restores both lines. *Not built:* in the Lines row Return saves and stays, Esc and Tab do nothing, and Save and Revert are buttons (`Views/Reader/Page/Lines/ReaderLinesView.swift:288-303,336`); Correct This Line… has no ⌘Z (`Views/Segments/CorrectThisLine.swift:9-10`). *Tests:* `ReaderLineKeysTests` (to write: each key's outcome as a pure function of the field's state; the next and previous line from the order followed), `ReaderEntryPointsUITests` (to write: Return in a line moves the focus to the next line's field).
 
 **The Segments pane and its bar**
 
@@ -1622,6 +1679,7 @@ is the issue still to file.
 - `affordances.inspector.actions-are-commands` — **[GAP]** (#6435, #7111; owner 2026-12-01; file: A57) app. Every action the Inspector offers is also an item of the menu bar and of the context menu of the thing it acts on, so the Inspector is never the only door: Hand ▸ (the hands, Everything in This Hand, Withdraw), Mark ▸, Rights ▸, Link ▸ and Copy Reference under Edit › Segments ▸; View Run, Make This Count and Confirm Reading on a reading; Make Working, Show Original and Delete This Order… on an order; Restore on a version; a statement's corrections on its row. Each Inspector row answers a right-click with its own actions. The Inspector's views are in View › Inspector ▸. *Not built:* the nine R3 rows of the Inspector table. *Tests:* `InspectorActionsAreCommandsTests` (to write: a table of Inspector action to menu title; each title is mounted in a menu-bar body and in a context menu).
 - `affordances.inspector.values-carry-labels` — **[GAP]** (#7111; owner 2026-12-01; file: A58; Q20) app. A reading's caption labels its parts ("read by", "step", "by", the date), so a model is not mistaken for a person; "at once" counts the selection by kind; a number at the end of an outline row has its noun. *Not built:* the three R4 rows of the Inspector table. *Tests:* `InspectorLabelsTests` (to write: the caption and the counts as pure functions).
 - `affordances.inspector.one-control-one-outcome` — **[GAP]** (#7111; owner 2026-12-01; file: A58) app. In the Inspector a value is shown as text with Change… beside it, never as a placeholder in an empty field; an item that ends in "…" opens something to answer; Link is offered where two segments are selected; the corrections menu does not wear the pane head's overflow glyph; an outline row that goes somewhere is marked; the arrow keys change the page's selection only through the named menu items. *Not built:* the six R6 rows of the Inspector table. *Tests:* `InspectorOutcomeTests` (to write: the form row's shown value; Link's section as a function of the selection count).
+- `affordances.inspector.one-form-of-sections` — **[GAP]** (#7111, #4540; UX review 2026-12-10; file: U1 of `reviews/2026-12-10-ux-review-first-pass.md`; Q26) app. Under the Inspector's one row of section icons the Source section is ONE scrolling form of titled sections, for a document, a page, a line and several lines alike: no second row of tabs under the first, no titled box inside the form, and no list that scrolls by itself inside the column. Each section has a disclosure triangle; a section a person closed stays closed for every selection and across launches; a section with nothing in it for the selection is hidden (`source/build-notes-inspector.md`, ruling 2). With several lines selected each section shows what they share, "Multiple Values" where they differ, and counts where it lists ("12 lines: 9 read, 3 with none"); no sentence tells the person to select one line instead. The Order list is a section and takes the column's scroll. Acceptance: with a line selected the column holds one scroll view and one row of tabs; closing Hands, selecting another line and relaunching all leave Hands closed; with twelve lines of two directions selected Direction reads "Multiple Values". *Not built:* a segmented row under Source (`Views/Inspector/Source/SourceSectionView.swift:89-99`), four boxes after the form (`Models/InspectorSegmentLayout.swift:14-19`), the Order list capped at 260 points (`Views/Inspector/Source/SegmentInspectorView.swift:181-184`), and the caption that replaces the boxes for several lines (`:116-120`). *Tests:* `InspectorSectionLayoutTests` (to write: the sections for each selection kind as a pure function; the closed set kept per section id; the shared value or "Multiple Values" per field), `InspectorControlShapeUITests` (to write: one scroll view and one tab row in the column).
 
 **The pane head and its title menu**
 
@@ -1896,6 +1954,18 @@ Source and the editors"; a step marked "after Q<n>" changes an older line's acce
 - Tests: PaneHeadShapeUITests, PaneMenuReasonTests, PaneMenuCommandsTests, PaneEntryPointsUITests, PaneModeStateTests, PaneGlyphTableTests
 - Size: M
 
+#### Step 7.12 — Inspector: one form of sections (after Q26)
+- Behaviours: `affordances.inspector.one-form-of-sections`
+- Tests: InspectorSectionLayoutTests, InspectorControlShapeUITests
+- Depends on: 7.9
+- Size: M
+
+#### Step 7.13 — Reader: a typed line is never lost; one saving rule (after Q27, Q28)
+- Behaviours: `affordances.reader.a-typed-line-is-never-lost`, `affordances.reader.one-saving-rule-for-a-line`
+- Tests: ReaderLineLeaveSavesTests, ReaderLineKeysTests, ReaderEntryPointsUITests
+- Depends on: 7.6
+- Size: M
+
 Step 7.8 holds two lines, not three: the Segments pane's other four are one look-and-label pass
 (7.7), and its commands wait on Q3 and Q10 while those do not.
 
@@ -1942,6 +2012,8 @@ screen. No snapshot test exists under `fichero/Tests` today, and the Mac UI fold
 | `affordances.reader.says-which-reading` | `ReaderLabelsTests` | `ReaderEntryPointsUITests` | label |
 | `affordances.reader.menus-check-the-state-in-use` | `ReaderMenuStateTests` | `ReaderEntryPointsUITests` | state by glyph and tooltip |
 | `affordances.reader.edit-shows-commit-and-cancel` | `ReaderEditStateTests` | `ReaderEntryPointsUITests` | commit and cancel are visible |
+| `affordances.reader.a-typed-line-is-never-lost` | `ReaderLineLeaveSavesTests` | — | a typed line saved on every way of leaving it |
+| `affordances.reader.one-saving-rule-for-a-line` | `ReaderLineKeysTests` | `ReaderEntryPointsUITests` | Return, Tab, Esc and ⌘Z in a line |
 | `affordances.segments.rows-are-drawn-as-controls` | — | `SegmentsControlShapeUITests` | shape |
 | `affordances.segments.unavailable-stays-dimmed-with-a-reason` | `SegmentsDisabledReasonTests` | `SegmentsEntryPointsUITests` | the dimmed control's reason |
 | `affordances.segments.keys-and-drags-are-commands` | `SegmentsCommandsTests` | `SegmentsEntryPointsUITests` | menu item, context-menu item |
@@ -1954,6 +2026,7 @@ screen. No snapshot test exists under `fichero/Tests` today, and the Mac UI fold
 | `affordances.inspector.actions-are-commands` | `InspectorActionsAreCommandsTests` | `InspectorControlShapeUITests` | menu item, context-menu item |
 | `affordances.inspector.values-carry-labels` | `InspectorLabelsTests` | `InspectorControlShapeUITests` | label |
 | `affordances.inspector.one-control-one-outcome` | `InspectorOutcomeTests` | `InspectorControlShapeUITests` | one glyph, one outcome |
+| `affordances.inspector.one-form-of-sections` | `InspectorSectionLayoutTests` | `InspectorControlShapeUITests` | one tab row, one scroll, sections remembered |
 | `affordances.pane-menu.head-controls-are-drawn` | — | `PaneHeadShapeUITests` | shape |
 | `affordances.pane-menu.dimmed-entry-says-why` | `PaneMenuReasonTests` | `PaneHeadShapeUITests` | the dimmed control's reason |
 | `affordances.pane-menu.entries-are-in-the-menu-bar` | `PaneMenuCommandsTests` | `PaneEntryPointsUITests` | menu item |

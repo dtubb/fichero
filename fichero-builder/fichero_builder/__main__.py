@@ -530,21 +530,19 @@ def main(argv=None) -> int:
         ok = nightly.run_detached(a.root, journal.STATE, a.sha, a.night, lambda why: queue.alert("-", "nightly", why, str(journal.STATE), ["retry"]))
         return 0 if ok else 1
     if a.cmd == "release":
-        from fichero_builder import nightly, release_run, start_tool
+        from fichero_builder import release_run, start_tool
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         claude = start_tool.find_claude()
         if not claude:
             print("no claude on PATH: the manager session for a red stage cannot start")
             return 1
-        if not os.environ.get("FICHERO_NIGHTLY_TEXT_TO"):  # the text stage and every alert need it: no stage runs without it
-            print("FICHERO_NIGHTLY_TEXT_TO names nobody to text")
-            return 1
         run_id = a.run or time.strftime("%Y-%m-%d")
         st = release_run.real_stages(a.root, journal.STATE, run_id, branch=a.branch, mac=a.mac, ios=a.ios, check_runner=a.check_runner,
-                                     floor_gb=a.floor_gb, text=nightly.text_owner, merge_branch=a.merge_branch)
+                                     floor_gb=a.floor_gb, text=release_run.notify, merge_branch=a.merge_branch)
         ok = release_run.run(run_id, st, release_run.manager_session(journal.STATE, claude),
-                             lambda m: (print(m), nightly.text_owner(m)), plan=release_run.plan_for(bool(a.merge_branch)))
+                             lambda m: (print(m), release_run.notify(m)), plan=release_run.plan_for(bool(a.merge_branch)),
+                             repair=release_run.real_repair(journal.STATE, a.root, run_id))
         return 0 if ok else 1
     if a.cmd == "launchd":
         from fichero_builder import queue
