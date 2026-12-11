@@ -662,7 +662,7 @@ class TestAPageWithoutTextGetsNoEmbedJob:
 class TestImportQueuesNoModelWork:
     """`importer.no-model-work-at-import` (#4822): import queues no segmentation; a recipe's segment step runs Kraken."""
 
-    def test_a_page_image_gets_a_thumbnail_and_no_segment_job_even_with_kraken_here(
+    def test_import_queues_no_segmentation_job(
         self, ingested_image, test_package, db, monkeypatch
     ):
         from fichero_server.importers import derivatives
@@ -722,19 +722,25 @@ class TestImportQueuesNoModelWork:
 
         assert kinds == {derivatives.THUMBNAIL_KIND}
 
-    def test_a_recipes_find_regions_step_runs_krakens_segmenter_on_an_imported_page(
+    def test_the_job_segments_the_page_with_krakens_segmenter(
         self, ingested_image, test_package, db, monkeypatch
     ):
+        """A recipe's find-regions step that picks Kraken runs through the runner and segments the imported page."""
         from fichero_server.llm import kraken_runtime
-        from fichero_server.recipes.regions import find_regions
+        from fichero_server.recipes import runner
 
         opened: list[str] = []
         monkeypatch.setattr(kraken_runtime, "segment_lines", lambda path, **k: opened.append(path) or {
             "width": 100, "height": 100, "lines": [], "regions": []})
+        monkeypatch.setattr(runner, "_stop_asked", lambda parent: False)
+        monkeypatch.setattr(runner.jobs, "say", lambda *a, **k: None)
+        step: dict = {}
 
-        account = find_regions(db, [ingested_image.id], "run-1", "kraken:blla", provider="kraken")
+        _, status, _ = runner._run_regions(
+            db, {"model": "kraken:blla", "provider": "kraken"}, [ingested_image.id], "run-1", step)
 
-        assert account["pages"] == 1 and len(opened) == 1
+        assert status == "done"
+        assert step["regions_found"]["pages"] == 1 and len(opened) == 1
 
 
 class TestAHundredThousandFileImportIsOneActivityRow:
