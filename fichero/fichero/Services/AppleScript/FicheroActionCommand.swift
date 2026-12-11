@@ -24,7 +24,7 @@ class FicheroActionCommand: NSScriptCommand {
         }
         let text = (directParameter as? String) ?? "{}"
         do {
-            return try runAsyncWithoutBlocking {
+            return try runAsyncWithoutBlocking { () async throws -> String in
                 let result = try await AppleScriptBridge.shared.actions.invokeAction(
                     name: action, paramsJSON: text, client: "applescript"
                 )
