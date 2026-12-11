@@ -75,12 +75,48 @@ def test_a_host_that_could_not_launch_and_ran_no_case_is_not_run_never_red(state
     assert "Could not launch" in out["stdout_tail"]
 
 
-@pytest.mark.parametrize("tail", ["** TEST SUCCEEDED **\n", "Executed 0 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"])
-def test_a_green_run_with_no_test_executed_is_not_run_naming_the_selection(state, monkeypatch, tail):
+def _fake_seq(monkeypatch, tails: list, runs: list):
+    """Each test-without-building answers with the next tail (green); `runs` gets its -only-testing selectors, [] for a whole run."""
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
+        if cmd[-1] == "build-for-testing":
+            return BUILT
+        runs.append([c for c in cmd if str(c).startswith("-only-testing:")])
+        return {"ok": True, "skipped": False, "results": [{"name": "test", "ok": True, "exit_code": 0, "stdout_tail": tails.pop(0), "stderr_tail": ""}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    monkeypatch.setattr(check_tool, "_swift_here", lambda *a: pytest.fail("never on this Mac"))
+
+
+ZERO = "Executed 0 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"
+SOME = "Test Suite 'KnownTests' started\nExecuted 3 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"
+
+
+def test_a_selection_that_runs_no_test_runs_the_whole_suite_in_the_same_call_naming_the_names_that_matched_nothing(state, monkeypatch):
     runs = []
-    _fake(monkeypatch, tail, True, runs)
+    _fake_seq(monkeypatch, [ZERO, SOME], runs)
+    out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",), swift_test_target="FicheroTests"), only=["FicheroTests/NoSuch", "FicheroTests/AlsoGone"])
+    assert out["ok"] and not out.get("not_run"), "the builder's bad selection never cancels the train"
+    assert runs == [["-only-testing:FicheroTests/AlsoGone", "-only-testing:FicheroTests/NoSuch"], []], "the second run is the whole suite"
+    assert out["selection_missed"] == ["FicheroTests/AlsoGone", "FicheroTests/NoSuch"]
+    row = next(x for x in journal.read() if x.get("state") == "swift-selection-empty")
+    assert "FicheroTests/NoSuch" in row["detail"] and "renamed or moved" in row["detail"] and "whole suite" in row["detail"]
+
+
+def test_a_selection_with_one_unknown_name_and_one_known_one_runs_once_and_names_the_unknown(state, monkeypatch):
+    runs = []
+    _fake_seq(monkeypatch, [SOME], runs)
+    out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",), swift_test_target="FicheroTests"), only=["FicheroTests/KnownTests", "FicheroTests/NoSuch"])
+    assert out["ok"] and len(runs) == 1, "the known suite ran; no second run"
+    assert out["selection_missed"] == ["FicheroTests/NoSuch"]
+    row = next(x for x in journal.read() if x.get("state") == "swift-selection-empty")
+    assert row["detail"].startswith("FicheroTests/NoSuch matched no test")
+
+
+@pytest.mark.parametrize("tail", [ZERO, "** TEST SUCCEEDED **\n"])
+def test_a_whole_suite_that_also_runs_no_test_is_the_runners_not_run_after_the_selection_fell_back(state, monkeypatch, tail):
+    runs = []
+    _fake_seq(monkeypatch, [tail, tail], runs)
     out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",), swift_test_target="FicheroTests"), only=["FicheroTests/NoSuch"])
-    assert out["not_run"] and not out["ok"] and "FicheroTests/NoSuch" in out["stdout_tail"] and "matched no test" in out["stdout_tail"]
+    assert out["not_run"] and not out["ok"] and check_tool.ZERO_TESTS in out["stdout_tail"] and runs[-1] == []
 
 
 @pytest.mark.parametrize("tail", ["** TEST SUCCEEDED **\n", "Executed 0 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"])
