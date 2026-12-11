@@ -1049,7 +1049,7 @@ Owner, 2026-12-08, adds (bug #7330, through the manager): every row has Restart.
   Where** and no search field (the filter is the bottom bar's, `activity.pane.bottom-bar-like-every-pane`); each tab is a grouping plus a
   column set over the same rows: **Runs** by run (Name, State, Steps, Time, Cost); **Files** by file (File, State, Steps it
   went through as its trail, Last run); **Cost** by run (Name, Model, Tokens, Time, Spent, To finish); **Where** by run (Name,
-  Runs on: This Mac / Other Mac / Cloud / Cluster, Lane, State). The tab is per pane and remembered; a main window's Activity
+  Runs on: This Mac / Other Mac / Cloud / the cluster's name, Lane, State; a step sent to Hugging Face Jobs or a cluster is a cluster and the cell names the place, "Hugging Face Jobs" or the cluster's name; Cloud is only a priced call to a cloud model provider). The tab is per pane and remembered; a main window's Activity
   pane offers the same four in its head's lens menu. Acceptance: each tab shows its columns; switching keeps a selected row
   selected when it is listed in both. *Built 2026-11-14 night:* `ActivityPane.Tab` (a grouping and a column set each; a
   person's column toggles kept per tab, `ActivityPanePrefs.columns(for:)`; prefs stored before the tabs load, their grouping
