@@ -51,6 +51,8 @@ extension ImportService {
         switch response {
         case .ok(let okResponse):
             return try SpreadsheetRecords(responseData: JSONEncoder().encode(try okResponse.body.json))
+        case .forbidden(let error):
+            throw ImportServiceError.engineRefused((try? error.body.json)?.detail.sentence ?? "The engine refused that file.")
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ImportServiceError.serverError(detail?.detail?.description ?? "Validation error")
