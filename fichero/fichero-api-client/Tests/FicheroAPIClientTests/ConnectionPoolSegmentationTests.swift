@@ -20,6 +20,16 @@ import AsyncHTTPClient
 /// running engine) lives in `TransportRoutingMatrixTests`, gated on
 /// `FICHERO_TEST_UDS_PATH` like the rest of the live matrix.
 final class ConnectionPoolSegmentationTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        TestHostTransportGuard.liveTransportsAllowedForTest = true
+    }
+
+    override func tearDown() {
+        TestHostTransportGuard.liveTransportsAllowedForTest = false
+        super.tearDown()
+    }
+
 
     // MARK: - Sizing (pure logic)
 
