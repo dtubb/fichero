@@ -13,6 +13,8 @@
 > `KnowledgeClaim` stay the two records (`kg-entities-and-statements.md`, section G); what is
 > added is one DERIVED, rebuildable link table and the rule that a filter runs in the database.
 > What the graph views show is in `../explore/networks.md`; the tables in `kg-tables.md`.
+> Since 2026-12-11 it also owns the structured query (SPARQL): the query operation, its examples and what the
+> console does with them (section G, a draft until the owner rules).
 > Tags: **[OK]** built and tested · **[PARTIAL]** built, partly proven or partly wired ·
 > **[GAP]** intended, never built · **[BROKEN]** code contradicts the line.
 
@@ -286,6 +288,94 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
   more than a 16 GB laptop can give the engine beside a model.
   *Test:* `test_kg_reads_keep_memory_flat.py` (not yet written).
 
+### G. The structured query (SPARQL)
+
+> Added 2026-12-11, **DRAFT until the owner rules**. Proposed by the Fichero Server surface review of 2026-12-10: the
+> query operations are called by the app today and no behaviour said what the console is for or what a good one does.
+> Read at `a3b09b7f20`. This section OWNS the query operation (`POST /api/kg/query/sparql`), the examples
+> (`GET /api/kg/query/examples`) and what the console does with a query and its answer. It does NOT own: that the
+> console is a window of its own under the Project menu (`kg-rendering.md`,
+> `kg.render.structured-query-is-for-experts`); the older `POST /api/kg/sparql`, which goes
+> (`../architecture/one-path.md`, `one-path.contract.scattered-routes-nobody-calls`); the RDF export
+> (`../export/exporter.md`); the list of outside SPARQL endpoints in Settings, which enrichment asks and this console
+> does not (`kg-enrichment.md`).
+
+**What exists today.** Fichero Server builds an RDF graph in memory from every name and statement
+(`fichero-server/src/fichero_server/knowledge/triples.py`), keeps it until either table changes, for at most eight
+libraries, and answers a query on it (`api/routes/kg/sparql.py`). A name is `https://fichero.app/entity/<id>`, a
+statement `https://fichero.app/claim/<id>`, a document `https://fichero.app/document/<id>`. A query that writes is
+refused; rows are cut at the limit asked for (1,000 unless said, 10,000 at most) and the answer says it was cut; a
+query that runs past five seconds is answered with a time-out, and its work is not stopped. Only a person who may read
+the whole library may ask. Two examples are served. The app has one SPARQL Console window for the whole app
+(`fichero/fichero/Views/SPARQLConsole/SPARQLConsoleView.swift`, `fichero/fichero/Models/KGQueryStore.swift`): an
+Examples menu, a plain text field for the query, Run (⌘↩), and under it the count, the time, a "truncated" mark and
+the rows as selectable text, with the columns in alphabetical order. It asks for 200 rows. It keeps no query, and
+it does not say which library it asked.
+
+#### What the person sees
+
+Drafted from the surface review. The console is a tool for a few people, as a database console is; a reader who wants
+an answer uses search and the tables.
+
+- **Opener.** Project > SPARQL Console…, as built, opens the window; it asks the library of the front main window and
+  its title names that library. An entity's context menu in a table or the graph gains Query This Entity…, which
+  opens the window with a query for that entity filled in.
+- **Sidebar.** Two groups: Examples, served by Fichero Server, and Saved, the person's own. Selecting one puts its
+  query in the editor; an example changed by the person is saved as a new query, never over the example.
+- **Editor.** The query in a fixed-width face, the prefixes Fichero uses already written above it, Run (⌘↩) and
+  Save… (⌘S). A query that writes is refused before it is sent, with the sentence Fichero Server would give.
+- **Results.** A table: the columns in the order the query names them, sortable, each cell copyable. A cell that
+  holds a name, a statement or a document of this library shows its label, not its address, and opens it (a
+  double-click, or Return): a name in its Inspector, a statement at its page, a document in the main window. Under
+  the table: the count, the time, and when the rows were cut, "The first 200 of more" with Show More. Export… writes
+  the table as CSV.
+- **Context menu of a cell.** Open, Copy, Copy Address, Query This Entity….
+- **Empty.** Before a query has run: the system's empty-content view, "No results yet", with the three most useful
+  examples as buttons. A query that ran and found nothing says "No rows" under the table's header.
+- **Loading.** While a query runs, Run becomes Stop and the results keep the last answer, dimmed.
+- **Error.** A mistake in the query shows Fichero Server's sentence under the editor, with the line it names
+  selected when it names one. A query that ran past the limit says so and offers to narrow it. A library the person
+  may not read whole says that, and the window offers nothing else.
+- **Acceptance.** A person opens the console from a library, picks the example "People and labels", runs it,
+  double-clicks a person in the results and sees that person's Inspector; changes the query, saves it as "Notaries",
+  closes the window, opens it again and finds "Notaries" under Saved.
+
+- `kg.sparql.read-only-capped-and-timed` — **[PARTIAL]** (#987) one operation answers a SPARQL query over the names
+  and statements of one library: reading queries only, a writing verb refused; the rows cut at the limit asked for
+  and the answer saying so; no answer later than five seconds; only for a person who may read the whole library.
+  *Built:* all of that, and the graph kept between queries until a name or statement changes. *Not built:* a query
+  answered with a time-out goes on running behind it; the graph is every name and statement in memory, so the first
+  query of a large library waits for the build. Acceptance: after a time-out no work of that query is left running,
+  and a second query on the same library answers. *Test:* `fichero-server/tests/unit/api/test_routes_kg_sparql.py`.
+- `kg.sparql.examples-teach-the-shape` — **[PARTIAL]** (#3298) Fichero Server serves example queries, each with a
+  title, a sentence and the query, and the console offers them. *Built:* two (People and labels; Claims with source
+  pages) and the console's Examples menu. *Not built:* examples for the questions people ask of an archive (every
+  statement about one name with its page; the names two documents share; names with no authority; what changed
+  since a date), the word statement in place of claim, and a test that every example runs on a library and answers
+  rows. Acceptance: every served example runs on the fixture library without an error. *Test:*
+  `fichero-server/tests/unit/api/test_routes_kg_sparql.py`; to write, test_every_sparql_example_runs
+  (`fichero-server/tests/unit/api/`).
+- `kg.sparql.an-error-is-said-in-words` — **[BROKEN]** (#3298) a query Fichero Server refuses shows the sentence it
+  gave. Today the console reads the answer for two outcomes only, so a mistake in the query, a writing verb and a
+  time-out all show "Query failed (HTTP 400)" or "(HTTP 408)" and the sentence is dropped. Acceptance: a query with
+  a missing brace shows the parser's sentence, and a query past five seconds says it ran too long. *Test:* to write,
+  KGQueryStoreErrorTests (fichero/Tests/Unit/general/Models/).
+- `kg.sparql.the-window-names-its-library` — **[GAP]** (#3298) the console asks one library, says which, and follows
+  the front main window until a query has run. Today there is one window and one query store for the whole app, and
+  nothing in the window names a library. Acceptance: with two libraries open, the title names the library asked and
+  a name found in one is not answered from the other. *Test:* to write, SPARQLConsoleLibraryTests
+  (fichero/Tests/Unit/general/Views/SPARQLConsole/).
+- `kg.sparql.results-open-what-they-name` — **[GAP]** (#3298) the results are a table in the query's own column
+  order, sortable, and a cell that holds a name, a statement or a document of the library shows its label and opens
+  it; the rows export as CSV; rows cut at the limit can be asked for further. Today the rows are text in a grid with
+  the columns in alphabetical order, an address is shown as an address and opens nothing. Acceptance: running the
+  example "People and labels" and opening the first row selects that person in the main window's Inspector.
+  *Test:* to write, SPARQLResultsTableTests (fichero/Tests/Unit/general/Views/SPARQLConsole/).
+- `kg.sparql.queries-are-kept` — **[GAP]** (#3298) a person saves a query under a name, with the library, and finds
+  it again; the last queries run are kept as a short history. Today the window keeps nothing: closing it loses the
+  query. Acceptance: a query saved in one session is listed and runs in the next. *Test:* to write,
+  SavedQueriesTests (fichero/Tests/Unit/general/Models/).
+
 ## Build order
 
 ### Stage 1 — What is broken, and the numbers that keep it fixed
@@ -360,6 +450,27 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
 - Depends on: 2.1
 - Size: S
 
+### Stage 5 — The structured query (surface review 2026-12-10; DRAFT until the owner rules)
+
+Beside the other stages: the console stands on the query operation as built and waits on none of them.
+
+#### Step 5.1 — An error in words; a time-out stops the work; the window names its library
+- Behaviours: `kg.sparql.an-error-is-said-in-words`, `kg.sparql.read-only-capped-and-timed`, `kg.sparql.the-window-names-its-library`
+- Tests: KGQueryStoreErrorTests (fichero/Tests/Unit/general/Models/, to write); SPARQLConsoleLibraryTests (fichero/Tests/Unit/general/Views/SPARQLConsole/, to write); fichero-server/tests/unit/api/test_routes_kg_sparql.py (extended)
+- Size: M
+
+#### Step 5.2 — Results as a table that opens what it names
+- Behaviours: `kg.sparql.results-open-what-they-name`
+- Tests: SPARQLResultsTableTests (fichero/Tests/Unit/general/Views/SPARQLConsole/, to write)
+- Depends on: 5.1
+- Size: M
+
+#### Step 5.3 — Saved queries, and examples that teach
+- Behaviours: `kg.sparql.queries-are-kept`, `kg.sparql.examples-teach-the-shape`
+- Tests: SavedQueriesTests (fichero/Tests/Unit/general/Models/, to write); test_every_sparql_example_runs (fichero-server/tests/unit/api/, to write)
+- Depends on: 5.1
+- Size: M
+
 ## Test matrix (legs this surface touches)
 
 | Leg | This surface? | Pins | File |
@@ -369,6 +480,7 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
 | Perf ratchet | y | each question of "Measured" at 5,000 pages under a ceiling; memory flat | `fichero-server/tests/perf/` |
 | MCP | y | the knowledge tools page, count and carry provenance | `fichero-mcp/tests/` |
 | UX (XCUITest) | n | the tables and the graph view are pinned by their own specs | — |
+| App (Swift) | y | the SPARQL console: an error in words, the library named, the results table, saved queries | `fichero/Tests/Unit/general/Models/`, `fichero/Tests/Unit/general/Views/` (a new folder SPARQLConsole) |
 
 ## Open questions for the owner
 
@@ -378,6 +490,15 @@ makes extraction slow. The 744 tests of `tests/unit/kg`, `tests/unit/knowledge` 
    names the rules; this is which of them the default view draws.)
 2. **Ruled** (manager 2026-11-30; the owner may change it): 200,000 edges, as proposed; above it a scope is asked for. The ceiling for whole-project measures (`kg.graph.measures-take-a-scope`): proposed 200,000
    edges, above which a scope is asked for.
+
+3. **Where the SPARQL console lives (surface review 2026-12-10).** Its own window under the Project menu, as built
+   (drafted in section G), or a query mode of the knowledge table. Recommended: its own window; it is a tool for a
+   few people and a table mode would put a query language in front of every reader.
+4. **Where saved queries are kept.** In the library, so they travel with it and are shared between two Macs, or in
+   the app's settings on this Mac. Recommended: in the library.
+5. **Asking outside endpoints.** Settings holds a list of outside SPARQL endpoints that enrichment uses. Should the
+   console be able to ask one of them, or a query join the library's graph with one? Recommended: not in the first
+   build; the console asks the library only and says so.
 
 ## Future (ideas, not scheduled)
 

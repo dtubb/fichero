@@ -1306,6 +1306,99 @@ Paths are under `fichero/fichero/`.
   any layout; no command in a main window changes what its own panes show to Activity. *Test:*
   `ActivityWindowIsAPaneTests.swift` (changed: Show opens the window), MainWindowHasNoActivityPaneTests (to write).
 
+### Proposed 2026-12-11 (surface review; DRAFT until the owner rules): the job kinds and their names
+
+The Fichero Server surface review of 2026-12-10 found that no spec names a job kind, though `activity.every-kind-reports`
+is about that list. This is the list, read from the registry (`fichero-server/src/fichero_server/execution/jobs.py`,
+`register_kind`, `kind_name`) with every module's kinds loaded. The review counted 47 kinds; the registry holds 52 today:
+`convert-a-model`, `find-lines`, `find-regions`, `read-a-line`, `read-a-page` and `workflow-step` are registered and were
+not in its list, and its `worker` is not a registered kind.
+
+How to read it. **Name in Activity** is what a row of the kind shows: the recipe job's name where the recipe's job list
+has one for the kind, else the name the kind registers, else its id. **Lane** is the queue it waits in (the nine lanes of
+"Never in the way: lanes and throttling"). **Model** is the model it declares, so that work for one model is grouped.
+**Row**: a *queued* kind is run by its lane; a *handed in* kind is run by something else (a recipe run, a provider call)
+and reports its row. **Stops while running**: the kind has a stop of its own that reaches running work. Every queued
+kind pauses, resumes, cancels and retries while it waits, through the one job API (`activity.pause.per-job`,
+`fichero-server/tests/unit/jobs/test_every_kind_has_its_controls.py`); `run-a-recipe` and `workflow` also pause while
+they run. **Proposed name** is given only where this spec proposes a change.
+
+| Kind | Name in Activity | Lane | Model | Row | Stops while running | Proposed name |
+|---|---|---|---|---|---|---|
+| `arrange-folder` | Keep a synced folder arranged | database | — | queued | — | — |
+| `ask-a-model` | (none: the row shows `ask-a-model`) | local-ml | — | handed in | — | Ask a model |
+| `batch` | Batch | local-ml | — | handed in | — | — |
+| `chain` | Chain run | local-ml | — | handed in | yes | — |
+| `check` | Check | remote | — | queued | yes | — |
+| `check-lines` | Check lines against the page | local-ml | — | queued | yes | — |
+| `cloud-batch` | Cloud batch | remote | — | queued | yes | — |
+| `compare-line-finders` | Compare the line finders | local-ml | — | queued | — | — |
+| `convert-a-model` | Convert a model for MLX | local-ml | — | handed in | — | — |
+| `cut-into` | Cut into words or characters | database | — | handed in | — | — |
+| `download-model` | Download a model | network | — | queued | yes | — |
+| `edited-picture` | Make edited pictures | images | — | queued | — | — |
+| `embed` | Embed for search | embed | embedder | queued | — | — |
+| `embed-knowledge` | Embed claims and entities for search | embed | embedder | queued | — | Embed statements and entities for search |
+| `evaluate-models` | Evaluate models on held-out pages | local-ml | — | queued | yes | — |
+| `find-documents-in-a-folder` | Find documents in a folder | images | — | queued | yes | — |
+| `find-lines` | Find lines | local-ml | — | handed in | — | — |
+| `find-models` | Find reading models online | search | — | queued | — | — |
+| `find-regions` | Find regions | local-ml | — | handed in | — | — |
+| `gather-reasons` | Gather a palaeographer's reasons | remote | — | queued | yes | — |
+| `image-operation` | Image operation | images | — | queued | — | — |
+| `import-folder` | Import a folder | database | — | queued | — | — |
+| `import-iiif` | Import from IIIF | network | — | queued | — | — |
+| `kg_metrics` | Recompute knowledge-graph figures | database | — | queued | — | — |
+| `make-a-vector` | Make vectors for search | embed | embedder | queued | — | — |
+| `metrics` | Recompute library figures | database | — | queued | — | — |
+| `nlp-draft` | Read names (NLP draft) | embed | spacy | queued | — | Read names |
+| `read-a-line` | Read each line | local-ml | — | handed in | — | — |
+| `read-a-page` | Read the whole page | local-ml | — | handed in | — | — |
+| `read-at-scale` | Read at scale | remote | — | queued | yes | — |
+| `read-from-folder` | Read back a synced folder | database | — | queued | — | — |
+| `read-names-again` | Read names again after a correction | embed | spacy | queued | — | — |
+| `reanchor` | Check page shapes against their images | database | — | queued | — | — |
+| `reasons-ab` | Measure the reasons A/B | remote | — | queued | — | — |
+| `reindex` | Reindex search | embed | embedder | queued | — | — |
+| `repair` | Repair the library | database | — | queued | — | — |
+| `repair-reading-fields` | Put back the text of reading fields (repair) | database | — | queued | — | Put back the text of reading fields |
+| `retrain-link-predictor` | Retrain the link predictor | local-ml | — | queued | — | — |
+| `run-a-recipe` | Run the recipe | recipes | — | queued | yes | — |
+| `segment-lines` | Find lines | local-ml | kraken:blla | queued | — | Find lines on imported pages |
+| `thumbnail` | Make thumbnails | images | — | queued | — | — |
+| `tidy-the-run-history` | Tidy the run history (housekeeping) | database | — | queued | — | Tidy the run history |
+| `tie-text-to-lines` | Tie text to lines | local-ml | — | queued | yes | — |
+| `train-a-model` | Train a model | remote | — | queued | yes | — |
+| `train-on-this-mac` | Train a reader on this Mac | local-ml | kraken:train | queued | yes | — |
+| `train-regions-on-this-mac` | Train a layout model on this Mac | local-ml | yolo:train | queued | yes | — |
+| `try-a-stage` | Try a stage on the sample pages | tries | — | queued | — | — |
+| `vector_repair` | Repair search vectors | embed | embedder | queued | — | — |
+| `workflow` | Workflow run | local-ml | — | handed in | yes | Recipe run |
+| `workflow-step` | Step | local-ml | — | handed in | — | — |
+| `write-kept-export` | Update kept export | database | — | queued | — | — |
+| `write-to-folder` | Write to a synced folder | database | — | queued | — | — |
+
+41 kinds are queued and 11 handed in; 15 stop while running. One row stands for many jobs:
+"Processing imported pages" is the queue `derivatives` (`thumbnail`, `embed`, `nlp-draft`, `segment-lines`).
+
+- `activity.kinds.the-table-is-the-registry` — **[GAP]** (#5359) every registered job kind is a row of the table above,
+  with its name, its lane and what it is; a kind added, renamed or moved to another lane without its row fails a test.
+  Today the table is written by hand from one reading of the registry and nothing compares the two. Acceptance: the
+  test loads every module's kinds and fails naming a kind that has no row, a row that has no kind, or a name or lane
+  that differs. *Test:* to write, test_every_job_kind_is_in_the_spec_table (`fichero-server/tests/unit/jobs/`).
+- `activity.kinds.every-kind-has-a-name` — **[BROKEN]** (#5359) every kind has a name in words, so no row shows an id.
+  Today `ask-a-model` registers no name and the recipe's job list has none for it, so its row reads "ask-a-model".
+  Acceptance: no registered kind's name equals its id, and none holds a hyphen-joined or underscore-joined id.
+  *Test:* to write, test_every_job_kind_has_a_name_in_words (`fichero-server/tests/unit/jobs/`).
+- `activity.kinds.names-in-the-products-words` — **[GAP]** (#6441) a kind's name uses the words of the Recipe Designer
+  (recipe, step, tool) and of the graph (statement), says what is done and not how, and is the name of one kind only.
+  Today: "Workflow run" beside "Run the recipe"; "Embed claims and entities for search"; "Read names (NLP draft)",
+  "Put back the text of reading fields (repair)" and "Tidy the run history (housekeeping)" carry a note in brackets;
+  `find-lines` and `segment-lines` are both "Find lines". "Chain run" and "Batch" stay as they are until chains and
+  batches are settled (`architecture/one-path.md`, its question 4). Acceptance: the names in the Proposed column are
+  the registered names, and no two kinds share a name. *Test:* to write, test_job_kind_names_use_the_products_words
+  (`fichero-server/tests/unit/jobs/`).
+
 ## The one job model, the lanes, the throttle, durability and automatic work (carried from the former Activity spec, merged 2026-11-18)
 
 The former Activity spec (#5352, APPROVED 2026-10-27) was the spec of the one job model, the Activity window, the lanes and
@@ -4648,6 +4741,15 @@ back. The Models pane goes in the same change (`models-and-compute-window.md`, S
 - Tests: MainWindowHasNoActivityPaneTests, MainWindowHasNoActivityModeTests (fichero/Tests/Unit/general/Views/Shell/, to write); fichero/Tests/Unit/general/Models/ActivityPane/ActivityPaneKindTests.swift, fichero/Tests/Unit/general/Models/ActivityPane/ActivityWindowIsAPaneTests.swift, fichero/Tests/Unit/general/Views/Shell/PaneHeadKindSwitcherParityTests.swift (changed)
 - Size: M
 
+### Stage 15 — The job kinds and their names (surface review 2026-12-10; DRAFT until the owner rules)
+
+Beside the other stages: it changes names and adds tests, and waits on none of them.
+
+#### Step 15.1 — Every kind has a name in the product's words, and the table is kept by a test
+- Behaviours: `activity.kinds.every-kind-has-a-name`, `activity.kinds.names-in-the-products-words`, `activity.kinds.the-table-is-the-registry`
+- Tests: test_every_job_kind_has_a_name_in_words, test_job_kind_names_use_the_products_words, test_every_job_kind_is_in_the_spec_table (fichero-server/tests/unit/jobs/, to write)
+- Size: S
+
 ## Test matrix
 
 Fixture: two recorded job trees from the engine's route (a recipe run with two steps, one step retried on one page and re-run with another model; a second run touching one of the same pages), the run records behind them, and a pane list with one Activity leaf. Every test above reads these; none drives a live engine.
@@ -4673,3 +4775,4 @@ Fixture: two recorded job trees from the engine's route (a recipe run with two s
 11. **Where the Table / Graph / Visual switch sits (UX review 2026-12-10).** In the content above the table, as built, or in the window's toolbar? Recommended: the toolbar (no main window has the pane, decision 43).
 12. **A workspace saved with an Activity, Activity Graphs or Models leaf (2026-12-10).** Once no main window shows those panes, what does such a workspace do when it is restored? Recommended: it opens without that leaf, the neighbouring pane taking its room, and nothing else opens by itself.
 13. **The compact stack's Activity screen (2026-12-10).** An iPhone, and an iPad in one narrow window, have no second window to open. Does the compact stack keep its Activity screen there? Recommended: yes, on a device with one window only; the Mac's main window loses it with the mode.
+14. **The names of the job kinds (surface review 2026-12-10).** The table under "the job kinds and their names" proposes seven new names. Are they right, and should the two ids spelled with an underscore (`kg_metrics`, `vector_repair`) be respelled with a hyphen like the rest, which changes stored rows? Recommended: take the seven names; leave the two ids, which no person sees.

@@ -107,8 +107,7 @@
   "docs/contributor_manual/specs/ui/segment-editor.md::segment-editor.edge.merge-across-passes",
   "docs/contributor_manual/specs/ui/segment-editor.md::segment-editor.edge.stale",
   "docs/contributor_manual/specs/ui/segment-editor.md::segment-editor.merge-lines",
-  "docs/contributor_manual/specs/ui/workflows.md::workflows.text-reflow.ai-refinement-works",
-  "docs/contributor_manual/specs/ui/write-layer.md::write.zettel-notes-linked-with-backlinks"
+  "docs/contributor_manual/specs/ui/workflows.md::workflows.text-reflow.ai-refinement-works"
  ],
  "no_ux_section": [
   "docs/contributor_manual/specs/ai/ai-settings.md",
@@ -148,7 +147,6 @@
   "docs/contributor_manual/specs/kg/kg-entities-and-statements.md",
   "docs/contributor_manual/specs/kg/kg-paragraph-realisation.md",
   "docs/contributor_manual/specs/kg/kg-readable-representation.md",
-  "docs/contributor_manual/specs/kg/kg-store-and-query.md",
   "docs/contributor_manual/specs/kg/kg-tables.md",
   "docs/contributor_manual/specs/kg/reconstruct-the-record.md",
   "docs/contributor_manual/specs/source/build-notes-inspector.md",
