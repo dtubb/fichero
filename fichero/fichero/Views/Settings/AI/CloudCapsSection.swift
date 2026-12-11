@@ -17,7 +17,7 @@ struct CloudCapsSection: View {
     var body: some View {
         Section("Cloud spending") {
             if let caps {
-                row("A month, at most", value: $monthly, prompt: CloudCapFix.usd(CloudCapsStore.engineDefaultMonthlyUsd), field: .monthly, id: "settings.ai.cloudMonthlyCap")
+                row("A month, at most", value: $monthly, prompt: "10", field: .monthly, id: "settings.ai.cloudMonthlyCap")
                 row("A day, at most", value: $daily, prompt: "No limit", field: .daily, id: "settings.ai.cloudDailyCap")
                 if let message = caps.errorMessage {
                     Text(message).font(.caption).foregroundStyle(.red)
@@ -40,7 +40,7 @@ struct CloudCapsSection: View {
             Text(title)
             // The engine refuses a cap below $0, so the field never holds one.
             TextField(prompt, value: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = $0.map { max($0, 0) } }),
-                      format: CloudCapFix.usdFormat)
+                      format: .currency(code: "USD"))
                 .multilineTextAlignment(.trailing).frame(maxWidth: fieldWidth)
                 .focused($focus, equals: field)
                 .onSubmit { Task { await save() } }

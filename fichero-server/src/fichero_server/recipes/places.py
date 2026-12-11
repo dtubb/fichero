@@ -57,12 +57,10 @@ def allows(place: str, places: list[str] | None = None) -> bool:
 
 
 def inherits_cloud() -> bool:
-    """The app's yes to the cloud: the person ticked a cloud AI service, or has not answered where models may run (owner
-    ruling 2026-12-11, #7099: cloud is allowed by default, under the monthly cap, never a silent off). A project that has not
-    answered for itself starts from it (`source.onboard.new-project-inherits-the-cloud-setting`); an app that keeps pages on
-    this Mac gives a project nothing to inherit."""
-    said = get_places()
-    return said is None or "cloud" in said
+    """The app's own yes to the cloud, said: the person answered where models may run and ticked a cloud AI service. A
+    project that has not answered for itself starts from it (`source.onboard.new-project-inherits-the-cloud-setting`);
+    an unanswered app, or one without the cloud, gives a project nothing to inherit."""
+    return "cloud" in (get_places() or ())
 
 
 def project_says_cloud(answers: dict[str, Any] | None) -> bool:

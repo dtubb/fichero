@@ -77,13 +77,7 @@ struct CloudCapFix: Equatable {
         }
     }
 
-    /// The one way a cloud cap or cost figure reads and is typed, everywhere (Set Up, Settings, the Models window, the paused-at-cap
-    /// notice): US$ with the sign, whole dollars without cents ("$10"), otherwise two ("$10.50").
-    nonisolated static func usd(_ value: Double) -> String { value.formatted(usdFormat) }
-
-    /// The same format for a `TextField`, so what is typed reads as what is shown.
-    nonisolated static let usdFormat: FloatingPointFormatStyle<Double>.Currency =
-        .currency(code: "USD").precision(.fractionLength(0...2))
+    nonisolated static func usd(_ value: Double) -> String { value.formatted(.currency(code: "USD")) }
 
     /// "Run the first 40 pages": the engine's count of the first pages that fit.
     nonisolated static func firstPagesTitle(_ count: Int) -> String {

@@ -91355,7 +91355,7 @@
             "type": "string",
             "nullable": true,
             "title": "Where",
-            "description": "where it runs in words: 'on this Mac', 'on your own machine', 'on a cluster' or 'in the cloud'; null when unknown (`activity.summary.where-and-model`, #5960)"
+            "description": "where it runs in words: 'on this Mac', 'on your own machine' or 'in the cloud'; null when unknown (`activity.summary.where-and-model`, #5960)"
           },
           "stages": {
             "items": {

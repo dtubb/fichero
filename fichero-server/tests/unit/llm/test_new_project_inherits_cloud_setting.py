@@ -56,13 +56,10 @@ def test_an_app_that_keeps_pages_on_this_mac_gives_nothing_to_inherit(tmp_path, 
     assert not project_allows_leaving(str(_project(tmp_path, None)))
 
 
-def test_an_app_that_has_not_answered_allows_the_cloud_by_default(tmp_path, monkeypatch):
-    """Owner ruling 2026-12-11 (#7099): a new project allows cloud by default, never a silent off found later."""
+def test_an_app_that_has_not_answered_gives_nothing_to_inherit(tmp_path, monkeypatch):
     monkeypatch.setattr(places, "get_places", lambda: None)
-    assert places.inherits_cloud()
-    assert places.may_leave_to({}, "cloud")
-    assert project_allows_leaving(str(_project(tmp_path, None)))
-    assert not places.may_leave_to({"cloud_allowed": False}, "cloud"), "a project's own no still stands"
+    assert not places.inherits_cloud()
+    assert not project_allows_leaving(str(_project(tmp_path, None)))
 
 
 def test_an_explicit_null_is_not_an_answer_to_inherit_from(tmp_path, app_allows_cloud):

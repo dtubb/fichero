@@ -220,12 +220,9 @@ class ProviderAPIService {
                let why = (try? JSONDecoder().decode(Detail.self, from: data))?.detail {
                 throw ProviderAPIServiceError.validationError(why)
             }
-            throw ProviderAPIServiceError.refusedAt(statusCode, Self.apiKeyPath(providerType))
+            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
         }
     }
-
-    /// The path the key goes to, named in the words shown when the answer is not the engine's own (#7099).
-    nonisolated static func apiKeyPath(_ providerType: String) -> String { "POST /api/providers/\(providerType)/api-key" }
 
     /// Store API key for a provider type — the USER-FACING path (Settings).
     /// #4815: ALWAYS pushes to the engine AND persists to the app's own
@@ -577,8 +574,6 @@ extension ProviderAPIService {
 enum ProviderAPIServiceError: LocalizedError {
     case validationError(String)
     case unexpectedResponse(Int)
-    /// A status with no `{"detail"}` from the engine, with the request that got it: never a bare status (#7099).
-    case refusedAt(Int, String)
     /// #4815: the engine accepted the key, but the app's own Keychain write
     /// failed. Never silently swallowed — the caller must know the key will
     /// not survive the next launch until this is resolved.
@@ -594,8 +589,6 @@ enum ProviderAPIServiceError: LocalizedError {
             return "Validation error: \(message)"
         case .unexpectedResponse(let statusCode):
             return "Unexpected response: HTTP \(statusCode)"
-        case .refusedAt(let statusCode, let request):
-            return "\(request) answered HTTP \(statusCode) without the engine's reason: the request may not have reached this project's engine."
         case .keyNotPersistedLocally:
             return "Key saved, but it won't survive the next launch — Keychain error: check Keychain Access or try again."
         case .keyNotClearedLocally:

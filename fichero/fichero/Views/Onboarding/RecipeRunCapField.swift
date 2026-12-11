@@ -13,7 +13,7 @@ struct RecipeRunCapField: View {
         HStack {
             Text("This run, at most")
             TextField(block.prompt, value: Binding(get: { store.runCapUsd }, set: { store.runCapUsd = BudgetBlock.clamped($0) }),
-                      format: CloudCapFix.usdFormat)
+                      format: .currency(code: "USD"))
                 .multilineTextAlignment(.trailing).frame(maxWidth: fieldWidth)
                 .help("Cloud spending this run may reach; the run pauses at it and asks")
                 .accessibilityIdentifier("setup.runCap")
