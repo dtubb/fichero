@@ -178,9 +178,7 @@ struct ModelsPaneView: View {
         let split = ModelsProviderRules.sidebarSplit(providers?.rows ?? [], query: search)
         let rows = section == .local ? split.local : split.cloud
         ForEach(rows) { row in
-            Label { Text(row.name) } icon: {
-                ProviderLogoView(logo: row.logo, color: Components.Schemas.ProviderCatalogResponse.color(named: row.colorName), size: 18)
-            }
+            Label { Text(row.name) } icon: { ProviderLogoView(row: row, size: 18) }
                 .badge(row.state.needsYou ? Text(row.state.words) : Text?.none)
                 .tag(ModelsWindowModel.Item.providerPage(row.type))
                 .accessibilityIdentifier("models.sidebar.providerPage.\(row.type)")
@@ -291,7 +289,7 @@ extension ModelsPaneView {
         ForEach(rows) { row in
             Button { item = .providerPage(row.type) } label: {
                 HStack(spacing: 10) {
-                    ProviderLogoView(logo: row.logo, color: Components.Schemas.ProviderCatalogResponse.color(named: row.colorName), size: 28)
+                    ProviderLogoView(row: row, size: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(row.name)
                         Text("\(row.summary) · \(row.state.words)").font(.caption).foregroundStyle(.secondary)

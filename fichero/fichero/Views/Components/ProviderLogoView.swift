@@ -11,6 +11,10 @@ struct ProviderLogoView: View {
         self.init(logo: ProviderLogo(asset: entry.logoAsset, symbol: entry.icon), color: entry.swiftUIColor, size: size)
     }
 
+    init(row: ModelsProviderRules.Row, size: CGFloat) {
+        self.init(logo: row.logo, color: Components.Schemas.ProviderCatalogResponse.color(named: row.colorName), size: size)
+    }
+
     init(logo: ProviderLogo, color: Color, size: CGFloat) {
         self.logo = logo
         self.color = color
@@ -33,15 +37,5 @@ struct ProviderLogoView: View {
             }
         }
         .frame(width: size, height: size)
-    }
-}
-
-/// What a provider is drawn with: the catalog's bundled logo when it has one, else the catalog's own SF Symbol.
-enum ProviderLogo: Equatable, Sendable {
-    case asset(String)
-    case symbol(String)
-
-    init(asset: String?, symbol: String) {
-        if let asset, !asset.isEmpty { self = .asset(asset) } else { self = .symbol(symbol) }
     }
 }

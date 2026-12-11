@@ -23,7 +23,7 @@ struct ModelsProviderPage: View {
         Form {
             Section {
                 HStack(spacing: 12) {
-                    ProviderLogoView(logo: row.logo, color: Components.Schemas.ProviderCatalogResponse.color(named: row.colorName), size: 40)
+                    ProviderLogoView(row: row, size: 40)
                     Text(row.name).font(.title2)
                 }
                 .accessibilityIdentifier("models.provider.header")
