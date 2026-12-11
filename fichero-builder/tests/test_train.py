@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import subprocess
+import types
 
 import pytest
 
@@ -409,6 +410,15 @@ def test_the_train_runs_the_owed_whole_dirs_once_and_is_red_only_for_cases_green
     res = train.run_train([{"key": "a/1", "head": "h1"}, {"key": "b/2", "head": "h2"}], merge=lambda hs: ("c", {}),
                           rung=lambda n, c, only=(): calls.append(n) or (True, "ok"), rungs_for=lambda hs: ["whole-tests", "unit"], tid="t")
     assert calls == ["whole-tests", "unit"] and res.result == "green", "once for the train, never per step"
+
+
+def test_the_trains_whole_selection_holds_what_its_steps_owe_beside_what_the_diff_maps_to():
+    """local.train.owed-tests-board-with-the-step: a step's owed test is run even when the candidate's diff maps to none of it."""
+    cfg = types.SimpleNamespace(whole_tests={"fichero-server/": "fichero-server/tests"})
+    owed = ["fichero-server/tests/unit/api/test_no_model_work_in_gets.py"]
+    assert train.whole_dirs(["README.md"], cfg, owed) == tuple(owed), "the diff maps to nothing: the owed file still runs"
+    assert train.whole_dirs(["fichero-server/a.py"], cfg, owed) == ("fichero-server/tests", owed[0])
+    assert train.whole_dirs(["fichero-server/a.py"], cfg, []) == ("fichero-server/tests",)
 
 
 def test_a_whole_tests_red_searches_the_steps_that_touch_it_with_only_the_failing_cases_and_sends_one_back():

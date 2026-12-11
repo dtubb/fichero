@@ -889,6 +889,12 @@ def budget(n: int) -> int:
     return math.ceil(math.log2(n)) + 1 if n > 1 else 0
 
 
+def whole_dirs(files: list[str], cfg, owed=()) -> tuple:
+    """The whole-tests selection of a train: the dirs its diff maps to and every test its steps owe (local.train.whole-tests-against-base)."""
+    from fichero_builder import check_tool
+    return tuple(sorted({*check_tool._whole_tests(files, cfg), *owed}))
+
+
 def swift_changed(files: list[str], build_paths: tuple) -> bool:
     return bool(build_paths) and any(f.startswith(tuple(build_paths)) for f in files)
 
@@ -984,7 +990,7 @@ def _writable(tree) -> None:
 
 
 def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False, area: str = "",
-                 infra: bool = False, python_at_once: bool = False):
+                 infra: bool = False, python_at_once: bool = False, owed: dict | None = None):
     """(merge, rung, rungs_for) over the engine repo, as the ladder runs them: jailed, in a scratch tree of the candidate. `rung` carries
     `touches_swift(head)` for the Swift search; a swift-tests run is cut at `deadline`. `infra` ([train].infra_is_not_red): every command of a
     rung ends at `deadline` (its process group killed), no engine test falls back to this Mac, and a rung that proved nothing returns
@@ -1180,7 +1186,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         """local.train.whole-tests-against-base: every [check.whole_tests] dir the combined diff owes, once on the candidate; a red is
         judged on the train's base, kept per base sha and selection: red only for cases that fail here and pass there."""
         from fichero_builder import ci
-        dirs = check_tool._whole_tests(files, cfg)
+        dirs = whole_dirs(files, cfg, owed_now())
         if not dirs:  # the steps owe dirs (rungs_for judged them), the candidate's diff names none: nothing ran, so it is not green
             return None, "whole-tests: NOT RUN: the candidate's diff is under no [check.whole_tests] prefix, so no dir ran"
         facts.last = {"dirs": list(dirs)}
@@ -1250,6 +1256,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     heads_now: list = []
 
+    def owed_now() -> list:  # what the steps in this selection owe, by head (the spec's `owed`)
+        return [t for h in heads_now for t in (owed or {}).get(h, ())]
+
     def guards_on(sha: str, names: list[str]) -> dict:
         """Only `names` of the guards, over a scratch tree of `sha` (the train's base)."""
         tree = None
@@ -1303,7 +1312,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def rungs_for(heads):
         heads_now[:] = list(heads)
         files = sorted({f for h in heads for f in _git(repo, "diff", "--name-only", f"{base}...{h}").stdout.split()})
-        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, check_tool._whole_tests(files, cfg), scans, bool(cfg.ui_smoke), area)
+        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, whole_dirs(files, cfg, owed_now()), scans, bool(cfg.ui_smoke), area)
         if "swift-tests" in names and cfg.swift_tests and cfg.swift_canary and "t" not in canary:  # beside the guards: a fit runner costs no wall time
             canary["t"] = threading.Thread(target=check_tool.swift_canaries, args=(repo, cfg), name=f"canary-{tid}")
             canary["t"].start()
