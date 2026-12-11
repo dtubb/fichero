@@ -87,9 +87,10 @@ def test_snapshot_restore_round_trips_database_rows_and_embeddings(
     assert matches[0]["document_id"] == "doc-1"
     restored.conn.close()
 
-    assert Path(result["duckdb_backup_path"]).exists()
-    if result["lance_backup_path"] is not None:
-        assert Path(result["lance_backup_path"]).exists()
+    assert not list(library_path.glob("*pre-restore*"))
+    before = storage_snapshots.list_snapshots("RoundTrip")[0]
+    assert before.id == result["before_restore_snapshot_id"]
+    assert before.reason == "before restoring"
     assert result["duckdb_restored_path"] == str(library_path / "fichero.duckdb")
     assert result["lance_restored_path"] == str(library_path / "vectors")
 
@@ -226,14 +227,16 @@ def test_snapshot_restore_round_trips_original_files_when_included(
     result = storage_snapshots.restore_snapshot(snapshot.id)
 
     assert result["files_restored_path"] == str(originals_dir)
-    assert Path(result["files_backup_path"]).exists()
+    assert not list(library_path.glob("*pre-restore*"))
     assert (originals_dir / "keep.txt").read_text(encoding="utf-8") == "before"
     assert (originals_dir / "résumé.txt").read_text(encoding="utf-8") == "accented"
     assert not (originals_dir / "new.txt").exists()
 
-    backup_dir = Path(result["files_backup_path"])
-    assert (backup_dir / "keep.txt").read_text(encoding="utf-8") == "after"
-    assert (backup_dir / "new.txt").read_text(encoding="utf-8") == "new"
+    # Going back is one more restore: the before-restoring snapshot holds the files as they were.
+    storage_snapshots.restore_snapshot(result["before_restore_snapshot_id"])
+    assert (originals_dir / "keep.txt").read_text(encoding="utf-8") == "after"
+    assert (originals_dir / "new.txt").read_text(encoding="utf-8") == "new"
+    assert not (originals_dir / "résumé.txt").exists()
 
 
 def test_auto_snapshot_before_risky_operation_passes_include_files(
@@ -308,6 +311,30 @@ def test_snapshot_copies_the_database_under_one_lock(
     assert dest.name == "fichero.duckdb"
     # And the copy it produced is a real database, not an empty file.
     assert dest.is_file() and dest.stat().st_size > 0
+
+
+def test_restore_back_to_the_before_restoring_snapshot_returns_the_rows(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    _use_snapshot_state(monkeypatch, tmp_path)
+    library_path = tmp_path / "TakeBack.fichero"
+    _create_library_with_document(library_path)
+    old = storage_snapshots.snapshot_library(str(library_path), reason="old")
+    db = Database(library_path / "fichero.duckdb")
+    db.save(Document(id="doc-2", name="Later", page_content="added after the snapshot"))
+    db.conn.close()
+
+    result = storage_snapshots.restore_snapshot(old.id)
+    db = Database(library_path / "fichero.duckdb")
+    assert db.get(Document, "doc-2") is None
+    db.conn.close()
+
+    storage_snapshots.restore_snapshot(result["before_restore_snapshot_id"])
+    db = Database(library_path / "fichero.duckdb")
+    assert db.get(Document, "doc-2") is not None
+    db.conn.close()
+    assert not list(library_path.glob("*pre-restore*"))
 
 
 def test_restore_quiesces_database_manager_before_swap(
