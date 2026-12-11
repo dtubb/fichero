@@ -26,6 +26,11 @@
 >
 > Added 2026-12-10: section I, a design review of the engine client (plugin, contract size, alternatives, fit with the
 > core module). It is a proposal, AWAITING OWNER, with five questions; it adds no behaviour and changes no acceptance text.
+>
+> Added 2026-12-11: section J, the layout of the Fichero Server package, with Stage 6 of the build order and the
+> table "Measured a third time". It is written from the Fichero Server surface review of 2026-12-10 (its section
+> "Server code layout") and recounted on the tree; it is a **DRAFT until the owner rules**, and no line of sections A
+> to I changed its acceptance text. The Swift core module (section H, Stage 0) stays first in the order.
 
 ## Intent
 
@@ -96,6 +101,30 @@ counted again, by the guards where a guard exists and by a text scan where none 
 What the second column says: the file guards held (nothing new was misplaced), and the size rules with no guard did
 not (five more modules passed 3,000 lines in three weeks, the two largest Builder modules among them). The size
 ratchet of Step 1.3 is the oldest unbuilt guard that would have stopped a measured rise.
+
+### Measured a third time (2026-12-11, at `a3b09b7f20`): the Fichero Server package
+
+The two tables above stay as written. These are the figures section J stands on. The surface review of 2026-12-10
+counted at `5522c8e30d`; the last column is a count on today's tree by a scan of the syntax tree of every module
+under `fichero-server/src/fichero_server` (`git ls-files`, `wc -l`, `ast`).
+
+| What | The review (2026-12-10) | 2026-12-11 |
+|---|---|---|
+| Modules; lines | 840; 358,000 | 840; 358,270 |
+| Modules over 1,000 lines; over 1,500; over 3,000 | 78; not given; 10 | 78; 44; 10 |
+| The largest | `db/__init__.py` 9,166; `api/routes/document/segments.py` 7,221; `execution/jobs.py` 6,500; `workflows/tools/vision_base.py` 6,439; `llm/__init__.py` 5,155; `api/routes/document/documents.py` 4,711 | 9,174; 7,221; 6,500; 6,439; 5,155; 4,711; then `workflows/tools/extractors.py` 3,577, `api/routes/system/recipes.py` 3,449, `api/main.py` 3,257, `models/__init__.py` 3,182 |
+| Methods of the one `Database` class in `db/__init__.py` | 276 | 251 lines that open a method (`def` at class depth) |
+| Audited actions (`@action`), and how many are defined in a module under `api/routes/` | 480; 470 | 480; 470 |
+| Router modules over 1,000 lines | 33 | 32 |
+| Modules outside `api/` that import from `api.routes` | 53 | 57, every one inside a function (none at the top of a module) |
+| Private names (a leading underscore) one router imports from another | 56 | 86 import statements in 49 router modules, bringing 82 distinct names across 63 pairs of modules |
+| Folders under `api/routes/`; modules loose beside them | 17 | 16 folders and 7 loose modules |
+| Modules loose at the package root beside `__init__.py` and `__main__.py` | 20 | 18 |
+| Shim modules that assign `sys.modules[__name__]` | 6, none under `api/routes` | 6, all under `workflows/` |
+| Permission dependencies named `_require_*` defined in routers | 14 | 12 distinct names |
+
+Where the two columns differ the method differs or the tree moved; the review does not give its scan. Each count of
+section J is fixed by its guard on the day the guard lands (Step 6.1), not by either column.
 
 ## Behaviours
 
@@ -767,6 +796,96 @@ later. No alternative client is worth its risk.
    edit)? **Recommend: not now.** It is 15 in 100 of the generated lines but the widest edit on this list; decide it
    again with the timings of questions 2 to 4 in hand.
 
+### J. The Fichero Server package: one package per area, thin routers (surface review 2026-12-10; DRAFT until the owner rules)
+
+Sections A and D rule where a Python module lives, the size line and the split rule. This section adds what they do
+not say: which package a piece of logic belongs to, and which way the imports point. It is no second layout: the
+no-shim rule (`code-org.folders.python-no-shim-modules`), the split rule (`code-org.size.python-split`) and the size
+ratchet (`code-org.size.python-file`) are used as written.
+
+**What the tree is today.** The packages are by technical layer and by history. Three things matter more than any
+file's size. The logic lives in the routers: 470 of the 480 audited actions are defined in modules under
+`api/routes/`, and `api/routes/document/segments.py` is 7,221 lines. The layers point the wrong way: modules outside
+`api/` import from `api.routes` (`sync_folder.py`, `kept_export.py`, `llm/__init__.py`, `remote_read/`, `importers/`),
+so a service depends on a router, and routers import each other's private names. Two folders are grab-bags:
+`api/routes/document/` holds sources, segments, readings, hands, rights, the canvas organizer and transfer between
+Macs; `api/routes/system/` holds recipes, activity, chat, storage, settings, fonts and topics; `workflows/` holds the
+recipe executor and its tools, and also the activity store, library sync, the scheduler and the file watcher.
+
+**The areas.** The fifteen areas of the API (`architecture/server-api.md`): library, sources, segments, readings,
+recipes, activity, models, knowledge, search, explore, export, sharing, research, integrations, system. The logic
+package of the models area is named `ai/` in code, because `models/` is the package of record classes and stays.
+
+- `code-org.layers.routers-are-thin` [GAP] — A module under `api/routes/` holds route functions and their request and
+  answer shapes, and calls its area's package; it defines no audited action. Counted, not yet refused: 470 actions are
+  defined in routers today. Test (to write): `check_engine_package_layout` counts `@action` definitions under
+  `api/routes/` against a baseline that only falls (#2566, #2569).
+- `code-org.layers.nothing-imports-routes` [GAP] — No module outside `api/` imports from `api`, at the top of the
+  module or inside a function: a service never depends on a router. The review counted 53 such modules; a scan of
+  every import statement counts 57 today. Test (to write): `check_engine_package_layout` counts them against a
+  baseline that only falls (#2566).
+- `code-org.layers.no-private-names-across-routers` [GAP] — No router imports a name with a leading underscore from
+  another router: what two routers share is a public name of an area package or of the one dependencies module
+  of `api/` (`code-org.layers.one-deps-module`). The review counted
+  56; a scan counts 86 such import statements today. Test (to write): `check_engine_package_layout` counts them
+  against a baseline that only falls (#2569).
+- `code-org.layers.one-deps-module` [GAP] — The dependencies routers share live in one new module, `deps`, under `api/`: the
+  permission dependencies now defined in separate routers and imported privately across them, and one helper that
+  invokes an action, in `actions/`, in place of the `_invoke` wrappers routers define for themselves. Acceptance: no
+  router defines a `_require_*` dependency or an `_invoke` wrapper another module imports, and the contract is
+  unchanged. Test: scripts/check_openapi_route_set_current.py; the private-names count of
+  `check_engine_package_layout` lowered (#2569).
+  Test: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
+- `code-org.layers.services-own-what-they-share` [GAP] — What a module outside `api/` needs from a router moves out
+  of the router into the area package that owns it, one area a batch, readings first (`segment_readings` and
+  `reading_orders` are the most imported). Acceptance: the count of `code-org.layers.nothing-imports-routes` is zero
+  and its baseline file is empty. Test: the count of `check_engine_package_layout` lowered per batch (#2566).
+- `code-org.layers.actions-live-with-their-area` [GAP] — An audited action and the helpers only it uses are defined
+  in its area's package (`segments/`, `sources/`, `recipes/`, `activity/`, `knowledge/`, `search/`…), in `actions.py`
+  or a few modules by concern; the router keeps the routes. One router a batch, largest first: segments, documents,
+  recipes, activity, entities, search. Acceptance: the count of `code-org.layers.routers-are-thin` is zero, the
+  action registry lists the same names as before the move, and the contract is unchanged. Test:
+  scripts/check_openapi_route_set_current.py; `check_python_file_size_ratchet` lowered per module (#2566).
+  Test: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
+- `code-org.layers.database-by-area` [GAP] — The one `Database` class is assembled from one mixin module per area
+  beside the embedding mixin that exists (one each for segments, documents, knowledge and jobs, under `db/`); the
+  search result classes at the top of `db/__init__.py` go to `search/`; `db/__init__.py`, `llm/__init__.py` and
+  `models/__init__.py` re-export and hold no logic, as `code-org.size.python-file` already says of a package
+  `__init__`. Acceptance: each of the three is under 200 lines and every importer's line is unchanged. Test:
+  `check_python_file_size_ratchet` lowered for the three modules (#2566).
+- `code-org.layers.one-package-per-area` [GAP] — Each area's logic is one package, `fichero_server/<area>/`: its
+  actions, its services, and the records that are only its own. `execution/jobs.py` (the scheduler, the kind
+  registry, the lanes and the job record, four concerns) and the activity modules of `workflows/` become `activity/`;
+  library sync becomes part of `sharing/`. `db/`, `core/`, `security/`, `actions/`, `models/` and `observability/`
+  stay as packages every area uses. A package of two modules (`books/`, `citations/`, `editorial/`, `retrieval/`)
+  joins its area when that area's package is made, not before. Acceptance: `check_engine_package_layout` lists the
+  fifteen area packages and the shared ones and refuses any other new package. Test (to write): that rule of
+  `check_engine_package_layout` (#2566).
+- `code-org.layers.router-folders-are-the-areas` [GAP] — The folders under `api/routes/` are the fifteen areas and no
+  module sits loose beside them: `document/` dissolves into sources, segments, readings and explore, `system/`
+  dissolves, export leaves `ingest/`. A router folder and its path prefix change name in the same step, so this
+  rides with the path renames of `architecture/server-api.md`. Acceptance: the folder names under `api/routes/` are
+  the fifteen area names. Test (to write): that rule of `check_engine_package_layout` (#2569).
+- `code-org.layers.app-assembly-in-three` [GAP] — `api/main.py` (3,257 lines) is three modules under `api/`: the
+  registration of routers, startup, and the rules for library paths and allowed roots. Acceptance: no module under
+  `api/` outside `api/routes/` is over the size line. Test: `check_python_file_size_ratchet` lowered for the module;
+  scripts/check_openapi_route_set_current.py (#2566).
+  Test: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
+
+**Not worth it (non-goals).** These were weighed in the review and are not done:
+
+- Moving the routers out of `api/routes/` into the area packages. The rule of section A works; fifteen folder names
+  in place of today's are enough.
+- Dissolving `media/`, `formats/`, `importers/` and `loaders/` into `sources/`. They are coherent, of a good size and
+  import cleanly; a module moves only when it is touched for another reason.
+- Splitting `workflows/tools/`. It is one module a tool already. `workflows/tools/vision_base.py` (6,439 lines) is one
+  tool family's internals: it is split by concern under the size ratchet, and no move between areas earns anything.
+- Renaming the record package `models/` so that it does not collide with the models area. The area's logic package is
+  `ai/` in code; one code name that differs from the product's word is cheaper than moving 13,000 lines of records.
+- Bringing every module under 1,500 lines. The ratchet holds the line and the moves take the top of the list.
+- Moving code the removal batches delete (about 8,100 lines of route modules and what only they reach). The moves
+  come after the removals, and `check_vulture_ratchet` (Step 1.3) finds the rest.
+
 ## Build order
 
 How a lane works this build order (2026-12-06). The milestone is in tier 1, worked by one lane beside the feature lanes,
@@ -786,6 +905,10 @@ one step at a time, and no step of it may hold a feature lane up:
   A Swift file bound for the core module is not first moved by Step 2.4: it moves once.
 - A guard step lands its guard with today's count as its baseline in one batch; lowering a count is never part of
   the batch that adds the guard.
+- Stage 6 (the Fichero Server package, section J) comes after Stage 0 and after the removal batches of
+  `architecture/server-api.md`, so the Swift core module stays first and dead code is not moved. Its Steps 6.2 and
+  6.5, and Step 2.2, touch no route and can run beside the removals in a second lane; Step 6.4 edits one router a
+  batch and is scheduled against the tier that owns that router (segments with tier 3, recipes with tier 5).
 
 ### Stage 0 — the Swift core module: the ground (first; owner 2026-12-06)
 
@@ -1001,6 +1124,63 @@ Tests: <fichero/fichero-core/Tests/FicheroCoreTests/IdentityStoreTests.swift>, <
 - Depends on: 0.4, 4.7
 - Size: M (one feature per batch; the guard's `--list` names the files)
 Tests: <fichero-server/tests/unit/scripts/test_check_swift_layer_direction.py>, <fichero-server/tests/unit/scripts/test_check_swift_hostless_share.py>
+
+### Stage 6 — the Fichero Server package (section J; surface review 2026-12-10; DRAFT until the owner rules)
+
+Nine moves in this order. Each is a pure move: functions and classes change file, every importer is repointed in the
+same batch, nothing is left behind, the contract diff is empty and the unit tests pass unchanged apart from import
+lines. Each lands alone. The second of the nine, the loose root modules into their packages, is Step 2.2 above (18
+modules today) and is not repeated here; it sits between Steps 6.1 and 6.2.
+
+#### Step 6.1 — the two guards, with the three counts as baselines
+- Behaviours: `code-org.layers.routers-are-thin`, `code-org.layers.nothing-imports-routes`, `code-org.layers.no-private-names-across-routers`
+- Tests: (to write) `check_engine_package_layout` and `check_python_file_size_ratchet`, each with `--self-test`, baselined on the day's tree; the two are the guards of Steps 1.1 and 1.3 and are written once
+- Size: M
+
+#### Step 6.2 — one dependencies module under `api/`, one action helper
+- Behaviours: `code-org.layers.one-deps-module`
+- Tests: scripts/check_openapi_route_set_current.py; the private-names baseline of `check_engine_package_layout` lowered
+- Depends on: 6.1
+- Size: M
+Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
+
+#### Step 6.3 — invert the imports: what services need leaves the routers (one area a batch, readings first)
+- Behaviours: `code-org.layers.services-own-what-they-share`
+- Tests: the outside-importers baseline of `check_engine_package_layout` lowered per batch, to zero
+- Depends on: 6.1
+- Size: M (one area each)
+
+#### Step 6.4 — actions out of routers (one router a batch: segments, documents, recipes, activity, entities, search)
+- Behaviours: `code-org.layers.actions-live-with-their-area`
+- Tests: scripts/check_openapi_route_set_current.py; the actions-in-routers baseline lowered per batch; `check_python_file_size_ratchet` lowered per module
+- Depends on: 6.2, 6.3
+- Size: M (one router each)
+Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
+
+#### Step 6.5 — `db/__init__.py` into one mixin module per area; `llm/__init__.py` and `models/__init__.py` re-export only
+- Behaviours: `code-org.layers.database-by-area`
+- Tests: `check_python_file_size_ratchet` lowered for the three modules
+- Depends on: 6.1
+- Size: M (one module each)
+
+#### Step 6.6 — jobs and the activity parts of `workflows/` into `activity/`; library sync into `sharing/`
+- Behaviours: `code-org.layers.one-package-per-area`
+- Tests: the package rule of `check_engine_package_layout`; `check_python_file_size_ratchet` lowered for `execution/jobs.py`
+- Depends on: 6.4
+- Size: M
+
+#### Step 6.7 — the router folders take the fifteen area names (with the path renames)
+- Behaviours: `code-org.layers.router-folders-are-the-areas`
+- Tests: the folder rule of `check_engine_package_layout`; scripts/check_openapi_route_set_current.py
+- Depends on: 6.4
+- Size: M
+
+#### Step 6.8 — `api/main.py` into three modules
+- Behaviours: `code-org.layers.app-assembly-in-three`
+- Tests: `check_python_file_size_ratchet` lowered for the module; scripts/check_openapi_route_set_current.py
+- Depends on: 6.7
+- Size: S
+Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 
 ## Test matrix
 
