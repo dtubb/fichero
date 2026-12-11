@@ -1408,6 +1408,27 @@ def test_steps_left_unresolved_together_board_alone_next_and_a_step_red_alone_go
     assert {r["lane"] for r in sent} == {"l1", "l3"} and "alone in it" in sent[0]["detail"], "the base-red one is never sent back"
 
 
+def test_a_tooling_unresolved_train_stamps_no_step_and_sends_none_back_even_alone(world):
+    """local.train.whole-tests-against-base: a rerun that ran no test judges nothing; its steps do not ride alone for it, and the same
+    tooling failure on a one-step train never sends the step back as red."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=3))
+
+    def run_train(spec, tid):
+        keys = [x["key"] for x in spec]
+        t.trains.append(keys)
+        return train.Result(id=tid, candidate="c", steps=keys, again=keys, result="unresolved", tooling=True,
+                            rungs=[{"name": "whole-tests", "ok": False, "tail": "no tests ran"}])
+    t.fake.procs.train_run = run_train
+    hs: dict = {}
+    for _ in range(3):
+        queue.tick(t.fake.procs, hs, workers_n=3, push=True, out=lambda s: None)
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    for _ in range(8):
+        queue.tick(t.fake.procs, hs, workers_n=3, push=True, out=lambda s: None)
+    assert not [r for r in journal.read() if r.get("state") == "train-sent-back"]
+    assert not any(st.get("train_unresolved_head") for lane in queue.load() for st in lane["steps"])
+
+
 def _stack_cycle_lanes(tmp):
     """2026-12-08 01:45-02:40: engine 1.3 stacked on 1.4; 1.4 rides after importer 1.3 and 1.4; importer 1.3 and 1.4 ride after engine 1.3."""
     for lid, n in (("le", "4"), ("le", "3"), ("li", "5"), ("li", "6")):

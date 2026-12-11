@@ -82,7 +82,7 @@ def load(rules: dict) -> Cfg:
 
 def size_after(size: int, res: Result, cfg: Cfg) -> int:
     """The next train's size: unchanged after a base red (no step was to blame) or an infra or interrupted result, else next_size."""
-    return size if res.base_red or res.result in ("infra", "interrupted") else next_size(size, verdict(res), cfg)
+    return size if res.base_red or res.tooling or res.result in ("infra", "interrupted") else next_size(size, verdict(res), cfg)
 
 
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
@@ -137,6 +137,7 @@ class Result:
     extra_runs: int = 0                          # rung runs beyond the first pass over the candidate
     result: str = ""                             # green | red | conflict | unresolved
     ci: dict = field(default_factory=dict)       # local.ci.train-lands-on-green-checks: the hosted checks of the candidate
+    tooling: bool = False                        # a rerun of the failing cases ran no test: the train judged nothing, no step rides alone for it
     base_red: bool = False                       # the land branch was red on the same Swift selection: the size is unchanged
     aside: list = field(default_factory=list)    # app steps set aside on a Swift NOT RUN while the rest landed: they wait again
     runner: str = ""                             # infra: the runner whose rung proved nothing
@@ -242,6 +243,7 @@ def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
         return res
     if isinstance(e, Tooling):
         res.again, res.result, res.why = [s["key"] for s in steps if s["key"] not in res.back], "unresolved", "the rerun of the failing cases ran no test"
+        res.tooling = True
         res.bisect.append("unresolved by tooling: the rerun of the failing cases ran no test, so it judges nothing: no step is sent back")
         return res
     if isinstance(e, BaseRed):
@@ -381,6 +383,15 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
 MAX_SEARCHES = 3  # culprit searches one train makes: the first red, then a rest that is still red, then once more
 
 
+def _held(res, t_start, row, out):
+    """A rerun of the failing cases that did not give a verdict (`ok is None`): one that ran no test is unresolved by tooling with its own
+    row; any other is held (no runner, base not run, base red, out of time), never a red."""
+    if RERUN_NO_TEST in out:
+        row["unresolved_by_tooling"] = True
+        raise Tooling(res, t_start, out)
+    raise (BaseNotRun if row.get("base_not_run") else BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
+
+
 def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, touches_swift, touches, reds_of) -> Result:
     """Every red of the candidate (`reds`: (rung, output, new cases), in RUNG_ORDER) is searched for its step, the culprit goes back, and
     the rest runs again; a rest that is still red is searched again (at most MAX_SEARCHES). Nothing lands while any chain's red stands:
@@ -426,11 +437,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             t0 = clock()
             ok, out = rung(name, c, only=sorted(new))
             res.rungs.append(row := _row(rung, name, ok, out, round(clock() - t0, 1), "search", c))
-            if ok is None and RERUN_NO_TEST in out:  # the rerun ran no test: its own row, the train is unresolved by tooling
-                row["unresolved_by_tooling"] = True
-                raise Tooling(res, t_start, out)
-            if ok is None:  # held: no runner, never a red
-                raise (BaseNotRun if row.get("base_not_run") else BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
+            if ok is None:
+                _held(res, t_start, row, out)
             res.bisect.append(f"{s['key']} alone, {f'the {len(new)} new case(s)' if new else 'the suites its diff affects'}: {'green' if ok else 'red'}")
             if not ok:
                 culprit = s
@@ -451,7 +459,7 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             ok, out = rung(name, cur[0], only=sorted(new))
             res.rungs.append(row := _row(rung, name, ok, out, round(clock() - t0, 1), "flaky", cur[0]))
             if ok is None:
-                raise (BaseNotRun if row.get("base_not_run") else BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
+                _held(res, t_start, row, out)
             res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
             if ok:
                 if name == "swift-tests":

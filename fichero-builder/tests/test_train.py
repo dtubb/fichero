@@ -466,6 +466,20 @@ def test_a_rerun_that_ran_no_test_is_unresolved_by_tooling_with_its_own_row_and_
     assert any("tooling" in b for b in r.bisect)
 
 
+def test_a_flaky_rerun_that_ran_no_test_is_unresolved_by_tooling_too():
+    """The one-step train whose step touches no failing test has no search: the flaky rerun on the candidate is its only rerun."""
+    red = "RED: 1 case(s) fail on the candidate and pass on the base b\nfailing: pkg/tests/test_x.py::test_a\n"
+
+    def rung(name, cand, only=()):
+        if only:
+            return None, "whole-tests: NOT RUN: the rerun executed no test case\nno tests ran in 0.01s"
+        return (name != "whole-tests", red)
+    r = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda heads: ("+".join(heads), {}), rung=rung,
+                        rungs_for=lambda heads: ["whole-tests", "unit"], tid="t", touches=lambda n, h, names: False)
+    assert r.result == "unresolved" and r.back == {} and r.landed == []
+    assert any(x.get("unresolved_by_tooling") for x in r.rungs)
+
+
 def test_a_red_only_two_steps_make_together_sends_the_newest_back_naming_the_other():
     r = train.run_train([{"key": f"l/{h}", "head": h} for h in "abc"], merge=lambda heads: ("+".join(heads), {}),
                         rung=lambda name, cand, only=(): (not (name == "guards" and {"a", "c"} <= set(cand.split("+"))),

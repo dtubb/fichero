@@ -3977,7 +3977,7 @@ def apply_train(res: train.Result, spec: list) -> None:
                 elif key in res.back:
                     st["train_back"] = {"ok": False, **res.back[key]}
                     st["train_red_head"] = st["head"]  # named in a train red: the size floor leaves it out until its head changes
-                elif res.result == "unresolved" and not res.base_red and len(spec) == 1 and st.get("train_unresolved_head") == st["head"]:
+                elif res.result == "unresolved" and not res.base_red and not res.tooling and len(spec) == 1 and st.get("train_unresolved_head") == st["head"]:
                     # local.train.unresolved-rides-alone: unresolved with others, then alone, on a base that judged: the red is its own
                     red = next((r for r in reversed(res.rungs) if not r.get("ok") and r.get("tail")), {})
                     why = f"the merge train {res.id} is red with this step alone in it, after a train that left it unjudged"
@@ -3988,7 +3988,7 @@ def apply_train(res: train.Result, spec: list) -> None:
                     continue
                 else:
                     st.pop("train_id", None)
-                    if res.result == "unresolved":  # local.train.unresolved-rides-alone: it boards alone next
+                    if res.result == "unresolved" and not res.tooling:  # local.train.unresolved-rides-alone: it boards alone next (a tooling result judged nothing)
                         st["train_unresolved_head"] = st["head"]
                     if res.result == "cancelled":  # its base did not land: it boards the next train at once (speed idea 4)
                         st["train_due"] = res.id
