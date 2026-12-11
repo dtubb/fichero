@@ -33,7 +33,7 @@ phases:
   - id: things
     title: Structured data and entity cards
     exit: "Cut a run of inventory pages into entries, see each entry as a row of the kind's columns with its lines cited, export the table as a spreadsheet, and open an entity card for a person, a thing or a place whose fields the project's attributes define, every value one click from its segment."
-    planned: [structured-data, attributes-and-prototypes, kg-entities-and-statements]
+    planned: [entity-taxonomy, structured-data, attributes-and-prototypes, kg-entities-and-statements]  # entity-taxonomy: build-order.md's tier 1 plans it directly after source-model (owner 2026-12-10, #7493); not on GitHub yet
   - id: phase-2
     title: One vocabulary, one loop
     ends: 2027-01-24

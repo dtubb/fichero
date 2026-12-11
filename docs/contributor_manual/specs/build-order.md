@@ -44,7 +44,7 @@ Counts recounted 2026-12-03 (milestone audit; eleven lines changed); the lines w
 
 ## Tiers
 
-- tier 1 · the source model and the engine under it: documents, pages, the segment store, attributes and kinds; launch, the transport, audited writes, live updates, undo and trash, getting pages in; how the code is laid out, with the Swift core module that lets unit tests run without the app · planned: none
+- tier 1 · the source model and the engine under it: documents, pages, the segment store, attributes and kinds; launch, the transport, audited writes, live updates, undo and trash, getting pages in; how the code is laid out, with the Swift core module that lets unit tests run without the app · planned: entity-taxonomy (directly after source-model, beside tiers 2 to 5; owner 2026-12-10)
 - tier 2 · the runner and Activity: the job queue, recipe runs, pause and resume, the Activity pane · planned: none
 - tier 3 · segments: geometry, readings and the segment editor · planned: segments-and-geometry, segment-editor (their issues sit on source-model meanwhile)
 - tier 4 · reading and learning: read any hand, the readers, ground truth scored on the marked pages; the learning loop (correct, measure, train, keep only if better) and the places it trains · planned: none
@@ -119,6 +119,35 @@ export/citations-and-bibliography.md, written that day (GAP 37, its four questio
 GitHub yet, so by this file's format it is named in tier 7's planned list and has no In order line and no row in the table
 below; once it exists it takes the line after export-roundtrip, and the in-order numbers after it move down one. Its Stage 1
 (Copy Citation from attributes that exist) needs no import, no network and no model and can land ahead of the tier.
+
+Planned 2026-12-11 (from the owner's instruction of 2026-12-10, late, paraphrased: the entity work is wanted in use, so it
+moves earlier where that is safe; #7493): entity-taxonomy, a new milestone of tier 1, directly after source-model and beside
+the runner and recipes lanes of tiers 2 to 5. It is not on GitHub yet, so by this file's format it is named in tier 1's
+planned list and has no In order line and no row in the table below; once it exists it takes line 9, after source-model, and
+the in-order numbers after it move down one. Safe here means no change to the segment store or to the runner's contracts,
+tests first, nothing turned off.
+What it reads from tier 1: a node's kind and attributes (source/attributes-and-prototypes.md Steps 1.1 to 1.3), whose lines
+that spec tags built except the one resolver with language, which is partial. Nothing else of the source model is read.
+What it holds, all Fichero Server work on that resolver: source/structured-data.md Steps 2.1 (an entity carries a kind and
+fields; things and works are kinds), 2.2 (the taxonomy is a tree of kinds; a person is never under a thing), 2.5 (books: the
+copy and the work; parts as links) and 2.6 (several categories, trees about people, memberships as training rows, starter
+trees). Those steps carry the card and taxonomy lines of attributes-and-prototypes.md (its Steps 4.1 to 4.3, less the
+questions answered from evidence), four lines of kg/kg-entities-and-statements.md section L and one of
+kg/ontological-layer.md; 13 of their lines are gaps and one is partial.
+Its write set, in fichero-server/src/fichero_server unless said: models/node_prototypes.py, the entity and classification
+models in models/knowledge.py, api/routes/document/classifications.py, api/routes/entity, resources/prototypes, and their
+tests; the records are the prototypes (classification values of the prototype dimension) and, on the entity record, a kind,
+its attributes and their sources. The table names were not traced. It must not overlap the source-model lane on
+models/node_prototypes.py and the document record, nor the knowledge graph lanes on the entity record (kg-store-and-query,
+kg-confidence-and-provenance, people-and-lives, reconstruct-the-record, kg-rendering, kg-readable-representation); it
+touches nothing of the recipes-run and activity lanes. The lanes are the table's, read from branch names; the live queue
+was not read.
+Kept later, each for one reason: structured-data.md Stage 1 and Steps 2.3, 2.4 and 2.7 need entries cut from lines of the
+segment store by a model run as a recipe step; its Stages 3 and 4 (the table, the workbook, the card in the Inspector, the
+taxonomy browser with counts) need those entries and Step 2.4; attributes-and-prototypes.md Step 2.1 changes what a recipe run
+reads, a runner contract, so it follows recipes-run; the rest of kg/kg-entities-and-statements.md makes names by extraction
+runs and stays in tier 6; kg/kg-entity-inspector.md shows the card of Step 4.1 and keeps its line. Tier 6's planned
+milestones stay for those parts.
 
 Audited so far: observable-data-layer and transport-http-uds (verdicts file 1), audited-action-layer,
 engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). The rest are listed, not yet audited.
@@ -250,7 +279,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 5. `importer` — tier 1 · GAP 10 · BROKEN 5 · Spec: importer/importer.md — getting pages in, which the source model holds. Stage 1 keeps one import path for each job and deletes the duplicates (#7240, #7241, #5220, #3288, #7242); #4609 is an early step (question 33). Capture and clip have their own milestone and spec; #5544 is split (question 50), its storage half is #7248.
 6. `undo-trash-rollback` — tier 1 · GAP 12 · BROKEN 7 · Spec: safety/undo-trash-rollback.md — taking things back, so a wrong edit to the source model is never final: undo, the Trash as a folder, daily snapshots; the safety specs are folded into this one spec (question 31), and what is broken comes first (#5858, #7250 to #7256)
 7. `code-organization` — tier 1 · GAP 44 · BROKEN 0 · Spec: harness/code-organization.md — how the code is laid out and kept tidy, foundational (owner 2026-12-06): first the Swift core module, a package the shared types move into out of view code so unit tests run with no app host and the check needs no runner with a screen (Stages 0, 4 and 5); the guards and the tree in small steps beside the feature lanes (#6608, #6606). Added 2026-12-10: the server code layout moves, after the Swift core module and after the removal batches (so dead code is not moved): one logic package per area, routers thin, nothing outside api importing from it; three counts that only fall (470 audited actions defined in routers, 53 modules outside api that import a router, 56 private names imported across routers) and nine pure moves, the two unwritten guards first. Written 2026-12-11 as section J and Stage 6 of the spec, a draft the owner approves (GAP 10 of this line's counts); recounted on the tree, where the last two counts read 57 and 86 by a scan of every import statement, so each baseline is what its guard counts the day it lands
-8. `source-model` — tier 1 · GAP 152 · BROKEN 3 · Spec: source/source-model.md · Also: source/segment-metadata.md, source/segment-actions.md, source/ground-truth.md, source/segments-and-geometry.md, source/readings-and-apparatus.md, source/languages-scripts-signs.md, source/formats-and-training.md, ui/layers-on-the-source.md — the source model: documents, pages, the segment store, attributes and kinds, which every other part reads and writes; #5906 first (question 34). The segment issues (tier 3) sit here until the segment milestones exist on GitHub
+8. `source-model` — tier 1 · GAP 152 · BROKEN 3 · Spec: source/source-model.md · Also: source/segment-metadata.md, source/segment-actions.md, source/ground-truth.md, source/segments-and-geometry.md, source/readings-and-apparatus.md, source/languages-scripts-signs.md, source/formats-and-training.md, ui/layers-on-the-source.md — the source model: documents, pages, the segment store, attributes and kinds, which every other part reads and writes; #5906 first (question 34). The segment issues (tier 3) sit here until the segment milestones exist on GitHub. First inside it (owner 2026-12-10), because the entity taxonomy reads them: a node's kind and its attributes, which are source/attributes-and-prototypes.md Steps 1.1 to 1.3 (the declarations, the kind walk and the value walk in one resolver, templates from prototypes and the shipped prototypes). Read in that spec on 2026-12-11, seven of their eight lines are tagged built; the eighth, the one resolver with language, is partial, and its per-segment half stays in Step 5.1 here because it needs the segment store. So the planned milestone entity-taxonomy can start directly after this line with nothing ahead of it
 9. `recipes-run` — tier 2 · GAP 17 · BROKEN 0 · Spec: source/recipes-run.md · Also: compute/runner-reliability.md — the runner: a recipe run from Start to the summary; how any run fails, pauses and goes on; the job queue, lanes and throttle; speed first in its lane (pages flow, Kraken in batches on one model, cloud calls in flight; #7335, #7336, #7329, #7334); Run Step's list of steps (#7327) after audited-action-layer; steps at scale. Worked beside tier 1 from 2026-12-08, for Alpha 1 (owner ruling 2026-12-08)
 10. `activity` — tier 2 · GAP 32 · BROKEN 1 · Spec: ui/activity-pane.md — the Activity pane and window, the one job model; a recipe run is one top row with its steps and jobs beneath it; the tree of any depth, the Inspector, the verbs (#7330, #7328), after observable-data-layer. Worked beside tier 1 from 2026-12-08, for Alpha 1 (owner ruling 2026-12-08). Added 2026-12-10: the main window hides the Activity pane and the Models pane, each in its own window only, with no windowing redesign (owner 2026-12-10); the table of the job kinds, written 2026-12-11 from the registry (52 kinds; the review counted 47), each with its name on screen, its lane and what stops it, with three draft lines the owner approves (GAP 2 and BROKEN 1 of this line's counts: one kind shows its id for a name, seven names are proposed); and the 15 task routes fold into activity jobs, each start an action that reports as a job
 11. `segment-representations` — tier 3 · GAP 8 · BROKEN 1 · Spec: source/segment-representations.md — tier 3, not tier 1: none of its 17 issues adds to the segment store; seven read what the store holds (#4762 to #4767) and the rest are the editor and the overlays (#6734 to #6739, #6725, #4890, #4418). Slice 0 is approved and the milestone may merge into source-model (question 31)
