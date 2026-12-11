@@ -341,7 +341,7 @@ outputs equal.
    | Cloud permission and caps | alpha | Beta at Beta 1, Release at 1.0 |
    | Image enhancement / prepare | dev | Alpha at Beta 1 |
    | Recipes window | dev | Alpha at Beta 1 |
-   | Models & Providers window, the finder | dev | Alpha at Beta 1 |
+   | Models & Cluster window, the finder | dev | Alpha at Beta 1 |
    | Compare on your pages (Set Up's is `wideSetUp`, which stays dev) | dev | Alpha at Beta 1 |
    | Export and round trip | dev | Alpha at Beta 2 |
    | Training on this Mac | dev | Alpha at Beta 2, Beta at Beta 3 |

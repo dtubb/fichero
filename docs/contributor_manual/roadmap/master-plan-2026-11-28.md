@@ -242,8 +242,8 @@ The ladder is the app's own channels (`harness/release-channels-and-feature-tier
 |---|---|---|---|---|---|
 | **Step 0** | Sat 28 – Mon 30 Nov | Stop, decide, cut | The owner has answered section 13; the builder runs 6 lanes on one phase; the backlog triage has started | nothing | nothing |
 | **Phase 1 — Solid ground** → **Alpha 1** | 1 – 20 Dec (3 weeks) | Segments, runner, Activity; channels switched back on; triage finished | Open a folder of page photos, run Find Regions → Find Lines → Read on 200 pages, quit and relaunch mid-run and it resumes; watch Run → Step → File → Tool in Activity with no wrong spinner; fix lines in the segment editor and the edited lines re-read. Pick "Alpha" in Settings and get the Alpha build | Segment editor, runner, Activity: Dev → Alpha. Library, Reader, Import stay Release | Manual: "Your first project", "Correcting a page". Film: a 3-minute import-to-reading screen recording (private, for testers) |
-| **Phase 2 — One vocabulary, one loop** → **Beta 1** (first public beta) | 21 Dec – 24 Jan (5 weeks, holiday slack) | Recipe › Step › Tool on every screen; Recipes window; Models & Providers window finished; launch speed; the macOS 15 floor; sharing's lane starts | Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection, see it in Activity under the same names. No screen says "workflow" or "chain" | Segment editor, runner, Activity: Alpha → Beta. Recipes window, Models & Providers window: Dev → Alpha | Manual: "Recipes, steps and tools", "Activity". Article: "What Fichero is" for the site. Video: the core loop, public |
-| **Phase 3 — Choose and compare** → **Beta 2** | 25 Jan – 28 Feb (5 weeks) | Set Up (the recipe designer), Compare on your pages, the model finder searching online for every model-running step | On a new project, Set Up proposes a recipe with a reason for each model; "Compare on your pages" runs two readers on five of your pages and shows CER where you have corrected lines and says "agreement, not accuracy" where you have not; Use This changes the step; the finder lists only models this Mac can run, for any step that runs a model, with a measured score or "unmeasured"; a library shared from one Mac opens on a second | Set Up, Compare, Models & Providers, Recipes window: Alpha → Beta. Training (this Mac, Hugging Face Jobs), sharing two Macs: Dev → Alpha | Manual: "Setting up a project", "Choosing a model". Video: Compare |
+| **Phase 2 — One vocabulary, one loop** → **Beta 1** (first public beta) | 21 Dec – 24 Jan (5 weeks, holiday slack) | Recipe › Step › Tool on every screen; Recipes window; Models & Cluster window finished; launch speed; the macOS 15 floor; sharing's lane starts | Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection, see it in Activity under the same names. No screen says "workflow" or "chain" | Segment editor, runner, Activity: Alpha → Beta. Recipes window, Models & Cluster window: Dev → Alpha | Manual: "Recipes, steps and tools", "Activity". Article: "What Fichero is" for the site. Video: the core loop, public |
+| **Phase 3 — Choose and compare** → **Beta 2** | 25 Jan – 28 Feb (5 weeks) | Set Up (the recipe designer), Compare on your pages, the model finder searching online for every model-running step | On a new project, Set Up proposes a recipe with a reason for each model; "Compare on your pages" runs two readers on five of your pages and shows CER where you have corrected lines and says "agreement, not accuracy" where you have not; Use This changes the step; the finder lists only models this Mac can run, for any step that runs a model, with a measured score or "unmeasured"; a library shared from one Mac opens on a second | Set Up, Compare, Models & Cluster, Recipes window: Alpha → Beta. Training (this Mac, Hugging Face Jobs), sharing two Macs: Dev → Alpha | Manual: "Setting up a project", "Choosing a model". Video: Compare |
 | **Phase 4 — Teach** → **Beta 3** (feature freeze) | 1 Mar – 18 Apr (7 weeks) | Training for the trainers 1.0 names (YOLO regions, Kraken readers, spaCy names, MLX vision readers), on this Mac, on Hugging Face Jobs and on a cluster, measured; sharing two Macs to Beta; the Research window started; search and export made exact; the shell polished | Correct 100 lines, click Teach on Read, a Kraken reader trains on this Mac, comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; the same training sent to Hugging Face Jobs, or to a cluster, lands as the same card; two Macs share a library; search finds what it says; an export re-imports unchanged | Training (this Mac, Hugging Face Jobs), sharing two Macs, Search, Export: → Beta. Training on a cluster: Dev → Alpha. Set Up, Models, Recipes: Beta holds | Manual: "Teaching a reader", "Finding", "Exporting". Article: local models for archives. Video: Teach |
 | **Phase 5 — A whole app** → **1.0 RC**, then **1.0** | 19 Apr – 16 May (4 weeks); 1.0 on or about 23 May | Release channel is a whole app (`channel.release-is-a-whole-app`); the Research window to Alpha; soak; zero open issues in 1.0 milestones; the manual and the site | On a clean Mac running macOS 15, download from the site on the Release channel, and do Phases 1 to 4's exits with nothing badged, nothing empty, no Dev surface visible; on the Alpha channel, open the Research window and search a library online | Everything in the Release scope: Beta → Release. Teaching and sharing stay Beta, badged. Research window: Dev → Alpha | The Typst book 1.0, the MkDocs manual, the features-and-channels page, a launch article and a 5-minute film |
 | **After 1.0** | from June | Knowledge graph, people and concepts, canvas organise, iPhone and iPad, IIIF, recipe steps at scale on a cluster, App Store, stroke boxes | each gets its own Beta | stay Dev/Alpha/Beta | as each graduates |
@@ -272,7 +272,7 @@ build, a public roadmap on the site, and the builder as a product.
 Today everything ships as one Dev build and `features.yaml` is stale: it has 56 features (7 release, 11 beta, 23 alpha,
 15 dev), the 2026-10-04 ruling to move workflows, providers, activity and batches to Release was never applied
 (`features.yaml`: Workflows, Activity, Providers are still `beta`), and the areas the owner cares about now have no row
-at all: there is no entry for the segment editor, Recipes, the Models & Providers window, Training, Set Up's Compare
+at all: there is no entry for the segment editor, Recipes, the Models & Cluster window, Training, Set Up's Compare
 (only `Wide Set Up`, `dev`), canvas organise or sharing.
 
 Proposed tier of each area at the end of each phase (D Dev, A Alpha, B Beta, R Release; **bold** = climbs that phase):
@@ -285,7 +285,7 @@ Proposed tier of each area at the end of each phase (D Dev, A Alpha, B Beta, R R
 | Activity (pane, window, the run tree) | B (listed), D (real) | **A** | **B** | B | B | **R** |
 | Image enhancement / prepare | D | D | **A** | **B** | B | **R** |
 | Recipes window (Recipe › Step › Tool, the canvas) | not built | D | **A** | **B** | B | **R** |
-| Models & Providers window, the finder (online search for every model-running step) | D | D | **A** | **B** | B | **R** |
+| Models & Cluster window, the finder (online search for every model-running step) | D | D | **A** | **B** | B | **R** |
 | Set Up (recipe designer), Compare on your pages | D (`wideSetUp`) | D | **A** | **B** | B | **R** |
 | Cloud permission and caps | D | **A** | **B** | B | B | **R** |
 | Training on this Mac: YOLO regions, Kraken readers, spaCy names, MLX vision readers | D (no window) | D | D | **A** | **B** | B (badged) |
@@ -562,7 +562,7 @@ Spec `source/recipe-designer.md`: 17 OK, 31 PARTIAL, 31 GAP, 2 BROKEN.
 - **Never built:** the compare row's sentence (`designer.compare.row-sentence` [MISSING]), "says its page count",
   whole-page measure, seconds and memory, cloud models in the bake-off (#5718), every kind of reader (#5533).
 
-### 4.3 Model finder (Models & Providers window) — works for one case, guesses for the rest
+### 4.3 Model finder (Models & Cluster window) — works for one case, guesses for the rest
 
 Specs: `ui/models-and-compute-window.md` 5 OK, 31 PARTIAL, 20 GAP, 2 BROKEN; `ai/where-models-run.md` 5, 22, 21, 2.
 Why it is inaccurate (`recipes/discovery.py`, `api/routes/system/recipes.py:1692`):
@@ -790,7 +790,7 @@ before building on the first keeps each milestone from being built twice.
    Dev and nothing is ever finished.
 3. **The vocabulary before the Recipes window** (Phase 2). The window is the vocabulary made visible. Activity's
    labels, the Run Step menus and Set Up take the same names in the same phase, so no screen is renamed twice.
-4. **The Models & Providers window before Set Up and Compare** (Phase 2 to 3). Set Up proposes models; Compare runs
+4. **The Models & Cluster window before Set Up and Compare** (Phase 2 to 3). Set Up proposes models; Compare runs
    them. Both are only as good as the list of what can run here and what is measured.
 5. **Compare before Training** (Phase 3 to 4). Compare is the measure; training without the measure is
    unverifiable. Training's card, gate and Use This are Compare's result with one more candidate.
@@ -1314,7 +1314,7 @@ Status words: **built** (behaviours mostly [OK]), **partly built**, **specced** 
 | 5. Entities, relations, time, place | `kg/*`, `source/historical-text-normalization.md` (dates), `explore/time.md`, `explore/place.md` | partly built | **project gazetteer and canonical name list** (see below) |
 | 6. Grounding and maps | `source/maps-and-georeference.md`, `kg/kg-enrichment.md` | partly built | Wikidata and gazetteer enrichment at project level (below) |
 | 7. Curation and editing | `source/segment-editor.md`, `ui/segment-editor.md` (the tools: merge, knife, reassign, marker, paintbrush, outline from baseline, order, word and character cuts; DRAFT 2026-11-13), `source/line-editor.md`, `source/editable-reader.md`, `safety/*` | partly built | none new |
-| 8. Model adaptation | `compute/distillation.md` (the ONE loop for every recipe step: teach, correct, train, evaluate, run anywhere, publish; rewritten 2026-11-19), `compute/jobs-and-fine-tuning.md` (the job, the trainers, publishing), `compute/training-and-evaluation.md` (the sheet, the scorers, the A/B), `ui/models-and-compute-window.md` (its UI, the Models and Providers window), `compute/remote-compute.md` | partly built for reading a line; specced for the other steps (`reviews/2026-11-19-distil-every-step-review.md`) | **the projects harness and the improvement loop** (below) |
+| 8. Model adaptation | `compute/distillation.md` (the ONE loop for every recipe step: teach, correct, train, evaluate, run anywhere, publish; rewritten 2026-11-19), `compute/jobs-and-fine-tuning.md` (the job, the trainers, publishing), `compute/training-and-evaluation.md` (the sheet, the scorers, the A/B), `ui/models-and-compute-window.md` (its UI, the Models and Cluster window), `compute/remote-compute.md` | partly built for reading a line; specced for the other steps (`reviews/2026-11-19-distil-every-step-review.md`) | **the projects harness and the improvement loop** (below) |
 | 9. Knowledge and search | `kg/*`, `ui/search.md`, `explore/meaning.md`, `explore/networks.md` | partly built | graph embeddings as proposals: fold into `explore/networks.md` |
 | 10. Natural-language generation | `kg/kg-readable-representation.md` | partly built | **summaries that show, not tell** (below) |
 | 11. Publishing | `export/exporter.md`, `source/iiif.md` (published folders, static), `source/synced-folder.md` | partly built | **a public family-history site from a regional archive** (below) |
@@ -1325,7 +1325,7 @@ onboarding sections of `source/models-chains-and-projects.md` (what runs, chosen
 three are one connected set and are built together.
 
 Three windows on one layout (DRAFT 2026-11-27, the owner to approve): `ui/windows-models-recipes-training.md` (the shared
-layout, the words Recipe, Step and Tool, the owner's open questions), `ui/models-and-compute-window.md` (Models & Providers),
+layout, the words Recipe, Step and Tool, the owner's open questions), `ui/models-and-compute-window.md` (Models & Cluster),
 `ui/recipes-window.md` (Recipes: workflows leave the main sidebar) and `ui/training-window.md` (Training).
 
 ### Coverage against the maintainer's pipeline list (checked 2026-10-06)

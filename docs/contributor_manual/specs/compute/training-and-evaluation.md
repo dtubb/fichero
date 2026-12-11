@@ -141,7 +141,7 @@ noise; and the person's corrections of the new model's output feed the next trai
 
 ## The design
 
-### Screen 1 — Train a Model… (a folder's context menu, and Train… on a step's row in the Models and Providers window: one sheet)
+### Screen 1 — Train a Model… (a folder's context menu, and Train… on a step's row in the Models and Cluster window: one sheet)
 
 One sheet, in the engine's words, built from one `GET` plan before anything is pressed.
 

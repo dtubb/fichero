@@ -138,7 +138,7 @@ Every surface, with the layer it shows:
 | Surface | What names the step there today | Code |
 |---|---|---|
 | Set Up: left list, page heading, Choose toggles | the page's title | `SetupFlow.swift`, `SetupStageChooser.swift` |
-| Set Up: step rows, Ready's boxes; Models & Providers › Use for… | the step's name | `RecipeSetupStore.title(of:)`, `ModelCandidatesListView.swift` |
+| Set Up: step rows, Ready's boxes; Models & Cluster › Use for… | the step's name | `RecipeSetupStore.title(of:)`, `ModelCandidatesListView.swift` |
 | Set Up: the runs under a step | the target's name ("2 runs: As written · Modernised") | `RecipeStepsView.swift`, the assemble answer's `run_titles` |
 | Set Up: Ready's "will run" list (behind the wide Set Up flag) | the raw job id (`read-a-line`) | `ReadyWillRunView.swift` |
 | Run Step ▸ on segments, pages and folders; the run sheet's Step menu | the workflow's name; two runs of one workflow are told apart by step id ("Modernización (Spanish) (translate-transliterate-normalise, 1 of 2)") | `redo_steps[].name` in `api/routes/system/recipes.py`, `RunStepAgainOnSelectionMenu.distinctNames` |
