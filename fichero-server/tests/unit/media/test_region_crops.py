@@ -7,8 +7,6 @@ whole page, because `files[i]` is the page.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from fichero_server.media.region_crops import (
