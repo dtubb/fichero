@@ -22,12 +22,13 @@ class SegmentsOnRendition(BaseModel):
 
 
 def segments_on_rendition(db: Any, doc: Any, rendition: Any, segments: list[Any]) -> SegmentsOnRendition:
+    from fichero_server.db.document_paths import package_file
     from fichero_server.db.storage import resolve_source
-    from fichero_server.media.current_image import Unmappable, _absolute, _rendition_map, _size_of, _upright_size_of
+    from fichero_server.media.current_image import Unmappable, _rendition_map, _size_of, _upright_size_of
 
     root = Path(db.path).parent
     photograph = resolve_source(doc, library_root=root)
-    path = _absolute(root, rendition.path)
+    path = package_file(root, rendition.path)
     if photograph is None or not path.is_file():
         return SegmentsOnRendition(rendition_id=rendition.id, followed=False, note="the page's picture or this rendition has no file here")
     try:
