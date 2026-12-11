@@ -1,16 +1,23 @@
-# UI — Three windows on one pattern: Models & Cluster, Recipes, Training — Design Spec (#6588, #6052, #5941)
+# UI — Two windows on one pattern: Models & Providers, Recipes — Design Spec (#6588, #6052, #5941)
 
 > Milestone: recipes-window (proposed; the pattern's two steps are built with the first window that needs them)
-> Manual: TBD — one paragraph in each window's own section saying the three windows share one layout.
+> Manual: TBD — one paragraph in each window's own section saying the two windows share one layout.
 >
-> Design-led (Testing Constitution). **Status: DRAFT 2026-11-27 — not approved; the owner approves.** Asked for by the
-> owner on 2026-11-27 (paraphrased). No issue is filed yet — proposed: "Windows: Models & Cluster, Recipes, Training";
-> until it is, each line cites the issue that owns its area today.
+> Design-led (Testing Constitution). **Status: DRAFT, revised 2026-12-11 — not approved; the owner approves.** Asked for
+> by the owner on 2026-11-27 (paraphrased) as three windows. Revised from the owner's rulings of 2026-12-10
+> (paraphrased): training is part of a step and is drawn in the Recipes window, so there are two windows on the
+> pattern, not three, and no Training window. Until an issue of its own is filed, each line cites the issue that owns
+> its area today.
 >
-> **Owns / Does not own.** This file OWNS the layout the three windows share (`windows.pattern.*`), the words Recipe,
-> Step and Tool, and the questions below. Each window's own lines are in its own spec: Models & Cluster
-> (`models-and-compute-window.md`, section A4 and Stage 6), Recipes (`recipes-window.md`), Training
-> (`training-window.md`, section G and Stage 6). The house style they grow from is Activity's (`activity-pane.md`).
+> **Owns / Does not own.** This file OWNS the layout the two windows share (`windows.pattern.*`), the words Recipe,
+> Step, Tool, Instructions, Ingredients and Makes, and the questions below. Each window's own lines are in its own
+> spec: Models & Providers (`models-and-compute-window.md`, section A4 and Stage 6) and Recipes (`recipes-window.md`,
+> which also draws teaching a step). The house style they grow from is Activity's (`activity-pane.md`).
+>
+> **The name Models & Providers.** The window is titled "Models & Cluster" in the app today; the name Models &
+> Providers is `models-and-compute-window.md`'s question 4, and this file uses it for the window as a whole. The
+> `models.providers.*` lines below describe built code and keep the title the code has until that question's step
+> changes it.
 > Tags: [OK] built · [PARTIAL] exists in part · [GAP] not built.
 
 ## Questions only the owner can decide
@@ -46,11 +53,34 @@ Each has a recommended answer; the specs are written to the recommendation and c
    the sidebar under the search field, grouped by where they are, and Found goes.
 10. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **One window each, per app or per project?** Recommended: Models & Cluster and Recipes one per app (what they list
     is the person's, not a project's; a This Project section follows the front project); Training one per project.
+    *Revised 2026-12-10 (owner, paraphrased): there is no Training window; teaching a step is drawn in Recipes.*
 11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; the manager places the line in `build-order.md`. **Order and milestone.** Recommended: Models & Cluster first (its lane is running), then Recipes as a new milestone
     `recipes-window` placed beside `workflows`, then Training after its engine stage. The line in `build-order.md` is the
-    owner's to place.
+    owner's to place. *Revised 2026-12-10: `training-window` is no milestone of its own; its lines are built by
+    `recipes-window`.*
 
-## The words (questions 1 to 3, answered 2026-11-28)
+### The Recipes questions (design review 2026-12-10; not ruled)
+
+Six questions of the review of 2026-12-10 are open. Each is written into the specs as the position below, marked
+"pending owner ruling (Recipes question N)" where it is written, so a ruling is a one-line edit there and here.
+
+1. **Does the editor open on a recipe's step list, with the canvas as one view of a step?** Position, pending owner
+   ruling: yes, the list first. A recipe is steps in order; wiring tools is the rarer job.
+2. **Ingredients and Makes in place of Reads and Writes, a tool's inputs called ingredients too, and Model and Place
+   kept outside Instructions?** Position, pending owner ruling: yes to all three, as in the table of clashes below.
+3. **Teach as the tab's name, with Fine-tune… and Distil… as its two buttons?** Position, pending owner ruling: yes.
+   Fine-tune as the one word would leave distilling without a home.
+4. **Do the long results (the corrected examples, the trend, the full table) open in the editor as the step's Teach
+   view, with the Inspector holding the summary and the buttons?** Position, pending owner ruling: yes; a table of
+   eight columns does not fit an Inspector.
+5. **A Tools section in the sidebar, now that a tool runs alone?** Position, pending owner ruling: yes, as the one
+   place a tool's own instructions are set; the palette stays for building a step.
+6. **Are the step rename table and Translate as a step of its own taken as written
+   (`../source/recipe-designer.md`, questions 10 to 19)?** Position, pending owner ruling: yes to both, and
+   `../source/languages-scripts-signs.md` is approved for its built lines, leaving fonts, the input palette and sign
+   pictures as planned work.
+
+## The words (questions 1 to 3, answered 2026-11-28; instructions and ingredients, 2026-12-10)
 
 On screen, as the owner answered on 2026-11-28 (`../../roadmap/questions.yaml`, questions 1 to 4):
 
@@ -64,9 +94,43 @@ On screen, as the owner answered on 2026-11-28 (`../../roadmap/questions.yaml`, 
   shows, on every screen; the names, the screens that differ today and the rename table are in
   `../source/recipe-designer.md`, "The names a person sees".
 - **"Run steps…"** is the unsaved sequence the bar runs over a selection; saving it makes a Recipe.
-- **"Stage" is dropped.** Set Up's pages are pages of steps, and Training says Step.
+- **"Stage" is dropped.** Set Up's pages are pages of steps, and teaching says Step.
+- **Instructions** (owner 2026-12-10, paraphrased): what a tool is told to do, its prompt and the settings that shape
+  the result (levels, thresholds, sizes, the second model's check). A step's instructions are its tools'
+  instructions shown together; a step with one tool shows that tool's.
+- **Ingredients** (owner 2026-12-10, paraphrased): what a step takes in, the pages, regions, lines, readings and
+  names it needs. Each has a kind and a source: the project's material, or an earlier step that makes it.
+- **Makes** (pending owner ruling, Recipes question 2): what a step or tool writes. It pairs with Ingredients, and
+  Activity already says "What this run made".
+- **Project** is the word for what a person opens (owner 2026-12-10, paraphrased): This Project, Use in This Project.
 - **"Workflow", "chain" and "node" appear on no screen.** "Action" stays the engine's audited, undoable edit, never
   a run's unit.
+
+Where the two new words appear:
+
+| Place | Instructions | Ingredients |
+|---|---|---|
+| A recipe's step list (the Recipes window's editor) | not shown; a row stays short | a column ("Lines" for Read Each Line, "A reading" for Translate); a missing one is the sentence under the step |
+| A step on the canvas | a tool's card opens them (the popover that exists) | the dots on a tool's left edge; their help says the kind |
+| The Inspector, a step | a group, Instructions: the prompt as editable text with Reset to Built-in, then the settings; one sub-group per tool | the first group, Ingredients: each with its kind and where it comes from |
+| The Inspector, a tool; a tool's page | the tool's own instructions, used when it runs alone | what it needs; this is what the bar checks |
+| The bar and the context menu | Edit Instructions… opens the tool or step in the Recipes window | a tool or step the selection cannot feed is dimmed, with help "Needs lines" |
+| Activity, a step that waits | | "Waiting for an ingredient: a reading" (`../source/recipes-run.md`, section 13) |
+| Set Up, a page of steps | "Instructions" where it says so today (Review) | not said; Set Up orders the steps so the ingredients are there |
+
+The words they meet, each with the position taken (pending owner ruling, Recipes question 2, where it says so):
+
+| Existing word | Where | Position |
+|---|---|---|
+| Reads / Writes | the first draft of `recipes-window.md` | **Ingredients** replaces Reads and **Makes** replaces Writes (pending, question 2). |
+| typed inputs | the Tool's definition above; the canvas | On screen a tool's inputs are ingredients too (pending, question 2). "Typed inputs" and `accepted_inputs` stay words of the specs and the code. |
+| Material | Set Up: Add Material, About the Material | Both stay. Material is what the project holds; an ingredient is what one step takes, from the material or from an earlier step. |
+| Prompt | a tool's settings, Models › Defaults, chat's "System instructions…" | The group is Instructions; the text field inside it may still be labelled Prompt. Chat is left alone. |
+| Model and Place | the step's Inspector | Not instructions (pending, question 2): instructions are how, Model and Place are who and where, in a group of their own. |
+| Translate from | `../source/recipe-designer.md`, section 6b | It chooses an ingredient, so it sits under Ingredients. |
+| Teach / Fine-tune | the designer's verb; the buttons | Teach names the tab; Fine-tune… and Distil… are its two buttons (pending, question 3). |
+
+Fichero Server's names do not change.
 
 The comparison that chose the word Tool:
 
@@ -82,18 +146,18 @@ The comparison that chose the word Tool:
 So, on screen: **Recipe** › **Step** › **Tool**, as the list above defines them. In code nothing is renamed:
 `recipes/`, `workflows/` and `actions/` keep their names and meanings, and so does `recipes/stages.py`.
 
-## The pattern (the layout all three share)
+## The pattern (the layout both share)
 
 One `Window` scene and one pane kind per window, a `NavigationSplitView` in three columns. The pane kind is how the
-window is built: no main window shows Models & Cluster as a pane, as none shows Activity (owner 2026-12-10,
+window is built: no main window shows Models & Providers as a pane, as none shows Activity (owner 2026-12-10,
 `models.main-window.no-models-pane` in `models-and-compute-window.md`, `activity.main-window.no-pane-kind` in
 `activity-pane.md`). The columns:
 
-| Column | Holds | Models & Cluster | Recipes | Training |
-|---|---|---|---|---|
-| Sidebar | a search field, then a sectioned list; a badge on rows needing the person | models, providers, this Mac, clusters, default models, downloads; search finds models here and online | this project's recipe, my recipes, built-in recipes, steps | recipes with their steps, steps that stand alone, trained models, runs |
-| Detail | the selected row: a list's table, or one thing's page | a model's card, a provider's key and models, a cluster's state, the table of a group | a recipe's steps in order; a step's tools wired on the canvas | a step's ground truth, measure, teacher and students; a recipe's end score |
-| Inspector | the selected thing inside the detail | a row's facts and run settings | a tool's settings; a step's model and place; runs | a candidate, an example or a run |
+| Column | Holds | Models & Providers | Recipes |
+|---|---|---|---|
+| Sidebar | a search field, then a sectioned list; a badge on rows needing the person | models, providers, this Mac, clusters, default models, downloads; search finds models here and online | this project's recipe, my recipes, built-in recipes, steps, tools |
+| Detail | the selected row: a list's table, or one thing's page | a model's card, a provider's key and models, a cluster's state, the table of a group | a recipe's steps in order; a step as a list, on the canvas, or as its teaching results; a tool's page |
+| Inspector | the selected thing inside the detail | a row's facts and run settings | a step's ingredients, instructions, model and place; its Teach tab; its runs |
 
 Search is always the sidebar's first control; the toolbar holds the window's few verbs; work that runs is a row in
 Activity and never a second job list.
@@ -101,30 +165,38 @@ Activity and never a second job list.
 ## What the person sees
 
 - **Where it opens.** Each window opens from the Window menu and from the things that name it (a model's name in chat, a
-  step's Train…, a recipe's Edit…), with that row selected in the sidebar.
+  trained model's Show Step, a recipe's Edit…), with that row selected in the sidebar.
 - **Empty.** An empty sidebar section says what would fill it and offers the one verb that does; an empty search says
   what was searched and where.
 - **Loading.** The sidebar draws from one read; the detail shows what it has and fills as answers arrive.
 - **Error.** A row whose answer could not be read says so and keeps its last answer with its time.
-- **Acceptance.** With the three windows open side by side, each has the search field at the top of its sidebar, a
+- **Acceptance.** With the two windows open side by side, each has the search field at the top of its sidebar, a
   detail pane that follows the sidebar's selection, and an Inspector that follows the detail's selection.
 
 ## Behaviours
 
-- `windows.pattern.three-columns` — **[GAP]** (#6588, #5941, #6052; app) Models & Cluster, Recipes and Training are each a
+- `windows.pattern.three-columns` — **[GAP]** (#6588, #5941, #6052; app) Models & Providers and Recipes are each a
   `Window` scene with a pane kind, laid out as sidebar › detail › Inspector by one shared container view; the detail
   follows the sidebar's selection and the Inspector follows the detail's. *Test (to write):* WindowPatternTests,
-  eachWindowIsTheSharedContainer (a source check: the three scenes construct the one container).
+  eachWindowIsTheSharedContainer (a source check: the two scenes construct the one container).
 - `windows.pattern.search-leads-the-sidebar` — **[GAP]** (#6588, #5941, #6052; app) the sidebar's first control is a
   search field that filters the sidebar's own rows (every word needed, case and accents ignored) and says what it
   searched when nothing matches; a window whose search also goes online says so beside the field. *Test (to write):*
   WindowPatternTests, searchFiltersTheSidebarRows.
-- `windows.pattern.opens-on-the-row` — **[GAP]** (#6588, #5941, #6052; app) a link to a thing one of the windows lists
+- `windows.pattern.opens-on-the-row` — **[GAP]** (#6588, #5941, #6052; app) a link to a thing one of the two windows lists
   opens that window with the thing's row selected and shown, from any other window. *Test (to write):*
   WindowPatternTests, aLinkSelectsItsRow.
-- `windows.pattern.work-is-activitys` — **[GAP]** (#6588, #5941, #6052; app) none of the three keeps a job list or job
+- `windows.pattern.work-is-activitys` — **[GAP]** (#6588, #5941, #6052; app) neither window keeps a job list or job
   state: a download, a run and a training are Activity's rows, shown here by reading them. *Test (to write):*
   WindowPatternTests, noWindowOwnsAJobStore (a source check).
+
+- `models.trained.says-where-it-came-from` — **[GAP]** (#5439, #6588; app; owner 2026-12-10, paraphrased) Models &
+  Providers keeps the models and no list of recipe steps. A trained model is a card like any other, with one line
+  saying where it came from: how it was made, for which step, in which project, from how many corrected examples,
+  where it was trained and when ("Fine-tuned for Read Each Line in the project, from 312 lines, on this Mac,
+  2026-12-10"), and Show Step, which opens that step's Teach tab in the Recipes window. The line is drawn from the
+  trained model's card as Fichero Server keeps it (`distill.train.card-names-teacher`); the app composes none of it.
+  *Test (to write):* TrainedModelOriginTests, aTrainedModelsCardSaysWhereItCameFromAndShowsItsStep.
 
 ### Providers in the Models & Cluster sidebar (owner 2026-12-08, builds on the 2026-11-24 ruling that the Models window replaces Settings › AI)
 
@@ -164,9 +236,10 @@ find and add one.
 
 ## What it replaces
 
-Three layouts written one at a time: the Models window's source list and table (`models.window.is-activitys-shape`),
-the Training window's split view (`training-window.window.opens-on-the-row`) and the workflow editor in the main
-window's panes (`modes-to-panes.md`). The lines stay; the container they are drawn in becomes one.
+Two layouts written one at a time: the Models window's source list and table (`models.window.is-activitys-shape`)
+and the workflow editor in the main window's panes (`modes-to-panes.md`). The lines stay; the container they are
+drawn in becomes one. A third, the Training window's split view, was specified and never built; it went on 2026-12-10
+(`training-window.md`).
 
 ## Build order
 
@@ -180,6 +253,12 @@ window's panes (`modes-to-panes.md`). The lines stay; the container they are dra
 #### Step 1.2 — Links open on the row; work stays Activity's (#TBD)
 - Behaviours: `windows.pattern.opens-on-the-row`, `windows.pattern.work-is-activitys`
 - Tests: WindowPatternTests (to write)
+- Size: S
+
+#### Step 1.3 — A trained model's card says where it came from (#TBD)
+- Behaviours: `models.trained.says-where-it-came-from`
+- Tests: TrainedModelOriginTests (to write)
+- Work: after `recipes-window.md` Step 3.1, which makes the Teach tab that Show Step opens.
 - Size: S
 
 ### Stage 2 — Providers in the Models & Cluster sidebar (#6588)
@@ -211,5 +290,4 @@ window's panes (`modes-to-panes.md`). The lines stay; the container they are dra
 - Tests: to write with the step
 - Size: M
 
-Then each window's own steps: `models-and-compute-window.md` Stage 6, `recipes-window.md` Stages 1 to 3,
-`training-window.md` Stage 6.
+Then each window's own steps: `models-and-compute-window.md` Stage 6 and `recipes-window.md` Stages 1 to 6.
