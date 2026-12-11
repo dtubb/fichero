@@ -84,7 +84,10 @@ So, on screen: **Recipe** › **Step** › **Tool**, as the list above defines t
 
 ## The pattern (the layout all three share)
 
-One `Window` scene and one pane kind per window, a `NavigationSplitView` in three columns:
+One `Window` scene and one pane kind per window, a `NavigationSplitView` in three columns. The pane kind is how the
+window is built: no main window shows Models & Cluster as a pane, as none shows Activity (owner 2026-12-10,
+`models.main-window.no-models-pane` in `models-and-compute-window.md`, `activity.main-window.no-pane-kind` in
+`activity-pane.md`). The columns:
 
 | Column | Holds | Models & Cluster | Recipes | Training |
 |---|---|---|---|---|
