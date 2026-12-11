@@ -152,7 +152,7 @@ def test_a_p384_signature_offered_as_p256_fails(harness, owner):  # noqa: F811
 
 def test_a_v1_message_still_signs_in_a_p256_key(harness, owner):  # noqa: F811
     """Not any more: a P-256 client signs nothing in, with a v1 message or any other; it is told to sign in again."""
-    key = ec.generate_private_key(ec.SECP256R1())
+    key = REFUSED_KEYS["p256"]()
     client = harness.app_db.create_client(
         user_id=owner.id, kind="device", name="old", public_key_pem=_pem(key), key_algorithm=P256
     )
