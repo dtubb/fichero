@@ -215,6 +215,31 @@ the other deleted; Stage 1 does that before anything else is built on the import
   in `source/recipes-run.md`). *Built:* a page image gets a thumbnail job and no segment job, with Kraken installed
   or not; a recipe's find-regions step with the Kraken provider runs Kraken's segmenter on an imported page
   (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). Kraken is still provisioned when a recipe picks it.
+- `importer.nothing-automatic-audit` — **[OK]** (#4822, owner 2026-12-10: nothing runs automatically unless it is a step of the
+  chosen recipe; `recipes.nothing-automatic-outside-the-recipe` in `source/recipe-designer.md`) every job the engine starts
+  without a person asking or a recipe step running it, read from the queueing paths on 2026-12-11. Verdicts: *import-itself*
+  (thumbnails, page pictures, text already in the file), *recipe-step* (belongs in the recipe, a `[GAP]` line there), *owner to
+  decide*, *person-asked* (a person's action started it), *upkeep* (the library's own data, no model).
+
+  | Job | Where it starts | File | Verdict |
+  |---|---|---|---|
+  | `thumbnail` | at import | `importers/derivatives.py` `queue_derivatives` | import-itself |
+  | `segment-lines` | at import: removed (#4822) | `importers/derivatives.py` | recipe-step (find-regions) |
+  | `embed` | at import | `importers/derivatives.py` `queue_derivatives` | owner to decide (search embedding) |
+  | `nlp-draft` (names) | at import, only when the ingestion setting is on (default off) | `importers/derivatives.py`, `importers/nlp_draft.py` | recipe-step (`find-names-tag-words`): `recipes.auto-names-draft-is-a-step` |
+  | `embed` after a correction | a person's edit, after a quiet period | `actions/page_text_cache.py` `queue_reembed` | owner to decide (search embedding) |
+  | `read-names-again` | a person's correction, same setting as `nlp-draft` | `actions/page_text_cache.py` | recipe-step, with `nlp-draft` |
+  | `embed-knowledge` backfill | a claims or entity search finds vectors missing | `api/routes/kg/claim_search.py`, `db/embeddings.py` | owner to decide (search embedding) |
+  | tie of a reading to lines | a page reading is saved, or lines arrive | `checking/tie_text.py` | recipe-step: `recipes.auto-tie-text-is-a-step` |
+  | knowledge-graph retrain | every tenth review label | `api/routes/kg/review.py` | recipe-step: `recipes.auto-retrain-is-a-step` |
+  | reader search | Set Up's save | `recipes/discovery.py` | owner to decide: `recipes.auto-set-up-search-is-a-step` |
+  | image-marker repair, run-log tidy | library open, once | `maintenance/image_marker_repair.py`, `workflows/run_log_tidy.py` | upkeep |
+  | edited picture | a person edits a page picture | `importers/derivatives.py` `enqueue_edited_picture` | person-asked |
+  | synced-folder reads, kept export, downloads, training, schedules, file watchers | a person set them up or pressed the button | `sync_folder.py`, `kept_export.py`, `llm/local_models.py`, `training/`, `workflows/scheduler.py` | person-asked |
+
+  *Not changed in code:* the names draft is off by default and its queueing is entangled with the run's "stages the run takes"
+  (`recipes/runner.py`), so removing it needs the owner's ruling on `importer.nlp-auto-at-import`; embeddings wait for the
+  owner's ruling on search embedding.
 - `importer.nlp-auto-at-import` — **[PARTIAL]** (#4830) draft entities are made from a page's text at import.
   *Built:* the draft pass and its rules, below. *Not built:* it is off (`_DEFAULT_ENABLED` is false in
   `fichero-server/src/fichero_server/importers/nlp_draft.py`) and stays off until a person can purge the drafts
