@@ -50,7 +50,7 @@ Counts recounted 2026-12-03 (milestone audit; eleven lines changed); the lines w
 - tier 4 · reading and learning: read any hand, the readers, ground truth scored on the marked pages; the learning loop (correct, measure, train, keep only if better) and the places it trains · planned: none
 - tier 5 · recipes: the Recipe Designer, the Recipes window, recipe runs and recipes that run by themselves, in the words recipe, step, tool, instructions and ingredients · planned: none
 - tier 6 · structured data and the knowledge graph: entries, entity cards on the attributes system, the graph · planned: structured-data, attributes-and-prototypes, kg-entities-and-statements
-- tier 7 · the rest: sharing, search, export, explore, the shell, engine and providers, testing and release · planned: capture (#373, question 32)
+- tier 7 · the rest: sharing, search, export, explore, the shell, engine and providers, testing and release · planned: capture (#373, question 32), citations-and-bibliography (after export-roundtrip; spec export/citations-and-bibliography.md, written 2026-12-11)
 
 ## Standing tracks
 
@@ -112,6 +112,13 @@ line 19 after recipes-window, no longer MISSING; the in-order numbers from 19 on
 too. Its spec is source/recipes-run-by-themselves.md, written that day (GAP 38); ui/automation.md, which it supersedes, is the
 line's Also until the older schedules and file triggers are removed (GAP 3, BROKEN 2). Placed after recipes-window as the
 review asks, not by its counts.
+
+Planned 2026-12-11 (from the owner's ruling of 2026-12-10 that bibliography and its extraction need a review and a spec, and
+the review of that day): citations-and-bibliography, a new milestone of tier 7, after export-roundtrip. Its spec is
+export/citations-and-bibliography.md, written that day (GAP 37, its four questions not ruled yet). The milestone is not on
+GitHub yet, so by this file's format it is named in tier 7's planned list and has no In order line and no row in the table
+below; once it exists it takes the line after export-roundtrip, and the in-order numbers after it move down one. Its Stage 1
+(Copy Citation from attributes that exist) needs no import, no network and no model and can land ahead of the tier.
 
 Audited so far: observable-data-layer and transport-http-uds (verdicts file 1), audited-action-layer,
 engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). The rest are listed, not yet audited.
@@ -270,7 +277,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 32. `kg-predictions` — tier 6 · GAP 43 · BROKEN 3 · Spec: kg/kg-predictions.md — what the graph suggests, as suggestions with reasons a person decides: suggested links, the lost record, dating the undated, read this next, the silences; the journey for anyone, by itself, as recipe steps (Stage 4); Stage 1 makes the built predictor honest first (2026-12-09 review)
 33. `cloud-permission-and-spend` — tier 7 · GAP 1 · BROKEN 0 · Spec: ai/cloud-permission-and-spend.md — caps in Settings, images to the cloud, a refusal with a way through
 34. `Sharing & Pairing — Dead-Simple UX` — tier 7 · GAP 5 · BROKEN 1 · Spec: source/sharing-two-macs.md — spec APPROVED with 27 steps; rename the milestone to sharing-two-macs when triage runs
-35. `export-roundtrip` — tier 7 · GAP 10 · BROKEN 1 · Spec: export/exporter.md — what is exported comes back on import (2026-11-20 review). After it (2026-12-10), spec queued, export/citations-and-bibliography.md: references, citations between documents, bibliography import and attach (19 operations); it waits on the owner's answer to the surface review's question 5
+35. `export-roundtrip` — tier 7 · GAP 10 · BROKEN 1 · Spec: export/exporter.md — what is exported comes back on import (2026-11-20 review). After it (2026-12-10), export/citations-and-bibliography.md, a draft the owner approves, written 2026-12-11 for the planned milestone citations-and-bibliography (GAP 37, not counted on this line; its four questions not ruled yet): one citation record per document read from its attributes, with an archival form first; one import and one export; look-up by DOI or ISBN off until allowed per project; the step Find References on the job queue; the Inspector's Citation section with Cite As and Copy Citation. Of the 23 operations counted in the tree (the surface review counted 19), ten stay, seven go and six move to links
 36. `settings-window` — tier 7 · GAP 8 · BROKEN 12 · Spec: ui/settings-window.md — the Mac Settings window as a standard one that holds only preferences: the dead controls and the words first (Stage 1, no ruling needed), then the sidebar made native and deep links, then History, Snapshots and the MCP servers out to their own places. Beside it (2026-12-10), spec queued, ui/integrations.md: other apps (DEVONthink, Bookends, Tinderbox) and MCP servers, the list, import and export, adding a server and loading its tools into recipes (23 operations with no spec today)
 37. `research-operations` — tier 7 · GAP 35 · BROKEN 0 · Spec: ui/research-operations.md — the research pilot: the builder drives it through the Fichero MCP now (Stage 0); then leads, steps, the brief, catalogue adapters and the Pi and Claude Code hook-up
 38. `concepts-and-terms` — tier 7 · GAP 44 · BROKEN 0 · Spec: explore/concepts-and-terms.md — exploring an archive from a word or an idea; the historian's layer in kg/hermeneutic-layer.md (correct, measure, distil: Step 1.6 and Step 3.7)
