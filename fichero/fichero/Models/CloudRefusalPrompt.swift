@@ -47,7 +47,7 @@ struct CloudRefusalPrompt: Identifiable {
                 Choice(id: index, title: "Run past the cap this once", action: .runAgain(Once(overCap: true)))
             case .raiseTo:
                 if let usd = fix.usd {
-                    Choice(id: index, title: "Raise the cap to \(usd.formatted(.currency(code: "USD")))",
+                    Choice(id: index, title: "Raise the cap to \(CloudCapFix.usd(usd))",
                            action: .raiseCap(refusal.kind, refusal.scope, usd: usd))
                 } else {
                     Choice(id: index, title: "Raise the cap…", action: .openSettings)

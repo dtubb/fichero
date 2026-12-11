@@ -1279,7 +1279,7 @@ itself and what will not run (`source.onboard.ready-speaks-plainly` (P), `source
 
 ### 11b. Budget (the maintainer, 2026-10-30, #6295, #6294; DRAFT)
 
-**Exists.** Every project has a cloud spend cap, US$10 a month unless set (`ai.where.cloud-spend-cap` (P), #5943,
+**Exists.** Every project has a cloud spend cap, US$10 a month unless set (`ai.where.cloud-spend-cap` (P), #5943, The cap reads "$10" (US$, whole dollars without cents, the unit shown beside the number) in Set Up, Settings, the Models window and the paused-at-cap notice, from one formatter (`CloudCapFix.usd`, #7099).
 `answers.cloud_spend_cap_usd`, booked in `recipe/cloud-spend.json`); a cap below $0 is refused by
 `answers.normalise`; the Start plan carries `cloud_cap` (`CloudCapLine`: cap, spent, remaining, estimate, `over`,
 the unpriced models) and Start is refused while the estimate is over what the cap leaves, with one sentence,

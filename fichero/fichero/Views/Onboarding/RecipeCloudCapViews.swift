@@ -34,7 +34,7 @@ struct RecipeCloudCapRow: View {
 
     /// What the caps leave against the estimate, in words. Pure, for the tests.
     nonisolated static func words(_ line: Components.Schemas.CloudCapLine) -> String {
-        func usd(_ value: Double) -> String { value.formatted(.currency(code: "USD")) }
+        func usd(_ value: Double) -> String { CloudCapFix.usd(value) }
         let month = "\(usd(line.spentUsd)) spent this month, \(usd(line.remainingUsd)) left"
         guard let estimate = line.estimateUsd else { return "\(month). This run's cloud cost is not known yet." }
         return line.over
@@ -62,7 +62,7 @@ struct CloudCapFields: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            row("Cloud spend a month, at most", value: $monthly, prompt: "10", field: .monthly, id: "setup.cloudCap")
+            row("Cloud spend a month, at most", value: $monthly, prompt: CloudCapFix.usd(CloudCapsStore.engineDefaultMonthlyUsd), field: .monthly, id: "setup.cloudCap")
             row("Cloud spend in all, at most", value: $project, prompt: "No limit", field: .project, id: "setup.cloudProjectCap")
             row("Cloud spend a day, at most", value: $daily, prompt: Self.dailyPrompt(line), field: .daily, id: "setup.cloudDailyCap")
             if let words = Self.defaultWords(ownMonthly: store.cloudSpendCapUsd, ownDaily: store.cloudDailyCapUsd, line: line) {
@@ -81,7 +81,7 @@ struct CloudCapFields: View {
             Text(title)
             // The engine refuses a cap below $0, so the field never holds one.
             TextField(prompt, value: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = $0.map { max($0, 0) } }),
-                      format: .currency(code: "USD"))
+                      format: CloudCapFix.usdFormat)
                 .multilineTextAlignment(.trailing).frame(maxWidth: fieldWidth)
                 .focused($focus, equals: field)
                 .onSubmit { Task { await save() } }
@@ -124,7 +124,7 @@ struct CloudCapFields: View {
 
     /// What to tell the person who emptied the monthly field; nil when it holds an amount. Pure, for the tests.
     nonisolated static func emptiedMonthlyWords(_ monthly: Double?) -> String? {
-        monthly == nil ? "The monthly cap cannot be left empty: every project has one (US$10 unless you set another). Type an amount." : nil
+        monthly == nil ? "The monthly cap cannot be left empty: every project has one ($10 unless you set another). Type an amount." : nil
     }
 
     /// The field's width at the default text size, in points; it scales from here (`fieldWidth`).
@@ -145,13 +145,13 @@ struct CloudCapFields: View {
 
     /// The daily field's greyed prompt: the daily cap that holds when the project has none of its own (the app's), else no limit.
     nonisolated static func dailyPrompt(_ line: Components.Schemas.CloudCapLine) -> String {
-        line.dailyCapUsd.map { $0.formatted(.currency(code: "USD")) } ?? "No limit"
+        line.dailyCapUsd.map(CloudCapFix.usd) ?? "No limit"
     }
 
     /// The app's figures, said while the project has no answer of its own (`ai.cloud.set-up-shows-the-defaults`); nil when it
     /// has answered both. Pure, for the tests.
     nonisolated static func defaultWords(ownMonthly: Double?, ownDaily: Double?, line: Components.Schemas.CloudCapLine) -> String? {
-        func usd(_ value: Double) -> String { value.formatted(.currency(code: "USD")) }
+        func usd(_ value: Double) -> String { CloudCapFix.usd(value) }
         var parts: [String] = []
         if ownMonthly == nil { parts.append("a month, as Settings: \(usd(line.capUsd))") }
         if ownDaily == nil { parts.append("a day, as Settings: \(line.dailyCapUsd.map(usd) ?? "no limit")") }
