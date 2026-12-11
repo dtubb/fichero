@@ -363,7 +363,8 @@ public final class FicheroClient: ObservableObject {
         transportMode: TransportMode = .https,
         usage: TransportUsage = .request
     ) -> any ClientTransport {
-        if session == nil && TestHostTransportGuard.isTestHost {
+        if session == nil && TestHostTransportGuard.isTestHost
+            && !TestHostTransportGuard.liveTransportsAllowedForTest {
             return FailFastTransport()
         }
         return liveTransport(session: session, transportMode: transportMode, usage: usage)

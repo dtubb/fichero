@@ -11,6 +11,16 @@ import OpenAPIAsyncHTTPClient
 /// AsyncHTTPClient transport pointed at the given AF_UNIX socket.
 @MainActor
 final class TransportModeTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        TestHostTransportGuard.liveTransportsAllowedForTest = true
+    }
+
+    override func tearDown() {
+        TestHostTransportGuard.liveTransportsAllowedForTest = false
+        super.tearDown()
+    }
+
 
     // MARK: - Transport selection
 
@@ -99,9 +109,10 @@ final class TransportModeTests: XCTestCase {
     func testReconfigureWithNothingChangedKeepsTheTransport() {
         let base = URL(string: "https://127.0.0.1:8765")!
         let client = FicheroClient(baseURL: base, transportMode: .uds(path: "/tmp/fichero-first.sock"))
-        let before = client.transport as AnyObject
+        let before = (client.transport as? PoolMonitoringTransport)?.pressure
+        XCTAssertNotNil(before, "the UDS request transport is pool-accounted")
         client.reconfigure(baseURL: base, transportMode: .uds(path: "/tmp/fichero-first.sock"))
-        XCTAssertTrue(client.transport as AnyObject === before, "the same pool is kept when nothing differs")
+        XCTAssertTrue((client.transport as? PoolMonitoringTransport)?.pressure === before, "the same pool is kept when nothing differs")
     }
 
     // MARK: - Per-instance wiring (mixed transports in one app)

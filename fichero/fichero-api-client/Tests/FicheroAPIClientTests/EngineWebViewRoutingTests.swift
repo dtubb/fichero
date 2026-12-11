@@ -19,6 +19,16 @@ import OpenAPIAsyncHTTPClient
 /// engine URL fails here.
 @MainActor
 final class EngineWebViewRoutingTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        TestHostTransportGuard.liveTransportsAllowedForTest = true
+    }
+
+    override func tearDown() {
+        TestHostTransportGuard.liveTransportsAllowedForTest = false
+        super.tearDown()
+    }
+
 
     // MARK: - UDS (AF_UNIX socket, no HTTP listener)
 
