@@ -328,9 +328,12 @@ def test_this_macs_load_is_capped_at_all_cores_and_fichero_share_is_measured(db,
     if sys.platform == "darwin":
         own = activity_models.fichero_resident_bytes()
         assert own is not None and own > 10 * 2**20, "a running engine holds more than 10 MB"
-        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        # the child holds 64 MB it has touched, so the tree's sum rises by far more than the engine's own RSS drifts between reads
+        child = subprocess.Popen([sys.executable, "-c", "import sys, time; b = b'x' * (64 * 2**20); print('ready', flush=True); time.sleep(30)"],
+                                 stdout=subprocess.PIPE, text=True)
         try:
-            assert activity_models.fichero_resident_bytes() > own, "a child process is counted"
+            assert child.stdout.readline().strip() == "ready"
+            assert activity_models.fichero_resident_bytes() > own + 32 * 2**20, "a child process is counted"
         finally:
             child.kill()
             child.wait()
