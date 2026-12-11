@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import time
 from pathlib import Path
 
@@ -51,7 +52,7 @@ def _check_status(status: str) -> None:
 
 
 def add(item_id: str, title: str = "", area: str = "", build: str = "", how: list[str] | None = None, why: str = "", issue: str = "",
-        status: str = "to-test", order: int | None = None, now: str = "") -> dict:
+        status: str = "to-test", order: int | None = None, now: str = "", release: str = "") -> dict:
     """A new item; the order defaults to one above the highest, so it lists first among the to-test."""
     if not ID.fullmatch(item_id or ""):
         raise ValueError(f"id {item_id!r} is not a word of lowercase letters, digits, dots and dashes")
@@ -63,6 +64,8 @@ def add(item_id: str, title: str = "", area: str = "", build: str = "", how: lis
         raise ValueError(f"review item {item_id} already exists")
     item = {"id": item_id, "title": title.strip(), "area": area, "build": build, "how": list(how or []), "why": why, "issue": issue, "status": status,
             "note": "", "order": max([int(i.get("order", 0)) for i in data["items"]] + [0]) + 1 if order is None else int(order), "added": (now or _now())[:10]}
+    if release:
+        item["release"] = release  # the dev release that carries the issue: a verdict on it closes or reworks the issue
     data["items"].append(item)
     _save(data)
     return item
@@ -80,6 +83,7 @@ def set_item(item_id: str, status: str | None = None, note: str | None = None, n
         raise ValueError("set needs a status or a note")
     broke = status == "bug" and item.get("status") != "bug"
     noted = bool(note and str(note).strip() and str(note) != item.get("note", ""))
+    was = item.get("status")
     if status is not None:
         item["status"] = status
     if note is not None:
@@ -88,12 +92,27 @@ def set_item(item_id: str, status: str | None = None, note: str | None = None, n
     _save(data)
     if broke or noted:
         act(item, broke)
+    if item.get("release") and item.get("issue"):
+        from fichero_builder import release_issues
+        try:
+            if status == "works" and was != "works":
+                detail = release_issues.close_on_ok(item)
+            elif (broke or noted) and item.get("status") in ("bug", "polish"):
+                detail = f"fix step {release_issues.fix_step(item) or 'none: no lane landed it'}"
+            else:
+                detail = ""
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:  # the verdict is saved; a gh failure is a row, like act()
+            detail = f"failed: {e}"
+        if detail:
+            journal.append("review-verdict", item=item["id"], status=item["status"], issue=item["issue"], detail=detail[:500])
     return item
 
 
 def _gh(*args: str) -> tuple[int, str]:
-    import subprocess
-    r = subprocess.run(["gh", *args], capture_output=True, text=True)
+    try:
+        r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return 124, f"gh {' '.join(args[:2])} timed out"
     return r.returncode, (r.stdout + r.stderr).strip()
 
 

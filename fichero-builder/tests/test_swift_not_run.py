@@ -693,10 +693,38 @@ def test_a_runner_fault_benches_every_slot_of_its_machine_for_two_hours_and_a_ca
     assert check_tool.swift_tests(state, replace(slots, build_remotes=("imac:~/g2", "m4:~/g")))["ok"] and runs[-1][0] == "m4:~/g", "the other machine runs"
     check_tool.swift_down_set("imac:~/g", "the runner cannot read its build tree", "t-1")
     check_tool._built_set("imac:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    _canary_run(monkeypatch, "Could not launch FicheroTests", code=65)
+    assert check_tool.swift_canary(state, CANARY_CFG, "imac:~/g")["fit"] is False
+    assert check_tool.swift_down()["down"] is True, "an unfit canary ends no down fact and lifts no bench (#7325)"
+    assert check_tool.swift_benched(time.time() + check_tool.SWIFT_BENCH_S) == {}, "after two hours one real run may go there again"
+
+
+def test_a_fit_canary_newer_than_the_runner_fault_lifts_the_bench_and_ends_the_down_fact(state, monkeypatch):
+    """local.check.swift-runner-benched, local.train.swift-down-holds-app-steps (#7325)."""
+    runs = []
+    _fake(monkeypatch, _denied(11) + "Executed 11 tests, with 11 failures (0 unexpected)\n** TEST FAILED **\n", False, runs)
+    assert check_tool.swift_tests(state, replace(CFG, build_remote="imac:~/g", build_remotes=("imac:~/g",)))["not_run"]
+    assert set(check_tool.swift_benched()) == {"imac"}
+    check_tool.swift_down_set("imac:~/g", "the runner cannot read its build tree", "t-1")
+    check_tool._built_set("imac:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
     _canary_run(monkeypatch, "Executed 8 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **")
     assert check_tool.swift_canary(state, CANARY_CFG, "imac:~/g")["fit"] is True
-    assert check_tool.swift_down()["down"] is True, "a benched machine's canary does not end the down fact"
+    assert check_tool.swift_benched() == {}, "a fit canary newer than the runner fault lifts the machine's bench"
+    assert check_tool.swift_down()["down"] is False, "and ends the down fact: it is a real Swift run there"
+
+
+def test_a_fit_canary_older_than_the_runner_fault_leaves_the_bench_and_an_unfit_one_keeps_swift_down(state, monkeypatch):
+    runs = []
+    _fake(monkeypatch, _denied(11) + "Executed 11 tests, with 11 failures (0 unexpected)\n** TEST FAILED **\n", False, runs)
+    check_tool._state_json_write(check_tool.SWIFT_CANARY, {"imac:~/g": {"fit": True, "why": "", "at": time.time() - 60, "cases": 8}})
+    assert check_tool.swift_tests(state, replace(CFG, build_remote="imac:~/g", build_remotes=("imac:~/g",)))["not_run"]
+    assert set(check_tool.swift_benched()) == {"imac"}, "the canary is older than the fault: still benched"
     assert check_tool.swift_benched(time.time() + check_tool.SWIFT_BENCH_S) == {}, "after two hours one real run may go there again"
+    check_tool.swift_down_set("imac:~/g", "hung", "t-1")
+    check_tool._built_set("imac:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    _canary_run(monkeypatch, "Could not launch FicheroTests", code=65)
+    assert check_tool.swift_canary(state, CANARY_CFG, "imac:~/g")["fit"] is False
+    assert check_tool.swift_down()["down"] is True and set(check_tool.swift_benched()) == {"imac"}
 
 
 def test_no_runner_with_a_gui_proof_still_routes_the_swift_unit_tests_to_the_least_loaded_runner(state, monkeypatch):

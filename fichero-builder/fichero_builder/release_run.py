@@ -372,6 +372,21 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
                      thin=lambda: subprocess.run(list(snapshot_cmd), capture_output=True, text=True))
         return go
 
+    def publish():
+        """The release publish, then its issues: label, comment and a review row each (local.release.close-after-owner-test). A failure
+        there is a journal row, never a red publish (the release is out)."""
+        rc, out = release("mac", "--dev --skip-dmg --skip-testflight --github --prerelease", 7200)()
+        if rc == 0:
+            from fichero_builder import release_issues
+            try:
+                sha, version = green_detail("freeze"), green_detail("guard")
+                subprocess.run(["git", "-C", str(root), "fetch", "-q", "origin"], capture_output=True, timeout=300)
+                detail = "; ".join(release_issues.tag_release(root, sha, version)) or "no issue cited"
+            except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as e:
+                detail = f"failed: {e}"
+            journal.append("release-issues", run=run_id, detail=detail[:500])
+        return rc, out
+
     def pause():
         lanes = queue.load()
         ids = lanes_to_pause(lanes)
@@ -420,7 +435,7 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
         "notarize": release("mac", "--dev --mac-only --skip-testflight", 7200),
         "mac-testflight": release("mac", "--dev --mac-only --skip-dmg", 7200),
         "ios": release("ios", "--dev --ios-only --skip-dmg", 7200),
-        "publish": release("mac", "--dev --skip-dmg --skip-testflight --github --prerelease", 7200),
+        "publish": publish,
         "text": text_stage,
     }
     import tomllib

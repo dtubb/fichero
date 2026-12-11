@@ -1418,3 +1418,77 @@ def test_waiting_steps_that_none_can_board_raise_one_alert_naming_the_cycle(worl
     queue.train_when_due(fake.procs, None)
     rows = [r for r in journal.read() if r.get("event") == "alert" and r.get("step") == "train-stuck"]
     assert len(rows) == 1 and "le/4" in rows[0]["what"] and "li/5" in rows[0]["what"]
+
+
+def test_a_train_step_boards_wherever_its_lanes_cursor_stands(world):
+    """local.train.steps-off-cursor-still-board (2026-12-09: 17 steps sat in `train` for hours): the cursor on a blocked step, or on a
+    step after it, hides no earlier `train` step of the lane from the train."""
+    tmp, _clock = world
+    for n in ("1", "2"):
+        (tmp / f"b{n}").write_text(n)
+        queue.add("la", "/w/la", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["cursor"] = 1
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=1.0)
+    lanes[0]["steps"][1].update(state="blocked", head="h2")
+    queue.save(lanes)
+    assert [(x["id"], s["step"]) for x, s in queue._waiting_for_train()] == [("la", "1")]
+    taken = []
+    fake = Fake()
+    fake.procs.train_run = lambda spec, tid, **k: taken.append([x["key"] for x in spec]) or train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec])
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, None)
+    assert taken == [["la/1"]]
+
+
+def test_the_cursor_skips_a_dropped_step(world):
+    tmp, _clock = world
+    for n in ("1", "2"):
+        (tmp / f"b{n}").write_text(n)
+        queue.add("la", "/w/la", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "dropped"
+    queue.save(lanes)
+    queue.tick(Fake().procs, {}, workers_n=1, push=False, out=lambda *a: None)
+    assert queue.load()[0]["cursor"] == 1
+    assert any(r.get("state") == "cursor-advanced" and "dropped" in r.get("detail", "") for r in journal.read())
+
+
+def test_a_lane_with_two_train_steps_boards_the_earlier_one_first(world):
+    tmp, _clock = world
+    for n in ("1", "2"):
+        (tmp / f"b{n}").write_text(n)
+        queue.add("la", "/w/la", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["cursor"] = 1
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=5.0)
+    lanes[0]["steps"][1].update(state="train", head="h2", train_since=1.0)
+    queue.save(lanes)
+    taken = []
+    fake = Fake()
+    fake.procs.train_run = lambda spec, tid, **k: taken.append([x["key"] for x in spec]) or train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec])
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.TRAIN_SIZE[0] = 2
+    queue.train_when_due(fake.procs, None)
+    assert taken == [["la/1"]], "one step per lane per train, the earlier first"
+
+
+def test_a_stacked_step_whose_base_is_not_its_lanes_earliest_train_step_does_not_board_without_it(world):
+    """local.train.steps-off-cursor-still-board: a lane holds 1, 2 and 3 (stacked on 2), all in `train`: only 1 boards."""
+    tmp, _clock = world
+    for n in ("1", "2", "3"):
+        (tmp / f"b{n}").write_text(n)
+        queue.add("la", "/w/la", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["cursor"] = 3
+    for i, s in enumerate(lanes[0]["steps"]):
+        s.update(state="train", head=f"h{i}", train_since=float(i + 1))
+    lanes[0]["steps"][2]["stacked_on"] = "2"
+    queue.save(lanes)
+    taken = []
+    fake = Fake()
+    fake.procs.train_run = lambda spec, tid, **k: taken.append([x["key"] for x in spec]) or train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec])
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.TRAIN_SIZE[0] = 3
+    queue.train_when_due(fake.procs, None)
+    assert taken == [["la/1"]], "3 rides with 2, and 2 waits for 1"

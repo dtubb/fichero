@@ -3395,6 +3395,7 @@ def ui_smoke(root, cfg: Config, timeout_s: float | None = None, only: tuple | li
 # 140 s + 2.6 s a suite, so near 300 suites -only-testing costs what the whole plan does. ponytail: a fixed 150, from one day's runs;
 # the `swift-tests` check rows now carry `suites`, so it can be set again from more of them.
 SWIFT_SELECT_MAX = 150  # more suites than this: the whole plan runs
+SWIFT_FIXTURES = "Fixtures"  # the directory beside [check].swift_test_dir holding the tests' data files: a change there maps to the suites naming the file
 SWIFT_NEUTRAL = (".pbxproj", ".xcfilelist", ".md")  # project bookkeeping: the Swift files the change adds carry the selection
 _SUITE = re.compile(r"^(?:@Suite\b[^\n]*\n)?(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:final|public|internal)\s+)*(?:struct|class|actor|enum)\s+(\w+)([^{\n]*)", re.M)
 
@@ -3409,10 +3410,15 @@ def _suites(text: str) -> list[str]:
     return out
 
 
+def _is_fixture(f: str, cfg: Config) -> bool:
+    """A non-Swift data file under the Fixtures directory beside `[check].swift_test_dir`."""
+    return bool(cfg.swift_test_dir) and not f.endswith(".swift") and f.startswith(f"{Path(cfg.swift_test_dir).parent.as_posix()}/{SWIFT_FIXTURES}/")
+
+
 def swift_affected(root, changed: list[str], cfg: Config, contract_types: set | None = None) -> list[str] | None:
     """The `<target>/<suite>` ids of the Swift test suites a diff can affect, the way `affected.select` picks Python tests: a changed
     test file's own suites; for any other changed Swift file, the suites of the test files named after its type or that name it.
-    None = run the whole suite: no `[check].swift_test_target`, a changed non-Swift build input (a resource, a setting, a package
+    None = run the whole suite: no `[check].swift_test_target`, a changed non-Swift build input other than a test fixture (a resource, a setting, a package
     pin), or more suites than SWIFT_SELECT_MAX. The nightly always runs the whole suite (owner 2026-11-26)."""
     if swift_whole_why(changed, cfg, contract_types is not None):
         return None
@@ -3428,6 +3434,9 @@ def swift_affected(root, changed: list[str], cfg: Config, contract_types: set | 
                 texts[f] = ""
         return texts[f]
     picked: set[str] = set()
+    for f in (x for x in built if _is_fixture(x, cfg)):  # a fixture: the test files that name it, with or without its extension
+        word = re.compile(rf"\b{re.escape(Path(f).stem)}\b")
+        picked |= {t for t in tests if word.search(text(t))}
     for f in (x for x in built if x.endswith(".swift")):
         if f in tests:
             picked.add(f)
@@ -3501,20 +3510,21 @@ SWIFT_BENCH_S = 7200  # local.check.swift-runner-benched: a machine's Swift runn
 def swift_benched(now: float | None = None) -> dict:
     """local.check.swift-runner-benched: {machine: why} for each machine (the host before ':') whose last swift-tests row with a runner
     is NOT RUN for a runner fault, younger than SWIFT_BENCH_S. 2026-12-06: the iMac's TCC deny failed gate, gate2, gate3, gate5 and gate6
-    in turn, 10-37 min each, each right after a canary there said fit; the fault is the machine's, so all its slots wait, then one real run."""
+    in turn, 10-37 min each, each right after a canary there said fit; the fault is the machine's, so all its slots wait, then one real run
+    or a fit canary there newer than the fault row (2026-12-09: the canary passed twice and the bench held the train back)."""
     now = time.time() if now is None else now
     last = {}
     for r in journal.read():
         if r.get("event") == "check" and r.get("rung") == "swift-tests" and r.get("runner"):
             last[r["runner"].partition(":")[0]] = r
-    out = {}
+    out, canaries = {}, swift_canary_read()  # a fit canary newer than the fault is a real Swift run there: the bench is lifted
     for m, r in last.items():
         if r.get("state") == "not-run" and r.get("runner_fault"):
             try:
                 at = time.mktime(time.strptime(r.get("ts", "")[:19], "%Y-%m-%dT%H:%M:%S"))
             except ValueError:
                 continue
-            if now - at < SWIFT_BENCH_S:
+            if now - at < SWIFT_BENCH_S and not any(c.get("fit") and c.get("at", 0) > at for h, c in canaries.items() if h.partition(":")[0] == m):
                 out[m] = f"{r['runner']}: {r.get('reason', '')} at {r['ts'][11:16]}"
     return out
 
@@ -3524,7 +3534,8 @@ def swift_whole_why(changed: list[str], cfg: Config, contract: bool = False) -> 
     `contract`: an openapi.json is mapped to suites (contract_types), never the whole plan; the generator's Package and config still are."""
     if not cfg.swift_test_target or not cfg.swift_test_dir:
         return "no [check].swift_test_target and swift_test_dir in the pinned rules"
-    other = [f for f in _swift_built(changed, cfg) if not f.endswith((".swift", *SWIFT_NEUTRAL)) and not (contract and Path(f).name == CONTRACT_FILE)]
+    other = [f for f in _swift_built(changed, cfg) if not f.endswith((".swift", *SWIFT_NEUTRAL)) and not (contract and Path(f).name == CONTRACT_FILE)
+             and not _is_fixture(f, cfg)]
     return f"a non-Swift build input changed: {', '.join(other[:3])}" if other else ""
 
 
@@ -3765,8 +3776,8 @@ def _swift_canary_record(host: str, out: dict) -> dict:
     journal.append("check", state="swift-canary", rung="swift-canary", runner=host, fit=out["fit"], why=out["why"], cases=out["cases"])
     if out["fit"] is False:
         _rung_alert(f"swift-canary-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"the Swift canary says {host} is unfit: {out['why']}")
-    elif out["fit"] and host.partition(":")[0] not in swift_benched() and not swift_held_lately():  # a benched machine's canary passes where
-        # its real runs fail, and a canary runs where the route lets no Swift run go (2026-12-06 08:21-12:47: fit, a train, held, down)
+    elif out["fit"] and host.partition(":")[0] not in swift_benched() and not swift_held_lately():  # a canary runs where the route lets no
+        # Swift run go (2026-12-06 08:21-12:47: fit, a train, held, down), so a held spell keeps the fact
         swift_down_ran(False, host)  # a case ran there: the down fact ends (it counts toward no green and is no Swift rung)
     return out
 

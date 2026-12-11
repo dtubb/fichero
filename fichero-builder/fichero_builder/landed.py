@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, jail, journal, land_tool
+from fichero_builder import check_tool, jail, journal, land_tool, steps
 
 
 def _git(repo, *args) -> subprocess.CompletedProcess:
@@ -227,7 +227,7 @@ def _what(c: dict) -> str:
 
 def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str]:
     """One comment per cited issue per landing (sha, what landed, its tests; every citing commit in it): `Fixes`/`Closes`
-    close with it (the land branch is not the default branch, so GitHub does not), `Part of` comments, `Already built`
+    get the label `landed` and the comment (an issue closes only after a release and the owner's OK: release_issues), `Part of` comments, `Already built`
     comments the proving test and labels the issue needs-your-test. A commit whose short sha an earlier comment on the issue already
     names is not cited again (#7186: a landing's range once re-included old commits); an issue with nothing new is left alone."""
     done = []
@@ -235,6 +235,16 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str
     by_issue: dict[int, list[dict]] = {}
     for c in cited:
         by_issue.setdefault(c["number"], []).append(c)
+    labels = []  # `gh issue edit --add-label` fails on a label the repo lacks: made once, before the first edit, never for an issue left alone
+
+    def label(n: int, name: str) -> None:
+        if not labels:
+            try:
+                steps.ensure_labels(gh, ["landed", "needs-your-test"])
+            except steps.Refused as e:
+                raise Red(str(e)) from None
+            labels.append(name)
+        _gh(gh, "issue", "edit", str(n), "--add-label", name)
     for n, cs in by_issue.items():
         said = _gh(gh, "issue", "view", str(n), "--json", "comments", "--jq", ".comments[].body")
         if not (cs := [c for c in cs if c["commit"]["sha"][:7] not in said]):
@@ -243,12 +253,13 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str
         kinds = {c["kind"] for c in cs}
         body = f"{note}: " + "; ".join(_what(c["commit"]) for c in cs)
         if kinds & {"fixes", "closes"}:
-            _gh(gh, "issue", "close", str(n), "--comment", body)
-            done.append(f"#{n} closed: {note}")
+            label(n, "landed")
+            _gh(gh, "issue", "comment", str(n), "--body", body)
+            done.append(f"#{n} labelled landed: {note}")
         elif kinds == {"already built"}:
             tests = ", ".join(c["rest"] for c in cs if c["rest"]) or "(none named)"
             _gh(gh, "issue", "comment", str(n), "--body", f"already built; the test that proves it: {tests} ({note})")
-            _gh(gh, "issue", "edit", str(n), "--add-label", "needs-your-test")
+            label(n, "needs-your-test")
             done.append(f"#{n} already built, labelled needs-your-test")
         else:
             _gh(gh, "issue", "comment", str(n), "--body", body)
