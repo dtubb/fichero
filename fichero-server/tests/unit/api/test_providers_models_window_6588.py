@@ -90,6 +90,18 @@ def test_spend_is_booked_per_provider_and_survives_a_month(tmp_path):
     assert spend.total_booked_usd(lib) == pytest.approx(4.25)
 
 
+def test_booking_into_a_ledger_written_before_by_provider_existed(tmp_path):
+    import json
+
+    lib = str(tmp_path / "p.fichero")
+    path = spend._recipe_dir(lib) / spend.LEDGER
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"month": spend._month(None), "usd": 2.0, "total_usd": 2.0}), encoding="utf-8")
+    spend._book(lib, 1.0, provider="openai")
+    assert spend._by_provider(lib, "openai") == (1.0, 1.0)
+    assert spend.total_booked_usd(lib) == pytest.approx(3.0)
+
+
 def test_providers_answer_carries_spend_and_the_cloud_flag(client, app_db, tmp_path, monkeypatch):
     app_db.save_provider(Provider(name="OpenAI", provider_type=ProviderType.openai, enabled=True))
     lib = str(tmp_path / "p.fichero")
