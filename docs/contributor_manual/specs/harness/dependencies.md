@@ -85,7 +85,7 @@ Every open line names its test; `test_deps_weekly.py` exists. Each part is behin
 ### Nothing left waiting
 
 - `deps.backlog.no-pr-older-than-7-days` [PARTIAL] (#6600) — a dependency pull request is landed, rebased or closed with
-  a reason within 7 days of opening; an older one is an alert naming it. Test: `fichero-builder/tests/test_deps_weekly.py`.
+  a reason within 7 days of opening; an older one is an alert naming it, once a day; a major bump older than 7 days is one entry (`dep-<n>`) on the owner's `/review` list, never a silent park. Test: `fichero-builder/tests/test_deps_weekly.py`.
 - `deps.runners.same-lock` [GAP] (#6600) — the runner venvs carry the locked versions, installed by
   `builder machines sync`. A runner whose versions differ makes its rung NOT RUN, naming the package and both
   versions; it is never a red, and never a green. Test (to write): `test_deps_runners_same_lock.py` in
