@@ -108,9 +108,7 @@ Cross-cutting facts:
   (`:1195`), which nothing writes and no surface shows (#5368). The chat route's silent fallback to
   `openai/gpt-4o-mini` was removed in 7feee5872 and is pinned by
   `fichero-server/tests/unit/api/test_chat_never_falls_back_to_the_cloud.py`.
-- **Keys**: `keychain.has_api_key` (`security/keychain.py:303`) reads only the engine keychain, not
-  the keys the app supplies in memory, so a working key shows "Needs API Key"; Add Provider writes
-  the key into the engine keychain (#5369).
+- **Keys**: one store; see `keys.status-sees-supplied-keys` in `ai/ai-settings.md` (#5369).
 - **Errors are typed in the runtimes** (`LocalOnlyViolationError` at `llm/__init__.py:707`,
   `KrakenMemoryUnavailableError`, `AppleUnavailableError`, `ProviderQuotaError`) but the runner
   classifies failures by matching message text *(review: `execution/runner.py:317-370`)*.

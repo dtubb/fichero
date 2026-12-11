@@ -325,7 +325,7 @@ class TestProviderAPIRoutes:
 
     def test_create_provider(self, client):
         """Test POST /api/providers"""
-        with patch("fichero_server.api.routes.ai.providers.set_api_key") as mock_set_key:
+        with patch("fichero_server.api.routes.ai.providers.supply_api_key") as mock_set_key:
             mock_set_key.return_value = True
 
             response = client.post(
