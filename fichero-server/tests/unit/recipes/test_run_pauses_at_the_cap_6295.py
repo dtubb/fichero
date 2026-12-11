@@ -140,3 +140,22 @@ def test_a_real_batch_paused_at_the_cap_on_page_two_resumes_on_a_raise_and_reads
     db.execute("UPDATE jobs SET state = 'running' WHERE id = ?", [child])  # the step's run goes on
     runner.run(db, subject)
     assert asked == [pages, [pages[1]]], "page 1 is never read again"
+
+
+def test_a_cap_raised_by_saving_set_up_resumes_a_run_paused_at_it(db, monkeypatch, resumed):
+    """The cap is one setting (`answers.cloud_spend_cap_usd`): a raise by the plain Set Up save, not only by the raise-to button,
+    resumes the run paused at the old cap; a save that leaves the cap alone resumes nothing."""
+    from fichero_server.api.routes.system import recipes as setup_routes
+
+    library = str(runner._library(db))
+    state = {"month": 100.52}
+    monkeypatch.setattr(spend, "caps_now", lambda lib: {"month": state["month"], "day": None, "project": None, "run": None})
+    recipe, child = _parked(db, {})
+    monkeypatch.setattr(setup_routes, "write_project_setup", lambda lib, answers, recipe_: state.update(month=(answers or {}).get("cloud_spend_cap_usd", state["month"])))
+    monkeypatch.setattr(setup_routes, "read_project_setup", lambda lib: {"answers": {}, "recipe": None})
+    monkeypatch.setattr(setup_routes, "_propose_steps_gained", lambda *a: None)
+    params = setup_routes.ProjectSetup(answers={"cloud_spend_cap_usd": 100.52})
+    setup_routes._action_save_setup(db, params, None)
+    assert resumed == [], "an unchanged cap resumes nothing"
+    setup_routes._action_save_setup(db, setup_routes.ProjectSetup(answers={"cloud_spend_cap_usd": 150.0}), None)
+    assert resumed == [child] and spend.stopped_at_cap([child]) is None, library
