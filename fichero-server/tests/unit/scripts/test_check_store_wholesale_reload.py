@@ -200,7 +200,6 @@ def test_zero_stores_found_fails(tmp_path, capsys):
     # No files written — an empty Models/ dir.
     (tmp_path / "fichero" / "fichero" / "Models").mkdir(parents=True)
     rc = _mod.check()
-    out = capsys.readouterr().out + capsys.readouterr().err
     assert rc == 2
 
 
