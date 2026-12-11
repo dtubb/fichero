@@ -221,10 +221,19 @@ final class ActionVerbsRunThroughInvokeTests: XCTestCase {
     func testTheActionCommandInvokesThroughTheBridgeNotAHandWrittenRoute() throws {
         let command = try source("Services/AppleScript/FicheroActionCommand.swift")
         XCTAssertTrue(command.contains("ActionVerbTable.actionForVerb[verb]"))
-        XCTAssertTrue(command.contains("AppleScriptBridge.shared.invokeAction(name: action"))
+        XCTAssertTrue(command.contains("AppleScriptBridge.shared.actions.invokeAction("))
+        XCTAssertTrue(command.contains("client: \"applescript\""))
         let bridge = try source("Services/AppleScriptSupport.swift")
-        XCTAssertTrue(bridge.contains("invokeActionApiActionsInvokePost"))
-        XCTAssertTrue(bridge.contains("xFicheroClient: \"applescript\""))
+        XCTAssertFalse(bridge.contains("invokeActionApiActionsInvokePost"),
+                       "the bridge keeps no second copy of the invoke call")
+        XCTAssertFalse(bridge.contains("func invokeAction"))
+    }
+
+    /// One route: the invoke call (and the `X-Fichero-Client` header) live in `ActionInvokeService.swift` only.
+    func testAnAppleScriptActionGoesThroughActionInvokeServiceCarryingItsClientHeader() throws {
+        let service = try source("Services/ActionInvokeService.swift")
+        XCTAssertTrue(service.contains("func invokeAction(\n        name: String,\n        paramsJSON: String,\n        client clientName: String"))
+        XCTAssertTrue(service.contains("headers: .init(xFicheroClient: clientName, xFicheroOriginWindow: originWindow)"))
     }
 }
 #endif

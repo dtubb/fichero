@@ -34,13 +34,16 @@ extension ActionLibraryService {
     ///     wire bytes match the backend Pydantic model exactly (rule #4 — typed
     ///     fields, never `additionalProperties`).
     ///   - originWindow: Optional self-echo de-dup seam for the change stream.
+    ///   - client: Optional `X-Fichero-Client` value naming the door the call came through
+    ///     (`"applescript"`); the engine records it on the audit row.
     /// - Returns: The `{ ok, audit_id, changed_domains }` result. `audit_id` is
     ///   registered by the caller as a step on the window's stack (`UndoableChange`).
     @discardableResult
     func invokeAction<Params: Encodable>(
         name: String,
         params: Params,
-        originWindow: String? = nil
+        originWindow: String? = nil,
+        client clientName: String? = nil
     ) async throws -> ActionInvokeResult {
         let request = Components.Schemas.InvokeActionRequest(
             name: name,
@@ -48,7 +51,7 @@ extension ActionLibraryService {
             originWindow: originWindow
         )
         let response = try await client.api.invokeActionApiActionsInvokePost(.init(
-            headers: .init(xFicheroOriginWindow: originWindow),
+            headers: .init(xFicheroClient: clientName, xFicheroOriginWindow: originWindow),
             body: .json(request)
         ))
         switch response {
@@ -64,7 +67,8 @@ extension ActionLibraryService {
                 resultIdPairs: ActionInvokeResult.idPairs(json.result.value),
                 resultIntegers: ActionInvokeResult.integers(json.result.value),
                 resultStrings: ActionInvokeResult.strings(json.result.value),
-                resultObjectStrings: ActionInvokeResult.objectStrings(json.result.value)
+                resultObjectStrings: ActionInvokeResult.objectStrings(json.result.value),
+                resultJSON: (try? JSONEncoder().encode(json.result)).flatMap { String(bytes: $0, encoding: .utf8) }
             )
             invokeLogger.info("invokeAction(\(name)) ok — audit \(result.auditId)")
             return result
@@ -80,6 +84,20 @@ extension ActionLibraryService {
             invokeLogger.error("invokeAction(\(name)) HTTP \(statusCode): \(message)")
             throw APIError.httpError(statusCode: statusCode, message: message)
         }
+    }
+
+    /// The same call with params given as a JSON object's text (the AppleScript verbs' direct parameter).
+    @discardableResult
+    func invokeAction(
+        name: String,
+        paramsJSON: String,
+        client clientName: String
+    ) async throws -> ActionInvokeResult {
+        let payload = try JSONDecoder().decode(
+            Components.Schemas.InvokeActionRequest.ParamsPayload.self,
+            from: Data(paramsJSON.utf8)
+        )
+        return try await invokeAction(name: name, params: payload, client: clientName)
     }
 
     /// Undo a previously invoked action by replaying its recorded inverse —
@@ -253,6 +271,9 @@ struct ActionInvokeResult: Decodable {
 
     /// The string fields of each top-level object in the answer, by key (`put_back.message` from `document.restore`).
     var resultObjectStrings: [String: [String: String]] = [:]
+
+    /// The whole answer as JSON text, for a surface that hands it on unread (the AppleScript verbs).
+    var resultJSON: String?
 
     static func objectStrings(_ value: Any?) -> [String: [String: String]] {
         guard let object = value as? [String: (any Sendable)?] else { return [:] }

@@ -88,12 +88,15 @@ class AppleScriptBridge {
     static let shared = AppleScriptBridge()
 
     private let client: FicheroClient
+    /// The one audited-action route (`ActionInvokeService.swift`); AppleScript verbs call it with the client `applescript`.
+    let actions: ActionLibraryService
     private let workflowExecutionService: WorkflowExecutionService
     private let importService: ImportService
     private nonisolated(unsafe) var hostChangeObservation: NSObjectProtocol?
 
     private init() {
         self.client = FicheroClient(baseURL: EngineConfig.host, transportMode: EngineConfig.transportMode)
+        self.actions = ActionLibraryService(client: client)
         self.workflowExecutionService = WorkflowExecutionService(ficheroClient: client)
         self.importService = ImportService(ficheroClient: client)
         // Rebind on a pairing / Settings host change (#2349) — otherwise AppleScript
@@ -146,31 +149,6 @@ class AppleScriptBridge {
     func stopRun(threadId: String) async throws -> String {
         let outcome = try await workflowExecutionService.stopWorkflow(threadId: threadId)
         return String(describing: outcome)
-    }
-
-    /// Run a registered action through the audited choke point; the answer is the action result as JSON.
-    func invokeAction(name: String, paramsJSON: String) async throws -> String {
-        let payload = try JSONDecoder().decode(
-            Components.Schemas.InvokeActionRequest.ParamsPayload.self,
-            from: Data(paramsJSON.utf8)
-        )
-        let response = try await client.api.invokeActionApiActionsInvokePost(.init(
-            headers: .init(xFicheroClient: "applescript"),
-            body: .json(.init(name: name, params: payload))
-        ))
-        switch response {
-        case .ok(let okResponse):
-            let data = try JSONEncoder().encode(try okResponse.body.json.result)
-            guard let text = String(bytes: data, encoding: .utf8) else {
-                throw AppleScriptBridgeError.unexpectedResponse(200)
-            }
-            return text
-        case .unprocessableContent(let error):
-            let detail = try? error.body.json
-            throw AppleScriptBridgeError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw AppleScriptBridgeError.unexpectedResponse(statusCode)
-        }
     }
 
     func getWorkflowStatus(threadId: String) async throws -> String {
@@ -362,7 +340,6 @@ class AppleScriptBridge {
         selectedDocIds: [String] = []
     ) async throws -> String { "" }
     func stopRun(threadId: String) async throws -> String { "unknown" }
-    func invokeAction(name: String, paramsJSON: String) async throws -> String { "" }
     func getWorkflowStatus(threadId: String) async throws -> String { "unknown" }
     func pauseWorkflow(threadId: String) async throws -> Bool { false }
     func resumeWorkflow(threadId: String) async throws -> String { "unknown" }

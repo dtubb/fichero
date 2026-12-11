@@ -299,7 +299,7 @@ Earlier documents, now folded in or kept as the manual:
   `POST /api/actions/invoke`, gated and audited like the CLI and MCP; only verbs about windows
   and views are written by hand. Today the dictionary (`fichero/fichero/Fichero.sdef`) and its
   run commands are hand-written. Test to write: one engine verb run through osascript writes
-  one audit row that names the AppleScript client. Built: `scripts/check_sdef_current.py` writes one verb per registered action into `Fichero.sdef`, `FicheroDebug.sdef` and `Services/AppleScript/ActionVerbTable.swift` and its `ActionVerbRows<N>.swift` files and fails when they drift; `FicheroActionCommand` sends the verb's JSON through `AppleScriptBridge.invokeAction`, which sends the header `X-Fichero-Client: applescript` (a source scan in `ActionVerbsRunThroughInvokeTests`); not yet built or run on a Mac.
+  one audit row that names the AppleScript client. Built: `scripts/check_sdef_current.py` writes one verb per registered action into `Fichero.sdef`, `FicheroDebug.sdef` and `Services/AppleScript/ActionVerbTable.swift` and its `ActionVerbRows<N>.swift` files and fails when they drift; `FicheroActionCommand` sends the verb's JSON through `ActionLibraryService.invokeAction(name:paramsJSON:client:)` in `ActionInvokeService.swift`, the one invoke call the app also uses, with the header `X-Fichero-Client: applescript` (a source scan in `ActionVerbsRunThroughInvokeTests`); not yet built or run on a Mac.
 ### Acceptance (end to end, on a scratch library)
 
 1. One entity merge made from the Mac window, one from the CLI and one from an MCP tool each
