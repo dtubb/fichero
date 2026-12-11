@@ -88,11 +88,12 @@ def normalize_source(text: str) -> str:
     return _WHITESPACE_RE.sub(" ", text).strip()
 
 
-def load_known_gaps(path: Path) -> dict[str, str]:
+def load_known_gaps(path: Path) -> dict[str, Any]:
+    """Key -> reason. A reason is a string, or an object where the ledger is classed (endpoint coverage)."""
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise TypeError(f"Expected object mapping in {path}")
-    return {str(key): str(value) for key, value in data.items()}
+    return {str(key): value if isinstance(value, dict) else str(value) for key, value in data.items()}
 
 
 def read_normalized_blob(paths: list[Path]) -> str:

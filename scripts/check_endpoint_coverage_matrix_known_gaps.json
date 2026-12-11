@@ -1,336 +1,2442 @@
 {
-  "GET /api/sync-folders/duplicates": "the dry run of the duplicate repair (#5495): engine first, reached through the generated CLI and MCP; the app's view of it is not built",
-  "POST /api/pair/certificate/next": "a security action, not undoable by design: the old key or certificate keeps working until the engine confirms the new one (#7214)",
-  "POST /api/pair/certificate/switch": "a security action, not undoable by design: the old key or certificate keeps working until the engine confirms the new one (#7214)",
-  "POST /api/sync-folders/duplicates/remove": "the duplicate repair (sync.remove_duplicates, #5495): engine first, reached through the generated CLI and MCP; the app's view of it is not built",
-  "GET /api/iiif/iiif/lines/{document_id}": "served to IIIF viewers through a manifest's canvas annotations, not called by the app (#5326)",
-  "POST /api/training/kraken/here": "training on this Mac (#5397): engine, CLI and MCP (fichero_train_kraken_here) first; the app's Train a Reader sheet is not built yet",
-  "GET /api/settings/compute": "the Settings pane for compute priority and device is not built yet; read by Kraken now and by the job model next",
-  "PUT /api/settings/compute": "the Settings pane for compute priority and device is not built yet; set from the CLI or MCP meanwhile",
-  "PUT /api/activity/jobs/paused": "engine and CLI only: Pause Background Work has no Mac control yet; the Activity window's toolbar gets it (#5355)",
-  "POST /api/documents/{document_id}/readings/compare": "reached by the CLI (documents compare-readings) and MCP (compare_readings) for the projects harness (#5389); an app surface for it is not designed yet",
-  "POST /api/recipes/check": "engine half of onboarding (#4951); the recipe editor that calls it is slice 2, not built yet",
-  "DELETE /api/activity/{activity_id}": "no Swift call for the /api/activity/* family (2 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/agent-memory/{note_id}": "#2152 agent memory - UI deferred (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "DELETE /api/authz/members": "no Swift call for the /api/authz/* family (2 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/chains/executions/{execution_id}": "no Swift call for the /api/chains/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/citations/graph/{citation_id}": "no Swift call for the /api/citations/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/documents/{doc_id}/notes": "no Swift call for the /api/documents/* family (13 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/documents/{doc_id}/purge": "#2075 backend; UI tracked in #2077",
-  "DELETE /api/folders/{entity_type}/folders": "no Swift call for the /api/folders/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/hermeneutics/frameworks/{framework_id}": "#3299 generated client is available; framework CRUD has no approved inspector placement (#3434)",
-  "DELETE /api/hpc/clusters/{cluster_id}": "no Swift call for the /api/hpc/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/library/links/{link_id}": "#2636 generic node-relation backend landed first; Swift service/store wiring deferred to follow-up (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "DELETE /api/local-models/kraken": "no Swift call for the /api/local-models/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/notes/{note_id}/links/{link_id}": "no Swift call for the /api/notes/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/policies/orchestration/{rule_id}": "no Swift call for the /api/policies/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/projects/{project_id}": "no Swift call for the /api/projects/* family (9 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/projects/{project_id}/include/{inclusion_id}": "no Swift call for the /api/projects/* family (9 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/segments/passes/{pass_id}": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/settings/model-profiles/{profile_id}": "store missing - #2058 backend model-profile API; Settings UI/store wiring deferred",
-  "DELETE /api/tasks/{task_id}": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/users/{user_id}": "#3859 engine/CLI user deletion; Swift UsersStore deletion surface is deferred",
-  "DELETE /api/workflow-execution/cache": "no Swift call for the /api/workflow-execution/* family (7 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "DELETE /api/workflow-execution/workflows/{workflow_id}/cache": "no Swift call for the /api/workflow-execution/* family (7 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/actions/registry": "#1848 action layer - cli-only, store/UI deferred",
-  "GET /api/actions/audit/verify": "the check of both audit chains (#5792, sharing.account-changes-are-audited): engine first, run at engine start and reached through the generated CLI and MCP; the app has no control that calls it",
-  "GET /api/activity/metrics/summary": "no Swift call for the /api/activity/* family (2 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/agent-memory": "#2152 agent memory - UI deferred (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/agent-memory/{note_id}": "#2152 agent memory - UI deferred (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/agents/write/audit": "no Swift call for the /api/agents/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/agents/write/audit/{record_id}": "no Swift call for the /api/agents/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/artifacts/{artifact_id}/region": "#4418/#4309 span->region resolution - engine half landed 2026-08-03; the Swift reader renders regions from geometry it already holds, so this addressing endpoint has no client caller yet. Drop when a surface resolves a span through it.",
-  "GET /api/auth/sessions": "#2021 multi-user session management - backend lists active sessions; SwiftUI account/session-management UI deferred to the multi-user surface (#2869) (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/campaigns/document/{document_id}": "slice 14 campaigns (de90ff63f): engine and CLI; the Inspector's Campaigns section is next in archive's queue",
-  "GET /api/campaigns/reading/{representation_id}": "slice 14 campaigns (de90ff63f): engine and CLI; the Inspector's Campaigns section is next in archive's queue",
-  "GET /api/campaigns/segment/{segment_id}": "slice 14 campaigns (de90ff63f): engine and CLI; the Inspector's Campaigns section is next in archive's queue",
-  "GET /api/chains/presets/paleography": "no Swift call for the /api/chains/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/citations/graph": "no Swift call for the /api/citations/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/claims/{claim_id}/links": "no Swift call for the /api/claims/* family (2 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/documents/{doc_id}/annotations.jsonld": "backend/CLI annotation export; Swift store wiring tracked as annotation export UI backlog",
-  "GET /api/documents/{doc_id}/notes": "no Swift call for the /api/documents/* family (13 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/documents/{doc_id}/page-ranges": "backend #1377 prototypes / #1378 page-ranges; SwiftUI surfacing tracked as doc-prototypes/page-range UI backlog (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/documents/{doc_id}/page-ranges/at/{page}": "backend #1377 prototypes / #1378 page-ranges; SwiftUI surfacing tracked as doc-prototypes/page-range UI backlog (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/entities/digest": "WebKit document view consumes the digest; no native Swift store surface (#3765)",
-  "GET /api/entities/{entity_id}/export": "engine half of #3703; Swift drag-export wiring pending in the same issue",
-  "GET /api/entities/{entity_id}/linked-places": "slice 15 maps D9 (e4efe1312): Linked Places export -- engine and CLI; a place view or export menu is its Swift caller",
-  "GET /api/entities/{entity_id}/place": "slice 15 maps D7 (9205a2f25): place as of a date -- engine, CLI and MCP; a place view is its Swift caller",
-  "GET /api/folders/{entity_type}/folders": "no Swift call for the /api/folders/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/folders/{folder_id}/views": "no Swift call for the /api/folders/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/georeference/documents/{doc_id}/geojson": "slice 15 maps C5 (96a231f11): engine, CLI and MCP; the map screens are its Swift caller",
-  "GET /api/georeference/passes/{pass_id}/transform": "slice 15 maps (#5122, bugs2 maps B): engine only tonight; the map screens follow the maps wireframes",
-  "GET /api/georeference/segments/{segment_id}/world-shape": "slice 15 maps (#5122, bugs2 maps B): engine only tonight; the map screens follow the maps wireframes",
-  "GET /api/hermeneutics/circle-state": "#3299 generated client is available; circle-state has no approved inspector placement (#3434)",
-  "GET /api/hermeneutics/circle-state/{state_id}": "#3299 generated client is available; circle-state has no approved inspector placement (#3434)",
-  "GET /api/hermeneutics/frameworks/{framework_id}": "#3299 generated client is available; framework detail has no approved inspector placement (#3434)",
-  "GET /api/hermeneutics/interpretations/{interpretation_id}": "no Swift call for the /api/hermeneutics/* family (16 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/hermeneutics/patterns": "#3299 generated client is available; patterns have no approved inspector placement (#3434)",
-  "GET /api/hermeneutics/patterns/{pattern_id}": "#3299 generated client is available; pattern detail has no approved inspector placement (#3434)",
-  "GET /api/hermeneutics/taxonomy/methods": "no Swift call for the /api/hermeneutics/* family (16 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/hpc/clusters/{cluster_id}": "no Swift call for the /api/hpc/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/iiif/iiif/image/{document_id}": "IIIF image endpoint is a backend image-service surface; SwiftUI has no direct IIIF viewer/request layer yet (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/iiif/iiif/manifest/{document_id}": "IIIF manifest endpoint is backend/export/web-consumer surface; SwiftUI wiring is deferred until an in-app IIIF viewer exists (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/iiif/iiif/{identifier}/info.json": "IIIF tile-info endpoint is backend/web-consumer surface; SwiftUI does not call it directly today (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/iiif/iiif/{identifier}/{region}/{size}/{rotation}/{quality}.{format}": "IIIF tile/image endpoint is backend/web-consumer surface; SwiftUI does not call it directly today (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/integrations/available": "no Swift call for the /api/integrations/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/integrations/tinderbox/notes/{external_id}/attributes": "no Swift call for the /api/integrations/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/integrations/{app_name}": "no Swift call for the /api/integrations/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/kg/comments": "kg.interact.comment (#4643): engine, CLI and MCP first; the Mac comment row is a Swift step, not built",
-  "GET /api/kg/claim-search": "no Swift call for the /api/kg/* family (7 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/kg/entities/{entity_id}/readable": "#4838 the Reader's readable-paragraph rendition is not built yet; the route landed first (cc2da29ae) (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/kg/export/rdf": "#2614 RDF export surface is backend/CLI/MCP-only today; no SwiftUI export/query UX yet (#2638/#2640) (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/kg/predictions": "no Swift call for the /api/kg/* family (7 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/kg/review/summary": "backend KG review-queue badge summary (#1356); SwiftUI badge wiring tracked in KG wiring backlog (#1422) (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/letterforms": "slice 14 letterforms (8b6a8b7bc): engine and CLI; the Inspector's Letterform section is next in archive's queue",
-  "GET /api/letterforms/features": "slice 14 letterforms (8b6a8b7bc): engine and CLI; the Inspector's Letterform section is next in archive's queue",
-  "GET /api/library-items/{item_id}/links": "#2636 generic node-relation backend landed first; Swift service/store wiring deferred to follow-up (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/library/links": "#2636 generic node-relation backend landed first; Swift service/store wiring deferred to follow-up (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/library/links/{link_id}": "#2636 generic node-relation backend landed first; Swift service/store wiring deferred to follow-up (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/library/sync/manifest": "no Swift call for the /api/library/* family (7 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/library/sync/object": "no Swift call for the /api/library/* family (7 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/links/naming": "slice 15 maps D3 (41c9ca4d7): the place query -- engine, MCP and CLI; a place view is its Swift caller",
-  "GET /api/local-inference/capabilities": "#1814 backend local-MLX control surface; Mac/SwiftUI wiring deferred to Daniel-led app session (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/local-models/kraken/status": "no Swift call for the /api/local-models/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/migrations": "engine/CLI migration surface; store wiring deferred (path de-stuttered 2026-07-27)",
-  "GET /api/migrations/integrity-check": "engine/CLI migration surface; store wiring deferred (path de-stuttered 2026-07-27)",
-  "GET /api/migrations/status/{run_id}": "engine/CLI migration surface; store wiring deferred (path de-stuttered 2026-07-27)",
-  "GET /api/notes/{note_id}": "no Swift call for the /api/notes/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/policies/orchestration": "no Swift call for the /api/policies/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/policies/orchestration/{rule_id}": "no Swift call for the /api/policies/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/projects": "no Swift call for the /api/projects/* family (9 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/projects/membership/{target_id}": "no Swift call for the /api/projects/* family (9 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/projects/{project_id}": "no Swift call for the /api/projects/* family (9 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/projects/{project_id}/items": "no Swift call for the /api/projects/* family (9 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/providers/apple-intelligence/probe": "no Swift call for the /api/providers/* family (2 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/providers/local-runtimes": "no Swift call for the /api/providers/* family (2 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/registry/unicode-collisions": "prompt-first mojibake collision surface (#3075) - frontend prompt/store follow-up still pending (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/research/projects/{project_id}": "no Swift call for the /api/research/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/search/explain/{query}": "developer/debug utility — wire into Search settings panel when needed (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/search/metrics": "wire into Search statistics view when needed (stats() calls /api/search/stats, a different endpoint) (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/search/modes": "wire into search toolbar RAG mode picker when needed (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/settings/model-profiles": "store missing - #2058 backend model-profile API; Settings UI/store wiring deferred",
-  "GET /api/settings/model-profiles/{profile_id}": "store missing - #2058 backend model-profile API; Settings UI/store wiring deferred",
-  "GET /api/storage/debug/{doc_id}": "no Swift call for the /api/storage/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/storage/snapshots/{snapshot_id}": "no Swift call for the /api/storage/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/tasks": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/tasks/health": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/tasks/kg-metrics/{task_id}/data": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/tasks/metrics/{task_id}/data": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/tasks/reindex/{task_id}/progress": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/tasks/vector-repair/{task_id}/progress": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/tasks/{task_id}": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/tasks/{task_id}/result": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/workflow-execution/cache/stats": "no Swift call for the /api/workflow-execution/* family (7 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/workflow-execution/stream/{thread_id}": "no Swift call for the /api/workflow-execution/* family (7 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/workflow-execution/threads/{thread_id}/diagram.png": "no Swift call for the /api/workflow-execution/* family (7 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /api/workflow-execution/threads/{thread_id}/diagram.svg": "#2628 thread graph SVG is returned for backend/CLI/export flows; Activity has no SwiftUI SVG viewer yet (#2638/#2640) (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "GET /api/workflow-execution/workflows/{workflow_id}/cache/stats": "no Swift call for the /api/workflow-execution/* family (7 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /view/document/{doc_id}": "no Swift call for the /view/document/* family (1 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "GET /view/kg/global": "no Swift call for the /view/kg/* family (1 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "PATCH /api/agent-memory/{note_id}": "#2152 agent memory - UI deferred (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "PATCH /api/hermeneutics/frameworks/{framework_id}": "#3299 generated client is available; framework CRUD has no approved inspector placement (#3434)",
-  "PATCH /api/hermeneutics/patterns/{pattern_id}": "#3299 generated client is available; pattern CRUD has no approved inspector placement (#3434)",
-  "PATCH /api/library/links/{link_id}": "#2636 generic node-relation backend landed first; Swift service/store wiring deferred to follow-up (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "PATCH /api/policies/orchestration/{rule_id}": "no Swift call for the /api/policies/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "PATCH /api/projects/{project_id}": "no Swift call for the /api/projects/* family (9 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "PATCH /api/storage/snapshots/{snapshot_id}/pin": "no Swift call for the /api/storage/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/agent-memory": "#2152 agent memory - UI deferred (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/agents/write": "no Swift call for the /api/agents/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/agents/write/approve": "no Swift call for the /api/agents/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/artifacts/bulk": "2026-08-18 bulk artifact create - importer path; store wiring queued with #4118",
-  "POST /api/artifacts/document/{doc_id}/text-regions": "2026-08-19 heat-map batch resolver (#4604 Phase 2) - preview overlay wiring queued",
-  "POST /api/artifacts/{artifact_id}/align-transcript": "no Swift call for the /api/artifacts/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/auth/rekey": "a signed-in client replaces its own sign-in key (crypto.signin.rekey-over-a-session, #7214): engine first; the app's store that calls it is step 2b",
-  "POST /api/auth/sessions/{session_id}/revoke": "#2021 multi-user session revoke - backend; SwiftUI account/session-management UI deferred to the multi-user surface (#2869) (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/bibliography/document/{document_id}/attach": "backend bibliography attach (#1101); SwiftUI BibTeX panel surfaces it via typed client / follow-up (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/bibliography/import/persist": "#3328 bulk-persist parsed bibliography entries as child documents - backend landed first; SwiftUI bibliography-import caller is a follow-up (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/canvas/folders/{folder_id}/arrange": "canvas arrange route remains app-wide backlog surface; SwiftUI canvas move/persist caller follow-up still pending on the Canvas & Space lane (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/chains/presets/paleography": "no Swift call for the /api/chains/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/citations/graph": "no Swift call for the /api/citations/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/claims/assign-time-period-from-metadata": "backend timeline dating (#1373); SwiftUI wiring tracked in Timeline backlog (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/content-representations": "no Swift call for the /api/content-representations/* family (1 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/documents/bulk": "2026-08-19 bulk document create (#1848) - importer path; store wiring queued",
-  "POST /api/documents/cleanup-orphans": "no Swift call for the /api/documents/* family (13 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/documents/import-batch": "app half pending: a multi-file COPY drop uploads as one set so layout pairs (#5220); engine and CLI now",
-  "POST /api/documents/pdfs/backfill-pages": "no Swift call for the /api/documents/* family (13 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/documents/{doc_id}/duplicate": "SwiftUI drives it via POST /api/actions/invoke (#4102); CLI hits the raw path",
-  "POST /api/entities/bulk": "2026-08-18 bulk entity upsert - importer path; store wiring queued with #4118",
-  "POST /api/export/catalogue-workbook": "engine, CLI and MCP first (#6282): the app door (File > Export > Catalogue workbook, the folder context menu, a save panel writing the base64 body) is catalogue.export.app-doors in catalogue-export.md and is not built yet",
-  "POST /api/export/excel": "binary .xlsx download via a direct authenticated URL, not the typed generated client (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/export/jsonl": "CLI/backend-only: request destination is an engine-local filesystem path, so no SwiftUI store may issue it",
-  "POST /api/export/markdown-folder": "no Swift call for the /api/export/* family (5 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/export/parquet": "CLI/backend-only: request destination is an engine-local filesystem path, so no SwiftUI store may issue it",
-  "POST /api/export/training": "2026-08-12 training export — invoked on demand, UI/CLI wiring queued",
-  "POST /api/folders/{entity_type}/folders": "no Swift call for the /api/folders/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/hands": "slice 14 hands (#4952): engine and CLI only; no Swift call yet because the hands UI (Inspector, 'everything in hand B') waits for its wireframes",
-  "POST /api/hands/attributions": "slice 14 hands (#4952): engine and CLI only; no Swift call yet because the hands UI (Inspector, 'everything in hand B') waits for its wireframes",
-  "POST /api/hands/attributions/{attribution_id}/withdraw": "slice 14 hands (#4952): engine and CLI only; no Swift call yet because the hands UI (Inspector, 'everything in hand B') waits for its wireframes",
-  "POST /api/hands/{hand_id}/withdraw": "slice 14 hands (#4952): engine and CLI only; no Swift call yet because the hands UI (Inspector, 'everything in hand B') waits for its wireframes",
-  "POST /api/hermeneutics/circle-state": "#3299 generated client is available; circle-state has no approved inspector placement (#3434)",
-  "POST /api/hermeneutics/circle-state/{state_id}/backtrack": "#3299 generated client is available; circle-state has no approved inspector placement (#3434)",
-  "POST /api/hermeneutics/circle-state/{state_id}/navigate": "#3299 generated client is available; circle-state has no approved inspector placement (#3434)",
-  "POST /api/hermeneutics/frameworks": "no Swift call for the /api/hermeneutics/* family (16 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/hermeneutics/patterns": "#3299 generated client is available; patterns have no approved inspector placement (#3434)",
-  "POST /api/hermeneutics/patterns/{pattern_id}/claims/{claim_id}": "#3299 generated client is available; patterns have no approved inspector placement (#3434)",
-  "POST /api/hpc/clusters/{cluster_id}/dry-run-submit": "no Swift call for the /api/hpc/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/hpc/clusters/{cluster_id}/test": "no Swift call for the /api/hpc/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/images/crops/batch": "store missing — server batch-crop; no client consumer yet (#3677)",
-  "POST /api/images/{document_id}/split": "store missing — structural split (creates child Documents); no client consumer yet (#3677)",
-  "POST /api/images/{document_id}/uncrop": "store missing — reverses a structural crop child; no client consumer yet (#3677)",
-  "POST /api/images/{document_id}/unsplit": "store missing — reverses a structural split; no client consumer yet (#3677)",
-  "POST /api/ingest/xlsx": "no Swift call for the /api/ingest/* family (1 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/kg/claims/dedupe": "store missing — CLI-first KG dedupe surface (2026-09-02); Swift placement awaits the KG cleanup program",
-  "POST /api/kg/entity-curation/dedupe": "store missing — CLI-first KG dedupe surface (2026-09-02); Swift placement awaits the KG cleanup program",
-  "POST /api/library/links": "#2636 generic node-relation backend landed first; Swift service/store wiring deferred to follow-up (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/links": "no Swift call for the /api/links/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/local-inference/profiles/validate": "store missing - #1814 backend local-MLX control surface; Mac/SwiftUI wiring deferred",
-  "POST /api/local-inference/profiles/{profile_id}/health": "store missing - #1814 backend local-MLX control surface; Mac/SwiftUI wiring deferred",
-  "POST /api/local-models/kraken/install": "no Swift call for the /api/local-models/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/migrations/rollback": "engine/CLI migration surface; store wiring deferred (path de-stuttered 2026-07-27)",
-  "POST /api/migrations/run": "engine/CLI migration surface; store wiring deferred (path de-stuttered 2026-07-27)",
-  "POST /api/migrations/validate": "engine/CLI migration surface; store wiring deferred (path de-stuttered 2026-07-27)",
-  "POST /api/model-comparison/compare-node/apply": "backend model-comparison apply (#1268); SwiftUI wiring tracked with the model-comparison UI work (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/model-comparison/compare-workflow": "store missing - #2195 CLI-only model-comparison bake-off; SwiftUI comparison UI is #1753/#1739",
-  "POST /api/model-comparison/recommend-models": "store missing - #2204 backend model recommendation API; Settings/model-picker UI wiring tracked by #2116",
-  "POST /api/notes/{note_id}/links": "no Swift call for the /api/notes/* family (3 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/policies/orchestration": "no Swift call for the /api/policies/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/policies/orchestration/evaluate": "no Swift call for the /api/policies/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/projects": "no Swift call for the /api/projects/* family (9 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/projects/{project_id}/include": "no Swift call for the /api/projects/* family (9 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/reading-orders": "no Swift call for the /api/reading-orders/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/registry/unicode-collisions/merge": "prompt-first mojibake merge-confirm surface (#3075) - frontend prompt/store follow-up still pending (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/registry/update-access": "no Swift call for the /api/registry/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/research/tools/browser-navigate": "agent-internal: executed server-side by the research agent toolchain (mcp_research_tools.py / workflows/tools/research.py), not a user-facing SwiftUI action (#1431) (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/research/tools/document-fetch": "agent-internal: executed server-side by the research agent toolchain (mcp_research_tools.py / workflows/tools/research.py), not a user-facing SwiftUI action (#1431) (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/rights": "slice 14 rights and consent records (#4953), engine side only: their UI waits for its own wireframes (ruled 2026-09-27); reached from the CLI and MCP meanwhile",
-  "POST /api/rights/{record_id}/withdraw": "slice 14 rights and consent records (#4953), engine side only: their UI waits for its own wireframes (ruled 2026-09-27); reached from the CLI and MCP meanwhile",
-  "POST /api/search/explain": "developer/debug utility — wire into Search settings panel when needed (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "POST /api/search/stream": "2026-08-19 streaming search v1 (#4604 Q11) - SearchStore adoption queued",
-  "POST /api/segments/bulk": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/segments/carry": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/segments/delete": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/segments/matches": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/segments/matches/{match_id}/accept": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/segments/matches/{match_id}/reject": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/segments/merge": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/segments/passes": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/segments/split": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/segments/undelete": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/segments/{segment_id}/restore-version": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/settings/ai-defaults/repair": "no Swift call for the /api/settings/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/settings/model-profiles": "store missing - #2058 backend model-profile API; Settings UI/store wiring deferred",
-  "POST /api/signs": "slice 14 declared signs (#4939), engine side only: the sign-list UI waits for its own wireframes, like slice 13's (ruled 2026-09-27); reached from the CLI and MCP meanwhile",
-  "POST /api/signs/{sign_id}/withdraw": "slice 14 declared signs (#4939), engine side only: the sign-list UI waits for its own wireframes, like slice 13's (ruled 2026-09-27); reached from the CLI and MCP meanwhile",
-  "POST /api/storage/regenerate-missing": "storage maintenance op; not store-wired",
-  "POST /api/tasks/kg-metrics": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/tasks/metrics": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/tasks/reanchor": "2026-08-25 bbox step 4 maintenance pass — CLI-invoked; SwiftUI maintenance-menu trigger queued",
-  "POST /api/tasks/reindex": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/tasks/vector-repair": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/tasks/{task_id}/cancel": "no Swift call for the /api/tasks/* family (15 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "PUT /api/actions/{action_id}": "no Swift call for the /api/actions/* family (2 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "PUT /api/authz/members": "no Swift call for the /api/authz/* family (2 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "PUT /api/documents/{doc_id}/notes": "no Swift call for the /api/documents/* family (13 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "PUT /api/documents/{doc_id}/page-ranges": "backend #1377 prototypes / #1378 page-ranges; SwiftUI surfacing tracked as doc-prototypes/page-range UI backlog (reason carried from check_ui_wiring's swiftui allowlist, #5105)",
-  "PUT /api/folders/{entity_type}/folders": "no Swift call for the /api/folders/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "PUT /api/folders/{entity_type}/move": "no Swift call for the /api/folders/* family (6 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "PUT /api/georeference/passes/{pass_id}/transformation": "slice 15 maps (#5122, bugs2 maps B): engine only tonight; the map screens follow the maps wireframes",
-  "PUT /api/integrations/tinderbox/notes/{external_id}/attributes": "no Swift call for the /api/integrations/* family (4 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "PUT /api/segments/{segment_id}": "no Swift call for the /api/segments/* family (20 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "PUT /api/settings/model-profiles/{profile_id}": "store missing - #2058 backend model-profile API; Settings UI/store wiring deferred",
-  "PUT /api/source-settings": "no Swift call for the /api/source-settings/* family (2 operation(s) here); reached from the engine and the CLI only, with no Mac surface yet",
-  "POST /api/training/kraken": "training as a job (#5398): engine, CLI and MCP surface first; the app's Train a Reader sheet and its Activity row are not built yet",
-  "GET /api/training/jobs/{job_id}": "training as a job (#5398): engine, CLI and MCP surface first; the app's Train a Reader sheet and its Activity row are not built yet",
-  "POST /api/training/jobs/{job_id}/cancel": "training as a job (#5398): engine, CLI and MCP surface first; the app's Train a Reader sheet and its Activity row are not built yet",
-  "POST /api/training/vision-lora": "training as a job (#5398): engine, CLI and MCP surface first; the app's Train a Reader sheet and its Activity row are not built yet",
-  "POST /api/reading-at-scale": "reading at scale as a job (#5398 slice 2): engine, API, CLI client and MCP tools first; the app's Read at Scale sheet and its Activity row are not built yet",
-  "POST /api/training/reasons": "a palaeographer's reasons (#4642): engine, API, CLI client and MCP tools first; the app's sheet and its Activity row are not built yet",
-  "GET /api/training/reasons/{job_id}": "a palaeographer's reasons (#4642): engine, API, CLI client and MCP tools first; the app's sheet and its Activity row are not built yet",
-  "POST /api/training/reasons/{job_id}/cancel": "a palaeographer's reasons (#4642): engine, API, CLI client and MCP tools first; the app's sheet and its Activity row are not built yet",
-  "POST /api/training/reasons-ab": "the reasons A/B (#4642): engine, API, CLI client and MCP tools first; the app's sheet and its Activity row are not built yet",
-  "GET /api/training/reasons-ab/{job_id}": "the reasons A/B (#4642): engine, API, CLI client and MCP tools first; the app's sheet and its Activity row are not built yet",
-  "POST /api/check/runs": "the check job (#5404): engine, API, CLI client and MCP tools first; the app's check review surface and its Activity row are not built yet",
-  "POST /api/check/runs/{job_id}/cancel": "the check job (#5404): engine, API, CLI client and MCP tools first; the app's check review surface and its Activity row are not built yet",
-  "POST /api/evaluation/runs": "the evaluation job (#5441): engine, API, CLI client and MCP tools first (operator and agents); the model node's Test action (#5439) is not built yet",
-  "GET /api/evaluation/runs/{job_id}": "the evaluation job (#5441): engine, API, CLI client and MCP tools first (operator and agents); the model node (#5439) shows its scores later",
-  "POST /api/mcp/tools/check/verdicts": "the check job (#5404): engine, API, CLI client and MCP tools first; the app's check review surface and its Activity row are not built yet",
-  "GET /api/training/set": "previews a training set before it is sent (#5446): for the operator through the MCP (fichero_training_preview_set); the app shows a set's counts on the model's training card when that is built (#5439)",
-  "PUT /api/segments/passes/{pass_id}/ground-truth": "Mark as Ground Truth (#5513): engine, CLI and MCP first; the app's Mark as Ground Truth on a pass is not built yet",
-  "POST /api/registry/release": "release a project, keep it registered (#5563): an agent/operator action through the generated CLI and MCP; the app closes a project through the registry DELETE and has no Mac surface for release",
-  "GET /api/canvas/folders/{folder_id}/canvas-picture": "store missing by design — an agent's LOOK at a folder's board (MCP image content, #5568); the app draws the canvas itself",
-  "GET /api/registry/resolve": "store missing by design — CLI --library/library open and MCP fichero_use_library resolve a project's shown name (#5567); the app opens projects from its own sidebar rows",
-  "GET /api/find-documents/runs/{job_id}": "Find the Documents (#5550): engine, CLI and MCP (the find-documents toolset) first; the app's Organise > Find the Documents, its proposals on the canvas and Accept/Reject are not built yet",
-  "GET /api/find-documents/proposals/{proposal_id}": "Find the Documents (#5550): engine, CLI and MCP (the find-documents toolset) first; the app's Organise > Find the Documents, its proposals on the canvas and Accept/Reject are not built yet",
-  "POST /api/find-documents/proposals/{proposal_id}/accept": "Find the Documents (#5550): engine, CLI and MCP (the find-documents toolset) first; the app's Organise > Find the Documents, its proposals on the canvas and Accept/Reject are not built yet",
-  "POST /api/find-documents/proposals/{proposal_id}/reject": "Find the Documents (#5550): engine, CLI and MCP (the find-documents toolset) first; the app's Organise > Find the Documents, its proposals on the canvas and Accept/Reject are not built yet",
-  "POST /api/find-documents/proposals/{proposal_id}/split": "Find the Documents adjustments (#5550, finddocs.adjust): engine, CLI and MCP first; the app's surface (moving a card on the canvas) is not built yet",
-  "POST /api/find-documents/proposals/{proposal_id}/join": "Find the Documents adjustments (#5550, finddocs.adjust): engine, CLI and MCP first; the app's surface (moving a card on the canvas) is not built yet",
-  "POST /api/find-documents/proposals/{proposal_id}/move-page": "Find the Documents adjustments (#5550, finddocs.adjust): engine, CLI and MCP first; the app's surface (moving a card on the canvas) is not built yet",
-  "POST /api/find-documents/score": "Find the Documents scoring (#5550, finddocs.scored): engine, CLI and MCP first; the app's surface for the score and for turning the auto-accept on is a later slice",
-  "GET /api/find-documents/score": "Find the Documents scoring (#5550, finddocs.scored): engine, CLI and MCP first; the app's surface for the score and for turning the auto-accept on is a later slice",
-  "GET /api/recipes/project/runs/{job_id}/summary": "store missing by design (#5577): the app reads the same summary on the recipe run's node of GET /api/activity/jobs/{job_id}; this route serves the CLI and MCP",
-  "POST /api/claims/batch/transition": "#5613: the only Swift call was the hand-rolled entityService.batchTransitionClaims, uncalled and sending `state` where the engine takes `to_state` (it would have 422'd), so it was deleted; reached from the CLI and MCP; a Mac surface adds it through the generated client with its caller",
-  "GET /api/recipes/project/automatic": "what runs by itself (#5362): the engine read first, served to the CLI and MCP; the app's setup and Activity do not show it yet",
-  "POST /api/training/regions/here": "fine-tuning a layout model on this Mac (#5525): engine, CLI and MCP (fichero_training_start_regions_here) first; the app's Train button on a folder's regions is the next slice",
-  "DELETE /api/documents/transfer/incoming/{transfer_id}": "copy between machines (#5657, #5661): engine-to-engine routes a far Fichero calls, and the owner's pairing; CLI and MCP have them from the contract; the app's sheet for another Mac is not built yet",
-  "GET /api/machines": "copy between machines (#5657, #5661): engine-to-engine routes a far Fichero calls, and the owner's pairing; CLI and MCP have them from the contract; the app's sheet for another Mac is not built yet",
-  "POST /api/documents/transfer/incoming": "copy between machines (#5657, #5661): engine-to-engine routes a far Fichero calls, and the owner's pairing; CLI and MCP have them from the contract; the app's sheet for another Mac is not built yet",
-  "POST /api/documents/transfer/incoming/{transfer_id}/land": "copy between machines (#5657, #5661): engine-to-engine routes a far Fichero calls, and the owner's pairing; CLI and MCP have them from the contract; the app's sheet for another Mac is not built yet",
-  "POST /api/documents/transfer/to-machine": "copy between machines (#5657, #5661): engine-to-engine routes a far Fichero calls, and the owner's pairing; CLI and MCP have them from the contract; the app's sheet for another Mac is not built yet",
-  "DELETE /api/machines/{machine_id}": "copy between machines (#5657, #5661): engine-to-engine routes a far Fichero calls, and the owner's pairing; CLI and MCP have them from the contract; the app's sheet for another Mac is not built yet",
-  "POST /api/machines/pair": "copy between machines (#5657, #5661): engine-to-engine routes a far Fichero calls, and the owner's pairing; CLI and MCP have them from the contract; the app's sheet for another Mac is not built yet",
-  "PUT /api/documents/transfer/incoming/{transfer_id}/objects/{sha256}": "copy between machines (#5657, #5661): engine-to-engine routes a far Fichero calls, and the owner's pairing; CLI and MCP have them from the contract; the app's sheet for another Mac is not built yet",
-  "POST /api/documents/copy-into-project": "Copy into the Project (#5669): the app runs it as the audited action document.copy_into_project through POST /api/actions/invoke (ICloudPagesStore), so ⌘Z holds it; this matrix counts a route by its operation name",
-  "POST /api/documents/relink-originals": "Locate Originals (#5672): the app runs it as the audited action document.relink_originals through POST /api/actions/invoke (OriginalsStore), so ⌘Z holds it; this matrix counts a route by its operation name",
-  "GET /api/actions/registry/{name}": "One registered action whole, for an agent (openapi.mcp.answers-fit-an-agent): the MCP tool and the CLI reach it; the app reads the registry list it already has",
-  "PUT /api/recipes/samples": "swapping a sample page in Set Up (#5668): engine, CLI and MCP first; the app reads the samples and its swap is not built yet",
-  "DELETE /api/hpc/clusters/{cluster_id}/key": "the app's sign-in sheet (Swift) is not built yet; engine, CLI and MCP first (#5238, #5454)",
-  "PUT /api/hpc/clusters/{cluster_id}/key": "the app's sign-in sheet (Swift) is not built yet; engine, CLI and MCP first (#5238, #5454)",
-  "POST /api/auth/local-clients/request": "local CLI/MCP clients (multiuser-always-on slice 6a): the app's Settings/approval sheet store is Swift, later; engine first (#2403)",
-  "POST /api/auth/local-clients/requests/{request_id}/decision": "local CLI/MCP clients (multiuser-always-on slice 6a): the app's Settings/approval sheet store is Swift, later; engine first (#2403)",
-  "POST /api/auth/local-clients/register": "local CLI/MCP clients (multiuser-always-on slice 6a): the app's Settings/approval sheet store is Swift, later; engine first (#2403)",
-  "PUT /api/auth/local-clients/switches": "local CLI/MCP clients (multiuser-always-on slice 6a): the app's Settings/approval sheet store is Swift, later; engine first (#2403)",
-  "GET /api/auth/local-clients/requests": "local CLI/MCP clients (multiuser-always-on slice 6a): the app's Settings/approval sheet store is Swift, later; engine first (#2403)",
-  "GET /api/auth/local-clients/switches": "local CLI/MCP clients (multiuser-always-on slice 6a): the app's Settings/approval sheet store is Swift, later; engine first (#2403)",
-  "POST /api/recipes/cloud/accept-unpriced": "accepting a cloud model with no listed price: engine first (CLI, MCP, Start's accept_unpriced); the app's control to accept and withdraw is not built (#5987)",
-  "POST /api/recipes/project/steps/use-readers": "the engine half of choosing several readers for Find where the readers disagree (#6121); the app's multi-select that calls it is not built yet",
-  "POST /api/content-representations/batch": "a Reader edit across lines (representation.create_many, source.textedit.reader-edit-is-one-step): the app sends it through the audited action invoke so it has one undo step, not through this route; the CLI and MCP reach the route",
-  "POST /api/editorial/many": "the Inspector's multi-selection batch (#6082): engine first (r1 c50c0019d), reached through the generated CLI and MCP; the app's bulk controls send the matching audited actions (hand.attribute_many, editorial.record_many, rights.set_many) through the action invoke for one undo step, not this route (InspectorBulkSection)",
-  "POST /api/editorial/withdraw-many": "the Inspector's multi-selection batch (#6082): engine first (r1 c50c0019d), reached through the generated CLI and MCP; the app has no batch withdraw control yet (the undo of the batch action withdraws)",
-  "POST /api/hands/attributions/many": "the Inspector's multi-selection batch (#6082): engine first (r1 c50c0019d), reached through the generated CLI and MCP; the app's bulk controls send the matching audited actions (hand.attribute_many, editorial.record_many, rights.set_many) through the action invoke for one undo step, not this route (InspectorBulkSection)",
-  "POST /api/hands/attributions/withdraw-many": "the Inspector's multi-selection batch (#6082): engine first (r1 c50c0019d), reached through the generated CLI and MCP; the app has no batch withdraw control yet (the undo of the batch action withdraws)",
-  "POST /api/rights/many": "the Inspector's multi-selection batch (#6082): engine first (r1 c50c0019d), reached through the generated CLI and MCP; the app's bulk controls send the matching audited actions (hand.attribute_many, editorial.record_many, rights.set_many) through the action invoke for one undo step, not this route (InspectorBulkSection)",
-  "POST /api/recipes/project/steps/place": "the app's control to put a reading step on Hugging Face Jobs is not built (#6173, source.recipe.step-runs-on-huggingface); the route is reached by the CLI and the MCP tools",
-  "POST /api/workers": "dev-only worker control (dev tier, FICHERO_DEV_WORKERS=1): reached through the CLI/harness scripts, never from the app; no store by design",
-  "POST /api/workers/tell": "dev-only worker control (dev tier, FICHERO_DEV_WORKERS=1): reached through the CLI/harness scripts, never from the app; no store by design",
-  "POST /api/workers/{job_id}/stop": "dev-only worker control (dev tier, FICHERO_DEV_WORKERS=1): reached through the CLI/harness scripts, never from the app; no store by design",
-  "POST /api/workflow-execution/dry-run": "the dry run of a run's checks (Step 2.3, #4370): engine first, reached through the generated CLI and MCP; the editor's Test button that calls it is Step 4.6, not built",
-  "POST /api/activity/jobs/{job_id}/bug-report": "the report of a failed run (run.fail.bug-report-route, #6354 step 1.3, engine): Send a Bug Report in the app is Step 2.3 (Swift, waits for an owner ruling on where the report goes); until then the CLI and MCP reach it (Step 1.4)",
-  "POST /api/segments/reparent": "Move Into / Lift Out and the Order list's drop (#6476, Step 1.25): the app runs it as the audited action segment.reparent through POST /api/actions/invoke (SegmentMover, SegmentEditRunner), so ⌘Z holds it; this matrix counts a route by its operation name",
-  "POST /api/segments/regenerate-outline": "Redraw Outline from Baseline (#6582, segment-editor.regenerate-polygon-from-baseline): the app runs it as the audited action segment.regenerate_outline through POST /api/actions/invoke (SegmentEdit+Tools), so ⌘Z holds it; this matrix counts a route by its operation name",
-  "POST /api/segments/join-rows": "Join Lines in the Same Row (#7071, segment-editor.join-lines-in-the-same-row): the app runs it as the audited action segment.join_rows through POST /api/actions/invoke (SegmentRowJoiner, SegmentEditRunner), so ⌘Z holds it; this matrix counts a route by its operation name",
-  "GET /api/pair/addresses": "the app reads the Mac's addresses from GET /api/pair/sharing since #6554 (one line per address); the CLI still lists them",
-  "POST /api/workflow-execution/runs/archive": "the app reaches workflow_run.archive through the generic /api/actions/invoke (one undoable step on the window's stack, #6441), not this route; the route is for the CLI and MCP",
-  "GET /api/activity/models/run-settings/{runtime}": "the window's model management (#6588): engine first, reached through the generated CLI and MCP; the Models window that calls it is not built yet",
-  "PUT /api/activity/models/run-settings/{runtime}": "the window's model management (#6588): engine first, reached through the generated CLI and MCP; the Models window that calls it is not built yet",
-  "POST /api/segments/document/{doc_id}/text-layer": "a PDF page's segments from its text layer (#6664): engine first, reached through the generated CLI; the app's call is not built (segment-editor.pdf.segments-from-the-text-layer is PARTIAL)",
-  "DELETE /api/organize/orders/entries/{entry_id}": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
-  "DELETE /api/organize/orders/{order_id}": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
-  "DELETE /api/organize/sets/{set_id}": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
-  "GET /api/organize/folders/{folder_id}/filed-order": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
-  "GET /api/organize/folders/{folder_id}/relations": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
-  "GET /api/organize/orders/{order_id}/entries": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
-  "PATCH /api/organize/sets/{set_id}": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
-  "POST /api/organize/orders": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
-  "POST /api/organize/orders/{order_id}/place": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
-  "POST /api/organize/sets": "canvas-organize engine (#4192, #4639, #5548): reached through the generated CLI and MCP; the app's view of it is canvas-organize Stage 2",
-  "POST /api/segments/ground-truth": "Mark regions as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a region is not built yet",
-  "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "Mark a reading as Ground Truth (#4947): engine, CLI and MCP first; the app's Mark as Ground Truth on a line is not built yet",
-  "GET /api/activity/models/run-settings": "the engine route is built and reached through the generated CLI and MCP (#6588, #7337); the app's view of it is on the owner's ux-polish branch, not built here",
-  "GET /api/providers/search/cloud-models": "the engine route is built and reached through the generated CLI and MCP (#6588, #7337); the app's view of it is on the owner's ux-polish branch, not built here",
-  "GET /api/providers/{provider_type}/account": "the engine route is built and reached through the generated CLI and MCP (#6588, #7337); the app's view of it is on the owner's ux-polish branch, not built here",
-  "POST /api/activity/models/load": "the engine route is built and reached through the generated CLI and MCP (#6588, #7337); the app's view of it is on the owner's ux-polish branch, not built here",
-  "POST /api/activity/models/unload": "the engine route is built and reached through the generated CLI and MCP (#6588, #7337); the app's view of it is on the owner's ux-polish branch, not built here",
-  "POST /api/providers/{provider_type}/probe": "the engine route is built and reached through the generated CLI and MCP (#6588, #7337); the app's view of it is on the owner's ux-polish branch, not built here",
-  "PUT /api/activity/models/run-settings": "the engine route is built and reached through the generated CLI and MCP (#6588, #7337); the app's view of it is on the owner's ux-polish branch, not built here"
+  "_meta": {
+    "no_spec_max": 4
+  },
+  "GET /api/sync-folders/duplicates": {
+    "class": "app-todo",
+    "area": "sources",
+    "why": "finding and removing duplicates of a synced folder's files",
+    "spec": "docs/contributor_manual/specs/source/synced-folder.md",
+    "surface": "synced folder row, context menu; repair sheet",
+    "surface_home": "drafted"
+  },
+  "POST /api/pair/certificate/next": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "replacing a sign-in key or the Mac's certificate; the app store that calls it is step 2b of #7214",
+    "spec": "docs/contributor_manual/specs/transport/cryptography-policy.md",
+    "surface": "Settings > Sharing (mostly automatic; one row that says when)",
+    "surface_home": "drafted"
+  },
+  "POST /api/pair/certificate/switch": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "replacing a sign-in key or the Mac's certificate; the app store that calls it is step 2b of #7214",
+    "spec": "docs/contributor_manual/specs/transport/cryptography-policy.md",
+    "surface": "Settings > Sharing (mostly automatic; one row that says when)",
+    "surface_home": "drafted"
+  },
+  "POST /api/sync-folders/duplicates/remove": {
+    "class": "app-todo",
+    "area": "sources",
+    "why": "finding and removing duplicates of a synced folder's files",
+    "spec": "docs/contributor_manual/specs/source/synced-folder.md",
+    "surface": "synced folder row, context menu; repair sheet",
+    "action": "sync.remove_duplicates",
+    "surface_home": "drafted"
+  },
+  "GET /api/iiif/iiif/lines/{document_id}": {
+    "class": "not-for-app",
+    "area": "export",
+    "why": "served to IIIF viewers outside the app (the doubled /api/iiif/iiif path is on the rename list)",
+    "spec": "docs/contributor_manual/specs/source/iiif.md",
+    "user": "IIIF viewers outside the app"
+  },
+  "POST /api/training/kraken/here": {
+    "class": "not-for-app",
+    "area": "models",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action training.start, training.start_here, training.start_vision_lora, by the action name the server offers (RecipeSetupStore+Training)",
+    "spec": "docs/contributor_manual/specs/ui/training-window.md",
+    "action": "training.start_here",
+    "user": "the CLI and MCP"
+  },
+  "GET /api/settings/compute": {
+    "class": "app-todo",
+    "area": "system",
+    "why": "compute priority and device",
+    "spec": "docs/contributor_manual/specs/ui/settings-window.md",
+    "surface": "Settings, General or Models",
+    "surface_home": "drafted"
+  },
+  "PUT /api/settings/compute": {
+    "class": "app-todo",
+    "area": "system",
+    "why": "compute priority and device",
+    "spec": "docs/contributor_manual/specs/ui/settings-window.md",
+    "surface": "Settings, General or Models",
+    "surface_home": "drafted"
+  },
+  "PUT /api/activity/jobs/paused": {
+    "class": "app-todo",
+    "area": "activity",
+    "why": "Pause Background Work has no Mac control; action background.pause exists",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "surface": "Activity window toolbar; Fichero menu",
+    "action": "background.pause",
+    "surface_home": "drafted"
+  },
+  "POST /api/documents/{document_id}/readings/compare": {
+    "class": "merge",
+    "area": "readings",
+    "why": "a second compare beside the segment compare routes the app calls",
+    "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
+    "target": "/api/segments compare routes",
+    "issue": "to-file"
+  },
+  "POST /api/recipes/check": {
+    "class": "app-todo",
+    "area": "recipes",
+    "why": "checking a recipe before it runs",
+    "spec": "docs/contributor_manual/specs/source/recipe-designer.md",
+    "surface": "Recipe Designer",
+    "surface_home": "drafted"
+  },
+  "DELETE /api/activity/{activity_id}": {
+    "class": "merge",
+    "area": "activity",
+    "why": "deletes a legacy activity record; the app deletes jobs through POST /api/activity/jobs/delete (activity.one-job-model)",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "action": "activity.delete",
+    "target": "POST /api/activity/jobs/delete",
+    "issue": "to-file"
+  },
+  "DELETE /api/agent-memory/{note_id}": {
+    "class": "remove",
+    "area": "system",
+    "why": "no hand-written caller in app, CLI, MCP or web (one-path.contract.route-modules-folders-and-memory)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing; notes are /api/notes",
+    "issue": "to-file"
+  },
+  "DELETE /api/chains/executions/{execution_id}": {
+    "class": "remove",
+    "area": "recipes",
+    "why": "chains are the second chaining mechanism and go when a chain is a recipe (source.chain.is-a-workflow)",
+    "spec": "docs/contributor_manual/specs/source/models-chains-and-projects.md",
+    "replaced_by": "recipes (/api/workflows today)",
+    "issue": "to-file"
+  },
+  "DELETE /api/citations/graph/{citation_id}": {
+    "class": "merge",
+    "area": "knowledge",
+    "why": "one more link record beside the one typed link",
+    "spec": "docs/contributor_manual/specs/source/build-notes-readings-cascade-orders.md",
+    "action": "citation.delete",
+    "target": "/api/links",
+    "issue": "to-file"
+  },
+  "DELETE /api/documents/{doc_id}/notes": {
+    "class": "merge",
+    "area": "sources",
+    "why": "a fourth kind of note beside /api/notes, research notes and agent memory",
+    "spec": "no spec",
+    "target": "/api/notes (a note linked to the document)",
+    "issue": "to-file"
+  },
+  "DELETE /api/documents/{doc_id}/purge": {
+    "class": "app-todo",
+    "area": "sources",
+    "why": "deleting one item from the Trash for good",
+    "spec": "docs/contributor_manual/specs/safety/undo-trash-rollback.md",
+    "surface": "Trash folder, context menu: Delete Immediately",
+    "surface_home": "drafted"
+  },
+  "DELETE /api/folders/{entity_type}/folders": {
+    "class": "remove",
+    "area": "library",
+    "why": "generic folders for workflows, saved searches and conversations; no caller (one-path.contract.route-modules-folders-and-memory); the app uses /api/workflows/folders and per-kind reorder routes",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "/api/workflows/folders, /api/search/saved/reorder",
+    "issue": "to-file"
+  },
+  "DELETE /api/hermeneutics/frameworks/{framework_id}": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "action": "framework.delete",
+    "surface_home": "unclear"
+  },
+  "DELETE /api/hpc/clusters/{cluster_id}": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "a cluster's detail, key, test and removal",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "surface": "Models window, Clusters rows",
+    "surface_home": "drafted"
+  },
+  "DELETE /api/library/links/{link_id}": {
+    "class": "remove",
+    "area": "sources",
+    "why": "second link record beside the one typed link (one-path.contract.route-modules-links-and-comments)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "/api/links",
+    "issue": "to-file"
+  },
+  "DELETE /api/local-models/kraken": {
+    "class": "merge",
+    "area": "models",
+    "why": "five families describe models on this Mac (local-inference, local-models, providers/local-runtimes, activity/models, settings/model-profiles); Kraken is one more runtime, not its own trio of routes",
+    "spec": "docs/contributor_manual/specs/ai/local-runtimes.md",
+    "target": "one /api/models area: runtimes, installed models, run settings",
+    "issue": "to-file"
+  },
+  "DELETE /api/notes/{note_id}/links/{link_id}": {
+    "class": "merge",
+    "area": "knowledge",
+    "why": "one more link record beside the one typed link",
+    "spec": "docs/contributor_manual/specs/source/build-notes-readings-cascade-orders.md",
+    "target": "/api/links",
+    "issue": "to-file"
+  },
+  "DELETE /api/policies/orchestration/{rule_id}": {
+    "class": "remove",
+    "area": "system",
+    "why": "agent write policy rules never called (one-path.contract.route-modules-orchestration)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "role checks of the audited action layer",
+    "issue": "to-file"
+  },
+  "DELETE /api/projects/{project_id}": {
+    "class": "remove",
+    "area": "library",
+    "why": "the #918 research-workspace grouping never reached the app (one-path.contract.route-modules-georeference-and-projects); it also takes the word project, which now means the thing a person opens",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "sets on a board (/api/organize/sets) and research projects (/api/research/projects)",
+    "issue": "to-file"
+  },
+  "DELETE /api/projects/{project_id}/include/{inclusion_id}": {
+    "class": "remove",
+    "area": "library",
+    "why": "the #918 research-workspace grouping never reached the app (one-path.contract.route-modules-georeference-and-projects); it also takes the word project, which now means the thing a person opens",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "sets on a board (/api/organize/sets) and research projects (/api/research/projects)",
+    "issue": "to-file"
+  },
+  "DELETE /api/settings/model-profiles/{profile_id}": {
+    "class": "remove",
+    "area": "models",
+    "why": "model profiles (#2058) never got a caller; provider refs and local-inference profiles do the job",
+    "spec": "no spec",
+    "replaced_by": "/api/providers/refs",
+    "issue": "to-file"
+  },
+  "DELETE /api/tasks/{task_id}": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "DELETE /api/users/{user_id}": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "deleting a person",
+    "spec": "docs/contributor_manual/specs/transport/library-sharing.md",
+    "surface": "Settings > Sharing, People",
+    "surface_home": "drafted"
+  },
+  "DELETE /api/workflow-execution/cache": {
+    "class": "remove",
+    "area": "recipes",
+    "why": "cache statistics and clearing with no caller (one-path.contract.route-modules-explain-and-cache)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing",
+    "issue": "to-file"
+  },
+  "DELETE /api/workflow-execution/workflows/{workflow_id}/cache": {
+    "class": "remove",
+    "area": "recipes",
+    "why": "cache statistics and clearing with no caller (one-path.contract.route-modules-explain-and-cache)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing",
+    "issue": "to-file"
+  },
+  "GET /api/actions/registry": {
+    "class": "not-for-app",
+    "area": "system",
+    "why": "the action registry read by agents, the CLI and the AppleScript verb generator",
+    "spec": "docs/contributor_manual/specs/harness/audited-action-layer.md",
+    "user": "agents, the CLI and the AppleScript verb generator"
+  },
+  "GET /api/actions/audit/verify": {
+    "class": "not-for-app",
+    "area": "system",
+    "why": "audit-chain self-check; run at server start, operators reach it by CLI and MCP",
+    "spec": "docs/contributor_manual/specs/harness/audited-action-layer.md",
+    "user": "the server at start; operators through the CLI and MCP"
+  },
+  "GET /api/activity/metrics/summary": {
+    "class": "merge",
+    "area": "activity",
+    "why": "second statistics read beside GET /api/activity/stats",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "GET /api/activity/stats",
+    "issue": "to-file"
+  },
+  "GET /api/agent-memory": {
+    "class": "remove",
+    "area": "system",
+    "why": "no hand-written caller in app, CLI, MCP or web (one-path.contract.route-modules-folders-and-memory)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing; notes are /api/notes",
+    "issue": "to-file"
+  },
+  "GET /api/agent-memory/{note_id}": {
+    "class": "remove",
+    "area": "system",
+    "why": "no hand-written caller in app, CLI, MCP or web (one-path.contract.route-modules-folders-and-memory)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing; notes are /api/notes",
+    "issue": "to-file"
+  },
+  "GET /api/agents/write/audit": {
+    "class": "remove",
+    "area": "system",
+    "why": "agent write approvals never called (one-path.contract.route-modules-orchestration); the audited action layer and local-client approval replace it",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "POST /api/actions/invoke + /api/auth/local-clients",
+    "issue": "to-file"
+  },
+  "GET /api/agents/write/audit/{record_id}": {
+    "class": "remove",
+    "area": "system",
+    "why": "agent write approvals never called (one-path.contract.route-modules-orchestration); the audited action layer and local-client approval replace it",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "POST /api/actions/invoke + /api/auth/local-clients",
+    "issue": "to-file"
+  },
+  "GET /api/artifacts/{artifact_id}/region": {
+    "class": "merge",
+    "area": "segments",
+    "why": "region addressing on the legacy artifact record; geometry belongs to segments",
+    "spec": "docs/contributor_manual/specs/source/segments-and-geometry.md",
+    "target": "/api/segments (geometry and readings)",
+    "issue": "to-file"
+  },
+  "GET /api/auth/sessions": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "listing and ending signed-in sessions",
+    "spec": "docs/contributor_manual/specs/transport/library-sharing.md",
+    "surface": "Settings > Sharing, People",
+    "surface_home": "drafted"
+  },
+  "GET /api/campaigns/document/{document_id}": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "letterforms gathered and scribal campaigns of a page, a reading or a segment (one-path also lists campaigns.py for removal: owner question)",
+    "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
+    "surface": "Inspector, Letterform and Campaigns sections",
+    "surface_home": "drafted"
+  },
+  "GET /api/campaigns/reading/{representation_id}": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "letterforms gathered and scribal campaigns of a page, a reading or a segment (one-path also lists campaigns.py for removal: owner question)",
+    "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
+    "surface": "Inspector, Letterform and Campaigns sections",
+    "surface_home": "drafted"
+  },
+  "GET /api/campaigns/segment/{segment_id}": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "letterforms gathered and scribal campaigns of a page, a reading or a segment (one-path also lists campaigns.py for removal: owner question)",
+    "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
+    "surface": "Inspector, Letterform and Campaigns sections",
+    "surface_home": "drafted"
+  },
+  "GET /api/chains/presets/paleography": {
+    "class": "remove",
+    "area": "recipes",
+    "why": "chains are the second chaining mechanism and go when a chain is a recipe (source.chain.is-a-workflow)",
+    "spec": "docs/contributor_manual/specs/source/models-chains-and-projects.md",
+    "replaced_by": "recipes (/api/workflows today)",
+    "issue": "to-file"
+  },
+  "GET /api/citations/graph": {
+    "class": "merge",
+    "area": "knowledge",
+    "why": "one more link record beside the one typed link",
+    "spec": "docs/contributor_manual/specs/source/build-notes-readings-cascade-orders.md",
+    "target": "/api/links",
+    "issue": "to-file"
+  },
+  "GET /api/claims/{claim_id}/links": {
+    "class": "merge",
+    "area": "knowledge",
+    "why": "one more link record beside the one typed link",
+    "spec": "docs/contributor_manual/specs/source/build-notes-readings-cascade-orders.md",
+    "target": "/api/links",
+    "issue": "to-file"
+  },
+  "GET /api/documents/{doc_id}/annotations.jsonld": {
+    "class": "app-todo",
+    "area": "export",
+    "why": "a document's annotations as W3C Web Annotation",
+    "spec": "docs/contributor_manual/specs/export/open-standards-profile.md",
+    "surface": "File > Export",
+    "surface_home": "drafted"
+  },
+  "GET /api/documents/{doc_id}/notes": {
+    "class": "merge",
+    "area": "sources",
+    "why": "a fourth kind of note beside /api/notes, research notes and agent memory",
+    "spec": "no spec",
+    "target": "/api/notes (a note linked to the document)",
+    "issue": "to-file"
+  },
+  "GET /api/documents/{doc_id}/page-ranges": {
+    "class": "merge",
+    "area": "sources",
+    "why": "page ranges inside a document (#1378) predate Find the Documents and the segment store, which now say where a document starts and ends",
+    "spec": "docs/contributor_manual/specs/source/finding-documents.md",
+    "target": "/api/find-documents proposals and adjustments",
+    "issue": "to-file"
+  },
+  "GET /api/documents/{doc_id}/page-ranges/at/{page}": {
+    "class": "merge",
+    "area": "sources",
+    "why": "page ranges inside a document (#1378) predate Find the Documents and the segment store, which now say where a document starts and ends",
+    "spec": "docs/contributor_manual/specs/source/finding-documents.md",
+    "target": "/api/find-documents proposals and adjustments",
+    "issue": "to-file"
+  },
+  "GET /api/entities/digest": {
+    "class": "not-for-app",
+    "area": "knowledge",
+    "why": "read by the server's own document view page inside the app's web pane",
+    "spec": "no spec",
+    "app_reach": "webview",
+    "user": "the app's web pane"
+  },
+  "GET /api/entities/{entity_id}/export": {
+    "class": "app-todo",
+    "area": "export",
+    "why": "an entity biography as a file",
+    "spec": "docs/contributor_manual/specs/kg/people-and-lives.md",
+    "surface": "entity card: drag out; File > Export",
+    "surface_home": "drafted"
+  },
+  "GET /api/entities/{entity_id}/linked-places": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "a place as of a date, its Linked Places export, and the segments that name it",
+    "spec": "docs/contributor_manual/specs/explore/place.md",
+    "surface": "Explore > Place; File > Export",
+    "surface_home": "unclear"
+  },
+  "GET /api/entities/{entity_id}/place": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "a place as of a date, its Linked Places export, and the segments that name it",
+    "spec": "docs/contributor_manual/specs/explore/place.md",
+    "surface": "Explore > Place; File > Export",
+    "surface_home": "unclear"
+  },
+  "GET /api/folders/{entity_type}/folders": {
+    "class": "remove",
+    "area": "library",
+    "why": "generic folders for workflows, saved searches and conversations; no caller (one-path.contract.route-modules-folders-and-memory); the app uses /api/workflows/folders and per-kind reorder routes",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "/api/workflows/folders, /api/search/saved/reorder",
+    "issue": "to-file"
+  },
+  "GET /api/folders/{folder_id}/views": {
+    "class": "remove",
+    "area": "library",
+    "why": "generic folders for workflows, saved searches and conversations; no caller (one-path.contract.route-modules-folders-and-memory); the app uses /api/workflows/folders and per-kind reorder routes",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "/api/workflows/folders, /api/search/saved/reorder",
+    "issue": "to-file"
+  },
+  "GET /api/georeference/documents/{doc_id}/geojson": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "georeferencing a map and reading its shapes (one-path also lists georeference.py for removal: owner question)",
+    "spec": "docs/contributor_manual/specs/source/maps-and-georeference.md",
+    "surface": "map pane",
+    "surface_home": "unclear"
+  },
+  "GET /api/georeference/passes/{pass_id}/transform": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "georeferencing a map and reading its shapes (one-path also lists georeference.py for removal: owner question)",
+    "spec": "docs/contributor_manual/specs/source/maps-and-georeference.md",
+    "surface": "map pane",
+    "surface_home": "unclear"
+  },
+  "GET /api/georeference/segments/{segment_id}/world-shape": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "georeferencing a map and reading its shapes (one-path also lists georeference.py for removal: owner question)",
+    "spec": "docs/contributor_manual/specs/source/maps-and-georeference.md",
+    "surface": "map pane",
+    "surface_home": "unclear"
+  },
+  "GET /api/hermeneutics/circle-state": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "surface_home": "unclear"
+  },
+  "GET /api/hermeneutics/circle-state/{state_id}": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "surface_home": "unclear"
+  },
+  "GET /api/hermeneutics/frameworks/{framework_id}": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "surface_home": "unclear"
+  },
+  "GET /api/hermeneutics/interpretations/{interpretation_id}": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "surface_home": "drafted"
+  },
+  "GET /api/hermeneutics/patterns": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "surface_home": "unclear"
+  },
+  "GET /api/hermeneutics/patterns/{pattern_id}": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "surface_home": "unclear"
+  },
+  "GET /api/hermeneutics/taxonomy/methods": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "surface_home": "drafted"
+  },
+  "GET /api/hpc/clusters/{cluster_id}": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "a cluster's detail, key, test and removal",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "surface": "Models window, Clusters rows",
+    "surface_home": "drafted"
+  },
+  "GET /api/iiif/iiif/image/{document_id}": {
+    "class": "not-for-app",
+    "area": "export",
+    "why": "served to IIIF viewers outside the app (the doubled /api/iiif/iiif path is on the rename list)",
+    "spec": "docs/contributor_manual/specs/source/iiif.md",
+    "user": "IIIF viewers outside the app"
+  },
+  "GET /api/iiif/iiif/manifest/{document_id}": {
+    "class": "not-for-app",
+    "area": "export",
+    "why": "served to IIIF viewers outside the app (the doubled /api/iiif/iiif path is on the rename list)",
+    "spec": "docs/contributor_manual/specs/source/iiif.md",
+    "user": "IIIF viewers outside the app"
+  },
+  "GET /api/iiif/iiif/{identifier}/info.json": {
+    "class": "not-for-app",
+    "area": "export",
+    "why": "served to IIIF viewers outside the app (the doubled /api/iiif/iiif path is on the rename list)",
+    "spec": "docs/contributor_manual/specs/source/iiif.md",
+    "user": "IIIF viewers outside the app"
+  },
+  "GET /api/iiif/iiif/{identifier}/{region}/{size}/{rotation}/{quality}.{format}": {
+    "class": "not-for-app",
+    "area": "export",
+    "why": "served to IIIF viewers outside the app (the doubled /api/iiif/iiif path is on the rename list)",
+    "spec": "docs/contributor_manual/specs/source/iiif.md",
+    "user": "IIIF viewers outside the app"
+  },
+  "GET /api/integrations/available": {
+    "class": "remove",
+    "area": "integrations",
+    "why": "duplicate reads of the integrations list the app already calls",
+    "spec": "no spec",
+    "replaced_by": "GET /api/integrations",
+    "issue": "to-file"
+  },
+  "GET /api/integrations/tinderbox/notes/{external_id}/attributes": {
+    "class": "remove",
+    "area": "integrations",
+    "why": "no caller; the integrations service is tests-only on the app side (one-path Step 2.3)",
+    "spec": "no spec",
+    "replaced_by": "POST /api/integrations/tinderbox/notes",
+    "issue": "to-file"
+  },
+  "GET /api/integrations/{app_name}": {
+    "class": "remove",
+    "area": "integrations",
+    "why": "duplicate reads of the integrations list the app already calls",
+    "spec": "no spec",
+    "replaced_by": "GET /api/integrations",
+    "issue": "to-file"
+  },
+  "GET /api/kg/comments": {
+    "class": "app-todo",
+    "area": "knowledge",
+    "why": "comments on names and statements (one-path also lists comments.py for removal: owner question)",
+    "spec": "docs/contributor_manual/specs/kg/kg-interactions.md",
+    "surface": "entity card, comment row",
+    "surface_home": "drafted"
+  },
+  "GET /api/kg/claim-search": {
+    "class": "merge",
+    "area": "search",
+    "why": "a separate semantic search of statements beside the one search door",
+    "spec": "docs/contributor_manual/specs/ui/search.md",
+    "target": "POST /api/search (kind: statements)",
+    "issue": "to-file"
+  },
+  "GET /api/kg/entities/{entity_id}/readable": {
+    "class": "app-todo",
+    "area": "knowledge",
+    "why": "the readable paragraph of an entity",
+    "spec": "docs/contributor_manual/specs/kg/kg-readable-representation.md",
+    "surface": "entity card; Reader",
+    "surface_home": "drafted"
+  },
+  "GET /api/kg/export/rdf": {
+    "class": "app-todo",
+    "area": "export",
+    "why": "the knowledge graph as RDF",
+    "spec": "docs/contributor_manual/specs/kg/kg-enrichment.md",
+    "surface": "File > Export",
+    "surface_home": "drafted"
+  },
+  "GET /api/kg/predictions": {
+    "class": "app-todo",
+    "area": "knowledge",
+    "why": "the list of prediction runs",
+    "spec": "docs/contributor_manual/specs/kg/kg-predictions.md",
+    "surface": "Knowledge: Suggestions",
+    "surface_home": "drafted"
+  },
+  "GET /api/kg/review/summary": {
+    "class": "app-todo",
+    "area": "knowledge",
+    "why": "counts for the review queue",
+    "spec": "docs/contributor_manual/specs/kg/review-names-and-statements.md",
+    "surface": "sidebar badge on Review",
+    "surface_home": "drafted"
+  },
+  "GET /api/letterforms": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "letterforms gathered and scribal campaigns of a page, a reading or a segment (one-path also lists campaigns.py for removal: owner question)",
+    "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
+    "surface": "Inspector, Letterform and Campaigns sections",
+    "surface_home": "drafted"
+  },
+  "GET /api/letterforms/features": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "letterforms gathered and scribal campaigns of a page, a reading or a segment (one-path also lists campaigns.py for removal: owner question)",
+    "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
+    "surface": "Inspector, Letterform and Campaigns sections",
+    "surface_home": "drafted"
+  },
+  "GET /api/library-items/{item_id}/links": {
+    "class": "remove",
+    "area": "sources",
+    "why": "second link record beside the one typed link (one-path.contract.route-modules-links-and-comments)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "/api/links",
+    "issue": "to-file"
+  },
+  "GET /api/library/links": {
+    "class": "remove",
+    "area": "sources",
+    "why": "second link record beside the one typed link (one-path.contract.route-modules-links-and-comments)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "/api/links",
+    "issue": "to-file"
+  },
+  "GET /api/library/links/{link_id}": {
+    "class": "remove",
+    "area": "sources",
+    "why": "second link record beside the one typed link (one-path.contract.route-modules-links-and-comments)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "/api/links",
+    "issue": "to-file"
+  },
+  "GET /api/library/sync/manifest": {
+    "class": "not-for-app",
+    "area": "sharing",
+    "why": "pull-only clone of a library by a peer server",
+    "spec": "docs/contributor_manual/specs/transport/library-sharing.md",
+    "user": "a peer server"
+  },
+  "GET /api/library/sync/object": {
+    "class": "not-for-app",
+    "area": "sharing",
+    "why": "pull-only clone of a library by a peer server",
+    "spec": "docs/contributor_manual/specs/transport/library-sharing.md",
+    "user": "a peer server"
+  },
+  "GET /api/links/naming": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "a place as of a date, its Linked Places export, and the segments that name it",
+    "spec": "docs/contributor_manual/specs/explore/place.md",
+    "surface": "Explore > Place; File > Export",
+    "surface_home": "unclear"
+  },
+  "GET /api/local-inference/capabilities": {
+    "class": "merge",
+    "area": "models",
+    "why": "five families describe models on this Mac (local-inference, local-models, providers/local-runtimes, activity/models, settings/model-profiles); Kraken is one more runtime, not its own trio of routes",
+    "spec": "docs/contributor_manual/specs/ai/local-runtimes.md",
+    "target": "one /api/models area: runtimes, installed models, run settings",
+    "issue": "to-file"
+  },
+  "GET /api/local-models/kraken/status": {
+    "class": "merge",
+    "area": "models",
+    "why": "five families describe models on this Mac (local-inference, local-models, providers/local-runtimes, activity/models, settings/model-profiles); Kraken is one more runtime, not its own trio of routes",
+    "spec": "docs/contributor_manual/specs/ai/local-runtimes.md",
+    "target": "one /api/models area: runtimes, installed models, run settings",
+    "issue": "to-file"
+  },
+  "GET /api/migrations": {
+    "class": "remove",
+    "area": "system",
+    "why": "runner behind /api/migrations is one of four migration mechanisms and has no hand-written caller (one-path.leftovers.engine-migrations)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "schema migration at open (db/migrations/schema.py)",
+    "issue": "to-file"
+  },
+  "GET /api/migrations/integrity-check": {
+    "class": "remove",
+    "area": "system",
+    "why": "runner behind /api/migrations is one of four migration mechanisms and has no hand-written caller (one-path.leftovers.engine-migrations)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "schema migration at open (db/migrations/schema.py)",
+    "issue": "to-file"
+  },
+  "GET /api/migrations/status/{run_id}": {
+    "class": "remove",
+    "area": "system",
+    "why": "runner behind /api/migrations is one of four migration mechanisms and has no hand-written caller (one-path.leftovers.engine-migrations)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "schema migration at open (db/migrations/schema.py)",
+    "issue": "to-file"
+  },
+  "GET /api/notes/{note_id}": {
+    "class": "not-for-app",
+    "area": "knowledge",
+    "why": "one note whole, for the MCP and CLI; the app holds the list",
+    "spec": "no spec",
+    "user": "the CLI and MCP"
+  },
+  "GET /api/policies/orchestration": {
+    "class": "remove",
+    "area": "system",
+    "why": "agent write policy rules never called (one-path.contract.route-modules-orchestration)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "role checks of the audited action layer",
+    "issue": "to-file"
+  },
+  "GET /api/policies/orchestration/{rule_id}": {
+    "class": "remove",
+    "area": "system",
+    "why": "agent write policy rules never called (one-path.contract.route-modules-orchestration)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "role checks of the audited action layer",
+    "issue": "to-file"
+  },
+  "GET /api/projects": {
+    "class": "remove",
+    "area": "library",
+    "why": "the #918 research-workspace grouping never reached the app (one-path.contract.route-modules-georeference-and-projects); it also takes the word project, which now means the thing a person opens",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "sets on a board (/api/organize/sets) and research projects (/api/research/projects)",
+    "issue": "to-file"
+  },
+  "GET /api/projects/membership/{target_id}": {
+    "class": "remove",
+    "area": "library",
+    "why": "the #918 research-workspace grouping never reached the app (one-path.contract.route-modules-georeference-and-projects); it also takes the word project, which now means the thing a person opens",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "sets on a board (/api/organize/sets) and research projects (/api/research/projects)",
+    "issue": "to-file"
+  },
+  "GET /api/projects/{project_id}": {
+    "class": "remove",
+    "area": "library",
+    "why": "the #918 research-workspace grouping never reached the app (one-path.contract.route-modules-georeference-and-projects); it also takes the word project, which now means the thing a person opens",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "sets on a board (/api/organize/sets) and research projects (/api/research/projects)",
+    "issue": "to-file"
+  },
+  "GET /api/projects/{project_id}/items": {
+    "class": "remove",
+    "area": "library",
+    "why": "the #918 research-workspace grouping never reached the app (one-path.contract.route-modules-georeference-and-projects); it also takes the word project, which now means the thing a person opens",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "sets on a board (/api/organize/sets) and research projects (/api/research/projects)",
+    "issue": "to-file"
+  },
+  "GET /api/providers/apple-intelligence/probe": {
+    "class": "remove",
+    "area": "models",
+    "why": "second Apple Intelligence check beside the availability route the app calls",
+    "spec": "no spec",
+    "replaced_by": "GET /api/providers/apple/availability",
+    "issue": "to-file"
+  },
+  "GET /api/providers/local-runtimes": {
+    "class": "merge",
+    "area": "models",
+    "why": "five families describe models on this Mac (local-inference, local-models, providers/local-runtimes, activity/models, settings/model-profiles); Kraken is one more runtime, not its own trio of routes",
+    "spec": "docs/contributor_manual/specs/ai/local-runtimes.md",
+    "target": "one /api/models area: runtimes, installed models, run settings",
+    "issue": "to-file"
+  },
+  "GET /api/registry/unicode-collisions": {
+    "class": "app-todo",
+    "area": "library",
+    "why": "two libraries whose names differ only by Unicode form: the prompt to merge them is not built (#3075)",
+    "spec": "no spec",
+    "surface": "alert at open; File menu",
+    "surface_home": "drafted"
+  },
+  "GET /api/research/projects/{project_id}": {
+    "class": "not-for-app",
+    "area": "research",
+    "why": "one research project whole, for the CLI and MCP; the app holds the list",
+    "spec": "docs/contributor_manual/specs/ui/research-operations.md",
+    "user": "the CLI and MCP"
+  },
+  "GET /api/search/explain/{query}": {
+    "class": "remove",
+    "area": "search",
+    "why": "debug and explanation routes with no caller (one-path.contract.route-modules-explain-and-cache)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing",
+    "issue": "to-file"
+  },
+  "GET /api/search/metrics": {
+    "class": "remove",
+    "area": "search",
+    "why": "debug and explanation routes with no caller (one-path.contract.route-modules-explain-and-cache)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing",
+    "issue": "to-file"
+  },
+  "GET /api/search/modes": {
+    "class": "remove",
+    "area": "search",
+    "why": "debug and explanation routes with no caller (one-path.contract.route-modules-explain-and-cache)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing",
+    "issue": "to-file"
+  },
+  "GET /api/settings/model-profiles": {
+    "class": "remove",
+    "area": "models",
+    "why": "model profiles (#2058) never got a caller; provider refs and local-inference profiles do the job",
+    "spec": "no spec",
+    "replaced_by": "/api/providers/refs",
+    "issue": "to-file"
+  },
+  "GET /api/settings/model-profiles/{profile_id}": {
+    "class": "remove",
+    "area": "models",
+    "why": "model profiles (#2058) never got a caller; provider refs and local-inference profiles do the job",
+    "spec": "no spec",
+    "replaced_by": "/api/providers/refs",
+    "issue": "to-file"
+  },
+  "GET /api/storage/debug/{doc_id}": {
+    "class": "remove",
+    "area": "sources",
+    "why": "debug read of a document's paths",
+    "spec": "no spec",
+    "replaced_by": "GET /api/documents/{doc_id} (paths) or the CLI doctor",
+    "issue": "to-file"
+  },
+  "GET /api/storage/snapshots/{snapshot_id}": {
+    "class": "app-todo",
+    "area": "library",
+    "why": "opening one snapshot and keeping it from being pruned",
+    "spec": "docs/contributor_manual/specs/safety/undo-trash-rollback.md",
+    "surface": "Settings or File > Snapshots",
+    "surface_home": "drafted"
+  },
+  "GET /api/tasks": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "GET /api/tasks/health": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "GET /api/tasks/kg-metrics/{task_id}/data": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "GET /api/tasks/metrics/{task_id}/data": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "GET /api/tasks/reindex/{task_id}/progress": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "GET /api/tasks/vector-repair/{task_id}/progress": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "GET /api/tasks/{task_id}": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "GET /api/tasks/{task_id}/result": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "GET /api/workflow-execution/cache/stats": {
+    "class": "remove",
+    "area": "recipes",
+    "why": "cache statistics and clearing with no caller (one-path.contract.route-modules-explain-and-cache)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing",
+    "issue": "to-file"
+  },
+  "GET /api/workflow-execution/stream/{thread_id}": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a per-run event stream beside the one activity stream the app listens to",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "GET /api/activity/stream",
+    "issue": "to-file"
+  },
+  "GET /api/workflow-execution/threads/{thread_id}/diagram.png": {
+    "class": "not-for-app",
+    "area": "recipes",
+    "why": "an agent's look at a run (MCP image)",
+    "spec": "no spec",
+    "user": "agents, through the MCP"
+  },
+  "GET /api/workflow-execution/threads/{thread_id}/diagram.svg": {
+    "class": "remove",
+    "area": "recipes",
+    "why": "second rendering of the diagram the PNG route serves to agents",
+    "spec": "no spec",
+    "replaced_by": "GET /api/workflow-execution/threads/{thread_id}/diagram.png",
+    "issue": "to-file"
+  },
+  "GET /api/workflow-execution/workflows/{workflow_id}/cache/stats": {
+    "class": "remove",
+    "area": "recipes",
+    "why": "cache statistics and clearing with no caller (one-path.contract.route-modules-explain-and-cache)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing",
+    "issue": "to-file"
+  },
+  "GET /view/document/{doc_id}": {
+    "class": "not-for-app",
+    "area": "knowledge",
+    "why": "loaded by the app's web pane from a hand-built URL the guard cannot see",
+    "spec": "no spec",
+    "app_reach": "webview",
+    "user": "the app's web pane"
+  },
+  "GET /view/kg/global": {
+    "class": "not-for-app",
+    "area": "knowledge",
+    "why": "loaded by the app's web pane from a hand-built URL the guard cannot see",
+    "spec": "no spec",
+    "app_reach": "webview",
+    "user": "the app's web pane"
+  },
+  "PATCH /api/agent-memory/{note_id}": {
+    "class": "remove",
+    "area": "system",
+    "why": "no hand-written caller in app, CLI, MCP or web (one-path.contract.route-modules-folders-and-memory)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing; notes are /api/notes",
+    "issue": "to-file"
+  },
+  "PATCH /api/hermeneutics/frameworks/{framework_id}": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "action": "framework.update",
+    "surface_home": "unclear"
+  },
+  "PATCH /api/hermeneutics/patterns/{pattern_id}": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "action": "pattern.update",
+    "surface_home": "unclear"
+  },
+  "PATCH /api/library/links/{link_id}": {
+    "class": "remove",
+    "area": "sources",
+    "why": "second link record beside the one typed link (one-path.contract.route-modules-links-and-comments)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "/api/links",
+    "issue": "to-file"
+  },
+  "PATCH /api/policies/orchestration/{rule_id}": {
+    "class": "remove",
+    "area": "system",
+    "why": "agent write policy rules never called (one-path.contract.route-modules-orchestration)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "role checks of the audited action layer",
+    "issue": "to-file"
+  },
+  "PATCH /api/projects/{project_id}": {
+    "class": "remove",
+    "area": "library",
+    "why": "the #918 research-workspace grouping never reached the app (one-path.contract.route-modules-georeference-and-projects); it also takes the word project, which now means the thing a person opens",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "sets on a board (/api/organize/sets) and research projects (/api/research/projects)",
+    "issue": "to-file"
+  },
+  "PATCH /api/storage/snapshots/{snapshot_id}/pin": {
+    "class": "app-todo",
+    "area": "library",
+    "why": "opening one snapshot and keeping it from being pruned",
+    "spec": "docs/contributor_manual/specs/safety/undo-trash-rollback.md",
+    "surface": "Settings or File > Snapshots",
+    "surface_home": "drafted"
+  },
+  "POST /api/agent-memory": {
+    "class": "remove",
+    "area": "system",
+    "why": "no hand-written caller in app, CLI, MCP or web (one-path.contract.route-modules-folders-and-memory)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing; notes are /api/notes",
+    "issue": "to-file"
+  },
+  "POST /api/agents/write": {
+    "class": "remove",
+    "area": "system",
+    "why": "agent write approvals never called (one-path.contract.route-modules-orchestration); the audited action layer and local-client approval replace it",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "POST /api/actions/invoke + /api/auth/local-clients",
+    "issue": "to-file"
+  },
+  "POST /api/agents/write/approve": {
+    "class": "remove",
+    "area": "system",
+    "why": "agent write approvals never called (one-path.contract.route-modules-orchestration); the audited action layer and local-client approval replace it",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "POST /api/actions/invoke + /api/auth/local-clients",
+    "issue": "to-file"
+  },
+  "POST /api/artifacts/bulk": {
+    "class": "not-for-app",
+    "area": "sources",
+    "why": "bulk create for importers and agents",
+    "spec": "docs/contributor_manual/specs/importer/importer.md",
+    "action": "artifact.bulk_create",
+    "user": "importers and agents"
+  },
+  "POST /api/artifacts/document/{doc_id}/text-regions": {
+    "class": "merge",
+    "area": "segments",
+    "why": "region addressing on the legacy artifact record; geometry belongs to segments",
+    "spec": "docs/contributor_manual/specs/source/segments-and-geometry.md",
+    "target": "/api/segments (geometry and readings)",
+    "issue": "to-file"
+  },
+  "POST /api/artifacts/{artifact_id}/align-transcript": {
+    "class": "merge",
+    "area": "segments",
+    "why": "region addressing on the legacy artifact record; geometry belongs to segments",
+    "spec": "docs/contributor_manual/specs/source/segments-and-geometry.md",
+    "target": "/api/segments (geometry and readings)",
+    "issue": "to-file"
+  },
+  "POST /api/auth/rekey": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "replacing a sign-in key or the Mac's certificate; the app store that calls it is step 2b of #7214",
+    "spec": "docs/contributor_manual/specs/transport/cryptography-policy.md",
+    "surface": "Settings > Sharing (mostly automatic; one row that says when)",
+    "surface_home": "drafted"
+  },
+  "POST /api/auth/sessions/{session_id}/revoke": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "listing and ending signed-in sessions",
+    "spec": "docs/contributor_manual/specs/transport/library-sharing.md",
+    "surface": "Settings > Sharing, People",
+    "surface_home": "drafted"
+  },
+  "POST /api/bibliography/document/{document_id}/attach": {
+    "class": "app-todo",
+    "area": "export",
+    "why": "attaching a bibliography record to a document and importing entries; the old panels go in one-path Step 1.8 and no new surface is designed",
+    "spec": "no spec",
+    "surface": "File > Import; Inspector, Citation section",
+    "action": "bibliography.attach",
+    "surface_home": "unclear"
+  },
+  "POST /api/bibliography/import/persist": {
+    "class": "app-todo",
+    "area": "export",
+    "why": "attaching a bibliography record to a document and importing entries; the old panels go in one-path Step 1.8 and no new surface is designed",
+    "spec": "no spec",
+    "surface": "File > Import; Inspector, Citation section",
+    "action": "bibliography.bulk_import",
+    "surface_home": "unclear"
+  },
+  "POST /api/canvas/folders/{folder_id}/arrange": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "arranging a board; action canvas.arrange exists",
+    "spec": "docs/contributor_manual/specs/ui/canvas-organize.md",
+    "surface": "Canvas: Arrange command",
+    "action": "canvas.arrange",
+    "surface_home": "drafted"
+  },
+  "POST /api/chains/presets/paleography": {
+    "class": "remove",
+    "area": "recipes",
+    "why": "chains are the second chaining mechanism and go when a chain is a recipe (source.chain.is-a-workflow)",
+    "spec": "docs/contributor_manual/specs/source/models-chains-and-projects.md",
+    "replaced_by": "recipes (/api/workflows today)",
+    "issue": "to-file"
+  },
+  "POST /api/citations/graph": {
+    "class": "merge",
+    "area": "knowledge",
+    "why": "one more link record beside the one typed link",
+    "spec": "docs/contributor_manual/specs/source/build-notes-readings-cascade-orders.md",
+    "action": "citation.create",
+    "target": "/api/links",
+    "issue": "to-file"
+  },
+  "POST /api/claims/assign-time-period-from-metadata": {
+    "class": "merge",
+    "area": "knowledge",
+    "why": "a batch dating pass started by a bare route; under the nothing-automatic ruling it is a recipe step",
+    "spec": "docs/contributor_manual/specs/explore/time.md",
+    "target": "a recipe step (tool: date statements from metadata)",
+    "issue": "to-file"
+  },
+  "POST /api/documents/bulk": {
+    "class": "not-for-app",
+    "area": "sources",
+    "why": "bulk create for importers and agents",
+    "spec": "docs/contributor_manual/specs/importer/importer.md",
+    "user": "importers and agents"
+  },
+  "POST /api/documents/cleanup-orphans": {
+    "class": "not-for-app",
+    "area": "system",
+    "why": "maintenance run by an operator from the CLI",
+    "spec": "no spec",
+    "user": "an operator, from the CLI"
+  },
+  "POST /api/documents/import-batch": {
+    "class": "app-todo",
+    "area": "sources",
+    "why": "a multi-file drop imported as one set so layout files pair with their pages",
+    "spec": "docs/contributor_manual/specs/importer/importer.md",
+    "surface": "drag and drop; File > Import",
+    "surface_home": "drafted"
+  },
+  "POST /api/documents/pdfs/backfill-pages": {
+    "class": "not-for-app",
+    "area": "system",
+    "why": "maintenance run by an operator from the CLI",
+    "spec": "no spec",
+    "user": "an operator, from the CLI"
+  },
+  "POST /api/documents/{doc_id}/duplicate": {
+    "class": "not-for-app",
+    "area": "sources",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action document.duplicate",
+    "spec": "no spec",
+    "app_reach": "action:document.duplicate",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/entities/bulk": {
+    "class": "not-for-app",
+    "area": "sources",
+    "why": "bulk create for importers and agents",
+    "spec": "docs/contributor_manual/specs/importer/importer.md",
+    "action": "entity.bulk_upsert",
+    "user": "importers and agents"
+  },
+  "POST /api/export/catalogue-workbook": {
+    "class": "app-todo",
+    "area": "export",
+    "why": "the catalogue workbook of a folder or project (catalogue.export.app-doors)",
+    "spec": "docs/contributor_manual/specs/source/catalogue-export.md",
+    "surface": "File > Export; folder context menu",
+    "surface_home": "drafted"
+  },
+  "POST /api/export/excel": {
+    "class": "merge",
+    "area": "export",
+    "why": "one route per format (thirteen in the family, five uncalled); two of them write to a path on the server",
+    "spec": "docs/contributor_manual/specs/export/exporter.md",
+    "target": "one export door with a format field, and kept exports (/api/export/kept)",
+    "issue": "to-file"
+  },
+  "POST /api/export/jsonl": {
+    "class": "merge",
+    "area": "export",
+    "why": "one route per format (thirteen in the family, five uncalled); two of them write to a path on the server",
+    "spec": "docs/contributor_manual/specs/export/exporter.md",
+    "target": "one export door with a format field, and kept exports (/api/export/kept)",
+    "issue": "to-file"
+  },
+  "POST /api/export/markdown-folder": {
+    "class": "merge",
+    "area": "export",
+    "why": "one route per format (thirteen in the family, five uncalled); two of them write to a path on the server",
+    "spec": "docs/contributor_manual/specs/export/exporter.md",
+    "target": "one export door with a format field, and kept exports (/api/export/kept)",
+    "issue": "to-file"
+  },
+  "POST /api/export/parquet": {
+    "class": "merge",
+    "area": "export",
+    "why": "one route per format (thirteen in the family, five uncalled); two of them write to a path on the server",
+    "spec": "docs/contributor_manual/specs/export/exporter.md",
+    "target": "one export door with a format field, and kept exports (/api/export/kept)",
+    "issue": "to-file"
+  },
+  "POST /api/export/training": {
+    "class": "merge",
+    "area": "export",
+    "why": "one route per format (thirteen in the family, five uncalled); two of them write to a path on the server",
+    "spec": "docs/contributor_manual/specs/export/exporter.md",
+    "target": "one export door with a format field, and kept exports (/api/export/kept)",
+    "issue": "to-file"
+  },
+  "POST /api/folders/{entity_type}/folders": {
+    "class": "remove",
+    "area": "library",
+    "why": "generic folders for workflows, saved searches and conversations; no caller (one-path.contract.route-modules-folders-and-memory); the app uses /api/workflows/folders and per-kind reorder routes",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "/api/workflows/folders, /api/search/saved/reorder",
+    "issue": "to-file"
+  },
+  "POST /api/hands": {
+    "class": "not-for-app",
+    "area": "readings",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action hand.create, hand.attribute(_many), hand.unattribute(_many)",
+    "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
+    "app_reach": "action:hand.*",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/hands/attributions": {
+    "class": "not-for-app",
+    "area": "readings",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action hand.create, hand.attribute(_many), hand.unattribute(_many)",
+    "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
+    "app_reach": "action:hand.*",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/hands/attributions/{attribution_id}/withdraw": {
+    "class": "not-for-app",
+    "area": "readings",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action hand.create, hand.attribute(_many), hand.unattribute(_many)",
+    "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
+    "app_reach": "action:hand.*",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/hands/{hand_id}/withdraw": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "withdrawing a hand",
+    "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
+    "surface": "Inspector, Hand section",
+    "surface_home": "drafted"
+  },
+  "POST /api/hermeneutics/circle-state": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "action": "circle_state.create",
+    "surface_home": "unclear"
+  },
+  "POST /api/hermeneutics/circle-state/{state_id}/backtrack": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "action": "circle_state.backtrack",
+    "surface_home": "unclear"
+  },
+  "POST /api/hermeneutics/circle-state/{state_id}/navigate": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "action": "circle_state.navigate",
+    "surface_home": "unclear"
+  },
+  "POST /api/hermeneutics/frameworks": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "action": "framework.create",
+    "surface_home": "unclear"
+  },
+  "POST /api/hermeneutics/patterns": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "action": "pattern.create",
+    "surface_home": "unclear"
+  },
+  "POST /api/hermeneutics/patterns/{pattern_id}/claims/{claim_id}": {
+    "class": "app-todo",
+    "area": "interpretation",
+    "why": "frameworks, patterns, the circle and one interpretation: the historian's own readings; the family name should become /api/interpretations",
+    "spec": "docs/contributor_manual/specs/kg/hermeneutic-layer.md",
+    "surface": "Inspector, Interpretation section; Explore > Concepts",
+    "action": "pattern.add_claim",
+    "surface_home": "unclear"
+  },
+  "POST /api/hpc/clusters/{cluster_id}/dry-run-submit": {
+    "class": "not-for-app",
+    "area": "models",
+    "why": "an operator's dry run of a cluster submission through the MCP",
+    "spec": "docs/contributor_manual/specs/compute/hpc-runner-acenet.md",
+    "user": "an operator, through the MCP"
+  },
+  "POST /api/hpc/clusters/{cluster_id}/test": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "a cluster's detail, key, test and removal",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "surface": "Models window, Clusters rows",
+    "surface_home": "drafted"
+  },
+  "POST /api/images/crops/batch": {
+    "class": "remove",
+    "area": "sources",
+    "why": "server batch crop with no consumer (#3677); batch-apply does batch image work",
+    "spec": "no spec",
+    "replaced_by": "POST /api/images/batch-apply",
+    "issue": "to-file"
+  },
+  "POST /api/images/{document_id}/split": {
+    "class": "app-todo",
+    "area": "sources",
+    "why": "splitting a two-page image into pages and taking it back; actions image.split and image.unsplit exist",
+    "spec": "docs/contributor_manual/specs/ui/preview-image-editing.md",
+    "surface": "Preview image editing tools",
+    "surface_home": "drafted"
+  },
+  "POST /api/images/{document_id}/uncrop": {
+    "class": "app-todo",
+    "area": "sources",
+    "why": "splitting a two-page image into pages and taking it back; actions image.split and image.unsplit exist",
+    "spec": "docs/contributor_manual/specs/ui/preview-image-editing.md",
+    "surface": "Preview image editing tools",
+    "surface_home": "drafted"
+  },
+  "POST /api/images/{document_id}/unsplit": {
+    "class": "app-todo",
+    "area": "sources",
+    "why": "splitting a two-page image into pages and taking it back; actions image.split and image.unsplit exist",
+    "spec": "docs/contributor_manual/specs/ui/preview-image-editing.md",
+    "surface": "Preview image editing tools",
+    "surface_home": "drafted"
+  },
+  "POST /api/ingest/xlsx": {
+    "class": "app-todo",
+    "area": "sources",
+    "why": "importing a spreadsheet; action import.xlsx exists",
+    "spec": "docs/contributor_manual/specs/importer/importer.md",
+    "surface": "File > Import",
+    "action": "import.xlsx",
+    "surface_home": "drafted"
+  },
+  "POST /api/kg/claims/dedupe": {
+    "class": "app-todo",
+    "area": "knowledge",
+    "why": "planning and applying a batch dedupe of names and statements",
+    "spec": "docs/contributor_manual/specs/kg/review-names-and-statements.md",
+    "surface": "Review window: Find Duplicates",
+    "action": "claim.merge",
+    "surface_home": "drafted"
+  },
+  "POST /api/library/links": {
+    "class": "remove",
+    "area": "sources",
+    "why": "second link record beside the one typed link (one-path.contract.route-modules-links-and-comments)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "/api/links",
+    "issue": "to-file"
+  },
+  "POST /api/local-inference/profiles/validate": {
+    "class": "merge",
+    "area": "models",
+    "why": "five families describe models on this Mac (local-inference, local-models, providers/local-runtimes, activity/models, settings/model-profiles); Kraken is one more runtime, not its own trio of routes",
+    "spec": "docs/contributor_manual/specs/ai/local-runtimes.md",
+    "target": "one /api/models area: runtimes, installed models, run settings",
+    "issue": "to-file"
+  },
+  "POST /api/local-inference/profiles/{profile_id}/health": {
+    "class": "merge",
+    "area": "models",
+    "why": "five families describe models on this Mac (local-inference, local-models, providers/local-runtimes, activity/models, settings/model-profiles); Kraken is one more runtime, not its own trio of routes",
+    "spec": "docs/contributor_manual/specs/ai/local-runtimes.md",
+    "target": "one /api/models area: runtimes, installed models, run settings",
+    "issue": "to-file"
+  },
+  "POST /api/local-models/kraken/install": {
+    "class": "merge",
+    "area": "models",
+    "why": "five families describe models on this Mac (local-inference, local-models, providers/local-runtimes, activity/models, settings/model-profiles); Kraken is one more runtime, not its own trio of routes",
+    "spec": "docs/contributor_manual/specs/ai/local-runtimes.md",
+    "target": "one /api/models area: runtimes, installed models, run settings",
+    "issue": "to-file"
+  },
+  "POST /api/migrations/rollback": {
+    "class": "remove",
+    "area": "system",
+    "why": "runner behind /api/migrations is one of four migration mechanisms and has no hand-written caller (one-path.leftovers.engine-migrations)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "schema migration at open (db/migrations/schema.py)",
+    "action": "migration.rollback",
+    "issue": "to-file"
+  },
+  "POST /api/migrations/run": {
+    "class": "remove",
+    "area": "system",
+    "why": "runner behind /api/migrations is one of four migration mechanisms and has no hand-written caller (one-path.leftovers.engine-migrations)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "schema migration at open (db/migrations/schema.py)",
+    "action": "migration.run",
+    "issue": "to-file"
+  },
+  "POST /api/migrations/validate": {
+    "class": "remove",
+    "area": "system",
+    "why": "runner behind /api/migrations is one of four migration mechanisms and has no hand-written caller (one-path.leftovers.engine-migrations)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "schema migration at open (db/migrations/schema.py)",
+    "issue": "to-file"
+  },
+  "POST /api/model-comparison/compare-node/apply": {
+    "class": "merge",
+    "area": "models",
+    "why": "a third way to compare models beside recipe bake-offs and evaluation runs",
+    "spec": "docs/contributor_manual/specs/source/readers.md",
+    "target": "/api/recipes/project/bakeoffs and /api/evaluation",
+    "issue": "to-file"
+  },
+  "POST /api/model-comparison/compare-workflow": {
+    "class": "merge",
+    "area": "models",
+    "why": "a third way to compare models beside recipe bake-offs and evaluation runs",
+    "spec": "docs/contributor_manual/specs/source/readers.md",
+    "target": "/api/recipes/project/bakeoffs and /api/evaluation",
+    "issue": "to-file"
+  },
+  "POST /api/model-comparison/recommend-models": {
+    "class": "merge",
+    "area": "models",
+    "why": "a third way to compare models beside recipe bake-offs and evaluation runs",
+    "spec": "docs/contributor_manual/specs/source/readers.md",
+    "target": "/api/recipes/project/bakeoffs and /api/evaluation",
+    "issue": "to-file"
+  },
+  "POST /api/notes/{note_id}/links": {
+    "class": "merge",
+    "area": "knowledge",
+    "why": "one more link record beside the one typed link",
+    "spec": "docs/contributor_manual/specs/source/build-notes-readings-cascade-orders.md",
+    "target": "/api/links",
+    "issue": "to-file"
+  },
+  "POST /api/policies/orchestration": {
+    "class": "remove",
+    "area": "system",
+    "why": "agent write policy rules never called (one-path.contract.route-modules-orchestration)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "role checks of the audited action layer",
+    "issue": "to-file"
+  },
+  "POST /api/policies/orchestration/evaluate": {
+    "class": "remove",
+    "area": "system",
+    "why": "agent write policy rules never called (one-path.contract.route-modules-orchestration)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "role checks of the audited action layer",
+    "issue": "to-file"
+  },
+  "POST /api/projects": {
+    "class": "remove",
+    "area": "library",
+    "why": "the #918 research-workspace grouping never reached the app (one-path.contract.route-modules-georeference-and-projects); it also takes the word project, which now means the thing a person opens",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "sets on a board (/api/organize/sets) and research projects (/api/research/projects)",
+    "issue": "to-file"
+  },
+  "POST /api/projects/{project_id}/include": {
+    "class": "remove",
+    "area": "library",
+    "why": "the #918 research-workspace grouping never reached the app (one-path.contract.route-modules-georeference-and-projects); it also takes the word project, which now means the thing a person opens",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "sets on a board (/api/organize/sets) and research projects (/api/research/projects)",
+    "issue": "to-file"
+  },
+  "POST /api/registry/unicode-collisions/merge": {
+    "class": "app-todo",
+    "area": "library",
+    "why": "two libraries whose names differ only by Unicode form: the prompt to merge them is not built (#3075)",
+    "spec": "no spec",
+    "surface": "alert at open; File menu",
+    "action": "library.unicode_merge",
+    "surface_home": "drafted"
+  },
+  "POST /api/registry/update-access": {
+    "class": "remove",
+    "area": "library",
+    "why": "marks a library as accessed so the CLI can sort by recency; opening one should record it",
+    "spec": "no spec",
+    "replaced_by": "POST /api/registry/add (records access)",
+    "issue": "to-file"
+  },
+  "POST /api/research/tools/browser-navigate": {
+    "class": "not-for-app",
+    "area": "research",
+    "why": "run by the research agent's tools on the server",
+    "spec": "docs/contributor_manual/specs/ui/research-agent.md",
+    "user": "the research agent's tools on the server"
+  },
+  "POST /api/research/tools/document-fetch": {
+    "class": "not-for-app",
+    "area": "research",
+    "why": "run by the research agent's tools on the server",
+    "spec": "docs/contributor_manual/specs/ui/research-agent.md",
+    "user": "the research agent's tools on the server"
+  },
+  "POST /api/search/explain": {
+    "class": "remove",
+    "area": "search",
+    "why": "debug and explanation routes with no caller (one-path.contract.route-modules-explain-and-cache)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "nothing",
+    "issue": "to-file"
+  },
+  "POST /api/search/stream": {
+    "class": "merge",
+    "area": "search",
+    "why": "streaming search as a second search route; no app caller",
+    "spec": "docs/contributor_manual/specs/ui/search.md",
+    "target": "POST /api/search (streamed answer on the one door)",
+    "issue": "to-file"
+  },
+  "POST /api/segments/bulk": {
+    "class": "not-for-app",
+    "area": "sources",
+    "why": "bulk create for importers and agents",
+    "spec": "docs/contributor_manual/specs/importer/importer.md",
+    "action": "segment.create_many",
+    "user": "importers and agents"
+  },
+  "POST /api/segments/carry": {
+    "class": "app-todo",
+    "area": "segments",
+    "why": "proposing a match between passes and carrying a reading across it; the app only accepts and rejects",
+    "spec": "docs/contributor_manual/specs/source/segment-actions.md",
+    "surface": "Segment editor, gathered list",
+    "action": "segment.carry",
+    "surface_home": "drafted"
+  },
+  "POST /api/segments/matches": {
+    "class": "app-todo",
+    "area": "segments",
+    "why": "proposing a match between passes and carrying a reading across it; the app only accepts and rejects",
+    "spec": "docs/contributor_manual/specs/source/segment-actions.md",
+    "surface": "Segment editor, gathered list",
+    "action": "segment.match_propose",
+    "surface_home": "drafted"
+  },
+  "POST /api/segments/passes": {
+    "class": "not-for-app",
+    "area": "segments",
+    "why": "a pass is made by a recipe step or an agent, not by hand",
+    "spec": "docs/contributor_manual/specs/source/segments-and-geometry.md",
+    "action": "segment.pass_create",
+    "user": "recipe steps and agents"
+  },
+  "POST /api/segments/undelete": {
+    "class": "not-for-app",
+    "area": "segments",
+    "why": "the app takes a delete back with Undo (POST /api/actions/audit/undo); the route is for the CLI and MCP",
+    "spec": "docs/contributor_manual/specs/source/segment-actions.md",
+    "action": "segment.undelete",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/settings/ai-defaults/repair": {
+    "class": "not-for-app",
+    "area": "system",
+    "why": "maintenance run by an operator from the CLI",
+    "spec": "no spec",
+    "user": "an operator, from the CLI"
+  },
+  "POST /api/settings/model-profiles": {
+    "class": "remove",
+    "area": "models",
+    "why": "model profiles (#2058) never got a caller; provider refs and local-inference profiles do the job",
+    "spec": "no spec",
+    "replaced_by": "/api/providers/refs",
+    "issue": "to-file"
+  },
+  "POST /api/signs": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "declaring and withdrawing a sign of a script",
+    "spec": "docs/contributor_manual/specs/source/languages-scripts-signs.md",
+    "surface": "sign list (Inspector or its own table)",
+    "action": "sign.declare",
+    "surface_home": "unclear"
+  },
+  "POST /api/signs/{sign_id}/withdraw": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "declaring and withdrawing a sign of a script",
+    "spec": "docs/contributor_manual/specs/source/languages-scripts-signs.md",
+    "surface": "sign list (Inspector or its own table)",
+    "action": "sign.withdraw",
+    "surface_home": "unclear"
+  },
+  "POST /api/storage/regenerate-missing": {
+    "class": "not-for-app",
+    "area": "system",
+    "why": "maintenance run by an operator from the CLI",
+    "spec": "no spec",
+    "user": "an operator, from the CLI"
+  },
+  "POST /api/tasks/kg-metrics": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "POST /api/tasks/metrics": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "POST /api/tasks/reanchor": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "POST /api/tasks/reindex": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "POST /api/tasks/vector-repair": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "POST /api/tasks/{task_id}/cancel": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second door onto the job table (one-path, owned by activity.every-kind-reports); status, list and cancel fold into jobs, each start becomes an action that reports as a job",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "/api/activity/jobs + actions (search.reindex and the maintenance actions)",
+    "issue": "to-file"
+  },
+  "PUT /api/actions/{action_id}": {
+    "class": "remove",
+    "area": "system",
+    "why": "belongs to the Action library (saved node templates) whose app views one-path Step 1.7 deletes; no caller",
+    "spec": "no spec",
+    "replaced_by": "nothing (Action library retires; /api/actions keeps only invoke, registry, audit)",
+    "issue": "to-file"
+  },
+  "PUT /api/documents/{doc_id}/notes": {
+    "class": "merge",
+    "area": "sources",
+    "why": "a fourth kind of note beside /api/notes, research notes and agent memory",
+    "spec": "no spec",
+    "target": "/api/notes (a note linked to the document)",
+    "issue": "to-file"
+  },
+  "PUT /api/documents/{doc_id}/page-ranges": {
+    "class": "merge",
+    "area": "sources",
+    "why": "page ranges inside a document (#1378) predate Find the Documents and the segment store, which now say where a document starts and ends",
+    "spec": "docs/contributor_manual/specs/source/finding-documents.md",
+    "target": "/api/find-documents proposals and adjustments",
+    "issue": "to-file"
+  },
+  "PUT /api/folders/{entity_type}/folders": {
+    "class": "remove",
+    "area": "library",
+    "why": "generic folders for workflows, saved searches and conversations; no caller (one-path.contract.route-modules-folders-and-memory); the app uses /api/workflows/folders and per-kind reorder routes",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "/api/workflows/folders, /api/search/saved/reorder",
+    "issue": "to-file"
+  },
+  "PUT /api/folders/{entity_type}/move": {
+    "class": "remove",
+    "area": "library",
+    "why": "generic folders for workflows, saved searches and conversations; no caller (one-path.contract.route-modules-folders-and-memory); the app uses /api/workflows/folders and per-kind reorder routes",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "/api/workflows/folders, /api/search/saved/reorder",
+    "issue": "to-file"
+  },
+  "PUT /api/georeference/passes/{pass_id}/transformation": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "georeferencing a map and reading its shapes (one-path also lists georeference.py for removal: owner question)",
+    "spec": "docs/contributor_manual/specs/source/maps-and-georeference.md",
+    "surface": "map pane",
+    "action": "georef.set_transformation",
+    "surface_home": "unclear"
+  },
+  "PUT /api/integrations/tinderbox/notes/{external_id}/attributes": {
+    "class": "remove",
+    "area": "integrations",
+    "why": "no caller; the integrations service is tests-only on the app side (one-path Step 2.3)",
+    "spec": "no spec",
+    "replaced_by": "POST /api/integrations/tinderbox/notes",
+    "issue": "to-file"
+  },
+  "PUT /api/settings/model-profiles/{profile_id}": {
+    "class": "remove",
+    "area": "models",
+    "why": "model profiles (#2058) never got a caller; provider refs and local-inference profiles do the job",
+    "spec": "no spec",
+    "replaced_by": "/api/providers/refs",
+    "issue": "to-file"
+  },
+  "PUT /api/source-settings": {
+    "class": "not-for-app",
+    "area": "sources",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action source_setting.set",
+    "spec": "no spec",
+    "app_reach": "action:source_setting.set",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/training/kraken": {
+    "class": "not-for-app",
+    "area": "models",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action training.start, training.start_here, training.start_vision_lora, by the action name the server offers (RecipeSetupStore+Training)",
+    "spec": "docs/contributor_manual/specs/ui/training-window.md",
+    "action": "training.start",
+    "user": "the CLI and MCP"
+  },
+  "GET /api/training/jobs/{job_id}": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "a training job's state, and stopping it",
+    "spec": "docs/contributor_manual/specs/ui/training-window.md",
+    "surface": "Training window; Activity row",
+    "surface_home": "drafted"
+  },
+  "POST /api/training/jobs/{job_id}/cancel": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "a training job's state, and stopping it",
+    "spec": "docs/contributor_manual/specs/ui/training-window.md",
+    "surface": "Training window; Activity row",
+    "action": "training.cancel",
+    "surface_home": "drafted"
+  },
+  "POST /api/training/vision-lora": {
+    "class": "not-for-app",
+    "area": "models",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action training.start, training.start_here, training.start_vision_lora, by the action name the server offers (RecipeSetupStore+Training)",
+    "spec": "docs/contributor_manual/specs/ui/training-window.md",
+    "action": "training.start_vision_lora",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/reading-at-scale": {
+    "class": "merge",
+    "area": "recipes",
+    "why": "a separate start for reading on Hugging Face Jobs; a recipe step put on a place is the one way to run it",
+    "spec": "docs/contributor_manual/specs/compute/recipe-steps-at-scale.md",
+    "action": "reading.start_at_scale",
+    "target": "a recipe run whose step has a place (POST /api/recipes/project/steps/place)",
+    "issue": "to-file"
+  },
+  "POST /api/training/reasons": {
+    "class": "not-for-app",
+    "area": "models",
+    "why": "the reasons experiment (#4642), run by the operator and agents through the MCP",
+    "spec": "docs/contributor_manual/specs/compute/correct-measure-distil.md",
+    "action": "training.gather_reasons",
+    "user": "the operator and agents, through the MCP"
+  },
+  "GET /api/training/reasons/{job_id}": {
+    "class": "not-for-app",
+    "area": "models",
+    "why": "the reasons experiment (#4642), run by the operator and agents through the MCP",
+    "spec": "docs/contributor_manual/specs/compute/correct-measure-distil.md",
+    "user": "the operator and agents, through the MCP"
+  },
+  "POST /api/training/reasons/{job_id}/cancel": {
+    "class": "not-for-app",
+    "area": "models",
+    "why": "the reasons experiment (#4642), run by the operator and agents through the MCP",
+    "spec": "docs/contributor_manual/specs/compute/correct-measure-distil.md",
+    "action": "training.cancel_reasons",
+    "user": "the operator and agents, through the MCP"
+  },
+  "POST /api/training/reasons-ab": {
+    "class": "not-for-app",
+    "area": "models",
+    "why": "the reasons experiment (#4642), run by the operator and agents through the MCP",
+    "spec": "docs/contributor_manual/specs/compute/correct-measure-distil.md",
+    "action": "training.measure_reasons_ab",
+    "user": "the operator and agents, through the MCP"
+  },
+  "GET /api/training/reasons-ab/{job_id}": {
+    "class": "not-for-app",
+    "area": "models",
+    "why": "the reasons experiment (#4642), run by the operator and agents through the MCP",
+    "spec": "docs/contributor_manual/specs/compute/correct-measure-distil.md",
+    "user": "the operator and agents, through the MCP"
+  },
+  "POST /api/check/runs": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "starting and stopping a check of a layer's proposals; actions check.run and check.cancel exist",
+    "spec": "docs/contributor_manual/specs/source/checking.md",
+    "surface": "check review surface; Activity row",
+    "action": "check.run",
+    "surface_home": "unclear"
+  },
+  "POST /api/check/runs/{job_id}/cancel": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "starting and stopping a check of a layer's proposals; actions check.run and check.cancel exist",
+    "spec": "docs/contributor_manual/specs/source/checking.md",
+    "surface": "check review surface; Activity row",
+    "action": "check.cancel",
+    "surface_home": "unclear"
+  },
+  "POST /api/evaluation/runs": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "scoring trained and stock models on the marked pages; action evaluation.run exists",
+    "spec": "docs/contributor_manual/specs/compute/training-and-evaluation.md",
+    "surface": "Models window, model card: Test",
+    "action": "evaluation.run",
+    "surface_home": "drafted"
+  },
+  "GET /api/evaluation/runs/{job_id}": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "scoring trained and stock models on the marked pages; action evaluation.run exists",
+    "spec": "docs/contributor_manual/specs/compute/training-and-evaluation.md",
+    "surface": "Models window, model card: Test",
+    "surface_home": "drafted"
+  },
+  "POST /api/mcp/tools/check/verdicts": {
+    "class": "remove",
+    "area": "readings",
+    "why": "MCP-only duplicate of the verdict route the app calls (one-path.contract.route-modules-explain-and-cache)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "POST /api/check/verdicts",
+    "action": "check.verdict",
+    "issue": "to-file"
+  },
+  "GET /api/training/set": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "what a training set from these pages would hold, before it is sent",
+    "spec": "docs/contributor_manual/specs/compute/training-and-evaluation.md",
+    "surface": "Training window, model card",
+    "surface_home": "drafted"
+  },
+  "PUT /api/segments/passes/{pass_id}/ground-truth": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "Mark as Ground Truth on a region, a pass or a reading",
+    "spec": "docs/contributor_manual/specs/source/ground-truth.md",
+    "surface": "Segment editor and Reader context menus; Inspector",
+    "action": "segment.pass_ground_truth",
+    "surface_home": "drafted"
+  },
+  "POST /api/registry/release": {
+    "class": "not-for-app",
+    "area": "library",
+    "why": "agent and operator actions through the CLI and MCP; the app opens and closes from its sidebar",
+    "spec": "no spec",
+    "action": "library.release",
+    "user": "agents and operators, through the CLI and MCP"
+  },
+  "GET /api/canvas/folders/{folder_id}/canvas-picture": {
+    "class": "not-for-app",
+    "area": "explore",
+    "why": "an agent's look at a board (MCP image); the app draws the board itself",
+    "spec": "docs/contributor_manual/specs/ui/canvas-organize.md",
+    "user": "agents, through the MCP"
+  },
+  "GET /api/registry/resolve": {
+    "class": "not-for-app",
+    "area": "library",
+    "why": "agent and operator actions through the CLI and MCP; the app opens and closes from its sidebar",
+    "spec": "no spec",
+    "user": "agents and operators, through the CLI and MCP"
+  },
+  "GET /api/find-documents/runs/{job_id}": {
+    "class": "app-todo",
+    "area": "sources",
+    "why": "reading a run and its proposals, and the score with auto-accept",
+    "spec": "docs/contributor_manual/specs/source/finding-documents.md",
+    "surface": "Canvas proposals; Organise > Find the Documents",
+    "surface_home": "drafted"
+  },
+  "GET /api/find-documents/proposals/{proposal_id}": {
+    "class": "app-todo",
+    "area": "sources",
+    "why": "reading a run and its proposals, and the score with auto-accept",
+    "spec": "docs/contributor_manual/specs/source/finding-documents.md",
+    "surface": "Canvas proposals; Organise > Find the Documents",
+    "surface_home": "drafted"
+  },
+  "POST /api/find-documents/proposals/{proposal_id}/split": {
+    "class": "not-for-app",
+    "area": "sources",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action finddocs.*",
+    "spec": "docs/contributor_manual/specs/source/finding-documents.md",
+    "app_reach": "action:finddocs.accept|finddocs.reject|finddocs.join|finddocs.move_page|finddocs.split",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/find-documents/proposals/{proposal_id}/join": {
+    "class": "not-for-app",
+    "area": "sources",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action finddocs.*",
+    "spec": "docs/contributor_manual/specs/source/finding-documents.md",
+    "app_reach": "action:finddocs.accept|finddocs.reject|finddocs.join|finddocs.move_page|finddocs.split",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/find-documents/proposals/{proposal_id}/move-page": {
+    "class": "not-for-app",
+    "area": "sources",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action finddocs.*",
+    "spec": "docs/contributor_manual/specs/source/finding-documents.md",
+    "app_reach": "action:finddocs.accept|finddocs.reject|finddocs.join|finddocs.move_page|finddocs.split",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/find-documents/score": {
+    "class": "app-todo",
+    "area": "sources",
+    "why": "reading a run and its proposals, and the score with auto-accept",
+    "spec": "docs/contributor_manual/specs/source/finding-documents.md",
+    "surface": "Canvas proposals; Organise > Find the Documents",
+    "action": "finddocs.score",
+    "surface_home": "drafted"
+  },
+  "GET /api/find-documents/score": {
+    "class": "app-todo",
+    "area": "sources",
+    "why": "reading a run and its proposals, and the score with auto-accept",
+    "spec": "docs/contributor_manual/specs/source/finding-documents.md",
+    "surface": "Canvas proposals; Organise > Find the Documents",
+    "surface_home": "drafted"
+  },
+  "GET /api/recipes/project/runs/{job_id}/summary": {
+    "class": "not-for-app",
+    "area": "recipes",
+    "why": "the CLI and MCP read of a summary the app reads on the run's job node",
+    "spec": "docs/contributor_manual/specs/source/recipes-run.md",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/claims/batch/transition": {
+    "class": "app-todo",
+    "area": "knowledge",
+    "why": "changing the state of many statements at once; action claim.batch_transition exists",
+    "spec": "docs/contributor_manual/specs/kg/kg-tables.md",
+    "surface": "statements table, bulk bar",
+    "action": "claim.batch_transition",
+    "surface_home": "drafted"
+  },
+  "GET /api/recipes/project/automatic": {
+    "class": "merge",
+    "area": "recipes",
+    "why": "what runs by itself: under the 2026-12-10 ruling only the chosen recipe's steps run, so this is a field of the start plan",
+    "spec": "docs/contributor_manual/specs/source/recipes-run.md",
+    "target": "GET /api/recipes/project/start",
+    "issue": "to-file"
+  },
+  "POST /api/training/regions/here": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "fine-tuning a layout model on a folder's regions",
+    "spec": "docs/contributor_manual/specs/ui/training-window.md",
+    "surface": "Training window; folder context menu: Train",
+    "action": "training.start_regions_here",
+    "surface_home": "drafted"
+  },
+  "DELETE /api/documents/transfer/incoming/{transfer_id}": {
+    "class": "not-for-app",
+    "area": "sharing",
+    "why": "server-to-server: a far Fichero Server calls these to deliver a copy",
+    "spec": "docs/contributor_manual/specs/source/moving-between-projects.md",
+    "user": "a far Fichero Server"
+  },
+  "GET /api/machines": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "copying between Macs: pairing with another Mac and sending to it",
+    "spec": "docs/contributor_manual/specs/source/moving-between-projects.md",
+    "surface": "Copy to Another Mac sheet; Settings > Sharing, Macs",
+    "surface_home": "drafted"
+  },
+  "POST /api/documents/transfer/incoming": {
+    "class": "not-for-app",
+    "area": "sharing",
+    "why": "server-to-server: a far Fichero Server calls these to deliver a copy",
+    "spec": "docs/contributor_manual/specs/source/moving-between-projects.md",
+    "user": "a far Fichero Server"
+  },
+  "POST /api/documents/transfer/incoming/{transfer_id}/land": {
+    "class": "not-for-app",
+    "area": "sharing",
+    "why": "server-to-server: a far Fichero Server calls these to deliver a copy",
+    "spec": "docs/contributor_manual/specs/source/moving-between-projects.md",
+    "user": "a far Fichero Server"
+  },
+  "POST /api/documents/transfer/to-machine": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "copying between Macs: pairing with another Mac and sending to it",
+    "spec": "docs/contributor_manual/specs/source/moving-between-projects.md",
+    "surface": "Copy to Another Mac sheet; Settings > Sharing, Macs",
+    "surface_home": "drafted"
+  },
+  "DELETE /api/machines/{machine_id}": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "copying between Macs: pairing with another Mac and sending to it",
+    "spec": "docs/contributor_manual/specs/source/moving-between-projects.md",
+    "surface": "Copy to Another Mac sheet; Settings > Sharing, Macs",
+    "surface_home": "drafted"
+  },
+  "POST /api/machines/pair": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "copying between Macs: pairing with another Mac and sending to it",
+    "spec": "docs/contributor_manual/specs/source/moving-between-projects.md",
+    "surface": "Copy to Another Mac sheet; Settings > Sharing, Macs",
+    "surface_home": "drafted"
+  },
+  "PUT /api/documents/transfer/incoming/{transfer_id}/objects/{sha256}": {
+    "class": "not-for-app",
+    "area": "sharing",
+    "why": "server-to-server: a far Fichero Server calls these to deliver a copy",
+    "spec": "docs/contributor_manual/specs/source/moving-between-projects.md",
+    "user": "a far Fichero Server"
+  },
+  "POST /api/documents/copy-into-project": {
+    "class": "not-for-app",
+    "area": "sources",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action document.copy_into_project (ledger claim; the static scan does not find the name in Swift, verify)",
+    "spec": "docs/contributor_manual/specs/source/moving-between-projects.md",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/documents/relink-originals": {
+    "class": "not-for-app",
+    "area": "sources",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action document.relink_originals",
+    "spec": "no spec",
+    "app_reach": "action:document.relink_originals",
+    "user": "the CLI and MCP"
+  },
+  "GET /api/actions/registry/{name}": {
+    "class": "not-for-app",
+    "area": "system",
+    "why": "the action registry read by agents, the CLI and the AppleScript verb generator",
+    "spec": "docs/contributor_manual/specs/harness/audited-action-layer.md",
+    "user": "agents, the CLI and the AppleScript verb generator"
+  },
+  "PUT /api/recipes/samples": {
+    "class": "app-todo",
+    "area": "recipes",
+    "why": "swapping a sample page in Set Up",
+    "spec": "docs/contributor_manual/specs/source/wide-onboarding.md",
+    "surface": "Set Up, samples",
+    "surface_home": "drafted"
+  },
+  "DELETE /api/hpc/clusters/{cluster_id}/key": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "a cluster's detail, key, test and removal",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "surface": "Models window, Clusters rows",
+    "surface_home": "drafted"
+  },
+  "PUT /api/hpc/clusters/{cluster_id}/key": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "a cluster's detail, key, test and removal",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "surface": "Models window, Clusters rows",
+    "surface_home": "drafted"
+  },
+  "POST /api/auth/local-clients/request": {
+    "class": "not-for-app",
+    "area": "sharing",
+    "why": "called by a local CLI or MCP client asking to connect",
+    "spec": "docs/contributor_manual/specs/transport/multiuser-always-on.md",
+    "user": "a local CLI or MCP client"
+  },
+  "POST /api/auth/local-clients/requests/{request_id}/decision": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "approving and switching local CLI and MCP clients has no app control",
+    "spec": "docs/contributor_manual/specs/transport/multiuser-always-on.md",
+    "surface": "Settings > Sharing, approval sheet",
+    "surface_home": "drafted"
+  },
+  "POST /api/auth/local-clients/register": {
+    "class": "not-for-app",
+    "area": "sharing",
+    "why": "called by a local CLI or MCP client asking to connect",
+    "spec": "docs/contributor_manual/specs/transport/multiuser-always-on.md",
+    "user": "a local CLI or MCP client"
+  },
+  "PUT /api/auth/local-clients/switches": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "approving and switching local CLI and MCP clients has no app control",
+    "spec": "docs/contributor_manual/specs/transport/multiuser-always-on.md",
+    "surface": "Settings > Sharing, approval sheet",
+    "surface_home": "drafted"
+  },
+  "GET /api/auth/local-clients/requests": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "approving and switching local CLI and MCP clients has no app control",
+    "spec": "docs/contributor_manual/specs/transport/multiuser-always-on.md",
+    "surface": "Settings > Sharing, approval sheet",
+    "surface_home": "drafted"
+  },
+  "GET /api/auth/local-clients/switches": {
+    "class": "app-todo",
+    "area": "sharing",
+    "why": "approving and switching local CLI and MCP clients has no app control",
+    "spec": "docs/contributor_manual/specs/transport/multiuser-always-on.md",
+    "surface": "Settings > Sharing, approval sheet",
+    "surface_home": "drafted"
+  },
+  "POST /api/recipes/cloud/accept-unpriced": {
+    "class": "app-todo",
+    "area": "recipes",
+    "why": "accepting a cloud model with no listed price, and taking that back",
+    "spec": "docs/contributor_manual/specs/ai/cloud-permission-and-spend.md",
+    "surface": "Start sheet; Settings, cloud",
+    "action": "cloud.accept_unpriced",
+    "surface_home": "drafted"
+  },
+  "POST /api/recipes/project/steps/use-readers": {
+    "class": "app-todo",
+    "area": "recipes",
+    "why": "choosing several readers for the step that finds where readers disagree",
+    "spec": "docs/contributor_manual/specs/source/readers.md",
+    "surface": "Recipe Designer, step card",
+    "action": "project.save_setup",
+    "surface_home": "drafted"
+  },
+  "POST /api/editorial/withdraw-many": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "batch withdraw of editorial marks on a multi-selection",
+    "spec": "docs/contributor_manual/specs/source/segment-metadata.md",
+    "surface": "Inspector, bulk section",
+    "action": "editorial.withdraw_many",
+    "surface_home": "drafted"
+  },
+  "POST /api/hands/attributions/many": {
+    "class": "not-for-app",
+    "area": "readings",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action hand.create, hand.attribute(_many), hand.unattribute(_many)",
+    "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
+    "app_reach": "action:hand.*",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/hands/attributions/withdraw-many": {
+    "class": "not-for-app",
+    "area": "readings",
+    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action hand.create, hand.attribute(_many), hand.unattribute(_many)",
+    "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
+    "app_reach": "action:hand.*",
+    "user": "the CLI and MCP"
+  },
+  "POST /api/recipes/project/steps/place": {
+    "class": "app-todo",
+    "area": "recipes",
+    "why": "choosing where a step runs (this Mac, a cluster, Hugging Face Jobs)",
+    "spec": "docs/contributor_manual/specs/compute/recipe-steps-at-scale.md",
+    "surface": "Recipe Designer, step card: Runs on",
+    "action": "project.save_setup",
+    "surface_home": "drafted"
+  },
+  "POST /api/workers": {
+    "class": "remove",
+    "area": "system",
+    "why": "dev-only worker control; the builder starts its own workers (one-path.engine.builder-owns-workers)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "fichero-builder",
+    "action": "worker.start",
+    "issue": "to-file"
+  },
+  "POST /api/workers/tell": {
+    "class": "remove",
+    "area": "system",
+    "why": "dev-only worker control; the builder starts its own workers (one-path.engine.builder-owns-workers)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "fichero-builder",
+    "action": "worker.tell",
+    "issue": "to-file"
+  },
+  "POST /api/workers/{job_id}/stop": {
+    "class": "remove",
+    "area": "system",
+    "why": "dev-only worker control; the builder starts its own workers (one-path.engine.builder-owns-workers)",
+    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
+    "replaced_by": "fichero-builder",
+    "action": "worker.stop",
+    "issue": "to-file"
+  },
+  "POST /api/workflow-execution/dry-run": {
+    "class": "app-todo",
+    "area": "recipes",
+    "why": "testing a recipe's checks without running it",
+    "spec": "docs/contributor_manual/specs/ui/workflows.md",
+    "surface": "Recipe Designer: Test",
+    "surface_home": "drafted"
+  },
+  "POST /api/activity/jobs/{job_id}/bug-report": {
+    "class": "app-todo",
+    "area": "activity",
+    "why": "Send a Bug Report on a failed run; waits on where the report goes",
+    "spec": "docs/contributor_manual/specs/compute/runner-reliability.md",
+    "surface": "Activity window, failed run row",
+    "surface_home": "drafted"
+  },
+  "GET /api/pair/addresses": {
+    "class": "remove",
+    "area": "sharing",
+    "why": "the app reads addresses from GET /api/pair/sharing since #6554; only the CLI still lists them",
+    "spec": "no spec",
+    "replaced_by": "GET /api/pair/sharing",
+    "issue": "to-file"
+  },
+  "GET /api/activity/models/run-settings/{runtime}": {
+    "class": "merge",
+    "area": "models",
+    "why": "per-runtime variant of the run-settings pair the app already calls; model settings do not belong under /api/activity",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "target": "GET|PUT /api/models/run-settings (one door, runtime as a field)",
+    "issue": "to-file"
+  },
+  "PUT /api/activity/models/run-settings/{runtime}": {
+    "class": "merge",
+    "area": "models",
+    "why": "per-runtime variant of the run-settings pair the app already calls; model settings do not belong under /api/activity",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "action": "models.set_run_settings",
+    "target": "GET|PUT /api/models/run-settings (one door, runtime as a field)",
+    "issue": "to-file"
+  },
+  "POST /api/segments/document/{doc_id}/text-layer": {
+    "class": "app-todo",
+    "area": "segments",
+    "why": "a PDF page's segments from its text layer; under the nothing-automatic ruling this is a recipe step with a button, not a silent import act",
+    "spec": "docs/contributor_manual/specs/ui/segment-editor.md",
+    "surface": "Segment editor; recipe step",
+    "surface_home": "drafted"
+  },
+  "DELETE /api/organize/orders/entries/{entry_id}": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "sets and item orders on a board: server done, app is canvas-organize Stage 2",
+    "spec": "docs/contributor_manual/specs/ui/canvas-organize.md",
+    "surface": "Canvas; sidebar for sets",
+    "action": "item_order.remove",
+    "surface_home": "drafted"
+  },
+  "DELETE /api/organize/orders/{order_id}": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "sets and item orders on a board: server done, app is canvas-organize Stage 2",
+    "spec": "docs/contributor_manual/specs/ui/canvas-organize.md",
+    "surface": "Canvas; sidebar for sets",
+    "action": "item_order.delete",
+    "surface_home": "drafted"
+  },
+  "DELETE /api/organize/sets/{set_id}": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "sets and item orders on a board: server done, app is canvas-organize Stage 2",
+    "spec": "docs/contributor_manual/specs/ui/canvas-organize.md",
+    "surface": "Canvas; sidebar for sets",
+    "action": "set.delete",
+    "surface_home": "drafted"
+  },
+  "GET /api/organize/folders/{folder_id}/filed-order": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "sets and item orders on a board: server done, app is canvas-organize Stage 2",
+    "spec": "docs/contributor_manual/specs/ui/canvas-organize.md",
+    "surface": "Canvas; sidebar for sets",
+    "surface_home": "drafted"
+  },
+  "GET /api/organize/folders/{folder_id}/relations": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "sets and item orders on a board: server done, app is canvas-organize Stage 2",
+    "spec": "docs/contributor_manual/specs/ui/canvas-organize.md",
+    "surface": "Canvas; sidebar for sets",
+    "surface_home": "drafted"
+  },
+  "GET /api/organize/orders/{order_id}/entries": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "sets and item orders on a board: server done, app is canvas-organize Stage 2",
+    "spec": "docs/contributor_manual/specs/ui/canvas-organize.md",
+    "surface": "Canvas; sidebar for sets",
+    "surface_home": "drafted"
+  },
+  "PATCH /api/organize/sets/{set_id}": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "sets and item orders on a board: server done, app is canvas-organize Stage 2",
+    "spec": "docs/contributor_manual/specs/ui/canvas-organize.md",
+    "surface": "Canvas; sidebar for sets",
+    "action": "set.rename",
+    "surface_home": "drafted"
+  },
+  "POST /api/organize/orders": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "sets and item orders on a board: server done, app is canvas-organize Stage 2",
+    "spec": "docs/contributor_manual/specs/ui/canvas-organize.md",
+    "surface": "Canvas; sidebar for sets",
+    "action": "item_order.create",
+    "surface_home": "drafted"
+  },
+  "POST /api/organize/orders/{order_id}/place": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "sets and item orders on a board: server done, app is canvas-organize Stage 2",
+    "spec": "docs/contributor_manual/specs/ui/canvas-organize.md",
+    "surface": "Canvas; sidebar for sets",
+    "action": "item_order.place",
+    "surface_home": "drafted"
+  },
+  "POST /api/organize/sets": {
+    "class": "app-todo",
+    "area": "explore",
+    "why": "sets and item orders on a board: server done, app is canvas-organize Stage 2",
+    "spec": "docs/contributor_manual/specs/ui/canvas-organize.md",
+    "surface": "Canvas; sidebar for sets",
+    "action": "set.create",
+    "surface_home": "drafted"
+  },
+  "POST /api/segments/ground-truth": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "Mark as Ground Truth on a region, a pass or a reading",
+    "spec": "docs/contributor_manual/specs/source/ground-truth.md",
+    "surface": "Segment editor and Reader context menus; Inspector",
+    "action": "segment.ground_truth",
+    "surface_home": "drafted"
+  },
+  "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": {
+    "class": "app-todo",
+    "area": "readings",
+    "why": "Mark as Ground Truth on a region, a pass or a reading",
+    "spec": "docs/contributor_manual/specs/source/ground-truth.md",
+    "surface": "Segment editor and Reader context menus; Inspector",
+    "action": "reading.ground_truth",
+    "surface_home": "drafted"
+  }
 }
