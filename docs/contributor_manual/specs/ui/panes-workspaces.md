@@ -783,7 +783,9 @@ the browse→read flow down the centre.
   Layout Order (Segments) pane's order picker: its orders, New Order…, New Flow…, Continue a Flow Here ▸, Delete This
   Order… (`ReadingOrderMenuContent`), sharing one state with the list's picker (`ReadingOrderPickerModel`), which keeps the
   dialogs and Previous / Next; the Inspector's Order list keeps its own menu. *Owner ruling 2026-11-28, later:* the layout order is chosen at the list's own head as well, its name the menu as before; both menus are the one list, one state.
-  Not seen in the running app. *Not built:* a visible name of what is shown on the head
+  Not seen in the running app. [GAP] (#6741, 2026-11-27 audit) choosing an order in `ReadingOrderMenuContent` calls
+  `store.choose` with `try?`, so a refused choice shows nothing; a test that a failed choose shows its error is owed.
+  *Not built:* a visible name of what is shown on the head
   (#6458). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneFocusButtonTests.swift`,
