@@ -9,7 +9,7 @@ struct PaneMenuAtTheLeftTests {
     @Test("Pane ▸ lists the seven panes in the owner's order")
     func paneSubmenuKinds() {
         #expect(PaneSpec.Kind.selectableKinds.map(\.title)
-            == ["Items", "Source", "Reader", "Segments", "Activity", "Activity Graphs", "Models & Cluster"])
+            == ["Items", "Source", "Reader", "Segments", "Activity", "Activity Graphs", "Models & Providers"])
     }
 
     @Test("the button names the pane, and says what is shown in its tooltip")

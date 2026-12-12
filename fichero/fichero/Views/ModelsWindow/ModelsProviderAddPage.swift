@@ -19,6 +19,9 @@ struct ModelsProviderAddPage: View {
         let words = ModelsProviderRules.addWords(for: row)
         Form {
             Section {
+                ModelsProviderHeader(row: row)
+            }
+            Section {
                 LabeledContent("What it is", value: words.what)
                 LabeledContent("Cost", value: words.cost)
                 LabeledContent("Reads", value: words.reads)

@@ -30,7 +30,7 @@ struct AISettingsPlacementTests {
 
     @Test("Settings keeps one link, which opens the Models window")
     func settingsKeepsTheLink() {
-        #expect(SettingsAIView.linkTitle == "Open Models & Cluster…")
+        #expect(SettingsAIView.linkTitle == "Open Models & Providers…")
     }
 
     @Test("with the build tier's models-tab gate off, Downloads is no row and Settings draws no providers list")

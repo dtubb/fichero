@@ -1,11 +1,11 @@
 import FicheroAPIClient
 import SwiftUI
 
-/// The Models and Cluster window's pane (`models.window.is-activitys-shape`, #6588): a source list (This Mac, Places, Work),
+/// The Models and Providers window's pane (`models.window.is-activitys-shape`, #6588): a source list (This Mac, Places, Work),
 /// the one table and the Inspector, drawn from `ModelsWindowModel` over the engine's one models answer. It decides nothing:
 /// the sections, the order, the badges and the Inspector's lines are the model's.
 struct ModelsPaneView: View {
-    /// True in the Models & Cluster window: its toolbar leads with Activity's run controls and ends with the search, at the
+    /// True in the Models & Providers window: its toolbar leads with Activity's run controls and ends with the search, at the
     /// top right. The pane mounted in the shell window keeps its bottom field and no run controls, because there the one
     /// toolbar search and the run controls are ContentView's (#3163).
     var ownWindow = false
@@ -75,6 +75,11 @@ struct ModelsPaneView: View {
                 Button { Task { await store?.finder.searchOnline() } } label: { Label("Search Online", systemImage: "network") }
                     .disabled(store == nil || store?.finder.isSearching == true)
                     .accessibilityIdentifier("models.toolbar.searchOnline")
+            }
+            ToolbarItem {
+                Button { item = ModelsWindowModel.addButtonItem } label: { Label("Add Provider", systemImage: "plus.circle") }
+                    .help("Add Provider")
+                    .accessibilityIdentifier("models.toolbar.addProvider")
             }
             ToolbarItem {
                 Button { addsModel = true } label: { Label("Add by id or URL…", systemImage: "plus") }
@@ -173,7 +178,7 @@ struct ModelsPaneView: View {
         let split = ModelsProviderRules.sidebarSplit(providers?.rows ?? [], query: search)
         let rows = section == .local ? split.local : split.cloud
         ForEach(rows) { row in
-            Label(row.name, systemImage: "shippingbox")
+            Label { Text(row.name) } icon: { ProviderLogoView(row: row, size: 18) }
                 .badge(row.state.needsYou ? Text(row.state.words) : Text?.none)
                 .tag(ModelsWindowModel.Item.providerPage(row.type))
                 .accessibilityIdentifier("models.sidebar.providerPage.\(row.type)")
@@ -188,6 +193,9 @@ struct ModelsPaneView: View {
         } else if providers != nil, rows.isEmpty, search.isEmpty {
             Text(section == .local ? "No local provider added yet" : "No cloud provider added yet")
                 .font(.caption).foregroundStyle(.secondary)
+            Button { item = ModelsWindowModel.addButtonItem } label: { Label("Add Provider…", systemImage: "plus") }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("models.sidebar.\(section.rawValue).addProvider")
         }
     }
 
@@ -258,12 +266,13 @@ struct ModelsPaneView: View {
 extension ModelsPaneView {
     // MARK: Providers
 
-    /// The find-and-add page: every provider, Added then Available, by the search (`models.providers.find`).
+    /// The Add Provider page: every catalog provider with its logo, Local then Cloud, with a search; choosing one opens its
+    /// key or address step (`models.providers.find`, `models.providers.add`).
     private var findProviderPage: some View {
-        let groups = ModelsProviderRules.groups(providers?.rows ?? [], query: search)
+        let sections = ModelsProviderRules.addPageSections(providers?.rows ?? [], query: search)
         return List {
-            Section("Added") { providerLines(groups.added, empty: "Nothing added matches.") }
-            Section("Available") { providerLines(groups.available, empty: "Nothing available matches.") }
+            Section("Local") { providerLines(sections.local, empty: "No local provider.") }
+            Section("Cloud") { providerLines(sections.cloud, empty: "No cloud provider.") }
         }
         .accessibilityIdentifier("models.providers.find")
     }
@@ -274,12 +283,16 @@ extension ModelsPaneView {
         }
         ForEach(rows) { row in
             Button { item = .providerPage(row.type) } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.name)
-                    Text("\(row.summary) · \(row.state.words)").font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    ProviderLogoView(row: row, size: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.name)
+                        Text("\(row.summary) · \(row.state.words)").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("models.providers.find.\(row.type)")
         }
     }
 
@@ -375,7 +388,7 @@ private struct ToolbarSearch: ViewModifier {
     }
 }
 
-#Preview("The Models and Cluster pane") {
+#Preview("The Models and Providers pane") {
     ModelsPaneView()
         .environment(LibraryManager.shared)
         .frame(width: 1100, height: 600)

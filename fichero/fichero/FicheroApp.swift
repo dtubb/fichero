@@ -469,17 +469,14 @@ struct FicheroApp: App {
                 #endif
                 // Log out of the multi-user session (#2021/#2022). Only shown when a session is active; clears the
                 // Keychain token and drops back to the login gate.
-                if appState.sessionStore.phase == .authenticated {
-                    Button(appState.sessionStore.currentUser.map { "Log Out \($0.username)…" } ?? "Log Out…") {
-                        Task { await appState.sessionStore.logout() }
-                    }
-                }
+                LogOutMenuButton(appState: appState)
                 Divider()
             }
 
-            // The Models & Cluster window has no commands of its own (a fourth `.newItem` replacement looped scenesDidChange).
-            CommandGroup(after: .windowList) {
-                Button(ModelsWindowModel.windowTitle) { openWindow(id: ModelsWindowModel.windowID) }
+            // The Models & Providers window has no commands of its own (a fourth `.newItem` replacement looped scenesDidChange).
+            // Its item sits in the singleton-windows section, directly under Activity's automatic item, with its own chord.
+            CommandGroup(after: .singleWindowList) {
+                ModelsWindowMenuButton()
             }
 
             // File menu - Database/Library management
@@ -664,7 +661,7 @@ struct FicheroApp: App {
 
         detailScenes
 
-        // The Models and Cluster window (#6588), its own scene file.
+        // The Models and Providers window (#6588), its own scene file.
         ModelsWindowScene(appState: appState, libraryManager: libraryManager, observer: appExecutionObserver)
 
         // Activity monitor (#2546 / B2): the poppable live workflow monitor —

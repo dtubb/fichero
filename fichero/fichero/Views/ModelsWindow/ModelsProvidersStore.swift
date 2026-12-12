@@ -1,7 +1,7 @@
 import FicheroAPIClient
 import Foundation
 
-/// The provider rows of the Models and Cluster sidebar (`models.providers.in-sidebar`, #6588): one read of the engine's
+/// The provider rows of the Models and Providers sidebar (`models.providers.in-sidebar`, #6588): one read of the engine's
 /// catalog and of the providers the person has added, through the project's `ProviderAPIService`.
 @MainActor @Observable
 final class ModelsProvidersStore {
@@ -87,7 +87,7 @@ final class ModelsProvidersStore {
             catalog: catalog.map {
                 .init(type: $0.providerType, name: $0.name, summary: $0.description, isLocal: $0.isLocal,
                       isBuiltin: $0.isBuiltin, hasKey: $0.hasApiKey, keyURL: $0.apiKeyUrl,
-                      readsPictures: $0.supportsVision)
+                      readsPictures: $0.supportsVision, logoAsset: $0.logoAsset, symbol: $0.icon, colorName: $0.color)
             },
             // The last connection test's failure joins here with the provider page (step 2.4).
             added: added.map { .init(type: $0.providerType, enabled: $0.enabled, hasKey: $0.hasApiKey, error: nil) }

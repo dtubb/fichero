@@ -99,23 +99,15 @@ extension Components.Schemas.ProviderCatalogResponse: @retroactive Identifiable 
     public var providerType: String { _type }
 
     /// Convert color string to SwiftUI Color
-    public var swiftUIColor: Color {
-        switch color.lowercased() {
-        case "blue": return .blue
-        case "green": return .green
-        case "orange": return .orange
-        case "purple": return .purple
-        case "red": return .red
-        case "gray", "grey": return .gray
-        case "pink": return .pink
-        case "yellow": return .yellow
-        case "cyan": return .cyan
-        case "indigo": return .indigo
-        case "mint": return .mint
-        case "teal": return .teal
-        default: return .accentColor
-        }
-    }
+    public var swiftUIColor: Color { Self.color(named: color) }
+
+    /// The catalog's colour name as a SwiftUI colour (the accent colour for a name it does not know).
+    public static func color(named name: String) -> Color { namedColors[name.lowercased()] ?? .accentColor }
+
+    private static let namedColors: [String: Color] = [
+        "blue": .blue, "green": .green, "orange": .orange, "purple": .purple, "red": .red, "gray": .gray, "grey": .gray,
+        "pink": .pink, "yellow": .yellow, "cyan": .cyan, "indigo": .indigo, "mint": .mint, "teal": .teal
+    ]
 }
 
 // MARK: - OpenAPIObjectContainer Helpers

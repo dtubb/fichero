@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Hugging Face Jobs' page in the Models & Cluster window (owner 2026-12-09): a cluster, not a cloud provider, since a whole
+/// Hugging Face Jobs' page in the Models & Providers window (owner 2026-12-09): a cluster, not a cloud provider, since a whole
 /// recipe is sent there and its results come back. It signs in with the Hugging Face provider's key, set on that page.
 struct ModelsHuggingFaceJobsPage: View {
     /// The catalog type whose key Hugging Face Jobs uses.

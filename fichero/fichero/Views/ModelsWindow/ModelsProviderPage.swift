@@ -22,6 +22,9 @@ struct ModelsProviderPage: View {
         let actions = ModelsProviderRules.keyActions(row)
         Form {
             Section {
+                ModelsProviderHeader(row: row)
+            }
+            Section {
                 LabeledContent("State", value: row.state.words)
                 LabeledContent("Where it runs", value: ModelsProviderRules.whereItRuns(row))
             }

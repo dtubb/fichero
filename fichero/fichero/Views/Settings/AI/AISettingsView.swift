@@ -4,7 +4,7 @@ import SwiftUI
 
 // MARK: - AI Settings
 
-/// The AI defaults page of the Models & Cluster window: which model for each task, language, generation and prompt.
+/// The AI defaults page of the Models & Providers window: which model for each task, language, generation and prompt.
 /// Providers, downloads and clusters are their own sidebar rows (`models.providers.settings-links-here`, #6588).
 ///
 /// The AI defaults (the persisted settings) live in an `@Observable`

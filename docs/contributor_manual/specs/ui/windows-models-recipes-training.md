@@ -14,7 +14,7 @@
 > spec: Models & Providers (`models-and-compute-window.md`, section A4 and Stage 6) and Recipes (`recipes-window.md`,
 > which also draws teaching a step). The house style they grow from is Activity's (`activity-pane.md`).
 >
-> **The name Models & Providers.** The window is titled "Models & Cluster" in the app today; the name Models &
+> **The name Models & Providers.** The window is titled "Models & Providers" in the app today; the name Models &
 > Providers is `models-and-compute-window.md`'s question 4, and this file uses it for the window as a whole. The
 > `models.providers.*` lines below describe built code and keep the title the code has until that question's step
 > changes it.
@@ -47,14 +47,14 @@ Each has a recommended answer; the specs are written to the recommendation and c
    and steps. **Its name is answered (owner, 2026-11-28):** the unsaved sequence is "Run steps…", and saving it makes
    a Recipe. Where the bar sits is still open.
 8. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; it supersedes the lines of 2026-11-18 that kept the defaults and the download location in Settings (one place for each). **What does Settings keep for AI?** Recommended: Allow cloud, the caps (permissions and limits), and one link,
-   "Models & Cluster…". Keys, default models, downloads, the download location and clusters are in the window. (The
+   "Models & Providers…". Keys, default models, downloads, the download location and clusters are in the window. (The
    spec lines of 2026-11-18 kept the defaults and the download location in Settings; this would supersede them.)
 9. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation (one path): yes, Found goes. **Do the sidebar's search results replace the Models window's Found item?** Recommended: yes; results are listed in
    the sidebar under the search field, grouped by where they are, and Found goes.
-10. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **One window each, per app or per project?** Recommended: Models & Cluster and Recipes one per app (what they list
+10. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **One window each, per app or per project?** Recommended: Models & Providers and Recipes one per app (what they list
     is the person's, not a project's; a This Project section follows the front project); Training one per project.
     *Revised 2026-12-10 (owner, paraphrased): there is no Training window; teaching a step is drawn in Recipes.*
-11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; the manager places the line in `build-order.md`. **Order and milestone.** Recommended: Models & Cluster first (its lane is running), then Recipes as a new milestone
+11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; the manager places the line in `build-order.md`. **Order and milestone.** Recommended: Models & Providers first (its lane is running), then Recipes as a new milestone
     `recipes-window` placed beside `workflows`, then Training after its engine stage. The line in `build-order.md` is the
     owner's to place. *Revised 2026-12-10: `training-window` is no milestone of its own; its lines are built by
     `recipes-window`.*
@@ -198,7 +198,7 @@ Activity and never a second job list.
   trained model's card as Fichero Server keeps it (`distill.train.card-names-teacher`); the app composes none of it.
   *Test (to write):* TrainedModelOriginTests, aTrainedModelsCardSaysWhereItCameFromAndShowsItsStep.
 
-### Providers in the Models & Cluster sidebar (owner 2026-12-08, builds on the 2026-11-24 ruling that the Models window replaces Settings › AI)
+### Providers in the Models & Providers sidebar (owner 2026-12-08, builds on the 2026-11-24 ruling that the Models window replaces Settings › AI)
 
 The Models window no longer hosts the old Settings form. Every provider is a row in its sidebar, and there is one place to
 find and add one.
@@ -210,11 +210,20 @@ find and add one.
   Clusters, since a whole recipe is sent there rather than one call at a time. A row carries its state in words and a mark: "Key saved", "Needs a key", "Off", or an error
   badge. No tabs and no embedded Settings form. *Built:* `ModelsProviderRules` and the sidebar's provider rows from the catalog, with each state in words; error states arrive with the provider page (step 2.4). *Built (models-providers-3):* the window's sidebar has no Settings item and `ModelsPaneView` embeds neither `AISettingsView` nor `ProvidersView`; the engine's catalog already lists Whisper, Kraken, MLX, spaCy, Apple Vision, Apple Intelligence, Ollama, LM Studio, Hugging Face and the cloud providers. *Built (2026-12-09):* a row for each cluster set up, and Hugging Face Jobs, under Clusters (`ModelsClusterSection`, `Item.huggingFaceJobs`); `ModelsProviderRules.sidebarSplit` puts each catalog row in Local or Cloud (test: ModelsProvidersSidebarTests, providersSplitIntoLocalAndCloudByTheCatalogsFlag). When the providers cannot be read, the sidebar's failure line gives the decode reason in full, selectable, with a tooltip, never a cut-off "Client e...". The engine's real catalog and provider answers (kraken, yolo, whisper, mock, OpenRouter; null key variable, logo and default model; places this_mac and own_machine) decode into the generated types and become rows. *Tests:* ModelsProvidersSidebarTests, everyProviderIsARowWithItsState, theWindowEmbedsNoSettingsForm (the sidebar has no Settings entry); ModelsProvidersEngineAnswersTests, everyCatalogProviderIsARowAndTheAddedOnesAreMarked, anAddedOpenRouterIsARowWithItsState; ProviderAnswersDecodeTests (fichero-api-client).
 - `models.providers.find` — **[PARTIAL]** (#6588; app) the sidebar's search finds providers too, including ones not added yet
-  (the engine's catalog), in two groups: "Added" and "Available". An empty search says what was searched. *Built:* the search splits rows into Added and Available, and the Add Provider page lists both. *Tests:*
+  (the engine's catalog), in two groups: "Added" and "Available". An empty search says what was searched. *Built:* the search splits rows into Added and Available (`ModelsProviderRules.groups`); the Add Provider page filters by the same search, the sidebar's own, with no second field (`models.providers.add-page-local-and-cloud`). *Tests:*
   ModelsProvidersSidebarTests, searchFindsAvailableProvidersGroupedAddedAndAvailable; ModelsProvidersEngineAnswersTests, aNotAddedOpenRouterIsFoundBySearchAsAvailable (a provider not added, such as OpenRouter, is found from the engine's real catalog).
+- `models.providers.logos` — **[PARTIAL]** (#6588; owner 2026-12-11; app) each provider is drawn with its own logo: the
+  catalog entry's bundled `logoAsset` when it has one, else the catalog's own SF Symbol and colour, never a generic box. The
+  sidebar row (18 pt, label unchanged), the Add Provider page's rows (28 pt) and the provider page's header (40 pt) use the
+  one `ProviderLogoView`; the logo is decorative and hidden from VoiceOver. *Tests:* ModelsProviderLogosTests.
+- `models.providers.add-page-local-and-cloud` — **[PARTIAL]** (#6588; owner 2026-12-11; app) the Add Provider page lists every
+  catalog provider with its logo under "Local" and "Cloud" (by the catalog's local flag), filtered by the sidebar's search;
+  choosing one opens its key or address step in the detail pane and saves to the one key store (#5369). A + in the window's
+  toolbar and an "Add Provider…" button in an empty Local or Cloud section open the same page. *Tests:*
+  ModelsProviderLogosTests (the sections).
 - `models.providers.add-button-at-sidebar-foot` — **[OK]** (#6588; owner 2026-12-08; app) the sidebar has an "Add Provider"
   button at its foot (a + with its label, the macOS sidebar footer). It opens the find-and-add page in the detail pane,
-  never a sheet. *Built:* the button in the sidebar's bottom inset selects the find page; it opens the add page with step 2.3. The item-to-page rule is `ModelsWindowModel.detail(for:)`. *Test:* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift`.
+  never a sheet; the toolbar + and the empty-section button open the same page (`models.providers.add-page-local-and-cloud`). *Built:* the button in the sidebar's bottom inset selects the find page; it opens the add page with step 2.3. The item-to-page rule is `ModelsWindowModel.detail(for:)`. *Test:* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift`.
 - `models.providers.add` — **[PARTIAL]** (#6588; app) picking an available provider, or the foot button, opens the add flow in the
   detail pane: what the provider is, what it costs, what it reads, then the key (paste, Save to Keychain, Test) on the same
   page. A provider that needs no key (a local runtime) shows Add only. *Built:* `ModelsProviderAddPage` in the detail pane (what it is, cost, what it reads, key field, Save to Keychain through `setAPIKey`, Test after saving) and `ModelsProviderRules.addWords`/`canSave`. *Not built:* a server URL for Ollama and LM Studio. *Tests:* ModelsProvidersAddTests (the words, when Save is offered).
@@ -223,12 +232,12 @@ find and add one.
   of any length lays out in the window's `NSSplitView` without an exception (the #7337 crash). *Built:* `ModelsProviderPage` (state, where it runs, the key: save, replace, remove, test, and the provider's models), in a form of its own width. *Not built:* spend. *Tests:* ModelsProvidersDetailTests (the key actions by state, where it runs); ProviderDetailSplitLayoutTests (a long page lays out repeatedly in an `NSSplitView`).
 - `models.providers.key-entry-never-relayouts` — **[GAP]** (#7337, #6447, #5628; app) the key can be typed, pasted, saved and tested in a provider's page without the window relayouting forever (AppKit's "too many Update Constraints passes" abort). Every pane of a split view (`PlatformHSplitView`) is sized by a minimum, an ideal and a maximum width, never by its content, and long status, error and caption text wraps. *Test:* ProviderDetailSplitLayoutTests (the real `ProvidersView`, with a long-named provider selected, lays out repeatedly in its own split view).
 - `models.providers.settings-links-here` — **[PARTIAL]** (#6588; app) Settings › AI keeps one link, "Open Models window". The old
-  `ProvidersView` and `AISettingsView` provider code is deleted once the window covers it: no two homes. *Built (models-providers-3):* Settings › AI draws the defaults, providers, downloads and Advanced itself (`AISettingsPlacement.settings`) and carries the "Open Models & Cluster…" link. *Built (models-providers-4):* the window's sidebar has a Setup section with Defaults (the AI defaults, with Generation and Prompt) and Downloads, and a Clusters section with a row for each cluster and an Add a Cluster button; each opens its page in the detail pane from the view code moved out of Settings (`AISettingsView`, `LocalModelsSettingsView`, `ModelsClusterPage`); Settings › AI has no tabs and carries the "Open Models & Cluster…" link (`SettingsAIView`). *Built (2026-12-09):* a managed local runtime's provider page carries its own controls through the same `LocalRuntimeModelsView` Settings used: Kraken, spaCy and Whisper their downloadable models, MLX also its runtime provisioning and its services' Start and Stop (`ModelsProviderRules.runtimeControls`; test ModelsProvidersDetailTests, aManagedRuntimesPageCarriesItsControls). *Not built (models-providers-5):* deleting the old `ProvidersView` list and `ProviderDetailView` under the link in Settings, now that the provider pages carry those controls. *Tests:* AISettingsPlacementTests (the rows, the cluster row, the link, the tier gate). The build tier's gate (`isSettingsModelsTabEnabled`) still hides the Downloads row and the Settings providers list.
+  `ProvidersView` and `AISettingsView` provider code is deleted once the window covers it: no two homes. *Built (models-providers-3):* Settings › AI draws the defaults, providers, downloads and Advanced itself (`AISettingsPlacement.settings`) and carries the "Open Models & Providers…" link. *Built (models-providers-4):* the window's sidebar has a Setup section with Defaults (the AI defaults, with Generation and Prompt) and Downloads, and a Clusters section with a row for each cluster and an Add a Cluster button; each opens its page in the detail pane from the view code moved out of Settings (`AISettingsView`, `LocalModelsSettingsView`, `ModelsClusterPage`); Settings › AI has no tabs and carries the "Open Models & Providers…" link (`SettingsAIView`). *Built (2026-12-09):* a managed local runtime's provider page carries its own controls through the same `LocalRuntimeModelsView` Settings used: Kraken, spaCy and Whisper their downloadable models, MLX also its runtime provisioning and its services' Start and Stop (`ModelsProviderRules.runtimeControls`; test ModelsProvidersDetailTests, aManagedRuntimesPageCarriesItsControls). *Not built (models-providers-5):* deleting the old `ProvidersView` list and `ProviderDetailView` under the link in Settings, now that the provider pages carry those controls. *Tests:* AISettingsPlacementTests (the rows, the cluster row, the link, the tier gate). The build tier's gate (`isSettingsModelsTabEnabled`) still hides the Downloads row and the Settings providers list.
 
 #### What the person sees (providers)
 
-- **Where it opens:** Window › Models & Cluster, Providers section; the foot button opens Add Provider.
-- **Empty:** no provider added: the section says "No providers yet" and the foot button is the one verb.
+- **Where it opens:** Window › Models & Providers, Providers section; the foot button, the toolbar + and an empty section's "Add Provider…" open Add Provider.
+- **Empty:** no provider added: the section says "No providers yet" and offers "Add Provider…" (the foot button and the toolbar + open the same page).
 - **Loading:** rows draw from the catalog read; a row says "Checking…" until its state is known.
 - **Error:** a provider whose state could not be read shows an error badge and says why on its page.
 - **Acceptance:** search "anthropic": it lists under Available when not added; the page opens in the detail pane with the key
@@ -261,14 +270,14 @@ drawn in becomes one. A third, the Training window's split view, was specified a
 - Work: after `recipes-window.md` Step 3.1, which makes the Teach tab that Show Step opens.
 - Size: S
 
-### Stage 2 — Providers in the Models & Cluster sidebar (#6588)
+### Stage 2 — Providers in the Models & Providers sidebar (#6588)
 
 #### Step 2.1 — Spec (this section)
 - Behaviours: the `models.providers.*` lines above
 - Size: S
 
 #### Step 2.2 — Provider rows, search, foot button, add page, provider page (built in part, #6588)
-- Behaviours: `models.providers.in-sidebar`, `models.providers.find`, `models.providers.add-button-at-sidebar-foot`, `models.providers.add`, `models.providers.detail`
+- Behaviours: `models.providers.in-sidebar`, `models.providers.find`, `models.providers.logos`, `models.providers.add-page-local-and-cloud`, `models.providers.add-button-at-sidebar-foot`, `models.providers.add`, `models.providers.detail`
 - Tests: ModelsProvidersSidebarTests, ModelsProvidersAddTests, ModelsProvidersDetailTests, ProviderDetailSplitLayoutTests
 - Built: see the `[PARTIAL]` lines above. Not built: spend, a server URL for Ollama and LM Studio, the remaining rows of step models-providers-3.
 

@@ -85,7 +85,7 @@ extension ContentView {
         }
     }
 
-    /// The Models and Cluster pane (#6588): the window's view as a pane of a main window.
+    /// The Models and Providers pane (#6588): the window's view as a pane of a main window.
     private func modelsPane(fixedWidth: CGFloat?) -> AnyView {
         AnyView(
             ModelsPaneView()

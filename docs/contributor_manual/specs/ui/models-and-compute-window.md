@@ -1,10 +1,10 @@
-# UI — The Models and Cluster window — Design Spec (#6588, #4307)
+# UI — The Models and Providers window — Design Spec (#6588, #4307)
 
-> Named Models and Cluster by the owner (2026-11-19; it was Models and Compute). The file name and the `models.*` ids stay.
+> Named Models and Providers by the owner (2026-11-19; it was Models and Compute). The file name and the `models.*` ids stay.
 
 > Milestone: ai-settings (until the hygiene in `reviews/2026-11-18-runner-reliability-plan.md` renames it; the window's
 > issues are filed there and in `activity`)
-> Manual: TBD — a "Models and Cluster" section: what the window shows (every model and place, what is installed and
+> Manual: TBD — a "Models and Providers" section: what the window shows (every model and place, what is installed and
 > loaded, what each costs, what is running on it now), what you can do there (download, unload, delete, add a key, add a
 > Mac or a cluster, start a training), and what stays in Settings.
 >
@@ -15,7 +15,7 @@
 > and `compute/runner-reliability.md` (what a row says when its work fails). This file holds the DELTA: the things that
 > are about MODELS and PLACES leave Settings and become ONE window in Activity's style; Settings keeps preferences.
 >
-> **Owns / Does not own.** This spec OWNS the Models and Cluster window: every model and place as a row with its state,
+> **Owns / Does not own.** This spec OWNS the Models and Providers window: every model and place as a row with its state,
 > account, memory, what uses it now and what failed on it, the verbs on them (download, unload, delete, add a key, add a Mac or
 > a cluster, test), what leaves Settings, the UI of the model loop for each recipe step (section F; the loop itself is
 > `compute/distillation.md`'s) and each model's run settings (section G). It does NOT own: the Activity rows and the one job model (`ui/activity-pane.md`);
@@ -82,7 +82,7 @@ one list `GET /api/activity/models` (`workflows/activity_models.py`, built for A
 | Run Automatically, the speed control (#6023) | **Settings** (Activity's) | preferences |
 
 Settings › AI after the move is one pane: Allow cloud (and the images rule), the caps, the defaults, the download
-location, and one button "Models and Cluster…" that opens the window.
+location, and one button "Models and Providers…" that opens the window.
 
 ## The window
 
@@ -192,7 +192,7 @@ filters Activity by `model:`.
 - `models.window.is-activitys-shape` — **[OK]** (#6588, #4307) the window is a `NavigationSplitView` with a source
   list (Models: All Models, Usable now, Bookmarked, Found; Providers; Places, Work), the one table and the Inspector, laid out by a pane kind (`PaneKind.models`), which the window alone uses: no main
   window shows it as a pane (owner 2026-12-10, `models.main-window.no-models-pane`); the toolbar leads with Activity's run controls; the bottom bar is the filter.
-  *Test:* `ModelsWindowLayoutTests.swift` (the three sections, the pane kind, the Inspector follows the selection). **Built:** the sidebar's three sections and the rule that groups the one list under each item (`ModelsWindowModel`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift`. **Also built:** the `Window` scene "Models & Cluster" (Window menu, id `models-cluster`), `PaneKind.models`, `ModelsPaneView` (the `NavigationSplitView`, the one table of size, memory, fits here, account, using now and last failed, and the Inspector), reading the one list through `ModelsAnswerStore`, which Activity's Models tree shares. Tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift` (the window id and title, the pane kind, the sidebar from the model, the needs-you sort, the Inspector following the selection, the shared store) and `ActivityWindowSelectionStateTests.swift` (the scene is a `Window` that removes its commands; the main scene's Window menu opens it). **Also written, without a view test:** the Models section (Usable now the default item, Bookmarked, Found), its Search field and a button column on the rows. **Also built (2026-12-09):** in the Models & Cluster window the toolbar leads with Activity's run controls
+  *Test:* `ModelsWindowLayoutTests.swift` (the three sections, the pane kind, the Inspector follows the selection). **Built:** the sidebar's three sections and the rule that groups the one list under each item (`ModelsWindowModel`), tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift`. **Also built:** the `Window` scene "Models & Providers" (Window menu, id `models-cluster`), `PaneKind.models`, `ModelsPaneView` (the `NavigationSplitView`, the one table of size, memory, fits here, account, using now and last failed, and the Inspector), reading the one list through `ModelsAnswerStore`, which Activity's Models tree shares. Tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift` (the window id and title, the pane kind, the sidebar from the model, the needs-you sort, the Inspector following the selection, the shared store) and `ActivityWindowSelectionStateTests.swift` (the scene is a `Window` that removes its commands; the main scene's Window menu opens it). **Also written, without a view test:** the Models section (Usable now the default item, Bookmarked, Found), its Search field and a button column on the rows. **Also built (2026-12-09):** in the Models & Providers window the toolbar leads with Activity's run controls
   (`ActivityRunControlsBar`) and ends with the search (the owner's ruling: the filter is the toolbar's search there; the
   pane in a main window keeps the bottom field); the This Mac line carries Activity's own pressure row
   (`ActivityMacStateRow` over the open project's `ActivityStore.machine`); the column menu is
@@ -291,7 +291,7 @@ filters Activity by `model:`.
   by name, provider, place or licence, every word needed, ignoring case and accents; the finder's Search Online reaches
   further (cards, Hugging Face, Zenodo and the cloud providers' lists: by name, job, script, language or period) through
   the one `find-models` job (`models.search.is-the-finder`), not a second catalogue. *Test:*
-  `ModelsWindowLayoutTests.swift::searchOverTheList`. **Built:** the filter over the models answer's rows; in the Models & Cluster
+  `ModelsWindowLayoutTests.swift::searchOverTheList`. **Built:** the filter over the models answer's rows; in the Models & Providers
   window the field is the toolbar's search at the top right (`ModelsPaneView(ownWindow:)`), while the pane mounted in
   the shell window keeps its bottom field (#3163). **Not built:**
   the cloud providers' model lists and a search by job, script, language or period over rows that are not cards.
@@ -301,13 +301,13 @@ filters Activity by `model:`.
   provider "Apple Intelligence"; where it cannot, no row. *Test:*
   `fichero-server/tests/unit/api/test_activity_models_6588.py::test_apple_intelligence_is_a_provider_and_a_model_on_a_mac_that_has_it`.
   Offering it where its jobs fit, and a catalogue card for it, are `models.cards.richer-and-more` (cards-1).
-- `models.settings.window-replaces-ai-panes` — **[PARTIAL]** (superseded 2026-12-08 by `models.providers.*` in windows-models-recipes-training.md: the window embeds no Settings form; Settings draws the AI tabs again until its rows exist) (#6588, #4307, owner 2026-11-24) Models & Cluster folds in Settings'
+- `models.settings.window-replaces-ai-panes` — **[PARTIAL]** (superseded 2026-12-08 by `models.providers.*` in windows-models-recipes-training.md: the window embeds no Settings form; Settings draws the AI tabs again until its rows exist) (#6588, #4307, owner 2026-11-24) Models & Providers folds in Settings'
   AI models and providers panes: every provider's key, switch, base URL and model list, the defaults per kind of work and
   the local models move into the window (a provider item's Inspector holds its key field and its switch; the model rows hold
-  the defaults); Settings keeps at most a link, "Models & Cluster…" (this supersedes `models.settings.keeps-preferences`
+  the defaults); Settings keeps at most a link, "Models & Providers…" (this supersedes `models.settings.keeps-preferences`
   where it keeps the defaults and caps in Settings). Acceptance: no provider key field is reachable from Settings; the
   window's provider item saves and clears a key through the engine's key routes; the alert's `settings.ai.providers` link
-  lands on that provider item. *Test:* `AISettingsPlacementTests.swift` (every AI tab is in exactly one place: the window or Settings). **Built (ui-4):** `AISettingsView(placement:)`: the window's item "Keys, Defaults & Downloads" (Providers section) draws the existing Defaults, Models & Providers (every provider's key, switch and model list) and Downloads tabs; Settings draws Advanced and an "Open Models & Cluster…" button; the build tier's gate (`isSettingsModelsTabEnabled`, `ai-settings.md`) still decides whether Models & Providers and Downloads are drawn: with it off the window's item holds Defaults only, tested in `AISettingsPlacementTests.swift::gateOff`; the old "Local LLM" selection resolves to Providers. **Not built:** the key field on each provider item's own Inspector (the pane is moved whole, not re-laid per item), and the `settings.ai.providers` deep link landing on a provider item.
+  lands on that provider item. *Test:* `AISettingsPlacementTests.swift` (every AI tab is in exactly one place: the window or Settings). **Built (ui-4):** `AISettingsView(placement:)`: the window's item "Keys, Defaults & Downloads" (Providers section) draws the existing Defaults, Models & Providers (every provider's key, switch and model list) and Downloads tabs; Settings draws Advanced and an "Open Models & Providers…" button; the build tier's gate (`isSettingsModelsTabEnabled`, `ai-settings.md`) still decides whether Models & Providers and Downloads are drawn: with it off the window's item holds Defaults only, tested in `AISettingsPlacementTests.swift::gateOff`; the old "Local LLM" selection resolves to Providers. **Not built:** the key field on each provider item's own Inspector (the pane is moved whole, not re-laid per item), and the `settings.ai.providers` deep link landing on a provider item.
 - `models.manage.add-by-id-or-url` — **[PARTIAL]** (#6588, #5460, owner 2026-11-24) from a search result the window downloads a
   local model or adds a cloud model; "Add by id or URL…" takes a Hugging Face id or a URL and resolves it through the same
   finder, so the added model is one card like any other, bookmarked until downloaded. *Test:*
@@ -337,7 +337,7 @@ filters Activity by `model:`.
 ### A4. The shared layout, search in the sidebar, and clusters, keys, default models and downloads each an item (owner 2026-11-27; DRAFT, not approved)
 
 Asked for by the owner on 2026-11-27 with the Recipes and Training windows; the shared layout and the owner's open
-questions are in `windows-models-recipes-training.md`. No issue is filed yet — proposed: "Windows: Models & Cluster,
+questions are in `windows-models-recipes-training.md`. No issue is filed yet — proposed: "Windows: Models & Providers,
 Recipes, Training".
 
 **Layout.** Sidebar: the search field, then Models (All Models, Usable Now, Bookmarked), Providers (one item each), This
@@ -345,7 +345,7 @@ Mac, Clusters (another Mac, each cluster, Hugging Face Jobs), Default Models, Do
 thing's page (a model's card; a provider's key, switch and models; a cluster's connection; the default per kind of
 work; the downloads with the folder they go to). Inspector: the selected row's facts and run settings, as today.
 
-**What the person sees.** *Where it opens:* Window › Models & Cluster, the "Models & Cluster…" link in Settings, a
+**What the person sees.** *Where it opens:* Window › Models & Providers, the "Models & Providers…" link in Settings, a
 model's name in chat, an alert's fix button; each opens on its row. *Empty:* a search that finds nothing says what it
 searched ("Nothing on this Mac, at your providers or on Hugging Face matches…"); Downloads, when empty, says so in one
 line. *Loading:* rows on this Mac filter as the person types; "Searching online…" sits under them until the finder's
@@ -550,7 +550,7 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
 
 - `models.settings.keeps-preferences` — **[GAP]** (#4307, #4665) Settings › AI is one pane: Allow cloud and the images
   rule, the monthly and daily caps, the defaults per kind of work (the shared model row over the window's one list), the
-  download location, and "Models and Cluster…"; the providers list, the local models, the runtimes, the clusters and the
+  download location, and "Models and Providers…"; the providers list, the local models, the runtimes, the clusters and the
   HF token leave it. *Test:* `AISettingsAfterTheMoveTests.swift` (the pane has those controls and no provider rows).
 - `models.settings.one-download-location` — **[GAP]** (#5460) one path field in Settings where models are kept; the
   window shows it read-only on This Mac's row with the space used, and Reveal in Finder opens it.
@@ -793,7 +793,7 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
 3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation, and "delete anyway" stays as built (#6588): offered only behind the confirmation that names the steps, beside Choose for…. **Delete a model that a step's default names?** Recommended: refuse with the step named and offer Choose for….
    Built so far (engine, #6588): the delete answers 409 naming the steps and deletes with `?confirm=true`; Choose for… is
    not built. The question stays open for the owner: whether "delete anyway" stays offered beside Choose for….
-4. **The window's name (UX review 2026-12-10).** The code says "Models & Cluster", this spec's title "Models and Cluster", its
+4. **The window's name (UX review 2026-12-10).** The code says "Models & Providers", this spec's title "Models and Providers", its
    file name models-and-compute, and the owner's request of 2026-12-10 "Models & Providers". Recommended: **Models &
    Providers**, used in the window's title, the Window menu, the Settings link and this spec, renamed in one commit.
 5. **One Add control and one search (UX review 2026-12-10).** Today: Search Online and Add by id or URL… in the toolbar, Add
