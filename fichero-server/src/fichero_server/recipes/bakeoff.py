@@ -473,6 +473,7 @@ def _scored_row(entry: dict[str, Any]) -> dict[str, Any]:
                          for p in j["per_page"]],
             "measured": j["measured"], "pages_read": j["pages_read"], "pages_total": j["pages_total"],
             "why": j["why"], "pages_per_hour": speed.get("pages_per_hour"), "seconds": speed.get("seconds"),
+            "peak_memory_gb": speed.get("peak_memory_gb"),
             "wer": wer_over(j["per_page"]) if j["measured"] else None}
 
 
@@ -609,7 +610,7 @@ def result(db: Any, library: Path, bakeoff_id: str) -> dict[str, Any]:
                                  "cost_usd", "carbon_g_per_page", "trainable", "size_gb", "material")}
         # A record kept before rows carried a name reads it from the card now (one source: the card).
         row["name"] = c.get("name") or _name_of(c["card"])
-        row.update(cer=None, policy=None, scores={}, per_page=[], pages_per_hour=None, seconds=None,
+        row.update(cer=None, policy=None, scores={}, per_page=[], pages_per_hour=None, seconds=None, peak_memory_gb=None,
                    measured=False, pages_read=None, pages_total=None, why=c["not_scored"], wer=None,
                    granularity=None, lines_per_request=c.get("lines_per_request"))
         if c["not_scored"] is not None:

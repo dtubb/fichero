@@ -39,7 +39,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
@@ -600,11 +602,49 @@ def noise_band(per_page: list[dict[str, Any]], splits: int = NOISE_SPLITS) -> fl
     return max(cers) - min(cers)
 
 
-def speed(seconds: float, pages: int) -> dict[str, Any]:
-    """The reading time measured in this run, and the pages an hour it gives on this Mac."""
+def speed(seconds: float, pages: int, peak_bytes: int | None = None) -> dict[str, Any]:
+    """The reading time measured in this run, the pages an hour it gives on this Mac, and the engine's highest
+    sampled resident size while the pages were read (`peak_memory_gb`; None for a reader that runs elsewhere)."""
     return {"seconds": round(seconds, 3), "pages": pages,
             "pages_per_hour": round(pages * 3600 / seconds, 1) if seconds > 0 and pages else None,
+            "peak_memory_gb": round(peak_bytes / 2**30, 2) if peak_bytes else None,
             "basis": "measured on this Mac"}
+
+
+#: How often the engine's resident size is sampled while a page is read.
+PEAK_SAMPLE_SECONDS = 0.2
+
+
+def engine_bytes() -> int | None:
+    """This engine's resident size now (the seam tests replace)."""
+    from fichero_server.execution.models_held import process_bytes
+
+    return process_bytes(os.getpid(), fresh=True)
+
+
+def read_peak(read: Callable[[], Any]) -> tuple[Any, int]:
+    """`read()`'s result and the highest `engine_bytes` seen while it ran (sampled, and once when it ends)."""
+    seen: list[int] = []
+    stop = threading.Event()
+
+    def sample() -> None:
+        size = engine_bytes()
+        if size:
+            seen.append(size)
+
+    def watch() -> None:
+        while not stop.wait(PEAK_SAMPLE_SECONDS):
+            sample()
+
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
+    try:
+        result = read()
+    finally:
+        stop.set()
+        watcher.join()
+    sample()
+    return result, max(seen, default=0)
 
 
 # --- the job -------------------------------------------------------------------------------------------
@@ -657,12 +697,13 @@ def _measured_so_far(db: Any, job_id: str) -> dict[str, Any]:
     return json.loads((jobs.read_job(db, job_id) or {}).get("detail") or "{}").get("measured_so_far") or {}
 
 
-def _keep_measured(db: Any, job_id: str, key: str, per_page: list[dict[str, Any]], seconds: float) -> None:
+def _keep_measured(db: Any, job_id: str, key: str, per_page: list[dict[str, Any]], seconds: float,
+                   peak_bytes: int = 0) -> None:
     """Keep a candidate's scored pages on the job as they are measured (#5524): a job that stops for
     memory goes back to waiting and, run again, carries on from here instead of reading them again
     (a Syriac bake-off that stopped after 6 of 12 pages kept nothing)."""
     detail = json.loads((jobs.read_job(db, job_id) or {}).get("detail") or "{}")
-    detail.setdefault("measured_so_far", {})[key] = {"per_page": per_page, "seconds": seconds}
+    detail.setdefault("measured_so_far", {})[key] = {"per_page": per_page, "seconds": seconds, "peak_bytes": peak_bytes}
     jobs.save_detail(db, job_id, json.dumps(detail))
 
 
@@ -729,6 +770,8 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
         key = f"{c.model}|{c.reader}" + (f"|{asked}" if asked else "")
         per_page = list((so_far.get(key) or {}).get("per_page") or [])
         seconds = float((so_far.get(key) or {}).get("seconds") or 0.0)
+        peak = int((so_far.get(key) or {}).get("peak_bytes") or 0)
+        on_this_mac_reader = c.reader == "kraken" or c.provider in LOCAL_PROVIDERS
         done = {p["document_id"] for p in per_page}
         for page in pages:
             if page["document_id"] in done:
@@ -741,8 +784,10 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
             reference = [ln["text"] for ln in page["lines"]]
             began = time.monotonic()
             try:
-                reads, why = (read_with_kraken(page["photo"], c.model, page["lines"], page.get("frame")) if c.reader == "kraken"
-                              else read_with_vision(page["photo"], c, page["lines"], request.language, page.get("frame")))
+                (reads, why), page_peak = read_peak(
+                    lambda: (read_with_kraken(page["photo"], c.model, page["lines"], page.get("frame")) if c.reader == "kraken"
+                             else read_with_vision(page["photo"], c, page["lines"], request.language, page.get("frame"))))
+                peak = max(peak, page_peak) if on_this_mac_reader else 0
             except MemoryShortError:
                 raise  # not the reader's failure: the job waits for memory and carries on (#5524)
             except Exception as exc:  # recorded on the page as why it was not read (#5531), never 100% CER
@@ -756,11 +801,11 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
             if pairs and judged_page.get("read"):
                 judged_page["calibration_pairs"] = pairs  # kept in the job for a resume; not written on the card
             per_page.append(judged_page)
-            _keep_measured(db, job_id, key, per_page, seconds)
+            _keep_measured(db, job_id, key, per_page, seconds, peak)
         models.append({"model": c.model, "reader": c.reader, "granularity": asked,
                        "lines_per_request": c.lines_per_request,
                        "role": "trained" if trained_card(c) is not None else "out of the box",
-                       **judged(per_page, len(pages)), "speed": speed(seconds, len(pages))})
+                       **judged(per_page, len(pages)), "speed": speed(seconds, len(pages), peak)})
         if i == len(queue) and not trial_done:
             trial_done = True
             queue += _trial_candidates(models, queue, request)
