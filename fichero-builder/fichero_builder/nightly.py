@@ -365,7 +365,10 @@ DEV_APP = "fichero/build/xcode/Products/Dev Embedded/Fichero.app"  # scripts/tie
 def _clean_tree(origin: str, sha: str, tree: str) -> str:
     """Shell: a fresh clone of `origin` checked out at `sha` in `tree` (never the loop's checkout)."""
     t = _q(tree)
-    return f"rm -rf {t} && git clone -q --no-checkout {shlex.quote(origin)} {t} && git -C {t} checkout -q {shlex.quote(sha)}"
+    # ponytail: borrow objects from the Mac's own checkout when it has one (2026-12-12: GitHub full clones stalled 3 times at freeze);
+    # --reference-if-able is a no-op on a machine without ~/code/fichero
+    return (f"rm -rf {t} && git clone -q --no-checkout {shlex.quote(origin)} {t} --reference-if-able ~/code/fichero"
+            f" && git -C {t} checkout -q {shlex.quote(sha)}")
 
 
 def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], None] | None = None) -> Runners:
