@@ -1976,6 +1976,8 @@ def _build_env_red(host: str, name: str, why: str) -> None:
 
 
 BUILT_FOR_TESTING = "built-for-testing.json"
+DERIVED_PROJECT = "derived-project.json"  # {runner: the land base's project-file blob the runner's kept derived dir was built against}
+TEST_CRASHED = re.compile(r"Test crashed with signal[^\n]{0,80}")  # the test host died: no case was judged
 
 
 def _state_json_read(name: str, empty):
@@ -2103,6 +2105,14 @@ def _remote_build(root, cfg: Config, cmd: tuple = (), name: str = "build", reuse
         return _remote_build_locked(root, cfg, host, rbase, cmd, name, reuse, timeout_s, lock_wait_s, clean)
 
 
+def _project_blob(src: str, cmd: list) -> str:
+    """The blob of the `-project` file's project.pbxproj at the train's land base ("" when no train base is set or it has none)."""
+    base = getattr(TRAIN_LIMIT, "base", "")
+    if not base or "-project" not in cmd[:-1]:
+        return ""
+    return (_lines(src, "rev-parse", f"{base}:{cmd[cmd.index('-project') + 1].rstrip('/')}/project.pbxproj") or [""])[0]
+
+
 def _security_push(root, host: str, rbase: str) -> bool:
     """The batch's history to the runner's persistent bare repo `<rbase>/security.git` (ref `scan`): only the objects it lacks travel, so
     no full clone a run (the scratch tree's own .git is a worktree link or a --shared clone, pointing back at this machine's repo, so
@@ -2158,6 +2168,12 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     if clean:
         pre = f"(rm -rf {shlex.quote(derived)}/* {shlex.quote(derived)}/.[!.]* 2>/dev/null; true) && {pre}"
     shared = name in SHARED_DERIVED and not keep_git
+    proj = _project_blob(src, b) if shared and not clean else ""  # local.train.build-reuses-derived: the derived dir is cleaned when the land base's project file changed
+    if proj and (seen := _state_json_read(DERIVED_PROJECT, {}).get(host)) and seen != proj:
+        journal.append("check", state="derived-cleaned", rung=name, runner=host, detail=f"the base's project file changed ({seen[:9]} -> {proj[:9]}): {derived} cleared")
+        clean = True
+        pre = f"(rm -rf {shlex.quote(derived)}/* {shlex.quote(derived)}/.[!.]* 2>/dev/null; true) && {pre}"
+    warm = shared and not clean and _ssh(host, f"test -d {shlex.quote(derived)}/Build/Products && echo warm", 30).stdout.decode().strip() == "warm"
     if shared and (name == "ui" or b[-1] in ("build", "build-for-testing", "test")):  # the products of an earlier build-for-testing change
         _built_set(cfg.build_remote, None)
     lock = (f"build-slot-{BUILD_SLOT[0]}.lock" if BUILD_SLOT[0] is not None  # declared machines: the heavy lock is per build slot (#6887)
@@ -2209,6 +2225,11 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _build_env_red(host, name, (r.get("stderr_tail") or "")[-200:])
         return {"ok": False, "skipped": False, "remote_env_red": True, "remote": host, "results": [r]}  # the row stays: its stderr says why
     r["remote"] = host
+    if shared:
+        r["incremental"] = bool(warm and not r.get("retried"))  # a build over kept products, not a cold one
+        r["build_s"] = r.get("seconds")
+        if r["ok"] and proj:
+            _state_json_write(DERIVED_PROJECT, {**_state_json_read(DERIVED_PROJECT, {}), host: proj})
     if r["ok"] and name in WARNING_PLATFORMS and not keep_git and b[-1] != "build-for-testing":  # the baseline counts the app only; the test target is not in it
         _warning_ratchet(Path(src), host, bundle, name, r)
     journal.append("check", state="build-remote", rung=name, runner=host, ok=r["ok"], seconds=r.get("seconds"))
@@ -3989,15 +4010,17 @@ def swift_canaries(root, cfg: Config, force: bool = False) -> dict:
         return dict(zip(due, pool.map(lambda h: swift_canary(root, cfg, h), due)))
 
 
-def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None, stuck_retried: bool = False) -> dict:
+def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None, stuck_retried: bool = False, clean: bool = False) -> dict:
     """The Swift unit tests (not a per-step rung; the merge train runs it once per train): `[check].swift_tests` with build-for-testing,
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
     is RED with the compiler errors; failing tests are RED naming them. No runner, or one that cannot run it, is a not-run row (never green)."""
     host = ""  # the runner it ran on, once one is chosen; `fault`: the runner's fault, not the selection's (swift_faulted_today)
+    crashed = [False]  # the log said "Test crashed with signal": the row carries `crashed`, so the train can rebuild clean and run once more
 
     def not_run(why: str, detail: str = "", fault: bool = False) -> dict:
         journal.append("check", state="not-run", rung="swift-tests", reason=why, detail=detail[-300:], runner=host, **({"runner_fault": True} if fault else {}))
-        return {"ok": False, "skipped": False, "not_run": True, "stdout_tail": f"NOT RUN: {why}\n{detail[-300:]}".strip(), "stderr_tail": "", "results": []}
+        return {"ok": False, "skipped": False, "not_run": True, "stdout_tail": f"NOT RUN: {why}\n{detail[-300:]}".strip(), "stderr_tail": "", "results": [],
+                **({"crashed": True} if crashed[0] else {})}
 
     if not cfg.swift_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].swift_tests", "results": []}
@@ -4027,13 +4050,14 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     t0 = time.time()
     base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")  # the runner's kept dir is put in by _remote_build
     def on(h: str, cmd: tuple, limit):
-        return _swift_here(root, cfg, cmd, limit) if h == "local" else _remote_build(root, replace(cfg, build_remote=h), cmd, "test", reuse=False, timeout_s=limit)
+        return _swift_here(root, cfg, cmd, limit) if h == "local" else _remote_build(root, replace(cfg, build_remote=h), cmd, "test", reuse=False, timeout_s=limit,
+                                                                                    **({"clean": True} if clean and cmd[-1] == "build-for-testing" else {}))  # `clean`: the derived dir emptied before this build
 
     sha = (_lines(root, "rev-parse", "HEAD") or [""])[0]
     hosts = tuple(sorted(hosts, key=lambda h: not built_for_testing(h, sha)))  # the runner that built this candidate leads
     host, b, xctestrun = "", None, ""
     for host in hosts:
-        if xctestrun := built_for_testing(host, sha) if host != "local" else "":
+        if xctestrun := built_for_testing(host, sha) if host != "local" and not clean else "":
             b = {"ok": True, "results": []}  # the build rung built it here: nothing to build again
             break
         if (b := on(host, (*base, "build-for-testing"), timeout_s)) is not None:
@@ -4091,6 +4115,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         _rung_alert(f"swift-tree-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"{host} cannot read its build tree: the Swift tests do not go there today")
         return not_run("the runner cannot read its build tree", sample, fault=True)
     names = failing_cases(full)
+    crashed[0] = bool(TEST_CRASHED.search(full + "\n" + out))
     count, failed = swift_count(full + "\n" + out, names)
     secs = round(time.time() - t0, 1)
     if not names and not failed and (count == 0 or (not t["ok"] and COULD_NOT_RUN.search(full + "\n" + out))):
@@ -4139,7 +4164,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
                 f"selected, {ran_suites} ran, cut at {cut_at} s)")
     if not t["ok"]:
         return {"ok": False, "skipped": False, "stdout_tail": f"RED: {head}\nfailing: {', '.join(names) or '(no test name read)'}\n" + out[-2000:],
-                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names, "failures": failed, "seconds": secs, **early, **({"selection_missed": missed} if missed else {})}
+                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names, "failures": failed, "seconds": secs, **early, **({"crashed": True} if crashed[0] else {}), **({"selection_missed": missed} if missed else {})}
     return {"ok": True, "skipped": False, "stdout_tail": head, "stderr_tail": "", "results": [row], **({"selection_missed": missed} if missed else {})}
 
 

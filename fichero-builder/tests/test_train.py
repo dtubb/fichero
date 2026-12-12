@@ -272,6 +272,8 @@ def test_the_trains_swift_tests_are_red_only_for_cases_that_pass_on_the_base_whi
     assert not ok and "failing: SegmentToolTests.drawsABox()" in out and "2 known base reds left out" in out
     assert runs == [1], "the base ran once for its sha"
     ok, out = train.against_base(known, "RED as it was", "c" * 40, lambda: {"ok": False, "not_run": True})
+    assert ok and "known reds" in out, "cases already on base-reds.json are base reds: no base run"
+    ok, out = train.against_base(["NewTests.fresh()"], "RED as it was", "c" * 40, lambda: {"ok": False, "not_run": True})
     assert ok is None and "did not run" in out, "a base that could not run judges nothing: the rung is held"
 
 
@@ -774,8 +776,9 @@ def test_base_reds_are_named_kept_with_their_first_seen_time_alerted_once_after_
     assert len(alerts) == 1 and "NavTests.testBack()" in _json.dumps(alerts[0]), "ONE alert"
     brief = (journal.STATE / "base-reds-brief.md").read_text()
     assert "`NavTests.testBack()` in `fichero/FicheroTests/NavTests.swift`: " in brief and "XCTAssertEqual failed" in brief
-    train.against_base(["PaneTests.testClose()"], out, "b3", lambda: {"ok": False, "failing": ["PaneTests.testClose()"]}, ["FicheroTests/NavTests", "FicheroTests/PaneTests"])
-    assert set(_json.loads((journal.STATE / "base-reds.json").read_text())) == {"PaneTests.testClose()", "_alerted"}, "NavTests passed on b3: cleared"
+    train.against_base(["PaneTests.testClose()", "OtherTests.x()"], out, "b3", lambda: {"ok": False, "failing": ["PaneTests.testClose()", "OtherTests.x()"]},
+                       ["FicheroTests/NavTests", "FicheroTests/PaneTests", "FicheroTests/OtherTests"])
+    assert set(_json.loads((journal.STATE / "base-reds.json").read_text())) == {"PaneTests.testClose()", "OtherTests.x()", "_alerted"}, "NavTests passed on b3: cleared"
     train.against_base(["X.y()"], out, "b4", lambda: {"ok": False, "failing": ["X.y()"]}, ["FicheroTests/X"])
     assert "PaneTests.testClose()" in _json.loads((journal.STATE / "base-reds.json").read_text()), "a base that did not run its suite clears nothing"
 
@@ -1087,6 +1090,7 @@ def test_a_wide_swift_red_with_no_suite_read_runs_the_same_selection_once_on_the
     ran.clear()
     ok, said, facts = train.swift_judge(r, "tail", "b1", "FicheroTests", base({"ok": True}), selection=sel, time_left=1000)
     assert ok is None and ran == [] and facts["base_red"], "the base's kept run is read back: a later train on that base runs no base"
+    (tmp_path / train.BASE_REDS).unlink()  # the listed cases are base reds without a base run: this one is judged by a base that ran
     ok, said, facts = train.swift_judge(r, "tail", "b5", "FicheroTests", base({"ok": False, "failing": ["case 1 works"], "failures": 1}),
                                         selection=sel, time_left=1000)
     assert ok is False and ran == [sel] and not facts.get("base_red"), "one base red never hides the candidate's 59 new reds"
