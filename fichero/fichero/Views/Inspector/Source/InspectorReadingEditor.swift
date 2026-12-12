@@ -20,7 +20,7 @@ enum InspectorReadingEdit {
     }
 
     /// How tall the reading field is: the space the Inspector's pane gives it, less what shares the pane with it
-    /// (the Save and Cancel row and the section above), never under `minimumFieldHeight`. It follows the container, so a
+    /// (the section above), never under `minimumFieldHeight`. It follows the container, so a
     /// short reading no longer sits in a four-line box with its own scrollbar while the pane below is empty (#6449).
     static let minimumFieldHeight: CGFloat = 120
     static let reservedBesideField: CGFloat = 96
@@ -58,23 +58,22 @@ enum InspectorReadingEdit {
     }
 }
 
-/// The field itself, laid out in the segment's direction, with Save and Cancel.
+/// The field itself, laid out in the segment's direction. No Save or Cancel button: typing autosaves (`typed`, the
+/// owner debounces it), focus leaving commits, Escape cancels.
 struct InspectorReadingEditor: View {
     @Binding var text: String
     let layout: InspectorReadingEdit.Layout
-    let save: () -> Void
+    /// The words changed: the owner schedules the autosave.
+    let typed: () -> Void
+    /// Focus left the field: save now and close.
+    let commit: () -> Void
+    /// Escape: drop what was typed since the last save and close.
     let cancel: () -> Void
+    @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            field
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel, action: cancel).keyboardShortcut(.cancelAction)
-                Button("Save", action: save).keyboardShortcut(.defaultAction)
-            }
-            .font(.caption)
-        }
+        field
+            .onChange(of: text) { typed() }
     }
 
     @ViewBuilder
@@ -82,7 +81,7 @@ struct InspectorReadingEditor: View {
         switch layout {
         case .vertical:
             #if os(macOS)
-            VerticalTextEditor(text: $text)
+            VerticalTextEditor(text: $text, onCommit: commit, onCancel: cancel)
                 .frame(minWidth: 60, maxWidth: .infinity)
                 .containerRelativeFrame(.vertical) { height, _ in InspectorReadingEdit.fieldHeight(container: height) }
                 .accessibilityLabel("Reading, top to bottom")
@@ -104,6 +103,11 @@ struct InspectorReadingEditor: View {
             .background(Color(platformColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
             .accessibilityLabel("Reading")
+            .focused($focused)
+            .onChange(of: focused) { _, now in if !now { commit() } }
+            #if os(macOS)
+            .onExitCommand(perform: cancel)
+            #endif
             .containerRelativeFrame(.vertical) { height, _ in InspectorReadingEdit.fieldHeight(container: height) }
     }
 }
@@ -115,6 +119,10 @@ struct VerticalTextEditor: NSViewRepresentable {
     @Binding var text: String
     /// The words' point size; 0 is the body style's own. The Reader's Lines mode zooms it (#5414).
     var pointSize: CGFloat = 0
+    /// Focus left the field: the words are committed.
+    var onCommit: () -> Void = {}
+    /// Escape was pressed in the field.
+    var onCancel: () -> Void = {}
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSTextView.scrollableTextView()
@@ -128,6 +136,7 @@ struct VerticalTextEditor: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
+        context.coordinator.parent = self
         guard let view = scroll.documentView as? NSTextView else { return }
         if view.font?.pointSize != font.pointSize { view.font = font }
         if view.string != text { view.string = text }
@@ -144,9 +153,16 @@ struct VerticalTextEditor: NSViewRepresentable {
 
     final class Coordinator: NSObject, NSTextViewDelegate {
         let text: Binding<String>
+        var parent: VerticalTextEditor?
         init(text: Binding<String>) { self.text = text }
         func textDidChange(_ notification: Notification) {
             if let view = notification.object as? NSTextView { text.wrappedValue = view.string }
+        }
+        func textDidEndEditing(_ notification: Notification) { parent?.onCommit() }
+        func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            guard selector == #selector(NSResponder.cancelOperation(_:)) else { return false }
+            parent?.onCancel()
+            return true
         }
     }
 }
@@ -157,8 +173,8 @@ struct VerticalTextEditor: NSViewRepresentable {
     @Previewable @State var syriac = "ܒܪܫܝܬ ܐܝܬܘܗܝ ܗܘܐ ܡܠܬܐ"
     @Previewable @State var chinese = "登庸九年"
     VStack(alignment: .leading, spacing: 16) {
-        InspectorReadingEditor(text: $syriac, layout: .horizontal(rightToLeft: true), save: {}, cancel: {})
-        InspectorReadingEditor(text: $chinese, layout: .vertical, save: {}, cancel: {})
+        InspectorReadingEditor(text: $syriac, layout: .horizontal(rightToLeft: true), typed: {}, commit: {}, cancel: {})
+        InspectorReadingEditor(text: $chinese, layout: .vertical, typed: {}, commit: {}, cancel: {})
     }
     .padding()
     .frame(width: 300)

@@ -179,6 +179,7 @@ struct ReaderLineRow: View {
     @AppStorage("reader.showConfidenceBands") private var showsBands = true
     @Environment(TranscriptionFontStore.self) private var transcriptionFont: TranscriptionFontStore?
     @State private var editor: ReaderLineEditor
+    @FocusState private var focused: Bool
     @State private var correcting: Segment?
     /// This line's own versions-triangle click and the ⌥-click stamp it was made under (#6492).
     @State private var versionsOwn: (open: Bool, stamp: Int)?
@@ -321,20 +322,12 @@ struct ReaderLineRow: View {
                         .accessibilityLabel("\(label.text), \(label.help)")
                 }
             }
-            field
+            field.onChange(of: editor.draft) { editor.autosave.typed { await save() } }
             if showsBands, let bands = editor.shownBands, !editor.isChanged {
                 confidenceLayer(bands)
             }
             if ReadingTree.discloses(editor.versions), versionsOpen {
                 ReaderLineVersions(roots: editor.versions, countingId: editor.reading?.id, withdrawn: editor.withdrawnIds)
-            }
-            if editor.isChanged {
-                HStack {
-                    Spacer()
-                    Button("Revert", role: .cancel) { editor.revert() }
-                    Button("Save") { Task { await save() } }
-                }
-                .font(.caption)
             }
             if let note = editor.note {
                 Text(note).font(.caption).foregroundStyle(.secondary)
@@ -358,7 +351,7 @@ struct ReaderLineRow: View {
         switch InspectorReadingEdit.layout(direction: direction) {
         case .vertical:
             #if os(macOS)
-            VerticalTextEditor(text: $editor.draft, pointSize: metrics.fontSize)
+            VerticalTextEditor(text: $editor.draft, pointSize: metrics.fontSize, onCommit: commit, onCancel: editor.escape)
                 .frame(minWidth: metrics.fontSize * 2, maxWidth: .infinity, minHeight: metrics.pictureExtent * 4)
                 .accessibilityLabel("Reading, top to bottom")
             #else
@@ -376,9 +369,16 @@ struct ReaderLineRow: View {
             .environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
             .textFieldStyle(.plain)
             .lineLimit(1...6)
-            .onSubmit { Task { await save() } }
+            .focused($focused)
+            .onChange(of: focused) { _, now in if !now { commit() } }
+            .onSubmit(commit)
+            #if os(macOS)
+            .onExitCommand { editor.escape() }
+            #endif
             .accessibilityLabel("Reading of the line")
     }
+
+    private func commit() { Task { await save() } }
 
     /// The Inspector's own save (`InspectorReadingEdit.save` through `ReaderTextEditRunner`).
     private func save() async {
