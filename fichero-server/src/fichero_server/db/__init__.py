@@ -89,6 +89,11 @@ from fichero_server.core.duckdb_session import fetch_one
 
 logger = logging.getLogger(__name__)
 
+#: Past this many rows a vector table gets an approximate index (`_ensure_vector_index`); it is built again when more than
+#: this fraction of the rows are not in it.
+VECTOR_INDEX_MIN_ROWS = 500_000
+VECTOR_INDEX_REBUILD_FRACTION = 0.1
+
 T = TypeVar("T", bound=BaseModel)
 
 # Minimum content length to create embedding
@@ -557,6 +562,9 @@ class SearchResult:
     transcript_excerpts: list[SearchExcerpt] = field(default_factory=list)
     kg_claim_ids: list[str] = field(default_factory=list)
     kg_entity_ids: list[str] = field(default_factory=list)
+    #: The segments (lines, words) whose live reading holds the match, in the order they were read; empty when
+    #: the page has no readings or none holds a match term (#7203).
+    segment_ids: list[str] = field(default_factory=list)
 
     def __repr__(self) -> str:
         preview = (
@@ -6095,6 +6103,25 @@ class Database(DatabaseEmbeddingMixin):
             )
         ]
 
+    def live_reading_segments(self, document_ids: list[str]) -> list[tuple[str, str, str]]:
+        """`(document_id, segment_id, content)` of every live reading of these documents that reads one segment,
+        oldest first. A line's reading joined from its words is left out, as in `live_readings_containing`."""
+        from fichero_server.models import ContentRepresentation
+
+        if not document_ids:
+            return []
+        self._ensure_table(ContentRepresentation)
+        marks = ", ".join("?" for _ in document_ids)
+        return [
+            (row[0], row[1], row[2])
+            for row in self.execute_fetchall(
+                f"SELECT document_id, segment_id, content FROM {self._sql_table_name(ContentRepresentation)} "
+                f"WHERE retracted_at IS NULL AND segment_id IS NOT NULL AND document_id IN ({marks}) "
+                "AND COALESCE(producer_tool, '') <> 'line-from-its-words' ORDER BY created_at, id",
+                list(document_ids),
+            )
+        ]
+
     #: Every page, and every file that has no pages. Live material only: a deleted document, a workflow stored as a
     #: node, or a diary entry split from a page (#5581) is not a page to read, and a page's entries do not make it
     #: a file with pages.
@@ -6630,10 +6657,40 @@ class Database(DatabaseEmbeddingMixin):
 
         table = self.lance.open_table(table_name)
         self.assert_vector_table_model_compatible(table_name)
+        self._ensure_vector_index(table)
         query = table.search(query_vector)
         if where:
             query = query.where(where, prefilter=True)
         return query.limit(limit).to_list()
+
+    def _ensure_vector_index(self, table: Any) -> None:
+        """Past `VECTOR_INDEX_MIN_ROWS` rows, an approximate IVF_PQ index on the `vector` column (the vectors kept as
+        one-byte codes, 16 dimensions to a code), built again when more than `VECTOR_INDEX_REBUILD_FRACTION` of the rows
+        are not in it. Below the threshold the search scans every vector and is exact.
+
+        ponytail: checked per search from the table's metadata and built inside the search that finds it due; a background
+        build is the upgrade."""
+        try:
+            rows = table.count_rows()
+            if rows < VECTOR_INDEX_MIN_ROWS:
+                return
+            existing = [i for i in table.list_indices() if list(i.columns) == ["vector"]]
+            if existing and existing[0].num_unindexed_rows <= rows * VECTOR_INDEX_REBUILD_FRACTION:
+                return
+            from lancedb.index import IvfPq
+
+            dim = table.schema.field("vector").type.list_size
+            started = time.perf_counter()
+            with self._lance_lock:
+                table.create_index(
+                    "vector",
+                    config=IvfPq(num_partitions=max(2, int(rows**0.5)), num_sub_vectors=max(1, dim // 16),
+                                 distance_type="l2"),
+                    replace=True,
+                )
+            logger.info("built the vector index over %d rows in %.1fs", rows, time.perf_counter() - started)
+        except Exception as exc:  # noqa: BLE001 -- search still runs, exact and slower
+            logger.error("could not build the vector index (search stays exact): %s", exc)
 
     # =========================================================================
     # Embedding Convenience Methods

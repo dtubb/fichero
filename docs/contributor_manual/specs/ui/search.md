@@ -696,13 +696,13 @@ pages got "no mention" five times over, with five sources listed (6.0 s).
   needs. Not confirmed: drag-into-any-folder behavior, alias support (reusing → #2591's existing
   alias machinery), or the one-click "all mentions of `<entity>`" creation from an entity's
   context menu. *Correction 2026-11-28:* read in the app: a saved search is a row in its library's one list; it is moved into a folder, reordered, duplicated, renamed and deleted from the row; and "Save Mentions as Smart Search" on a name makes one (`fichero/fichero/Views/Inspector/Knowledge/Entities/DocumentInspectorEntitiesTab+Menus.swift:89`). Not found: an alias of a saved search. Where saved searches sit is question 3 at the top.
-- `search.saved.rename-keeps-the-query` — **[BROKEN]** (#4114, → #6790) renaming a saved search
+- `search.saved.rename-keeps-the-query` — **[PARTIAL]** (#4114, → #6790) renaming a saved search
   replaces its query with the new name (`SavedSearchService.renameSavedSearch`): a saved search has no
   name of its own. Should: a name and a query, two fields. Test to write: a case in
-  SavedSearchRenameTests.swift under `fichero/Tests/Unit/general/`. *Correction 2026-11-28:* the engine's record has no name either: the row's name is the query (`fichero-server/src/fichero_server/models/__init__.py:1833`).
-- `search.saved.keeps-scope-and-filters` — **[GAP]** (#4114, → #6790) a saved search keeps its
+  SavedSearchRenameTests.swift under `fichero/Tests/Unit/general/`. *Correction 2026-11-28:* the engine's record has no name either: the row's name is the query (`fichero-server/src/fichero_server/models/__init__.py:1833`). *Built:* (#6790; the Swift side is not yet compiled) the engine's `SavedSearch` has an optional `name`, kept apart from the query and used as the row's name, falling back to the query; `renameSavedSearch` sends `name`. Pinned by `fichero-server/tests/unit/api/test_saved_search_name.py` and `fichero/Tests/Unit/general/Views/SavedSearchRenameKeepsTheQueryTests.swift`.
+- `search.saved.keeps-scope-and-filters` — **[PARTIAL]** (#4114, → #6790) a saved search keeps its
   words, type and sort, not its scope or filters (the engine has the field; the app sends none), and it
-  is always run as Ask whatever it was saved as. Should: it runs as it was saved. *Correction 2026-11-28:* evidence: a click sets the scope to This Project and runs with `compile: true` (`fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:126`, `fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:140`), and the app loads a saved search's filters as empty (`fichero/fichero/Services/SavedSearchService.swift:219`).
+  is always run as Ask whatever it was saved as. Should: it runs as it was saved. *Correction 2026-11-28:* evidence: a click sets the scope to This Project and runs with `compile: true` (`fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:126`, `fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:140`), and the app loads a saved search's filters as empty (`fichero/fichero/Services/SavedSearchService.swift:219`). *Built:* (#6790; the Swift side is not yet compiled) the app saves the scope and filters and the Ask mode (`SavedSearchRun`), and a click runs the search as it was saved.
 
 ### H. Speed at 5,000 to 50,000 pages
 
@@ -763,11 +763,11 @@ The two indexes are fast; nearly all of the time is what is done around them.
   Built: the scan a zero-hit word or a fuzzy search falls back to reads the passage text and metadata
   columns and no vector column; pinned: `fichero-server/tests/unit/search/test_zero_hit_query_reads_no_vectors.py`.
   Not built: the cases the scan serves are not in the index, so the scan still reads every passage's text.
-- `search.scale.vector-index-when-large` — **[GAP]** (#1833, → #6793) scanning every vector is right
+- `search.scale.vector-index-when-large` — **[PARTIAL]** (#1833, → #6793) scanning every vector is right
   at these sizes (214 ms for 296,458 rows) and exact. Past about 500,000 rows the table gets an
   approximate index, rebuilt when a tenth of the rows are new, and vectors are kept at half or quarter
   size (the int8 switch exists and is off). Not needed before the fixes above. Test to write:
-  test_vector_index_built_past_threshold.py in `fichero-server/tests/unit/db/`.
+  test_vector_index_built_past_threshold.py in `fichero-server/tests/unit/db/`. *Built:* `Database._ensure_vector_index` (called by `search_vectors`) builds an IVF_PQ index at 500,000 rows and again when more than a tenth of the rows are not in it; the index keeps each 16 dimensions as one byte. The int8 switch is unchanged. Not built: a background build (it runs inside the search that finds it due) and the 500,000-row perf test. Pinned at a lowered threshold by `fichero-server/tests/unit/db/test_vector_index_built_past_threshold.py`.
 - `search.adopt.keyword-now-meaning-when-ready` — **[GAP]** (#4302, → #6794) adopt: keyword results
   are shown at once and the pages found by meaning join when the model has loaded (7.5 s after an idle
   spell on the M1), instead of the whole search waiting; and a search never unloads a running reader.
@@ -809,11 +809,11 @@ The two indexes are fast; nearly all of the time is what is done around them.
   job so Activity shows it. Pinned by `tests/unit/db/test_embed_outcome_contract.py` and the
   discarded-result seam. Not built: an import does not stop at the first infrastructure failure;
   it carries on and counts each document.
-- `search.embedding.estimate-is-measured` — **[BROKEN]** (#4302, → #6792) the time estimate for
+- `search.embedding.estimate-is-measured` — **[PARTIAL]** (#4302, → #6792) the time estimate for
   embedding a project assumes 6 passages a second for bge-m3. Measured on the M1 at the engine's
   background priority: 0.6 to 1.6 a second (18 Greek passages in 29 s, 6 Spanish in 6 s). The figure should be the machine's own measured rate
   (kept from its last run), said as an estimate. Test to write: test_embed_estimate_uses_measured_rate.py
-  in `fichero-server/tests/unit/db/`.
+  in `fichero-server/tests/unit/db/`. *Built:* `embedding_change_plan` uses the rate this machine measured at its last bulk embedding call (8 or more passages, kept per model in `embed_rate.json` in the package); before any run it uses 1 passage a second (e5-large has no measurement of its own and takes the same figure). Pinned by `fichero-server/tests/unit/search/test_embed_estimate_is_measured.py`.
 - `search.adopt.index-when-idle` — **[PARTIAL]** (#5820) already the design: a page is embedded after
   it is read, a changed page after a quiet spell, at background priority
   (`fichero-server/tests/unit/jobs/test_reembed_waits_for_a_quiet_period_5360.py`). Adopt the rest: bulk
@@ -960,7 +960,7 @@ is `search.always-visible` (#6729, Step 2.1); closing the Inspector during a sea
 - `search.mode.leaving-restores-the-folder-view` — **[GAP]** (#7206; app) leaving search mode returns to the folder as it was before the search: the same sidebar row selected, its view, the Items list shown or hidden, the same rows selected. Today a search clears the sidebar's selection and the selected rows (`fichero/fichero/Views/Shell/ContentView/Actions/ContentView+ActionsImport.swift:82`) and ending it restores neither (`fichero/fichero/Views/Shell/ContentView/ContentView+SearchResults.swift:396`). Test to write: SearchModeLeaveRestoresTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
 - `search.saved.one-action-saves-a-smart-folder` — **[PARTIAL]** (#7206, #4114; app) Save as Smart Folder, in the field's menu and the results header's menu, saves the search with its words, scope, kind and narrowings (`search.saved.keeps-scope-and-filters`) as a smart folder at the top of the project's list, selected, its name in an edit field with the words as the first name. Built: Save Search in both menus saves a row (`fichero/fichero/Views/Library/Search/SearchFieldOptionsMenu.swift:94`, `fichero/fichero/Views/Library/Search/ToolbarSearchField.swift:118`). Not built: the name, the row selected for naming, and the words "Save as Smart Folder". Test to write: SaveAsSmartFolderTests.swift in `fichero/Tests/Unit/general/Views/Shell/`.
 - `search.saved.edited-in-the-inspector` — **[GAP]** (#7206, #4114; app) selecting a smart folder runs its search in search mode and shows a Smart Folder section in the Inspector: its name, its words, its scope (naming the folder or the rows a saved This Folder or This Selection holds), its kind and its narrowings as tokens. An edit there runs the search again at once; Save keeps it, as an audited, undoable change (`search.saved.every-change-is-audited`), Revert puts back what was saved, and leaving the smart folder with an edit not saved asks which. Today no Inspector view reads a saved search (no `SavedSearch` under `fichero/fichero/Views/Inspector/` but the entity menu's Save Mentions), and a click runs it as This Project with Ask on (`search.saved.keeps-scope-and-filters`). Test to write: SmartFolderInspectorTests.swift in `fichero/Tests/Unit/general/Views/Inspector/`.
-- `search.hits.name-their-segments` — **[PARTIAL]** (#7206, #7203; engine) every text hit names the segments it matched, as a typed `segment_ids` field on each of its excerpts in the contract: transcript, reading and claim hits alike. Built: a page tied to a claim's source anchor carries `metadata["segment_ids"]` (`fichero-server/src/fichero_server/api/routes/search/core.py:791`). Not built: the typed field, and every other hit. Test to write: test_search_hit_names_its_segments.py in `fichero-server/tests/unit/search/`.
+- `search.hits.name-their-segments` — **[PARTIAL]** (#7206, #7203; engine) every text hit names the segments it matched, as a typed `segment_ids` field on each of its excerpts in the contract: transcript, reading and claim hits alike. Built: one `segment_ids` list on each hit (`SearchResult.segment_ids`, filled by `_attach_segment_ids` in `fichero-server/src/fichero_server/api/routes/search/core.py`), holding the page's segments whose live reading holds a match term (accent- and case-blind), in reading order; an entity-scope hit keeps the segments its mentions sit on; a page with no readings gets an empty list. Not built: the field on each excerpt, and transcript and claim hits (the tests cover a reading hit and a page with no readings only). Test: test_text_hit_names_its_segments.py in `fichero-server/tests/unit/search/`.
 - `search.hits.source-page-marks-the-segments` — **[PARTIAL]** (#7206, #7203; app) opening a result marks each matched segment's box on the Source page in a search-hit style, distinct from the selection and from a claim's source wash and readable on any page (#7200), the current hit stronger. Built: the matched passage lights as the entry wash through the Reader's selection seam (`fichero/fichero/Views/Shell/ContentView/ContentView+SelectionAndDetailEvents.swift:202`, `fichero/fichero/Views/Preview/ImageViewer/Regions/DocumentOverlay.swift:121`), the same wash a claim's source uses, on words, not segment boxes. Test to write: SourcePageSearchHitMarksTests.swift in `fichero/Tests/Unit/general/Views/Preview/`.
 - `search.hits.inspector-marks-the-segments` — **[GAP]** (#7206, #7203; app) with a result open, the Inspector's segments for that page mark the matched ones in the same search-hit style, the current one stronger. Today only the Reader reads the search's hits (`ReaderSearchMatchState`; `fichero/fichero/Models/ReaderSearchMatchState.swift`). Test to write: InspectorSearchHitMarksTests.swift in `fichero/Tests/Unit/general/Views/Inspector/`.
 - `search.hits.segments-view-shows-the-hits` — **[GAP]** (#7206, #7203; app) with a result open, the segments view is filtered to the matched segments by a Search Hits facet in its filter bar (`source.editor.segments-list-has-a-filter-bar`), on while the search is up; the person can turn it off to see every segment, and the facet says how many. Test to write: SegmentsSearchHitsFacetTests.swift in `fichero/Tests/Unit/general/Views/Source/`.
@@ -1298,7 +1298,7 @@ line here still cites. Engine tests sit under `fichero-server/tests/`, Swift tes
 
 #### Step 1.12 — A saved search has a name and keeps its scope and filters (#6790, #4114)
 - Behaviours: `search.saved.rename-keeps-the-query`, `search.saved.keeps-scope-and-filters`, `search.smart-folders-as-sidebar-folders`
-- Tests: `SavedSearchRenameKeepsTheQueryTests.swift` in fichero/Tests/Unit/general/Views/ (to write)
+- Tests: `SavedSearchRenameKeepsTheQueryTests.swift` in fichero/Tests/Unit/general/Views/
 - Depends on: 1.2
 - Size: M
 
@@ -1451,7 +1451,7 @@ the step cites #7206.
 
 #### Step 4.1 — Every text hit names its segments, as a typed field (#7206, #7203)
 - Behaviours: `search.hits.name-their-segments`
-- Tests: `test_search_hit_names_its_segments.py` in fichero-server/tests/unit/search/ (to write)
+- Tests: `test_text_hit_names_its_segments.py` in fichero-server/tests/unit/search/
 - Depends on: 3.2
 - Size: S
 
