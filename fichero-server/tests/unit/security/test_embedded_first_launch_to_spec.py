@@ -1,3 +1,4 @@
+# ruff: noqa: F811
 """multiuser.first-launch-creates-owner-and-key, as the EMBEDDED app lives it (#2403, overnight audit 2026-10-18).
 
 The app's first authenticated request (the spawn wait) reaches the engine BEFORE sign-in runs, and with Multi-user
