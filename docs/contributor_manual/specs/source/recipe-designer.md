@@ -886,14 +886,15 @@ again, is what the shipped "Translate the Reviewed Transcription" workflow alrea
   shares Normalise's; a recipe saved with `translation:<tag>` among Normalise's levels is read as the Translate step
   with that language, and saved again in the new shape. The three shipped translate workflows and the translation
   branch of the Normalise run are removed in the same step, their callers moved. Acceptance: a recipe with only
-  Translate ticked has one step, Translate; Start plans one run for it named "Translate into English", and no run of
+  Translate ticked has one step, Translate; Start plans one run for it named "Translation into English", and no run of
   the Modernización workflow. *Tests:* `test_translate_is_its_own_step` in fichero-server/tests/unit/recipes/test_translate_is_its_own_step.py.
-- `designer.translate.reads-the-chosen-reading` [OK] (#6052, #7112) — the step sends text only: each line's current
+- `designer.translate.reads-the-chosen-reading` [GAP] (#6052, #7112) — the step sends text only: each line's current
   reading by default, or the level chosen under "Translate from", which lists only levels the recipe makes earlier.
   A line that lacks the chosen reading is skipped and counted, never read from another reading in its place. No
   picture is sent. Acceptance: with Translate from set to Modernised on a page where 18 of 20 lines have one, the
   request holds those 18 lines' modernised text and no image, and the run says 2 lines were skipped. *Tests:*
   `test_translate_reads_the_chosen_reading` in fichero-server/tests/unit/recipes/test_translate_reads_and_writes_readings.py.
+  **Not built:** the count of skipped lines is the engine's account (`lines_skipped`); nothing shows it to the person yet.
 - `designer.translate.one-reading-per-language` [OK] (#6052, #3325) — a translation made by the step records no
   language today: the language is in the prompt only, so two translations of one page cannot be told apart and a
   view cannot name one. Proposed: each language asked gives the page one reading of kind `translation` holding its
