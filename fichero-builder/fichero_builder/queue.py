@@ -1441,7 +1441,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             rc, output = 0, ""
         else:
             rc, output = (procs.land_cleared or (lambda ln, hd, p, t, k: procs.landed(ln, hd, p)))(lane, s["head"], push, tid, f"{lane['id']}/{s['step']}")
-        if rc and TRAIN_CONFLICT in output:
+        if rc and TRAIN_CONFLICT in output and not keep_session:  # off the cursor a conflict fix round would sit `queued` behind it: it blocks below
             s.pop("train_cleared", None)
             back = {"ok": False, "kind": "conflict", "why": f"cleared by {tid}, but it no longer merges onto the land branch", "findings": output.split(TRAIN_CONFLICT, 1)[-1]}
         elif rc:
@@ -4034,7 +4034,7 @@ def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: boo
     and held later steps in train_waits). The cursor is put on it for one tick_lane pass, then back where it was. The pass gets its own empty
     handles and chains, and keeps the lane's session record (feed, session_steps, sent_misses): they belong to the step the cursor really stands on."""
     busy = False
-    for key in [x["step"] for i, x in enumerate(lane["steps"]) if i != lane["cursor"] and x["state"] == "done" and x.get("train_cleared") and x.get("head")]:
+    for key in [x["step"] for i, x in enumerate(lane["steps"]) if i != lane["cursor"] and x["state"] == "done" and x.get("train_cleared") and x.get("head") and not x.get("part2") and not x.get("left")]:  # a split or left-over step inserts steps at the cursor: it waits for it
         cur = next((x for x in load() if x["id"] == lane["id"]), None)
         names = [x["step"] for x in cur["steps"]] if cur else []
         if key not in names or (cur["steps"][names.index(key)]["state"], bool(cur["steps"][names.index(key)].get("train_cleared"))) != ("done", True):

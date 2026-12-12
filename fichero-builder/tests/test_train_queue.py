@@ -1597,3 +1597,28 @@ def test_landing_a_cleared_step_off_the_cursor_keeps_the_session_of_the_worker_o
     assert handles == {"l1": handle} and not stopped and chains == {}
     assert not any(r.get("state") == "session-fresh" for r in journal.read())
     assert lands == ["l3/3"]
+
+
+def test_a_cleared_step_behind_the_cursor_that_split_or_left_parts_waits_for_the_cursor(world):
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    lanes[0]["steps"][0]["part2"] = "l1-part2"
+    queue.save(lanes)
+    lands = _cleared_behind_the_cursor(t, upstream=False)
+    lane = {x["id"]: x for x in queue.load()}["l1"]
+    assert lane["steps"][0]["state"] == "done" and len(lane["steps"]) == 2 and "l1/1" not in lands, "no part2 step is inserted behind the cursor"
+
+
+def test_a_cleared_step_behind_the_cursor_that_conflicts_is_blocked_not_queued(world):
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    queue.save(lanes)
+    _cleared_behind_the_cursor(t, upstream=False)
+    queue.save([dict(x, steps=[dict(s) for s in x["steps"]]) for x in queue.load()])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="done", train_cleared="train-X")
+    queue.save(lanes)
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: (1, queue.TRAIN_CONFLICT + "x.py")
+    queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None, chains=None)
+    s = {x["id"]: x for x in queue.load()}["l1"]["steps"][0]
+    assert s["state"] == "blocked" and "train_cleared" not in s
