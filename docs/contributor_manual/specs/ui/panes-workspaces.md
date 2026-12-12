@@ -1347,6 +1347,14 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   the page reader as ⌃⌘R does (it shows the pane alone). *Spec-change:* manager (the menu as built). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`, `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`.
+  *Spec-change (#7041, owner):* the head's LEFT is the pane's icon and name, read "Kind > View" with its down arrow
+  (the same control as before); clicking it opens the one menu: Pane ▸ (each kind a submenu of its views, from one list per
+  kind, `PaneSpec.Kind.viewChoices`; the current kind and the current view are checked) and the pane actions (Close Pane,
+  Split Right, Split Below and the rest). Choosing a view switches kind and view at once. The head's RIGHT holds only this
+  pane's own tools, laid out from the right edge inward, and is empty when the pane has none. No kind or view picker sits
+  on the left beside the button. Font is not in the menu: the display font belongs to the material and cascades through
+  project, folder, page, region and line (by script and language); a personal default moves to Settings at the top of the
+  cascade. Until the cascade lookup exists the library's current font stays the default, with no pane control.
 - `panes.chrome.head-keeps-only-what-moves` — **[GAP]** (#5435; ruled by the owner 2026-11-13) with the pane menu on
   the right, the head's LEFT is for moving through what the pane shows and nothing else: ‹ › previous and next,
   ↑ up to the parent, the path, and the content's own controls where it has them (a page's rendition choice and page
