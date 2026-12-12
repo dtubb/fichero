@@ -11,3 +11,13 @@ close #7167 done : 42b2a9938c and 48b3fb3da2 add phases, runners, hand landings 
 close #7168 done : 152b73e5e7 and 7894002cba cap fix rounds per step across sessions; test fichero-builder/tests/test_loop.py; local.speed.rounds-are-capped-per-step is [OK] (76ecb6f80a).
 close #7169 done : 81a4847240 parks a repeat WAITING and nudges a still-running turn once; test fichero-builder/tests/test_loop.py; local.speed.repeat-waiting-is-not-retried and local.speed.waiting-on-a-running-command-is-nudged are [OK] (13602f4a17).
 close #7170 done : 1e67cb0879 makes a train whose rules do not load follow the landed code and start once more; test fichero-builder/tests/test_train_queue.py; local.speed.train-follows-code-on-a-rules-error is [OK] (8df7241c23).
+move #7212 to-milestone Builder
+move #7197 to-milestone Builder
+move #7200 to-milestone search-correct-and-fast
+move #7202 to-milestone search-correct-and-fast
+move #7203 to-milestone search-correct-and-fast
+move #7206 to-milestone search-correct-and-fast
+move #7207 to-milestone search-correct-and-fast
+move #7208 to-milestone activity
+move #7224 to-milestone activity
+move #7210 to-milestone preview-image-editing
