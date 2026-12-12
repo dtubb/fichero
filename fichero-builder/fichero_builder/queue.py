@@ -4255,6 +4255,11 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
             hosts.setdefault(name.partition(":")[0], []).append(name)
         for names in hosts.values():
             row = probe(names[0])  # one ssh per host
+            if DISK_FLOOR_GB[0] and row.get("free_gb") is not None and row["free_gb"] < DISK_FLOOR_GB[0]:  # local.check.gate-run-sweep
+                try:
+                    check_tool.sweep_gate_runs(names[0], cfg.run_keep_h)
+                except OSError as e:
+                    journal.append("runner", runner=names[0], state="gate-runs-sweep-failed", detail=str(e)[:200])
             check_tool.sysdisk_watch(cfg.machines, names[0].partition(":")[0], row, RUNNERS.get(names[0]))
             for name in names:  # 2026-11-27: one row per listed gate dir, so a dir that runs nothing (m4 all day) is seen
                 journal.append("runner", **{**row, "runner": name, "host": name.partition(":")[0]})

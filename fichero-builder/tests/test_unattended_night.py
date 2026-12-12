@@ -182,3 +182,42 @@ def test_with_no_run_to_name_the_session_the_newest_pane_stays(world, monkeypatc
     p = Procs(monkeypatch, ["90 1 zsh", "91 1 zsh"], panes="l1\t%3\t90\nl1\t%5\t91\n")
     queue.reap_orphan_runs(J, [managed("l1", "/wr/inbox-l1-1")], set())
     assert ("kill-pane", "-t", "%3") in p.tmux and ("kill-pane", "-t", "%5") not in p.tmux
+
+
+# local.check.gate-run-sweep: a runner under the disk floor loses its own old `run-*` dirs
+def test_a_runner_under_the_floor_sweeps_its_old_run_dirs_and_writes_one_row(world):
+    from fichero_builder import check_tool
+    seen = []
+
+    def ssh(host, script, timeout_s, **kw):
+        seen.append((host, script))
+        return types.SimpleNamespace(returncode=0, stdout=b"12\n", stderr=b"")
+    assert check_tool.sweep_gate_runs("m4:/gate", 8, ssh=ssh) == 12.0
+    (host, script), = seen
+    assert host == "m4" and "cd /gate" in script
+    assert "-name 'run-*'" in script and "-mmin +480" in script, "older than run_keep_h hours"
+    assert "pgrep -f" in script, "a dir a live check uses is skipped"
+    (row,) = [r for r in journal.read() if r.get("state") == "gate-runs-swept"]
+    assert row["runner"] == "m4:/gate" and row["freed_gb"] == 12.0
+
+
+def test_a_failed_sweep_raises_and_writes_no_row(world):
+    from fichero_builder import check_tool
+    with pytest.raises(OSError):
+        check_tool.sweep_gate_runs("m4:/gate", 8, ssh=lambda *a, **k: types.SimpleNamespace(returncode=1, stdout=b"", stderr=b"denied"))
+    assert not [r for r in journal.read() if r.get("state") == "gate-runs-swept"]
+
+
+def test_count_slots_sweeps_a_runner_under_the_disk_floor(world, monkeypatch):
+    from fichero_builder import check_tool
+    swept = []
+    monkeypatch.setattr(check_tool, "sweep_gate_runs", lambda remote, keep_h, **k: swept.append((remote, keep_h)) or 3.0)
+    monkeypatch.setattr(queue, "DISK_FLOOR_GB", [20.0])
+    cfg = check_tool.Config(machines={}, run_keep_h=6)
+    monkeypatch.setattr(check_tool, "load", lambda root: cfg)
+    monkeypatch.setattr(check_tool, "pinned_root", lambda root: root)
+    monkeypatch.setattr(check_tool, "_runners", lambda c: ["m4:/gate", "imac:/gate"])
+    monkeypatch.setattr(check_tool, "sysdisk_watch", lambda *a, **k: None)
+    free = {"m4:/gate": 5.0, "imac:/gate": 50.0}
+    queue.count_slots("/r", probe=lambda n: {"reachable": True, "free_gb": free[n], "slots": 1})
+    assert swept == [("m4:/gate", 6)]
