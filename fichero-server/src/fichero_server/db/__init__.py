@@ -6657,31 +6657,59 @@ class Database(DatabaseEmbeddingMixin):
 
         table = self.lance.open_table(table_name)
         self.assert_vector_table_model_compatible(table_name)
-        self._ensure_vector_index(table)
+        self._start_vector_index_build(table_name, table)
         query = table.search(query_vector)
         if where:
             query = query.where(where, prefilter=True)
         return query.limit(limit).to_list()
 
-    def _ensure_vector_index(self, table: Any) -> None:
-        """Past `VECTOR_INDEX_MIN_ROWS` rows, an approximate IVF_PQ index on the `vector` column (the vectors kept as
-        one-byte codes, 16 dimensions to a code), built again when more than `VECTOR_INDEX_REBUILD_FRACTION` of the rows
-        are not in it. Below the threshold the search scans every vector and is exact.
+    @staticmethod
+    def _vector_index_due(table: Any) -> bool:
+        """True when the table is past `VECTOR_INDEX_MIN_ROWS` and has no vector index, or more than
+        `VECTOR_INDEX_REBUILD_FRACTION` of its rows are not in the one it has. Reads the table's metadata."""
+        rows = table.count_rows()
+        if rows < VECTOR_INDEX_MIN_ROWS:
+            return False
+        existing = [i for i in table.list_indices() if list(i.columns) == ["vector"]]
+        return not existing or existing[0].num_unindexed_rows > rows * VECTOR_INDEX_REBUILD_FRACTION
 
-        ponytail: checked per search from the table's metadata and built inside the search that finds it due; a background
-        build is the upgrade."""
+    def _start_vector_index_build(self, table_name: str, table: Any) -> None:
+        """Start `_ensure_vector_index` on a daemon thread when a build is due and none is running, so the search that
+        finds it due goes on with the exact scan. The thread is `self._vector_index_thread`."""
+        thread = getattr(self, "_vector_index_thread", None)
+        if thread is not None and thread.is_alive():
+            return
         try:
-            rows = table.count_rows()
-            if rows < VECTOR_INDEX_MIN_ROWS:
+            due = self._vector_index_due(table)
+        except Exception as exc:  # noqa: BLE001 -- search still runs, exact and slower
+            logger.error("could not check whether the vector index is due (search stays exact): %s", exc)
+            return
+        if due:
+            self._vector_index_thread = threading.Thread(
+                target=lambda: self._ensure_vector_index(self.lance.open_table(table_name)),
+                name=f"vector-index-{table_name}",
+                daemon=True,
+            )
+            self._vector_index_thread.start()
+
+    def _ensure_vector_index(self, table: Any) -> None:
+        """Past `VECTOR_INDEX_MIN_ROWS` rows, keep the `vector` column as half-precision floats and build an approximate
+        IVF_PQ index on it (the vectors kept as one-byte codes, 16 dimensions to a code), built again when more than
+        `VECTOR_INDEX_REBUILD_FRACTION` of the rows are not in it. Below the threshold the search scans every vector and
+        is exact. Runs on the thread `_start_vector_index_build` starts."""
+        try:
+            if not self._vector_index_due(table):
                 return
-            existing = [i for i in table.list_indices() if list(i.columns) == ["vector"]]
-            if existing and existing[0].num_unindexed_rows <= rows * VECTOR_INDEX_REBUILD_FRACTION:
-                return
+            import pyarrow as pa
             from lancedb.index import IvfPq
 
-            dim = table.schema.field("vector").type.list_size
+            rows = table.count_rows()
+            vector_type = table.schema.field("vector").type
+            dim = vector_type.list_size
             started = time.perf_counter()
             with self._lance_lock:
+                if vector_type.value_type == pa.float32():
+                    table.alter_columns({"path": "vector", "data_type": pa.list_(pa.float16(), dim)})
                 table.create_index(
                     "vector",
                     config=IvfPq(num_partitions=max(2, int(rows**0.5)), num_sub_vectors=max(1, dim // 16),
