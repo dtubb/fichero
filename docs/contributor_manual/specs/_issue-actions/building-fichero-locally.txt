@@ -21,3 +21,5 @@ move #7207 to-milestone search-correct-and-fast
 move #7208 to-milestone activity
 move #7224 to-milestone activity
 move #7210 to-milestone preview-image-editing
+file "local.throughput.this-mac-lands: measure the land Mac's load against its targets" Step 14.3 : building-fichero-locally.md local.throughput.this-mac-lands is [GAP] under Step 14.3 while #6887 is closed. The worker test cap, the load profile and the role entries are built (tests test_worker_test_cap.py, test_load_profile.py, test_machines.py); left: measure a 1 h median load under 8, a daily peak under 16 and under 1.3 live worker sessions per writing lane, then retag the line [OK] with the measurement.
+file "local.flow.idle-sessions-close: turn on close_idle_sessions and read the session count" Step 14.3 : building-fichero-locally.md local.flow.idle-sessions-close is [GAP] under Step 14.3 while #6887 is closed. Built behind [loop].close_idle_sessions, off (test test_idle_sessions.py); left: the manager turns the key on, reads the tick row's live-session count, and the line is retagged [OK].
