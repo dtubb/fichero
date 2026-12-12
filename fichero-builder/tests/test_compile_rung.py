@@ -59,7 +59,7 @@ def _derived_dirs(script: str) -> set[str]:
     return set(re.findall(r"/g/derived[\w-]*", script))
 
 
-def test_the_compile_builds_in_its_own_derived_dir_and_never_the_trains(tmp_path, monkeypatch):
+def test_the_compile_builds_in_the_runners_shared_derived_dir(tmp_path, monkeypatch):
     from test_speed_tests import Fake
     fake = Fake(monkeypatch, tmp_path)
     cmd = check_tool._build_for_testing_cmd(CFG)
