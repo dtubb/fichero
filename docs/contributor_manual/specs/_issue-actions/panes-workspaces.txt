@@ -1,0 +1,1 @@
+close #7199 done : e2c9f7071e and 473c8bebeb cut every status island line in the middle; test fichero/Tests/Unit/general/Views/Shell/StatusIslandMessageBudgetTests.swift::aLongItemNameKeepsItsEnd; the panes-workspaces status-island line cites it (81ef5ff8cf).
