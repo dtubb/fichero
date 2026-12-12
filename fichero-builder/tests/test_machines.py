@@ -5,6 +5,7 @@ Entries without `role` change nothing."""
 from __future__ import annotations
 
 import threading
+import types
 import time
 
 import pytest
@@ -344,3 +345,40 @@ def test_the_status_line_skips_the_writers_capacity_rows_that_carry_no_macs():
     rows = [{"event": "capacity", "waiting": 1, "macs": {"imac": {"check": 1, "check_slots": 5, "build": 0, "build_slots": 2}}},
             {"event": "capacity", "writers": 3, "was": 4, "reason": "pile"}]
     assert machines.capacity_line(rows) == "slots (checks+builds): imac 1/5+0/2; 1 waiting"
+
+
+def _sys(free, floor=None):
+    doc = {**DOC, "machines": {**DOC["machines"], "imac": {**DOC["machines"]["imac"], **({"sys_min_free_gb": floor} if floor else {})}}}
+    return _ms(doc)
+
+
+def test_a_runner_whose_system_volume_is_under_its_floor_takes_no_new_work_and_names_the_disk():
+    ms = _sys(3.0)
+    rows = {**ROWS, "imac:~/g": _row("imac:~/g", free_sys_gb=3.1), "m4:~/g": _row("m4:~/g", cores=10, load=1.0, free_sys_gb=100.0)}
+    m, why = machines.place(ms.values(), rows, "check", 1010.0)
+    assert m.name == "m4air" and "imac: 3.1 GiB free on the system volume, under 15" in why
+    assert ms["imac"].sys_min_free_gb == 15.0
+    assert _sys(3.0, 2.0)["imac"].sys_min_free_gb == 2.0
+    _, why = machines.place(_sys(3.0, 2.0).values(), rows, "check", 1010.0)
+    assert "system volume" not in why, "a lower floor of its own admits it"
+
+
+def test_the_probe_reads_the_system_volume_and_the_watch_raises_one_alert_naming_machine_free_and_directories(monkeypatch):
+    ms = tuple(_ms().values())
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, *a, **k: types.SimpleNamespace(
+        stdout=b"2097152 /Volumes/b/Library\n1048576 /private/var/vm\n", returncode=0, stderr=b""))
+    check_tool.SYS_LOW.clear()
+    for _ in range(2):  # the same text twice: still one open alert
+        check_tool.sysdisk_watch(ms, "imac", {"free_sys_gb": 3.0})
+    alerts = [r for r in journal.read() if r["event"] == "alert"]
+    assert len(alerts) == 1 and alerts[0]["step"] == "rung-system-disk"
+    assert "imac" in alerts[0]["what"] and "3 GiB" in alerts[0]["what"] and "/Volumes/b/Library 2.0 GiB" in alerts[0]["what"]
+    assert "likely cause" in check_tool.runner_fault({"stderr_tail": "No space left on device"}, "imac:~/g")
+    assert "system volume" not in check_tool.runner_fault({}, "imac:~/g")
+    assert check_tool.runner_unfit({**_row("imac:~/g"), "free_ram_gb": 99.0, "load": 0.1, "free_tmp_gb": 9.0}, check_tool.Config())
+    check_tool.sysdisk_watch(ms, "imac", {"free_sys_gb": 40.0})
+    assert not check_tool.SYS_LOW and not check_tool.runner_fault({"stderr_tail": "No space left on device"}, "imac")[-30:].startswith("likely")
+
+
+def test_the_probe_script_reads_the_system_data_volume():
+    assert "/System/Volumes/Data" in check_tool.PROBE and "sysfree" in check_tool.PROBE

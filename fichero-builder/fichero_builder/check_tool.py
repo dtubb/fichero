@@ -653,6 +653,7 @@ df -g BASE | awk 'NR>1 {print $4}'
 df -g /tmp | awk 'NR>1 {print $4}'
 sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'
 echo $(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c 'CGSSessionScreenIsLocked.=Yes') $(launchctl print gui/$(id -u) >/dev/null 2>&1 && echo 1 || echo 0)
+echo sysfree $(df -g /System/Volumes/Data | awk 'NR>1 {print $4}')
 GUILAUNCH
 REAPSHORTCUTS
 """  # ponytail: no `"` before the closing triple quote: Python would take it as the string's end (2026-12-03 every runner unreachable)
@@ -744,6 +745,8 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     lines = text.splitlines()
     counted, killed = _shortcut_counts(lines)
     idle = next((ln.split()[1] for ln in lines if ln.startswith("cpu-idle") and len(ln.split()) == 2), "")
+    sysfree = next((ln.split()[1] for ln in lines if ln.startswith("sysfree") and len(ln.split()) == 2), "")
+    row["free_sys_gb"] = float(sysfree) if sysfree.replace(".", "", 1).isdigit() else None  # the internal disk the OS logs and swaps on
     row["cpu_idle_pct"] = float(idle) if idle.replace(".", "", 1).isdigit() else None
     row["shortcut_runners"] = counted
     if killed:
@@ -797,6 +800,8 @@ def runner_unfit(r: dict, cfg: Config) -> str:
         return f"{r['free_gb']:g} GiB free disk, under {cfg.remote_min_free_gb:g}"
     if r.get("free_tmp_gb", TMP_MIN_FREE_GB) < TMP_MIN_FREE_GB:
         return f"{r['free_tmp_gb']:g} GiB free in /tmp, under {TMP_MIN_FREE_GB:g}"
+    if (low := SYS_LOW.get(r.get("runner", "").partition(":")[0])):
+        return low
     if r.get("swap_mb") is None:
         return "no swap reading"
     if r["swap_mb"] > budget.SWAP_MB_MAX:
@@ -3429,7 +3434,7 @@ def ui_smoke(root, cfg: Config, timeout_s: float | None = None, only: tuple | li
         count, failed = swift_count(out, names)
         if t.get("remote_env_red"):
             return not_run(f"the runner {host} could not run the UI tests (not a test failure)", row.get("stderr_tail") or "")
-        if not t["ok"] and (why := runner_fault(row)):
+        if not t["ok"] and (why := runner_fault(row, host)):
             return not_run(why, out)
         if not names and (count == 0 or (not t["ok"] and COULD_NOT_RUN.search(out))):  # no case ran: a flaky launch, tried once more
             said = out
@@ -3620,13 +3625,35 @@ DISK_FULL = re.compile(r"No space left on device|ENOSPC|disk is full", re.I)
 ZERO_TESTS = "the Swift test tool executed 0 tests"  # a NOT RUN reason the velocity watchdog counts
 
 
-def runner_fault(row: dict) -> str:
-    """Why a red run is the runner's, not the code's ("" when it is not): it timed out, or the runner's disk is full."""
+def runner_fault(row: dict, host: str = "") -> str:
+    """Why a red run is the runner's, not the code's ("" when it is not): it timed out, or the runner's disk is full. A runner
+    whose system volume is under its floor (SYS_LOW) names that disk as the likely cause."""
+    why = ""
     if row.get("timed_out"):
-        return "the run timed out on the runner (not a test failure)"
-    if DISK_FULL.search((row.get("stderr_tail") or "") + (row.get("stdout_tail") or "") + (row.get("errors") or "")):
-        return "the runner's disk is full (not a test failure)"
-    return ""
+        why = "the run timed out on the runner (not a test failure)"
+    elif DISK_FULL.search((row.get("stderr_tail") or "") + (row.get("stdout_tail") or "") + (row.get("errors") or "")):
+        why = "the runner's disk is full (not a test failure)"
+    host = host.partition(":")[0]
+    return f"{why}; likely cause: {SYS_LOW[host]}" if why and host in SYS_LOW else why
+
+
+SYS_LOW: dict = {}  # ssh host -> why its system data volume is under the floor; set and cleared by sysdisk_watch each probe
+
+
+def sysdisk_watch(machines, host: str, row: dict) -> None:
+    """The runner `host`'s system data volume against its machine's `sys_min_free_gb` (2026-12-10: the iMac's internal disk filled to 100%
+    while the watched gate disk had 13 GB: the unified log broke and every Swift runner was benched). Under the floor: SYS_LOW names it
+    (no heavy run is placed there; a runner fault names it) and ONE alert row names the machine, the free space and the biggest
+    directories the builder user can read; back over it, SYS_LOW clears."""
+    m = next((x for x in machines if x.role == "runner" and x.ssh == host), None)
+    free = row.get("free_sys_gb")
+    if m is None or free is None or free >= m.sys_min_free_gb:
+        SYS_LOW.pop(host, None)
+        return
+    r = _ssh(host, "du -xk -d 3 /Users /Library /private/var /opt 2>/dev/null | sort -rn | head -8", 90)
+    dirs = "; ".join(f"{ln.split(None, 1)[1]} {int(ln.split()[0]) / 1048576:.1f} GiB" for ln in r.stdout.decode(errors="replace").splitlines() if ln.split() and ln.split()[0].isdigit() and len(ln.split(None, 1)) == 2)
+    SYS_LOW[host] = f"{m.name}: {free:g} GiB free on /System/Volumes/Data, under {m.sys_min_free_gb:g}"
+    _rung_alert("system-disk", f"{SYS_LOW[host]}: no Swift or test run starts there. Biggest readable directories: {dirs or 'none readable'}"[:300])
 
 
 ISSUE_LINE = re.compile(r"recorded an issue|: error: ")
@@ -4010,8 +4037,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     if b.get("stuck"):
         return elsewhere({**not_run(f"the Swift build stopped: {b['stuck']}", fault=True), "stuck": b["stuck"]}, True)
     if b.get("remote_env_red"):
-        return not_run("the runner could not build (not a compile error)", b["results"][0].get("stderr_tail") or "", fault=True)
-    if not b["ok"] and (why := runner_fault(b["results"][0])):
+        return not_run("the runner could not build (not a compile error)" + (f"; likely cause: {SYS_LOW[host.partition(':')[0]]}" if host.partition(":")[0] in SYS_LOW else ""), b["results"][0].get("stderr_tail") or "", fault=True)
+    if not b["ok"] and (why := runner_fault(b["results"][0], host)):
         return not_run(why, b["results"][0].get("stderr_tail") or "", fault=True)
     if not b["ok"]:
         row = b["results"][0]
@@ -4038,7 +4065,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         return not_run("the runner could not run the tests (not a test failure)", t["results"][0].get("stderr_tail") or "", fault=True)
     row = t["results"][0]
     out = (row.get("stdout_tail") or "")
-    if not t["ok"] and (why := runner_fault(row)):
+    if not t["ok"] and (why := runner_fault(row, host)):
         return not_run(why, row.get("stderr_tail") or out, fault=True)
     try:  # the names from the whole log: the tail cut the top of a long `Failing tests:` list (2026-11-26 14:16: 0 names read of 40)
         full = Path(row["log"]).read_text(errors="replace") if row.get("log") and Path(row["log"]).is_file() else out
