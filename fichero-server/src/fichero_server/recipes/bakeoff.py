@@ -503,29 +503,19 @@ def _rank(rows: list[dict[str, Any]], material: str, volume: int) -> list[dict[s
     return ranked
 
 
-def _mac_memory_gb() -> float | None:
-    """This Mac's physical memory in GB, None when it cannot be read."""
-    from fichero_server.llm.kraken_runtime import _physical_memory_bytes
-
-    total = _physical_memory_bytes()
-    return total / 1024**3 if total else None
-
-
-def _card_memory_gb(card_id: str) -> float | None:
-    """The peak memory a card states (`memory_gb`), None when it states none or the card is no longer shipped."""
-    from fichero_server.recipes.discovery import known_cards
-
-    return next((c.memory_gb or None for c in known_cards(include_not_built=True) if c.id == card_id), None)
-
-
 def recommend(rows: list[dict[str, Any]], *, volume: int, noise_band: float,
               mac_memory_gb: float | None = None) -> dict[str, Any] | None:
     """What Set Up recommends from the measured rows (`source.recipe.reader-tiers.frontier-on-the-try-pages`, #5922):
     the reader that reads best by more than the project's noise band; when a local or cheaper reader is within the
     band of the best, that one, and the reason is said in words. Cost is shown per page and for the whole set. Only
-    measured rows are weighed; none measured, no recommendation."""
+    measured rows are weighed; none measured, no recommendation. A local reader whose measured peak memory
+    (`peak_memory_gb`) leaves less than `assemble.MEMORY_HEADROOM_GB` free on this Mac is not weighed."""
+    from fichero_server.recipes.assemble import MEMORY_HEADROOM_GB
+    from fichero_server.recipes.train_offers import this_mac_memory_gb
+
+    room = (this_mac_memory_gb() if mac_memory_gb is None else mac_memory_gb) - MEMORY_HEADROOM_GB
     measured = [r for r in rows if r.get("measured") and r.get("cer") is not None
-                and not (mac_memory_gb and (r.get("memory_gb") or 0) > mac_memory_gb)]  # a peak this Mac cannot hold
+                and not (r.get("local") and (r.get("peak_memory_gb") or 0.0) > room)]
     if not measured:
         return None
     best = min(measured, key=lambda r: r["cer"])
@@ -536,14 +526,9 @@ def recommend(rows: list[dict[str, Any]], *, volume: int, noise_band: float,
         return math.inf if value is None else value
 
     # Within the band the cheapest for the whole set wins, an unpriced reader after every priced one (never as $0), and
-    # at an equal cost the one on this Mac, then the faster (an untimed one after every timed one), then the one needing
-    # less memory, then the better reading.
-    def key(r: dict[str, Any]) -> tuple:
-        seconds, memory = r.get("seconds"), r.get("memory_gb")
-        return (price(r), not r.get("local"), math.inf if seconds is None else seconds,
-                math.inf if memory is None else memory, r["cer"])
-
-    chosen = min(within, key=key)
+    # at an equal cost the one on this Mac, then the faster, the one needing less memory, the better reading.
+    chosen = min(within, key=lambda r: (price(r), not r.get("local"), -(r.get("pages_per_hour") or 0.0),
+                                        math.inf if r.get("peak_memory_gb") is None else r["peak_memory_gb"], r["cer"]))
     set_cost = (chosen.get("cost_usd") or {}).get("value")
     per_page = None if set_cost is None or not volume else round(set_cost / volume, 4)
     name = chosen.get("name") or "this reader"
@@ -600,12 +585,11 @@ def step_table(db: Any, library: Path, step: str) -> dict[str, Any]:
             continue
         cost = _cost(card, provider, model, TABLE_PAGES)
         rows.append({"card": card.id, "name": reader_name(card), "reader": reader, "model": model, "runs_on": card.runs_on,
-                     "local": card.local, "cost_usd": cost, "cost_per_1000_usd": cost["value"], "memory_gb": card.memory_gb or None, **_scored_row(kept[-1])})
+                     "local": card.local, "cost_usd": cost, "cost_per_1000_usd": cost["value"], **_scored_row(kept[-1])})
     rows.sort(key=lambda r: (r["cer"] is None, r["cer"] if r["cer"] is not None else 0.0, r["card"]))
     band = read_noise_band(library)
     return {"step": step, "pages": TABLE_PAGES, "noise_band": band, "rows": rows,
-            "proposal": recommend(rows, volume=TABLE_PAGES, noise_band=band["value"],
-                                  mac_memory_gb=_mac_memory_gb())}
+            "proposal": recommend(rows, volume=TABLE_PAGES, noise_band=band["value"])}
 
 
 def result(db: Any, library: Path, bakeoff_id: str) -> dict[str, Any]:
@@ -639,7 +623,7 @@ def result(db: Any, library: Path, bakeoff_id: str) -> dict[str, Any]:
                           else f"the evaluation job ended ({state}) without scoring it")
             rows.append(row)
         for entry in entries:
-            rows.append({**row, **_scored_row(entry), "memory_gb": _card_memory_gb(c["card"]), "granularity": entry.get("granularity")})
+            rows.append({**row, **_scored_row(entry), "granularity": entry.get("granularity")})
     ranked = _rank(rows, record["material"], int(record.get("volume") or 0))
     # A winner only among the measured, and only when at least two were (#5531); none while still scoring.
     # Two rows of one reader asked two ways are one reader.
@@ -651,8 +635,7 @@ def result(db: Any, library: Path, bakeoff_id: str) -> dict[str, Any]:
             "winner": winning["card"] if winning else None,
             "winner_granularity": winning["granularity"] if winning else None, "no_winner_why": no_winner,
             "recommendation": None if waiting or no_winner is not None else recommend(
-                compared, volume=int(record.get("volume") or 0), noise_band=read_noise_band(library)["value"],
-                mac_memory_gb=_mac_memory_gb())}
+                compared, volume=int(record.get("volume") or 0), noise_band=read_noise_band(library)["value"])}
 
 
 # --- Use This --------------------------------------------------------------------------------------------
