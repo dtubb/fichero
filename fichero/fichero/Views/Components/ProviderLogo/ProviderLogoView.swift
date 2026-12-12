@@ -40,3 +40,8 @@ struct ProviderLogoView: View {
         .accessibilityHidden(true)
     }
 }
+
+#Preview("Provider logo, symbol") {
+    ProviderLogoView(logo: .symbol("puzzlepiece.extension"), color: .blue, size: 40)
+        .padding()
+}

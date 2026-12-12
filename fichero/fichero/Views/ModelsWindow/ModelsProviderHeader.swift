@@ -12,3 +12,11 @@ struct ModelsProviderHeader: View {
         .accessibilityIdentifier("models.provider.header")
     }
 }
+
+#Preview("Provider header") {
+    ModelsProviderHeader(row: ModelsProviderRules.Row(
+        type: "ollama", name: "Ollama", summary: "Runs models on this Mac", isAdded: true, state: .ready,
+        takesKey: false, keyURL: nil, readsPictures: false, isLocal: true
+    ))
+    .padding()
+}
