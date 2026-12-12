@@ -158,20 +158,20 @@ Earlier documents, now folded in or kept as the manual:
 
 ### D. One write path: what still writes outside it
 
-- `audit.request-without-user-is-refused` — **[GAP]** (#3129, #2980) a request-bound action
+- `audit.request-without-user-is-refused` — **[OK]** (#3129, #2980) a request-bound action
   with no authenticated user is refused; `"system"` is the actor only for a scheduler or a job
   (ruled, roadmap question 38). Today `actor_from_request` in `api/auth.py` returns `"system"`
   when the request has no user. Tests to write: a request with no user is refused and writes no
   row; a scheduled job records `"system"`; the bootstrap and session contract cases of #2980.
   **Built:** `actor_from_request` in `api/auth.py` answers 401 when the
   request has no user; a job's `ActionContext` keeps the default actor `"system"`. Tests:
-  `test_multiuser_off_request_state_keeps_system_actor`,
-  `test_an_invoke_whose_request_has_no_user_is_refused_and_writes_no_row`,
-  `test_a_job_context_records_system`. A loopback bootstrap request resolves to the owner with
+  `fichero-server/tests/unit/actions/test_actor_attribution.py::test_multiuser_off_request_state_keeps_system_actor`,
+  `fichero-server/tests/unit/security/test_invoke_actor_cannot_be_forged.py::test_an_invoke_whose_request_has_no_user_is_refused_and_writes_no_row`,
+  `fichero-server/tests/unit/actions/test_actor_attribution.py::test_a_job_context_records_system`. A loopback bootstrap request resolves to the owner with
   multiuser on or off, as the manager ruled on 2026-12-06 and the owner may revisit: its edits record
-  `owner`, pinned by `test_a_loopback_bootstrap_invoke_records_the_owner_as_actor`. A multiuser
+  `owner`, pinned by `fichero-server/tests/unit/security/test_auth_bootstrap_hardening.py::test_a_loopback_bootstrap_invoke_records_the_owner_as_actor`. A multiuser
   session records its username and a viewer is refused:
-  `test_audited_create_mutations_enforce_multiuser_write_authz`.
+  `fichero-server/tests/unit/security/test_mutation_authz.py::test_audited_create_mutations_enforce_multiuser_write_authz`.
 - `audit.every-mutating-route-uses-the-registry` — **[BROKEN]** (#4831) every mutating route
   under `api/routes/kg/` and `api/routes/entity/` calls `registry.invoke` in its own body.
   `scripts/check_routes_use_action_layer.py` finds 7 violations and 5 read-only by-design routes

@@ -1,0 +1,1 @@
+close #4561 done : d704330eb5 stops the supervised auto-restart after the first attempt a foreign engine defeats; test fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift; transport.foreign-engine-stops-respawn is [OK] (2f2351f7f5).
