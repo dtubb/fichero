@@ -5,6 +5,7 @@ Entries without `role` change nothing."""
 from __future__ import annotations
 
 import threading
+import types
 import time
 
 import pytest
@@ -344,3 +345,53 @@ def test_the_status_line_skips_the_writers_capacity_rows_that_carry_no_macs():
     rows = [{"event": "capacity", "waiting": 1, "macs": {"imac": {"check": 1, "check_slots": 5, "build": 0, "build_slots": 2}}},
             {"event": "capacity", "writers": 3, "was": 4, "reason": "pile"}]
     assert machines.capacity_line(rows) == "slots (checks+builds): imac 1/5+0/2; 1 waiting"
+
+
+def _sys(free, floor=None):
+    doc = {**DOC, "machines": {**DOC["machines"], "imac": {**DOC["machines"]["imac"], **({"sys_min_free_gb": floor} if floor else {})}}}
+    return _ms(doc)
+
+
+def test_a_runner_whose_system_volume_is_under_its_floor_takes_no_new_work_and_names_the_disk():
+    ms = _sys(3.0)
+    rows = {**ROWS, "imac:~/g": _row("imac:~/g", free_sys_gb=3.1), "m4:~/g": _row("m4:~/g", cores=10, load=1.0, free_sys_gb=100.0)}
+    m, why = machines.place(ms.values(), rows, "check", 1010.0)
+    assert m.name == "m4air" and "imac: 3.1 GiB free on the system volume, under 15" in why
+    assert ms["imac"].sys_min_free_gb == 15.0
+    assert _sys(3.0, 2.0)["imac"].sys_min_free_gb == 2.0
+    _, why = machines.place(_sys(3.0, 2.0).values(), rows, "check", 1010.0)
+    assert "system volume" not in why, "a lower floor of its own admits it"
+
+
+def test_the_watch_raises_one_alert_on_the_first_probe_under_the_floor_and_runs_du_once(monkeypatch):
+    ms = tuple(_ms().values())
+    calls = []
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, *a, **k: calls.append(host) or types.SimpleNamespace(
+        stdout=b"2097152 /Volumes/b/Library\n1048576 /private/var/vm\n", returncode=0, stderr=b""))
+    prev = None
+    for free in (3.0, 2.7, 2.4):  # the free space changes each tick: still one alert, one du
+        row = {"free_sys_gb": free}
+        check_tool.sysdisk_watch(ms, "imac", row, prev)
+        prev = row
+    alerts = [r for r in journal.read() if r["event"] == "alert"]
+    assert len(alerts) == 1 and alerts[0]["step"] == "rung-system-disk" and calls == ["imac"]
+    assert "imac" in alerts[0]["what"] and "3 GiB" in alerts[0]["what"] and "/Volumes/b/Library 2.0 GiB" in alerts[0]["what"]
+
+
+def test_the_ladder_process_reads_the_journalled_row_not_a_global(monkeypatch):
+    ms = tuple(_ms().values())
+    journal.append("runner", runner="imac:~/g", host="imac", free_sys_gb=3.0)
+    disk = "imac: 3 GiB free on /System/Volumes/Data, under 15"
+    assert check_tool.with_disk_cause("the run timed out", ms, "imac:~/g") == f"the run timed out; likely cause: {disk}"
+    assert check_tool.with_disk_cause("", ms, "imac:~/g") == ""
+    assert check_tool.with_disk_cause("x", ms, "m4:~/g") == "x"
+    fit = {**_row("imac:~/g"), "free_ram_gb": 99.0, "load": 0.1, "free_tmp_gb": 9.0}
+    assert check_tool.runner_unfit({**fit, "free_sys_gb": 3.0}, check_tool.Config(machines=ms)) == disk
+    assert check_tool.runner_unfit(fit, check_tool.Config(machines=ms)) == disk, "the row without the reading uses the journalled one"
+    journal.append("runner", runner="imac:~/g", host="imac", free_sys_gb=40.0)
+    assert check_tool.with_disk_cause("x", ms, "imac") == "x"
+    assert check_tool.runner_unfit({**fit, "free_sys_gb": 40.0}, check_tool.Config(machines=ms)) != disk
+
+
+def test_the_probe_script_reads_the_system_data_volume():
+    assert "/System/Volumes/Data" in check_tool.PROBE and "sysfree" in check_tool.PROBE

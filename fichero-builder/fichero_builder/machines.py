@@ -30,6 +30,7 @@ class Machine:
     work_root: str            # the full path of its work dir (on its external disk)
     checks_beside_build: int  # a build only while at most this many checks run; a check beside a build only under it
     ssh: str = ""             # the ssh host its [check].remote / build_remotes entries name (a runner's is required)
+    sys_min_free_gb: float = 15.0  # a runner's system data volume (/System/Volumes/Data) under this: no new work, one alert
     spare: bool = False       # land only: a check may run here when every runner slot is busy and its load is low
 
 
@@ -47,7 +48,7 @@ def declared(doc: dict) -> tuple[Machine, ...]:
             raise ValueError(f"[machines].{name}: missing {', '.join(missing)}")
         if bad := [k for k in ("check_slots", "build_slots", "checks_beside_build") if type(e[k]) is not int or e[k] < 0]:
             raise ValueError(f"[machines].{name}: {', '.join(bad)} must be a whole number, 0 or more")
-        out.append(Machine(name=name, role=e["role"], ssh=e.get("ssh", ""), spare=bool(e.get("spare", False)), **{k: e[k] for k in REQUIRED}))
+        out.append(Machine(name=name, role=e["role"], ssh=e.get("ssh", ""), spare=bool(e.get("spare", False)), sys_min_free_gb=float(e.get("sys_min_free_gb", 15.0)), **{k: e[k] for k in REQUIRED}))
     if not out:
         return ()
     c = doc.get("check") or {}
@@ -184,6 +185,8 @@ def _refused(m: Machine, row: dict | None, history, now: float) -> str:
         return f"{m.name}: unreachable"
     if row.get("free_gb") is not None and row["free_gb"] < m.min_free_gb:
         return f"{m.name}: {row['free_gb']:g} GiB free, under {m.min_free_gb:g}"
+    if row.get("free_sys_gb") is not None and row["free_sys_gb"] < m.sys_min_free_gb:
+        return f"{m.name}: {row['free_sys_gb']:g} GiB free on the system volume, under {m.sys_min_free_gb:g}"
     swaps = sorted((r["at"], r.get("swap_mb") or 0.0) for r in history
                    if (r.get("host") or r.get("runner", "").partition(":")[0]) == m.ssh and now - r["at"] <= SWAP_WINDOW_S)
     if len(swaps) > 1 and swaps[-1][1] > swaps[0][1]:

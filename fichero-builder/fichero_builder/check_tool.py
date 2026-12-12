@@ -653,6 +653,7 @@ df -g BASE | awk 'NR>1 {print $4}'
 df -g /tmp | awk 'NR>1 {print $4}'
 sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'
 echo $(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c 'CGSSessionScreenIsLocked.=Yes') $(launchctl print gui/$(id -u) >/dev/null 2>&1 && echo 1 || echo 0)
+echo sysfree $(df -g /System/Volumes/Data | awk 'NR>1 {print $4}')
 GUILAUNCH
 REAPSHORTCUTS
 """  # ponytail: no `"` before the closing triple quote: Python would take it as the string's end (2026-12-03 every runner unreachable)
@@ -744,6 +745,8 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     lines = text.splitlines()
     counted, killed = _shortcut_counts(lines)
     idle = next((ln.split()[1] for ln in lines if ln.startswith("cpu-idle") and len(ln.split()) == 2), "")
+    sysfree = next((ln.split()[1] for ln in lines if ln.startswith("sysfree") and len(ln.split()) == 2), "")
+    row["free_sys_gb"] = float(sysfree) if sysfree.replace(".", "", 1).isdigit() else None  # the internal disk the OS logs and swaps on
     row["cpu_idle_pct"] = float(idle) if idle.replace(".", "", 1).isdigit() else None
     row["shortcut_runners"] = counted
     if killed:
@@ -797,6 +800,8 @@ def runner_unfit(r: dict, cfg: Config) -> str:
         return f"{r['free_gb']:g} GiB free disk, under {cfg.remote_min_free_gb:g}"
     if r.get("free_tmp_gb", TMP_MIN_FREE_GB) < TMP_MIN_FREE_GB:
         return f"{r['free_tmp_gb']:g} GiB free in /tmp, under {TMP_MIN_FREE_GB:g}"
+    if low := sys_low_why(cfg.machines, r.get("runner", "").partition(":")[0], r if r.get("free_sys_gb") is not None else None):
+        return low
     if r.get("swap_mb") is None:
         return "no swap reading"
     if r["swap_mb"] > budget.SWAP_MB_MAX:
@@ -1971,6 +1976,8 @@ def _build_env_red(host: str, name: str, why: str) -> None:
 
 
 BUILT_FOR_TESTING = "built-for-testing.json"
+DERIVED_PROJECT = "derived-project.json"  # {runner: the land base's project-file blob the runner's kept derived dir was built against}
+TEST_CRASHED = re.compile(r"Test crashed with signal[^\n]{0,80}")  # the test host died: no case was judged
 
 
 def _state_json_read(name: str, empty):
@@ -2098,6 +2105,14 @@ def _remote_build(root, cfg: Config, cmd: tuple = (), name: str = "build", reuse
         return _remote_build_locked(root, cfg, host, rbase, cmd, name, reuse, timeout_s, lock_wait_s, clean)
 
 
+def _project_blob(src: str, cmd: list) -> str:
+    """The blob of the `-project` file's project.pbxproj at the train's land base ("" when no train base is set or it has none)."""
+    base = getattr(TRAIN_LIMIT, "base", "")
+    if not base or "-project" not in cmd[:-1]:
+        return ""
+    return (_lines(src, "rev-parse", f"{base}:{cmd[cmd.index('-project') + 1].rstrip('/')}/project.pbxproj") or [""])[0]
+
+
 def _security_push(root, host: str, rbase: str) -> bool:
     """The batch's history to the runner's persistent bare repo `<rbase>/security.git` (ref `scan`): only the objects it lacks travel, so
     no full clone a run (the scratch tree's own .git is a worktree link or a --shared clone, pointing back at this machine's repo, so
@@ -2153,6 +2168,12 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     if clean:
         pre = f"(rm -rf {shlex.quote(derived)}/* {shlex.quote(derived)}/.[!.]* 2>/dev/null; true) && {pre}"
     shared = name in SHARED_DERIVED and not keep_git
+    proj = _project_blob(src, b) if shared and not clean else ""  # local.train.build-reuses-derived: the derived dir is cleaned when the land base's project file changed
+    if proj and (seen := _state_json_read(DERIVED_PROJECT, {}).get(host)) and seen != proj:
+        journal.append("check", state="derived-cleaned", rung=name, runner=host, detail=f"the base's project file changed ({seen[:9]} -> {proj[:9]}): {derived} cleared")
+        clean = True
+        pre = f"(rm -rf {shlex.quote(derived)}/* {shlex.quote(derived)}/.[!.]* 2>/dev/null; true) && {pre}"
+    warm = shared and not clean and _ssh(host, f"test -d {shlex.quote(derived)}/Build/Products && echo warm", 30).stdout.decode().strip() == "warm"
     if shared and (name == "ui" or b[-1] in ("build", "build-for-testing", "test")):  # the products of an earlier build-for-testing change
         _built_set(cfg.build_remote, None)
     lock = (f"build-slot-{BUILD_SLOT[0]}.lock" if BUILD_SLOT[0] is not None  # declared machines: the heavy lock is per build slot (#6887)
@@ -2204,6 +2225,11 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _build_env_red(host, name, (r.get("stderr_tail") or "")[-200:])
         return {"ok": False, "skipped": False, "remote_env_red": True, "remote": host, "results": [r]}  # the row stays: its stderr says why
     r["remote"] = host
+    if shared:
+        r["incremental"] = bool(warm and not r.get("retried"))  # a build over kept products, not a cold one
+        r["build_s"] = r.get("seconds")
+        if r["ok"] and proj:
+            _state_json_write(DERIVED_PROJECT, {**_state_json_read(DERIVED_PROJECT, {}), host: proj})
     if r["ok"] and name in WARNING_PLATFORMS and not keep_git and b[-1] != "build-for-testing":  # the baseline counts the app only; the test target is not in it
         _warning_ratchet(Path(src), host, bundle, name, r)
     journal.append("check", state="build-remote", rung=name, runner=host, ok=r["ok"], seconds=r.get("seconds"))
@@ -3429,7 +3455,7 @@ def ui_smoke(root, cfg: Config, timeout_s: float | None = None, only: tuple | li
         count, failed = swift_count(out, names)
         if t.get("remote_env_red"):
             return not_run(f"the runner {host} could not run the UI tests (not a test failure)", row.get("stderr_tail") or "")
-        if not t["ok"] and (why := runner_fault(row)):
+        if not t["ok"] and (why := with_disk_cause(runner_fault(row), cfg.machines, host)):
             return not_run(why, out)
         if not names and (count == 0 or (not t["ok"] and COULD_NOT_RUN.search(out))):  # no case ran: a flaky launch, tried once more
             said = out
@@ -3620,13 +3646,51 @@ DISK_FULL = re.compile(r"No space left on device|ENOSPC|disk is full", re.I)
 ZERO_TESTS = "the Swift test tool executed 0 tests"  # a NOT RUN reason the velocity watchdog counts
 
 
+def sys_low_why(machines, host: str, row: dict | None = None) -> str:
+    """Why the runner `host`'s system data volume is under its machine's `sys_min_free_gb` ("" when it is not, or unread). Read from
+    `row`; with no reading in it, from the host's latest fresh journalled runner row (the journal's tail), so the separate ladder
+    process sees what the queue's probe wrote. A host that is no declared runner machine reads nothing."""
+    m = next((x for x in machines if x.role == "runner" and x.ssh == host), None)
+    if m is None:
+        return ""
+    free = (row or {}).get("free_sys_gb")
+    if row is None:
+        free = next((r.get("free_sys_gb") for r in _runner_rows().values() if r.get("runner", "").partition(":")[0] == host and r.get("free_sys_gb") is not None), None)
+    if free is None or free >= m.sys_min_free_gb:
+        return ""
+    return f"{m.name}: {free:g} GiB free on /System/Volumes/Data, under {m.sys_min_free_gb:g}"
+
+
 def runner_fault(row: dict) -> str:
-    """Why a red run is the runner's, not the code's ("" when it is not): it timed out, or the runner's disk is full."""
+    """Why a red run is the runner's, not the code's ("" when it is not): it timed out, or the runner's disk is full. `with_disk_cause`
+    adds the system-disk floor."""
+    why = ""
     if row.get("timed_out"):
-        return "the run timed out on the runner (not a test failure)"
-    if DISK_FULL.search((row.get("stderr_tail") or "") + (row.get("stdout_tail") or "") + (row.get("errors") or "")):
-        return "the runner's disk is full (not a test failure)"
-    return ""
+        why = "the run timed out on the runner (not a test failure)"
+    elif DISK_FULL.search((row.get("stderr_tail") or "") + (row.get("stdout_tail") or "") + (row.get("errors") or "")):
+        why = "the runner's disk is full (not a test failure)"
+    return why
+
+
+def with_disk_cause(why: str, machines, host: str) -> str:
+    """`why` with the system-disk floor named as the likely cause when `host` is under it."""
+    low = sys_low_why(machines, host.partition(":")[0]) if why else ""
+    return f"{why}; likely cause: {low}" if low else why
+
+
+def sysdisk_watch(machines, host: str, row: dict, prev: dict | None = None) -> None:
+    """The runner `host`'s system data volume against its machine's `sys_min_free_gb` (2026-12-10: the iMac's internal disk filled to 100%
+    while the watched gate disk had 13 GB: the unified log broke and every Swift runner was benched). `prev` is the host's previous
+    runner row (the queue's RUNNERS). When the volume is under the floor and `prev` was not, ONE alert row names the machine,
+    the free space and the biggest directories the builder user can read; later probes under the floor add nothing and run no `du`."""
+    low = sys_low_why(machines, host, row)
+    if not low:
+        return
+    if sys_low_why(machines, host, prev or {}):  # the previous row is already under the floor: the alert is out
+        return
+    r = _ssh(host, "du -xk -d 3 /Users /Library /private/var /opt 2>/dev/null | sort -rn | head -8", 90)
+    dirs = "; ".join(f"{ln.split(None, 1)[1]} {int(ln.split()[0]) / 1048576:.1f} GiB" for ln in r.stdout.decode(errors="replace").splitlines() if ln.split() and ln.split()[0].isdigit() and len(ln.split(None, 1)) == 2)
+    _rung_alert("system-disk", f"{low}: no Swift or test run starts there. Biggest readable directories: {dirs or 'none readable'}"[:300])
 
 
 ISSUE_LINE = re.compile(r"recorded an issue|: error: ")
@@ -3946,15 +4010,17 @@ def swift_canaries(root, cfg: Config, force: bool = False) -> dict:
         return dict(zip(due, pool.map(lambda h: swift_canary(root, cfg, h), due)))
 
 
-def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None, stuck_retried: bool = False) -> dict:
+def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None, stuck_retried: bool = False, clean: bool = False) -> dict:
     """The Swift unit tests (not a per-step rung; the merge train runs it once per train): `[check].swift_tests` with build-for-testing,
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
     is RED with the compiler errors; failing tests are RED naming them. No runner, or one that cannot run it, is a not-run row (never green)."""
     host = ""  # the runner it ran on, once one is chosen; `fault`: the runner's fault, not the selection's (swift_faulted_today)
+    crashed = [False]  # the log said "Test crashed with signal": the row carries `crashed`, so the train can rebuild clean and run once more
 
     def not_run(why: str, detail: str = "", fault: bool = False) -> dict:
         journal.append("check", state="not-run", rung="swift-tests", reason=why, detail=detail[-300:], runner=host, **({"runner_fault": True} if fault else {}))
-        return {"ok": False, "skipped": False, "not_run": True, "stdout_tail": f"NOT RUN: {why}\n{detail[-300:]}".strip(), "stderr_tail": "", "results": []}
+        return {"ok": False, "skipped": False, "not_run": True, "stdout_tail": f"NOT RUN: {why}\n{detail[-300:]}".strip(), "stderr_tail": "", "results": [],
+                **({"crashed": True} if crashed[0] else {})}
 
     if not cfg.swift_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].swift_tests", "results": []}
@@ -3984,13 +4050,14 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     t0 = time.time()
     base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")  # the runner's kept dir is put in by _remote_build
     def on(h: str, cmd: tuple, limit):
-        return _swift_here(root, cfg, cmd, limit) if h == "local" else _remote_build(root, replace(cfg, build_remote=h), cmd, "test", reuse=False, timeout_s=limit)
+        return _swift_here(root, cfg, cmd, limit) if h == "local" else _remote_build(root, replace(cfg, build_remote=h), cmd, "test", reuse=False, timeout_s=limit,
+                                                                                    **({"clean": True} if clean and cmd[-1] == "build-for-testing" else {}))  # `clean`: the derived dir emptied before this build
 
     sha = (_lines(root, "rev-parse", "HEAD") or [""])[0]
     hosts = tuple(sorted(hosts, key=lambda h: not built_for_testing(h, sha)))  # the runner that built this candidate leads
     host, b, xctestrun = "", None, ""
     for host in hosts:
-        if xctestrun := built_for_testing(host, sha) if host != "local" else "":
+        if xctestrun := built_for_testing(host, sha) if host != "local" and not clean else "":
             b = {"ok": True, "results": []}  # the build rung built it here: nothing to build again
             break
         if (b := on(host, (*base, "build-for-testing"), timeout_s)) is not None:
@@ -4010,9 +4077,9 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     if b.get("stuck"):
         return elsewhere({**not_run(f"the Swift build stopped: {b['stuck']}", fault=True), "stuck": b["stuck"]}, True)
     if b.get("remote_env_red"):
-        return not_run("the runner could not build (not a compile error)", b["results"][0].get("stderr_tail") or "", fault=True)
+        return not_run(with_disk_cause("the runner could not build (not a compile error)", cfg.machines, host), b["results"][0].get("stderr_tail") or "", fault=True)
     if not b["ok"] and (why := runner_fault(b["results"][0])):
-        return not_run(why, b["results"][0].get("stderr_tail") or "", fault=True)
+        return not_run(with_disk_cause(why, cfg.machines, host), b["results"][0].get("stderr_tail") or "", fault=True)
     if not b["ok"]:
         row = b["results"][0]
         return {"ok": False, "skipped": False, "stdout_tail": "RED: the test target does not compile\n" + (row.get("errors") or row.get("stdout_tail") or "")[-3000:],
@@ -4038,7 +4105,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         return not_run("the runner could not run the tests (not a test failure)", t["results"][0].get("stderr_tail") or "", fault=True)
     row = t["results"][0]
     out = (row.get("stdout_tail") or "")
-    if not t["ok"] and (why := runner_fault(row)):
+    if not t["ok"] and (why := with_disk_cause(runner_fault(row), cfg.machines, host)):
         return not_run(why, row.get("stderr_tail") or out, fault=True)
     try:  # the names from the whole log: the tail cut the top of a long `Failing tests:` list (2026-11-26 14:16: 0 names read of 40)
         full = Path(row["log"]).read_text(errors="replace") if row.get("log") and Path(row["log"]).is_file() else out
@@ -4048,6 +4115,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         _rung_alert(f"swift-tree-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"{host} cannot read its build tree: the Swift tests do not go there today")
         return not_run("the runner cannot read its build tree", sample, fault=True)
     names = failing_cases(full)
+    crashed[0] = bool(TEST_CRASHED.search(full + "\n" + out))
     count, failed = swift_count(full + "\n" + out, names)
     secs = round(time.time() - t0, 1)
     if not names and not failed and (count == 0 or (not t["ok"] and COULD_NOT_RUN.search(full + "\n" + out))):
@@ -4096,7 +4164,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
                 f"selected, {ran_suites} ran, cut at {cut_at} s)")
     if not t["ok"]:
         return {"ok": False, "skipped": False, "stdout_tail": f"RED: {head}\nfailing: {', '.join(names) or '(no test name read)'}\n" + out[-2000:],
-                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names, "failures": failed, "seconds": secs, **early, **({"selection_missed": missed} if missed else {})}
+                "stderr_tail": row.get("stderr_tail") or "", "results": [row], "failing": names, "failures": failed, "seconds": secs, **early, **({"crashed": True} if crashed[0] else {}), **({"selection_missed": missed} if missed else {})}
     return {"ok": True, "skipped": False, "stdout_tail": head, "stderr_tail": "", "results": [row], **({"selection_missed": missed} if missed else {})}
 
 

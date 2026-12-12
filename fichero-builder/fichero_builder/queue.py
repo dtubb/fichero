@@ -4183,6 +4183,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
             hosts.setdefault(name.partition(":")[0], []).append(name)
         for names in hosts.values():
             row = probe(names[0])  # one ssh per host
+            check_tool.sysdisk_watch(cfg.machines, names[0].partition(":")[0], row, RUNNERS.get(names[0]))
             for name in names:  # 2026-11-27: one row per listed gate dir, so a dir that runs nothing (m4 all day) is seen
                 journal.append("runner", **{**row, "runner": name, "host": name.partition(":")[0]})
                 RUNNERS[name] = {**row, "runner": name, "at": time.time()}

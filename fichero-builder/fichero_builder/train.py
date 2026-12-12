@@ -669,6 +669,29 @@ def _test_file(suite: str) -> str:
     return r.stdout.splitlines()[0].removeprefix("HEAD:") if r.returncode == 0 and r.stdout else ""
 
 
+def swift_base_run(run: Callable[[bool], dict], said: Callable[[], object]) -> dict:
+    """The Swift tests on the base. A run that crashed the test host ("Test crashed with signal", no case judged) rebuilds the base clean
+    once (`run(True)`: the runner's derived dir emptied) and runs again before the train gives up on it (train 171253)."""
+    r = run(False)
+    if r.get("crashed") and not r.get("ok") and not r.get("failing"):
+        said()
+        r = run(True)
+    return r
+
+
+def _base_red_cases(base: str) -> set:
+    """The Swift cases on base-reds.json the train's plan runs (an entry written for another test plan is not one of them) whose recorded
+    `base` is this base: an entry last confirmed red on an older base may since have been fixed, and nothing but a base run clears it."""
+    import json
+
+    from fichero_builder import journal
+    try:
+        d = json.loads((journal.STATE / BASE_REDS).read_text())
+    except (OSError, ValueError):
+        return set()
+    return {c for c, v in d.items() if c != "_alerted" and isinstance(v, dict) and v.get("plan", "mac-unit") == "mac-unit" and v.get("base") == base}
+
+
 def base_reds_seen(known: list[str], only, out: str, base: str, now: float | None = None) -> None:
     """Under the "base-reds" lock, the one _keep_base_reds takes: a nightly write between the read and the write below is not lost."""
     from fichero_builder import journal
@@ -698,6 +721,7 @@ def _base_reds_seen(known: list[str], only, out: str, base: str, now: float | No
             alerted.discard(c)
     for c in known:
         d.setdefault(c, {"first_seen": now, "line": _failure_line(c, out), "base": base})
+        d[c]["base"] = base  # red on this base as of now: the listed shortcut trusts an entry only on the base it was last confirmed on
         if not d[c].get("line"):
             d[c]["line"] = _failure_line(c, out)
     due = sorted(c for c, v in d.items() if now - v["first_seen"] > BASE_RED_ALERT_S and c not in alerted)
@@ -868,6 +892,12 @@ def against_base(failing: list[str], out: str, base: str, run_base: Callable[[],
         known = json.loads(f.read_text())["failing"]
     except (OSError, ValueError, KeyError):
         known = _covered_known(f.parent, f"{'swift' if label == 'swift-tests' else label}-base-{base}-", only)  # another batch's run on this base
+        listed = _base_red_cases(base) if label == "swift-tests" else set()
+        if known is None and failing and set(failing) <= listed:
+            known = sorted(set(failing))  # every failing case is already on base-reds.json: base reds without a base run
+            journal.append("train", state="base-reds-listed", base=base, cases=known, detail=f"{label}: every failing case is on {BASE_REDS}: no base run")
+            base_reds_seen(sorted(listed), (), out, base)  # nothing is cleared (no base ran), the two-hour alert still fires
+            early = True  # judged from the list: never kept as this base's own run
         if known is None:
             b = run_base()
             if not b.get("ok") and not b.get("failing"):  # local.reliable.base-not-run-holds-the-train: held, never the step's red
@@ -1081,6 +1111,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     def rung(name, cand, only=(), retry=False):
         facts.last = {}
+        check_tool.TRAIN_LIMIT.base = base  # the build keeps one derived dir across trains; the base's project file decides when it is cleaned
         if infra or python_at_once:
             check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local = deadline, True
         if name == "swift-tests" and "t" in canary and canary["t"].is_alive():
@@ -1154,6 +1185,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                  else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
             ran_on = scfg.build_remote
+            if name == "build" and (b0 := (r.get("results") or [{}])[0]) and "incremental" in b0:  # the row says how long the build took and whether it reused the kept products
+                facts.last = {**facts.last, "build_s": b0.get("build_s"), "incremental": b0["incremental"]}
             if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote \
                     and (other := check_tool.other_runner(scfg, check_tool.swift_faulted_today())):
                 # the router found no runner: stays NOT RUN, never a host it dropped. train-20261126-192626: one NOT RUN in the search
@@ -1163,7 +1196,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 ran_on = other
         finally:
             check_tool._jail_exit()
-            check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local = None, False
+            check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local, check_tool.TRAIN_LIMIT.base = None, False, ""
             if tree:
                 check_tool.drop_tree(repo, tree)
         if infra and name == "build" and (why := infra_of_build(next((x for x in r.get("results") or [] if not x.get("ok")), {}))):
@@ -1186,7 +1219,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         if name == "build" and not r.get("ok") and row.get("errors"):  # the compiler errors first, then the failed row's own tail
             out = f"{row.get('name') or name} red\n{row['errors']}\n--- tail ---\n{row.get('stdout_tail') or ''}"[:3000]
         if name == "swift-tests" and not r.get("ok") and not r.get("not_run"):
-            ok, said, said_facts = swift_judge(r, out, base, cfg.swift_test_target, lambda suites: run_on_base(base, "swift-tests", lambda t: check_tool.swift_tests(t, cfg, suites, left())), selection=sel, time_left=left())
+            ok, said, said_facts = swift_judge(r, out, base, cfg.swift_test_target, base_swift, selection=sel, time_left=left())
             facts.last = {**getattr(facts, "last", {}), **{k: r[k] for k in ("selected", "ran", "cut_at_s", "never_ran") if k in r}, **said_facts}
             return ok, said
         if name == "ui-smoke" and not r.get("ok") and not r.get("not_run") and (failing := r.get("failing")):
@@ -1316,6 +1349,11 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         prefixes = [p for p, v in cfg.whole_tests.items() if any(x.startswith(d) for d in ([v] if isinstance(v, str) else v) for x in tests)]
         return any(f.startswith(tuple(dirs)) or f.startswith(tuple(prefixes)) or f in tests for f in files)
     rung.touches = touches
+
+    def base_swift(suites: list[str]) -> dict:
+        from fichero_builder import journal
+        return swift_base_run(lambda clean: run_on_base(base, "swift-tests", lambda t: check_tool.swift_tests(t, cfg, suites, left(), clean=clean)),
+                              lambda: journal.append("train", id=tid, state="base-crash-clean", base=base, detail="the base's Swift run crashed the test host: rebuilt clean, run once more"))
 
     def run_on_base(sha: str, label: str, run: Callable) -> dict:
         """`run(tree)` over a scratch tree of `sha` (the train's base), under the jail and the rung's key; the tree is dropped after."""
