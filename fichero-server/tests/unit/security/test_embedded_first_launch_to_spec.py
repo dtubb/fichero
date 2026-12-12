@@ -58,3 +58,26 @@ def test_migrate_owner_then_sign_in_works_on_that_row(harness, monkeypatch):
     assert signed.status_code == 200 and signed.json()["user"]["is_owner"] is True
     # Multi-user is still off: the bootstrap token keeps working for the app's other requests.
     assert harness.client().get("/api/auth/identity", headers=_bearer(initialize_token())).status_code == 200
+
+
+def test_an_owner_with_only_a_p256_client_can_migrate_to_a_new_key(harness, monkeypatch):
+    """crypto.signin.algorithm-per-key (#7214): the engine refuses a P-256 client, so it must not count as the owner's key."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    monkeypatch.delenv("FICHERO_MULTIUSER", raising=False)
+    harness.client().get("/api/auth/identity", headers=_bearer(initialize_token()))
+    owner = next(user for user in harness.app_db.list_users() if user.is_owner)
+    old_pem = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    ).decode()
+    harness.app_db.create_client(
+        user_id=owner.id, kind="app", name="old", public_key_pem=old_pem, key_algorithm="ecdsa-p256-sha256"
+    )
+    assert not harness.app_db.user_has_key(owner.id)
+    _key, pem = new_key()
+    migrated = uds_client(harness).post(
+        "/api/auth/migrate-owner", json=_body(pem), headers={"X-Fichero-Launch-Secret": SECRET}
+    )
+    assert migrated.status_code == 200, migrated.text
+    assert harness.app_db.user_has_key(owner.id)

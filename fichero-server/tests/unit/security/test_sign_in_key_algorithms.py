@@ -226,3 +226,14 @@ def test_a_revoked_client_cannot_rekey(harness, owner):  # noqa: F811
     harness.app_db.revoke_client(session.client.id)
     refused = harness.client().post("/api/auth/rekey", json=body, headers=session.headers)
     assert refused.status_code in (401, 403)
+
+
+def test_only_an_ml_dsa_client_counts_as_the_owners_key(harness, owner):  # noqa: F811
+    """A P-256 row is refused at every sign-in route, so migrate-owner must see an owner with only that as keyless."""
+    harness.app_db.create_client(
+        user_id=owner.id, kind="device", name="old", public_key_pem=_pem(ec.generate_private_key(ec.SECP256R1())),
+        key_algorithm=P256,
+    )
+    assert not harness.app_db.user_has_key(owner.id)
+    _register(harness, owner)
+    assert harness.app_db.user_has_key(owner.id)
