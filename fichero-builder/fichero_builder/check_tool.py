@@ -487,6 +487,20 @@ def error_lines(text: str, cap: int = 60) -> str:
     return "\n".join(out[:cap]) + (f"\n... {len(out) - cap} more in the log" if len(out) > cap else "")
 
 
+PYTEST_SUMMARY = re.compile(r"^=+ .*\b(?:failed|errors?)\b.* =+$", re.M)
+
+
+def daily_red_why(text: str, cap: int = 400) -> str:
+    """The first real failure of a red daily build's full output: the Xcode `error:` lines and `Failing tests:` block, a
+    pytest's `FAILED path::test` lines and its summary line. Never the output's last line (2026-12-08: a simulator log line and a
+    source line were shown as the reason). No such line says so."""
+    parts = error_lines(text, cap=5).splitlines() + failing_cases(text)
+    parts += [ln.strip() for ln in text.splitlines() if ln.startswith("FAILED ")][:10]
+    if found := list(PYTEST_SUMMARY.finditer(text)):
+        parts.append(found[-1].group(0))
+    return ("; ".join(dict.fromkeys(parts)) or "no failure line in the log")[:cap]
+
+
 def cancel_file(head: str) -> Path:
     return journal.STATE / f"cancel-{head[:9]}"
 
@@ -2182,7 +2196,8 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
             else "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock")  # side by side: the iOS compile has its own lock file
     script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}", wait_s=lock_wait_s)
     timeout_s = (timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0)  # the lock wait has its own limit: the run keeps all of timeout_s
-    log = journal.STATE / "build-logs" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"
+    daily = name in cfg.daily_builds or name == "ios"  # a daily build's log is named so, for the alert's evidence
+    log = journal.STATE / "build-logs" / f"{'daily-' if daily else ''}{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"
     stop, hit = threading.Event(), {}
     watch = threading.Thread(target=_watch_idle, args=(host, derived, stop, hit), name=f"idle-watch-{host}", daemon=True) if name == "test" else None
     if watch:

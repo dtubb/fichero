@@ -2788,9 +2788,11 @@ def daily_when_due(procs: Procs, chains: dict | None) -> None:
         journal.append("daily-builds", state={0: "green", 1: "red"}.get(rc, "not-run"), detail=output[-1500:])
         if rc == 1:  # #6502: the `: RED` lines only, never a tail of the verb's output; retry runs the builds now, not tomorrow
             red = [ln.strip() for ln in output.splitlines() if ": RED" in ln] or [output.strip()[-200:]]
-            alert("-", "daily-builds", f"a daily build is red: {'; '.join(red)}", str(journal.STATE / "build-logs"), ["retry"])
-        elif rc:  # the verb itself crashed: its last line names the error; the row holds the traceback
-            last = (output.strip().splitlines() or ["no output"])[-1][:200]
+            logs = [m for ln in red for m in re.findall(r"\(log (/\S+)\)", ln)]  # the file each red line names, else the folder
+            alert("-", "daily-builds", f"a daily build is red: {'; '.join(red)}", " ".join(logs) or str(journal.STATE / "build-logs"), ["retry"])
+        elif rc:  # the verb itself failed: its BUILDER BUG / COULD NOT RUN lines name why, else its last line; the row holds the traceback
+            lines = output.strip().splitlines() or ["no output"]
+            last = "; ".join(ln.strip() for ln in lines if "BUILDER BUG" in ln or "COULD NOT RUN" in ln)[:400] or lines[-1][:200]
             alert("-", "daily-builds", f"the daily-builds verb failed: {last}", str(journal.STATE / "journal.jsonl"), ["retry"])
     if chains is None:
         run_it()
