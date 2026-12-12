@@ -674,6 +674,15 @@ def test_a_red_daily_build_alert_names_its_log_files_as_evidence(state):
     alerts = [r for r in journal.read() if r["event"] == "alert"]
     assert alerts and alerts[0]["evidence"] == "/s/build-logs/daily-ios-sim-1-air.log"
 
+def test_a_daily_build_with_no_log_kept_alerts_the_builder_bug_line_not_the_last_line(state):
+    """The exit-2 alert quotes the BUILDER BUG / COULD NOT RUN line, never a trailing `scan-tests: GREEN`."""
+    fake = Fake()
+    queue.add("busy", "/w/y", "1.1", str(state / "b1.1"), [])
+    fake.procs.daily_builds = lambda: (2, "ios-sim: BUILDER BUG no log kept\nscan-tests: GREEN")
+    queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
+    alerts = [r for r in journal.read() if r["event"] == "alert"]
+    assert alerts and "BUILDER BUG no log kept" in alerts[0]["detail"] and "scan-tests: GREEN" not in alerts[0]["detail"]
+
 def test_a_lane_named_in_opus_lanes_gets_the_full_reviewer_and_others_the_fast_one(state, monkeypatch):
     """Owner 2026-11-06 (t28): [models].opus_lanes; a named lane's batches always get the full reviewer, any other the fast one."""
     (state / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n'
