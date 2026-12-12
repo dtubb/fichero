@@ -238,9 +238,12 @@ def _journal_state(monkeypatch, tmp_path):
 
 
 def _fake_rules(sudo=("py-spy",), min_free_gb=5):
+    """The perf machine m4air with its declared sudo; `min_free_gb=None` leaves it out of [machines] (the M4 Air is off the runners)."""
     r = _rules()
     r["perf"]["machines"]["m4air"]["sudo"] = list(sudo)
-    r["machines"]["m4air"]["min_free_gb"] = min_free_gb
+    r.setdefault("machines", {}).pop("m4air", None)
+    if min_free_gb is not None:
+        r["machines"]["m4air"] = {"min_free_gb": min_free_gb}
     return r
 
 
@@ -300,6 +303,9 @@ def test_a_full_disk_refuses_before_running_and_a_failed_workload_is_a_not_run_r
     runner = _Runner()
     out = _nightly(tmp_path, runner, free_gb=1)
     assert runner.calls == [] and out["rows"][0]["where"].startswith("not-run") and "free" in out["rows"][0]["detail"]["reason"]
+    runner = _Runner()  # a host absent from [machines] gets the default floor, not a KeyError
+    out = _nightly(tmp_path, runner, rules=_fake_rules(min_free_gb=None), free_gb=perf_profiles.MIN_FREE_GB - 1)
+    assert runner.calls == [] and f"{perf_profiles.MIN_FREE_GB} GB needed" in out["rows"][0]["detail"]["reason"]
     runner = _Runner(fail={"w3": 1})
     out = _nightly(tmp_path, runner)
     assert any(r["workload"] == "w3" and r["where"].startswith("not-run") for r in out["rows"])
