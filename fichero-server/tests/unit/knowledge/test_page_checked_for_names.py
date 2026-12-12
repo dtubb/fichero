@@ -7,7 +7,7 @@ its undo through `POST /api/actions/audit/{id}/undo`; the state read with `knowl
 from __future__ import annotations
 
 import fichero_server.api.main  # noqa: F401  (registers every action)
-from fichero_server.knowledge.page_checked import WORKS, checked_pages, checked_state
+from fichero_server.knowledge.page_checked import WORKS, checked_pages, checked_state, page_text_sha
 from fichero_server.models import DocType, Document, FileType
 
 
@@ -91,4 +91,15 @@ def test_kg_teach_page_is_checked_for_names__a_restore_refuses_a_malformed_or_ex
     page = db.get(Document, doc_id)
     page.metadata = {"checked_for": {"names": {"by": "x"}}}
     db.save(page)
+    assert _checked(db, doc_id)["names"]["checked"] is False
+
+
+def test_kg_teach_page_is_checked_for_names__a_restore_refuses_a_well_formed_forged_mark(db, client):
+    """A client cannot write a mark credited to someone else: `previous` must be a mark an audit row recorded."""
+    doc_id = _page(db)
+    page = db.get(Document, doc_id)
+    forged = {"by": "another person", "at": "2020-01-01T00:00:00", "text_sha256": page_text_sha(db, page)}
+    response = client.post("/api/actions/invoke", json={"name": "page.restore_checked", "params": {
+        "document_id": doc_id, "work": "names", "previous": forged}})
+    assert response.status_code == 422, response.text
     assert _checked(db, doc_id)["names"]["checked"] is False

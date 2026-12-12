@@ -2,7 +2,7 @@
 clearing rule: `knowledge/page_checked.py`.
 
 The write is the audited, undoable action `page.mark_checked` (undo: `page.restore_checked` puts back the mark
-that was there before). No endpoints of its own: the router is included in `api/main.py` only so that importing this
+that was there before, and only a mark an audit row of this page recorded). No endpoints of its own: the router is included in `api/main.py` only so that importing this
 module registers the two actions. A read route comes with the app's caller (the endpoint coverage matrix counts a route
 no app code calls as a gap); until then the state is `knowledge/page_checked.checked_state`, which each action returns.
 """
@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action
 from fichero_server.db import Database
 from fichero_server.knowledge.page_checked import PageMark, Work, checked_state, new_mark, put_mark, stored_mark
-from fichero_server.models import Document
+from fichero_server.models import ActionAudit, Document
 
 router = APIRouter(prefix="/pages")
 
@@ -59,9 +59,22 @@ def _action_mark(db: Database, params: PageMarkParams, ctx: ActionContext):
     return checked_state(db, document, params.work), _spec(document, params.work, previous)
 
 
+def _recorded_before(db: Database, document_id: str, work: str, previous: dict | None) -> bool:
+    """True when a `page.mark_checked` audit row for this page and work recorded exactly `previous` as the mark
+    it replaced: an undo's own payload. A mark a client made up is in no such row."""
+    for row in db.query(ActionAudit, action_name="page.mark_checked"):
+        if document_id in (row.target_ids or []) and (row.after or {}).get("work") == work \
+                and (row.before or {}).get("previous") == previous:
+            return True
+    return False
+
+
 @action("page.restore_checked", PageRestoreMarkParams, domains=["document"], undoable=False)
 def _action_restore(db: Database, params: PageRestoreMarkParams, ctx: ActionContext):
     document = _page(db, params.document_id)
+    wanted = params.previous.model_dump() if params.previous else None
+    if not _recorded_before(db, params.document_id, params.work, wanted):
+        raise HTTPException(status_code=422, detail="previous is not a mark this page had: restore through undo")
     previous = stored_mark(document, params.work)
-    put_mark(db, document, params.work, params.previous.model_dump() if params.previous else None)
+    put_mark(db, document, params.work, wanted)
     return checked_state(db, document, params.work), _spec(document, params.work, previous)
