@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
+from fichero_server.api.errors import ErrorDetail as _RefusalBody
 from fichero_server.api.auth import action_context
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.main import get_library_database, get_library_database_for_write
@@ -1940,7 +1941,11 @@ def _segment_number(db: Database, segment: Segment, cache: dict[str, list[Segmen
     return next((i for i, row in enumerate(same_kind, 1) if row.id == segment.id), 0)
 
 
-@router.get("/flows/document/{document_id}", response_model=FlowContinuationsResponse)
+@router.get(
+    "/flows/document/{document_id}",
+    response_model=FlowContinuationsResponse,
+    responses={404: {"model": _RefusalBody, "description": "No page with this id exists"}},
+)
 async def flow_continuations(
     document_id: str,
     request: Request,
