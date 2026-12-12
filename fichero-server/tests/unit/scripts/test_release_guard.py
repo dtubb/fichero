@@ -181,6 +181,15 @@ def test_release_all_names_each_export_for_its_progress_lines():
     assert 'upload_with_watchdog "$RELEASE_DIR/ios-export.log" ios-export "$IOS_EXPORT_DIR" xcodebuild -exportArchive' in r
 
 
+def test_publish_runs_before_the_testflight_parts():
+    """release.lane.github-before-testflight: the publish is run right after the DMG, and both TestFlight parts run after it."""
+    r = _script("release-all.sh")
+    publish = r.index('run_part Publish publish_part')
+    mac = r.index('run_part "Mac TestFlight" mac_testflight')
+    ios = r.index('run_part "iOS TestFlight" ios_testflight')
+    assert publish < mac < ios
+
+
 # 5. ASC key evicted to an iCloud dataless placeholder
 def test_dataless_key_is_read_once_to_download(tmp_path):
     key = tmp_path / "AuthKey.p8"
