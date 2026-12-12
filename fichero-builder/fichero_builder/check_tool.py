@@ -1830,13 +1830,15 @@ def build(root, changed: list[str], cfg: Config) -> dict:
     BEFORE the heavy lock (2026-11-06: a docs-only or harness batch waited hours on the owner's Xcode hold just to learn it builds nothing)."""
     if not cfg.build or not any(f.startswith(cfg.build_paths) for f in changed):
         return {"ok": True, "skipped": True, "results": []}
+    if str(_KEY[0]).startswith("train "):
+        cfg = replace(cfg, build_ios=())  # the iOS compile is a daily build, not a train's (23 of a train's 38 min)
     if cfg.build_ios and _side_by_side(cfg):
         return _build_both(root, changed, cfg)
     cfg = replace(cfg, parallel_builds=False)  # in order: both builds under the one lock pair
     mac = _build_one(root, changed, cfg, _mac_build_cmd(cfg), "build", tuple(cfg.build))
     if not mac["ok"] or not cfg.build_ios:
         return mac
-    ios = _build_one(root, changed, cfg, tuple(cfg.build_ios), "build-ios")  # #7183: an iOS-only error is caught at the train, not at the release
+    ios = _build_one(root, changed, cfg, tuple(cfg.build_ios), "build-ios")  # #7183: an iOS-only error is caught by a lane's build and the daily build, not at the release
     return {**ios, "results": [*mac["results"], *ios["results"]]}
 
 
@@ -2291,7 +2293,7 @@ def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
     if not cfg.build_remote:
         return []
     out = []
-    for name, argv in cfg.daily_builds.items():
+    for name, argv in {**({"ios": tuple(cfg.build_ios)} if cfg.build_ios else {}), **cfg.daily_builds}.items():
         r = _remote_build(root, cfg, tuple(argv), name)
         out.append((name, r))  # an env red (could not run there) is kept, so the verb says why
     return out
