@@ -335,6 +335,9 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
 
     def freeze():
         seen.pop("freeze", None)
+        for step in (["checkout", "-q", "-f", "--detach", f"origin/{branch}"], ["reset", "-q", "--hard", f"origin/{branch}"]):  # local.release.nightly-start-clean
+            if (r := subprocess.run(["git", "-C", str(root), *step], capture_output=True, text=True)).returncode:
+                return 1, f"the release tree did not reset to origin/{branch}: {r.stderr.strip()[-300:]}"
         p = subprocess.run(["git", "-C", str(root), "rev-parse", f"origin/{branch}"], capture_output=True, text=True)
         if p.returncode:
             return 1, p.stderr

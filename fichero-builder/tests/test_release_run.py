@@ -486,3 +486,22 @@ def test_the_freeze_of_a_repaired_run_takes_the_green_tip_not_the_branch(tmp_pat
     assert st["freeze"]()[1] != "g" * 40
     rr._stage_row("r32", "verify", "repair", "loop 1")
     assert st["freeze"]() == (0, "g" * 40)
+
+
+def test_the_freeze_resets_the_tree_to_origin_before_it_freezes(tmp_path, monkeypatch):
+    """local.release.nightly-start-clean: a dirty tree or a commit ahead of origin/<branch> in the release root is gone at the freeze."""
+    import subprocess as sp
+    o = tmp_path / "o"
+    git = lambda *a: sp.run(["git", "-C", str(o), "-c", "user.name=a", "-c", "user.email=a@b", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    sp.run(["git", "init", "-q", str(o)], check=True)
+    (o / "f").write_text("one")
+    git("add", "f"), git("commit", "-q", "-m", "x")
+    base = git("rev-parse", "HEAD")
+    git("update-ref", "refs/remotes/origin/b", "HEAD"), git("remote", "add", "origin", "/nowhere")
+    (o / "f").write_text("two"), git("commit", "-q", "-am", "ahead")
+    (o / "f").write_text("dirty")
+    monkeypatch.setattr(rr, "_sh", lambda cmd, machine, timeout=0: (0, ""))
+    rr._stage_row("r33", "sweep", "green", '{"mac": "local", "ios": "local", "check": "local"}')
+    st = rr.real_stages(o, tmp_path / "st", "r33", branch="b", mac="local", ios="local", check_runner="local", floor_gb=1, text=print)
+    assert st["freeze"]() == (0, base)
+    assert git("rev-parse", "HEAD") == base and git("status", "--porcelain") == "" and (o / "f").read_text() == "one"
