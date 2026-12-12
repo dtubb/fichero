@@ -1852,7 +1852,7 @@
       "Views/Components/MacPlainTextEditor.swift::makeNSView",
       "Views/Components/MacPlainTextEditor.swift::textDidChange",
       "Views/Components/MacPlainTextEditor.swift::updateNSView",
-      "Views/Components/ProviderLogo/ProviderLogoView.swift::ProviderLogoView",
+      "Views/Components/ProviderLogoView.swift::ProviderLogoView",
       "Views/Components/StatusBadge.swift::StatusBadge",
       "Views/Shell/ContentView/ContentView+KnowledgeSurface.swift::knowledgeSurface",
       "Views/Shell/ContentView/ContentView+NavigationHistory.swift::applyNavigationEntry",
