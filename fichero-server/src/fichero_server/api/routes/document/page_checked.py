@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action
 from fichero_server.db import Database
-from fichero_server.knowledge.page_checked import Work, checked_state, new_mark, put_mark, stored_mark
+from fichero_server.knowledge.page_checked import PageMark, Work, checked_state, new_mark, put_mark, stored_mark
 from fichero_server.models import Document
 
 router = APIRouter(prefix="/pages")
@@ -37,7 +37,7 @@ class PageMarkParams(BaseModel):
 
 class PageRestoreMarkParams(PageMarkParams):
     #: The mark as it was before (None: there was none).
-    previous: Optional[dict] = None
+    previous: Optional[PageMark] = None
 
 
 def _spec(document: Document, work: str, previous: dict | None) -> ChangeSpec:
@@ -63,6 +63,5 @@ def _action_mark(db: Database, params: PageMarkParams, ctx: ActionContext):
 def _action_restore(db: Database, params: PageRestoreMarkParams, ctx: ActionContext):
     document = _page(db, params.document_id)
     previous = stored_mark(document, params.work)
-    put_mark(db, document, params.work, params.previous)
+    put_mark(db, document, params.work, params.previous.model_dump() if params.previous else None)
     return checked_state(db, document, params.work), _spec(document, params.work, previous)
-

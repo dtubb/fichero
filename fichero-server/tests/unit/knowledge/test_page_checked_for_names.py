@@ -76,3 +76,19 @@ def test_kg_teach_page_is_checked_for_names__no_read_route_without_an_app_caller
     """No app code reads the mark yet, and the endpoint coverage matrix counts a route nothing in the app calls as a
     gap: the state is read in the engine (`checked_state`) until the app's mark comes with its route."""
     assert client.get(f"/api/pages/{_page(db)}/checked").status_code == 404
+
+
+def test_kg_teach_page_is_checked_for_names__a_restore_refuses_a_malformed_or_extra_mark(db, client):
+    """An undo's `previous` is a typed mark: no missing hash, no unknown field; a damaged stored mark reads unchecked."""
+    doc_id = _page(db)
+    for previous in ({"by": "someone", "at": "2020-01-01"}, {"by": "x", "at": "t", "text_sha256": "zz"},
+                     {"by": "x", "at": "t", "text_sha256": "a" * 64, "extra": 1}):
+        response = client.post("/api/actions/invoke", json={"name": "page.restore_checked", "params": {
+            "document_id": doc_id, "work": "names", "previous": previous}})
+        assert response.status_code == 422, response.text
+    assert _checked(db, doc_id)["names"]["checked"] is False
+
+    page = db.get(Document, doc_id)
+    page.metadata = {"checked_for": {"names": {"by": "x"}}}
+    db.save(page)
+    assert _checked(db, doc_id)["names"]["checked"] is False

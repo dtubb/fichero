@@ -11,11 +11,22 @@ from __future__ import annotations
 import hashlib
 from typing import Any, Iterable, Literal, get_args
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from fichero_server.models import Document
 
 CHECKED = "checked_for"
 Work = Literal["names", "statements"]
 WORKS: tuple[str, ...] = get_args(Work)
+
+
+class PageMark(BaseModel):
+    """The stored shape of a mark; an undo's `previous` must parse as one, so a client cannot write another."""
+    model_config = ConfigDict(extra="forbid")
+
+    by: str | None = None
+    at: str
+    text_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 def page_text_sha(db: Any, document: Document) -> str:
@@ -49,12 +60,13 @@ def checked_state(db: Any, document: Document, work: str) -> dict:
     """`{"checked", "by", "at", "cleared"}`: checked only while the page's text is the one the mark was made on;
     a mark on text that has changed since reads `cleared` in words, naming who made it and when."""
     mark = stored_mark(document, work)
-    if mark is None:
+    if not isinstance(mark, dict) or not isinstance(mark.get("text_sha256"), str):
         return {"checked": False, "by": None, "at": None, "cleared": None}
+    by, at = mark.get("by"), mark.get("at")
     if mark["text_sha256"] != page_text_sha(db, document):
-        return {"checked": False, "by": mark["by"], "at": mark["at"],
-                "cleared": f"the page's text changed after the mark ({mark['by']}, {mark['at']}); check it again"}
-    return {"checked": True, "by": mark["by"], "at": mark["at"], "cleared": None}
+        return {"checked": False, "by": by, "at": at,
+                "cleared": f"the page's text changed after the mark ({by}, {at}); check it again"}
+    return {"checked": True, "by": by, "at": at, "cleared": None}
 
 
 def checked_pages(db: Any, document_ids: Iterable[str], work: str) -> list[str]:
