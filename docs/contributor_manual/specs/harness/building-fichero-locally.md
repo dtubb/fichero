@@ -6211,13 +6211,13 @@ A cancel says why, and boards again only when it can run:
   waiting, a probe that built and ended NOT RUN one minute ago; today a second probe boards. Built 2026-12-06 (#7304):
   `swift_probe_train_due` waits `swift_probe_min` from the down time or the last probe on every path, and answers while
   the fact is recovering too. Test: the case named above.
-- `local.reliable.no-second-train-on-a-doomed-first` [BROKEN] (#6589; review rank 8 and test review B2; 17 second trains
+- `local.reliable.no-second-train-on-a-doomed-first` [OK] (#6589; review rank 8 and test review B2; 17 second trains
   were cancelled after running rungs, 4.5 hours, two of them with every rung green, and 23 rows say the base did not
   land) — no second train starts on a probe train, nor while Swift is down, nor when the first train's area has ended
   without a verdict (cancelled, swift-held, timeout, infra, error) in its last five. Those results are kept for this
   gate, apart from the size memory, which `local.train.speculative-cancel-is-no-result` leaves alone. Today the gate
   (`queue.py:3704-3707`) counts greens in a list that cancelled results never enter, so twenty hours of cancels still
-  read as mostly green. This corrects `local.train.second-train-on-the-first`. Serves rule 3. Test (to write):
+  read as mostly green. This corrects `local.train.second-train-on-the-first`. Serves rule 3. Test:
   `fichero-builder/tests/test_train_queue.py`, case
   `test_no_second_train_starts_on_a_probe_train_or_after_trains_with_no_verdict`: five cancelled first trains, then a
   probe train running with `overlap = 2`; today a second train starts. Built 2026-12-06 (#7305): the gate also refuses
@@ -6290,12 +6290,12 @@ Runner health is one answer:
 
 A pinned tree in use is kept:
 
-- `local.reliable.train-pin-is-in-use` [BROKEN] (#6589; review rank 6; train-20261203-023248 pinned its copy at
+- `local.reliable.train-pin-is-in-use` [OK] (#6589; review rank 6; train-20261203-023248 pinned its copy at
   02:32:35, five landings followed by 02:37 and the copy was gone) — a running train's pinned copy is in use until the
   train's row is written: the train records the pin's name where `pins_in_use` reads it, and no landing's prune removes
   it. Today `pins_in_use` (`landed.py:59-78`) counts sessions and queued steps only, the newest three are kept
   (`landed.py:56`), and the train pins once at its start (`queue.py:5348`), so four landings during one train delete the
-  tree its later rungs need. This widens `local.pin.prune-keeps-live-pins`. Serves rule 5. Test (to write):
+  tree its later rungs need. This widens `local.pin.prune-keeps-live-pins`. Serves rule 5. Test:
   `fichero-builder/tests/test_landed_verb.py`, case `test_a_pin_prune_keeps_the_copy_a_running_train_pinned`: a train
   record naming a pin, then four landings; today the pin is removed. Built 2026-12-06 (#7306): `train_run` writes `pinned` (the
   copy's name) to the train's record at once, and `pins_in_use` reads every `run-train-*.json`. A second train writes no
