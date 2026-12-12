@@ -148,4 +148,20 @@ final class StreamDenialAttributionTests: XCTestCase {
             )
         }
     }
+
+    /// #7092: both streams treat the outside-the-roots 403 as "the grant has not landed", never terminal, and the workspace
+    /// starts them only once the folder grant is no longer in flight.
+    func testOutsideTheRootsIsRetriedAndStreamsWaitForTheGrant() throws {
+        for path in ["Services/LibraryChangeStream.swift", "Services/ActivityStreamService.swift"] {
+            let source = try Self.appSource(path)
+            let outside = try XCTUnwrap(source.range(of: "catch StreamError.outsideAllowedLocations"), path)
+            let role = try XCTUnwrap(source.range(of: "catch StreamError.accessDenied"), path)
+            XCTAssertLessThan(outside.lowerBound, role.lowerBound, "\(path): the outside-roots case must be caught before the role refusal")
+            XCTAssertTrue(source.contains("consecutiveUnavailableCycles >= 2"), "\(path): the Reconnect pill must follow two misses")
+        }
+        let root = try Self.appSource("Views/Library/Workspace/LibraryWorkspaceRoot.swift")
+        let guardRange = try XCTUnwrap(root.range(of: "!= .awaitingGrant else { return }"))
+        let start = try XCTUnwrap(root.range(of: "library.changeStream.start()"))
+        XCTAssertLessThan(guardRange.lowerBound, start.lowerBound, "the grant gate must come before the streams start")
+    }
 }
