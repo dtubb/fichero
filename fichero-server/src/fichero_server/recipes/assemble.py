@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from fichero_server.finddocs import AUTO_ACCEPT_ABOVE
+from fichero_server.recipes.names import script_name
 
 _TRANSCRIBE = ("find-lines", "read-a-line", "correct")
 
@@ -167,6 +168,22 @@ def addable_layers() -> list[str]:
 
 
 @dataclass(frozen=True)
+class Measurement:
+    """A reader's error measured on the test corpus for one script (and material, None: any): the CER as a
+    fraction, the date measured and the number of ground-truth pages (`readers.catalogue.measured-per-script`)."""
+
+    script: str
+    material: str | None
+    cer: float
+    date: str
+    pages: int
+
+
+#: A best measured reader worse than this is not usable; the plan says so and offers training first.
+NOT_USABLE_CER = 0.30
+
+
+@dataclass(frozen=True)
 class Card:
     """The facts on a model card that the rules read (`source.model.*`)."""
 
@@ -186,6 +203,8 @@ class Card:
     memory_gb: float = 0.0
     cer_measured_here: float | None = None
     cer_published: float | None = None
+    #: Errors measured per script and material on the test corpus; read before `cer_published`.
+    measured: tuple[Measurement, ...] = ()
     licence: str = ""
     note: str = ""
     #: The name a model row shows (`source.find.model-row-words`); empty: derived from the note (`discovery.short_name`).
@@ -308,6 +327,8 @@ class Choice:
     problem: dict[str, Any] | None = None
     #: The other candidates that fit, in rank order: what runs when `card` cannot (`candidates-fallback-chain`).
     chain: list[Card] = field(default_factory=list)
+    #: Set where the best reader's measured error is over `NOT_USABLE_CER`: the sentence offering training first.
+    train_first: str = ""
 
 
 #: The hard constraints, in the order they are tried; a refused card names the first it fails. The
@@ -606,6 +627,25 @@ def _material_rank(card: Card, material: str) -> int:
     return 0 if material in card.material else 1 if not card.material else 2
 
 
+def measured_on(card: Card, a: Answers | None, material: str) -> Measurement | None:
+    """The card's measurement for the project's scripts and material: the worst of the scripts asked, None unless
+    every asked script has one."""
+    if a is None or not a.scripts:
+        return None
+    found = []
+    for script in a.scripts:
+        rows = [m for m in card.measured if m.script == script and m.material in (None, material)]
+        if not rows:
+            return None
+        found.append(max(rows, key=lambda m: m.cer))
+    return max(found, key=lambda m: m.cer)
+
+
+def _measured_what(m: Measurement) -> str:
+    what = script_name(m.script)
+    return f"{what} {m.material}" if m.material else what
+
+
 def _rank_key(card: Card, material: str, a: Answers | None = None) -> tuple:
     """The fixed order (section 8, `source.recipe.script-reader-first`): a measurement on the project's pages in
     bands of the project's noise band (one point until measured) first; then the period, then a card that states another material last, then a reader made for the project's script before a
@@ -616,7 +656,9 @@ def _rank_key(card: Card, material: str, a: Answers | None = None) -> tuple:
     rows) every card is one tier."""
     band = a.noise_band if a is not None and a.noise_band > 0 else 0.01
     measured = int(card.cer_measured_here / band + 1e-9) if card.cer_measured_here is not None else 1_000_000
-    published = int((card.cer_published if card.cer_published is not None else 1.0) * 100)
+    # A measurement on this script and material comes before the card's published average.
+    m = measured_on(card, a, material)
+    published = int((m.cer if m is not None else card.cer_published if card.cer_published is not None else 1.0) * 100)
     return (
         measured,
         # Fit before a card's own average (#5516): the period and the material, then the script it was made for.
@@ -688,6 +730,7 @@ def _choose(job: str, cards: list[Card], a: Answers, material: str | None = None
         pool = sorted(pool, key=lambda c: (other_space(c, a), c.size_gb, c.id))[:1]
     ranked = sorted(pool, key=lambda c: _rank_key(c, material, a))
     best, chain = ranked[0], ranked[1:]
+    measured = measured_on(best, a, material) if job in READING_JOBS else None
     reasons = [f"its card names this job; covers {', '.join(sorted(a.scripts))}"]
     if made_for_script(best, a):
         reasons.append(f"made for {', '.join(sorted(a.scripts))}")
@@ -699,7 +742,10 @@ def _choose(job: str, cards: list[Card], a: Answers, material: str | None = None
         if material in best.material:
             reasons.append(f"made for {material}")
         acc = best.cer_measured_here if best.cer_measured_here is not None else best.cer_published
-        if acc is not None:
+        if best.cer_measured_here is None and measured is not None:
+            reasons.append(f"measured {measured.cer * 100:.1f}% on {_measured_what(measured)} "
+                           f"({measured.pages} pages, {measured.date})")
+        elif acc is not None:
             where = "on your pages" if best.cer_measured_here is not None else "as published"
             reasons.append(f"CER {acc * 100:.1f}% {where}")
         if best.cer_measured_here is None:
@@ -716,7 +762,12 @@ def _choose(job: str, cards: list[Card], a: Answers, material: str | None = None
     reasons.append("runs on this Mac, free" if best.local else f"runs on {best.runs_on}")
     if best.trainable:
         reasons.append("trainable on your corrections")
-    return Choice(job, best, reasons=reasons, chain=chain)
+    train_first = ""
+    if measured is not None and best.cer_measured_here is None and measured.cer > NOT_USABLE_CER:
+        train_first = (f"no reader reads this yet: {measured.cer * 100:.0f}% on "
+                       f"{script_name(measured.script)}; correct some pages and train")
+        reasons.insert(0, train_first)
+    return Choice(job, best, reasons=reasons, chain=chain, train_first=train_first)
 
 
 #: The cloud providers whose vision models Set Up recommends for handwriting once pages may leave and a key is set.
@@ -825,7 +876,7 @@ def _chosen(choice: Choice) -> dict[str, Any]:
     if choice.card is None:
         return {"gap": choice.gap, "problem": choice.problem}
     card = choice.card
-    return {
+    data: dict[str, Any] = {
         "model": dict(card.pin), "runs_on": card.runs_on, "reasons": choice.reasons,
         "card": {
             "id": card.id, "note": card.note, "licence": card.licence,
@@ -835,6 +886,9 @@ def _chosen(choice: Choice) -> dict[str, Any]:
         },
         "chain": [{"id": c.id, "model": dict(c.pin), "runs_on": c.runs_on} for c in choice.chain],
     }
+    if choice.train_first:
+        data["train_first"] = choice.train_first
+    return data
 
 
 def reader_sentence(reader: dict[str, Any]) -> str:

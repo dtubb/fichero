@@ -277,6 +277,8 @@ class RecipeStep(BaseModel):
     uses_cloud: bool = False
     runs_on: Optional[str] = None
     reasons: list[str] = Field(default_factory=list)
+    train_first: Optional[str] = Field(default=None, description="set where the chosen reader's measured error on the "
+                                       "project's script is over 30%: the sentence offering to correct pages and train first")
     gap: Optional[str] = Field(default=None, description="the rules' raw reason; setup shows `problem` instead")
     problem: Optional[StepProblem] = None
     material: Optional[str] = Field(default=None, description="with several materials: the kind the step's own "
