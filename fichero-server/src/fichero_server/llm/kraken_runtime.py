@@ -597,6 +597,22 @@ def network_megapixels(width: int, height: int) -> float:
     return width * _NETWORK_HEIGHT / height * _NETWORK_HEIGHT / 1e6
 
 
+def reader_peak_bytes(model_path: str | None) -> int | None:
+    """The peak memory measured reading a page with the reader at `model_path`, from its card (`memory_gb`); None when
+    no seed card names that reader (a trained one, an unknown file)."""
+    if not model_path:
+        return None
+    from fichero_server.recipes.cards import all_seed_cards, kraken_reader_for
+
+    for card in all_seed_cards():
+        pin = card.pin if isinstance(card.pin, dict) else {}
+        if pin.get("zenodo") and card.memory_gb and "read-a-line" in card.jobs:
+            reader_id = kraken_reader_for(pin)
+            if reader_id and recognition_model_path(reader_id) == model_path:
+                return int(card.memory_gb * 1024**3)
+    return None
+
+
 def kraken_models_resident() -> bool:
     """Whether every model the next call will use is in memory now, with the key it will ask for: the call loads
     nothing (a held line finder with no reader, or another reader, still loads one)."""
@@ -607,7 +623,14 @@ def kraken_need_bytes() -> int:
     """What the next Kraken page needs free to start: the working need alone when every model it uses is already
     resident (`kraken_models_resident`), the cold-load figure (`_kraken_memory_need_bytes`, 2.5 GB) otherwise. For work
     that IS the next Kraken page only: the page guard, the page fan-out, the reader's batch and `model_need` for a
-    loaded Kraken. NOT the shared floor other heavy work asks (`throttle.heavy_work_need_bytes` stays cold)."""
+    loaded Kraken. A reader whose card states a peak raises it to that peak (`reader_peak_bytes`). NOT the shared floor other heavy work asks (`throttle.heavy_work_need_bytes` stays cold)."""
+    need = _line_finder_need_bytes()
+    reader = _WANTED.get().get("read")
+    peak = reader_peak_bytes(reader) if reader and not os.environ.get(_MEMORY_NEED_ENV_VAR) else None
+    return max(need, peak) if peak else need
+
+
+def _line_finder_need_bytes() -> int:
     cold = _kraken_memory_need_bytes()
     megapixels = _PAGE_MEGAPIXELS.get()
     if megapixels is not None and not os.environ.get(_MEMORY_NEED_ENV_VAR):  # the page's own size, not the flat figure
