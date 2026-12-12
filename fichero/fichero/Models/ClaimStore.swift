@@ -146,8 +146,8 @@ final class ClaimStore: ObservableDomainStore {
     /// `claim_ids` is nil (an older/partial server) the response's `updated`
     /// count still lets us trust the FULL request ONLY IF it exactly matches
     /// — a partial count with no id list is genuinely ambiguous, and painting
-    /// a state the server never confirmed is worse than a reload, so that
-    /// case falls back to one.
+    /// a state the server never confirmed is worse than guessing, so that
+    /// case fetches each listed requested row by id and splices it.
     func setCuration(
         claimIds: [String],
         to state: Components.Schemas.ClaimCurationState,
@@ -165,7 +165,13 @@ final class ClaimStore: ObservableDomainStore {
                 confirmedIds = Set(claimIds)
             } else {
                 confirmedIds = []
-                await reload()
+                for claimId in claimIds where claims.contains(where: { $0.id == claimId }) {
+                    let fresh = try await entityService.getClaim(claimId)
+                    graphs.splice(fresh)
+                    if let index = claims.firstIndex(where: { $0.id == claimId }) {
+                        claims[index] = fresh
+                    }
+                }
             }
             if !confirmedIds.isEmpty {
                 for index in claims.indices {
@@ -197,10 +203,8 @@ final class ClaimStore: ObservableDomainStore {
     /// that makes the list jump reads as an edit that failed.
     ///
     /// A patch cannot move a claim out of the current scope — neither
-    /// `source_document_id` nor `entity_ids` is patchable — so the row that was
-    /// there is still there. When the id is genuinely absent (the claim was
-    /// edited from a surface holding a different scope) this falls back to a
-    /// reload rather than silently dropping the result on the floor.
+    /// `source_document_id` nor `entity_ids` is patchable. An id absent from
+    /// the list (edited from another scope) leaves the list as it is.
     @discardableResult
     func patch(
         claimId: String,
@@ -248,8 +252,6 @@ final class ClaimStore: ObservableDomainStore {
         graphs.splice(updated)
         if let index = claims.firstIndex(where: { $0.id == claimId }) {
             claims[index] = updated
-        } else {
-            await reload()
         }
         return updated
     }

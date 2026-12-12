@@ -73,15 +73,7 @@ final class KnownLibraryRegistryStore {
                 let body = try okResponse.body.json
                 // The always-there project is always open and has no name (ruled 2026-10-10): it is
                 // never a recent project to open.
-                libraries = body.libraries.filter { !AlwaysThereProject.isPackage(path: $0.path) }.map { lib in
-                    KnownLibraryMenuEntry(
-                        id: lib.id ?? lib.path,
-                        path: lib.path,
-                        name: lib.name,
-                        addedAt: lib.addedAt,
-                        lastAccessed: lib.lastAccessed
-                    )
-                }
+                libraries = body.libraries.filter { !AlwaysThereProject.isPackage(path: $0.path) }.map(Self.menuEntry)
                 fetchError = nil
             default:
                 fetchError = "Unexpected response from registry"
@@ -90,6 +82,16 @@ final class KnownLibraryRegistryStore {
             fetchError = error.localizedDescription
         }
         await refreshOpenPaths()
+    }
+
+    private static func menuEntry(_ lib: Components.Schemas.KnownLibrary) -> KnownLibraryMenuEntry {
+        KnownLibraryMenuEntry(
+            id: lib.id ?? lib.path,
+            path: lib.path,
+            name: lib.name,
+            addedAt: lib.addedAt,
+            lastAccessed: lib.lastAccessed
+        )
     }
 
     /// The libraries the engine HAS OPEN (`GET /api/registry/open`), which is what launch mirrors
@@ -187,9 +189,14 @@ final class KnownLibraryRegistryStore {
                     name: (displayName ?? url.lastPathComponent).nfcNormalized
                 )
             )
-            // A library already in the list keeps its row; only a NEW one needs the list re-read.
-            if case .ok = response, !alreadyKnown {
-                await refresh()
+            // A library already in the list keeps its row; a NEW one is appended from the
+            // row the registry returned. On a remote host the list is the credential's
+            // accessible libraries, not the registry, so nothing is appended there.
+            if case .ok(let okResponse) = response, !alreadyKnown, !hostIsRemote {
+                let added = try okResponse.body.json
+                if !AlwaysThereProject.isPackage(path: added.path) {
+                    libraries.append(Self.menuEntry(added))
+                }
             }
         } catch {
             // Best-effort only: menu recents should never block opening/saving a library.
@@ -219,11 +226,9 @@ final class KnownLibraryRegistryStore {
             )
             if case .ok = response {
                 libraries.removeAll { $0.path.nfcNormalized == path }
-            } else {
-                await refresh()
             }
         } catch {
-            await refresh()
+            // A failed removal leaves the row where it is.
         }
     }
 

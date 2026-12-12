@@ -1,61 +1,5 @@
 [
   {
-    "file": "fichero/fichero/Models/ActionStore.swift",
-    "method": "createAction",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 reassigns actions wholesale from actionsService.actions instead of splicing",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/ActionStore.swift",
-    "method": "deleteAction",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 same pattern as createAction",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/BackupStore.swift",
-    "method": "create",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 calls load() after creating a backup instead of appending in place",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/BackupStore.swift",
-    "method": "delete",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 calls load() after deleting a backup instead of removing in place",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/InterpretationStore.swift",
-    "method": "update",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 calls reload() after updating instead of splicing by index",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/KnownLibraryRegistryStore.swift",
-    "method": "remove",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 falls back to refresh() on a failed/errored removal instead of leaving the optimistic in-place removal as-is",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/UsersStore.swift",
-    "method": "createUser",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 calls reload() after creating a user instead of appending in place",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/UsersStore.swift",
-    "method": "createInvite",
-    "class": "violation",
-    "reason": "#4824 sweep 2026-09-18 \u2014 calls loadInvites() after creating an invite instead of appending in place",
-    "issue": 4824
-  },
-  {
     "file": "fichero/fichero/Models/SearchStore.swift",
     "method": "applySearchResponse",
     "class": "by-design",
@@ -68,94 +12,10 @@
     "reason": "by-design 2026-09-18 ruling: a failed search clearing `results` to [] is the same query-identity-changed case as applySearchResponse, not a list re-render bug"
   },
   {
-    "file": "fichero/fichero/Models/ActionStore.swift",
-    "method": "importAction",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 reassigns actions wholesale from actionsService.actions; missed by the old lexical verb-list check because 'import' isn't a mutating verb it recognized",
-    "issue": 4824
-  },
-  {
     "file": "fichero/fichero/Models/AuditStore.swift",
     "method": "undo",
     "class": "violation",
     "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls load() after an undo instead of splicing the reverted entry in place; 'undo' isn't in the old verb list",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/BatchStore.swift",
-    "method": "runFolderBatch",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls load() after creating+executing a batch instead of splicing it in; 'run' isn't in the old verb list",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/CitationStore.swift",
-    "method": "associate",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls reload() after associating citations with a target document; 'associate' isn't in the old verb list",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/ClaimStore.swift",
-    "method": "setCuration",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls reload() after setting curation state on specific claim ids instead of patching them in place; 'setCuration' isn't in the old verb list \u2014 NOT by-design, this mutates existing rows, not the list's scope/query/sort",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/ClaimStore.swift",
-    "method": "patch",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 mostly correct (splices the returned claim in place by id) but falls back to reload() when the id isn't found in the current scope; that fallback path is still debt, not by-design",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/KnownLibraryRegistryStore.swift",
-    "method": "noteOpenedLibrary",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls refresh() after recording one opened library instead of appending it in place; 'noteOpenedLibrary' isn't in the old verb list",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/ReferenceStore.swift",
-    "method": "runExtractor",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls reload() after running the bibliography extractor over one document instead of splicing the new rows; 'runExtractor' isn't in the old verb list",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/ReferenceStore.swift",
-    "method": "patchReference",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls reload() after patching one reference's metadata instead of splicing it in place; 'patchReference' isn't in the old verb list",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/ReferenceStore.swift",
-    "method": "resolveReference",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls reload() after resolving one reference's DOI/ISBN metadata instead of splicing it; 'resolveReference' isn't in the old verb list",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/UsersStore.swift",
-    "method": "setActive",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls reload() after enabling/disabling one account instead of updating it in place; 'setActive' isn't in the old verb list \u2014 NOT by-design, this mutates one row, not the list's scope/query/sort",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/UsersStore.swift",
-    "method": "revokeInvite",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls loadInvites() after revoking one invite instead of removing it in place; 'revoke' isn't in the old verb list",
-    "issue": 4824
-  },
-  {
-    "file": "fichero/fichero/Models/WorkspaceStore.swift",
-    "method": "save",
-    "class": "violation",
-    "reason": "#4824 structural re-scan 2026-09-18 \u2014 calls load(force: true) after saving one conversation as a workspace instead of appending it in place; 'save' isn't in the old verb list",
     "issue": 4824
   },
   {
@@ -253,13 +113,6 @@
     "method": "pick",
     "class": "by-design",
     "reason": "by-design 2026-10-31: making one line's reading count changes the page's whole compare answer (the agreement, the differing words and the counting reader of that line), so the answer is resynced from the engine; the store holds one page's answer, not a list of items to splice"
-  },
-  {
-    "file": "fichero/fichero/Models/KeptExportStore.swift",
-    "method": "preview",
-    "class": "violation",
-    "reason": "batch-21 (#6588): a preview store built once from a fixed list for a #Preview; it never reloads, so there is nothing to splice",
-    "issue": 6588
   },
   {
     "file": "fichero/fichero/Models/RecipeSetupStore.swift",

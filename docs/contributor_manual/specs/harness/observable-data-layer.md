@@ -156,18 +156,24 @@ Each of these is two live paths doing one job. The first stage keeps one and del
 
 ### A mutator splices
 
-- `observable.kg-store-mutators-splice` — **[PARTIAL]** (#7237) the knowledge-graph stores' own mutators splice the
-  one row they changed. *Built:* `ClaimStore.delete`, `.link`, `.merge` and `InterpretationStore.create`. *Not
-  built:* `ClaimStore.setCuration` and `.patch`, `CitationStore.associate`, `ReferenceStore.runExtractor`,
-  `.patchReference` and `.resolveReference`, `InterpretationStore.update`.
+- `observable.kg-store-mutators-splice` — **[OK]** (#7237) the knowledge-graph stores' own mutators splice the
+  one row they changed. *Built:* `ClaimStore.delete`, `.link`, `.merge`, `.setCuration` and `.patch`,
+  `CitationStore.associate`, `ReferenceStore.runExtractor`, `.patchReference` and `.resolveReference`,
+  `InterpretationStore.create` and `.update`. None calls `reload()`; a row absent from the list is left absent, and
+  `setCuration` with an ambiguous server count fetches each requested row in the list by id. *Tests:*
+  `fichero/Tests/Unit/general/Models/ClaimStoreTests.swift`,
+  `fichero/Tests/Unit/general/Models/KGStoreMutatorSpliceTests.swift`,
+  `fichero/Tests/Unit/general/Models/InterpretationStoreTests.swift`.
 - `observable.action-and-backup-store-mutators-splice` — **[PARTIAL]** (#7238) `ActionStore.createAction`,
   `.deleteAction` and `.importAction`, `BackupStore.create` and `.delete`, `AuditStore.undo`,
-  `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed. *Not built:* all eight
-  reload or reassign today.
+  `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed. *Built:* all but
+  `AuditStore.undo`. *Not built:* `AuditStore.undo` reloads: the undo writes a new audit row whose id only the
+  `X-Fichero-Audit-Ids` header names, and no route returns one audit row by id.
 - `observable.people-and-library-store-mutators-splice` — **[PARTIAL]** (#7239) `UsersStore.createUser`,
   `.createInvite`, `.setActive` and `.revokeInvite`, `KnownLibraryRegistryStore.remove` and `.noteOpenedLibrary`,
-  `KeptExportStore.preview` and `ModelsWindowStore.addByAddress` splice the one row they changed. *Not built:* all
-  eight reload or reassign today.
+  `KeptExportStore.preview` and `ModelsWindowStore.addByAddress` splice the one row they changed. *Built:* all but
+  `ModelsWindowStore.addByAddress`. *Not built:* `addByAddress` reloads the finder: the engine answers with the new
+  card's key only and no route returns one candidate by key.
 - `observable.store-mutator-updates-in-place` — **[PARTIAL]** (#7261) every non-private method of a store, other
   than its load, reload and refresh family, updates the item it changed in place: it never calls its own reload and
   never reassigns the whole collection. The rule is structural (every method is scanned whatever its name) and new

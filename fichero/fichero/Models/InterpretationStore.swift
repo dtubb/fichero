@@ -144,9 +144,8 @@ final class InterpretationStore: ObservableDomainStore {
     }
 
     /// Splices the updated interpretation by index (#4824), mirroring
-    /// `ClaimStore.patch`'s exact shape including its fallback: when the id
-    /// is genuinely absent from the current list, fall back to a reload
-    /// rather than silently dropping the result.
+    /// `ClaimStore.patch`: when the id is absent from the current list the
+    /// list is left as it is and the caller gets the updated row back.
     @discardableResult
     func update(
         interpretationId: String,
@@ -160,8 +159,6 @@ final class InterpretationStore: ObservableDomainStore {
         )
         if let id = updated.id, let index = items.firstIndex(where: { $0.id == id }) {
             items[index] = updated
-        } else {
-            await reload()
         }
         return updated
     }
