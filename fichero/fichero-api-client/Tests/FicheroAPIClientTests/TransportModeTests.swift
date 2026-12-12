@@ -21,7 +21,6 @@ final class TransportModeTests: XCTestCase {
         super.tearDown()
     }
 
-
     // MARK: - Transport selection
 
     func testHTTPSModeYieldsURLSessionTransport() {

@@ -30,7 +30,6 @@ final class ConnectionPoolSegmentationTests: XCTestCase {
         super.tearDown()
     }
 
-
     // MARK: - Sizing (pure logic)
 
     /// The ceilings must be *chosen*, not inherited. 8 is AsyncHTTPClient's
