@@ -158,7 +158,7 @@ Earlier documents, now folded in or kept as the manual:
 
 ### D. One write path: what still writes outside it
 
-- `audit.request-without-user-is-refused` — **[GAP]** (#3129, #2980) a request-bound action
+- `audit.request-without-user-is-refused` — **[OK]** (#3129, #2980) a request-bound action
   with no authenticated user is refused; `"system"` is the actor only for a scheduler or a job
   (ruled, roadmap question 38). Today `actor_from_request` in `api/auth.py` returns `"system"`
   when the request has no user. Tests to write: a request with no user is refused and writes no
