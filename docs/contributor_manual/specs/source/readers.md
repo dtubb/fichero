@@ -193,10 +193,7 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
 - `readers.catalogue.measured-per-script` — **[OK]** (#6752 → #6817) a card carries, per script and material, the error
   measured on the test corpus (pages the model did not train on where that is known), with the date and the pages; the
   rules read THAT before the card's published average (`assemble._rank_key` reads `cer_published` only), and Set Up
-  says "measured 3.0% on medieval Spanish bookhand" as the reason. Today a card's `measured` rows (script, material,
-  CER, date, pages) are read by `assemble.measured_on` (the worst row over the project's scripts and material), which
-  `assemble._rank_key` uses in place of `cer_published`; the reason reads "measured 1.6% on Latin (Fraktur variant) print (3
-  pages, 2026-11-19)". Only the PP-OCRv6 seed card carries rows.
+  says "measured 3.0% on medieval Spanish bookhand" as the reason. Built: a card's `measured` rows (script, material, CER, date, pages) are read by `assemble.measured_on` (the worst row over the project's scripts and material), `assemble._rank_key` uses it in place of `cer_published`, and the reason reads "measured 1.6% on Latin (Fraktur variant) print (3 pages, 2026-11-19)"; only the PP-OCRv6 seed card carries rows (`fichero-server/tests/unit/recipes/test_reader_cards_carry_measurements_6817.py`).
 - `readers.catalogue.ppocr-first-then-the-specialist` — **[GAP]** (#6752) the seed catalogue holds, beside PP-OCRv6
   medium, the specialists that won a script or a hand, each pinned by DOI with its licence: BiblIA for medieval Hebrew
   (10.5281/zenodo.5468286, CC-BY-SA-4.0), LECTAUREP for modern French hands (10.5281/zenodo.6542744, CC-BY-4.0),
@@ -206,14 +203,15 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   readers are not seeded: they read manuscripts at 60 to 85%. Today: three Kraken readers
   (`recipes/seed/cards.yaml`); the rest are found only online.
 - `readers.catalogue.fraktur-and-nastaliq-get-ppocr` — **[OK]** (#5516, #6752 → #6818) Fraktur print starts with the reader
-  measured best on it and a nastaliq page is offered a reader. Today the PP-OCRv6 seed card lists `Latf` and `Aran`
-  with their measurements (Fraktur print 1.6%, nastaliq print 6.3%, nastaliq hand 18%), so Fraktur starts with PP-OCRv6
-  and an `Aran` project is offered it. The fix is on the card, not a new rule.
+  measured best on it and a nastaliq page is offered a reader. Today (rules run on the seed cards 2026-11-20): Fraktur
+  gets McCATMuS first (measured 24% against 1.6% for PP-OCRv6, whose card does not list `Latf`), and `Aran` gets "no
+  model fits" (`assemble._OTHER_STYLES` refuses an `Arab` card) though PP-OCRv6 reads nastaliq print at 6.3% and a
+  nastaliq hand at 18%. The fix is on the card (it lists `Latf` and `Aran`, each with its measurement), not a new rule. Built: the PP-OCRv6 seed card lists `Latf` and `Aran` with their measurements (`fichero-server/tests/unit/recipes/test_fraktur_gets_a_reader_5516.py`).
 - `readers.catalogue.not-usable-is-said` — **[OK]** (#6752 → #6817) where the best measured reader for a script is
-  worse than a bar (30% CER), the plan says so before anything runs ("no reader reads this yet: 82% on Armenian;
-  correct some pages and train") and offers the train path first. Today a chosen reader measured over 30% gets that
-  sentence as its first reason and as `train_first` on the step; the seed card measures Armenian at 82% and Greek
-  handwriting at 57%.
+  worse than a bar (30% CER), the plan says so before anything runs ("no reader reads this hand yet: 57% on Greek
+  minuscule; correct some pages and train") and offers the train path first. Today PP-OCRv6 is proposed for Armenian
+  (82% on the 2026-11-19 corpus), Greek minuscule (57%) and the notarial hand (64%) with its 3.9% published average
+  as the reason. Built: a chosen reader measured over 30% gets "no reader reads this yet: 82% on Armenian; correct some pages and train" as its first reason and as `train_first` on the step (`fichero-server/tests/unit/recipes/test_reader_cards_carry_measurements_6817.py`).
 - `readers.catalogue.card-memory-is-measured` — **[BROKEN]** (#6752, #6212 → #6819) a reader's card states the peak
   memory measured reading a page at the engine's batch, and the rule that keeps a reader off a small Mac
   (`assemble._refusal`, `memory_gb` against the Mac's memory less 2 GB) reads it. Today every Kraken reader's card
