@@ -1621,7 +1621,7 @@ def test_a_cleared_step_behind_the_cursor_that_conflicts_is_blocked_not_queued(w
     assert s["state"] == "blocked" and "train_cleared" not in s
 
 
-def test_a_cleared_last_step_landed_ahead_of_the_cursor_does_not_queue_the_verify_all(world, tmp_path):
+def test_a_cleared_last_step_landed_ahead_of_the_cursor_does_not_queue_the_verify_all(world, monkeypatch):
     t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
     lanes = queue.load()
     lanes[0]["steps"][0].update(state="blocked", head="h0", why="x")
@@ -1630,8 +1630,11 @@ def test_a_cleared_last_step_landed_ahead_of_the_cursor_does_not_queue_the_verif
     lanes[0]["cursor"] = 0
     queue.save(lanes)
     t.fake.procs.on_branch = lambda lane, head: True
+    monkeypatch.setattr(queue, "_merge_outside", lambda lane, fresh: None)  # the pass's temporary cursor survives the stores, as it does when no store comes first
+    verifies = []
+    t.fake.procs.verify_all = lambda: verifies.append(1) or (0, "")
     for _ in range(3):
         queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None, chains=None)
     lane = {x["id"]: x for x in queue.load()}["l1"]
     assert lane["steps"][1]["state"] == "landed" and lane["cursor"] == 0
-    assert not (journal.STATE / queue.VERIFY_PENDING).exists()
+    assert not verifies and not (journal.STATE / queue.VERIFY_PENDING).exists()
