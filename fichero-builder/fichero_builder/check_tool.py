@@ -800,7 +800,7 @@ def runner_unfit(r: dict, cfg: Config) -> str:
         return f"{r['free_gb']:g} GiB free disk, under {cfg.remote_min_free_gb:g}"
     if r.get("free_tmp_gb", TMP_MIN_FREE_GB) < TMP_MIN_FREE_GB:
         return f"{r['free_tmp_gb']:g} GiB free in /tmp, under {TMP_MIN_FREE_GB:g}"
-    if low := sys_low_why(cfg.machines, r.get("runner", "").partition(":")[0], r):
+    if low := sys_low_why(cfg.machines, r.get("runner", "").partition(":")[0], r if r.get("free_sys_gb") is not None else None):
         return low
     if r.get("swap_mb") is None:
         return "no swap reading"
@@ -3627,12 +3627,15 @@ ZERO_TESTS = "the Swift test tool executed 0 tests"  # a NOT RUN reason the velo
 
 def sys_low_why(machines, host: str, row: dict | None = None) -> str:
     """Why the runner `host`'s system data volume is under its machine's `sys_min_free_gb` ("" when it is not, or unread). Read from
-    `row`, else the host's latest journalled runner row, so the separate ladder process sees what the queue's probe wrote."""
+    `row`; with no reading in it, from the host's latest fresh journalled runner row (the journal's tail), so the separate ladder
+    process sees what the queue's probe wrote. A host that is no declared runner machine reads nothing."""
     m = next((x for x in machines if x.role == "runner" and x.ssh == host), None)
-    if row is None or row.get("free_sys_gb") is None:
-        row = next((r for r in reversed(journal.read()) if r.get("event") == "runner" and r.get("host") == host), None)
+    if m is None:
+        return ""
     free = (row or {}).get("free_sys_gb")
-    if m is None or free is None or free >= m.sys_min_free_gb:
+    if row is None:
+        free = next((r.get("free_sys_gb") for r in _runner_rows().values() if r.get("runner", "").partition(":")[0] == host and r.get("free_sys_gb") is not None), None)
+    if free is None or free >= m.sys_min_free_gb:
         return ""
     return f"{m.name}: {free:g} GiB free on /System/Volumes/Data, under {m.sys_min_free_gb:g}"
 
@@ -3654,15 +3657,15 @@ def with_disk_cause(why: str, machines, host: str) -> str:
     return f"{why}; likely cause: {low}" if low else why
 
 
-def sysdisk_watch(machines, host: str, row: dict) -> None:
+def sysdisk_watch(machines, host: str, row: dict, prev: dict | None = None) -> None:
     """The runner `host`'s system data volume against its machine's `sys_min_free_gb` (2026-12-10: the iMac's internal disk filled to 100%
-    while the watched gate disk had 13 GB: the unified log broke and every Swift runner was benched). Called before the new runner row
-    is journalled. When the volume is under the floor and the host's previous journalled row was not, ONE alert row names the machine,
+    while the watched gate disk had 13 GB: the unified log broke and every Swift runner was benched). `prev` is the host's previous
+    runner row (the queue's RUNNERS). When the volume is under the floor and `prev` was not, ONE alert row names the machine,
     the free space and the biggest directories the builder user can read; later probes under the floor add nothing and run no `du`."""
     low = sys_low_why(machines, host, row)
     if not low:
         return
-    if sys_low_why(machines, host, {}):  # the previous row is already under the floor: the alert is out
+    if sys_low_why(machines, host, prev or {}):  # the previous row is already under the floor: the alert is out
         return
     r = _ssh(host, "du -xk -d 3 /Users /Library /private/var /opt 2>/dev/null | sort -rn | head -8", 90)
     dirs = "; ".join(f"{ln.split(None, 1)[1]} {int(ln.split()[0]) / 1048576:.1f} GiB" for ln in r.stdout.decode(errors="replace").splitlines() if ln.split() and ln.split()[0].isdigit() and len(ln.split(None, 1)) == 2)

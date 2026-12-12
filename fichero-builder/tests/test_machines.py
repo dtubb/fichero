@@ -368,10 +368,11 @@ def test_the_watch_raises_one_alert_on_the_first_probe_under_the_floor_and_runs_
     calls = []
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, *a, **k: calls.append(host) or types.SimpleNamespace(
         stdout=b"2097152 /Volumes/b/Library\n1048576 /private/var/vm\n", returncode=0, stderr=b""))
+    prev = None
     for free in (3.0, 2.7, 2.4):  # the free space changes each tick: still one alert, one du
         row = {"free_sys_gb": free}
-        check_tool.sysdisk_watch(ms, "imac", row)
-        journal.append("runner", runner="imac:~/g", host="imac", **row)
+        check_tool.sysdisk_watch(ms, "imac", row, prev)
+        prev = row
     alerts = [r for r in journal.read() if r["event"] == "alert"]
     assert len(alerts) == 1 and alerts[0]["step"] == "rung-system-disk" and calls == ["imac"]
     assert "imac" in alerts[0]["what"] and "3 GiB" in alerts[0]["what"] and "/Volumes/b/Library 2.0 GiB" in alerts[0]["what"]
