@@ -390,3 +390,9 @@ struct ReaderLineRow: View {
         await editor.save(runner: runner, service: segmentService)
     }
 }
+
+#if DEBUG
+#Preview("Lines: a window with no segment service") {
+    ReaderLinesView(documentId: "p1", zoom: 1.0).frame(width: 480, height: 240)
+}
+#endif
