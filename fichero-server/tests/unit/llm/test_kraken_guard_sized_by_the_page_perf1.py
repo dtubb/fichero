@@ -58,7 +58,7 @@ def test_segment_lines_sets_the_page_size_for_the_guard(tmp_path):
 def _need_with_reader(monkeypatch, reader_gb, resident):
     monkeypatch.delenv(kr._MEMORY_NEED_ENV_VAR, raising=False)
     monkeypatch.setattr(kr, "_RESIDENT", {"segment": ("blla", object()), "read": ("/m/r.mlmodel", object())} if resident else {})
-    monkeypatch.setattr(kr, "reader_peak_bytes", lambda path: int(reader_gb * GIB) if path == "/m/r.mlmodel" else None)
+    monkeypatch.setattr("fichero_server.recipes.cards.reader_peak_bytes", lambda path: int(reader_gb * GIB) if path == "/m/r.mlmodel" else None)
     token = kr._WANTED.set({"segment": "blla", "read": "/m/r.mlmodel"})
     size = kr._PAGE_MEGAPIXELS.set(kr.network_megapixels(2480, 3508))
     try:
@@ -76,13 +76,26 @@ def test_the_guard_counts_the_readers_measured_peak(monkeypatch):
     assert 1.8 < _need_with_reader(monkeypatch, 1.0, resident=False) < 2.0
 
 
-def test_reader_peak_comes_from_the_readers_card(monkeypatch):
-    from fichero_server.recipes.cards import all_seed_cards, kraken_reader_for
+def test_readers_memory_guard_knows_the_reader_a_big_reader_raises_the_need(monkeypatch):
+    """`readers.memory.guard-knows-the-reader`: the page's need counts the reader's measured peak (its card's
+    `memory_gb`), cold or loaded; a reader the cards do not name leaves the figure as it was."""
+    from fichero_server.recipes.cards import kraken_reader_for
 
-    card = next(c for c in all_seed_cards() if c.pin.get("zenodo") == "10.5281/zenodo.13788177")
-    reader_id = kraken_reader_for(card.pin)
+    mccatmus = "kraken-mccatmus"
+    assert kraken_reader_for({"zenodo": "10.5281/zenodo.13788177"}) == mccatmus
+    monkeypatch.delenv(kr._MEMORY_NEED_ENV_VAR, raising=False)
+    monkeypatch.setattr(kr, "_RESIDENT", {})
     monkeypatch.setattr(kr, "recognition_model_path",
-                        lambda model_id, home=None: "/m/mccatmus.mlmodel" if model_id == reader_id else None)
-    assert kr.reader_peak_bytes("/m/mccatmus.mlmodel") == int(5.7 * GIB)
-    assert kr.reader_peak_bytes("/no/such/reader.mlmodel") is None
-    assert kr.reader_peak_bytes(None) is None
+                        lambda model_id, home=None: "/models/mccatmus.mlmodel" if model_id == mccatmus else None)
+    token = kr._WANTED.set({"read": "/models/mccatmus.mlmodel"})
+    try:
+        cold = kr.kraken_need_bytes()
+        monkeypatch.setattr(kr, "_RESIDENT", {"read": ("/models/mccatmus.mlmodel", object())})
+        loaded = kr.kraken_need_bytes()
+        kr._WANTED.set({"read": "/models/unknown.mlmodel"})
+        monkeypatch.setattr(kr, "_RESIDENT", {})
+        unknown = kr.kraken_need_bytes()
+    finally:
+        kr._WANTED.reset(token)
+    assert cold == loaded == int(5.7 * GIB)
+    assert unknown == int(2.5 * GIB)
