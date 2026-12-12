@@ -271,6 +271,53 @@ def requeue_lost_trains() -> list[str]:
     return sorted(lost)
 
 
+def _live_train_ids() -> set:
+    """The ids of the trains this process runs (a thread alive), and of those a restart cut off that `train_when_due` will resume."""
+    live = set(RESUME)
+    if TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive():
+        live.add(FIRST_TID[0])
+    if SECOND.get("thread") and SECOND["thread"].is_alive():
+        live.add(SECOND.get("tid", ""))
+    return live
+
+
+def requeue_stranded_trains() -> list[str]:
+    """Every tick: a step in state `train` whose `train_id` or `train_wait_land` names a train with no live thread and no record younger
+    than `[train].max_run_min` waits for nothing (2026-12-11 12:41: six steps stayed so after a loop restart). It is requeued as a lost
+    train's step is: its marks go, a held step joins the next train after `manage` has its chain rebase it; one `train-requeued` row each.
+    A step sent back (`train_back`) is the lane's to take, not a train's."""
+    live, now, stale_s = _live_train_ids(), _now(), TRAIN[0].max_run_min * 60
+    rows: list = []
+
+    def young(tid: str) -> bool:
+        try:
+            return now - train_record(tid).stat().st_mtime < stale_s
+        except OSError:
+            return False
+    with journal.Lock("queue"):
+        lanes = load()
+        for x in lanes:
+            for st in x["steps"]:
+                if st["state"] != "train" or "train_back" in st:
+                    continue
+                for key in ("train_id", "train_wait_land"):
+                    tid = st.get(key)
+                    if not tid or tid in live or young(tid):
+                        continue
+                    if key == "train_id":
+                        st.pop("train_id", None)
+                        st.pop("train_pos", None)
+                    else:
+                        st["train_after"] = []  # `manage` then drops the marks and has its chain rebase the step onto origin
+                    rows.append((x["id"], st["step"], tid, key))
+        if rows:
+            save(lanes)
+    for lid, step, tid, key in rows:
+        journal.append("queue", lane=lid, step=step, state="train-requeued", detail=f"{key} {tid} names a train with no live thread and no record "
+                       f"younger than {TRAIN[0].max_run_min:g} min: the step waits for the next train")
+    return [f"{lid}/{step}" for lid, step, _t, _k in rows]
+
+
 def save(lanes: list[dict]) -> None:
     path().parent.mkdir(parents=True, exist_ok=True)
     tmp = path().with_suffix(".tmp")
@@ -4057,6 +4104,22 @@ def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: boo
     return busy
 
 
+def _cursor_to_stranded(lane: dict) -> bool:
+    """A lane whose cursor stands on a parked, landed or dropped step (or past the end) goes first to its earliest `done` or
+    sent-back step: `_advance` only visits the cursor's step, so those sat for 23 h on 2026-12-11 while the manager moved seven cursors by hand.
+    One `cursor-advanced` row; the lane's own advance logic takes the cursor on from there."""
+    steps = lane["steps"]
+    if lane.get("kind") == "external" or (lane["cursor"] < len(steps) and steps[lane["cursor"]]["state"] not in ("parked", "landed", "dropped")):
+        return False
+    i = next((i for i, x in enumerate(steps) if i != lane["cursor"] and (x["state"] == "done" or "train_back" in x) and not x.get("train_cleared")), None)
+    if i is None:
+        return False
+    lane["cursor"] = i
+    store(lane)
+    journal.append("queue", lane=lane["id"], step=steps[i]["step"], state="cursor-advanced", detail=f"the cursor stood on a parked, landed or dropped step; {steps[i]['state']} step {steps[i]['step']} is visited first")
+    return True
+
+
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     workers_n = WRITERS[0] or workers_n  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick
     workers_n = min(workers_n, LANES_CAP[0]) if LANES_CAP[0] else workers_n  # local.loop.from-roadmap: the phase's lane count
@@ -4064,6 +4127,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
     DISK_HELD.clear()
     PARKED.clear()
     _safe(tip_tick, procs)
+    _safe(requeue_stranded_trains)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     for lane in sorted(filter(_ours, load()), key=_green_first):
         try:
@@ -4073,6 +4137,9 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
             if stale.act(lane, q=importlib.import_module(__name__), chains=chains, hours=STALE_H[0], now=_now(), gh="gh"):
                 lane = next(x for x in load() if x["id"] == lane["id"])
             snapshot(lane)  # #6589 reliab-1: what a `store` of this copy tells an outside change from
+            if _cursor_to_stranded(lane):
+                lane = next(x for x in load() if x["id"] == lane["id"])
+                snapshot(lane)
             busy = _land_cleared_off_cursor(lane, procs, workers_n, push, out) or busy
             busy = tick_lane(lane, procs, handles, workers_n, push, out, chains) or busy
             if procs.cleanup_ref:
