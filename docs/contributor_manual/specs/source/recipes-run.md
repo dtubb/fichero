@@ -1110,12 +1110,24 @@ workflow was designed). Read from the code at a6114b99b2. Nothing below is built
   ("Modernise… with <model>") for any job with no words of its own. Acceptance: no sentence a run serves holds a job
   id or a step id, and a translating run waits in Up Next as "Translate into English". *Tests (to write):*
   `test_a_runs_sentences_hold_no_step_id` in fichero-server/tests/unit/recipes/.
-- `recipes-run.translate.runs-to-a-reading-in-a-recipe-run` — **[OK]** (#6212, #6452) a recipe run with Translate (English)
-  ends with each page holding one translation reading in English made from its reading, the step done. *Tests:*
+- `recipes-run.translate.runs-to-a-reading-in-a-recipe-run` — **[GAP]** (#6212, #6452) no test runs a translation
+  through a recipe run: the run through every step asks Normalise for one level and no language, and the 6452 file
+  pins the plan only. Proposed, with `designer.translate.is-its-own-step`: a recipe with Read and Translate (English)
+  run on three pages with a stub model ends with each page holding one translation reading in English made from its
+  reading, the step done, and the summary counting the pages translated. *Tests (to write):*
+  `test_a_recipe_run_translates_to_a_reading` in fichero-server/tests/unit/recipes/.
+  **Built:** (#6052) a recipe run with Translate (English) ends with each page holding one translation reading in English,
+  the step done; the summary count is not built. *Tests:*
   `test_one_start_runs_every_step_and_each_leaves_its_own_result` in fichero-server/tests/unit/recipes/test_a_run_through_every_step.py.
-- `recipes-run.translate.done-is-per-language-and-source` — **[OK]** (#6212, #6452) a page is done for a language
-  when it holds a translation reading in that language by the step's model; with English done, asking French runs
-  French only, and English is not asked again. (Done by the reading the step would read now is not built.) *Tests:*
+- `recipes-run.translate.done-is-per-language-and-source` — **[BROKEN]** (#6212, #6452) a page counts as translated when
+  it holds any `translation` artifact by the step's model (`recipes/done.py`), so after English is done a run asked
+  for French skips every page, and a page whose reading was corrected since is never translated again. Proposed: a
+  page is done for a language when it holds a translation reading in that language, by the step's model, made from
+  the reading the step would read now. Acceptance: with English done, adding French runs every page for French and
+  none for English; correcting one line of one page leaves that page, and no other, to run again. *Tests (to
+  write):* `test_translate_done_is_per_language_and_source` in fichero-server/tests/unit/recipes/.
+  **Built:** (#6052) done is per language and model, so with English done, French runs French only. Not built: done by
+  the reading the step would read now. *Tests:*
   `test_a_page_is_done_per_language` in fichero-server/tests/unit/recipes/test_translate_reads_and_writes_readings.py.
 - `recipes-run.translate.out-of-date-is-said-and-never-paid-unasked` — **[GAP]** (#6212, #6069) a translation whose
   source reading changed is marked out of date on the page and in the run's summary ("4 pages have a translation
