@@ -764,16 +764,10 @@ The two indexes are fast; nearly all of the time is what is done around them.
   columns and no vector column; pinned: `fichero-server/tests/unit/search/test_zero_hit_query_reads_no_vectors.py`.
   Not built: the cases the scan serves are not in the index, so the scan still reads every passage's text.
 - `search.scale.vector-index-when-large` — **[OK]** (#1833, → #6793) scanning every vector is right
-  at these sizes (214 ms for 296,458 rows) and exact. Past 500,000 rows the table gets an
-  approximate index, rebuilt when a tenth of the rows are new, and the vector column is kept at half
-  size (float16). Built: `Database._start_vector_index_build` (called by `search_vectors`) starts
-  `Database._ensure_vector_index` on a background thread when a build is due and none is running, so
-  the search that finds it due goes on with the exact scan; the build casts the `vector` column to
-  float16 and builds an IVF_PQ index that keeps each 16 dimensions as one byte. Pinned at a lowered
-  threshold by `fichero-server/tests/unit/db/test_vector_index_built_past_threshold.py` and at 501,000
-  rows by `fichero-server/tests/perf/test_vector_index_when_large.py` (32-wide vectors). The int8 switch
-  (`FICHERO_EMBEDDINGS_INT8`) is unchanged: it stores the int8 codes beside the float vector and does not
-  shrink the table.
+  at these sizes (214 ms for 296,458 rows) and exact. Past about 500,000 rows the table gets an
+  approximate index, rebuilt when a tenth of the rows are new, and vectors are kept at half or quarter
+  size (the int8 switch exists and is off). Not needed before the fixes above. Test to write:
+  test_vector_index_built_past_threshold.py in `fichero-server/tests/unit/db/`. *Built:* `Database._start_vector_index_build` (called by `search_vectors`) starts `Database._ensure_vector_index` on a background thread when a build is due and none is running, so the search that finds it due goes on with the exact scan; the build casts the `vector` column to float16 (half size) and builds an IVF_PQ index at 500,000 rows, again when more than a tenth of the rows are not in it; the index keeps each 16 dimensions as one byte. The int8 switch is unchanged: it stores the int8 codes beside the float vector and does not shrink the table. Pinned at a lowered threshold by `fichero-server/tests/unit/db/test_vector_index_built_past_threshold.py` and at 501,000 rows (32-wide vectors) by `fichero-server/tests/perf/test_vector_index_when_large.py`.
 - `search.adopt.keyword-now-meaning-when-ready` — **[GAP]** (#4302, → #6794) adopt: keyword results
   are shown at once and the pages found by meaning join when the model has loaded (7.5 s after an idle
   spell on the M1), instead of the whole search waiting; and a search never unloads a running reader.
