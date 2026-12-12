@@ -67,3 +67,13 @@ def test_an_owner_with_only_a_p256_client_can_migrate_to_a_new_key(harness, monk
     harness.client().get("/api/auth/identity", headers=_bearer(initialize_token()))
     owner = next(user for user in harness.app_db.list_users() if user.is_owner)
     _old_key, old_pem = new_key()  # the algorithm column is what marks the row as an old P-256 client
+    harness.app_db.create_client(
+        user_id=owner.id, kind="app", name="old", public_key_pem=old_pem, key_algorithm="ecdsa-p256-sha256"
+    )
+    assert not harness.app_db.user_has_key(owner.id)
+    _key, pem = new_key()
+    migrated = uds_client(harness).post(
+        "/api/auth/migrate-owner", json=_body(pem), headers={"X-Fichero-Launch-Secret": SECRET}
+    )
+    assert migrated.status_code == 200, migrated.text
+    assert harness.app_db.user_has_key(owner.id)
