@@ -511,7 +511,6 @@ struct ReadingPaneView: View {
         return readerFocusPublishes(on: head.takesRequestedPaneView { raw in
             if let lens = ReaderLens(rawValue: raw) { readerLensBinding.wrappedValue = lens }
         })
-            .environment(\.offersTranscriptionFont, true)
             // "Open in New Tab/Window" (#3582) followed the chrome up from the
             // retired bottom bar: right-click the HEAD to pop this document out.
             // (Per-pane — a context menu is not a window-scoped singleton, so it

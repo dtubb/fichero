@@ -15,10 +15,6 @@ import SwiftUI
 ///
 /// Renders from what the pane actually has: split actions arrive via the head's environment, the pin
 /// and close from the head itself; with none, nothing renders.
-private struct OffersTranscriptionFontKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
 /// A pane's own Full Screen, compared by the page it opens (`id`) and not by its closure, so the environment does not
 /// change on every update (#6741).
 struct PaneFullScreenAction: Equatable {
@@ -34,12 +30,6 @@ extension EnvironmentValues {
     /// What Full Screen does in a pane with a full-screen view of its own: a Source page opens full screen, as ⌃⌘R
     /// does. Nil: the pane is focused and the window goes full screen.
     @Entry var paneFullScreenAction: PaneFullScreenAction?
-
-    /// Whether this pane draws transcription text, so its menu offers the Font choice (#5438).
-    var offersTranscriptionFont: Bool {
-        get { self[OffersTranscriptionFontKey.self] }
-        set { self[OffersTranscriptionFontKey.self] = newValue }
-    }
 }
 
 struct PaneChromeMenu: View {
@@ -49,6 +39,8 @@ struct PaneChromeMenu: View {
     /// What the pane is showing (its view, the reading or artifact), for the tooltip and VoiceOver.
     var shown: String?
     var viewAs: AnyView?
+    /// The view the pane shows, for "Kind > View" and the tick in Pane ▸ (#7041).
+    var viewTitle: String?
     var splitActions: SplitAxisActions?
     var isPinned: Binding<Bool>?
     var closeTitle: String?
@@ -56,8 +48,8 @@ struct PaneChromeMenu: View {
     @Environment(\.paneKindSwitcher) private var kindSwitcher
     @Environment(\.paneLeafId) private var leafId
 
-    /// The pane's name on the button: the head's own, else the slot's kind; nil shows the icon alone.
-    private var name: String? { title ?? kindSwitcher?.currentKind?.title }
+    /// The pane's name on the button, "Kind > View": the head's own kind name, else the slot's kind; nil shows the icon alone.
+    private var name: String? { (title ?? kindSwitcher?.currentKind?.title).map { PaneKindMenu.label(kind: $0, view: viewTitle) } }
 
     var body: some View {
         if viewAs != nil || splitActions != nil || isPinned != nil || onClose != nil || kindSwitcher != nil || leafId != nil {
@@ -76,7 +68,8 @@ struct PaneChromeMenu: View {
     private func menu(named: Bool) -> some View {
         Menu {
             PaneMenuEntries(
-                viewAs: viewAs, splitActions: splitActions, isPinned: isPinned, closeTitle: closeTitle, onClose: onClose
+                viewAs: viewAs, currentViewTitle: viewTitle, splitActions: splitActions, isPinned: isPinned,
+                closeTitle: closeTitle, onClose: onClose
             )
         } label: {
             // The pane's own icon, never a + (owner 2026-11-13), so the head says what the pane is.
@@ -106,25 +99,26 @@ struct PaneChromeMenu: View {
 struct PaneMenuEntries: View {
     /// View As ▸, the pane's own views (`PaneViewChooser`); nil for a head without a view chooser.
     var viewAs: AnyView?
+    /// The view the pane shows; Pane ▸ ticks it under the current kind (#7041).
+    var currentViewTitle: String?
     var splitActions: SplitAxisActions?
     var isPinned: Binding<Bool>?
     var closeTitle: String?
     var onClose: (() -> Void)?
-    @Environment(\.offersTranscriptionFont) private var offersFont
-    @Environment(TranscriptionFontStore.self) private var fontStore: TranscriptionFontStore?
     @Environment(\.paneKindSwitcher) private var kindSwitcher
     @Environment(\.paneLeafId) private var leafId
     @Environment(WindowState.self) private var windowState: WindowState?
     @Environment(\.paneOrderOptions) private var orderOptions
     @Environment(\.paneFullScreenAction) private var fullScreenAction
 
-    /// What Pane Options ▸ may hold, in its one order (`panes.head.one-menu-button`).
-    enum PaneOption: Equatable { case font, order }
+    /// What Pane Options ▸ may hold, in its one order (`panes.head.one-menu-button`). Font is not one: the display font
+    /// is the material's, cascading from project to line (owner, #7041).
+    enum PaneOption: Equatable { case order }
 
-    /// Only what this pane's kind has: Font ▸ for a pane of transcription text, Order ▸ for Layout Order. What a page
-    /// shows is the bottom bar's Metadata (owner 2026-11-28). Pure, so each kind's options are tested without a head.
-    static func paneOptions(offersFont: Bool, offersOrder: Bool) -> [PaneOption] {
-        (offersFont ? [.font] : []) + (offersOrder ? [.order] : [])
+    /// Only what this pane's kind has: Order ▸ for Layout Order. What a page shows is the bottom bar's Metadata (owner
+    /// 2026-11-28). Pure, so each kind's options are tested without a head.
+    static func paneOptions(offersOrder: Bool) -> [PaneOption] {
+        offersOrder ? [.order] : []
     }
 
     /// The menu button's glyph: the pane's kind icon; a generic pane glyph when the kind is not known.
@@ -174,7 +168,7 @@ struct PaneMenuEntries: View {
     }
 
     private var options: [PaneOption] {
-        Self.paneOptions(offersFont: offersFont && fontStore != nil, offersOrder: orderOptions != nil)
+        Self.paneOptions(offersOrder: orderOptions != nil)
     }
 
     private var has: Has {
@@ -325,14 +319,19 @@ extension PaneMenuEntries {
     @ViewBuilder
     fileprivate func paneKindRow(_ kind: PaneSpec.Kind, _ switcher: PaneKindSwitcher) -> some View {
         let label = Label(kind.title, systemImage: kind == switcher.currentKind ? "checkmark" : kind.icon)
-        if let switchView = switcher.switchView, !kind.viewChoices.isEmpty {
+        if switcher.switchView != nil, !kind.viewChoices.isEmpty {
             Menu {
                 ForEach(kind.viewChoices) { view in
-                    Button { switchView(kind, view.id) } label: { Label(view.title, systemImage: view.icon) }
+                    let checked = PaneKindMenu.isChecked(
+                        view: view, of: kind, currentKind: switcher.currentKind, currentViewTitle: currentViewTitle
+                    )
+                    Button { PaneKindMenu.choose(kind: kind, view: view, with: switcher) } label: {
+                        Label(view.title, systemImage: checked ? "checkmark" : view.icon)
+                    }
                 }
             } label: { label }
         } else {
-            Button { switcher.switchKind(kind) } label: { label }
+            Button { PaneKindMenu.choose(kind: kind, view: nil, with: switcher) } label: { label }
         }
     }
 
@@ -358,8 +357,6 @@ extension PaneMenuEntries {
     @ViewBuilder
     fileprivate func paneOption(_ option: PaneOption) -> some View {
         switch option {
-        case .font:
-            TranscriptionFontMenu()
         case .order:
             if let orderOptions { Menu("Order") { orderOptions } }
         }

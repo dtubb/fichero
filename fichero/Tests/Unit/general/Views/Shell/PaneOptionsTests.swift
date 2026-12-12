@@ -2,17 +2,15 @@
 import SwiftUI
 import Testing
 
-/// `panes.head.one-menu-button` (#6741): Pane Options ▸ holds only what the pane's kind has -- Font ▸ for a Reader,
-/// Order ▸ for Layout Order. Source's overlays are the bottom bar's Metadata (owner 2026-11-28: "Metadata is where you
+/// `panes.head.one-menu-button` (#6741, #7041): Pane Options ▸ holds only what the pane's kind has -- Order ▸ for Layout
+/// Order; Font is the material's, not the pane's. Source's overlays are the bottom bar's Metadata (owner 2026-11-28: "Metadata is where you
 /// choose what to show").
 @MainActor
 struct PaneOptionsTests {
-    @Test("a Reader's Font is Font ▸; Layout Order's picker is Order ▸; a pane with neither has none")
+    @Test("Layout Order's picker is Order ▸; a pane without one has no options")
     func optionsFollowTheKind() {
-        #expect(PaneMenuEntries.paneOptions(offersFont: true, offersOrder: false) == [.font])
-        #expect(PaneMenuEntries.paneOptions(offersFont: false, offersOrder: true) == [.order])
-        #expect(PaneMenuEntries.paneOptions(offersFont: false, offersOrder: false).isEmpty)
-        #expect(PaneMenuEntries.paneOptions(offersFont: true, offersOrder: true) == [.font, .order])
+        #expect(PaneMenuEntries.paneOptions(offersOrder: true) == [.order])
+        #expect(PaneMenuEntries.paneOptions(offersOrder: false).isEmpty)
     }
 
     /// #6010: a page still loading has no switches; the bar's Metadata is still there, saying so.

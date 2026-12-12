@@ -171,7 +171,6 @@ extension ContentView {
             // (`panes.focus.any-pane-fills-the-screen`): one full-screen button, never two.
             showsFocusButton: previewFullScreenAction(shown) == nil
         )
-        .environment(\.offersTranscriptionFont, true)
         // Full Screen, in the menu only (owner 2026-11-28), opens the page full screen as ⌃⌘R does.
         .environment(\.paneFullScreenAction, shown.flatMap { page in
             previewFullScreenAction(page).map { PaneFullScreenAction(id: page.id, run: $0) }
