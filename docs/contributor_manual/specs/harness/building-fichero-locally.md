@@ -1270,7 +1270,7 @@ Spec-change: manager (owner asked 2026-11-26 for a faster check flow). Each beha
 | Where | Runs | Why there |
 |---|---|---|
 | Per step, at each DONE | pinned-checks, ready, diff-bound; the changed tests red on the base and green on the head; the guards the diff touches; contract-current and the since-guards; the security lints on added lines; the review, beside the ladder | cheap, needs the step's own diff, or is what the worker's fix round is written from |
-| Per train, once on the candidate | the build (the Mac build, then the generic-iOS compile `[check].build_ios` when it is set, #7183), the affected Swift suites and the UI pass (built); the whole test directories of the combined diff; the guards the combined diff touches; the security scanners; perf; each judged against the train's base | costs minutes whatever the step, and is where two steps first meet |
+| Per train, once on the candidate | the Mac build (the generic-iOS compile `[check].build_ios` is not a train's: it is a daily build named `ios`, run on the stable tree with the Simulator one, because it took 23 of a train's 38 min), the affected Swift suites and the UI pass (built); the whole test directories of the combined diff; the guards the combined diff touches; the security scanners; perf; each judged against the train's base | costs minutes whatever the step, and is where two steps first meet |
 | Per night, on the frozen sha | every guard, the full suites, the DMG, the smoke, the perf sweep | a day of landings is the most a rare red may cost |
 
 No test, guard or scanner is dropped or weakened: each runs before a step lands or, as today, at night. What changes
@@ -2401,9 +2401,9 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   Built 2026-12-01 (#7183: the iOS app did not compile and only the daily build could say so): `dev-workflows.run.build-ios` — `[check].build_ios`
   (unsigned `generic/platform=iOS`, scheme `Fichero (App Store)`) is the second command of the build rung: it runs after a green
   Mac build, in the same gate, lock and stable tree, on its own derived data (`build-ios`), whenever the batch touches
-  `[check].build_paths`; a red Mac build stops before it, and `()` means Mac only. An iOS-only Swift error is now the batch's red
-  at the train; the daily `ios-sim` build below still covers the Simulator SDK. Test:
-  `fichero-builder/tests/test_remote_build_path.py::test_the_build_rung_compiles_ios_after_the_mac_and_not_after_a_red_mac`.
+  `[check].build_paths`; a red Mac build stops before it, and `()` means Mac only. A merge train skips it (2026-12-12: 23 of a 38 min train),
+  and `builder daily-builds` runs it as the `ios` build, so an iOS-only Swift error shows within a day; the daily `ios-sim` build below still covers the Simulator SDK. Test:
+  `fichero-builder/tests/test_remote_build_path.py::test_the_build_rung_compiles_ios_after_the_mac_and_not_after_a_red_mac` and `::test_a_train_builds_the_mac_only_and_the_daily_builds_carry_the_ios_compile`.
   Built 2026-11-08 (#6390, owner 2026-11-07: the iOS app and the Swift test target broke on integration and nothing saw it): what
   the build rung does not compile (the iOS Simulator app, the Swift test target) is built once a day. `[check.daily_builds]` names each command (`ios-sim`: the app for
   `generic/platform=iOS Simulator`; `tests`: `build-for-testing` on macOS); the loop, busy lanes or not, runs `builder
