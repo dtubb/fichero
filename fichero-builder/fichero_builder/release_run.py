@@ -335,14 +335,6 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
 
     def freeze():
         seen.pop("freeze", None)
-        rt = state / "release-tree"  # local.release.nightly-start-clean: the runner's own worktree, never the loop's or the owner's checkout in `root`
-        steps = [["checkout", "-q", "-f", "--detach", f"origin/{branch}"], ["reset", "-q", "--hard", f"origin/{branch}"]]
-        if not (rt / ".git").exists():
-            steps.insert(0, ["worktree", "add", "-q", "-f", "--detach", str(rt), f"origin/{branch}"])
-        for step in steps:
-            cwd = ["-C", str(root if step[0] == "worktree" else rt)]
-            if (r := subprocess.run(["git", *cwd, *step], capture_output=True, text=True)).returncode:
-                return 1, f"the release tree {rt} did not reset to origin/{branch}: {r.stderr.strip()[-300:]}"
         p = subprocess.run(["git", "-C", str(root), "rev-parse", f"origin/{branch}"], capture_output=True, text=True)
         if p.returncode:
             return 1, p.stderr
