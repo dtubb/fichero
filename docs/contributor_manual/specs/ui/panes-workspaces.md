@@ -777,7 +777,7 @@ the browse→read flow down the centre.
   their own beside the menu's island. *Built 2026-11-27:* (#7103) the button at the far left with icon, name and chevron; the
   left view chooser removed (what is shown, #6458, is the button's tooltip and VoiceOver value); Pin Pane and Close Pane with
   icons; a Focus button on every head (`PaneFocusButton`). #7103 also took Pane Options ▸ out and put Font ▸ in the bars;
-  the owner's later ruling (2026-11-28) keeps Pane Options ▸, holding Font ▸ (`TranscriptionFontMenu`) and Order ▸ only:
+  the owner's later ruling (2026-11-28) keeps Pane Options ▸, holding Font ▸ and Order ▸ only (Font left it, #7041):
   what a page shows is Metadata, so Source's overlays are the bottom bar's Metadata (`SourceShowMenuContent` there, with its
   own tooltip). *Superseded for Font (owner 2026-12-13):* a pane chooses no font; the font is set in Set Up, in the
   recipe or on the source, and Pane Options ▸ keeps Order ▸ only (`source.fonts.pane-keeps-size-only` in

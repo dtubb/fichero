@@ -31,3 +31,7 @@ struct ReaderLinePopover: View {
         )
     }
 }
+
+#Preview("Segment that cannot be read here") {
+    ReaderLinePopover(segmentId: "segment-1", documentId: "document-1")
+}
