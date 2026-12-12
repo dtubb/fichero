@@ -981,7 +981,7 @@ The rule (settled 2026-11-28): empty space is the container being shown. Today:
 | Notes list | none (`NLV:28`) | **GAP** New Note |
 | Entities table, Claims table | empty menus (`ETV:187,215`; `CTV:142,176`) | **GAP** New Entity, New Claim |
 | Models window | none (no `contextMenu` under `Views/ModelsWindow`) | **GAP** Add a Model… |
-| Trash pane | Put Back (disabled), Empty Trash… (`Views/Library/TrashPane.swift:79`) | the container's verb is there; the disabled row verb is not the container's |
+| Trash (folder view) | Put Back, Empty Trash… (`App/Menus/FocusedCommands/FocusedCommandButtons+Trash.swift`, `trashFolderChrome`) | the container's verb (Empty Trash…) is there, with the row verb Put Back |
 
 2 of 16 surfaces show a container's menu (the sidebar, the Trash); 14 do not.
 

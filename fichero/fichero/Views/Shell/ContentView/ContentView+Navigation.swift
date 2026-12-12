@@ -26,10 +26,13 @@ extension ContentView {
     /// in the row's chat pane while this column keeps the workspace).
     @ViewBuilder
     func libraryContentColumn(pinnedLibrary: Binding<PinnedLibraryScope?>) -> some View {
-        // A project's Trash row (#5243) lists that project's Trash in this pane, not a folder.
-        if let trashLibraryId = SidebarDestination.trashLibraryId(forSerializedID: sidebarSelectionState.selectedItemId),
-           let project = libraryManager.getLibrary(id: trashLibraryId) {
-            AnyView(TrashPane(store: project.trashStore))
+        // A project's Trash row opens the same folder list as any folder, fed with that Trash's documents
+        // (`selectedDocuments`) and read-only (`safety.trash.opens-like-any-folder`).
+        if let trash = openTrashStore {
+            AnyView(
+                libraryDocumentsColumn(pinnedLibrary: pinnedLibrary)
+                    .trashFolderChrome(store: trash, selection: browserSelection, steps: windowState.steps)
+            )
         } else {
             libraryDocumentsColumn(pinnedLibrary: pinnedLibrary)
         }

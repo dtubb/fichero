@@ -5,6 +5,7 @@ import SwiftUI
 extension LibraryView {
     /// Start renaming a document
     func startRename(for document: Document) {
+        guard libraryTrash == nil else { return }  // a Trash is read-only
         renamingDocumentId = document.id
         editingName = document.name
     }

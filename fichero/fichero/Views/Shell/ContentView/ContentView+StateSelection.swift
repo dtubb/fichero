@@ -12,7 +12,16 @@ extension ContentView {
     /// the underlying folder instead of what was on screen, and Run Workflow
     /// received one document instead of the batch).
     var selectedDocuments: [Document] {
-        activeSearchQuery != nil ? searchResultDocuments : documentStore.currentDocuments
+        activeSearchQuery != nil
+            ? searchResultDocuments
+            : TrashActionsTarget.browsed(trash: openTrashStore, folder: documentStore.currentDocuments)
+    }
+
+    /// The Trash the sidebar has selected, if any: its documents are what the folder view lists
+    /// (`safety.trash.opens-like-any-folder`).
+    var openTrashStore: TrashStore? {
+        SidebarDestination.trashLibraryId(forSerializedID: sidebarSelectionState.selectedItemId)
+            .flatMap { libraryManager.getLibrary(id: $0)?.trashStore }
     }
 
     /// Document to show in inspector. Precedence:
@@ -51,7 +60,8 @@ extension ContentView {
            let doc = selectedDocuments.first(where: { $0.id == firstId }),
            // Search results span folders by design, so the stale-selection
            // parent guard only applies while browsing (2026-08-19).
-           activeSearchQuery != nil || doc.parentId == currentSidebarFolder?.id {
+           // A Trash lists items from many folders, so the same exemption holds there.
+           activeSearchQuery != nil || openTrashStore != nil || doc.parentId == currentSidebarFolder?.id {
             return doc
         }
         // 1b. A row the table's outline expanded (a folder's child, 2026-09-30): it is not in the

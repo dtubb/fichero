@@ -88,6 +88,7 @@ extension LibraryView {
     func handleFolderCellDrop(_ providers: [NSItemProvider], into folder: Document) -> Bool {
         // Re-asserted here, not only on the modifier: a refusal that lives
         // solely in the view's `if` is one call site away from being lost.
+        guard libraryTrash == nil else { return false }  // a Trash is read-only
         guard folder.acceptsItemDrops, !providers.isEmpty else {
             DragDropLog.refused(
                 "library-cell(\(folder.id))",
