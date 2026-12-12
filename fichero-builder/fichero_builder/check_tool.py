@@ -1780,7 +1780,7 @@ SOURCE_ERROR = re.compile(r"\.swift:\d+:\d+: error: ")
 BUILD_RETRY_WAIT_S = 30  # ponytail: one fixed wait; the other build's end is not watched
 
 
-SHARED_DERIVED = ("build", "compile", "test", "ui")  # these share the runner's one `<gate>/derived`, kept between checks so a build is incremental
+SHARED_DERIVED = ("build", "test", "ui")  # these share the runner's one `<gate>/derived`, kept between checks so a build is incremental; the compile rung keeps its own `derived-compile`, so it never rewrites the products a train tests
 STALE_CACHE = re.compile(r"No such module '|module '[^']+' not found|PCM|precompiled module|was compiled with module cache path|module file '[^']+' is out of date"
                          r"|module '[^']+' is defined in both")  # 2026-11-28: PCMs from the symlinked gate path (before 0e12ef0c95) beside the real one
 TEST_FAILED = re.compile(r"\*\* TEST FAILED \*\*|Test [Cc]ase '[^']+' failed|^Failing tests:[ \t]*\n[ \t]+\S|Test run with \d+ tests? in \d+ suites? failed|^[ \t]+\S+\(\)[ \t]*\n\s*\*\* TEST EXECUTE FAILED \*\*", re.M)
@@ -1870,7 +1870,7 @@ def _build_for_testing_cmd(cfg: Config) -> tuple:
 
 def compile_rung(root, changed: list[str], cfg: Config) -> dict:
     """local.train.compile-before-train: with the train on (the ladder skips `build`), a step whose diff has a `[check].build_paths` file is
-    compiled once before it boards: build-for-testing, no tests, the runner's shared derived data, under the same build lock and slots as
+    compiled once before it boards: build-for-testing, no tests, in its own `<gate>/derived-compile` (never the train's `derived`), under the same build lock and slots as
     every build, so one runs at a time. A compile error is this rung's red and sends the step back to its worker; the row carries the seconds."""
     if "build" not in SKIP_RUNGS[0] or not cfg.build or not cfg.swift_tests or not cfg.swift_test_target or not any(f.startswith(cfg.build_paths) for f in changed):
         return {"ok": True, "skipped": True, "results": []}
@@ -1993,6 +1993,7 @@ def _build_env_red(host: str, name: str, why: str) -> None:
 
 BUILT_FOR_TESTING = "built-for-testing.json"
 DERIVED_PROJECT = "derived-project.json"  # {runner: the land base's project-file blob the runner's kept derived dir was built against}
+SYMBOL_MISMATCH = re.compile(r"Symbol not found[\s\S]{0,400}?Expected in:[^\n]*/derived/")  # the test bundle was linked against another build of the app than the one in the derived tree
 TEST_CRASHED = re.compile(r"Test crashed with signal[^\n]{0,80}")  # the test host died: no case was judged
 
 
@@ -4131,6 +4132,11 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     if not t["ok"] and (sample := unreadable_tree(full, host)):  # the runner's fault: the train's retry, hold and one alert a day
         _rung_alert(f"swift-tree-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"{host} cannot read its build tree: the Swift tests do not go there today")
         return not_run("the runner cannot read its build tree", sample, fault=True)
+    if not t["ok"] and SYMBOL_MISMATCH.search(full + "\n" + out):  # a build tree in two states: the runner's fault, not the app's
+        if clean:
+            return not_run("the build tree still mismatches after a clean rebuild (not a test failure)", out, fault=True)
+        journal.append("check", state="swift-symbol-mismatch", rung="swift-tests", runner=host, detail="the tests loaded a bundle built against another app build: rebuilt clean, run once more")
+        return swift_tests(root, cfg, only, None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0)), stuck_retried, clean=True)
     names = failing_cases(full)
     crashed[0] = bool(TEST_CRASHED.search(full + "\n" + out))
     count, failed = swift_count(full + "\n" + out, names)

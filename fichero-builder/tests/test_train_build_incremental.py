@@ -101,6 +101,22 @@ def test_swift_tests_clean_builds_again_even_when_the_kept_build_matches_and_mar
     assert seen[0] == ("build-for-testing", True) and r.get("crashed") is True and not r["ok"]
 
 
+def test_a_symbol_not_found_in_the_derived_tree_rebuilds_clean_once_then_is_a_runner_fault(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    cfg = check_tool.Config(swift_tests=(BUILD[0], "-scheme", "S"), swift_test_target="T", build_remote="m4:~/g", build_remotes=("m4:~/g",))
+    bad = "dyld: Symbol not found: _x\n  Referenced from: FicheroTests\n  Expected in: <UUID> /g/derived/Build/Products/Debug/Fichero.app/Contents/MacOS/Fichero.debug.dylib\n"
+    seen = []
+
+    def rb(root, c, cmd=(), name="build", reuse=True, timeout_s=None, clean=False):
+        seen.append((cmd[-1], clean))
+        run = cmd[-1] == "test-without-building"
+        return {"ok": not run, "results": [{"name": "t", "ok": not run, "stdout_tail": bad if run else "", "stderr_tail": "", "exit_code": 1 if run else 0}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    r = check_tool.swift_tests(tmp_path, cfg)
+    assert r["not_run"] and not r["ok"]
+    assert [c for a, c in seen if a == "build-for-testing"] == [False, True], "one clean rebuild, then the runner fault stands"
+
+
 def test_cases_already_on_base_reds_are_base_reds_without_a_base_run(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path)
     (tmp_path / "base-reds.json").write_text(json.dumps({"A.one()": {"first_seen": 1, "line": "", "base": "c" * 40}, "B.two()": {"first_seen": 1, "plan": "ios-ui"}}))
