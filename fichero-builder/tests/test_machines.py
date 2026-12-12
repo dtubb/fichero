@@ -363,21 +363,33 @@ def test_a_runner_whose_system_volume_is_under_its_floor_takes_no_new_work_and_n
     assert "system volume" not in why, "a lower floor of its own admits it"
 
 
-def test_the_probe_reads_the_system_volume_and_the_watch_raises_one_alert_naming_machine_free_and_directories(monkeypatch):
+def test_the_watch_raises_one_alert_on_the_first_probe_under_the_floor_and_runs_du_once(monkeypatch):
     ms = tuple(_ms().values())
-    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, *a, **k: types.SimpleNamespace(
+    calls = []
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, *a, **k: calls.append(host) or types.SimpleNamespace(
         stdout=b"2097152 /Volumes/b/Library\n1048576 /private/var/vm\n", returncode=0, stderr=b""))
-    check_tool.SYS_LOW.clear()
-    for _ in range(2):  # the same text twice: still one open alert
-        check_tool.sysdisk_watch(ms, "imac", {"free_sys_gb": 3.0})
+    for free in (3.0, 2.7, 2.4):  # the free space changes each tick: still one alert, one du
+        row = {"free_sys_gb": free}
+        check_tool.sysdisk_watch(ms, "imac", row)
+        journal.append("runner", runner="imac:~/g", host="imac", **row)
     alerts = [r for r in journal.read() if r["event"] == "alert"]
-    assert len(alerts) == 1 and alerts[0]["step"] == "rung-system-disk"
+    assert len(alerts) == 1 and alerts[0]["step"] == "rung-system-disk" and calls == ["imac"]
     assert "imac" in alerts[0]["what"] and "3 GiB" in alerts[0]["what"] and "/Volumes/b/Library 2.0 GiB" in alerts[0]["what"]
-    assert "likely cause" in check_tool.runner_fault({"stderr_tail": "No space left on device"}, "imac:~/g")
-    assert "system volume" not in check_tool.runner_fault({}, "imac:~/g")
-    assert check_tool.runner_unfit({**_row("imac:~/g"), "free_ram_gb": 99.0, "load": 0.1, "free_tmp_gb": 9.0}, check_tool.Config())
-    check_tool.sysdisk_watch(ms, "imac", {"free_sys_gb": 40.0})
-    assert not check_tool.SYS_LOW and not check_tool.runner_fault({"stderr_tail": "No space left on device"}, "imac")[-30:].startswith("likely")
+
+
+def test_the_ladder_process_reads_the_journalled_row_not_a_global(monkeypatch):
+    ms = tuple(_ms().values())
+    journal.append("runner", runner="imac:~/g", host="imac", free_sys_gb=3.0)
+    disk = "imac: 3 GiB free on /System/Volumes/Data, under 15"
+    assert check_tool.with_disk_cause("the run timed out", ms, "imac:~/g") == f"the run timed out; likely cause: {disk}"
+    assert check_tool.with_disk_cause("", ms, "imac:~/g") == ""
+    assert check_tool.with_disk_cause("x", ms, "m4:~/g") == "x"
+    fit = {**_row("imac:~/g"), "free_ram_gb": 99.0, "load": 0.1, "free_tmp_gb": 9.0}
+    assert check_tool.runner_unfit({**fit, "free_sys_gb": 3.0}, check_tool.Config(machines=ms)) == disk
+    assert check_tool.runner_unfit(fit, check_tool.Config(machines=ms)) == disk, "the row without the reading uses the journalled one"
+    journal.append("runner", runner="imac:~/g", host="imac", free_sys_gb=40.0)
+    assert check_tool.with_disk_cause("x", ms, "imac") == "x"
+    assert check_tool.runner_unfit({**fit, "free_sys_gb": 40.0}, check_tool.Config(machines=ms)) != disk
 
 
 def test_the_probe_script_reads_the_system_data_volume():
