@@ -272,6 +272,8 @@ def test_the_trains_swift_tests_are_red_only_for_cases_that_pass_on_the_base_whi
     assert not ok and "failing: SegmentToolTests.drawsABox()" in out and "2 known base reds left out" in out
     assert runs == [1], "the base ran once for its sha"
     ok, out = train.against_base(known, "RED as it was", "c" * 40, lambda: {"ok": False, "not_run": True})
+    assert ok is None, "entries recorded on the base b are stale on the base c: the base runs (here it could not)"
+    ok, out = train.against_base(known, "RED as it was", "b" * 40, lambda: {"ok": False, "not_run": True}, ["FicheroTests/Other"])
     assert ok and "known reds" in out, "cases already on base-reds.json are base reds: no base run"
     ok, out = train.against_base(["NewTests.fresh()"], "RED as it was", "c" * 40, lambda: {"ok": False, "not_run": True})
     assert ok is None and "did not run" in out, "a base that could not run judges nothing: the rung is held"

@@ -679,8 +679,9 @@ def swift_base_run(run: Callable[[bool], dict], said: Callable[[], object]) -> d
     return r
 
 
-def _base_red_cases() -> set:
-    """The Swift cases on base-reds.json the train's plan runs (an entry written for another test plan is not one of them)."""
+def _base_red_cases(base: str) -> set:
+    """The Swift cases on base-reds.json the train's plan runs (an entry written for another test plan is not one of them) whose recorded
+    `base` is this base: an entry last confirmed red on an older base may since have been fixed, and nothing but a base run clears it."""
     import json
 
     from fichero_builder import journal
@@ -688,7 +689,7 @@ def _base_red_cases() -> set:
         d = json.loads((journal.STATE / BASE_REDS).read_text())
     except (OSError, ValueError):
         return set()
-    return {c for c, v in d.items() if c != "_alerted" and isinstance(v, dict) and v.get("plan", "mac-unit") == "mac-unit"}
+    return {c for c, v in d.items() if c != "_alerted" and isinstance(v, dict) and v.get("plan", "mac-unit") == "mac-unit" and v.get("base") == base}
 
 
 def base_reds_seen(known: list[str], only, out: str, base: str, now: float | None = None) -> None:
@@ -720,6 +721,7 @@ def _base_reds_seen(known: list[str], only, out: str, base: str, now: float | No
             alerted.discard(c)
     for c in known:
         d.setdefault(c, {"first_seen": now, "line": _failure_line(c, out), "base": base})
+        d[c]["base"] = base  # red on this base as of now: the listed shortcut trusts an entry only on the base it was last confirmed on
         if not d[c].get("line"):
             d[c]["line"] = _failure_line(c, out)
     due = sorted(c for c, v in d.items() if now - v["first_seen"] > BASE_RED_ALERT_S and c not in alerted)
@@ -890,7 +892,7 @@ def against_base(failing: list[str], out: str, base: str, run_base: Callable[[],
         known = json.loads(f.read_text())["failing"]
     except (OSError, ValueError, KeyError):
         known = _covered_known(f.parent, f"{'swift' if label == 'swift-tests' else label}-base-{base}-", only)  # another batch's run on this base
-        listed = _base_red_cases() if label == "swift-tests" else set()
+        listed = _base_red_cases(base) if label == "swift-tests" else set()
         if known is None and failing and set(failing) <= listed:
             known = sorted(set(failing))  # every failing case is already on base-reds.json: base reds without a base run
             journal.append("train", state="base-reds-listed", base=base, cases=known, detail=f"{label}: every failing case is on {BASE_REDS}: no base run")

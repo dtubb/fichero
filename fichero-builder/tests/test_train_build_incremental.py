@@ -103,9 +103,13 @@ def test_swift_tests_clean_builds_again_even_when_the_kept_build_matches_and_mar
 
 def test_cases_already_on_base_reds_are_base_reds_without_a_base_run(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path)
-    (tmp_path / "base-reds.json").write_text(json.dumps({"A.one()": {"first_seen": 1, "line": "", "base": "b"}, "B.two()": {"first_seen": 1, "plan": "ios-ui"}}))
+    (tmp_path / "base-reds.json").write_text(json.dumps({"A.one()": {"first_seen": 1, "line": "", "base": "c" * 40}, "B.two()": {"first_seen": 1, "plan": "ios-ui"}}))
     runs = []
     ok, out = train.against_base(["A.one()"], "RED", "c" * 40, lambda: runs.append(1) or {"ok": True})
     assert ok and not runs and "known reds" in out
     ok, out = train.against_base(["B.two()"], "RED", "d" * 40, lambda: runs.append(1) or {"ok": True})
     assert runs == [1] and not ok, "an entry of another test plan is not a base red here"
+    runs.clear()
+    ok, out = train.against_base(["A.one()"], "RED", "e" * 40, lambda: runs.append(1) or {"ok": True})
+    assert runs == [1] and not ok, "an entry recorded on an older base is stale: the base runs, finds the case passing, and the red stands"
+    assert "A.one()" not in json.loads((tmp_path / "base-reds.json").read_text()), "that base run cleared the fixed case"
