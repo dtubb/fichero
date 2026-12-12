@@ -426,6 +426,7 @@ class Procs:
     root: str = ""  # the loop's checkout (its harness.toml): the rules warnings at start and the scratch sweep read it
     jail_gh: bool = False  # [jail].gh: the jail user has a gh token, so a brief may ask for gh (#6495)
     inline_paths: tuple = ()  # [jail].inline_paths: the owner folders a hand-written brief may inline a file from (brief_tool.for_worker)
+    on_branch: Callable[[dict, str], bool] = lambda lane, head: False  # lane, head -> every commit of head is on origin/<branch> by patch (git cherry)
     ahead_of_origin: Callable[[dict], bool] = lambda lane: False  # lane -> its tree has commits past origin/<branch> (#6507: a retried batch's DONE)
     nightly: object = None  # nightly.Cfg from [nightly] (run.nightly-build); None = the project has none
     nightly_runners: object = None  # nightly.Runners; None = no nightly
@@ -970,8 +971,9 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
     return True
 
 
-def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: bool, out, chains: dict | None = None) -> bool:
-    """One pass over one lane. False when it can do nothing more without a person: finished, blocked or paused."""
+def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: bool, out, chains: dict | None = None, off_cursor: bool = False) -> bool:
+    """One pass over one lane. False when it can do nothing more without a person: finished, blocked or paused.
+    off_cursor: the landing leaves the lane's session record and its moves-on row alone (the off-cursor pass: the live worker is the cursor step's)."""
     def move(s, state, detail="", only_head=None):
         s["state"], s["why"], s["entered_at"] = state, detail[-500:], _now()
         s.pop("settling", None)  # a final write ends the claim
@@ -1435,8 +1437,11 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         # 2026-11-26 train-20261126-181343: a cleared step ran a whole new ladder and review over a moved base, was NOT READY, and held
         # the other two cleared steps behind it. The train is the verdict: the head is merged onto the land branch and pushed at once
         tid = s["train_cleared"]
-        rc, output = (procs.land_cleared or (lambda ln, hd, p, t, k: procs.landed(ln, hd, p)))(lane, s["head"], push, tid, f"{lane['id']}/{s['step']}")
-        if rc and TRAIN_CONFLICT in output:
+        if procs.on_branch(lane, s["head"]):  # every commit is already upstream (2026-12-11: four cleared steps stayed `done` for hours): nothing to land
+            rc, output = 0, ""
+        else:
+            rc, output = (procs.land_cleared or (lambda ln, hd, p, t, k: procs.landed(ln, hd, p)))(lane, s["head"], push, tid, f"{lane['id']}/{s['step']}")
+        if rc and TRAIN_CONFLICT in output and not off_cursor:  # off the cursor a conflict fix round would sit `queued` behind it: it blocks below
             s.pop("train_cleared", None)
             back = {"ok": False, "kind": "conflict", "why": f"cleared by {tid}, but it no longer merges onto the land branch", "findings": output.split(TRAIN_CONFLICT, 1)[-1]}
         elif rc:
@@ -1577,11 +1582,12 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                                                   "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
             journal.append("queue", lane=lane["id"], step=name, state="queued",
                            detail=f"part(s) {sorted(left_parts)} left by {s['step']}: " + "; ".join(f"{p}: {w}" for p, w in left_parts.items())[:250])
-        end_session(lane, s, handles, procs)
-        moved_on(lane, s["step"])
+        if not off_cursor:
+            end_session(lane, s, handles, procs)
+            moved_on(lane, s["step"])
         train_id = s.pop("train_cleared", "")  # the id of the train that cleared it
         move(s, "landed", f"landed {r['head'][:9]}" + (f" (train {train_id})" if train_id else "") + (" (pushed)" if push else " (not pushed)") + (f"; still open: {', '.join(left)}" if left else ""))
-        if push and lane.get("kind") != "external" and lane["cursor"] >= len(lane["steps"]) and any(x.get("product") for x in lane["steps"]):
+        if push and not off_cursor and lane.get("kind") != "external" and lane["cursor"] >= len(lane["steps"]) and any(x.get("product") for x in lane["steps"]):
             # dev-workflows.run.verify-all (owner 2026-11-03): a MILESTONE's last step landed (a worker lane has no step left) and some step touched the product: ONE verify-all once every lane is idle
             (journal.STATE / VERIFY_PENDING).write_text(r["head"])
         if procs.reconcile and not lane["id"].startswith("burn-"):  # a burn step's issues are settled by its verdicts (burn_landed): the old closer never sees them
@@ -4023,6 +4029,32 @@ def _safe(fn, *a):
     return r
 
 
+def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: bool, out) -> bool:
+    """A step a train cleared lands wherever its lane's cursor stands (2026-12-11: four stayed `done` once the cursor had moved past,
+    and held later steps in train_waits). The cursor is put on it for one tick_lane pass, then back where it was. The pass gets its own empty
+    handles and chains, and keeps the lane's session record (feed, session_steps, sent_misses): they belong to the step the cursor really stands on."""
+    busy = False
+    for key in [x["step"] for i, x in enumerate(lane["steps"]) if i != lane["cursor"] and x["state"] == "done" and x.get("train_cleared") and x.get("head") and not x.get("part2") and not x.get("left")]:  # a split or left-over step inserts steps at the cursor: it waits for it
+        cur = next((x for x in load() if x["id"] == lane["id"]), None)
+        names = [x["step"] for x in cur["steps"]] if cur else []
+        if key not in names or (cur["steps"][names.index(key)]["state"], bool(cur["steps"][names.index(key)].get("train_cleared"))) != ("done", True):
+            continue
+        old = cur["cursor"]
+        mine = {k: cur[k] for k in ("feed", "session_steps", "sent_misses") if k in cur}
+        cur["cursor"] = names.index(key)
+        snapshot(cur)
+        try:
+            busy = tick_lane(cur, procs, {}, workers_n, push, out, {}, off_cursor=True) or busy
+        finally:
+            back = next(x for x in load() if x["id"] == lane["id"])
+            snapshot(back)
+            back.pop("sent_misses", None)
+            back.update(mine)
+            back["cursor"] = old
+            store(back)
+    return busy
+
+
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     workers_n = WRITERS[0] or workers_n  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick
     workers_n = min(workers_n, LANES_CAP[0]) if LANES_CAP[0] else workers_n  # local.loop.from-roadmap: the phase's lane count
@@ -4039,6 +4071,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
             if stale.act(lane, q=importlib.import_module(__name__), chains=chains, hours=STALE_H[0], now=_now(), gh="gh"):
                 lane = next(x for x in load() if x["id"] == lane["id"])
             snapshot(lane)  # #6589 reliab-1: what a `store` of this copy tells an outside change from
+            busy = _land_cleared_off_cursor(lane, procs, workers_n, push, out) or busy
             busy = tick_lane(lane, procs, handles, workers_n, push, out, chains) or busy
             if procs.cleanup_ref:
                 with journal.Lock("queue"):  # a concurrent `builder done` resets land-<lane>; re-read the lane inside the lock, so HEAD is checked against the current queue
@@ -5618,6 +5651,7 @@ def real_procs(root) -> Procs:
                  build_free=lambda: check_tool.build_lock_free(check_tool.load(root)),
                  swift_canary=lambda: (check_tool.swift_down() or {}).get("down") and check_tool.swift_canary_tick(repo, check_tool.load(check_tool.pinned_root(root))),
                  stack_resume=lambda lane, step, under: work.stack_resume(ns(lane), step["step"], under),
+                 on_branch=lambda lane, head: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch, head) == 0,
                  ahead_of_origin=lambda lane: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch) > 0, adopt=lambda lane: adopt_session(jail.load(root), lane), attach=attach,
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
