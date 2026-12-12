@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from fichero_server.finddocs import AUTO_ACCEPT_ABOVE
+from fichero_server.recipes.names import script_name
 
 _TRANSCRIBE = ("find-lines", "read-a-line", "correct")
 
@@ -641,8 +642,6 @@ def measured_on(card: Card, a: Answers | None, material: str) -> Measurement | N
 
 
 def _measured_what(m: Measurement) -> str:
-    from fichero_server.recipes.names import script_name
-
     what = script_name(m.script)
     return f"{what} {m.material}" if m.material else what
 
@@ -765,8 +764,6 @@ def _choose(job: str, cards: list[Card], a: Answers, material: str | None = None
         reasons.append("trainable on your corrections")
     train_first = ""
     if measured is not None and best.cer_measured_here is None and measured.cer > NOT_USABLE_CER:
-        from fichero_server.recipes.names import script_name
-
         train_first = (f"no reader reads this yet: {measured.cer * 100:.0f}% on "
                        f"{script_name(measured.script)}; correct some pages and train")
         reasons.insert(0, train_first)
@@ -879,7 +876,7 @@ def _chosen(choice: Choice) -> dict[str, Any]:
     if choice.card is None:
         return {"gap": choice.gap, "problem": choice.problem}
     card = choice.card
-    return {**({"train_first": choice.train_first} if choice.train_first else {}),
+    data: dict[str, Any] = {
         "model": dict(card.pin), "runs_on": card.runs_on, "reasons": choice.reasons,
         "card": {
             "id": card.id, "note": card.note, "licence": card.licence,
@@ -889,6 +886,9 @@ def _chosen(choice: Choice) -> dict[str, Any]:
         },
         "chain": [{"id": c.id, "model": dict(c.pin), "runs_on": c.runs_on} for c in choice.chain],
     }
+    if choice.train_first:
+        data["train_first"] = choice.train_first
+    return data
 
 
 def reader_sentence(reader: dict[str, Any]) -> str:
