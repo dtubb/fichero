@@ -1611,10 +1611,7 @@ def test_a_cleared_step_behind_the_cursor_that_split_or_left_parts_waits_for_the
 
 def test_a_cleared_step_behind_the_cursor_that_conflicts_is_blocked_not_queued(world):
     t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
-    lanes = queue.load()
-    queue.save(lanes)
     _cleared_behind_the_cursor(t, upstream=False)
-    queue.save([dict(x, steps=[dict(s) for s in x["steps"]]) for x in queue.load()])
     lanes = queue.load()
     lanes[0]["steps"][0].update(state="done", train_cleared="train-X")
     queue.save(lanes)
@@ -1622,3 +1619,19 @@ def test_a_cleared_step_behind_the_cursor_that_conflicts_is_blocked_not_queued(w
     queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None, chains=None)
     s = {x["id"]: x for x in queue.load()}["l1"]["steps"][0]
     assert s["state"] == "blocked" and "train_cleared" not in s
+
+
+def test_a_cleared_last_step_landed_ahead_of_the_cursor_does_not_queue_the_verify_all(world, tmp_path):
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="blocked", head="h0", why="x")
+    lanes[0]["steps"][0].pop("train_cleared", None)
+    lanes[0]["steps"].append(dict(lanes[0]["steps"][0], step="2", state="done", head="h2", train_cleared="train-X", train_pos=0, product=True))
+    lanes[0]["cursor"] = 0
+    queue.save(lanes)
+    t.fake.procs.on_branch = lambda lane, head: True
+    for _ in range(3):
+        queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None, chains=None)
+    lane = {x["id"]: x for x in queue.load()}["l1"]
+    assert lane["steps"][1]["state"] == "landed" and lane["cursor"] == 0
+    assert not (journal.STATE / queue.VERIFY_PENDING).exists()

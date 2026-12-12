@@ -971,9 +971,9 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
     return True
 
 
-def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: bool, out, chains: dict | None = None, keep_session: bool = False) -> bool:
+def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: bool, out, chains: dict | None = None, off_cursor: bool = False) -> bool:
     """One pass over one lane. False when it can do nothing more without a person: finished, blocked or paused.
-    keep_session: the landing leaves the lane's session record and its moves-on row alone (the off-cursor pass: the live worker is the cursor step's)."""
+    off_cursor: the landing leaves the lane's session record and its moves-on row alone (the off-cursor pass: the live worker is the cursor step's)."""
     def move(s, state, detail="", only_head=None):
         s["state"], s["why"], s["entered_at"] = state, detail[-500:], _now()
         s.pop("settling", None)  # a final write ends the claim
@@ -1441,7 +1441,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             rc, output = 0, ""
         else:
             rc, output = (procs.land_cleared or (lambda ln, hd, p, t, k: procs.landed(ln, hd, p)))(lane, s["head"], push, tid, f"{lane['id']}/{s['step']}")
-        if rc and TRAIN_CONFLICT in output and not keep_session:  # off the cursor a conflict fix round would sit `queued` behind it: it blocks below
+        if rc and TRAIN_CONFLICT in output and not off_cursor:  # off the cursor a conflict fix round would sit `queued` behind it: it blocks below
             s.pop("train_cleared", None)
             back = {"ok": False, "kind": "conflict", "why": f"cleared by {tid}, but it no longer merges onto the land branch", "findings": output.split(TRAIN_CONFLICT, 1)[-1]}
         elif rc:
@@ -1582,12 +1582,12 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                                                   "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
             journal.append("queue", lane=lane["id"], step=name, state="queued",
                            detail=f"part(s) {sorted(left_parts)} left by {s['step']}: " + "; ".join(f"{p}: {w}" for p, w in left_parts.items())[:250])
-        if not keep_session:
+        if not off_cursor:
             end_session(lane, s, handles, procs)
             moved_on(lane, s["step"])
         train_id = s.pop("train_cleared", "")  # the id of the train that cleared it
         move(s, "landed", f"landed {r['head'][:9]}" + (f" (train {train_id})" if train_id else "") + (" (pushed)" if push else " (not pushed)") + (f"; still open: {', '.join(left)}" if left else ""))
-        if push and lane.get("kind") != "external" and lane["cursor"] >= len(lane["steps"]) and any(x.get("product") for x in lane["steps"]):
+        if push and not off_cursor and lane.get("kind") != "external" and lane["cursor"] >= len(lane["steps"]) and any(x.get("product") for x in lane["steps"]):
             # dev-workflows.run.verify-all (owner 2026-11-03): a MILESTONE's last step landed (a worker lane has no step left) and some step touched the product: ONE verify-all once every lane is idle
             (journal.STATE / VERIFY_PENDING).write_text(r["head"])
         if procs.reconcile and not lane["id"].startswith("burn-"):  # a burn step's issues are settled by its verdicts (burn_landed): the old closer never sees them
@@ -4039,18 +4039,18 @@ def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: boo
         names = [x["step"] for x in cur["steps"]] if cur else []
         if key not in names or (cur["steps"][names.index(key)]["state"], bool(cur["steps"][names.index(key)].get("train_cleared"))) != ("done", True):
             continue
-        old, n = cur["cursor"], len(cur["steps"])
+        old = cur["cursor"]
         mine = {k: cur[k] for k in ("feed", "session_steps", "sent_misses") if k in cur}
         cur["cursor"] = names.index(key)
         snapshot(cur)
         try:
-            busy = tick_lane(cur, procs, {}, workers_n, push, out, {}, keep_session=True) or busy
+            busy = tick_lane(cur, procs, {}, workers_n, push, out, {}, off_cursor=True) or busy
         finally:
             back = next(x for x in load() if x["id"] == lane["id"])
             snapshot(back)
             back.pop("sent_misses", None)
             back.update(mine)
-            back["cursor"] = old + len(back["steps"]) - n if old > names.index(key) else old  # a part2 or left-over step inserted at the cursor shifts it
+            back["cursor"] = old
             store(back)
     return busy
 
