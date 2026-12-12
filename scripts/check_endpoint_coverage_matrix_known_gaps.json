@@ -1093,14 +1093,6 @@
     "target": "/api/segments (geometry and readings)",
     "issue": "to-file"
   },
-  "POST /api/auth/rekey": {
-    "class": "app-todo",
-    "area": "sharing",
-    "why": "replacing a sign-in key or the Mac's certificate; the app store that calls it is step 2b of #7214",
-    "spec": "docs/contributor_manual/specs/transport/cryptography-policy.md",
-    "surface": "Settings > Sharing (mostly automatic; one row that says when)",
-    "surface_home": "drafted"
-  },
   "POST /api/auth/sessions/{session_id}/revoke": {
     "class": "app-todo",
     "area": "sharing",
