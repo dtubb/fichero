@@ -4,7 +4,7 @@ from __future__ import annotations
 from fichero_server.recipes.start import plan_start
 from tests.unit.recipes.test_installed_model_first_to_spec import mac  # noqa: F401  (fixture)
 from tests.unit.recipes.test_recipe_execution_to_spec import pages  # noqa: F401  (fixture)
-from tests.unit.recipes.test_set_up_steps_5660 import QWEN, _normalise
+from tests.unit.recipes.test_set_up_steps_5660 import _normalise
 
 CLOUD = {"cloud": "anthropic", "model": "claude-haiku-5-5"}
 

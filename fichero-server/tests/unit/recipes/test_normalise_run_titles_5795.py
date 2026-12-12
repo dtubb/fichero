@@ -8,15 +8,18 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_server.recipes.answers import normalise_run_titles
+from fichero_server.recipes.answers import normalise_run_titles, translation_title
 from fichero_server.recipes.start import plan_start
 from tests.unit.recipes.test_installed_model_first_to_spec import mac  # noqa: F401  (fixture)
 from tests.unit.recipes.test_recipe_execution_to_spec import pages  # noqa: F401  (fixture)
 from tests.unit.recipes.test_set_up_steps_5660 import _level_runs, _normalise
 
 
-def test_each_level_has_its_title_in_starts_order():
+def test_each_level_and_a_translation_has_its_title_in_starts_order():
     assert normalise_run_titles(["normalised", "as-written"]) == ["As written", "Normalised spelling"]
+    # a translation is the Translate step's run, named by `translation_title`, not a Normalise title (#6052)
+    assert normalise_run_titles(["normalised", "as-written", "translation:en"]) == ["As written", "Normalised spelling"]
+    assert translation_title(["en"]) == "Translation into English"
     assert normalise_run_titles(None) == ["Normalised spelling"]  # nothing asked: Start writes regularised
     assert normalise_run_titles(["sideways", "expanded"]) == ["Abbreviations expanded"]  # no run, no title
 
