@@ -9,6 +9,7 @@ no app code calls as a gap); until then the state is `knowledge/page_checked.che
 from __future__ import annotations
 
 from typing import Optional
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
@@ -38,12 +39,19 @@ class PageMarkParams(BaseModel):
 class PageRestoreMarkParams(PageMarkParams):
     #: The mark as it was before (None: there was none).
     previous: Optional[PageMark] = None
+    #: The `page.mark_checked` audit row that recorded `previous` (undo passes it from the mark's `after`).
+    audit_id: str
 
 
-def _spec(document: Document, work: str, previous: dict | None) -> ChangeSpec:
+def _mark_audit_id() -> str:
+    return uuid4().hex
+
+
+def _spec(document: Document, work: str, previous: dict | None, audit_id: str | None = None) -> ChangeSpec:
     return ChangeSpec(
         domains=["document"], target_ids=[document.id], before={"previous": previous},
-        after={"document_id": document.id, "work": work}, emit_type="document.updated",
+        after={"document_id": document.id, "work": work, **({"audit_id": audit_id} if audit_id else {})},
+        audit_id=audit_id, emit_type="document.updated",
         document_ids=[document.id],
     )
 
@@ -56,24 +64,23 @@ def _action_mark(db: Database, params: PageMarkParams, ctx: ActionContext):
     document = _page(db, params.document_id)
     previous = stored_mark(document, params.work)
     put_mark(db, document, params.work, new_mark(db, document, ctx.actor or None))
-    return checked_state(db, document, params.work), _spec(document, params.work, previous)
+    return checked_state(db, document, params.work), _spec(document, params.work, previous, _mark_audit_id())
 
 
-def _recorded_before(db: Database, document_id: str, work: str, previous: dict | None) -> bool:
-    """True when a `page.mark_checked` audit row for this page and work recorded exactly `previous` as the mark
-    it replaced: an undo's own payload. A mark a client made up is in no such row."""
-    for row in db.query(ActionAudit, action_name="page.mark_checked"):
-        if document_id in (row.target_ids or []) and (row.after or {}).get("work") == work \
-                and (row.before or {}).get("previous") == previous:
-            return True
-    return False
+def _recorded_before(db: Database, params: PageRestoreMarkParams, previous: dict | None) -> bool:
+    """True when the `page.mark_checked` audit row `params.audit_id` is for this page and work and recorded exactly
+    `previous` as the mark it replaced: an undo's own payload. A mark a client made up is in no such row."""
+    row = db.get(ActionAudit, params.audit_id)
+    return row is not None and row.action_name == "page.mark_checked" \
+        and params.document_id in (row.target_ids or []) and (row.after or {}).get("work") == params.work \
+        and (row.before or {}).get("previous") == previous
 
 
 @action("page.restore_checked", PageRestoreMarkParams, domains=["document"], undoable=False)
 def _action_restore(db: Database, params: PageRestoreMarkParams, ctx: ActionContext):
     document = _page(db, params.document_id)
     wanted = params.previous.model_dump() if params.previous else None
-    if not _recorded_before(db, params.document_id, params.work, wanted):
+    if not _recorded_before(db, params, wanted):
         raise HTTPException(status_code=422, detail="previous is not a mark this page had: restore through undo")
     previous = stored_mark(document, params.work)
     put_mark(db, document, params.work, wanted)

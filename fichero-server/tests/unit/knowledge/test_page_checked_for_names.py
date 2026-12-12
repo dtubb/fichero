@@ -1,5 +1,5 @@
 """A page marked checked for names (#5545), tested to the spec
-(docs/contributor_manual/specs/kg/kg-entities-and-statements.md): `kg.teach.page-is-checked-for-names`.
+(docs/contributor_manual/specs/kg/kg-confidence-and-provenance.md): `kg.teach.page-is-checked-for-names`.
 
 Through the public routes: the mark as the audited action `page.mark_checked` through `POST /api/actions/invoke`,
 its undo through `POST /api/actions/audit/{id}/undo`; the state read with `knowledge/page_checked.checked_state`.
