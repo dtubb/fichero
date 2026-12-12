@@ -285,7 +285,7 @@ def requeue_stranded_trains() -> list[str]:
     """Every tick: a step in state `train` whose `train_id` or `train_wait_land` names a train with no live thread and no record younger
     than `[train].max_run_min` waits for nothing (2026-12-11 12:41: six steps stayed so after a loop restart). It is requeued as a lost
     train's step is: its marks go, a held step joins the next train after `manage` has its chain rebase it; one `train-requeued` row each.
-    A step sent back (`train_back`) is the lane's to take, not a train's."""
+    A step waiting on steps still in the queue is `manage`'s; a step sent back (`train_back`) is the lane's to take."""
     live, now, stale_s = _live_train_ids(), _now(), TRAIN[0].max_run_min * 60
     rows: list = []
 
@@ -296,6 +296,7 @@ def requeue_stranded_trains() -> list[str]:
             return False
     with journal.Lock("queue"):
         lanes = load()
+        ids = {f"{x['id']}/{s['step']}" for x in lanes for s in x["steps"]}
         for x in lanes:
             for st in x["steps"]:
                 if st["state"] != "train" or "train_back" in st:
@@ -304,6 +305,8 @@ def requeue_stranded_trains() -> list[str]:
                     tid = st.get(key)
                     if not tid or tid in live or young(tid):
                         continue
+                    if key == "train_wait_land" and ids & set(st.get("train_after", ())):
+                        continue  # the steps it waits for are still in the queue: `manage` releases it when none can move
                     if key == "train_id":
                         st.pop("train_id", None)
                         st.pop("train_pos", None)
@@ -5174,6 +5177,68 @@ def reap_orphan_panes(j, lanes: list, starting: set) -> None:
                            detail=f"window {w} named {lane['id']} had no session to serve ({'a newer window holds it' if expected else 'none is expected'}): closed with its processes")
 
 
+def run_table(j) -> str:
+    """`pid ppid command` per process of the jail user. The seam the tests replace."""
+    return subprocess.run(["ps", "-U", j.user, "-o", "pid=,ppid=,command="], capture_output=True, text=True, timeout=15).stdout
+
+
+RUN_FEED = re.compile(r"-m fichero_builder run\b.*?--feed (\S+)")
+WRAPPERS = ("sh", "bash", "zsh", "sudo", "env")
+
+
+def reap_orphan_runs(j, lanes: list, starting: set) -> None:
+    """local.run.no-orphan-workers: each tick, a `builder run` (the jail user's) whose feed no lane holds is reaped with its tree; of those
+    holding one lane's feed the ones under the lane's live `session_pid` stay (with none, the newest, a watcher a restarted loop adopted).
+    In a lane's window a pane that is not the session's (a pane in the kept run's tree, else the newest) is killed with its processes.
+    One `run-reaped` / `pane-reaped` row each; an external or remote lane's feed and windows are never touched."""
+    if j is None or not j.user:
+        return
+    runs: dict[str, list[tuple[int, int]]] = {}
+    for ln in run_table(j).splitlines():
+        a = ln.split(None, 2)
+        if len(a) == 3 and a[0].isdigit() and a[1].isdigit() and os.path.basename(a[2].split()[0]) not in WRAPPERS and (m := RUN_FEED.search(a[2])):
+            runs.setdefault(m.group(1), []).append((int(a[0]), int(a[1])))
+    by_feed = {x["feed"]: x for x in lanes if x.get("feed")}
+    ptable = process_table()
+    kept: dict[str, int] = {}
+    for feed, rs in runs.items():
+        lane = by_feed.get(feed)
+        if lane is None:
+            reap = rs
+        elif lane.get("kind") == "external" or lane.get("host"):
+            continue
+        else:
+            sp = lane.get("session_pid")
+            under = set(descendants(ptable, [sp])) if sp and pid_alive(sp) else set()
+            keep = [r for r in rs if r[0] in under] or [max(rs)]
+            kept[lane["id"]] = keep[0][0]
+            reap = [r for r in rs if r not in keep]
+        for pid, _ppid in reap:
+            kill_pids(j, descendants(ptable, [pid]))
+            journal.append("queue", lane=lane["id"] if lane else "-", step="-", state="run-reaped", rule="no-orphan-workers",
+                           detail=f"builder run {pid} of feed {feed} belongs to {'no lane' if lane is None else 'a lane whose live session it is not under'}: killed with its processes")
+    panes: dict[str, list[tuple[str, int]]] = {}
+    for ln in tmux_as_worker(j, "list-panes", "-a", "-F", "#{window_name}\t#{pane_id}\t#{pane_pid}").splitlines():
+        name, _, rest = ln.partition("\t")
+        pid_, _, pane_pid = rest.partition("\t")
+        if pid_.startswith("%") and pane_pid.isdigit():
+            panes.setdefault(name, []).append((pid_, int(pane_pid)))
+    for lane in lanes:
+        ps = sorted(panes.get(lane["id"], []), key=lambda p: int(p[0][1:]))
+        if lane.get("kind") == "external" or lane.get("host") or len(ps) < 2:
+            continue
+        mine = set(descendants(ptable, [kept[lane["id"]]])) if lane["id"] in kept else set()
+        keep = [p for p in ps if p[1] in mine] or [ps[-1]]
+        for pane, pane_pid in ps:
+            if (pane, pane_pid) in keep:
+                continue
+            tree = descendants(ptable, [pane_pid])
+            tmux_as_worker(j, "kill-pane", "-t", pane)
+            kill_pids(j, tree)
+            journal.append("queue", lane=lane["id"], step="-", state="pane-reaped", rule="no-orphan-workers",
+                           detail=f"pane {pane} of window {lane['id']} is not the session's pane ({keep[0][0]} is): killed with its processes")
+
+
 def worker_windows(j, name: str, with_command: bool = False) -> list:
     """#6496: the ids of the windows named `name` on the workers' server (a name is ambiguous to tmux once there are two);
     `with_command`: (id, the pane's current command) pairs, so an idle shell can be told from a live session (alert 540)."""
@@ -5726,7 +5791,7 @@ def real_procs(root) -> Procs:
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),
-                 silent_run=lambda lane, silent_s: silent_run(jail.load(root), lane, silent_s), kill_run=lambda lane: kill_run(jail.load(root), lane), reap_orphans=lambda lanes, starting: reap_orphan_panes(jail.load(root), lanes, starting),
+                 silent_run=lambda lane, silent_s: silent_run(jail.load(root), lane, silent_s), kill_run=lambda lane: kill_run(jail.load(root), lane), reap_orphans=lambda lanes, starting: (reap_orphan_panes(jail.load(root), lanes, starting), reap_orphan_runs(jail.load(root), lanes, starting)),
                  landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, area_of=area_of, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import types
 
 import pytest
 
@@ -107,3 +108,77 @@ def test_a_cursor_on_a_live_step_stays(world):
     queue.snapshot(queue.load()[0])
     assert queue._cursor_to_stranded(queue.load()[0]) is False
     assert queue.load()[0]["cursor"] == 0 and not rows("cursor-advanced")
+
+
+# local.run.no-orphan-workers: a `builder run` or a pane no lane's live session owns is reaped each tick
+J = types.SimpleNamespace(user="w", sudo="sudo", workroot="/wr")
+
+
+def run_line(pid, ppid, feed):
+    return f"{pid} {ppid} PATH=/b /py -m fichero_builder run --worktree /w --feed {feed} --seq 1"
+
+
+class Procs:
+    def __init__(self, monkeypatch, lines, panes="", alive=()):
+        self.killed, self.tmux = [], []
+        self.lines, self.panes = lines, panes
+        monkeypatch.setattr(queue, "run_table", lambda j: "\n".join(self.lines))
+        monkeypatch.setattr(queue, "process_table", lambda: "\n".join(" ".join(x.split()[:2]) for x in self.lines))
+        monkeypatch.setattr(queue, "kill_pids", lambda j, pids: self.killed.append(sorted(pids)))
+        monkeypatch.setattr(queue, "pid_alive", lambda pid: pid in alive)
+        monkeypatch.setattr(queue, "tmux_as_worker", self.tm)
+
+    def tm(self, j, *args):
+        self.tmux.append(args)
+        return self.panes if args[0] == "list-panes" and "-a" in args else ""
+
+
+def managed(lid, feed, session_pid=0, **kw):
+    return {"id": lid, "feed": feed, "session_pid": session_pid, "steps": [], "cursor": 0, **kw}
+
+
+def test_a_run_of_no_lane_is_reaped_with_its_tree(world, monkeypatch):
+    p = Procs(monkeypatch, [run_line(50, 1, "/wr/inbox-gone-1"), "51 50 claude"])
+    queue.reap_orphan_runs(J, [managed("l1", "/wr/inbox-l1-1")], set())
+    assert p.killed == [[50, 51]]
+    (row,) = rows("run-reaped")
+    assert "/wr/inbox-gone-1" in row["detail"]
+
+
+def test_a_run_under_the_lanes_live_session_stays_and_the_others_go(world, monkeypatch):
+    p = Procs(monkeypatch, ["10 1 sudo", "11 10 sh -c x", run_line(12, 11, "/wr/inbox-l1-1"), run_line(40, 1, "/wr/inbox-l1-1")], alive={10})
+    queue.reap_orphan_runs(J, [managed("l1", "/wr/inbox-l1-1", session_pid=10)], set())
+    assert p.killed == [[40]] and len(rows("run-reaped")) == 1
+
+
+def test_with_no_live_session_the_newest_run_is_the_adopted_watcher(world, monkeypatch):
+    p = Procs(monkeypatch, [run_line(30, 1, "/wr/inbox-l1-1"), run_line(31, 1, "/wr/inbox-l1-1")])
+    queue.reap_orphan_runs(J, [managed("l1", "/wr/inbox-l1-1", session_pid=9)], set())
+    assert p.killed == [[30]]
+
+
+def test_a_shell_wrapper_holding_the_feed_is_not_a_run(world, monkeypatch):
+    p = Procs(monkeypatch, ["60 1 sh -c cd x && /py -m fichero_builder run --feed /wr/inbox-gone-1"])
+    queue.reap_orphan_runs(J, [], set())
+    assert p.killed == [] and not rows("run-reaped")
+
+
+def test_an_external_lanes_feed_is_never_reaped(world, monkeypatch):
+    p = Procs(monkeypatch, [run_line(70, 1, "/wr/inbox-ext-1")])
+    queue.reap_orphan_runs(J, [managed("ext", "/wr/inbox-ext-1", kind="external")], set())
+    assert p.killed == []
+
+
+def test_an_extra_pane_of_a_lane_window_is_killed_and_the_sessions_stays(world, monkeypatch):
+    p = Procs(monkeypatch, [run_line(80, 1, "/wr/inbox-l1-1"), "81 80 claude", "90 1 zsh"], panes="l1\t%3\t81\nl1\t%5\t90\nother\t%6\t99\n", alive={80})
+    queue.reap_orphan_runs(J, [managed("l1", "/wr/inbox-l1-1", session_pid=80)], set())
+    assert ("kill-pane", "-t", "%5") in p.tmux and ("kill-pane", "-t", "%3") not in p.tmux and ("kill-pane", "-t", "%6") not in p.tmux
+    assert p.killed == [[90]]
+    (row,) = rows("pane-reaped")
+    assert "%5" in row["detail"]
+
+
+def test_with_no_run_to_name_the_session_the_newest_pane_stays(world, monkeypatch):
+    p = Procs(monkeypatch, ["90 1 zsh", "91 1 zsh"], panes="l1\t%3\t90\nl1\t%5\t91\n")
+    queue.reap_orphan_runs(J, [managed("l1", "/wr/inbox-l1-1")], set())
+    assert ("kill-pane", "-t", "%3") in p.tmux and ("kill-pane", "-t", "%5") not in p.tmux
