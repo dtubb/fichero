@@ -18,8 +18,10 @@ def test_each_line_becomes_one_node_in_order(tmp_path):
     """Normal input: two JSON objects, one per line, come back as two dicts in file order."""
     path = tmp_path / "manifest.jsonl"
     path.write_text(
-        json.dumps({"external_id": "doc-1", "name": "Letter"}) + "\n"
-        + json.dumps({"external_id": "doc-2", "name": "Diary"}) + "\n",
+        json.dumps({"external_id": "doc-1", "name": "Letter"})
+        + "\n"
+        + json.dumps({"external_id": "doc-2", "name": "Diary"})
+        + "\n",
         encoding="utf-8",
     )
 

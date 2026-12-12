@@ -16,7 +16,9 @@ SERVICE = "https://iiif.example.test/image/abc123"
 
 
 class _FakeFetcher:
-    def __init__(self, data: bytes | None = None, error: Exception | None = None) -> None:
+    def __init__(
+        self, data: bytes | None = None, error: Exception | None = None
+    ) -> None:
         self.data = data
         self.error = error
         self.urls: list[str] = []
@@ -41,15 +43,22 @@ def test_a_page_with_a_service_is_fetched_at_the_step_size_and_kept(tmp_path):
 
     dest = step_image(_doc(), package, fetcher=fetcher)
 
-    assert dest == package / "storage" / "iiif-steps" / str(STEP_LONGEST) / "ab" / "ab12cd.jpg"
+    assert (
+        dest
+        == package / "storage" / "iiif-steps" / str(STEP_LONGEST) / "ab" / "ab12cd.jpg"
+    )
     assert dest.read_bytes() == b"\xff\xd8jpeg"
-    assert fetcher.urls == [f"{SERVICE}/full/!{STEP_LONGEST},{STEP_LONGEST}/0/default.jpg"]
+    assert fetcher.urls == [
+        f"{SERVICE}/full/!{STEP_LONGEST},{STEP_LONGEST}/0/default.jpg"
+    ]
 
 
 def test_a_cached_page_is_returned_without_a_second_fetch(tmp_path):
     """Edge: a copy already in the cache is returned as it is; the fetcher is not called again."""
     package = tmp_path / "pkg"
-    cached = package / "storage" / "iiif-steps" / str(STEP_LONGEST) / "ab" / "ab12cd.jpg"
+    cached = (
+        package / "storage" / "iiif-steps" / str(STEP_LONGEST) / "ab" / "ab12cd.jpg"
+    )
     cached.parent.mkdir(parents=True)
     cached.write_bytes(b"old")
     fetcher = _FakeFetcher(data=b"new")

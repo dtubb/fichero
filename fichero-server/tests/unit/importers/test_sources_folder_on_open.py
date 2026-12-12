@@ -6,7 +6,11 @@ Uses the unit `db` fixture, a real database under `tmp_path`.
 
 from __future__ import annotations
 
-from fichero_server.importers.sources_folder import SOURCES_FOLDER_NAME, ensure_sources_folder_on_open, find_sources_folder
+from fichero_server.importers.sources_folder import (
+    SOURCES_FOLDER_NAME,
+    ensure_sources_folder_on_open,
+    find_sources_folder,
+)
 from fichero_server.models import DocType, Document
 from fichero_server.models.knowledge import LibrarySetting
 
