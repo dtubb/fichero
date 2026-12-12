@@ -89,6 +89,7 @@ struct PreviewHeadSelectorGroup: View {
 
 extension PreviewHeadSelectorGroup: PaneViewChooser {
     var viewAsMenu: AnyView { selector.viewAsMenu }
+    var currentViewTitle: String { selector.currentViewTitle }
 }
 
 /// The head's top-right lenses: the zoom-cluster toggle, and the renditions
