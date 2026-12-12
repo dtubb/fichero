@@ -1,6 +1,8 @@
 """local.train.compile-before-train: a step that touches the app is compiled (build-for-testing, no tests) before it boards a train."""
 from __future__ import annotations
 
+import re
+
 from fichero_builder import check_tool
 
 TOOL = "xcode" + "build"  # spelled apart: the worker policy hook refuses the word in a command line
@@ -53,9 +55,25 @@ def test_a_compile_error_is_a_red_rung_with_the_error_lines(monkeypatch, tmp_pat
     assert out["ok"] is False and "SnapshotsView.swift:77" in out["results"][0]["errors"]
 
 
+def _derived_dirs(script: str) -> set[str]:
+    return set(re.findall(r"/g/derived[\w-]*", script))
+
+
 def test_the_compile_builds_in_the_runners_shared_derived_dir(tmp_path, monkeypatch):
     from test_speed_tests import Fake
     fake = Fake(monkeypatch, tmp_path)
     cmd = check_tool._build_for_testing_cmd(CFG)
     assert check_tool._remote_build(tmp_path, check_tool.Config(build_remote="m4:/g"), cmd, "compile", reuse=False)["ok"]
-    assert len(fake.runs) == 1 and "/g/derived" in fake.runs[0][1] and "derived-" not in fake.runs[0][1], "the train's build products, not a second folder"
+    assert len(fake.runs) == 1 and _derived_dirs(fake.runs[0][1]) == {"/g/derived-compile"}
+
+
+def test_a_compile_between_a_trains_build_and_its_tests_leaves_the_trains_derived_untouched(tmp_path, monkeypatch):
+    from test_speed_tests import Fake
+    fake = Fake(monkeypatch, tmp_path)
+    cfg = check_tool.Config(build_remote="m4:/g")
+    cmd = check_tool._build_for_testing_cmd(CFG)
+    for name in ("build", "compile", "test"):  # the train's build rung, another step's compile, the train's swift-tests rung
+        assert check_tool._remote_build(tmp_path, cfg, cmd, name, reuse=False)["ok"]
+    build, compile_, test = (s for _n, s in fake.runs)
+    assert _derived_dirs(build) == _derived_dirs(test) == {"/g/derived"} and _derived_dirs(compile_) == {"/g/derived-compile"}
+    assert not any("/g/derived/" in s or s.endswith("/g/derived") for s in fake.ssh_scripts if "rm -rf" in s), "nothing of the train's tree was cleared"
