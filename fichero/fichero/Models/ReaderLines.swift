@@ -33,6 +33,19 @@ enum ReaderLines {
         }
     }
 
+    /// The order the Reader loaded for an item (the remembered one, else the default), after which a change is the person's.
+    struct SettledOrder: Equatable {
+        var documentId: String
+        var orderId: String?
+    }
+
+    /// The order id to remember when the store's order becomes `newId`: only a change the person made after the item's
+    /// load settled. A load's own steps (the default, then the remembered one) and the loaded order itself return nil.
+    static func orderToRemember(newId: String?, settled: SettledOrder?, documentId: String) -> String? {
+        guard let newId, let settled, settled.documentId == documentId, settled.orderId != newId else { return nil }
+        return newId
+    }
+
     /// What a click on a line's picture makes the selection, Finder style: a plain click is that line alone; ⌘ adds
     /// it or takes it out; ⇧ takes the run from the last picked line to it, down the page's order (the whole run is
     /// added to what is held with ⌘⇧, replaces it with ⇧ alone). An id off the page changes nothing.

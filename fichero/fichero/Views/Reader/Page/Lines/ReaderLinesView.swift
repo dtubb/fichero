@@ -23,6 +23,7 @@ struct ReaderLinesView: View {
     @State private var orders: ReadingOrderStore?
     @State private var sequence: [String] = []
     @State private var pickedOrder: String?
+    @State private var settled: ReaderLines.SettledOrder?
 
     var body: some View {
         if let segmentService {
@@ -34,12 +35,19 @@ struct ReaderLinesView: View {
                 content(SegmentStore.shared(for: segmentService))
             }
             .task(id: documentId) {
+                settled = nil
                 await SegmentStore.shared(for: segmentService).load(documentId: documentId)
                 await loadOrders(segmentService)
             }
+            .onChange(of: orders?.orderId) { _, now in
+                // Only the person's own pick is remembered, never the default a load passes through.
+                if let id = ReaderLines.orderToRemember(newId: now, settled: settled, documentId: documentId) {
+                    ReaderLines.OrderMemory().remember(id, for: documentId)
+                    settled?.orderId = id
+                }
+            }
             .task(id: orders?.orderId) {
-                guard let orders, let orderId = orders.orderId else { return }
-                ReaderLines.OrderMemory().remember(orderId, for: documentId)
+                guard let orders, orders.orderId != nil else { return }
                 sequence = await orders.fullSequence(opening: { _ in true })
             }
         } else {
@@ -99,8 +107,13 @@ struct ReaderLinesView: View {
         guard let readingOrderService else { return }
         let store = orders ?? ReadingOrderStore(transport: readingOrderService)
         let working = SegmentStore.shared(for: segmentService).workingPass(documentId: documentId)?.id
-        try? await store.loadFollowing(documentId: documentId, workingPassId: working)
-        if let remembered = ReaderLines.OrderMemory().chosen(for: documentId) { try? await store.choose(remembered) }
+        do {
+            try await store.loadFollowing(documentId: documentId, workingPassId: working)
+            if let remembered = ReaderLines.OrderMemory().chosen(for: documentId) { try await store.choose(remembered) }
+        } catch {
+            NSLog("Reader lines: reading the orders of \(documentId) failed: \(error)")
+        }
+        settled = .init(documentId: documentId, orderId: store.orderId)
         orders = store
     }
 

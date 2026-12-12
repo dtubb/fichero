@@ -39,6 +39,18 @@ struct ReaderLineSelectionTests {
         #expect(ReaderLines.ordered(lines, by: []).map(\.id) == ["a", "b", "c", "d"])
     }
 
+    @Test("a load's own order steps are never remembered; the person's pick after it is (#6576)")
+    func onlyThePersonsPickIsRemembered() {
+        let loading = ReaderLines.SettledOrder?.none
+        #expect(ReaderLines.orderToRemember(newId: "as-written", settled: loading, documentId: "p2") == nil)
+        let otherItem = ReaderLines.SettledOrder(documentId: "p1", orderId: "o2")
+        #expect(ReaderLines.orderToRemember(newId: "as-written", settled: otherItem, documentId: "p2") == nil)
+        let settled = ReaderLines.SettledOrder(documentId: "p2", orderId: "o2")
+        #expect(ReaderLines.orderToRemember(newId: "o2", settled: settled, documentId: "p2") == nil)
+        #expect(ReaderLines.orderToRemember(newId: nil, settled: settled, documentId: "p2") == nil)
+        #expect(ReaderLines.orderToRemember(newId: "o3", settled: settled, documentId: "p2") == "o3")
+    }
+
     @Test("the order chosen is remembered per item, and cleared when none is chosen (#6576)")
     func theChosenOrderIsRememberedPerItem() throws {
         let defaults = try #require(UserDefaults(suiteName: "ReaderOrderMemoryTests"))
