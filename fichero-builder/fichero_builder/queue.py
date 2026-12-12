@@ -5191,26 +5191,31 @@ RUN_FEED = re.compile(r"-m fichero_builder run\b.*?--feed (\S+)")
 WRAPPERS = ("sh", "bash", "zsh", "sudo", "env")
 
 
-def reap_orphan_runs(j, lanes: list, starting: set) -> None:
+def reap_orphan_runs(j, lanes: list, starting: set, all_lanes: list | None = None) -> None:
     """local.run.no-orphan-workers: each tick, a `builder run` (the jail user's) whose feed no lane holds is reaped with its tree; of those
     holding one lane's feed the ones under the lane's live `session_pid` stay (with none, the newest, a watcher a restarted loop adopted).
-    In a lane's window a pane that is not the session's (a pane in the kept run's tree, else the newest) is killed with its processes.
-    One `run-reaped` / `pane-reaped` row each; an external or remote lane's feed and windows are never touched."""
+    In a lane's window a pane that is not the session's (the pane id in the kept run's `--attach`, else the newest) is killed with its processes.
+    `lanes` are the ones this loop ticks, `all_lanes` every lane: a feed is orphaned only when no lane at all holds it, and the extra runs and panes
+    of a lane are reaped only for a lane in `lanes` that is not starting. One `run-reaped` / `pane-reaped` row each; an external or remote lane's feed and windows are never touched."""
     if j is None or not j.user:
         return
     runs: dict[str, list[tuple[int, int]]] = {}
+    attach: dict[int, str] = {}  # run pid -> the pane id it was started on (`--attach %N`)
+    ours = {x["id"] for x in lanes}
     for ln in run_table(j).splitlines():
         a = ln.split(None, 2)
         if len(a) == 3 and a[0].isdigit() and a[1].isdigit() and os.path.basename(a[2].split()[0]) not in WRAPPERS and (m := RUN_FEED.search(a[2])):
             runs.setdefault(m.group(1), []).append((int(a[0]), int(a[1])))
-    by_feed = {x["feed"]: x for x in lanes if x.get("feed")}
+            if pm := re.search(r"--attach (%\d+)", a[2]):
+                attach[int(a[0])] = pm.group(1)
+    by_feed = {x["feed"]: x for x in (all_lanes if all_lanes is not None else lanes) if x.get("feed")}
     ptable = process_table()
     kept: dict[str, int] = {}
     for feed, rs in runs.items():
         lane = by_feed.get(feed)
         if lane is None:
             reap = rs
-        elif lane.get("kind") == "external" or lane.get("host"):
+        elif lane.get("kind") == "external" or lane.get("host") or lane["id"] not in ours or lane["id"] in starting:
             continue
         else:
             sp = lane.get("session_pid")
@@ -5230,10 +5235,10 @@ def reap_orphan_runs(j, lanes: list, starting: set) -> None:
             panes.setdefault(name, []).append((pid_, int(pane_pid)))
     for lane in lanes:
         ps = sorted(panes.get(lane["id"], []), key=lambda p: int(p[0][1:]))
-        if lane.get("kind") == "external" or lane.get("host") or len(ps) < 2:
+        if lane.get("kind") == "external" or lane.get("host") or lane["id"] in starting or len(ps) < 2:
             continue
-        mine = set(descendants(ptable, [kept[lane["id"]]])) if lane["id"] in kept else set()
-        keep = [p for p in ps if p[1] in mine] or [ps[-1]]
+        mine = attach.get(kept.get(lane["id"], -1))
+        keep = [p for p in ps if p[0] == mine] or [ps[-1]]
         for pane, pane_pid in ps:
             if (pane, pane_pid) in keep:
                 continue
@@ -5796,7 +5801,7 @@ def real_procs(root) -> Procs:
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),
-                 silent_run=lambda lane, silent_s: silent_run(jail.load(root), lane, silent_s), kill_run=lambda lane: kill_run(jail.load(root), lane), reap_orphans=lambda lanes, starting: (reap_orphan_panes(jail.load(root), lanes, starting), reap_orphan_runs(jail.load(root), lanes, starting)),
+                 silent_run=lambda lane, silent_s: silent_run(jail.load(root), lane, silent_s), kill_run=lambda lane: kill_run(jail.load(root), lane), reap_orphans=lambda lanes, starting: (reap_orphan_panes(jail.load(root), lanes, starting), reap_orphan_runs(jail.load(root), lanes, starting, load())),
                  landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, area_of=area_of, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",

@@ -78,6 +78,14 @@ def test_an_old_record_does_not_keep_a_train_alive(world):
     assert queue.requeue_stranded_trains() == ["l1/1"]
 
 
+def test_a_step_held_on_steps_still_in_the_queue_is_left_to_manage(world):
+    tmp, _clock = world
+    lane_with(tmp, "2", state="queued")
+    lane_with(tmp, "1", state="train", train_wait_land="t-dead", train_after=["l2/2"])
+    assert queue.requeue_stranded_trains() == []
+    assert first_step("1")["train_after"] == ["l2/2"] and not rows("train-requeued")
+
+
 def test_a_step_sent_back_is_not_requeued(world):
     tmp, _clock = world
     lane_with(tmp, "1", state="train", train_id="t-dead", train_back="culprit")
@@ -169,13 +177,22 @@ def test_an_external_lanes_feed_is_never_reaped(world, monkeypatch):
     assert p.killed == []
 
 
-def test_an_extra_pane_of_a_lane_window_is_killed_and_the_sessions_stays(world, monkeypatch):
-    p = Procs(monkeypatch, [run_line(80, 1, "/wr/inbox-l1-1"), "81 80 claude", "90 1 zsh"], panes="l1\t%3\t81\nl1\t%5\t90\nother\t%6\t99\n", alive={80})
+def test_an_extra_newer_pane_is_killed_and_the_sessions_older_pane_named_by_attach_stays(world, monkeypatch):
+    # tmux starts each pane's process itself (a child of its server, pid 5); the run only names its pane with `--attach`
+    p = Procs(monkeypatch, ["5 1 tmux", run_line(80, 1, "/wr/inbox-l1-1") + " --attach %3", "81 5 claude", "90 5 zsh"],
+              panes="l1\t%3\t81\nl1\t%5\t90\nother\t%6\t99\n", alive={80})
     queue.reap_orphan_runs(J, [managed("l1", "/wr/inbox-l1-1", session_pid=80)], set())
     assert ("kill-pane", "-t", "%5") in p.tmux and ("kill-pane", "-t", "%3") not in p.tmux and ("kill-pane", "-t", "%6") not in p.tmux
     assert p.killed == [[90]]
     (row,) = rows("pane-reaped")
     assert "%5" in row["detail"]
+
+
+def test_a_lane_outside_the_ticked_lanes_keeps_its_run_and_a_lane_starting_keeps_its_panes(world, monkeypatch):
+    p = Procs(monkeypatch, [run_line(50, 1, "/wr/inbox-off-1"), run_line(51, 1, "/wr/inbox-off-1"), "90 5 zsh", "91 5 zsh"],
+              panes="l1\t%3\t90\nl1\t%5\t91\n")
+    queue.reap_orphan_runs(J, [managed("l1", "/wr/inbox-l1-1")], {"l1"}, [managed("l1", "/wr/inbox-l1-1"), managed("off", "/wr/inbox-off-1")])
+    assert p.killed == [] and not rows("run-reaped") and not rows("pane-reaped")
 
 
 def test_with_no_run_to_name_the_session_the_newest_pane_stays(world, monkeypatch):
