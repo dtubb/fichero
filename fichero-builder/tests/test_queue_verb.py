@@ -665,6 +665,15 @@ def test_the_daily_builds_run_once_a_day_busy_lanes_or_not_and_a_red_one_is_an_a
     queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
     assert ran == [1, 2] and len([r for r in journal.read() if r["event"] == "alert"]) == 1, "a day later: again; green = no alert"
 
+def test_a_red_daily_build_alert_names_its_log_files_as_evidence(state):
+    """2026-12-08: the alert's evidence was the build-logs folder and the log was "-"; now it is the file each red line names."""
+    fake = Fake()
+    queue.add("busy", "/w/y", "1.1", str(state / "b1.1"), [])
+    fake.procs.daily_builds = lambda: (1, "ios-sim: RED T.swift:1:1: error: x (log /s/build-logs/daily-ios-sim-1-air.log)\nscan-tests: GREEN")
+    queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
+    alerts = [r for r in journal.read() if r["event"] == "alert"]
+    assert alerts and alerts[0]["evidence"] == "/s/build-logs/daily-ios-sim-1-air.log"
+
 def test_a_lane_named_in_opus_lanes_gets_the_full_reviewer_and_others_the_fast_one(state, monkeypatch):
     """Owner 2026-11-06 (t28): [models].opus_lanes; a named lane's batches always get the full reviewer, any other the fast one."""
     (state / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n'

@@ -2410,7 +2410,13 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   daily-builds` once a day from the last start (`<state>/daily-builds.last`), on `[check].build_remote` only, never on this
   Mac: the stable tree rsynced as for the build rung, each command with its own `derived-<name>` there, under the same locks,
   a green key reused. A `daily-builds` row each run; a red (a Swift source error) is an alert naming the command and its first
-  error; the Air down is `not-run`, never a red, and waits the day. Tests
+  error; the Air down is `not-run`, never a red, and waits the day. A red daily build keeps its whole output in
+  `build-logs/daily-<name>-<stamp>-<host>.log` (the `scan-tests` run, `-local`), and its line and the alert's evidence name that file. The
+  reason is read from that log and is the first real failure, never its last line: the `error:` lines and the `Failing tests:` block for
+  an Xcode build, the `FAILED path::test` lines and the summary line for pytest, or "no failure line in the log". A red with no readable
+  log is `BUILDER BUG no log kept`, a not-run (exit 2), never a red. Tests
+  `fichero-builder/tests/test_daily_red_reason.py` (every case) and
+  `fichero-builder/tests/test_queue_verb.py::test_a_red_daily_build_alert_names_its_log_files_as_evidence`,
   `fichero-server/tests/unit/workflows/test_check_tool.py::test_the_daily_builds_run_each_named_command_on_the_build_remote_with_its_own_derived_data_and_never_here`,
   `fichero-builder/tests/test_queue_verb.py::test_the_daily_builds_run_once_a_day_busy_lanes_or_not_and_a_red_one_is_an_alert`.
   Built 2026-11-08 (manager: five tree-scanning guardrail tests sat red on integration for hours, `test_db_access_guardrail`

@@ -431,15 +431,29 @@ def main(argv=None) -> int:
         res = check_tool.daily_builds(a.root, cfg)
         if cfg.daily_tests:  # every tree-scanning guardrail test on the checkout itself (2026-11-08: five sat red on integration for hours)
             res.append(("scan-tests", check_tool.green_runs(Path(a.root), list(cfg.daily_tests), (), cfg, 3600)))
-        for name, r in res:
+        for i, (name, r) in enumerate(res):
             one = (r or {}).get("results", [r or {}])[0]  # a build has results; the green run is its own row
-            text = (one.get("errors") or one.get("stdout_tail") or "").strip().splitlines()
-            why = next((ln for ln in text if ln.startswith("FAILED ")), text[0] if text else "")[:200]
+            bug = False
+            if r is not None and not r["ok"] and not r.get("remote_env_red"):
+                if name == "scan-tests" and not one.get("log"):  # the green run keeps tails only: they are its whole output
+                    lg = journal.STATE / "build-logs" / f"daily-scan-tests-{time.strftime('%Y%m%d-%H%M%S')}-local.log"
+                    lg.parent.mkdir(parents=True, exist_ok=True)
+                    lg.write_text("\n".join(f"$ {' '.join(map(str, x.get('argv', [])))}\n{x.get('stdout_tail', '')}\n--- stderr ---\n{x.get('stderr_tail', '')}" for x in (r.get("runs") or [r])))
+                    one = {**one, "log": str(lg)}
+                try:
+                    full = Path(one["log"]).read_text(errors="replace")
+                except (KeyError, OSError):
+                    bug = True
+                why = "" if bug else check_tool.daily_red_why(full)
+                r = {**r, "bug": bug}
             print(f"{name}: " + ("COULD NOT RUN (the remote is down)" if r is None
                                  else f"COULD NOT RUN on {r.get('remote', '?')}: {check_tool.env_red_why(one)} (log {one.get('log', '-')})" if r.get("remote_env_red")
-                                 else "GREEN" if r["ok"] else f"RED {why} (log {one.get('log', '-')})"))
-        if any(r is not None and not r["ok"] and not r.get("remote_env_red") for _, r in res):
+                                 else "GREEN" if r["ok"] else "BUILDER BUG no log kept (the log is missing, so what failed is unknown)" if bug else f"RED {why} (log {one['log']})"))
+            res[i] = (name, r)
+        if any(r is not None and not r["ok"] and not r.get("remote_env_red") and not r.get("bug") for _, r in res):
             return 1
+        if any(r is not None and r.get("bug") for _, r in res):
+            return 2
         return 2 if not res or any(r is None or r.get("remote_env_red") for _, r in res) else 0
     if a.cmd == "verify-all":
         from fichero_builder import verify
