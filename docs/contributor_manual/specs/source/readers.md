@@ -214,10 +214,9 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   as the reason. Built: a chosen reader measured over 30% gets "no reader reads this yet: 82% on Armenian; correct some pages and train" as its first reason and as `train_first` on the step (`fichero-server/tests/unit/recipes/test_reader_cards_carry_measurements_6817.py`).
 - `readers.catalogue.card-memory-is-measured` — **[OK]** (#6752, #6212 → #6819) a reader's card states the peak
   memory measured reading a page at the engine's batch, and the rule that keeps a reader off a small Mac
-  (`assemble._refusal`, `memory_gb` against the Mac's memory less 2 GB) reads it. Measured at batch 1: PP-OCRv6 medium
-  1.2 to 2.2, the LSTM readers 1.4 to 5.7, Tridis 4.1 to 10.7. Built: the PP-OCRv6 card says 2.2 GB and the McCATMuS and
-  CATMuS Medieval cards 5.7 GB (the top of each range); a 6 GB Mac is offered PP-OCRv6 where a 16 GB Mac gets McCATMuS
-  (`fichero-server/tests/unit/recipes/test_reader_fit_5516.py`). Tridis has no card yet.
+  (`assemble._refusal`, `memory_gb` against the Mac's memory less 2 GB) reads it. Today every Kraken reader's card
+  says 1.0 GB; measured at batch 1: PP-OCRv6 medium 1.2 to 2.2, the LSTM readers 1.4 to 5.7, Tridis 4.1 to
+  10.7. An 8 GB Mac is offered all of them. Built: the PP-OCRv6 card says 2.2 GB and the McCATMuS and CATMuS Medieval cards 5.7 GB (the top of each measured range); a 6 GB Mac is offered PP-OCRv6 where a 16 GB Mac gets McCATMuS (`fichero-server/tests/unit/recipes/test_reader_fit_5516.py`). Tridis has no card yet.
 - `readers.catalogue.segmenter-defaults-are-applied` — **[PARTIAL]** (#6752, #6751) the line finder's base and height
   follow the page's script (the 2026 base at 1200 for Hebrew, Arabic and Devanagari; the bundled base at 1200 for
   Syriac and nastaliq; 1800 for Latin book pages). Built: the table and its test
@@ -287,11 +286,10 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   `tests/unit/llm/test_kraken_batch_bounded_5758.py`); re-measured 2026-11-20: batch 8 is four times the memory for the
   LSTM readers and no faster. TrOCR's batch is still the fixed 8 (`readers.kinds.trocr-is-measured-and-bounded`, [GAP]).
 - `readers.memory.guard-knows-the-reader` — **[OK]** (#6212 → #6819) the memory a Kraken page asks for before it starts
-  counts the reader, from its measured peak (`readers.catalogue.card-memory-is-measured`). The line finder's figure is
-  0.5 GB plus 0.6 GB a megapixel of the network's input (`kraken_runtime.kraken_need_bytes`); a reading of given lines
-  without a page size asks 2.5 GB cold, 0.8 GB with the models loaded. Built: when the reader is a seed card's, the
-  page asks the larger of that figure and the card's peak, loaded or not; a reader no card names (a trained one) is
-  asked as before (`fichero-server/tests/unit/llm/test_kraken_guard_sized_by_the_page_perf1.py`).
+  counts the reader, from its measured peak (`readers.catalogue.card-memory-is-measured`); today the guard is sized for the
+  line finder (`kraken_runtime.kraken_need_bytes`: 0.5 GB plus 0.6 GB a megapixel of the network's input) and a
+  reading of given lines asks 2.5 GB cold, 0.8 GB with the models loaded, whatever the reader: a reader that peaks at
+  10.7 GB is let in on 2.5. Built: when the reader is a seed card's, the page asks the larger of the line finder's figure and the card's peak, loaded or not; a reader no card names (a trained one) is asked as before (`fichero-server/tests/unit/llm/test_kraken_guard_sized_by_the_page_perf1.py`).
 - `readers.memory.wide-line-shapes-are-bounded` — **[GAP]** (#6212 → #6819) a line whose outline is far taller than its
   writing (an imported shape, a merged line) is read from a bounded cut, so one page cannot take ten times the
   memory of its neighbours. Cause to confirm in the build: the LSTM readers' line extractor on the notarial page's
