@@ -1315,7 +1315,7 @@ that day). How to read it:
 #### Step 5.2 — Declared signs and sign lists; the project's language first; mojibake repair (#4939, #5708, #3077)
 - Behaviours: `source.sign.declared`, `source.lang.project-language-first`, `storage.mojibake-surface-only`, `source.sign.list-authority`, `source.sign.project-list`
 - Tests: fichero-server/tests/unit/api/test_declared_signs.py, fichero-server/tests/unit/workflows/test_names_read_in_the_projects_language_5708.py
-- Lines in: `languages-scripts-signs.md`, `build-notes-identity-and-storage.md`
+- Lines in: `languages-scripts-signs.md`, `source-model.md`
 - Size: M
 
 #### Step 5.3 — The font of each script, resolved from the source, the recipe and the project (#5210)
@@ -1335,7 +1335,7 @@ that day). How to read it:
 #### Step 6.1 — The format harness, TEI and MEI, a folder of pages with their PAGE or ALTO files; the test corpus and the survey's uncovered libraries (#4943, #4945, #5132, #5248, #4498)
 - Behaviours: `source.format.reuses-the-one-stream`, `source.format.round-trip-tei`, `source.format.package-folder`, `source.format.corpus-fills-the-missing-shapes`, `survey.box-libraries-commentary`
 - Tests: fichero-server/tests/unit/importers/test_pairing_ignores_case.py, fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py, fichero-server/tests/unit/importers/test_folder_of_images_and_layout.py
-- Lines in: `formats-and-training.md`, `source-survey.md`
+- Lines in: `formats-and-training.md`, `models-chains-and-projects.md`
 - Size: M
 
 #### Step 6.2 — W3C, packages, columnar and geographic formats; Export Page As (#4946, #5126, #5125, #5162)
