@@ -109,7 +109,7 @@ struct ModelsProviderKeyTests {
         #expect(await store.saveKey(type: "openai", key: "SENTINEL-NOT-A-KEY-9f3a"))
         #expect(store.keyChecks["openai"] == .failed("Key refused"))
         #expect(ModelsProviderPage.checkWords(.failed("Key refused")) == "Key refused")
-        #expect(store.keyAlert == nil)
+        #expect(store.alert == nil)
         #expect(store.savedKeys["openai"] == "••••9f3a")
     }
 
@@ -138,7 +138,7 @@ struct ModelsProviderKeyTests {
                                                                       libraryPath: "/tmp/key.fichero"))
         let unreachable = ModelsProvidersStore(service: service)
         #expect(await !unreachable.saveKey(type: "openai", key: "SENTINEL-NOT-A-KEY-9f3a"))
-        #expect(unreachable.keyAlert != nil)
+        #expect(unreachable.alert?.title == "The key could not be saved")
         #expect(unreachable.savedKeys["openai"] == nil)
     }
 
