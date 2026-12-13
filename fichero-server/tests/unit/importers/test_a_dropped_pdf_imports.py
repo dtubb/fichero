@@ -1,9 +1,9 @@
 """A dropped PDF becomes a document whose text is searchable (#2386, `importer.pdf-import-from-link-and-drop`).
 
-WHY: the maintainer reported that a PDF did not import by drag and drop. A copy drop reaches the engine as an
-upload (`POST /api/documents/import`), a link drop as a path (`POST /api/ingest/file`), and neither route had a
-test with a real PDF: every other case sends a missing path or bytes that are not a PDF. If this regresses, the
-most common research file lands as nothing, or as a row without its text.
+WHY: the maintainer reported that a PDF did not import by drag and drop. A copy drop and a link drop both reach
+the engine as a path (`POST /api/ingest/file`, in the drop's mode), and the route had no test with a real PDF:
+every other case sends a missing path or bytes that are not a PDF. If this regresses, the most common research
+file lands as nothing, or as a row without its text.
 """
 
 from __future__ import annotations
@@ -35,8 +35,7 @@ def _text_of(db, document: dict) -> str:
 def test_a_pdf_dropped_as_a_copy_is_a_document_with_its_text(db, client, tmp_path):
     source = _pdf(tmp_path / "Escritura 172.pdf")
 
-    with source.open("rb") as handle:
-        response = client.post("/api/documents/import", files={"file": (source.name, handle, "application/pdf")})
+    response = client.post("/api/ingest/file", json={"path": str(source), "mode": "copy"})
 
     assert response.status_code == 200, response.text
     document = response.json()
