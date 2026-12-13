@@ -162,7 +162,7 @@ find and add one.
   choosing one opens its key or address step in the detail pane and saves to the one key store (#5369). A + in the window's
   toolbar and an "Add Provider…" button in an empty Local or Cloud section open the same page. *Tests:*
   ModelsProviderLogosTests (the sections).
-- `models.providers.add-button-at-sidebar-foot` — **[OK]** (#6588; owner 2026-12-08; app) the sidebar has an "Add Provider"
+- `models.providers.add-button-at-sidebar-foot` — **[OK]** (#6588; owner 2026-12-08; app; superseded by the owner's ruling of 2026-12-13, `models.add.one-plus-menu` in `models-and-compute-window.md`: the foot holds one + pop-up and a −, and Provider… is its first entry, opening the same page) the sidebar has an "Add Provider"
   button at its foot (a + with its label, the macOS sidebar footer). It opens the find-and-add page in the detail pane,
   never a sheet; the toolbar + and the empty-section button open the same page (`models.providers.add-page-local-and-cloud`). *Built:* the button in the sidebar's bottom inset selects the find page; it opens the add page with step 2.3. The item-to-page rule is `ModelsWindowModel.detail(for:)`. *Test:* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift`.
 - `models.providers.add` — **[PARTIAL]** (#6588; app) picking an available provider, or the foot button, opens the add flow in the

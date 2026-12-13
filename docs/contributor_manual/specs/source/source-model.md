@@ -1198,6 +1198,18 @@ that day). How to read it:
 - Lines in: `languages-scripts-signs.md`, `build-notes-identity-and-storage.md`
 - Size: M
 
+#### Step 5.3 — The font of each script, resolved from the source, the recipe and the project (#5210)
+- Behaviours: `source.fonts.per-script`, `source.fonts.chosen-at-three-levels`, `source.fonts.every-script-of-the-project`
+- Tests: test_font_resolves_source_recipe_project.py (to write), fichero-server/tests/unit/recipes/test_transcription_font_from_script_and_period.py
+- Lines in: `languages-scripts-signs.md` ("Fonts": the engine half; owner 2026-12-13)
+- Size: M
+
+#### Step 5.4 — The font set in Set Up, in the recipe and in the Inspector; no pane chooses one; every surface draws it (#5210)
+- Behaviours: `source.fonts.set-in-set-up-recipe-and-inspector`, `source.fonts.pane-keeps-size-only`, `source.fonts.drawn-the-same-everywhere`
+- Tests: FontChoiceSurfacesTests, ReadingFontEverywhereTests (fichero/Tests/Unit/general/Models/, to write); fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift, fichero/Tests/Unit/general/Models/TranscriptionFontWiringShapeTests.swift (changed)
+- Lines in: `languages-scripts-signs.md` ("Fonts": the app half, after Step 5.3's resolver)
+- Size: M
+
 ### Stage 6 — Formats (slice 11)
 
 #### Step 6.1 — The format harness, TEI and MEI, a folder of pages with their PAGE or ALTO files; the test corpus and the survey's uncovered libraries (#4943, #4945, #5132, #5248, #4498)
@@ -1256,8 +1268,8 @@ that day). How to read it:
 - Lines in: `editable-reader.md`, `ui/segment-editor.md`, `segment-editor.md`
 - Size: M
 
-#### Step 7.8 — The line editor on the Segments strip and on the image; a font for each script (#5209, #5211, #5210)
-- Behaviours: `source.lineeditor.one-path`, `source.lineeditor.on-the-image`, `source.fonts.bundled`, `source.lineeditor.strip`, `source.fonts.per-script`
+#### Step 7.8 — The line editor on the Segments strip and on the image; the bundled fonts on every surface (#5209, #5211, #5210)
+- Behaviours: `source.lineeditor.one-path`, `source.lineeditor.on-the-image`, `source.fonts.bundled`, `source.lineeditor.strip` (where a font is chosen and how it cascades is Steps 5.3 and 5.4)
 - Tests: to write (these lines name no test file yet)
 - Lines in: `line-editor.md`, `languages-scripts-signs.md`
 - Size: M

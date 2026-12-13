@@ -255,6 +255,25 @@ Structured fields: exact match per field, and CER of the field's text. Document 
 (`finddocs.*`): boundary precision and recall against accepted boundaries, and the kind's accuracy.
 Each is the kind's standard figure; none is invented here.
 
+**The measures, by name (this section is their one home; owner 2026-12-13).** Every figure a person is shown is one of
+these, computed by one function each, named with its policy and its range, and said in plain words beside its name.
+
+| Measure | What it counts | Shown as | For | State |
+| --- | --- | --- | --- | --- |
+| CER | character edits over the reference's characters, under a named policy | "errors per 100 characters" | readers, correctors, any text against checked text | built (`transcription_accuracy.character_error_rate`) |
+| WER | word edits over the reference's words, same policy; none for a script that does not space its words | "errors per 100 words" | readers | built twice, under no policy |
+| chrF | character n-gram F-score (Popović 2015; n up to 6, β = 2), no tokeniser | "match with the checked translation, 0 to 100" | translation (`designer.translate.measured-with-chrf`), and a reading in a script with no word spaces, beside CER | not built |
+| Lines found | precision and recall of lines at a stated overlap, and the CER of reading the lines found | "found 57 of 61 lines, 3 extra" | line finders | part built (`bakeoff.score_lines`) |
+| mAP50, precision and recall per kind | Ultralytics' validation at IoU 0.5 | "found 9 of 10 regions" | layout | not built |
+| Precision, recall, F1 | per kind, on start, end and kind | "found 8 of 10 names, 1 wrong" | names, statements, links (`kg.teach.*`) | not built |
+| Exact match per field | a field right or wrong, and the CER of its text | "7 of 9 fields right" | structured fields | not built |
+| Agreement | 1 less the CER between two readings, each way | "the two readers agree on 93 of 100 characters" | readers with no checked text | built (`samples._similar`) |
+| Seconds a page, peak memory | measured in the run | "12 s a page, 2.2 GB" | every candidate | built (`readers.bakeoff.time-and-memory-beside-error`) |
+| The range | the interval a figure would fall in on other pages of the same hand (bootstrap over pages), and the project's noise band | "4.2% (3.1 to 5.6)" | every error figure | band built, range not |
+
+A figure with no checked text behind it is never called an error. BLEU and other word n-gram scores are not used:
+they need a tokeniser per language, and the pages are in any language.
+
 **Not read is not 100%.** A candidate that returned no text, or read fewer than the stated share of
 pages, is "not read" or "not measured" with why, and never sums as a 100% error (#5531, built).
 
@@ -307,6 +326,71 @@ Every evaluation keeps, beside its totals, the material to see what went wrong:
   automatic training in setup (`source.recipe.train-never-automatic`).
 - **The reasons A/B:** answer-only against reasoning students, the same pages and scorer, with
   seconds a line and errors on uncertain lines beside CER and WER; adopted only beyond the band.
+
+### The bake-off, end to end: the one flow, and why it does not work today (owner 2026-12-13)
+
+The owner's finding, paraphrased: comparing readers on a person's own pages has never worked from start to finish in
+the app, and it matters more than any single reader. This section is the ONE home of the flow a person walks and of
+its acceptance test. The rules it rests on are the `training.ab.*` and `training.eval.*` lines of this file; the
+look of the Set Up stage page is `designer.compare.*` (`source/recipe-designer.md`); the kinds of reader that take
+part are `readers.kinds.*` (`source/readers.md`); the older `source.try.*` lines (`source/models-chains-and-projects.md`,
+section 8a) keep their ids and point here. The steps that build it are Stage 0 of `source/readers.md`, in tier 4 of
+`build-order.md`. The words Recipe, Step and Tool are `source/processing-model.md`'s: a comparison is of the
+candidates for one step's tool.
+
+**The flow, the same wherever it starts.**
+
+1. **Where it starts.** On a step that has two or more candidates able to run: the step's page in Set Up (Compare on
+   These Pages), the step in the Recipes window and in the project's Inspector (Compare Readers…), and the Models
+   window (Compare… on two or more selected models, `models.compare.*`). One comparison, whatever the door.
+2. **Before anything runs, a sheet says what will happen.** The pages (the sample pages proposed, or the ones the
+   person picks); each reader that takes part, where it runs and what it costs on these pages, and each one that
+   cannot, with why (not downloaded, with Download beside it; its licence not accepted; the pages may not leave this
+   Mac); and what can be measured. With enough corrected lines on the pages, an error rate; with too few, the sheet
+   says so in one sentence ("These pages have 40 corrected lines on 1 page. The readings will be shown side by side,
+   with no error rate. Correct 60 more lines on one more page to get one.") and the comparison still runs. A reader
+   that is paid for is never started without the person's yes to the price on the sheet.
+3. **It runs as one job in Activity,** a row per reader and page beneath it; the sheet closes and the person may carry
+   on. The place it was started from shows where it is, in words, and Stop.
+4. **The result is one table, in the engine's order.** A row per reader: errors per 100 characters with the range and
+   the policy, errors per 100 words, time a page, peak memory, cost for the whole set, and why a row has no figure.
+   Above it one sentence names the result: the reader that reads best, or that two are too close to call, or why
+   there is no winner. A row opens the readings beside the page (See the Readings) and its worst lines. Without
+   truth the same table has the readings and the agreement between readers, and no error column.
+5. **Use This** on a measured row sets the step's reader for the project, says so in one line with Undo, and the
+   step shows the new reader with the reason ("chosen in the comparison on your pages: 4.2% on 119 lines"). The
+   next run of the step reads with it.
+6. **It is kept.** The step lists its comparisons, newest first; each opens its table again and can be run again on
+   the same pages, with the readers that have arrived since.
+
+**Why it does not work today (read from the code 2026-12-13, `origin/integration` eaefbb5122).** The engine's own
+route chain passes its unit test (`fichero-server/tests/unit/recipes/test_compare_in_setup_works_5727.py`), with the
+reader faked and the job run by hand. What a person meets is this:
+
+| # | Where a person is stopped | Evidence | Fixed by (`source/readers.md`) |
+|---|---|---|---|
+| 1 | "Compare" is two tools with two jobs, two kept records and two tables. Set Up's Compare on These Pages runs the stage's steps on copies of the sample pages (`try-a-stage`); the bake-off reads corrected lines (`evaluate-models`). The first hands over to the second only when no candidate is ticked. | `fichero-server/src/fichero_server/recipes/samples.py:345` | Step 0.1 |
+| 2 | The app always ticks a candidate before the button can be pressed, so from Set Up the bake-off is never the tool that runs. | `fichero/fichero/Models/SetupStageTryStore.swift:34-38`, `fichero/fichero/Views/Onboarding/Stages/SetupStagePage.swift:217` | Step 0.1, 0.4 |
+| 3 | If the hand-over does happen, the engine answers with the whole table under `comparison`; the app reads only its state and reason, and the stage page draws columns only from `candidates`, which that answer does not carry. A spinner, then nothing. | `fichero-server/src/fichero_server/recipes/samples.py:204-207`; `fichero/fichero/Models/SetupStageTryStore.swift:217-220`; `fichero/fichero/Views/Onboarding/Stages/SetupStageSamples.swift:137-139` | Step 0.1, 0.4 |
+| 4 | In Set Up the bake-off's table is never mounted: the step shows one caption, "It can run now, from the Inspector." | `fichero/fichero/Views/Onboarding/RecipeStepsView.swift:71-81`; `fichero/fichero/Models/BakeoffStore.swift:79-84` | Step 0.4 |
+| 5 | In the Inspector the whole block is hidden until the project has 100 corrected lines on 2 pages. Below that there is no button, no count and no word about what would make it appear. | `fichero/fichero/Models/BakeoffStore.swift:75`; `fichero/fichero/Views/Onboarding/BakeoffSection.swift:55`; `fichero-server/src/fichero_server/recipes/bakeoff.py:52-53` | Step 0.4 |
+| 6 | Below the threshold the engine runs nothing at all: no readings side by side, no provisional figure. The stage Try counts the threshold on the 3 to 5 sample pages only, the Inspector on the whole project, so the two disagree about whether it is ready. | `fichero-server/src/fichero_server/recipes/bakeoff.py:399-401`; `fichero-server/src/fichero_server/recipes/samples.py:450-454` | Step 0.1 |
+| 7 | Nothing says who will take part or what it costs before the button. The engine works it out (`next_run`); the app never reads it. Compare Readers sends no body, so on a project that allows the cloud, paid readers start with no price shown and no yes asked (the stage Try asks; the bake-off does not). | `fichero-server/src/fichero_server/recipes/bakeoff.py:270-296`; `fichero/fichero/Models/BakeoffStore.swift:103-113`, `:142-149`; `fichero-server/src/fichero_server/api/routes/system/recipe_cloud_cap.py:269-305` | Step 0.2, 0.4 |
+| 8 | The person cannot choose the readers or the pages: `named` and `page_ids` exist on the route and are never sent. | `fichero-server/src/fichero_server/api/routes/system/recipe_cloud_cap.py:109-118`; `fichero/fichero/Models/BakeoffStore.swift:147-149` | Step 0.4 |
+| 9 | The result never names a winner. The engine's `winner`, `winner_granularity` and `recommendation` are in the answer; no view reads them (only `no_winner_why` is drawn). The person must work out the result from the order of the rows. | `fichero-server/src/fichero_server/recipes/bakeoff.py:633-641`; `fichero/fichero/Views/Onboarding/BakeoffSection.swift:96-106`, `:135-159` | Step 0.5 |
+| 10 | Readers the recipe can run cannot be compared: a reader Fichero trained, a TrOCR reader and a Kraken reader on the Hub belong to no family, and Tesseract, entered as the baseline for print, is always "the evaluation job cannot read with this kind of model yet". After a hand is taught, its new reader cannot be put beside the others. | `fichero-server/src/fichero_server/recipes/bakeoff.py:76-93`, `:103-107`, `:180-193` | `source/readers.md` Step 2.2 |
+| 11 | A recipe whose reading step reads the page (not the line) has no comparison: the bake-off knows two steps, and the app offers it only on those. | `fichero-server/src/fichero_server/recipes/bakeoff.py:50`, `:561`; `fichero/fichero/Models/BakeoffStore.swift:23-25`; `fichero/fichero/Views/Onboarding/BakeoffSection.swift:23-29` | Step 0.2 |
+| 12 | The stage Try's error figure is not the bake-off's: it scores the text of the whole page against only the lines a person corrected, so a page with ten corrected lines of forty reads as mostly wrong. | `fichero-server/src/fichero_server/recipes/samples.py:743-764`, against `fichero-server/src/fichero_server/training/evaluation.py:343-350` | Step 0.1 |
+| 13 | The three bake-off routes do their work on the engine's event loop: listing counts the truth twice, exporting every corrected page as PAGE XML each time, and the app asks on every showing of the step. On a project with many corrected pages the engine stops answering anything else while it counts; until Vision's start-up check has run, Apple Vision is listed as not available. | `fichero-server/src/fichero_server/api/routes/system/recipe_cloud_cap.py:311-329`, `:269-305`; `fichero-server/src/fichero_server/recipes/bakeoff.py:274`, `:335-346`; `fichero-server/src/fichero_server/training/evaluation.py:338`, `:161-175`; `fichero/fichero/Views/Onboarding/BakeoffSection.swift:60-62` | Step 0.2 |
+| 14 | A project with two languages has its readers told only the first in alphabetical order. | `fichero-server/src/fichero_server/recipes/bakeoff.py:407` | Step 0.3 |
+| 15 | Use This for the line finders is refused by the app for every finder whose card id does not begin `kraken:`, where the engine accepts Apple Vision's lines; the engine applies a folder's reader at Start (`fichero-server/src/fichero_server/recipes/start.py:849`), and the app's folder scope can never be set, so Use This for one folder cannot be chosen (the comment beside it is out of date). | `fichero/fichero/Models/BakeoffStore.swift:289-292`, against `fichero-server/src/fichero_server/recipes/bakeoff.py:670`; `fichero/fichero/Views/Onboarding/BakeoffSection.swift:36`, `:107-108` | Step 0.5 |
+| 16 | No test runs the flow as a person does. The engine tests replace the reader and the scheduler; the Swift tests cover the store's sentences; there is no test of the app's path from the button to a changed step, and none with a real reader. | `fichero-server/tests/unit/recipes/test_bakeoff_readers.py:53`, `:74`, `:99`; `fichero/Tests/Unit/general/Models/BakeoffStoreTests.swift` | Step 0.6 |
+
+Two more are faults of measurement, not of the flow, and are fixed with the measures (`training.eval.one-distance`):
+a second character error rate with no policy (`fichero-server/src/fichero_server/training/one_trainer.py:26-30`) and
+the compare-readings route's own distances (`fichero-server/src/fichero_server/api/routes/document/compare_readings.py:280`,
+`:313`); and two word error rates, neither under a policy (`fichero-server/src/fichero_server/training/evaluation.py:464`,
+`fichero-server/src/fichero_server/training/reasons_ab.py:94`).
 
 ## Behaviors
 
@@ -511,6 +595,33 @@ Every evaluation keeps, beside its totals, the material to see what went wrong:
   (`fichero-server/src/fichero_server/training/reasons_ab.py` `_word_edits`). Not built: the words are split on
   whitespace as written, under no named policy (so case and punctuation always count), and two word edit distances
   exist where the line asks for one.
+- `training.eval.one-distance` — **[BROKEN]** (#5441, #5545) there is one character edit distance under a named
+  policy and one word edit distance under the same policy, and every figure in the engine calls them. *Today:* a
+  second CER with no policy scores a training package (`fichero-server/src/fichero_server/training/one_trainer.py:26-30`),
+  the compare-readings route sums raw distances of its own
+  (`fichero-server/src/fichero_server/api/routes/document/compare_readings.py:280`, `:313`), and the word distance
+  exists twice (`training.eval.wer-beside-cer`). Acceptance: a test that walks the engine's source finds one caller
+  of the raw distance outside `transcription_accuracy.py`: none; the same two strings score the same CER from the
+  evaluation, the stage comparison, the compare-readings route and the training package. *Tests (to write):*
+  `test_one_distance_everywhere.py`.
+- `training.eval.chrf` — **[GAP]** (#5545, #6052) chrF is computed by one function in `transcription_accuracy.py`
+  (character n-grams to 6, β = 2, under the same named policies; no new dependency), kept beside CER on every
+  evaluation row of a text step, and is the measure of a translation step (`designer.translate.measured-with-chrf`
+  in `source/recipe-designer.md` names its use; this line owns the function). Acceptance: the function gives 100 for
+  identical strings, 0 for strings sharing no n-gram, and the published reference values for three fixed pairs; a
+  bake-off row of a page in a script with no word spaces carries chrF where its WER is absent. *Tests (to write):*
+  `test_chrf.py`.
+- `training.eval.every-figure-has-its-range` — **[GAP]** (#5441, #5692) an error figure is shown with the range it
+  would fall in on other pages (a bootstrap over the pages scored, 1,000 draws, the 5th to the 95th percentile),
+  and with fewer than 5 pages or 100 lines it is marked "provisional: N lines on M pages" and names no winner.
+  Acceptance: a row scored on 12 pages carries `cer`, `cer_low` and `cer_high`; one scored on 2 pages carries
+  `provisional` true and the table's sentence is "too few lines to call". *Tests (to write):*
+  `test_error_figures_carry_a_range.py`.
+- `training.eval.figures-in-plain-words` — **[GAP]** (#5441; app) every surface that shows a measure shows it by
+  the table above: the plain words first ("errors per 100 characters"), the name (CER) and the policy in its help,
+  and never a bare percentage with no noun. Acceptance: the bake-off table, the Models window's card, the step's
+  row and the Reader's Inspector use the same column titles for the same measures, from one Swift type. *Tests (to
+  write):* `MeasureWordsTests` in fichero/Tests/Unit/general/Models/.
 - `training.eval.not-read-is-not-100` — **[OK]** (#5531) a candidate that returned no text or too little is
   "not read" with why, one that read too few pages "not measured", and neither sums as 100% error or wins.
   Built: `fichero-server/src/fichero_server/training/evaluation.py` `judge_page`, `measured`,
@@ -596,6 +707,76 @@ Every evaluation keeps, beside its totals, the material to see what went wrong:
 - `training.ab.reasons` — **[PARTIAL]** (#4642) answer-only against reasoning students on the same pages
   and scorer, with seconds a line and errors on uncertain lines beside CER and WER, adopted only beyond
   the band; built in the engine (`distill.reasoning.ab-decides`); not in the one bake-off table nor the app.
+
+- `training.ab.one-compare` — **[BROKEN]** (#5727) there is one comparison of a step's candidates: one start
+  route, one kind of job, one kept record and one table, whatever door it was started from. It is there for
+  every reading step a recipe can hold, the step that reads a line and the step that reads a page alike. What the pages hold
+  decides what it can say, not which tool runs: with enough corrected lines each reader's rows carry error figures;
+  with fewer they carry the readings, the agreement between readers and a provisional figure
+  (`training.eval.every-figure-has-its-range`), and the answer says how many more corrected lines give a firm one.
+  The threshold is counted on the pages compared, by one function. *Today:* rows 1, 2, 3, 6 and 12 of the table
+  above. Acceptance: the same request on sample pages with 0, 40 and 120 corrected lines returns the same shape,
+  with readings only, then provisional figures and no winner, then figures and a winner; Set Up's stage page and
+  the Inspector show the same record. *Tests (to write):*
+  `test_one_compare_with_and_without_truth.py`.
+- `training.ab.says-who-and-the-cost-first` — **[BROKEN]** (#5727, #5718) before a comparison starts, the person
+  is shown every reader that will take part, where it runs and what it costs on these pages, and every one that
+  will not, with why and the one action that would let it (Download, Accept the Licence, Allow These Pages to
+  Leave); a comparison with a paid reader starts only with the person's yes to the total, and the start route
+  refuses (402) without it. The person can untick a reader, add one by name and choose the pages. *Today:* rows 7
+  and 8. Acceptance: on a project that allows the cloud, `POST /api/recipes/project/bakeoffs` with a cloud reader
+  and no `cost_ok` answers 402 with the price and starts no job; the sheet's list is the engine's `next_run`.
+  *Tests (to write):* `test_bakeoff_asks_before_a_paid_reader.py`;
+  `CompareSheetTests` in fichero/Tests/Unit/general/Models/.
+- `training.ab.engine-stays-answering` — **[BROKEN]** (#5779, #5727) listing, starting and reading a comparison
+  never hold the engine's event loop: the three routes do their work on a worker thread as the stage Try's does,
+  the count of corrected lines reads the lines' rows and exports no page, and one listing counts once. Acceptance:
+  with 300 corrected pages, `GET /api/recipes/project/bakeoffs` answers in under 500 ms and a `GET /api/health`
+  sent during it answers in under 100 ms; Apple Vision is listed as a reader as soon as the engine is up. *Today:*
+  row 13. *Tests (to write):* `test_bakeoff_routes_leave_the_loop.py`;
+  a case in `fichero-server/tests/perf/` for the 300 pages.
+- `training.ab.offered-on-the-step` — **[BROKEN]** (#5727, #6048, #6051) outside Set Up, a step with two or more
+  candidates always shows the comparison's one line: Compare Readers… when it can run; when the pages hold too few
+  corrected lines, the same button with the sentence of what it will show ("readings side by side; an error rate
+  after 60 more corrected lines on 1 more page") and Correct Lines…, which opens the unsure lines of the sample
+  pages in the Reader. With no line corrected yet, the sentence says what a corrected line is. In Set Up the stage
+  page's Compare on These Pages is the same comparison (the owner's ruling of #6016 stands: no second block in
+  onboarding). *Today:* rows 4 and 5. Acceptance: a project with 40 corrected lines shows the button and the
+  sentence in the Inspector; pressing it shows readings side by side. *Tests (to write):*
+  `CompareOfferedOnTheStepTests` in fichero/Tests/Unit/general/Models/.
+- `training.ab.result-names-the-winner` — **[BROKEN]** (#5727, #5922) the table is headed by the engine's one
+  sentence (the recommendation, "too close to call", or why there is no winner), the winning row is marked, each
+  row's figures are the measures of "Evaluation" in their plain words, and a row opens its readings beside the
+  page and its worst lines. Use This on the line finders is offered wherever the engine accepts it, and Use This
+  for one folder is offered when the comparison was started on a folder (a run applies a folder's reader,
+  `source.recipe.per-folder`). *Today:* rows 9 and 15.
+  Acceptance: a finished comparison with a winner shows its sentence and a mark on that row; the app refuses Use
+  This only where the engine's answer says so. *Tests (to write):* `CompareResultTests` in
+  fichero/Tests/Unit/general/Models/.
+- `training.eval.compare-views-show-the-figures` — **[BROKEN]** (#5900, #5665; app) the views that put readings
+  side by side show the figures the engine sends with them: each candidate's error rate, seconds and cost in the
+  compare-readers view, and each reader's error against the person's corrections in the view of where the readers
+  disagree. *Today:* the compare view reads only whether a candidate was not measured
+  (`fichero/fichero/Models/CompareViewModel.swift:136`), and the disagreement model drops the engine's
+  `against_corrected` (`fichero/fichero/Models/ReadingDisagreement.swift:59-63`). The route that scores one pass
+  against another has no caller in the app and calls its figure an error whenever a free-text field is filled
+  (`fichero-server/src/fichero_server/api/routes/document/compare_readings.py:88-129`). Acceptance: with a
+  corrected page, the compare view's column head for each reader carries its errors per 100 characters; with none
+  it carries the agreement and no error. *Tests (to write):* `CompareViewFiguresTests` in
+  fichero/Tests/Unit/general/Models/.
+- `training.ab.works-end-to-end` — **[GAP]** (#5727) the acceptance of the whole flow, run as a person runs it.
+  **Engine, with real readers:** on the open test corpus's project (four pages with 120 corrected lines), through
+  the running engine's own scheduler, with a Kraken reader and Apple Vision installed on the runner Mac: the plan
+  names both, the job runs to done, both rows are measured with CER, WER, seconds and memory, a winner is named,
+  Use This sets the step, and a Start of the recipe on a fifth page reads it with that reader (the reading's
+  provenance names it). **App:** a UI test on a seeded library presses Compare Readers… on the reading step in the
+  Inspector, sees the sheet list two readers at no cost, presses Compare, sees the job in Activity, then the table
+  with its sentence and the marked row, presses Use This, and sees the step name the new reader; ⌘Z gives the old
+  one back. **Below the threshold:** the same UI test on a library with 40 corrected lines sees readings side by
+  side and the sentence that says how many more lines give an error rate. It runs nightly on a runner Mac with a
+  screen, not in the fast tier. *Tests (to write):* `test_bakeoff_real_readers_e2e.py`;
+  `CompareReadersUITests` in fichero/Tests/UI/mac/. This line takes over what `source.try.compare-in-setup-works`
+  left open (the live failure never reproduced).
 
 ## Test matrix
 

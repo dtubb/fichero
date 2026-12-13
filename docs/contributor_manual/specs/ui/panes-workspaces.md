@@ -779,7 +779,9 @@ the browse→read flow down the centre.
   icons; a Focus button on every head (`PaneFocusButton`). #7103 also took Pane Options ▸ out and put Font ▸ in the bars;
   the owner's later ruling (2026-11-28) keeps Pane Options ▸, holding Font ▸ (`TranscriptionFontMenu`) and Order ▸ only:
   what a page shows is Metadata, so Source's overlays are the bottom bar's Metadata (`SourceShowMenuContent` there, with its
-  own tooltip). *Built (#6741, 2026-11-28):* Pane Options ▸ Order ▸ holds the
+  own tooltip). *Superseded for Font (owner 2026-12-13):* a pane chooses no font; the font is set in Set Up, in the
+  recipe or on the source, and Pane Options ▸ keeps Order ▸ only (`source.fonts.pane-keeps-size-only` in
+  `source/languages-scripts-signs.md`, which is where the font's rule lives). *Built (#6741, 2026-11-28):* Pane Options ▸ Order ▸ holds the
   Layout Order (Segments) pane's order picker: its orders, New Order…, New Flow…, Continue a Flow Here ▸, Delete This
   Order… (`ReadingOrderMenuContent`), sharing one state with the list's picker (`ReadingOrderPickerModel`), which keeps the
   dialogs and Previous / Next; the Inspector's Order list keeps its own menu. *Owner ruling 2026-11-28, later:* the layout order is chosen at the list's own head as well, its name the menu as before; both menus are the one list, one state.

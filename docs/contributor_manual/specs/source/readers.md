@@ -12,6 +12,12 @@
 > `source/ground-truth.md` (what counts as truth) and `source/segments-and-geometry.md` (reading order). This file owns
 > THREE things: the list of reader kinds and what each can be asked; the reader a script starts with, from measurement;
 > and what a comparison of readers must measure beside the error rate (time, memory, the whole page).
+> Added 2026-12-13 (owner): a fourth, the rule that the readers offered follow the languages and scripts the person
+> chose, with no case written for one language or script ("The readers offered follow the languages and scripts chosen").
+> The comparison's one flow, its measures and why it does not work today are `compute/training-and-evaluation.md`'s ("The
+> bake-off, end to end", "Evaluation: one scorer"); this file's Build order holds the steps that repair it (Stage 0),
+> because this milestone is where tier 4 of `build-order.md` builds the readers. Recipe, Step and Tool are the words of
+> `source/processing-model.md`.
 > Tags: **[OK]** built and pinned · **[PARTIAL]** exists in part · **[GAP]** designed, not built · **[BROKEN]** built and
 > contradicting the line. Every non-[OK] line cites an issue; "→ #N" names the issue filed for the line.
 
@@ -202,7 +208,8 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   (10.5281/zenodo.21788405, Apache-2.0; half the time a line, 1 to 9 points worse). The printed Arabic-script, printed Syriac and printed Greek
   readers are not seeded: they read manuscripts at 60 to 85%. Today: three Kraken readers
   (`recipes/seed/cards.yaml`); the rest are found only online.
-- `readers.catalogue.fraktur-and-nastaliq-get-ppocr` — **[OK]** (#5516, #6752 → #6818) Fraktur print starts with the reader
+- `readers.catalogue.fraktur-and-nastaliq-get-ppocr` — **[OK]** (#5516, #6752 → #6818; two instances of the general rule,
+  `readers.offered.a-card-for-each-script-with-its-figures`, which holds for every script) Fraktur print starts with the reader
   measured best on it and a nastaliq page is offered a reader. Today (rules run on the seed cards 2026-11-20): Fraktur
   gets McCATMuS first (measured 24% against 1.6% for PP-OCRv6, whose card does not list `Latf`), and `Aran` gets "no
   model fits" (`assemble._OTHER_STYLES` refuses an `Arab` card) though PP-OCRv6 reads nastaliq print at 6.3% and a
@@ -222,6 +229,100 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   Syriac and nastaliq; 1800 for Latin book pages). Built: the table and its test
   (`tests/unit/llm/test_kraken_script_defaults_6752.py`). Not built: nothing calls `segmenter_defaults`, so every run
   uses the bundled base at 1800; measured cost, Hebrew: 4% on given lines, 90% for the page.
+
+### The readers offered follow the languages and scripts chosen (owner 2026-12-13)
+
+The owner's direction, paraphrased: the readers and models a person is offered must follow from the languages
+(Glottolog) and the scripts (ISO 15924) they chose in Set Up, by one general rule, with no case written for a named
+language or script. His earlier ruling for one hand (a nastaliq hand is shown a card that lists the reader for `Aran`
+with its measured figures, and a bake-off on the person's pages decides) is this rule's first instance, built as data
+on a card (`readers.catalogue.fraktur-and-nastaliq-get-ppocr`), and the rule makes it true of every language and
+script. This section is the rule's one home; `source/models-chains-and-projects.md` (`source.recipe.script-reader-first`,
+`source.recipe.no-other-style-substitute`, `source.recipe.no-cross-script-reader`), `source/wide-onboarding.md`
+(`wide.suggest.script-steers-reader-segmenter-training`) and `source/recipe-designer.md` point here.
+
+**The rule.** For every script the person chose, and for the material and period they said:
+
+1. The readers offered are the cards that say they read that script (the card's own list, from its maker or from
+   Fichero's measurement), and, for a step that works on language, that say they cover the chosen languages. What
+   relates one script to another (a variant and its parent, a whole and its parts, a style that its parent's readers
+   do not read) is data: one table of script relations in the seed files, in ISO 15924's own terms, read by every
+   caller. No branch of code names a script, a language or a hand.
+2. The person is shown a card for each script chosen: the readers for it, best measured first, each with its figures
+   (errors per 100 characters on which pages, how many, when; seconds a page; memory), or Not Measured. A script no
+   reader is measured on says so, lists the readers whose cards claim it, and offers to compare them on the person's
+   pages; a script no card claims says so, names the nearest reader as not a substitute, and offers the path of
+   correcting and teaching (`source/read-any-hand.md`).
+3. The default is the best measured reader that fits this Mac; nothing else about the language or script picks it.
+   A comparison on the person's own pages decides (`training.ab.*`), and its winner replaces the default.
+4. The same answers drive everything asked of a reader: the hands offered, the words of the online search, the
+   language and script a vision reader is told, the line finder's settings. Each is read from the chosen codes and
+   from data keyed by those codes.
+
+**Today (read from the code 2026-12-13).** The filter is general: one function refuses or admits a card on its
+stated scripts and languages for the recipe, the finder, the stage comparison and the bake-off
+(`fichero-server/src/fichero_server/recipes/assemble.py:372-397`). Around it sit cases written by name:
+
+| Case written in code | Evidence |
+|---|---|
+| A style its parent's readers do not read is a set with one member, `Aran` | `fichero-server/src/fichero_server/recipes/assemble.py:353`, used at `:367` |
+| Latin accepts a Fraktur-only card by a branch on `Latn` and `Latf` | `fichero-server/src/fichero_server/recipes/assemble.py:365-366` |
+| Simplified and Traditional Han refuse a Japanese or Korean reader by a branch on those codes | `fichero-server/src/fichero_server/recipes/assemble.py:357`, `:369` |
+| The parents and parts of scripts are a table in the rules' code, and a second, different table in the finder's | `fichero-server/src/fichero_server/recipes/assemble.py:462-467`; `fichero-server/src/fichero_server/recipes/discovery.py:77-82`, `:101` |
+| A Latin record whose text says "fraktur" gains `Latf` | `fichero-server/src/fichero_server/recipes/discovery.py:882-883` |
+| The online search's words for nine languages and a handful of scripts are tables in code | `fichero-server/src/fichero_server/recipes/discovery.py:967-993` |
+| The online search is asked by language only; a script reaches it only as a language's usual script | `fichero-server/src/fichero_server/recipes/discovery.py:2225`, `:2299` |
+| The hands are a table in code filed under the parent script, matched by equality: a project that chose `Aran` is offered no hand, and the nastaliq hand is offered only under `Arab` | `fichero-server/src/fichero_server/recipes/hands.py:55-58`, `:96` |
+| The hands route and the app fall back to Latin when no script is given | `fichero-server/src/fichero_server/api/routes/system/recipes.py:819`; `fichero/fichero/Models/RecipeSetupStore+Hands.swift:12` |
+| A chosen hand never filters or ranks a reader; it only adds a tag to the online search | `fichero-server/src/fichero_server/recipes/discovery.py:2264-2275` |
+| A table of default readers per script exists in code and nothing but its test calls it | `fichero-server/src/fichero_server/llm/kraken_script_defaults.py:45-57` |
+| A comparison tells a vision reader one language: the first of the chosen ones in alphabetical order | `fichero-server/src/fichero_server/recipes/bakeoff.py:407` |
+| One seed card carries measured figures per script; every other reader is offered on its makers' average | `fichero-server/src/fichero_server/recipes/seed/cards.yaml:107-111` |
+
+- `readers.offered.from-the-languages-and-scripts-chosen` — **[PARTIAL]** (#6120; owner 2026-12-13; engine) every
+  place a reader or model is offered (the recipe Set Up assembles, the finder, a step's candidates, the comparison's
+  candidates, the Models window's list for a project) asks one function with the chosen scripts (ISO 15924 codes) and
+  languages (the Glottolog languoid, kept as its tag), and offers exactly what it admits. The online search is asked
+  with the scripts as well as the languages, so a project that knows its script and not its language still finds
+  readers. Built: the one filter and its four callers (`assemble._refusal`;
+  `fichero-server/tests/unit/recipes/test_script_variants_match_their_parent_6733.py`). Not built: the search by
+  script. Acceptance: a project with script `Geor` and language Not Sure is offered every card that lists `Geor`, and
+  its online search asks for Georgian-script readers. *Tests (to write):*
+  `test_offered_readers_follow_the_chosen_codes.py`.
+- `readers.offered.no-case-by-name` — **[BROKEN]** (#6120; owner 2026-12-13; engine) no branch of the engine or the
+  app names a script, a language or a hand to decide what is offered. The relations between scripts are one seed
+  table (`script-relations`: parent, parts, and styles not read by the parent's readers), the hands are seed rows
+  each under the script code it is written in, and the search words are seed rows keyed by code; the rules, the
+  finder and the hands read those and nothing else. Adding a script or a hand is a row of data and no change of
+  code. *Today:* rows 1 to 6, 8, 9 and 11 of the table above. Acceptance: a test that reads the source of
+  `recipes/assemble.py`, `recipes/discovery.py`, `recipes/hands.py` and the app's Set Up stores finds no ISO 15924
+  code and no language tag as a string outside the loader of the seed tables; a made-up script code added to the
+  seed table with one card that lists it is offered that card, its hands and its search with no code changed; every
+  case the tests named in this section pin today (Fraktur under Latin, nastaliq apart from naskh, Chinese apart from
+  Japanese) still holds, now from the table. *Tests (to write):*
+  `test_no_script_or_language_named_in_code.py`,
+  `test_a_new_script_is_a_row_of_data.py`.
+- `readers.offered.a-card-for-each-script-with-its-figures` — **[PARTIAL]** (#6752, #6120; owner 2026-12-13; engine +
+  app) for each script chosen the person sees one card: the readers for that script and material, best measured
+  first, each with its measured figures and where they were measured, or Not Measured; the sentence for a script
+  with no measured reader and for a script no card claims; and Compare on My Pages, which opens the comparison with
+  those readers. The default is the first measured reader that fits this Mac. Built: the measured rows on one seed
+  card, read first by the rules and said in the reason (`readers.catalogue.measured-per-script`), and "no reader
+  reads this yet" over 30% (`readers.catalogue.not-usable-is-said`). Not built: the card per script as an answer of
+  the engine and a view of Set Up and of the Recipes window; measured rows on every seeded reader
+  (`readers.catalogue.ppocr-first-then-the-specialist`). Acceptance: a project that chose `Aran` handwriting gets a
+  card that lists the reader whose card states `Aran`, with its figure on nastaliq handwriting and its pages and
+  date, and the button; a project that chose `Latn` and `Hebr` gets two cards; a script with only unmeasured readers
+  says Not Measured on each and still offers the comparison. *Tests (to write):*
+  `test_a_card_for_each_script_chosen.py`; `ScriptReaderCardTests` in
+  fichero/Tests/Unit/general/Models/.
+- `readers.offered.every-chosen-language-reaches-the-reader` — **[BROKEN]** (#5533; engine) what a vision reader is
+  told about a page (its language, script and direction) is the page's own, resolved by the one cascade
+  (`source/languages-scripts-signs.md`, "It cascades"), in a run and in a comparison alike; a project with several
+  languages never has one picked for all its pages. *Today:* the last but one row of the table above. Acceptance:
+  in a project that chose two languages, a comparison's request for a page set to the second names the second.
+  *Tests (to write):* a case in `test_offered_readers_follow_the_chosen_codes.py`.
+  What the instruction says about the material is `readers.kinds.prompt-names-the-material`.
 
 ### What a comparison measures
 
@@ -328,7 +429,66 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   `fichero-server/tests/unit/training/test_evaluation_job.py`). Not built: nothing is kept from an ordinary run, and
   the load time is inside the figure.
 
+## What the person sees
+
+- **The readers for each script chosen** (`readers.offered.a-card-for-each-script-with-its-figures`). *Opener:* Set
+  Up's reading stage, and the reading step in the Recipes window and the project's Inspector; one card for each
+  script the project chose. *Empty:* a script no card claims: the card says no reader reads this script yet, names
+  the nearest as not a substitute, and offers correcting and teaching. *Loading:* the script's name first, its
+  readers when the engine's answer arrives. *Error:* one line saying the readers could not be listed, with Try Again;
+  no stale list. *Acceptance:* each reader is a row with its measured figure, where it was measured, its seconds a
+  page and memory, or Not Measured; the first measured reader that fits this Mac is marked as the default; Compare
+  on My Pages opens the comparison with the card's readers.
+- **The comparison** is `compute/training-and-evaluation.md`'s ("The bake-off, end to end"): its sheet, its table
+  and Use This are described there once.
+
 ## Build order
+
+### Stage 0 — The comparison works, from the button to a changed step (owner 2026-12-13; before Stages 1 to 3)
+
+The lines are `compute/training-and-evaluation.md`'s ("The bake-off, end to end": the flow and the table of why it
+does not work today, whose rows each step names). Engine first (0.1 to 0.3), then the app (0.4 and 0.5), then the
+acceptance (0.6). Step 2.2 of this file (every kind of reader takes part, a trained one too) closes row 10 and comes
+before `source/read-any-hand.md` Step 2.12.
+
+#### Step 0.1 — One comparison: one start, one record, with and without truth; one figure (#5727)
+- Behaviours: `training.ab.one-compare`
+- Tests: test_one_compare_with_and_without_truth.py (to write), fichero-server/tests/unit/recipes/test_compare_in_setup_works_5727.py, fichero-server/tests/unit/recipes/test_stage_compares_candidates_5668.py
+- Lines in: `compute/training-and-evaluation.md` (rows 1, 3, 6 and 12 of its table)
+- Size: M
+
+#### Step 0.2 — Who takes part and what it costs, before the start; the routes leave the event loop (#5718, #5779)
+- Behaviours: `training.ab.says-who-and-the-cost-first`, `training.ab.engine-stays-answering`
+- Tests: test_bakeoff_asks_before_a_paid_reader.py, test_bakeoff_routes_leave_the_loop.py (to write)
+- Lines in: `compute/training-and-evaluation.md` (rows 7, 11 and 13)
+- Size: M
+
+#### Step 0.3 — One distance, chrF, a range on every figure; each page's own language told to the reader (#5441, #5545, #5533)
+- Behaviours: `training.eval.one-distance`, `training.eval.chrf`, `training.eval.every-figure-has-its-range`, `readers.offered.every-chosen-language-reaches-the-reader`
+- Tests: test_one_distance_everywhere.py, test_chrf.py, test_error_figures_carry_a_range.py (to write)
+- Lines in: `compute/training-and-evaluation.md` (row 14 and the two faults of measurement under its table)
+- Size: M
+
+#### Step 0.4 — App: the comparison offered on the step, with its sheet of who, which pages and the cost (#6048, #6051)
+- Behaviours: `training.ab.offered-on-the-step`
+- Tests: CompareOfferedOnTheStepTests, CompareSheetTests (fichero/Tests/Unit/general/Models/, to write); fichero/Tests/Unit/general/Models/BakeoffStoreTests.swift (changed)
+- Lines in: `compute/training-and-evaluation.md` (rows 2, 4, 5 and 8)
+- Depends on: 0.1, 0.2
+- Size: M
+
+#### Step 0.5 — App: the result names its winner in plain words; every compare view shows the figures; Use This where the engine takes it (#5922, #5900)
+- Behaviours: `training.ab.result-names-the-winner`, `training.eval.figures-in-plain-words`, `training.eval.compare-views-show-the-figures`
+- Tests: CompareResultTests, MeasureWordsTests (fichero/Tests/Unit/general/Models/, to write)
+- Lines in: `compute/training-and-evaluation.md` (rows 9 and 15)
+- Depends on: 0.3, 0.4
+- Size: M
+
+#### Step 0.6 — Acceptance: the comparison end to end, with real readers and in the app (#5727)
+- Behaviours: `training.ab.works-end-to-end`
+- Tests: test_bakeoff_real_readers_e2e.py, CompareReadersUITests (fichero/Tests/UI/mac/) (to write)
+- Lines in: `compute/training-and-evaluation.md` (row 16)
+- Depends on: 0.5
+- Size: M
 
 ### Stage 1 — The catalogue says what was measured
 
@@ -347,6 +507,17 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
 - Behaviours: `readers.catalogue.segmenter-defaults-are-applied`
 - Tests: fichero-server/tests/unit/llm/test_kraken_script_defaults_6752.py (extended: a Hebrew page's run loads the 2026 base at 1200)
 - Size: S
+
+#### Step 1.4 — Script relations, hands and search words as seed data; no branch names a script or a language; the search asks by script (#6120)
+- Behaviours: `readers.offered.no-case-by-name`, `readers.offered.from-the-languages-and-scripts-chosen`
+- Tests: test_no_script_or_language_named_in_code.py, test_a_new_script_is_a_row_of_data.py, test_offered_readers_follow_the_chosen_codes.py (to write); fichero-server/tests/unit/recipes/test_script_variants_match_their_parent_6733.py, fichero-server/tests/unit/recipes/test_no_other_style_substitute_4951.py (unchanged, now passing from the table)
+- Size: M
+
+#### Step 1.5 — A card for each script chosen, with its measured figures and Compare on My Pages (#6120, #6752)
+- Behaviours: `readers.offered.a-card-for-each-script-with-its-figures`
+- Tests: test_a_card_for_each_script_chosen.py, ScriptReaderCardTests (fichero/Tests/Unit/general/Models/) (to write)
+- Depends on: 1.4, 0.4
+- Size: M
 
 ### Stage 2 — The comparison measures what a Mac pays
 
