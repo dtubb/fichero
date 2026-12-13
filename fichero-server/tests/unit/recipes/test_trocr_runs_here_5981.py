@@ -243,3 +243,46 @@ def test_economy_htr_reads_on_the_cpu_by_default(monkeypatch):
     economy_htr._TROCR_CACHE.clear()
     economy_htr._load_trocr(REPO)
     assert seen["device"] == "cpu"
+
+
+def test_the_batch_is_the_trocr_run_setting_and_one_line_unless_set(app_db, tmp_path, monkeypatch):
+    """`readers.kinds.trocr-is-measured-and-bounded`: the lines a TrOCR model reads at once is a run setting, one by default."""
+    import types
+
+    from fichero_server.llm import model_run_settings as mrs
+    from fichero_server.workflows.tools import economy_htr
+
+    sizes = []
+
+    class Processor:
+        def __call__(self, images, return_tensors):
+            sizes.append(len(images))
+            return types.SimpleNamespace(pixel_values=types.SimpleNamespace(to=lambda device: None))
+
+        def batch_decode(self, generated, skip_special_tokens):
+            return ["x"] * sizes[-1]
+
+    model = types.SimpleNamespace(generate=lambda pixels, max_new_tokens: None)
+    monkeypatch.setattr(economy_htr, "_load_trocr", lambda model_id: (Processor(), model, "cpu"))
+    crops = []
+    for i in range(5):
+        path = tmp_path / f"c{i}.png"
+        Image.new("RGB", (8, 4)).save(path)
+        crops.append(str(path))
+
+    assert economy_htr.trocr_transcribe_lines(crops, REPO) == ["x"] * 5 and sizes == [1] * 5
+    assert mrs.save_run_settings("trocr", {"batch_size": 2}) == {"batch_size": 2}
+    sizes.clear()
+    economy_htr.trocr_transcribe_lines(crops, REPO)
+    assert sizes == [2, 2, 1]
+    with pytest.raises(ValueError):
+        mrs.save_run_settings("trocr", {"batch_size": 0})
+
+
+def test_the_models_window_route_reads_and_saves_the_trocr_batch(client, app_db):
+    got = client.get("/api/activity/models/run-settings/trocr")
+    assert got.status_code == 200, got.text
+    assert got.json()["settings"] == {"batch_size": None} and got.json()["defaults"]["batch_size"]["value"] == 1
+    saved = client.put("/api/activity/models/run-settings/trocr", json={"batch_size": 4})
+    assert saved.status_code == 200 and saved.json()["settings"] == {"batch_size": 4}
+    assert client.put("/api/activity/models/run-settings/trocr", json={"batch_size": 65}).status_code == 422
