@@ -144,7 +144,8 @@ _GATES = ("check_egress", "_enforce_local_only_provider")
 
 #: Not gated, each with why. None carries what the person's library holds off this Mac.
 _OWN_FETCH = "Fichero's own fetch (models, registries, catalogues): no library content"
-_SENDS_A_KEY = "sends the API key to the provider the person set up, to list or test models: no library content"
+_SENDS_A_KEY = ("sends the API key to the provider the person set up, to list or test models or read its account: "
+                "no library content")
 _FETCHES_THE_SOURCE = "fetches FROM the source the person is importing; sends only that source's own URLs"
 _HUB_FETCH = "downloads weights or a model card from the Hugging Face Hub: sends only the repo id, no library content"
 _LOOPBACK = "talks to a model server on this Mac"
@@ -182,6 +183,7 @@ ALLOWED = {
     "media/iiif_fetch.py::urllib_get": _FETCHES_THE_SOURCE,
     "recipes/htr_united.py::_fetch_catalogue": _OWN_FETCH,
     "workflows/activity_models.py::reachable": _PROBES_AN_ADDRESS,
+    "workflows/provider_account.py::probe": _SENDS_A_KEY,  # one GET of the provider's own key, models or credits route
 }
 
 
