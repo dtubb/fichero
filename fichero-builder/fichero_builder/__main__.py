@@ -369,7 +369,7 @@ def main(argv=None) -> int:
             written = milestone.write_briefs(planned, out=a.out, repo_dir=a.repo_dir, base=base, rules=rules,
                                              fetch=lambda n: brief_tool.fetch_issue(n, gh=a.gh), cluster=brief_tool.cluster_for(a.repo_dir, need_tests="check" in rules_doc),
                                              spec_path=a.spec, binary=codemap.owner_binary(a.repo_dir), lane=queue.slug(a.name) if a.enqueue else "", queued=milestone.queued_steps(queue.slug(a.name)) if a.enqueue else ())
-        except brief_tool.Refused as e:
+        except (brief_tool.Refused, RuntimeError) as e:  # a RuntimeError is an issue gh could not read: no brief is written (#7314)
             print(f"REFUSED: {e}")
             journal.append("milestone", refused="brief", detail=str(e))
             return 1

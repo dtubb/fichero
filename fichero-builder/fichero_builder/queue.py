@@ -911,6 +911,19 @@ def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str)
     return True
 
 
+def _close_in_train(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
+    """local.flow.idle-sessions-close: a step waiting in a train has no session. It closes with no flag and no handoff needed (a handoff
+    the tree holds is kept for the next session); a send-back starts a new session on the brief, the findings and the branch head."""
+    if lane["id"] not in handles or lane.get("kind") == "external":
+        return
+    if text := procs.handoff_of(lane):
+        keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"
+        keep.write_text(text)
+        s["handoff"] = str(keep)
+    _close_idle(lane, s, handles, procs, "its step waits in a train")
+    store(lane)
+
+
 def _reopen_brief(lane: dict, s: dict) -> None:
     """A step whose session was closed idle: its next session's first prompt is its brief, then the handoff that session left."""
     f = journal.STATE / f"reopen-{lane['id']}-{s['step']}.txt"
@@ -961,7 +974,7 @@ def send_fix(lane: dict, s: dict, text: str, findings: str, why: str, procs: Pro
         move(s, "sent", f"fix brief, round {s['rounds']}: {why}")
         return
     fix = journal.STATE / f"fix-{lane['id']}-{s['step']}-{s['rounds']}.txt"  # gone: a new session on the brief plus the findings
-    fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text)
+    fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text + (f"\n\nThe step's branch head is {s['head']}." if s.get("head") else ""))
     s["resume_brief"], lane["feed"] = str(fix), ""
     move(s, "queued", f"fix brief, round {s['rounds']}, in a new session: {why}")
 
@@ -1212,7 +1225,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     back = s.pop("train_back", None) if s["state"] == "train" else None  # the train's verdict on this step: sent back (a red, a conflict)
     if s["state"] == "train" and back is None:
         if h is not None:
-            _close_when_idle(lane, s, handles, procs, "its step waits in a train")
+            _close_in_train(lane, s, handles, procs)
         return True  # waits for a train (train_when_due)
     if s["state"] == "done" and s.get("train_cleared") and train_waits(lane, s):
         if h is not None:
@@ -1538,7 +1551,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s.pop("train_cleared", None)  # blocked, it no longer holds the train's later steps (train_waits)
             return block(s, f"cleared by {tid}; the landing refused: {output}")
         else:
-            r = {"ok": True, "head": s["head"], "landed_by_train": tid}
+            r = {"ok": True, "head": s["head"], "landed_by_train": tid, "review": s.get("review") or ""}
     if back is not None:
         r = back
     elif s["state"] == "done" and s.get("train_cleared") and fut is None:
@@ -1632,6 +1645,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if train_on(procs) and not s.get("train_cleared"):  # green on the cheap rungs: the expensive ones run once, for every waiting step (local.train.*)
             s.pop("train_id", None)
             s["train_since"] = _now()
+            s["review"] = r.get("review") or ""  # the reviewer's text: the train's landing files its Simplify notes (#7311)
             s["owed"] = list(r.get("owed") or [])  # the whole-tests dirs its ladder left to the train (local.train.whole-tests-against-base)
             move(s, "train", f"green on the cheap rungs at {r['head'][:9]}; waits for a merge train")
             return True
@@ -1684,6 +1698,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             reconcile_landed(procs, lane, s, r["head"], chains)  # owner 2026-11-14: an issue closes when it is done
         elif left:
             journal.append("queue", lane=lane["id"], step=s["step"], state="issue-open", detail=", ".join(left))
+        file_simplify_notes(lane, s, r, chains)
+        milestone_review(procs, lane, s, r, chains)
+        milestone_review_landed(procs, lane, s, r, chains)
         burn_landed(procs, lane, s, r["head"], chains)
         issue_actions_landed(procs, lane, r["head"])
         return True
@@ -1743,7 +1760,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             move(s, "sent", f"conflict fix round: {r['why']}")
             return True
         fix = journal.STATE / f"fix-{lane['id']}-{s['step']}-conflict.txt"  # no session: a new one on the brief plus the conflict
-        fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text)
+        fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + text + (f"\n\nThe step's branch head is {s['head']}." if s.get("head") else ""))
         s["resume_brief"], lane["feed"] = str(fix), ""
         move(s, "queued", f"conflict fix round, in a new session: {r['why']}")
         return True
@@ -2696,7 +2713,7 @@ def feed(procs: Procs, lanes_n: int, out=print) -> bool:
             return took
         lane_id, worktree, steps = nxt
         for st in steps:
-            add(lane_id, worktree, st["step"], st["brief"], st["issues"], waits=st.get("waits"))
+            add(lane_id, worktree, st["step"], st["brief"], st["issues"], waits=st.get("waits"), milestone=st.get("milestone", ""))
         if not any(x["id"] == lane_id and x["cursor"] < len(x["steps"]) for x in load()):  # every step it has already ran: never again this run
             _SKIPPED.add(lane_id)
             journal.append("queue", lane=lane_id, step="-", state="question", detail="the milestone's open issues brief only steps this lane already ran")
@@ -2787,6 +2804,80 @@ def reconcile_landed(procs: Procs, lane: dict, step: dict, head: str, chains: di
         t = threading.Thread(target=run_it, name="issue-reconcile-landed", daemon=True)
         BUILDS.append(t)
         t.start()
+
+
+def _off_loop(name: str, run_it, chains: dict | None) -> None:
+    """The gh and git calls a landing starts run in a thread beside the queue's loop (inline only when `chains` is None, as in tests)."""
+    if chains is None:
+        run_it()
+    else:
+        t = threading.Thread(target=run_it, name=name, daemon=True)
+        BUILDS.append(t)
+        t.start()
+
+
+def file_simplify_notes(lane: dict, step: dict, r: dict, chains: dict | None = None) -> None:
+    """A reviewer's `Simplify - <area>` notes become issues on the step's (else the lane's) milestone; a failure is an alert, never a block."""
+    from fichero_builder import file_tool
+
+    def run_it():
+        try:
+            file_tool.file_simplify(r.get("review") or "", milestone=lane.get("milestone") or "", step=step["step"], sha=r["head"][:9],
+                                    alert=lambda why: alert(lane["id"], step["step"], why, "", []))
+        except Exception as e:  # noqa: BLE001 - the step has landed; a broken filing is a row
+            journal.append("queue", lane=lane["id"], step=step["step"], state="simplify-failed", detail=str(e)[:300])
+    _off_loop("simplify-notes", run_it, chains)
+
+
+def milestone_review(procs: Procs, lane: dict, step: dict, r: dict, chains: dict | None = None) -> None:
+    """local.review.milestone-review (#7311): when a milestone's last step lands, ONE review of the milestone is queued on the
+    reviewer-fable role (the `review` step kind); the mark file keeps a fix step landing on the same lane later from queueing a second.
+    A failure is a row and an alert, never a block: the step has landed."""
+    from fichero_builder import review
+
+    root, ms = getattr(procs, "root", ""), lane.get("milestone") or ""
+    if not root or not ms or lane.get("kind") == "external" or lane["id"].startswith(("review-", "burn-")) or lane["cursor"] < len(lane["steps"]):
+        return
+    area = slug(ms)
+    mark = journal.STATE / f"milestone-review-{area}"
+    tname = f"milestone-review-{area}"
+    if mark.exists() or any(t.name == tname and t.is_alive() for t in BUILDS):
+        return
+
+    def run_it():
+        try:
+            rc, msg = review.start(root, area, written_by=review.written_by_of(root, review.MILESTONE_ROLE), role=review.MILESTONE_ROLE, milestone=ms,
+                                   scope=f"milestone {ms}: the code its steps changed, its spec, its open issues")
+        except Exception as e:  # noqa: BLE001
+            rc, msg = 1, f"{type(e).__name__}: {e}"
+        journal.append("queue", lane=f"review-{area}", step="review", state="milestone-review" if rc == 0 else "milestone-review-failed", detail=msg[:300])
+        if rc:
+            alert(lane["id"], step["step"], f"the review of milestone {ms} was not queued: {msg}"[:300], "", [])
+        else:
+            mark.write_text(r["head"])  # only a queued review stops the next landing from queueing another
+    _off_loop(tname, run_it, chains)
+
+
+def milestone_review_landed(procs: Procs, lane: dict, step: dict, r: dict, chains: dict | None = None, gh: str = "gh") -> None:
+    """local.review.milestone-review: the milestone review landed: the builder files its report's bugs and comments on the milestone's issues
+    (the worker has no GitHub login), then queues the bugs as fix steps on the milestone's own lane. A failure is a row and an alert."""
+    from fichero_builder import file_tool, review
+
+    root, ms = getattr(procs, "root", ""), lane.get("milestone") or ""
+    area = lane["id"].removeprefix("review-")
+    if not root or not ms or not lane["id"].startswith("review-") or not (journal.STATE / f"milestone-review-{area}").exists() or slug(ms) != area:
+        return
+
+    def run_it():
+        try:
+            filed = file_tool.file_milestone_review(review.report_of(root, area).read_text(), milestone=ms, sha=r["head"][:9], gh=gh)
+            if filed:
+                rc, msg = lane_from_issues(root, area, filed, gh=gh)
+                journal.append("queue", lane=area, step="-", state="milestone-fixes" if rc == 0 else "milestone-fixes-failed", detail=msg[:300])
+        except Exception as e:  # noqa: BLE001 - the review has landed; a broken filing is a row and an alert
+            journal.append("queue", lane=lane["id"], step=step["step"], state="milestone-review-filing-failed", detail=f"{type(e).__name__}: {e}"[:300])
+            alert(lane["id"], step["step"], f"the report of the review of milestone {ms} was not filed: {e}"[:300], "", [])
+    _off_loop(f"milestone-review-landed-{area}", run_it, chains)
 
 
 def burn_landed(procs: Procs, lane: dict, step: dict, head: str, chains: dict | None) -> None:
@@ -6118,8 +6209,14 @@ def next_in_order(root, taken: set, gh: str = "gh") -> tuple | None:
             _SKIPPED.add(lane)
             alert(lane, "plan", f"{lane}: the brief is refused: {e}"[:300], str(spec_path), ["park"])
             continue
+        except (RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as e:  # local.flow.brief-carries-the-issue (#7314): an issue that cannot be read makes no brief
+            _SKIPPED.add(lane)
+            what = f"{lane}: an issue of the milestone could not be read, so no brief is queued: {type(e).__name__}: {e}"[:300]
+            journal.append("queue", lane=lane, step="-", state="brief-refused", detail=what)
+            alert(lane, "plan", what, str(spec_path), ["park"])
+            continue
         worktree = str(Path(rules["jail"]["workroot"]) / f"wt-{lane}")
-        return lane, worktree, [{"step": c["step"], "brief": str(b), "issues": [i["number"] for i in c["issues"]], "waits": c["waits"]}
+        return lane, worktree, [{"step": c["step"], "brief": str(b), "issues": [i["number"] for i in c["issues"]], "waits": c["waits"], "milestone": title}
                                 for c, b in zip(planned["clusters"], written)]
     return None
 

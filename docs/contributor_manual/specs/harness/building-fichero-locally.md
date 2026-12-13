@@ -1260,6 +1260,23 @@ and optionally **Existing issues that gained evidence** (a list: `#N text`). Spe
   directory and a fake `gh` that records its calls and numbers its issues; no test reads the real git config, the
   real journal or the real issues. Test: `fichero-builder/tests/test_review_verb.py` sets `GIT_CONFIG_GLOBAL` and `HOME` to the scratch
   directory and asserts the fake `gh` is the only issue client called. Serves: reliable.
+- `local.review.simplify-note-filed` [OK] (#7310) — a `Simplify - <area>` note in a step's review text is filed by the
+  builder as a GitHub issue of that name on the step's milestone, labelled `filed-by-claude` (`file_tool.file_simplify`,
+  called from `queue.file_simplify_notes` when the step lands); an open issue with that title gets a comment instead, a
+  step with no milestone writes one row, and a `gh` failure is an alert, never a held landing. Tests:
+  `fichero-builder/tests/test_simplify_notes.py`. Serves: fast.
+
+- `local.review.milestone-review` [OK] (#7311, owner 2026-12-06) — when the last build-order step of a milestone lands
+  (its lane has no step left), the queue starts ONE `review` step for the milestone on the `reviewer-fable` role
+  (`queue.milestone_review`; a `milestone-review-<area>` mark in the state dir keeps a fix step landing on the same lane
+  from queueing a second). The review reads the code the milestone's steps changed for bugs and error paths, checks each spec
+  behaviour against the code and its named tests (`[OK]` needs a passing test; a `[GAP]` or `[BROKEN]` the code now meets is
+  retagged in a spec commit that lands through the normal check), and writes `## Bugs found` (`title | file:line | evidence |
+  behaviour id`) and `## Milestone issues` (`#N: what landed; left: what is left`). When the review lands the builder, which
+  holds the GitHub token, files each bug on the milestone with the label `filed-by-claude`, comments on each listed issue and
+  closes one only when `left: nothing` (`file_tool.file_milestone_review`), then queues the bugs as fix steps on the milestone's
+  lane. A bug with no location, evidence or behaviour id is refused. Tests: `fichero-builder/tests/test_milestone_review.py`
+  (queued once and never twice; report to issues with `gh` stubbed). Serves: reliable.
 
 
 ### Check flow: what runs per step, per train and per night (owner 2026-11-26, #6589)
@@ -5735,11 +5752,27 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   Tests: `fichero-builder/tests/test_worker_test_cap.py`, `fichero-builder/tests/test_load_profile.py`,
   `fichero-builder/tests/test_machines.py`.
   Serves: reliable.
-- `local.flow.idle-sessions-close` [GAP] (#6887; built behind `[loop].close_idle_sessions`, off) — a worker session with
-  no step being written (its step in a train, cleared and waiting to land, parked, or blocked 30 min or more) is closed
-  once the tree's HANDOFF.md is newer than the session's last write, and the step's next session starts with its brief
-  then that handoff; with no newer handoff it stays open with one `idle-kept` row. The tick row counts the live sessions
-  and the console shows them. Gap: off until the manager turns it on and reads the count. Tests:
+- `local.flow.brief-carries-the-issue` [GAP] (#7314) — a step's brief holds the text of each issue it names, its body and
+  its trusted comments, under `# Issue #N`; every write of the briefs (`builder milestone`, the queue's feed) reads the
+  issues again, so an edited issue is in the next brief. An issue `gh` cannot read makes no brief: the queue writes one
+  `brief-refused` row and one alert and skips the milestone, and `builder milestone` prints REFUSED. The worker's jail
+  passes it no GitHub token (`jail.argv` starts from an empty environment). Tests:
+  `fichero-builder/tests/test_milestone_verb.py`. Serves: fast.
+
+- `local.flow.trailer-order-fixed` [GAP] (#7313) — a worker's commits end with `Written-By:` as the last line and a
+  `Spec-change:` line, when there is one, directly above it. `lane_ready_check.sh` refuses any other order, and the
+  worker's done prediction (`run._predict_red`) first rewrites the commits of its range with only those trailer lines
+  moved (`autofix.fix_trailer_order`): trees, authors, dates and every other message line stay, and one `trailer-order`
+  journal row names the commits. The reviewer's checklist leaves the order to this step. Tests:
+  `fichero-builder/tests/test_autofix.py`. Serves: fast.
+
+- `local.flow.idle-sessions-close` [GAP] (#6887, #7312; the train case is always on, the rest is behind
+  `[loop].close_idle_sessions`, off) — a step waiting in a train has no live session: it closes at once, with no flag and
+  no handoff needed, and a step sent back from the train starts a new session on its brief, the findings and the branch
+  head. A session whose step is cleared and waiting to land, parked, or blocked 30 min or more is closed once the tree's
+  HANDOFF.md is newer than the session's last write, and the step's next session starts with its brief then that
+  handoff; with no newer handoff it stays open with one `idle-kept` row. The tick row counts the live sessions and the
+  console shows them. Gap: the flag is off until the manager turns it on and reads the count. Tests:
   `fichero-builder/tests/test_idle_sessions.py`. Serves: fast.
 
 ## Builder self-tests (owner 2026-12-03)

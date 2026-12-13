@@ -861,3 +861,24 @@ def test_a_green_or_timed_out_test_run_is_not_a_red_to_fix(root, monkeypatch):
     assert run.predict_red(root, root / "wt", "abc", root / "pin") == ""
     _predict_with(monkeypatch, root, ["pkg/tests/test_mod.py"], {"ok": False, "timed_out": True, "stdout_tail": "", "stderr_tail": ""})
     assert run.predict_red(root, root / "wt", "abc", root / "pin") == "", "the ladder judges a run that did not finish"
+
+
+def test_a_step_is_recorded_at_the_head_the_prediction_left(root, tmp_path):
+    """#7313: a green prediction that rewrote the head (trailers): the step row carries the new head, not the sha the DONE named."""
+    feed = tmp_path / "feed"
+    feed.mkdir()
+    done = {**HEALTHY, "idle": True, "moved": True, "turns": 2, "last_text": "DONE bbbb222"}
+    fake = Fake([HEALTHY, done, HEALTHY, HEALTHY])
+    fake.procs.predict = lambda head: fake.heads.__setitem__(0, "cccc333") or ""
+    real_read, reads = fake.read, []
+
+    def read():
+        reads.append(1)
+        if len(reads) == 1:
+            (feed / "msg-1.txt").write_text("the step")
+        if len(reads) == 4:
+            (feed / "stop").write_text("")
+        return real_read()
+    fake.procs.read = read
+    run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, feed=feed)
+    assert [r["sha"] for r in journal.read() if r["event"] == "step"] == ["cccc333"]

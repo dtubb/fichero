@@ -71,3 +71,22 @@ def test_a_red_touched_guard_is_predicted_red_and_a_clean_step_is_not(wt, monkey
     assert "check_x.py" in run.predict_red(pinned, w, head, pinned)
     monkeypatch.setattr(queue, "precheck", lambda *a: (0, "all green"))
     assert run.predict_red(pinned, w, head, pinned) == ""
+
+
+BAD_TRAILERS = "feat: x (#1)\n\nbody\n\nWritten-By: M using H using Fichero Builder\nSpec-change: why, ruled by the manager\n"
+
+
+def test_predict_red_rewrites_out_of_order_trailers_at_the_worktrees_head_given_as_a_sha(wt, monkeypatch):
+    """#7313: the watch loop passes a sha, not "HEAD"; the rewrite still runs and the worktree's head moves."""
+    from fichero_builder import autofix, queue
+    w, pinned = wt
+    (w / "b.txt").write_text("x\n")
+    git(w, "add", "-A")
+    git(w, "commit", "-qm", BAD_TRAILERS)
+    old = git(w, "rev-parse", "HEAD")
+    monkeypatch.setattr(queue, "precheck", lambda *a: (0, "ok"))
+    monkeypatch.setattr("fichero_builder.check_tool.load", lambda p: __import__("fichero_builder.check_tool", fromlist=["x"]).Config())
+    assert run.predict_red(pinned, w, old, pinned) == ""
+    new = git(w, "rev-parse", "HEAD")
+    assert new != old and autofix.trailers_in_order(git(w, "log", "-1", "--format=%B") + "\n")
+

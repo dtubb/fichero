@@ -112,7 +112,8 @@ def test_a_merge_conflict_drops_one_step_and_the_train_goes_on(world):
     first = [r for r in journal.read() if r["event"] == "train"][0]
     assert first["landed"] == ["l1/1", "l3/3", "l4/4"] and list(first["back"]) == ["l2/2"] and first["candidate"] == "h1+h3+h4"
     assert [h for h, _p in t.fake.landed_calls[:3]] == ["h1", "h3", "h4"]
-    assert any("conflict in h2" in m for m in t.fake.sent), "the lane got the conflict"
+    brief = (journal.STATE / "fix-l2-2-conflict.txt").read_text()  # its train session was closed: the conflict is in the new session's brief
+    assert "conflict in h2" in brief and "branch head is h2" in brief, "the lane got the conflict and the head"
 
 
 def test_max_wait_triggers_a_train_of_two(world):
