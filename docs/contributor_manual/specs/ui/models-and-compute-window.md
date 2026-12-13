@@ -349,6 +349,13 @@ filters Activity by `model:`.
   Delete removes the selected card, asking first when that deletes a model's files. *Not built:* the search results as
   these cards (`models.sidebar.search-finds-local-and-online`). *Tests:*
   `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsCardRulesTests.swift`; `ProviderDetailSplitLayoutTests.swift`.
+- `models.search.reaches-online-for-the-words` — **[PARTIAL]** (#6588; owner 2026-12-13: "search should search the
+  internet and show results based on whatever we search for") the words typed in the window's search reach Hugging Face:
+  `GET /api/recipes/candidates?online=true&q=<words>` queues a `find-models` job for those words (its own job, kept for a
+  day like the project's), which asks the Hub for the words first, then its usual terms; what it finds is added to the
+  kept list without dropping what the project's own search found, and the answer is filtered by the words. *Not built:*
+  the app's one search field over it, its results as cards with their reliability (`models.cards.one-card-view`). *Test:*
+  `fichero-server/tests/unit/recipes/test_search_reaches_online_for_the_words_6588.py`.
 - `models.settings.window-replaces-ai-panes` — **[PARTIAL]** (superseded 2026-12-08 by `models.providers.*` in windows-models-recipes-training.md: the window embeds no Settings form; Settings draws the AI tabs again until its rows exist) (#6588, #4307, owner 2026-11-24) Models & Providers folds in Settings'
   AI models and providers panes: every provider's key, switch, base URL and model list, the defaults per kind of work and
   the local models move into the window (a provider item's Inspector holds its key field and its switch; the model rows hold
