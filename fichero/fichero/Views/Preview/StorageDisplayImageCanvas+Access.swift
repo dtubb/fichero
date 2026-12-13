@@ -15,7 +15,8 @@ extension StorageDisplayImageCanvas {
     /// The File > Grant Folder Access panel, opened at the folder, then the open is tried again.
     private func grantFolderAccess(_ access: SourceFolderAccess) {
         #if os(macOS)
-        FolderAccessManager.shared.requestFolderAccess(request: LibraryAccessGrant.Request(sourceFolder: access.folder)) { granted in
+        let request = LibraryAccessGrant.Request(sourceFolder: access.folder)
+        FolderAccessManager.shared.requestFolderAccess(request: request) { granted in
             guard granted else { return }
             Task { await loadImage() }
         }

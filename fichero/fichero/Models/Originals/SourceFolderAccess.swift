@@ -24,12 +24,12 @@ struct SourceFolderAccess: Equatable {
     var message: String {
         String(
             localized: "Fichero can't read the folder \u{201C}\(folder.path)\u{201D}.",
-            comment: "Why a page's original is not shown: the app has no access to the folder holding it. The argument is the folder's path."
+            comment: "Why a page's original is not shown: no access to its folder. The argument is the folder's path."
         )
     }
 
     /// The one button: it runs the Grant Folder Access panel at the folder, then the open is tried again.
     var buttonTitle: String {
-        String(localized: "Grant Access", comment: "The button that asks the person to choose the folder the original is in.")
+        String(localized: "Grant Access", comment: "The button that asks for the folder the original is in.")
     }
 }
