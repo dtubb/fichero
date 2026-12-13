@@ -55,6 +55,9 @@ struct LocalRuntimeModelsView: View {
     /// When true, an empty catalog renders nothing instead of a placeholder row
     /// (used where the surrounding view supplies its own empty state).
     var hidesEmptyCatalog: Bool = false
+    /// False where the models are drawn elsewhere (the Models window's cards, `models.cards.one-card-view`): only the runtime
+    /// and its services are drawn here.
+    var showsCatalog: Bool = true
 
     private var entries: [Components.Schemas.LocalModelCatalogEntry] {
         guard let providerType else { return store.catalog }
@@ -65,7 +68,9 @@ struct LocalRuntimeModelsView: View {
         if showRuntime {
             runtimeSection
         }
-        catalogSection
+        if showsCatalog {
+            catalogSection
+        }
         if showServices {
             servicesSection
         }

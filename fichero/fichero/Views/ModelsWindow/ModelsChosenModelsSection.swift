@@ -1,49 +1,28 @@
 import SwiftUI
 
-/// A cloud provider's models on its page (`models.providers.add-a-model`, #6588): the models the person chose there, with
-/// the Mac's + / − beneath. + opens Add a Model; − or Delete removes the selected ones.
+/// A cloud provider's models on its page (`models.providers.add-a-model`, `models.cards.one-card-view`, #6588): the models
+/// the person chose there as cards, with what each ran today, and the Mac's + / − beneath. + opens Add a Model; − or
+/// Delete removes the selected one.
 struct ModelsChosenModelsSection: View {
     let row: ModelsProviderRules.Row
     let store: ModelsProvidersStore
-    @State private var selection: Set<String> = []
+    /// The models answer's rows of this provider: what each chosen model ran here today.
+    let today: [ActivityModelEntry]
+    @Binding var selection: ModelsCard?
     @State private var adds = false
 
     var body: some View {
-        let models = store.chosenModels[row.type] ?? []
-        Section("Models") {
-            List(selection: $selection) {
-                ForEach(models, id: \.id) { model in
-                    Text(model.name).tag(model.id)
-                }
-            }
-            .frame(minHeight: 120)
-            .overlay {
-                if models.isEmpty {
-                    Text("No model chosen yet. Add one with the + button.").foregroundStyle(.secondary)
-                }
-            }
-            .onDeleteCommand(perform: remove)
-            .accessibilityIdentifier("models.provider.models")
-            HStack(spacing: 2) {
-                Button { adds = true } label: { Image(systemName: "plus") }
-                    .help("Add a model")
-                    .accessibilityIdentifier("models.provider.models.add")
-                Button(action: remove) { Image(systemName: "minus") }
-                    .disabled(selection.isEmpty)
-                    .help("Remove the selected model")
-                    .accessibilityIdentifier("models.provider.models.remove")
-                Spacer()
-            }
-            .buttonStyle(.borderless)
+        let cards = (store.chosenModels[row.type] ?? []).map { chosen in
+            ModelsCardRules.withToday(ModelsCardRules.card(chosen, provider: row), row: today.first { $0.name == chosen.modelId })
         }
-        .task(id: row.type) { await store.loadChosenModels(type: row.type) }
-        .sheet(isPresented: $adds) { ModelsAddModelSheet(row: row, store: store) { adds = false } }
+        ModelsCardGrid(cards: cards, selection: $selection, add: { adds = true }, remove: remove,
+                       emptyWords: "No model chosen yet. Add one with the + button.")
+            .task(id: row.type) { await store.loadChosenModels(type: row.type) }
+            .sheet(isPresented: $adds) { ModelsAddModelSheet(row: row, store: store) { adds = false } }
     }
 
-    private func remove() {
-        let ids = selection
-        guard !ids.isEmpty else { return }
-        selection = []
-        Task { await store.removeChosenModels(type: row.type, ids: ids) }
+    private func remove(_ removal: ModelsCard.Removal) {
+        guard case .chosen(let id) = removal else { return }
+        Task { await store.removeChosenModels(type: row.type, ids: [id]) }
     }
 }
