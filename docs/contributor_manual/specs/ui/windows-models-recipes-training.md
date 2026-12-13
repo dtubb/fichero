@@ -76,7 +76,7 @@ Six questions of the review of 2026-12-10 are open. Each is written into the spe
 5. **A Tools section in the sidebar, now that a tool runs alone?** Position, pending owner ruling: yes, as the one
    place a tool's own instructions are set; the palette stays for building a step.
 6. **Are the step rename table and Translate as a step of its own taken as written
-   (`../source/processing-model.md`, questions 1 to 3, and `../source/recipe-designer.md`, questions 13 to 19)?** Position, pending owner ruling: yes to both, and
+   (`../source/processing-model.md`, questions 1 to 3, and `../source/recipe-designer.md`, questions 13 to 19)?** The rename table and questions 13 to 18 were ruled on 2026-12-13 (yes to both; see those specs); for the rest the position, pending owner ruling, is that
    `../source/languages-scripts-signs.md` is approved for its built lines, leaving fonts, the input palette and sign
    pictures as planned work.
 

@@ -2165,7 +2165,7 @@ workspaces store a `PaneList`, the window is *always* a `PaneList`, the Bool-vis
 
 - **Ruled** (manager 2026-11-30; the owner may change it): no name is needed: the Reader is always editable and has no edit mode (`source/editable-reader.md`, question 9), so nothing on screen names one. **Naming.** What do we call editing directly inline within a pane, where each pane may
   carry different settings? ("inline edit mode" / "live edit" / something else?)
-- **Ruled** (manager 2026-11-30; the owner may change it): the tables and pickers offer the model's whole enum (person, place, organization, event, concept, citation, other). No type is added to the enum until someone asks for one. **Richer subject types.** Claims today anchor people / places / organizations (and the
+- **Ruled** (manager 2026-11-30; the owner may change it): the tables and pickers offer the model's whole enum (person, place, organization, event, concept, citation, other). No type is added to the enum until someone asks for one. (Changed by the owner on 2026-12-13: concept, citation and other are folded together and not offered; the list is `../kg/ontological-layer.md`'s, "The entity taxonomy, in one place".) **Richer subject types.** Claims today anchor people / places / organizations (and the
   model already has event / concept / citation / other). Should the claims tables and
   subject pickers surface the full set — and are there types beyond the current enum the
   creative director wants (objects, works, dates-as-subjects)? (Ties `kg-interactions`

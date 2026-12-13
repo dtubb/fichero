@@ -31,7 +31,8 @@
 
 ## The owner's rulings (2026-12-13; all seven questions resolved)
 
-Paraphrased. Questions 1 to 3 were questions 10 to 12 of `recipe-designer.md`. No question of this spec is open.
+Paraphrased. Questions 1 to 3 were questions 10 to 12 of `recipe-designer.md`. Three more rulings of the same day
+follow the seven. One question is open: which of the 16 tool definitions with no implementation are wanted (section K).
 
 1. **The rename table: approved, and made exhaustive.** Every step and every target has a name, words while it
    runs and a row of what it makes, by one set of rules. That takes in the specialist readings a palaeographer asks
@@ -47,6 +48,15 @@ Paraphrased. Questions 1 to 3 were questions 10 to 12 of `recipe-designer.md`. N
 6. **A level the script has no profile for** is shown dimmed, with one sentence saying why.
 7. **Transliteration is built** as a real target (Arabic, Cyrillic or Greek into Latin letters, and others), by a
    published standard chosen per language and script. Section G2.
+8. **Tagging and describing images are optional steps.** A recipe step may propose tags ("has a map", "damaged"),
+   which a person accepts; Describe Images is likewise a step a person may add. Other tools that should be optional
+   steps are listed with them. Section I.
+9. **One step, the reader the person chose.** Many shipped saved graphs were attempts at the same step, most of
+   them readers. Now that a step has a model and settings the person or Set Up chooses, they collapse: one step
+   runs with the chosen reader. Nothing a removed saved graph did is lost; it is reached as the step with a model
+   or a setting. Section J.
+10. **The 16 tool definitions with no implementation**: the owner asked what each is and whether any should be
+    built. Section K lists them with a recommendation each; the choice is the owner's and is still open.
 
 ## Intent (the design)
 
@@ -232,6 +242,15 @@ step makes which, in what language and script, and what it is called.
 | Describe for the Catalogue | a reading | attributes on the folder, and a description | description | — | the language asked for the catalogue | Catalogue description |
 | Pull Out Passages | a reading | passages, each a stretch of lines with its label | — | — | — | Passages |
 | Make Searchable | a reading | vectors and search entries (worked-out things) | — | — | — | not named: search works |
+| Propose Tags (optional) | a page image, or a reading | tags proposed on the page, each for a person to accept | — | — | the project's tag list's | Proposed tags |
+| Describe Images (optional) | a page image or a picture region | a reading that says what the picture shows | description | — | the language asked | Description |
+| Check Image Quality (optional) | a page image | a score, and proposed tags where a page is blurred, cut off or damaged | — | — | — | Image quality |
+| Clean Up the Text (optional) | a reading | a reading derived from it, with line ends, hyphens and stray marks repaired | the cleaned reading's | the cleaned reading's | the source's | its name, then "cleaned up" |
+| Write an Abstract (optional) | a reading | a reading of the whole document: the archivist's calendar entry | regest | — | the language asked | Abstract |
+| Find Citations (optional) | a reading | mentions of works cited, proposed | — | — | the form as written | Citations |
+| Group Same Documents (optional) | pages or files, their readings where there are any | groups of duplicates and variants, proposed | — | — | — | Same documents |
+| Split into Chapters (optional) | a file with a table of contents or an outline | chapter documents, proposed | — | — | — | Chapters |
+| Write as Markdown · Write as HTML (optional) | a page image or a reading | a reading in that format | markdown · html | — | the source's | Markdown · HTML |
 | Check | what the recipe made on a sample | a verdict per page and a measure per step | — | — | — | Check results |
 | Train a Model | corrected readings or corrected segments | a trained model for one step | — | — | — | Trained model |
 | Export, Publish | a reading | files; a published site | — | — | — | Files |
@@ -287,11 +306,12 @@ Rules:
 
 ## D. What steps make and the entity taxonomy
 
-The entity taxonomy is `../kg/kg-entities-and-statements.md`'s ("Words"): a **name** (entity) is a person, a
-location, an organisation or an event, or a concept a project declares; a **date** is a value, never an entity; a
-**mention** is one form on one stretch of one reading; a **statement** is subject, verb and object, each copied from
-the page, resting on its line. The types a project uses are its own list (the project's entity types, with the planned
-entity-taxonomy milestone of `../build-order.md`, tier 1). None of that is redefined here. This section says how the
+The entity taxonomy is defined in one place, `../kg/ontological-layer.md` ("The entity taxonomy, in one place",
+ruled by the owner on 2026-12-13): the closed list of kinds, the project's categories, kinds of event and types of
+relation, the sources' own categories, and what is not an entity (a **date** is a value; concept, citation and other
+are folded together as "no kind"). A **mention** is one form on one stretch of one reading and a **statement** is
+subject, verb and object, each copied from the page, resting on its line
+(`../kg/kg-entities-and-statements.md`, "Words"). None of that is redefined here. This section says how the
 table of section C meets it.
 
 | Step | Makes | Rests on | Becomes, once a person or a rule decides |
@@ -452,6 +472,15 @@ name stops being shown, and the preset files keep their keys.
 | `extract-to-a-table` | Extract to a table | none | Extract to a Table | Filling the table |
 | `make-a-vector` | Make vectors for search | none | Make Searchable | Making the pages searchable |
 | `describe-for-the-catalogue` | Describe for the catalogue | none | Describe for the Catalogue | Describing for the catalogue |
+| propose tags (optional; no job yet) | none | none | Propose Tags | Proposing tags |
+| describe images (optional; no job yet) | none | Describe (visual) | Describe Images | Describing the images |
+| check image quality (optional; no job yet) | none | none | Check Image Quality | Checking the image quality |
+| clean up the text (optional; no job yet) | none | Clean Up Text | Clean Up the Text | Cleaning up the text |
+| write an abstract (optional; no job yet) | none | Regesto (Archival Abstract) | Write an Abstract | Writing an abstract |
+| find citations (optional; no job yet) | none | none | Find Citations | Finding citations |
+| group same documents (optional; no job yet) | none | Group Same Documents | Group Same Documents | Grouping the same documents |
+| split into chapters (optional; no job yet) | none | Split Chapters | Split into Chapters | Splitting into chapters |
+| write as markdown or HTML (optional; no job yet) | none | AI Convert to Markdown, AI Convert to HTML | Write as Markdown · Write as HTML | Writing the page as Markdown · Writing the page as HTML |
 | `check` | Check | none ("Check on the pages" in Activity) | Check | Checking the sample |
 | `train-a-model` | Train a model | none | Train a Model | Training a model |
 | `export` | Export | none | Export | Exporting |
@@ -570,6 +599,126 @@ Up Next and the Steps column use the step's name, so a run that translates is li
 Examples: "Reading each line on <file>" · "Translating into French on <file>, page 3" · "Finding names on <folder>,
 12 of 42 pages" · "Transliterating into Latin on <file>, section 2".
 
+## I. Optional steps
+
+Ruled 2026-12-13: tagging is an optional step, and so is describing images. An **optional step** is a step of the
+job registry like any other (a name, words while running, ingredients, a Makes row, a model and a place) with three
+differences: Set Up never adds it by itself and lists it under "More steps", off; a recipe is finished without it
+unless the person added it; and where it would set something a person owns (a tag, a group, a split) it proposes
+and a person accepts.
+
+| Optional step | What it does | Its tools today | Proposes or writes |
+|---|---|---|---|
+| Propose Tags | proposes tags on a page from what it shows or says ("has a map", "damaged"), from the project's tag list first; a new tag is proposed as new | `tags`, `keywords`, `classify` | proposes; a person accepts (`attributes-and-prototypes.md`, ruling 15) |
+| Describe Images | says what a picture, a map or a photograph shows, in the language asked | `describe`, `caption`, and as settings `objects`, `scene`, `faces`, `colors` | writes a description reading |
+| Check Image Quality | scores each page image and proposes "blurred", "cut off", "damaged" | `quality` | proposes tags; the score is a worked-out thing |
+| Clean Up the Text | repairs line ends, hyphens and stray marks in a reading that came from a text layer or a print reader | `clean_text`, `ocr_cleanup`, `text_reflow` | writes a derived reading, never over the first |
+| Write an Abstract | the archivist's calendar entry for a document | `analyze` with the abstract's instructions, `summarize` | writes a reading of kind regest |
+| Find Citations | finds the works a text cites | `citations_extract` | proposes mentions |
+| Group Same Documents | finds duplicates and variant copies among the pages chosen | `similarity`, `organize_same_documents` | proposes groups |
+| Split into Chapters | splits a book file into chapter documents from its outline | `split_chapters`, `book_structure` | proposes the split |
+| Write as Markdown · Write as HTML | writes a page out in that format, as a reading beside the transcription | `convert` | writes a reading |
+
+Reviewed and left as Tools only, run from the bar or added to a person's own step, because each answers one question
+about one selection and makes nothing a recipe's later steps use: `sentiment`, `style`, `safety`, `detect_ai_text`,
+`questions`, `interpret`, `key_people`, `compare`, `zoom`, `diagram`, `timeline`, `video_describe` (until sources
+with a time line have their steps), the agent and research tools, and `recombine_segments`. Language identification
+is a tool of Find the Script and not a step of its own.
+
+## J. One step, many readers: which shipped saved graph becomes what
+
+Ruled 2026-12-13. Fifty-nine saved graphs ship in
+`fichero-server/src/fichero_server/resources/default_workflows/`. Many are one step set up a particular way: eleven
+are readers, and three more are a reader with other steps around it. A step now has a model, a place and settings the person or Set Up chooses, so those collapse into the
+step. Three rules:
+
+1. **Nothing is dropped.** For every saved graph that goes, this table says the step and the model or setting that
+   does what it did, and a test runs both and compares what they would send.
+2. **An old id still opens.** A recipe, a run in history or a person's own saved graph that names a retired id
+   resolves to the step with that setting, as renamed presets do today.
+3. **A saved graph goes only when its step exists.** Until then it stays, unlisted outside the Recipes window.
+
+"Carrier" below means the one neutral saved graph a step keeps where it needs a graph at all (section B).
+
+| Shipped saved graph (file) | Becomes | What carries what it did |
+|---|---|---|
+| Transcribe (`transcribe_cloud`), Transcribe HTR, Transcribe Manuscript, Transcribe Typescript, Transcribe Paleography | Read the Whole Page | the reader chosen; the kind of material from Set Up's answers |
+| Paleografía Española (two periods), English Secretary Hand, Latin Paleography | Read the Whole Page | the reader chosen, with the profile for that language, script and period (the instructions each file held become the profile's) |
+| Transcribe (Kraken) | Read Each Line | the reader: a Kraken model |
+| Read Lines (Kraken lines, vision model) | Read Each Line | the reader: a vision model, on the lines Find Lines made |
+| Transcribe Paleography (Economy) | a built-in recipe: Find Lines, Read Each Line, Review the Reading | Find Lines by Apple Vision; a small reader; the review |
+| Transcribe (Auto-Detect) | a built-in recipe: Find the Script, then the reading step | Set Up's rule that picks the reader from the script found |
+| Transcribe + Review (Pipeline) | a built-in recipe: a reading step, Review the Reading | the two steps in order |
+| Capture OCR + Transcribe | a built-in recipe: Prepare the Image, a reading step | the two steps in order |
+| Review the Reading | Review the Reading (stays, as the step's carrier) | its three passes are the step's Tools |
+| Detect Segments (Kraken), (Apple Vision, lines only) | Find Lines | the segmenter chosen |
+| Detect Segments (Apple Vision), (VLM) | Find Regions | the segmenter chosen |
+| Backfill Text Geometry | Tie Text to Lines | the step itself |
+| Classify Script | Find the Script | the step itself |
+| Split Pages | Split Pages (stays, as the step's carrier) | |
+| Split Images | Split Pages | a setting: by a grid, or one page per PDF page |
+| Segment Images | Prepare the Image | a setting: crop to the document |
+| Prepare Images for OCR, Enhance Images, Fuzzy Clean Images, Remove Background Images, Rotate / Auto-Orient Images | Prepare the Image | each is one operation in the step's list of operations |
+| Recombine Segments | a Tool | run from the bar; no step |
+| Modernización (Spanish) | Write Letter by Letter, Write As Written, Expand Abbreviations, Normalise Spelling, Modernise | the level's profile (section G), on the neutral carrier |
+| Translate to English (Historical), Translate, Translate the Reviewed Transcription | Translate into <Language> | the target; "Translate from" for the reviewed reading; the second model's check as the step's setting |
+| Regesto (Archival Abstract) | Write an Abstract (optional) | the abstract's instructions, in the language asked |
+| Clean Up Text | Clean Up the Text (optional) | the step itself |
+| Describe (visual) | Describe Images (optional) | the step itself |
+| AI Convert to Markdown, AI Convert to HTML | Write as Markdown · Write as HTML (optional) | the format as the target |
+| AI Redraw as SVG | Trace a Drawing | the tracer chosen: a model that redraws |
+| Diary Entries | Split into Entries | a setting: entries by date |
+| Split Chapters | Split into Chapters (optional) | the step itself |
+| Group Same Documents | Group Same Documents (optional) | the step itself |
+| Extract Table, Accounts → Spreadsheet (CSV) | Extract to a Table | a setting: the columns of accounts, with its sums checked |
+| Extract Entities, NER per-page (local) | Find Names | the model chosen; a local one for the second |
+| Extract SVO → Claims | Find Statements | the step itself |
+| Extract Events (Timeline) | Find Statements, Work Out Dates | a setting: events only |
+| Extract Geo | Place in a Gazetteer | the step itself |
+| Work Out Dates | Work Out Dates (stays, as the step's carrier) | |
+| Import → Artifacts, Merge / Dedup, KG Persist / Finalize | Tools of Find Names and Find Statements | run by those steps after they find; never a step a person adds |
+| Catalogue Description | Describe for the Catalogue | the step itself |
+| Catalogue (the six in order) | a built-in recipe: Find Names, Find Statements, Describe for the Catalogue | the steps in order |
+| Transcribe Audio | Transcribe Speech | the reader chosen |
+| Export to Desktop (MD + DOCX + XLSX) | Export | the formats and the place as settings |
+
+Counted: 59 files; 4 stay as a step's carrier (Review the Reading, Split Pages, Work Out Dates, and the neutral
+carrier that replaces Modernización); 5 become built-in recipes; 4 become Tools; the other 46 go once their step
+exists, each reached as the step with a reader, a profile or a setting. The registry's tools are not collapsed by
+this: every tool those graphs used stays a Tool, and the tools' own duplicates are section K's and
+`recipe-tools.md`'s.
+
+## K. The 16 tool definitions with no implementation
+
+The owner asked on 2026-12-13 what these are and whether any should be built. They are entries of the tool registry
+(`workflows/registry_builtins.py`) with a name and a description and no code behind them; the tools answers leave
+them out (#4322, `recipe-tools.catalogue.no-definition-without-an-implementation`). The recommendations are this
+spec's; the choice is the owner's and is open (`recipe-tools.md`, question 1).
+
+| Definition | What it was for | The step it would serve | Recommendation | Why |
+|---|---|---|---|---|
+| Enhance (`enhance`) | improve an image's contrast and sharpness | Prepare the Image | delete | `enhance_images` does it and runs |
+| Crop (`crop`) | crop an image to a region | Prepare the Image | delete | cropping to the document and to the border are built operations; a crop by hand is the image editor's |
+| Rotate (`rotate`) | rotate an image | Prepare the Image | delete | `rotate_images` does it and runs |
+| Segment (`segment`) | split a document into pages or sections | Split Pages, Split into Chapters | delete | both steps exist with running tools |
+| Custom LLM (`custom_llm`) | a person's own prompt with a shape for the answer | a person's own step | merge into the tool that runs a person's own instructions (`analyze`), adding the answer's shape as a setting | one tool for "my own instructions" is enough, and it is how a person makes a step of their own |
+| IF (`if`) | take one of two branches on a condition | none | delete | a recipe is steps in order; whether a step applies to a page is the step's own rule (its script, its kind of page) |
+| Switch (`switch`) | take one of several branches on a value | none | delete | the same; choosing a reader by script is Set Up's rule, and the saved graph that did it by branching becomes a recipe (section J) |
+| Loop (`loop`) | repeat over the items of a list | none | delete | the run already does each step for each page, with its own queue and resume |
+| Filter (`filter`) | keep the items that meet a condition | every step, as its scope | merge into a step's scope ("only pages that…", a saved search) | the wish is real, and it belongs where a run's scope is chosen, not in a graph |
+| Merge (`merge`) | join branches into one | none | delete | with no branches there is nothing to join; a tool with two inputs already takes both |
+| To PDF (`to_pdf`) | write the result as a PDF | Export | merge into Export as a format, built if Export does not write it yet | one Export with formats, not a tool per format |
+| To Word (`to_word`) | write the result as a Word file | Export | delete | Export writes it today |
+| To Excel (`to_excel`) | write the result as a spreadsheet | Export, Extract to a Table | delete | Export writes it today |
+| To JSON (`to_json`) | write the result as JSON | Export | merge into Export as a format, built if Export does not write it yet | the same |
+| Save to Library (`save_to_library`) | save an output into the project | none | delete | every step's output already comes into the page (`source-model.md`, "Every output comes into the page") |
+| Export (`export`) | write files to a folder | Export | delete | `export_documents` is the Export step's tool and runs |
+
+In short: none is recommended as a new tool of its own. Eleven are deleted, three are merged as a setting or a
+format of something that exists (Custom LLM, To PDF, To JSON), Filter becomes a step's scope, and Export's
+placeholder gives way to the tool that runs. Two pieces of real work fall out, both small: PDF and JSON as formats
+of Export where they are missing, and the shape of the answer as a setting of a person's own instructions.
+
 ## What the person sees
 
 This spec adds no window. Its names and its Makes rows show on screens other specs own.
@@ -608,7 +757,7 @@ This spec adds no window. Its names and its Makes rows show on screens other spe
 | Level labels | three copies that differ | `models/readings.py:95`; `recipes/stages.py:50`; `recipes/answers.py:274` |
 | What a step gives | internal kinds, no kind, level or language of a reading | `recipes/jobs.py` (`gives`) |
 | Done | rules per job, by artifact type and model | `recipes/done.py:33` (`KNOWS_DONE`) |
-| Entity types | the spec's five, and two more in code (citation, other) | `models/knowledge.py` (`EntityType`) |
+| Entity types | seven values in code, three of them (concept, citation, other) ruled folded together on 2026-12-13; the kinds are `../kg/ontological-layer.md`'s | `models/knowledge.py` (`EntityType`) |
 | Kinds of names in Set Up | a fixed list of five that includes dates | `recipes/stages.py` (`NAME_KINDS`) |
 | Languages and scripts | any, from the registries | `recipes/names.py` |
 | Review prompts | a profile per language and script, else generic | `recipes/review_profiles.py:208` (`choose`) |
@@ -666,7 +815,7 @@ Paths are under `fichero-server/src/fichero_server/` unless they begin `fichero/
 
 - `processing.entities.name-kinds-are-the-projects-types` — **[GAP]** (#6052, #5478; Fichero Server) Set Up's "Which
   kinds of names" offers a fixed list of five written in the recipe code, with dates among the names. Proposed: the
-  list is the project's entity types by their names, a type the project declared included, and dates and times is
+  list is the kinds of `../kg/ontological-layer.md` the project uses, by their names, with a category the project made included and none of concept, citation or other; dates and times is
   offered beside them as a kind of mention. Acceptance: a project that declares a type sees it among the kinds, and
   the answer marks dates as a value and not a type of name. *Tests (to write):*
   `test_name_kinds_are_the_projects_entity_types` in fichero-server/tests/unit/recipes/.
@@ -848,6 +997,71 @@ Paths are under `fichero-server/src/fichero_server/` unless they begin `fichero/
   German; a French page with no stated language is detected as French. *Tests (to write):*
   `test_helpers_say_the_languages_they_know` in fichero-server/tests/unit/recipes/.
 
+### Optional steps, and one step for many saved graphs
+
+- `processing.optional.steps-are-off-until-asked` — **[GAP]** (#6052; Fichero Server) the job registry marks a job
+  as optional. Set Up serves optional steps apart from the others, none on by default and none added by a rule; a
+  recipe that does not hold one is finished without it; and each has its name, its words while running and its Makes
+  row like any step. Acceptance: for every material Set Up's first recipe holds no optional step, the steps answer
+  lists the nine of section I as optional, and a page is finished though no tag was proposed. *Tests (to write):*
+  `test_optional_steps_are_off_until_asked` in fichero-server/tests/unit/recipes/.
+- `processing.optional.propose-tags` — **[GAP]** (#6052; Fichero Server) Propose Tags is an optional step that
+  proposes tags on a page from its image or its reading, from the project's tag list first, with a new tag marked as
+  new. Each is a proposal with the step that made it; a person accepts or rejects it and nothing is tagged until
+  then (`attributes-and-prototypes.md`, ruling 15). Acceptance: after the step runs on a page with a map the page has
+  a proposed tag and no tag; accepting it sets the tag with the person as its author; running the step again does
+  not propose a tag the person rejected. *Tests (to write):* `test_a_step_proposes_tags_and_a_person_accepts` in
+  fichero-server/tests/unit/recipes/.
+- `processing.optional.describe-images` — **[GAP]** (#6052; Fichero Server) Describe Images is an optional step that
+  writes a reading of kind description on a picture region, or on the page where it has none, in the language the
+  person asked, and never on a region of writing. Acceptance: on a page with one photograph and two text regions the
+  step writes one description, on the photograph, saying its language. *Tests (to write):*
+  `test_describe_images_writes_a_description_reading` in fichero-server/tests/unit/recipes/.
+- `processing.optional.the-text-steps` — **[GAP]** (#6052; Fichero Server) Clean Up the Text, Write an Abstract,
+  Find Citations and Write as Markdown or HTML are optional steps, each making its row of section C: a derived
+  reading that never replaces the one it read, a reading of kind regest in the language asked, proposed mentions of
+  works, a reading in the format. Acceptance: each of the four is a registered optional job with a Makes row, and
+  Clean Up the Text leaves the reading it read unchanged and still chosen until a person chooses the cleaned one.
+  *Tests (to write):* `test_the_optional_text_steps_make_their_rows` in fichero-server/tests/unit/recipes/.
+- `processing.optional.the-organise-steps` — **[GAP]** (#6052; Fichero Server) Check Image Quality, Group Same
+  Documents and Split into Chapters are optional steps that propose and never move, group or split by themselves.
+  Acceptance: after Group Same Documents runs on a folder with two copies of a page the folder holds a proposed group
+  and no page has moved; Check Image Quality proposes "blurred" on a blurred page as a tag to accept. *Tests (to
+  write):* `test_the_optional_organise_steps_only_propose` in fichero-server/tests/unit/recipes/.
+- `processing.collapse.one-reading-step-many-readers` — **[GAP]** (#6052, #6452; Fichero Server) the reading steps
+  run with the reader the person or Set Up chose and the profile for the project's language, script and period,
+  with no saved graph per reader. The instructions the per-language reader graphs held become profiles, chosen as
+  the review's are; the eleven reader graphs of section J are retired. Acceptance: a recipe step set to the reader
+  and profile that section J names for a retired graph sends the same model, the same instructions and the same
+  settings that graph sent, for each of the eleven. *Tests (to write):*
+  `test_a_reading_step_with_a_reader_equals_its_old_graph` in fichero-server/tests/unit/recipes/.
+- `processing.collapse.segmenters-and-image-operations-are-settings` — **[GAP]** (#6052; Fichero Server) Find
+  Regions and Find Lines take the segmenter as the step's choice, and Prepare the Image and Split Pages take their
+  operations as a list of settings, in place of the eleven saved graphs of section J that each fixed one.
+  Acceptance: Find Lines with each segmenter, and Prepare the Image with each single operation, sends what the
+  retired graph of that name sent. *Tests (to write):* `test_segmenters_and_image_operations_are_step_settings` in
+  fichero-server/tests/unit/recipes/.
+- `processing.collapse.text-and-knowledge-graphs-fold-into-steps` — **[GAP]** (#6052; Fichero Server) the saved
+  graphs for levels, translation, tables, entries, names, statements, dates and places fold into their steps as
+  section J says, each difference kept as a target or a setting (the level, the language, Translate from, the
+  second model's check, events only, the columns of accounts, entries by date). Acceptance: for each row of section
+  J in those families the step with the setting named sends what the graph sent. *Tests (to write):*
+  `test_text_and_knowledge_graphs_fold_into_steps` in fichero-server/tests/unit/recipes/.
+- `processing.collapse.pipelines-are-built-in-recipes` — **[GAP]** (#6052; Fichero Server) the five saved graphs
+  that ran several steps in a row (the catalogue's six in order, read then review, capture then read, the economy
+  reading, the reading that finds the script first) are built-in recipes of the Recipes window's Built-in section,
+  made of steps. Acceptance: each of the five is listed as a built-in recipe whose steps are those section J names,
+  and none calls a saved graph from inside a saved graph. *Tests (to write):*
+  `test_pipelines_are_built_in_recipes_of_steps` in fichero-server/tests/unit/recipes/.
+- `processing.collapse.nothing-is-dropped-and-old-ids-open` — **[GAP]** (#6052; Fichero Server) section J is data
+  in the engine: every shipped saved graph's id maps to stays, a built-in recipe, a Tool, or a step with a reader,
+  a profile or settings. A retired id in a recipe, a run in history or a person's own saved graph resolves through
+  it; a saved graph is removed only in the change that makes its row pass; and the Run Step menu lists steps, never
+  the retired names. Acceptance: a test fails on a shipped saved graph with no row, on a row whose step does not
+  exist, and on a retired id that does not resolve; a project saved before the change opens with its runs named by
+  their steps. *Tests (to write):* `test_every_shipped_graph_maps_to_a_step_and_old_ids_resolve` in
+  fichero-server/tests/unit/recipes/.
+
 ### Activity, the editor, and the designer end to end
 
 - `processing.activity.a-running-row-says-doing-and-what` — **[GAP]** (#7118, #6052; Fichero Server; ruled
@@ -894,7 +1108,9 @@ Engine before app. The owner ruled on all seven questions on 2026-12-13, so no s
 surfaces that show the names follow Stage 1 in their own specs: `recipes-run.md` Step 7.1, `../ui/activity-pane.md`
 Step 12.1, `segment-actions.md` Step 1.7, `segment-editor-crud.md` Step 1.41. Translate as a step of its own stays
 `recipe-designer.md` Steps 20.2 and 20.3 and `recipes-run.md` Step 7.2; they come after Stage 3 here. The Recipes
-window that Step 5.2 fills is `../ui/recipes-window.md`'s build order.
+window that Step 5.2 fills is `../ui/recipes-window.md`'s build order. Stages 6 and 7 are Fichero Server work ruled
+on 2026-12-13 after the first five stages were placed; they come after Stage 3 and need no app change of their own,
+since Set Up and the Recipes window show the steps the engine serves.
 
 ### Stage 1 — Names are written into the recipe (Fichero Server)
 
@@ -967,6 +1183,28 @@ window that Step 5.2 fills is `../ui/recipes-window.md`'s build order.
 - Behaviours: `processing.details.set-up-shows-steps-the-editor-shows-all`, `processing.designer.set-up-to-finished-in-the-app`
 - Tests: SetUpShowsStepsOnlyTests (fichero/Tests/Unit/general/Views/Onboarding/, to write); SetUpToFinishedSourceUITests (fichero/Tests/UI/, to write)
 - Depends on: 4.1, 5.1
+- Size: M
+
+### Stage 6 — Optional steps (Fichero Server)
+
+#### Step 6.1 — Optional steps are off until asked; Propose Tags; Describe Images; the optional text steps; the optional organise steps
+- Behaviours: `processing.optional.steps-are-off-until-asked`, `processing.optional.propose-tags`, `processing.optional.describe-images`, `processing.optional.the-text-steps`, `processing.optional.the-organise-steps`
+- Tests: test_optional_steps_are_off_until_asked, test_a_step_proposes_tags_and_a_person_accepts, test_describe_images_writes_a_description_reading, test_the_optional_text_steps_make_their_rows, test_the_optional_organise_steps_only_propose (fichero-server/tests/unit/recipes/, to write)
+- Depends on: 3.1
+- Size: M
+
+### Stage 7 — One step for many saved graphs (Fichero Server)
+
+#### Step 7.1 — The map as data, old ids open; one reading step for many readers; segmenters and image operations as settings
+- Behaviours: `processing.collapse.nothing-is-dropped-and-old-ids-open`, `processing.collapse.one-reading-step-many-readers`, `processing.collapse.segmenters-and-image-operations-are-settings`
+- Tests: test_every_shipped_graph_maps_to_a_step_and_old_ids_resolve, test_a_reading_step_with_a_reader_equals_its_old_graph, test_segmenters_and_image_operations_are_step_settings (fichero-server/tests/unit/recipes/, to write)
+- Depends on: 1.2, 2.1
+- Size: M
+
+#### Step 7.2 — The text and knowledge graphs fold into their steps; the pipelines become built-in recipes
+- Behaviours: `processing.collapse.text-and-knowledge-graphs-fold-into-steps`, `processing.collapse.pipelines-are-built-in-recipes`
+- Tests: test_text_and_knowledge_graphs_fold_into_steps, test_pipelines_are_built_in_recipes_of_steps (fichero-server/tests/unit/recipes/, to write)
+- Depends on: 6.1, 7.1
 - Size: M
 
 ## Test matrix

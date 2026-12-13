@@ -6,9 +6,9 @@
 > and that it never spends past the project's cap unasked.
 >
 > Design-led (Testing Constitution). **Status: DRAFT, written 2026-12-11 — not approved; the owner approves.** Written
-> from the owner's rulings of 2026-12-10 (paraphrased, listed under "Rulings") and the design review of that day. Four
-> questions of that review are not ruled; each is written here as the spec's position and marked "pending owner ruling
-> (Runs-by-itself question N)", so a ruling is a one-line edit. They are listed under "Positions pending the owner".
+> from the owner's rulings of 2026-12-10 (paraphrased, listed under "Rulings") and the design review of that day. The four
+> questions of that review were ruled by the owner on 2026-12-13, each as the position this spec was written to; they
+> are listed under "The four positions, accepted".
 >
 > **Owns / Does not own.** This spec OWNS what a person sets so that a recipe, a step or a tool runs unasked: the
 > record Fichero Server keeps for it, its five actions, how each kind of "when" starts a run, the refusals, and where
@@ -28,7 +28,7 @@
 3. **Every write goes through the one action route**, audited.
 4. **The words** are recipe, step, tool, instructions and ingredients, and what a person opens is a Project.
 
-## Positions pending the owner (Runs-by-itself questions 1 to 4)
+## The four positions, accepted (owner, 2026-12-13; Runs-by-itself questions 1 to 4)
 
 | Question | The position this spec is written to | Where it is written |
 |---|---|---|
@@ -155,8 +155,7 @@ Every test named is owed. Fichero Server tests go in its `tests/unit/recipes/`, 
   or a saved selection, with "only what this has not done yet", on by default. The run takes the scope as its own
   typed input, so a when on chosen pages runs on exactly those. *Test (to write):* test_runs_by_itself_scope, a when
   on one folder runs on that folder's pages and no other.
-- `recipes.auto.record.scope-is-never-a-path` — **[GAP]** (#7174; Fichero Server; pending owner ruling,
-  Runs-by-itself question 2) a scope never names a path of the disk. A file starts a recipe only after it is a page:
+- `recipes.auto.record.scope-is-never-a-path` — **[GAP]** (#7174; Fichero Server; ruled 2026-12-13, Runs-by-itself question 2) a scope never names a path of the disk. A file starts a recipe only after it is a page:
   a folder tied to the project with intake on brings its files in through the importer
   (`synced-folder.md`), and the kind "pages are added" covers them. *Test (to write):* test_runs_by_itself_scope, an
   entry whose scope is a path is refused in words.
@@ -215,12 +214,10 @@ Every test named is owed. Fichero Server tests go in its `tests/unit/recipes/`, 
 - `recipes.auto.at.armed-when-the-project-opens` — **[GAP]** (#7174; Fichero Server) opening a project queues the
   waiting job of every entry that is on and has none. Nothing waits for a client to call a route first. *Test (to
   write):* test_runs_at_a_set_time, a project opened after a restart has its waiting job.
-- `recipes.auto.at.a-missed-time-runs-once-at-open` — **[GAP]** (#7174; Fichero Server; pending owner ruling,
-  Runs-by-itself question 3) a set time that passed while the project was closed runs once at open, at background
+- `recipes.auto.at.a-missed-time-runs-once-at-open` — **[GAP]** (#7174; Fichero Server; ruled 2026-12-13, Runs-by-itself question 3) a set time that passed while the project was closed runs once at open, at background
   priority, never once per missed time. Where that run would spend money it waits for a yes in Activity. *Test (to
   write):* test_runs_at_a_set_time, three missed nights start one run.
-- `recipes.auto.after.another-recipe-finishes` — **[GAP]** (#7174; Fichero Server and the app; pending owner
-  ruling, Runs-by-itself question 4: not in the first cut) a fourth kind, `after`: the queue's finish of a recipe's
+- `recipes.auto.after.another-recipe-finishes` — **[GAP]** (#7174; Fichero Server and the app; ruled 2026-12-13, Runs-by-itself question 4: not in the first cut) a fourth kind, `after`: the queue's finish of a recipe's
   run starts the entries that name that recipe, on the same pages, and the sheet's pop-up gains "another recipe
   finishes…". A step finishing is not a when: steps in order are what a recipe is. *Test (to write):*
   test_runs_by_itself_after, a finished run starts the entry that names its recipe.
@@ -269,8 +266,7 @@ Every test named is owed. Fichero Server tests go in its `tests/unit/recipes/`, 
 - `recipes.auto.app.a-refused-when-shows-the-servers-sentence` — **[GAP]** (#494; app) a when that Fichero Server
   refuses shows the server's sentence under the pop-ups, and Add stays dimmed until the sentence clears. *Test (to
   write):* RunsByItselfSheetTests, aRefusalIsShownAndAddIsDimmed.
-- `recipes.auto.app.a-disk-folder-is-not-chosen-here` — **[GAP]** (#494; app; pending owner ruling,
-  Runs-by-itself question 2) the sheet offers no folder of the disk. Its scope pop-up lists the project's folders, a
+- `recipes.auto.app.a-disk-folder-is-not-chosen-here` — **[GAP]** (#494; app; ruled 2026-12-13, Runs-by-itself question 2) the sheet offers no folder of the disk. Its scope pop-up lists the project's folders, a
   synced folder among them like any other; tying a folder to the project is the synced folder's control. *Test (to
   write):* RunsByItselfSheetTests, theScopeListsProjectFoldersAndNoOpenPanel.
 - `recipes.auto.app.menus` — **[GAP]** (#494; app) Project › Recipe › Runs by Itself… opens the Recipes window on
@@ -288,8 +284,7 @@ Every test named is owed. Fichero Server tests go in its `tests/unit/recipes/`, 
 - `recipes.auto.app.small-screens-read-and-pause` — **[GAP]** (#494; app) on iPhone and iPad the project's recipe
   screen lists the entries, read-only with pause and resume. Making one is on the Mac only for the first release.
   *Test (to write):* RunsByItselfSmallScreenTests, theListPausesAndOffersNoAdd.
-- `recipes.auto.words.runs-by-itself-is-the-one-name` — **[GAP]** (#494; app; pending owner ruling, Runs-by-itself
-  question 1) every label for this says "runs by itself", the phrase Set Up and Activity use. "Schedule",
+- `recipes.auto.words.runs-by-itself-is-the-one-name` — **[GAP]** (#494; app; ruled 2026-12-13, Runs-by-itself question 1) every label for this says "runs by itself", the phrase Set Up and Activity use. "Schedule",
   "trigger", "automation" and "cron" appear in no string the person reads. *Test (to write):* RunsByItselfWordsTests,
   noLabelSaysScheduleTriggerOrCron (a check over the string keys).
 
@@ -447,10 +442,10 @@ so it can land in a tier 2 lane if one is free.
 
 ## Open questions for the owner
 
-Each is written above as the spec's position, with the place a ruling would edit.
+None. The four questions were ruled by the owner on 2026-12-13 (paraphrased), each as the position written above:
 
-1. **Is "runs by itself" the one name, with no Schedules or Triggers on screen?** Position: yes.
-2. **Does a trigger on a bare folder of the disk go, in favour of the synced folder's intake?** Position: yes.
-3. **A set time missed while the project was closed: run once at open, or skip?** Position: run once at open, at
-   background priority, and wait for a yes only where it would spend money.
-4. **Is "when another recipe finishes" in the first cut?** Position: no; it is Stage 6 here.
+1. "Runs by itself" is the one name; no screen says Schedules or Triggers.
+2. A trigger on a bare folder of the disk gives way to the synced folder's intake.
+3. A set time missed while the project was closed runs once at open, in the background, and asks only where it would
+   spend money.
+4. "When another recipe finishes" is out of the first cut; it stays Stage 6 here.
