@@ -10,6 +10,25 @@ final class ModelsProvidersStore {
     /// The engine's words when the last read failed; the rows keep their last answer.
     private(set) var failure: String?
     private(set) var isLoading = false
+    /// Each provider's saved key as its page shows it, "••••" and its last four characters, read from the Keychain.
+    private(set) var savedKeys: [String: String] = [:]
+    /// What the test run after a save said, per provider: "Works", or a short reason in red.
+    private(set) var keyChecks: [String: KeyCheck] = [:]
+    /// Why a key could not be saved or removed; the page shows it as an alert, and dismissing the alert clears it.
+    var keyAlert: String?
+    /// The save a paste or an edit of the key field waits on; a newer edit cancels it (`models.providers.key-saves-on-paste`).
+    private(set) var pendingKeySave: Task<Void, Never>?
+    /// Reads a provider's saved key from the app's Keychain (`ProviderKeyStore`); a test fakes it.
+    var readKey: @Sendable (String) -> String? = ProviderKeyStore.key
+    /// How long the key field waits after the last change before it saves.
+    var keyPause = Duration.milliseconds(700)
+
+    enum KeyCheck: Equatable, Sendable {
+        case testing, works, notVerified
+        case failed(String)
+
+        var isFailure: Bool { if case .failed = self { true } else { false } }
+    }
 
     init(service: ProviderAPIService) {
         self.service = service
@@ -46,22 +65,62 @@ final class ModelsProvidersStore {
         return true
     }
 
-    /// Replaces the saved key (engine and Keychain).
-    func replaceKey(type: String, key: String) async -> Bool {
-        await change { try await self.service.setAPIKey(providerType: type, apiKey: key) }
+    /// The key field changed (a paste or typing): after `keyPause` with no newer change, the key is saved and tested.
+    /// `saved` runs when it went through, so the page can empty the field and show the masked key.
+    func keyChanged(type: String, key: String, saved: @escaping () -> Void = {}) {
+        pendingKeySave?.cancel()
+        guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        pendingKeySave = Task { [keyPause] in
+            try? await Task.sleep(for: keyPause)
+            guard !Task.isCancelled else { return }
+            if await saveKey(type: type, key: key) { saved() }
+        }
+    }
+
+    /// Saves the key (engine and Keychain), shows it masked, reads the rows again and tests it.
+    func saveKey(type: String, key: String) async -> Bool {
+        guard await change({ try await self.service.setAPIKey(providerType: type, apiKey: key) }) else { return false }
+        savedKeys[type] = ModelsProviderRules.masked(key.trimmingCharacters(in: .whitespacesAndNewlines))
+        await load()
+        await check(type: type)
+        return true
+    }
+
+    /// Reads the saved key's mask for a provider's page (the Keychain, off the main actor, #5265).
+    func readSavedKey(type: String) async {
+        let read = readKey
+        savedKeys[type] = ModelsProviderRules.masked(await Task.detached { read(type) }.value)
     }
 
     /// Removes the saved key (engine and Keychain).
     func removeKey(type: String) async -> Bool {
-        await change { try await self.service.deleteAPIKey(providerType: type) }
+        guard await change({ try await self.service.deleteAPIKey(providerType: type) }) else { return false }
+        savedKeys[type] = nil
+        keyChecks[type] = nil
+        await load()
+        return true
+    }
+
+    /// Tests the saved key; a round trip that did not verify it says so (#4816).
+    func check(type: String) async {
+        keyChecks[type] = .testing
+        do {
+            let result = try await service.testConnection(providerType: type)
+            switch KeyTestOutcome.from(result) {
+            case .verified: keyChecks[type] = .works
+            case .savedNotVerified: keyChecks[type] = .notVerified
+            case .failed: keyChecks[type] = .failed(result.message)
+            }
+        } catch {
+            keyChecks[type] = .failed(error.inWords)
+        }
     }
 
     private func change(_ work: () async throws -> Void) async -> Bool {
         do { try await work() } catch {
-            failure = error.inWords
+            keyAlert = error.inWords
             return false
         }
-        failure = nil
         return true
     }
 

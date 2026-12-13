@@ -129,6 +129,30 @@ class TestProviderKeysAndConnection:
         assert response.json()["message"] == "No API key configured"
         assert response.json()["provider_type"] == "openai"
 
+    def test_a_key_the_app_just_supplied_is_the_key_the_test_uses(self, client):
+        # #6588: the app saves a key (held in memory only, never the engine's keychain) and tests it at once; the
+        # test must read the lookup a call uses, or it answers "No API key configured" for a key that was just saved.
+        from fichero_server.security.provider_keys import forget_api_key, supply_api_key
+
+        seen: list[str] = []
+
+        async def probe(_client, _start, provider_type, _url, _label, api_key):
+            seen.append(api_key)
+            return {"success": True, "provider_type": provider_type, "message": "ok", "verified": True}
+
+        supply_api_key("mistral", "SENTINEL-SUPPLIED-NOT-A-KEY")
+        try:
+            with patch("fichero_server.security.keychain.get_api_key", return_value=None), patch(
+                "fichero_server.api.routes.ai.provider_keys._probe_bearer_models", side_effect=probe
+            ):
+                response = client.post("/api/providers/mistral/test")
+        finally:
+            forget_api_key("mistral")
+
+        assert response.status_code == 200
+        assert response.json()["message"] != "No API key configured"
+        assert seen == ["SENTINEL-SUPPLIED-NOT-A-KEY"]
+
 
 # ---------------------------------------------------------------------------
 # GET /api/providers
