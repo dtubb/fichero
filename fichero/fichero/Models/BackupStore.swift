@@ -50,9 +50,11 @@ final class BackupStore {
     /// Why a snapshot was taken. The engine sends prose, not a kind: the daily task's
     /// "scheduled periodic snapshot" is daily; any reason starting "Before " (Empty Trash,
     /// a permanent delete, an orphan cleanup, a migration) is taken ahead of a destructive
-    /// step; anything else was taken by hand.
+    /// step; "before restoring" is the one a restore takes of the project as it was; anything
+    /// else was taken by hand.
     static func origin(ofReason reason: String) -> LocalizedStringResource {
         if reason == "scheduled periodic snapshot" { return "Daily" }
+        if reason == "before restoring" { return "Before restoring" }
         if reason.hasPrefix("Before ") { return "Before a destructive step" }
         return "By hand"
     }
@@ -132,7 +134,7 @@ final class BackupStore {
     // MARK: - Restore (destructive — overwrites the live library)
 
     /// Restore a snapshot into its original library package. Destructive: the
-    /// live DuckDB / LanceDB are overwritten (the backend keeps a copy of the replaced files).
+    /// live DuckDB / LanceDB are overwritten; the backend first takes a "before restoring" snapshot.
     @discardableResult
     func restore(_ snapshotId: String) async -> Bool {
         restoringId = snapshotId

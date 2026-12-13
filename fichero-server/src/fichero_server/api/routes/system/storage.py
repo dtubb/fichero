@@ -542,8 +542,7 @@ class SnapshotRestoreResponse(BaseModel):
     library_path: str
     duckdb_restored_path: str | None
     lance_restored_path: str | None
-    duckdb_backup_path: str | None = None
-    lance_backup_path: str | None = None
+    before_restore_snapshot_id: str
     note: str
 
 
@@ -664,8 +663,8 @@ async def restore_library_snapshot(snapshot_id: str) -> SnapshotRestoreResponse:
     """Restore a library from a snapshot.
 
     Restoration swaps the captured database and vector files back into the
-    original library package. The pre-restore files are retained with a
-    .pre-restore suffix.
+    original library package. A snapshot of the state before it is taken
+    first and listed as "before restoring"; restoring that snapshot goes back.
     """
     try:
         snapshot = next(

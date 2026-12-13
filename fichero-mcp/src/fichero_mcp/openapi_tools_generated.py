@@ -8919,7 +8919,7 @@ def fichero_storage_restore_library_snapshot(
     *,
     snapshot_id: Annotated[str, Field(description='Snapshot Id')],
 ) -> Any:
-    'Restore Library Snapshot\n\nRestore a library from a snapshot.\n\nRestoration swaps the captured database and vector files back into the\noriginal library package. The pre-restore files are retained with a\n.pre-restore suffix.\n\nRoute: POST /api/storage/snapshots/{snapshot_id}/restore (toolset `storage`; changes data, as the agent account when one exists).'
+    'Restore Library Snapshot\n\nRestore a library from a snapshot.\n\nRestoration swaps the captured database and vector files back into the\noriginal library package. A snapshot of the state before it is taken\nfirst and listed as "before restoring"; restoring that snapshot goes back.\n\nRoute: POST /api/storage/snapshots/{snapshot_id}/restore (toolset `storage`; changes data, as the agent account when one exists).'
     return _rt.call("POST", f"/api/storage/snapshots/{snapshot_id}/restore")
 
 

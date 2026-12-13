@@ -102,6 +102,7 @@ def test_restore_db_only_snapshot_leaves_current_files_untouched(
     result = storage_snapshots.restore_snapshot(snapshot.id)
 
     assert result["files_restored_path"] is None
-    assert result["files_backup_path"] is None
+    assert "files_backup_path" not in result
+    assert not list(library_path.glob("*pre-restore*")) and not list(library_path.glob("files.*"))
     assert (originals_dir / "keep.txt").read_text(encoding="utf-8") == "after"
     assert (originals_dir / "new.txt").read_text(encoding="utf-8") == "new"

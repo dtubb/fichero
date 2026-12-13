@@ -43529,7 +43529,7 @@
           "snapshots"
         ],
         "summary": "Restore Library Snapshot",
-        "description": "Restore a library from a snapshot.\n\nRestoration swaps the captured database and vector files back into the\noriginal library package. The pre-restore files are retained with a\n.pre-restore suffix.",
+        "description": "Restore a library from a snapshot.\n\nRestoration swaps the captured database and vector files back into the\noriginal library package. A snapshot of the state before it is taken\nfirst and listed as \"before restoring\"; restoring that snapshot goes back.",
         "operationId": "restore_library_snapshot_api_storage_snapshots__snapshot_id__restore_post",
         "parameters": [
           {
@@ -112551,15 +112551,9 @@
             "nullable": true,
             "title": "Lance Restored Path"
           },
-          "duckdb_backup_path": {
+          "before_restore_snapshot_id": {
             "type": "string",
-            "nullable": true,
-            "title": "Duckdb Backup Path"
-          },
-          "lance_backup_path": {
-            "type": "string",
-            "nullable": true,
-            "title": "Lance Backup Path"
+            "title": "Before Restore Snapshot Id"
           },
           "note": {
             "type": "string",
@@ -112572,6 +112566,7 @@
           "library_path",
           "duckdb_restored_path",
           "lance_restored_path",
+          "before_restore_snapshot_id",
           "note"
         ],
         "title": "SnapshotRestoreResponse"
