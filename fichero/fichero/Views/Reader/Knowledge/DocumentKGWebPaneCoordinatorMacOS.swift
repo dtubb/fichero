@@ -782,7 +782,7 @@ extension DocumentKGWebPaneCoordinatorMacOS {
                 self.knowledgeRefreshTask = Task { @MainActor [weak self] in
                     try? await Task.sleep(for: .milliseconds(300))
                     guard !Task.isCancelled, let self else { return }
-                    self.webView?.evaluateJavaScript(DocumentKGPaneRoute.refreshKnowledgeScript)
+                    _ = try? await self.webView?.evaluateJavaScript(DocumentKGPaneRoute.refreshKnowledgeScript)
                 }
             }
         )
