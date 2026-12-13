@@ -13,14 +13,15 @@ final class OriginalsStore {
     let client: FicheroClient
 
     /// The missing originals, or nil when none are (or before they are read).
-    private(set) var missing: Components.Schemas.MissingOriginals? {
-        didSet { missingIds = Set(missing?.ids ?? []) }
-    }
-    /// `missing.ids` as a set: each page's lookup is one hash, not a scan of the array.
+    private(set) var missing: Components.Schemas.MissingOriginals?
+    /// `projectMissing.ids` as a set: each page's lookup is one hash, not a scan of the array.
     @ObservationIgnored private var missingIds: Set<String> = []
-    /// The last answer for the whole project; a folder's read never writes it. The at-open relink and the alert
-    /// read this one, so a folder's answer arriving in between does not decide them (#7077).
-    private(set) var projectMissing: Components.Schemas.MissingOriginals?
+    /// The last answer for the whole project; a folder's read never writes it. The at-open relink, the alert and
+    /// each page's own note read this one, so a folder's answer arriving in between does not decide them
+    /// (#7077, #6828).
+    private(set) var projectMissing: Components.Schemas.MissingOriginals? {
+        didSet { missingIds = Set(projectMissing?.ids ?? []) }
+    }
     /// What relinking to the chosen folder would do, before it is done.
     private(set) var plan: Components.Schemas.RelinkPlan?
     /// The folder chosen, for the plan and the relink.
@@ -82,7 +83,7 @@ final class OriginalsStore {
         self.client = client
     }
 
-    /// Whether this page's original is missing (`missing.ids`).
+    /// Whether this page's original is missing, by the project's last answer (`projectMissing.ids`).
     func isMissing(_ documentId: String) -> Bool { missingIds.contains(documentId) }
 
     /// The project's missing originals, asked once per open of the project; after that only a relink asks again.

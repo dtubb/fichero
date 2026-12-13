@@ -179,6 +179,29 @@ struct OriginalsStoreTests {
         #expect(!store.isOffering && store.isChoosing)
     }
 
+    @Test("importer.originals.missing-check-is-bounded: a folder's answer leaves each page's own answer the project's")
+    func aFoldersReadLeavesThePagesAnswer() async {
+        let store = store()
+        await store.loadMissing()
+        // Locate Originals opened on a folder with nothing missing: its answer is the sheet's, not the cells'.
+        OriginalsMockURLProtocol.replies["GET /api/documents/missing-originals"] = Self.noneMissing
+        await store.loadMissing(folderId: "caciques")
+        #expect(store.missing?.pages == 0)
+        #expect(store.isMissing("p1") && store.isMissing("p2") && !store.isMissing("p9"))
+    }
+
+    @Test("importer.originals.missing-check-is-bounded: a folder's relink reads the project's answer again")
+    func aFoldersRelinkReadsTheProjectAgain() async throws {
+        let store = store()
+        let actions = ActionsService(client: store.client)
+        await store.loadMissing()
+        await store.choose(URL(fileURLWithPath: "/Volumes/Archive/Colombia"), folderId: "caciques")
+        OriginalsMockURLProtocol.replies["GET /api/documents/missing-originals"] = Self.noneMissing
+        #expect(await store.relink(actionsService: actions, steps: nil))
+        #expect(store.projectMissing?.pages == 0, "the count below the rows is the project's after the relink")
+        #expect(!store.isMissing("p1"))
+    }
+
     @Test("importer.originals.missing-asks-in-an-alert: a folder's read landing before the offer does not decide it")
     func folderReadDoesNotDecideTheOffer() async {
         let store = store()

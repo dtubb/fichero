@@ -77,7 +77,10 @@ the other deleted; Stage 1 does that before anything else is built on the import
   upload route (`POST /api/documents/import-batch`) stages its files, same-named ones kept apart, and calls it
   with the staged files and the count of uploads that share each image's name; `import_dropped_set` is deleted.
   Tests: `fichero-server/tests/unit/importers/test_same_named_uploads_import.py`,
-  `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`.
+  `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`,
+  `fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py`.
+  *Built:* an uploaded file that is empty or over the upload limit is named in the answer's `failed` with its
+  reason and the rest of the set is imported (#5220); a request with no file left is refused, 422 or 413.
 - `importer.one-path.local-client-sends-paths` — **[OK]** (#5220) the Mac client sends paths in every mode and
   uses the set route for files and the folder route for folders. `importFiles` in
   `fichero/fichero/Services/ImportService.swift` sends two or more loose files as one `POST /api/ingest/files`
@@ -168,8 +171,11 @@ the other deleted; Stage 1 does that before anything else is built on the import
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
   missing library is a PDF with no text and no reason.
 - `importer.pdf-import-from-link-and-drop` — **[PARTIAL]** (#2386) a PDF imports by link and by drop, each page a
-  page. *Built:* PDFs import through the same file and folder paths as every other file. *Not built:* no test
-  pins a PDF by link and a PDF by drop, and the path on iPad is unchecked.
+  page. *Built:* PDFs import through the same file and folder paths as every other file; a dropped PDF is a `pdf`
+  document holding the text of every page, as a copy and as a link
+  (`fichero-server/tests/unit/importers/test_a_dropped_pdf_imports.py`). *Not built:* import from a web address
+  (#2106, owned by `capture-and-clip.md`); the drop in the running app is untested, and the path on iPad
+  is unchecked.
 
 ### Dropping onto the app
 
@@ -361,7 +367,8 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.originals.missing-check-is-bounded` — **[OK]** (#6828) asking which originals are missing costs
   one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it. *Built:* the engine's half
   (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`); the app asks once per open of the
-  project and again only after a relink, and looks each page up in a set
+  project and again only after a relink, and looks each page up in a set of the project's answer, which a
+  folder's answer in Locate Originals does not replace
   (`fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`).
 - `importer.missing-original-fails-in-words` — **[PARTIAL]** (#5818) a step that needs an original that is not
   there stops with a sentence that names the file and where it was last, and is never a blank page or a silent
@@ -370,7 +377,9 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `fichero-server/tests/unit/jobs/test_a_waiting_run_says_what_it_waits_for_5818.py`); a copy intake whose copy
   fails and a leave-in-place intake of a file that is not there record no page, and a copied page resumed after a
   restart has its thumbnail made from the copy in the project (the three tests at the end of
-  `test_missing_original_fails_in_words_5818.py`). *Not built:* a page whose original is reached only through a
+  `test_missing_original_fails_in_words_5818.py`); a page resumed at open whose original is gone ends its
+  thumbnail job `failed` naming the file and is not queued again at the next open (#5408;
+  `fichero-server/tests/unit/importers/test_resumed_page_without_its_original_says_why_5408.py`). *Not built:* a page whose original is reached only through a
   sandbox bookmark has no test showing it resolves after a restart.
 
 ### Corpora

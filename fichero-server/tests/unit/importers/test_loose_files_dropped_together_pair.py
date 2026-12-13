@@ -98,3 +98,46 @@ def test_the_real_ajami_folder_copied_and_dropped_pairs_every_file(db, tmp_path)
     assert len(result["interchange"]["imported_as_passes"]) == 8, result["interchange"]
     names = [db.get(Document, i).name for i in result["document_ids"] if db.get(Document, i)]
     assert names and not any(n.lower().endswith(".xml") for n in names)
+
+
+def test_an_empty_file_in_the_set_fails_by_its_name_and_the_rest_import(db, client):
+    """WHY: the route refused the whole request (422) for one zero-byte file, so a copy drop of fifty files with one
+    empty one imported nothing and gave every file the empty file's reason."""
+    response = _drop(client, [
+        ("ELIT_WAN_00130_001r.jpg", _jpeg()),
+        ("ELIT_WAN_00130_001r.xml", FIXTURE.read_bytes()),
+        ("hollow.jpg", b""),
+    ])
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [d["name"] for d in body["documents"]] == ["ELIT_WAN_00130_001r.jpg"]
+    assert body["imported_as_passes"] == ["ELIT_WAN_00130_001r.xml"], body
+    assert list(body["failed"]) == ["hollow.jpg"] and "Empty upload refused" in body["failed"]["hollow.jpg"], body
+    assert "hollow.jpg" not in [d.name for d in db.all(Document)]
+
+
+def test_a_file_over_the_size_limit_fails_by_its_name_and_the_rest_import(db, client, monkeypatch):
+    """WHY: one file over the limit answered 413 for the whole set, a status the app's client has no case for, so
+    every file failed with no reason."""
+    from fichero_server.db import storage
+
+    small = _jpeg()
+    monkeypatch.setattr(storage.settings, "max_upload_bytes", len(small) + 64)
+
+    response = _drop(client, [("page.jpg", small), ("huge.bin", b"x" * (len(small) + 4096))])
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [d["name"] for d in body["documents"]] == ["page.jpg"]
+    assert list(body["failed"]) == ["huge.bin"] and "maximum allowed size" in body["failed"]["huge.bin"], body
+    assert "huge.bin" not in [d.name for d in db.all(Document)]
+
+
+def test_a_set_of_only_refused_files_is_refused_with_each_reason_and_imports_nothing(db, client):
+    response = _drop(client, [("a.jpg", b""), ("b.jpg", b"")])
+
+    assert response.status_code == 422, response.text
+    detail = response.json()["detail"]
+    assert "'a.jpg'" in detail and "'b.jpg'" in detail, detail
+    assert db.all(Document) == []
