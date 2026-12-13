@@ -98,10 +98,13 @@ def test_the_comma_reader_is_a_card_the_bake_off_takes_for_latin(app_db, monkeyp
     named = {c["card"]: c for c in bakeoff.candidates(a, list(all_seed_cards()), volume=100)}
     comma = next(c for card, c in named.items() if COMMA in card)
     assert comma["role"] == "contender" and comma["reader"] == "vision" and comma["model"] == COMMA
-    # At most two of each kind, and no fixed ranking crowns three Kraken readers.
-    kinds = [bakeoff._family(next(x for x in all_seed_cards() if x.id == card)) for card in named
-             if any(x.id == card for x in all_seed_cards())]
+    # At most two of each slow kind; every Kraken reader that runs here takes part, so no fixed ranking picks among them.
+    cards = {x.id: x for x in all_seed_cards()}
+    kinds = [bakeoff._family(cards[card]) for card in named if card in cards]
     assert max(kinds.count(k) for k in set(kinds) if k != "kraken") <= bakeoff.PER_KIND
+    kraken_here = [x.id for x in cards.values() if bakeoff._family(x) == "kraken" and x.runs_here]
+    assert kinds.count("kraken") > bakeoff.PER_KIND
+    assert kinds.count("kraken") <= len(kraken_here)
     assert all(c["role"] != "rule rank" for c in named.values())
 
 
