@@ -354,11 +354,11 @@ def test_a_step_whose_issue_text_is_big_is_split_before_it_is_sent_even_with_few
 
 
 def test_the_code_preamble_does_not_repeat_what_the_standing_prompt_already_says():
-    """local.speed.briefs-carry-only-what-the-prompt-does-not: the brief's preamble is 636 bytes (732 before), not the prompt's test-first and readers rules again."""
+    """local.speed.briefs-carry-only-what-the-prompt-does-not: the brief's preamble stays under 850 bytes (it grew with the pinned-approval sentence), not the prompt's test-first and readers rules again."""
     from fichero_builder import brief_tool
     text = "\n".join(brief_tool._CODE_PREAMBLE("#1"))
     common = (Path(__file__).resolve().parents[1] / "agents" / "common" / "common.md").read_text()
-    assert len(text) <= 650 and "grep every" not in text and "One commit per issue" not in text
+    assert len(text) <= 850 and "grep every" not in text and "One commit per issue" not in text
     assert "Test first, then the change" in common and "list every reader" in common, "the prompt still carries them"
     assert "Fixes #N" in text and "Already built: #N" in text and "DONE <short sha" in text
 
