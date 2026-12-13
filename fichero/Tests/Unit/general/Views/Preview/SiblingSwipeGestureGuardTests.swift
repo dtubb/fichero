@@ -52,34 +52,34 @@ struct SiblingSwipeGestureGuardTests {
 /// The decision a finished swipe makes (#7037): a fitted image steps to the sibling on a horizontal swipe, a zoomed
 /// one that overflows horizontally pans instead, and a short or vertical-leaning gesture never steps a sibling.
 struct SwipeDecisionTests {
-    private func outcome(dx: CGFloat, dy: CGFloat, panH: Bool = false, panV: Bool = false, ladder: Bool = false) -> SwipeDecision? {
+    private func outcome(across: CGFloat, along: CGFloat, panH: Bool = false, panV: Bool = false, ladder: Bool = false) -> SwipeDecision? {
         SwipeDecision.outcome(
-            accumulatedX: dx, accumulatedY: dy, canPanHorizontally: panH, canPanVertically: panV,
+            accumulatedX: across, accumulatedY: along, canPanHorizontally: panH, canPanVertically: panV,
             verticalSwipeAlwaysNavigates: ladder
         )
     }
 
     @Test("fingers left on a fitted image steps to the next sibling, fingers right to the previous")
     func fittedImageSteps() {
-        #expect(outcome(dx: -80, dy: 5) == .sibling(1))
-        #expect(outcome(dx: 80, dy: -5) == .sibling(-1))
+        #expect(outcome(across: -80, along: 5) == .sibling(1))
+        #expect(outcome(across: 80, along: -5) == .sibling(-1))
     }
 
     @Test("an image that overflows horizontally pans, never steps")
     func zoomedImagePans() {
-        #expect(outcome(dx: -200, dy: 0, panH: true) == nil)
+        #expect(outcome(across: -200, along: 0, panH: true) == nil)
     }
 
     @Test("a short gesture does not step")
     func shortGestureIgnored() {
-        #expect(outcome(dx: -59, dy: 0) == nil)
+        #expect(outcome(across: -59, along: 0) == nil)
     }
 
     @Test("a vertical gesture flips the rendition, not the sibling, and yields to panning")
     func verticalIsRendition() {
-        #expect(outcome(dx: 3, dy: -90) == .rendition(1))
-        #expect(outcome(dx: 3, dy: -90, panV: true) == nil)
-        #expect(outcome(dx: 3, dy: 90, panV: true, ladder: true) == .rendition(-1))
+        #expect(outcome(across: 3, along: -90) == .rendition(1))
+        #expect(outcome(across: 3, along: -90, panV: true) == nil)
+        #expect(outcome(across: 3, along: 90, panV: true, ladder: true) == .rendition(-1))
     }
 }
 
