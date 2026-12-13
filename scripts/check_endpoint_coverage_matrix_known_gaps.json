@@ -2429,5 +2429,61 @@
     "surface": "Segment editor and Reader context menus; Inspector",
     "action": "reading.ground_truth",
     "surface_home": "drafted"
+  },
+  "GET /api/activity/models/run-settings": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "reading one model's run settings; the engine half of #6588, the Models & Providers window store calls it next",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "surface": "Models & Providers window",
+    "surface_home": "drafted"
+  },
+  "PUT /api/activity/models/run-settings": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "saving one model's run settings; the engine half of #6588, the Models & Providers window store calls it next",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "surface": "Models & Providers window",
+    "surface_home": "drafted"
+  },
+  "GET /api/providers/search/cloud-models": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "searching the cloud providers' model lists; the engine half of #6588, the Models & Providers window store calls it next",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "surface": "Models & Providers window",
+    "surface_home": "drafted"
+  },
+  "GET /api/providers/{provider_type}/account": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "a provider's account, balance and limits; the engine half of #6588, the Models & Providers window store calls it next",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "surface": "Models & Providers window",
+    "surface_home": "drafted"
+  },
+  "POST /api/activity/models/load": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "loading one model by its id; the engine half of #6588, the Models & Providers window store calls it next",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "surface": "Models & Providers window",
+    "surface_home": "drafted"
+  },
+  "POST /api/activity/models/unload": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "unloading one model by its id; the engine half of #6588, the Models & Providers window store calls it next",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "surface": "Models & Providers window",
+    "surface_home": "drafted"
+  },
+  "POST /api/providers/{provider_type}/probe": {
+    "class": "app-todo",
+    "area": "models",
+    "why": "checking a provider key and reading its account; the engine half of #6588, the Models & Providers window store calls it next",
+    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
+    "surface": "Models & Providers window",
+    "surface_home": "drafted"
   }
 }
