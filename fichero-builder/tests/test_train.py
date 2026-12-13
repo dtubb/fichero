@@ -1691,3 +1691,19 @@ def test_a_base_swift_run_that_cannot_get_the_build_lock_by_the_deadline_is_held
     assert ok is None and "build lock" in out and "did not run" in out and len(calls) == 2, out
     assert time.time() - t0 < 6, "ends at the deadline, not when the lock frees"
     assert getattr(check_tool.TRAIN_LIMIT, "at", None) is None
+
+
+def test_the_committed_swift_smoke_names_existing_suites_and_runs_for_a_diff_with_no_affected_suite(monkeypatch, tmp_path):
+    """#6589: the committed [check].swift_smoke is 2-4 suites that exist under swift_test_dir, and a compiled Swift diff with no affected suite runs them, not a hold."""
+    from pathlib import Path
+
+    from fichero_builder import check_tool
+    root = Path(__file__).resolve().parents[2]
+    cfg = check_tool.load(root)
+    assert 2 <= len(cfg.swift_smoke) <= 4
+    for ident in cfg.swift_smoke:
+        target, _, suite = ident.partition("/")
+        assert target == cfg.swift_test_target
+        assert any(f"class {suite}:" in p.read_text() for p in (root / cfg.swift_test_dir).rglob("*.swift")), ident
+    ok, _out, row, ran = _empty_selection_rung(monkeypatch, tmp_path, "fichero/client/ContractIdentity.generated.swift", swift_smoke=cfg.swift_smoke)
+    assert ran == [list(cfg.swift_smoke)] and ok is True and row["selection"].startswith("no suite affected: the smoke set")
