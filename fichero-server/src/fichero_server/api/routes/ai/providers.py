@@ -149,6 +149,7 @@ def list_provider_catalog() -> ProviderCatalogListResponse:
                 logo_asset=info.logo_asset,
                 color=info.color,
                 sort_order=info.sort_order,
+                **_about_fields(info.type.value),
             )
         )
     result.sort(key=lambda x: x.sort_order)
@@ -185,7 +186,16 @@ def get_catalog_provider(provider_type: str) -> ProviderCatalogResponse:
         logo_asset=info.logo_asset,
         color=info.color,
         sort_order=info.sort_order,
+        **_about_fields(info.type.value),
     )
+
+
+def _about_fields(provider_type: str) -> dict[str, str | None]:
+    """The catalog entry's card words (`models.providers.about-and-link`): about, maker and homepage, or none."""
+    from fichero_server.llm.provider_about import about
+
+    found = about(provider_type)
+    return found._asdict() if found else {}
 
 
 # =============================================================================

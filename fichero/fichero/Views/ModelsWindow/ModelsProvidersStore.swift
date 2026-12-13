@@ -207,7 +207,8 @@ final class ModelsProvidersStore {
             catalog: catalog.map {
                 .init(type: $0.providerType, name: $0.name, summary: $0.description, isLocal: $0.isLocal,
                       isBuiltin: $0.isBuiltin, hasKey: $0.hasApiKey, keyURL: $0.apiKeyUrl,
-                      readsPictures: $0.supportsVision, logoAsset: $0.logoAsset, symbol: $0.icon, colorName: $0.color)
+                      readsPictures: $0.supportsVision, logoAsset: $0.logoAsset, symbol: $0.icon, colorName: $0.color,
+                      about: $0.about, madeBy: $0.madeBy, homepage: $0.homepageUrl)
             },
             // The last connection test's failure joins here with the provider page (step 2.4).
             added: added.map { .init(type: $0.providerType, enabled: $0.enabled, hasKey: $0.hasApiKey, error: nil) }

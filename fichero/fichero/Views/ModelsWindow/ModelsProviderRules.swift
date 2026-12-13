@@ -19,6 +19,10 @@ enum ModelsProviderRules {
         var logoAsset: String?
         var symbol = "puzzlepiece.extension"
         var colorName = ""
+        /// What it is, who makes it and its own page (`models.providers.about-and-link`).
+        var about: String?
+        var madeBy: String?
+        var homepage: String?
     }
 
     /// What the sidebar needs of one provider the person has added.
@@ -67,6 +71,9 @@ enum ModelsProviderRules {
         var logoAsset: String?
         var symbol = "puzzlepiece.extension"
         var colorName = ""
+        var about: String?
+        var madeBy: String?
+        var homepage: String?
         var id: String { type }
 
         /// The logo the sidebar row, the add page and the provider page draw: the catalog entry's `logoAsset`, else its symbol.
@@ -99,7 +106,8 @@ enum ModelsProviderRules {
     private static func row(_ line: CatalogLine, added: Bool, state: State) -> Row {
         Row(type: line.type, name: line.name, summary: line.summary, isAdded: added, state: state,
             takesKey: !line.isLocal && !line.isBuiltin, keyURL: line.keyURL, readsPictures: line.readsPictures, isLocal: line.isLocal,
-            logoAsset: line.logoAsset, symbol: line.symbol, colorName: line.colorName)
+            logoAsset: line.logoAsset, symbol: line.symbol, colorName: line.colorName, about: line.about, madeBy: line.madeBy,
+            homepage: line.homepage)
     }
 
     /// The words of the add page (`models.providers.add`): what the provider is, what it costs, what it reads.
