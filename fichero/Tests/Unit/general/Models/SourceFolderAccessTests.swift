@@ -24,4 +24,9 @@ struct SourceFolderAccessTests {
         #expect(SourceFolderAccess(error: Refusal(description: "No source found"), sourcePath: nil) == nil)
         #expect(SourceFolderAccess(error: Refusal(description: "No source found"), sourcePath: "") == nil)
     }
+
+    @Test("a generic permission error is not a folder refusal")
+    func permissionWordsAloneKeepRetry() {
+        #expect(SourceFolderAccess(error: Refusal(description: "permission denied by the proxy"), sourcePath: "/a/b.jpg") == nil)
+    }
 }

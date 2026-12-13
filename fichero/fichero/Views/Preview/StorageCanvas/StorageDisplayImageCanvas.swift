@@ -1,3 +1,4 @@
+import FicheroAPIClient
 import SwiftUI
 
 struct StorageDisplayImageCanvas: View {
@@ -211,4 +212,10 @@ struct StorageDisplayImageCanvas: View {
             throw error
         }
     }
+}
+
+#Preview("Loading") {
+    StorageDisplayImageCanvas(documentId: "preview-doc")
+        .environment(StorageService(ficheroClient: FicheroClient(libraryPath: nil)))
+        .frame(width: 400, height: 300)
 }

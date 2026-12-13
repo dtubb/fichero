@@ -17,7 +17,6 @@ struct SourceFolderAccess: Equatable {
     static func isFolderRefusal(_ error: Error) -> Bool {
         let text = String(describing: error).lowercased()
         return text.contains("no source found") || text.contains("has_bookmark")
-            || text.contains("not permitted") || text.contains("permission")
     }
 
     /// Names the folder; says nothing about the engine.
