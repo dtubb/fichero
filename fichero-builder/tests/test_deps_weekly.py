@@ -7,6 +7,7 @@ import json
 import subprocess
 import tomllib
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -258,3 +259,10 @@ def test_main_run_dry_reports_the_backlog_and_the_carried_packages_from_a_reacha
     assert deps.main_run(root, dry=True, out=lines.append, run=run) == 0
     text = "\n".join(lines)
     assert "'older_than_7_days': 1, 'open': 1" in text and "'carried': 1" in text and world.mutations() == []
+
+
+def test_the_committed_harness_toml_turns_the_backlog_part_on():
+    """The owner's 2026-12-11 brief: a Dependabot PR older than 7 days is landed or raised, so the job and the backlog part are on in the committed file."""
+    root = next(p for p in Path(__file__).resolve().parents if (p / "harness.toml").is_file())
+    d = tomllib.loads((root / "harness.toml").read_text()).get("deps", {})
+    assert d.get("enabled") is True and d.get("backlog") is True, d
