@@ -78,7 +78,8 @@ final class SearchStore: ChangeEventConsumer {
         sortBy: String = "relevance",
         sortOrder: String = "desc",
         folderId: String? = nil,
-        compile: Bool = false
+        compile: Bool = false,
+        fetch: ((_ searchType: String) async throws -> SearchResponse)? = nil
     ) async {
         // #4024: trim newlines/tabs too — `.whitespaces` excludes newlines, so a query of
         // only whitespace (e.g. " \n\t") stayed non-empty and reached the backend as a blank
@@ -93,8 +94,11 @@ final class SearchStore: ChangeEventConsumer {
         isSearching = true
         searchFailure = nil
         defer { isSearching = false }
-        do {
-            let response = try await searchService.searchCompatible(
+        // Keyword first (#6794): a hybrid search shows its full-text results at
+        // once, then the hybrid response replaces them when the meaning leg is
+        // ready. A failed keyword leg is not a failure of the search.
+        let run: (String) async throws -> SearchResponse = fetch ?? { type in
+            try await self.searchService.searchCompatible(
                 query: trimmed,
                 limit: limit,
                 include: include,
@@ -103,7 +107,7 @@ final class SearchStore: ChangeEventConsumer {
                 // similarity, so 0.0 buried real hits in noise (#1054
                 // regression, fixed by #4112/S8).
                 minScore: Self.defaultMinScore,
-                searchType: searchType,
+                searchType: type,
                 // Folder scope (#4107/S3): the engine expands folder_id to the
                 // folder's whole descendant set server-side.
                 filters: folderId.map { ["folder_id": $0] },
@@ -116,6 +120,12 @@ final class SearchStore: ChangeEventConsumer {
                 // re-runs and live paths never pay the latency.
                 compile: compile
             )
+        }
+        do {
+            if searchType == "hybrid", let keyword = try? await run("fulltext"), !Task.isCancelled {
+                applySearchResponse(keyword)
+            }
+            let response = try await run(searchType)
             applySearchResponse(response)
             log.info("Search '\(trimmed, privacy: .public)' → \(response.count, privacy: .public) results")
         } catch {
