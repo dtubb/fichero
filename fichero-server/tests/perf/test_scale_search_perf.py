@@ -12,8 +12,8 @@ from pathlib import Path as _Path
 
 import pytest
 
-_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
-from perf_scale import BIG, PAGES, page_text, seed_folder  # noqa: E402
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
+from test_scale_support import BIG, PAGES, page_text, seed_folder  # noqa: E402
 
 from fichero_server.db import Database  # noqa: E402
 
