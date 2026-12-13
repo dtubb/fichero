@@ -2413,5 +2413,21 @@
     "surface": "Segment editor and Reader context menus; Inspector",
     "action": "reading.ground_truth",
     "surface_home": "drafted"
+  },
+  "POST /api/hpc/clusters/{cluster_id}/key/replace": {
+    "class": "app-todo",
+    "area": "compute",
+    "why": "Replace Key on the cluster sheet has no Mac control yet; the routes make a second pair and delete the old one after a login with the new one succeeds (#5238)",
+    "spec": "docs/contributor_manual/specs/transport/cryptography-policy.md",
+    "surface": "Cluster sheet, Replace Key button",
+    "surface_home": "drafted"
+  },
+  "POST /api/hpc/clusters/{cluster_id}/key/replace/confirm": {
+    "class": "app-todo",
+    "area": "compute",
+    "why": "Replace Key on the cluster sheet has no Mac control yet; the routes make a second pair and delete the old one after a login with the new one succeeds (#5238)",
+    "spec": "docs/contributor_manual/specs/transport/cryptography-policy.md",
+    "surface": "Cluster sheet, Replace Key button",
+    "surface_home": "drafted"
   }
 }
