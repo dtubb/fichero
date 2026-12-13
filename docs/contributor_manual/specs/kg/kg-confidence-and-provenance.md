@@ -600,7 +600,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   8 verified and 2 rejected names, one unreviewed: 0.80 on 10 for the first, "not reviewed" for the second). Built: tested by fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py:
   `knowledge/review_precision.precision_by_maker`; the prompt version is read from the attribution step when it carries
   one (none does until `kg.names.prompt-is-versioned`), else it is absent.
-- `kg.teach.page-is-checked-for-names` — **[PARTIAL]** (#5545) engine and app. A page counts as ground truth for names
+- `kg.teach.page-is-checked-for-names` — **[OK]** (#5545) engine. A page counts as ground truth for names
   only when a person has marked its names checked: every name on it is confirmed or placed and what is left is not a
   name. A tagger learns "not a name" from every word that carries no label, so a page with three confirmed names of
   twenty teaches it to miss seventeen; pages with some names confirmed and no mark are never in a training or
@@ -610,12 +610,17 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   Built (engine): the audited, undoable action `page.mark_checked` (`work`: names or statements,
   `api/routes/document/page_checked.py`), which returns the page's state; the mark keeps who, when and a fingerprint
   of the page text a mention's offsets count in, and reads as cleared, in words, once that text differs
-  (`knowledge/page_checked.checked_state`); `checked_pages` lists the marked pages. Not built: the mark in the app
-  with its read route (a route no app code calls is a gap in the endpoint coverage matrix, so the two come together),
-  and the set's count of pages left out for want of it (the builder, `kg.teach.names-set-from-corrections`).
+  (`knowledge/page_checked.checked_state`); `checked_pages` lists the marked pages. The restore that undo calls takes only a mark an audit row of the page and work recorded. The
+  count of pages left out for want of the mark belongs to the builder (`kg.teach.names-set-from-corrections`), and
+  the mark in the app to `kg.teach.page-is-marked-in-the-app`.
   *Test:* `fichero-server/tests/unit/knowledge/test_page_checked_for_names.py` (a marked page is in, per kind of work,
-  and undo takes the mark away; correcting its reading clears the mark and says so). Not yet tested: an unmarked page
-  with confirmed names left out of the set and counted.
+  and undo takes the mark away; correcting its reading clears the mark and says so). 
+- `kg.teach.page-is-marked-in-the-app` — **[GAP]** (#5545) app. A person marks a page's names (and, apart, its
+  statements) checked from the page's menu ("Mark names checked", and "Clear the mark" while it holds), sees who marked
+  it and when, and sees in words when a correction of the reading cleared it. The opener calls `page.mark_checked`
+  and its undo; the mark is read through a read route that this opener is the one caller of (a route no app code
+  calls is a gap in the endpoint coverage matrix). *What the person sees:* the page menu entry, and on the page a
+  line "Names checked by <who>, <when>" or the cleared words. Test: not yet written.
 - `kg.teach.names-set-from-corrections` — **[GAP]** (#5536) engine. One builder writes the names set from the
   checked pages: for each page its standing text (`actions/page_text_cache.standing_text`) and its mentions as spans
   (start, end, kind, entity) from the one mention reader (`export_service.record_mentions`), leaving out names a
