@@ -90,3 +90,16 @@ def test_the_model_is_released_by_itself_after_the_idle_spell(_fake_model, monke
             break
         time.sleep(0.05)
     assert _alive(_fake_model) == 0, "nothing released the model once it went quiet"
+
+
+def test_a_search_query_embed_never_unloads_a_reader_that_holds_the_model(_fake_model, db):
+    """`search.adopt.keyword-now-meaning-when-ready`: a search embeds its query beside a running embed; the model stays
+    loaded for that embed, is loaded once, and is not released by the search or by an idle release made meanwhile."""
+    with embeddings.leased_embedder("model-A", "/tmp/cache") as reader:
+        db._embedder = ("model-A", "/tmp/cache")
+        db._embedding_model_name = "model-A"
+        assert db._embed_text("a query") == pytest.approx([0.6, 0.8])
+        assert embeddings.release_idle_embedders(idle_seconds=0) == []
+        assert embeddings.embedder_loaded()
+        assert list(reader.embed(["still here"])) == [[0.6, 0.8]]
+    assert len(_fake_model) == 1, "the search loaded the model a second time instead of sharing the reader's"
