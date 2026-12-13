@@ -100,6 +100,7 @@ class Config:
                                         # that names git, subprocess, swiftlint or xcodebuild stays here, the rest go to the runners
     guards_by_diff: bool = False        # a lane's guards rung skips a guard whose [check.guard_inputs] the batch does not touch: the nightly
                                         # runs every guard (2026-11-26, owner: per step only what changed); off = every guard, as before
+    run_keep_h: float = 8               # a gate dir's `run-*` older than this is swept when the runner is under [loop].disk_floor_gb
     remote_min_free_gb: float = 5       # less free on the remote = unreachable (an alert, the run here)
     parallel: int = 2                   # ladders at once (speed 3), never two whose batches share a file; 1 = one at a time
     reuse_fix_verdicts: bool = False    # local.check.fix-round-reuses-verdicts: a fix commit keeps the green rungs it cannot change; off = every rung runs
@@ -192,7 +193,7 @@ def load(root) -> Config:
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
         remotes=tuple(c["remote"]) if isinstance(c.get("remote"), list) else d.remotes, remote_python=c.get("remote_python", d.remote_python),
         pytest_workers=int(c.get("pytest_workers", d.pytest_workers)), pytest_runner_spare=int(c.get("pytest_runner_spare", d.pytest_runner_spare)),
-        remote_guards=c.get("remote_guards", d.remote_guards), guard_inputs=dict(c.get("guard_inputs", {})), guards_by_diff=bool(c.get("guards_by_diff", d.guards_by_diff)), remote_min_free_gb=c.get("remote_min_free_gb", d.remote_min_free_gb),
+        remote_guards=c.get("remote_guards", d.remote_guards), guard_inputs=dict(c.get("guard_inputs", {})), guards_by_diff=bool(c.get("guards_by_diff", d.guards_by_diff)), remote_min_free_gb=c.get("remote_min_free_gb", d.remote_min_free_gb), run_keep_h=float(c.get("run_keep_h", d.run_keep_h)),
         rungs=tuple(c.get("rungs", d.rungs)), rung=tuple(dict(x) for x in c.get("rung", d.rung)),
         parallel=max(1, int(c.get("parallel", d.parallel))), auto=_auto_rules(c.get("auto", ())),
         reuse_fix_verdicts=bool(c.get("reuse_fix_verdicts", d.reuse_fix_verdicts)), slots_from_runners=bool(c.get("slots_from_runners", d.slots_from_runners)), slots_per_runner=int(c.get("slots_per_runner", d.slots_per_runner)),
@@ -992,6 +993,23 @@ def _host_mark(host: str, down: bool) -> None:
             marks[host] = time.time()
         _hosts_down().parent.mkdir(parents=True, exist_ok=True)
         _hosts_down().write_text(json.dumps(marks))
+
+
+def sweep_gate_runs(remote: str, keep_h: float, ssh=None) -> float:
+    """local.check.gate-run-sweep: on `host:base`, as the runner's own user, delete the `run-*` dirs of the gate dir older than `keep_h` hours
+    that no live process names; one `gate-runs-swept` row with the GB freed (returned). An ssh failure raises OSError."""
+    host, _, base = remote.partition(":")
+    mins = int(keep_h * 60)
+    script = (f"cd {base or '.'} || exit 1; b=$(df -k . | awk 'NR>1 {{print $4}}'); "
+              f"for d in $(find . -maxdepth 1 -type d -name 'run-*' -mmin +{mins}); do pgrep -f -- \"$PWD/${{d#./}}\" >/dev/null || rm -rf \"$d\"; done; "
+              "a=$(df -k . | awk 'NR>1 {print $4}'); echo $(( (a - b) / 1048576 ))")
+    r = (ssh or _ssh)(host, script, 600)
+    if r.returncode:
+        raise OSError(f"{host}: sweeping {base}: {r.stderr.decode(errors='replace').strip()[-200:]}")
+    out = r.stdout.decode().split()
+    freed = float(out[-1]) if out and out[-1].lstrip("-").isdigit() else 0.0
+    journal.append("runner", runner=remote, state="gate-runs-swept", freed_gb=freed, keep_h=keep_h)
+    return freed
 
 
 def _ssh(host: str, script: str, timeout_s: float, stdin=None, probe: bool = False) -> subprocess.CompletedProcess:
