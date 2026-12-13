@@ -179,3 +179,21 @@ class TestTheExportIsValidated:
 
         assert data.startswith(b"<?xml")
         assert b"pagecontent/2019-07-15" in data
+
+
+def test_a_word_with_a_baseline_still_validates_and_says_it_was_dropped():
+    """PAGE 2019 allows a Baseline on a TextLine only; a word that carries one (a word
+    segmenter's output) must not make the whole export fail its own schema."""
+    page = _page()
+    page.segments.append(
+        PageSegment(
+            kind="word", ref="w1", parent_ref="l1",
+            polygon=[[0.1, 0.1], [0.3, 0.1], [0.3, 0.15], [0.1, 0.15]],
+            baseline=[[0.1, 0.145], [0.3, 0.145]],
+            readings=[("transcription", "بسم")],
+        )
+    )
+    data, report = write_page("pagexml", page)
+
+    assert data.count(b"<Baseline") + data.count(b":Baseline") == 1
+    assert any(loss.what == "baselines on words or glyphs" for loss in report.losses)
