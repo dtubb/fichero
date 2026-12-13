@@ -32,6 +32,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "RECENT", [])
     monkeypatch.setattr(queue, "MEMORY_READ", [False])
     monkeypatch.setattr(queue, "CYCLES_SEEN", set())
+    monkeypatch.setattr(queue, "GATE", {})  # a train's gate list outlives the test that set it
+    monkeypatch.setattr(train, "CANCEL", {})  # a timed-out train's cancel flag is keyed by an id the fake clock repeats
     for name, empty in (("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
@@ -989,7 +991,7 @@ AREAS_ON = dict(by_area=True, min_steps=3)
 
 
 def by_area(t, areas: dict):
-    t.fake.procs.area_of = lambda head: areas[head]
+    t.fake.procs.area_of = lambda head: areas[head[:2]]  # a fixed step has a new head "hNx" (local.train.sent-back-keeps-its-finding)
 
 
 def test_two_app_two_other_and_one_docs_step_make_three_trains_docs_first_none_mixed(world):

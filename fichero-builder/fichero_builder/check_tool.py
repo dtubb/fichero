@@ -1562,7 +1562,7 @@ def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tre
     green, with the reason said; a conflict or a red there keeps the first red."""
     changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
     by = (changed,) if changed is not None else ()
-    r = guards(tree, cfg, *by, force=force)
+    r = guards(tree, cfg, *by, **({"force": force} if force else {}))
     if force and r["ok"]:  # local.train.sent-back-keeps-its-finding: the guards a train was red at run on head merged with the current base too
         if (red := _forced_on_base(root, head, pinned, cfg, force, **scratch)) is not None:
             return red
@@ -1579,7 +1579,7 @@ def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tre
         return {**r, "reason": (r.get("reason") or "") + f" (head does not merge cleanly with {tip[:9]}: the stale-base re-run was not possible)"}
     mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
     try:
-        again = guards(mtree, cfg, *by, force=force)
+        again = guards(mtree, cfg, *by, **({"force": force} if force else {}))
     finally:
         drop_tree(root, mtree)
     if not again["ok"]:
