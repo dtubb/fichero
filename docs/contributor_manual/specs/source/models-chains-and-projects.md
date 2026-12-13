@@ -2599,7 +2599,7 @@ Jobs and chains
   the step fails, saying why: with no page selected the files source refuses ("would process nothing"), and when none of the N
   selected pages has a reading the step's error says so, naming the first few with the reason each is left out. A run that reads at least one page and leaves others out still completes and names
   them (`left_out`, #5691). WHY: a spaCy names workflow and the "NER per-page (local)" workflow both ended "completed"
-  over 0 pages with no error, which read as success. Tests: `tests/unit/workflows/test_names_step_fails_on_nothing_5521.py`
+  over 0 pages with no error, which read as success. Tests: `fichero-server/tests/unit/workflows/test_names_step_fails_on_nothing_5521.py`
   (`test_a_names_run_over_pages_with_no_reading_fails_and_says_why_5521`,
   `test_a_names_run_over_no_page_fails_and_says_so_5521`, `test_a_page_left_out_beside_a_page_read_still_completes_5521`).
   Owed from #5521: a spaCy pipeline for a language none ships (Latin, Greek), and the installed pipelines counted by the
@@ -2898,7 +2898,7 @@ Projects
   a part left out (the answers, or the recipe) is kept as it was, and a part sent as null is removed, EXCEPT a recipe: a null recipe never clears one the project already has
   saved (the saved recipe, and the person's step choices in it, are kept and the keep is logged; a draft with no
   saved recipe still saves as before), so no client whose assemble failed can wipe it (## 923, ## 924;
-  `fichero-server/tests/unit/recipes/test_save_setup_assembles_5747.py::test_a_null_recipe_never_clears_a_saved_one`, `::test_a_null_recipe_with_none_saved_saves_the_draft_as_before`, unrun until the gate ends). Undo goes through the action, not the route, and still restores a null.
+  `fichero-server/tests/unit/recipes/test_save_setup_assembles_5747.py::test_a_null_recipe_never_clears_a_saved_one`, `::test_a_null_recipe_with_none_saved_saves_the_draft_as_before`, `::test_answers_alone_to_a_project_with_no_recipe_store_the_assembled_one`, unrun until the gate ends). Undo goes through the action, not the route, and still restores a null.
   The route's description says so. An agent onboarding a project saved its recipe alone and lost
   the answers it had saved a step before. Through MCP a part is sent only when given (the generated tool
   drops an argument left None), so the tool keeps what it is not given and cannot remove a part (`fichero-mcp/tests/test_save_project_setup_sends_only_what_is_given.py::test_a_part_left_out_is_not_sent`).
@@ -5259,7 +5259,7 @@ Each is described in the paragraph named; the id lets a test cite it.
   Hugging Face; today the train offer for Find Names says "not available yet: Fichero has no spaCy trainer".
 - `source.train.regions-yolo` — **[PARTIAL]** (#5525; *built in part, pinned by `fichero-server/tests/unit/training/test_yolo_regions_training.py`;
   the table detectors are not built*) a YOLO layout model is trained on the person's corrected regions, on this Mac.
-- `source.lines.teacher-check-honest-end` — **[OK]** (#5524; built 2026-10-08: a stop for memory waits and carries on after its last finished page, then finishes with the whole run's counts in its words, no memory message, and no line given a second verdict (the queue marks a job whose work returns done), pinned by `fichero-server/tests/unit/check/test_line_check_memory.py`; a passing line is counted and gets no verdict, pinned by `fichero-server/tests/unit/check/test_line_against_page.py::test_a_good_line_passes_and_gets_no_verdict`; the built rule, as `source.lines.reading-checked-against-the-page` says, ruled 2026-10-18 by default, manager may veto) a teacher-line check that lands its verdicts ends "completed" with correct status counts,
+- `source.lines.teacher-check-honest-end` — **[OK]** (#5524; built 2026-10-08: a stop for memory waits and carries on after its last finished page, then finishes with the whole run's counts in its words, no memory message, and no line given a second verdict (the queue marks a job whose work returns done), pinned by `fichero-server/tests/unit/check/test_line_check_memory.py::test_a_check_stopped_for_memory_carries_on_without_a_second_verdict`; a passing line is counted and gets no verdict, pinned by `fichero-server/tests/unit/check/test_line_against_page.py::test_a_good_line_passes_and_gets_no_verdict`; the built rule, as `source.lines.reading-checked-against-the-page` says, ruled 2026-10-18 by default, manager may veto) a teacher-line check that lands its verdicts ends "completed" with correct status counts,
   and never "failed" with a memory message that contradicts the verdicts that landed; a passing line is counted, with no verdict.
 - `source.lines.correct-this-line-verb` — **[PARTIAL]** (#5499; *built in part, pinned by `fichero-server/tests/unit/api/test_correct_a_line.py`
   and `test_import_ground_truth.py`*) correcting a line is one verb, not three ids and six flags, and a person's corrections count as the
