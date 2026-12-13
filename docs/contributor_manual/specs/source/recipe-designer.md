@@ -166,7 +166,7 @@ What stays here is the inventory above and Set Up's own words.
 ### The rename table
 
 Moved on 2026-12-13 to `processing-model.md`, section F ("The rename table"), with a column for each step's words
-while it runs. The names of readings are `segment-editor-crud.md`'s
+while it runs. The names of readings are `segment-editor.md`'s
 (`source.editor.reading-names-come-from-one-table`); what each step makes is `processing-model.md`, section C.
 
 ### Instructions and ingredients; a tool's name (owner 2026-12-10, paraphrased; DRAFT until the owner approves)
@@ -200,7 +200,7 @@ The rename table and Translate as a step of its own (section 6b) were ruled by t
 
 Where each surface changes is in its own spec: the run's answers in `recipes-run.md` (`recipes-run.names.*`), Activity
 in `ui/activity-pane.md` (`activity.names.*`), the Run Step menus and the run sheet in `segment-actions.md`
-(`segment-actions.menu-names-are-the-step-names`), the Reader and the Inspector's readings in `segment-editor-crud.md`.
+(`segment-actions.menu-names-are-the-step-names`), the Reader and the Inspector's readings in `segment-editor.md`.
 
 ## Intent (the design)
 
@@ -824,7 +824,7 @@ workflow was ever designed to run it. Read from the code at a6114b99b2.
 | Checking | none in the recipe. A second-model check exists as a Tool (`text_translate_review`) in the shipped Translate workflow, which no recipe step uses | `workflows/tools/text_translate_review.py` |
 | Proof | the plan is pinned (the language reaches the run's prompt; the run counts under Translate); no test runs a translation through a recipe run to a reading | fichero-server/tests/unit/recipes/, the 6452 and 5660 files |
 | Other translators, not used by the step | three shipped workflows (Translate; Translate to English (Historical); Translate the Reviewed Transcription), the Tool `text_translate`, the audited action `artifact.translate` (the one path that records the target language), and Apple's on-device translator, built and wired to no Tool | `resources/default_workflows/`, `workflows/tools/text_translate.py`, `api/routes/document/artifacts.py`, `llm/apple_translation.py` |
-| In the Reader | designed, not built: Parallel Text, a translation aligned by clause to its lines, a line's versions | `segment-editor-crud.md` (`source.editor.parallel-text-view`, `source.editor.translation-aligned-by-clause-to-line-ranges`, `source.editor.reader-line-discloses-its-versions`) |
+| In the Reader | designed, not built: Parallel Text, a translation aligned by clause to its lines, a line's versions | `segment-editor.md` (`source.editor.parallel-text-view`, `source.editor.translation-aligned-by-clause-to-line-ranges`, `source.editor.reader-line-discloses-its-versions`) |
 
 So a language chosen in Set Up does start a run, and the run asks a model for a translation. What is missing is the
 step: its own Tools, the reading it reads, a reading that says its language, a done rule that knows the language, a
@@ -850,7 +850,7 @@ again, is what the shipped "Translate the Reviewed Transcription" workflow alrea
    page with no reading waits, as every text step does (`recipes-run.md` section 13).
 3. **Output: one reading per language.** For each language asked, the page gets one reading of kind `translation`
    with its language tag, the reading it was made from, the step, the model and the place. It is prose with its own
-   paragraphs; it is tied to regions and then aligned by clause to line ranges by the rules `segment-editor-crud.md`
+   paragraphs; it is tied to regions and then aligned by clause to line ranges by the rules `segment-editor.md`
    already has. Run on chosen segments, each segment gets its own. Nothing is overwritten: another model's, or a
    person's, is a sibling. "Into which language?" becomes "Into which languages?", and on a cloud model the
    languages of one page are asked in one request (`recipes-run.speed.one-call-many-outputs`).
@@ -875,7 +875,7 @@ again, is what the shipped "Translate the Reviewed Transcription" workflow alrea
 6. **Measure.** chrF of the model's translation against the translations a person has checked, on the pages that
    have one, with the count; with none, the row says it is not measured yet. It fills Translate's row of
    `designer.stage.measure-table`.
-7. **In the Reader.** Nothing new is designed here. The translation is shown by the lines `segment-editor-crud.md`
+7. **In the Reader.** Nothing new is designed here. The translation is shown by the lines `segment-editor.md`
    already holds; what this step adds is that each one arrives with its language, so those views can name it
    ("Translation, English").
 
@@ -2162,7 +2162,7 @@ The gate step measures CER and WER on the held-out checked pages (the measure of
 ### Stage 20 — One name for a step everywhere; Translate as a step of its own (design review 2026-12-10; DRAFT until the owner rules)
 
 Engine first. `processing-model.md` Step 1.1 serves the names; the app's surfaces follow it in their own specs (`recipes-run.md` Step 7.1,
-`ui/activity-pane.md` Step 12.1, `segment-actions.md` Step 1.7, `segment-editor-crud.md` Step 1.41). Steps 20.2 and
+`ui/activity-pane.md` Step 12.1, `segment-actions.md` Step 1.7, `segment-editor.md` Step 11.7 (was CRUD step 1.41)). Steps 20.2 and
 20.3 build Translate's own step; the run's side is `recipes-run.md` Step 7.2. Nothing here starts before the open
 questions under "Open questions for the owner (the 2026-12-10 design review)" are answered.
 

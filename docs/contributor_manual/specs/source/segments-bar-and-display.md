@@ -14,7 +14,7 @@ In the Preview's Segments mode a person sees every verb of the Segments bar at o
 
 ## Prior art / best practices
 
-- Apple's Human Interface Guidelines for toolbars: a toolbar item that cannot act on the current selection is dimmed, not removed, so the bar does not move under the pointer. Menus follow the app's own item table (`segment-editor-crud.md`, `source.editor.crud-one-action-each-every-door`), where a verb that cannot apply is absent. The bar is the one exception, stated in #6511.
+- Apple's Human Interface Guidelines for toolbars: a toolbar item that cannot act on the current selection is dimmed, not removed, so the bar does not move under the pointer. Menus follow the app's own item table (`segment-editor.md`, `source.editor.crud-one-action-each-every-door`), where a verb that cannot apply is absent. The bar is the one exception, stated in #6511.
 - Preview.app and PDFKit: one set of display switches for an image and a PDF page.
 - eScriptorium's segmentation panel: the tools for regions, lines, cut and merge stay visible while editing.
 

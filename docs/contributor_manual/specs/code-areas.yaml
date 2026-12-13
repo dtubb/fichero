@@ -99,7 +99,7 @@ areas:
     specs: [source/sharing-two-macs.md, ui/automation.md, compute/training-and-evaluation.md]
   - id: app/About
     path: fichero/fichero/Views/About
-    specs: [ui/about.md, source/segment-editor-crud.md]
+    specs: [ui/about.md, source/segment-editor.md]
   - id: app/Activity
     path: fichero/fichero/Views/Activity
     specs: [ui/activity-pane.md, ui/affordances-and-commands.md, architecture/one-path.md]
