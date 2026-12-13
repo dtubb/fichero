@@ -83,5 +83,5 @@ def test_who_takes_a_person_a_run_or_a_batch_and_nothing_else(who):
     model = registry.get("image.rotate").params_model
     with pytest.raises(ValidationError):
         model(document_id="d", angle=90, who=who)
-    for ok in ("person", "run r1", "batch b7"):
+    for ok in ("person", "recipe", "run r1", "batch b7"):
         assert model(document_id="d", angle=90, who=ok).who == ok

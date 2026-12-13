@@ -1544,8 +1544,8 @@ class SetImageOperationsParams(BaseModel):
     operations: list[dict[str, Any]] = Field(default_factory=list)
 
 
-#: Who made an edit: a person, or a run or batch by its id. Bounded, so a caller cannot write free text onto a chain row.
-WhoField = Annotated[str, Field(max_length=64, pattern=r"^(person|run \S+|batch \S+)$")]
+#: Who made an edit: a person, the Prepare run (`recipe`), or a run or batch by its id. Bounded, so a caller cannot write free text onto a chain row.
+WhoField = Annotated[str, Field(max_length=64, pattern=r"^(person|recipe|run \S+|batch \S+)$")]
 
 
 class ClearImageOperationsParams(BaseModel):
