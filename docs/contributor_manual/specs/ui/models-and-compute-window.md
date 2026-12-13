@@ -311,9 +311,20 @@ filters Activity by `model:`.
 - `models.apple-intelligence.is-a-provider-and-a-model` — **[OK]** (#6588, owner 2026-11-24: "missing today") on a Mac where
   the engine can run Apple Intelligence (the fm-bridge present, macOS 26 with Apple Intelligence on:
   `local_model_choice.apple_intelligence_in_this_build`), the models answer lists a This Mac row "Foundation Models" under the
-  provider "Apple Intelligence"; where it cannot, no row. *Test:*
+  provider "Apple Intelligence"; where it cannot, the row is still listed, does not fit here and says why ("Not available
+  in this build of Fichero, or on this Mac."; owner 2026-12-13: "Apple Intelligence has no models listed"). *Test:*
   `fichero-server/tests/unit/api/test_activity_models_6588.py::test_apple_intelligence_is_a_provider_and_a_model_on_a_mac_that_has_it`.
   Offering it where its jobs fit, and a catalogue card for it, are `models.cards.richer-and-more` (cards-1).
+- `models.window.every-model-is-listed` — **[PARTIAL]** (#6588; owner 2026-12-13: "All Models should show cloud, local
+  etc."; "where are the embedding models?") the models answer lists every model a person has, not only what ran today:
+  each model chosen at a cloud provider is a Cloud row under it before its first call (the same row its calls count on),
+  and each search embedder downloaded here is a This Mac row under Embeddings with its size and the local-models routes'
+  address, loaded or not. Both are read by the route only (`chosen_cloud_models`, `installed_embedders`), so a test never
+  reads this Mac's stores. *Not built:* a trained model's card in the window (where it was trained, its held-out scores,
+  its ground truth: the answer's `trained`, which the app does not draw yet). *Test:*
+  `fichero-server/tests/unit/api/test_activity_models_6588.py::test_a_cloud_model_chosen_at_a_provider_is_listed_before_its_first_call`,
+  `::test_a_downloaded_search_embedder_is_a_this_mac_row_the_delete_route_can_address`,
+  `::test_the_route_lists_nothing_from_this_macs_stores_unless_asked`.
 - `models.settings.window-replaces-ai-panes` — **[PARTIAL]** (superseded 2026-12-08 by `models.providers.*` in windows-models-recipes-training.md: the window embeds no Settings form; Settings draws the AI tabs again until its rows exist) (#6588, #4307, owner 2026-11-24) Models & Providers folds in Settings'
   AI models and providers panes: every provider's key, switch, base URL and model list, the defaults per kind of work and
   the local models move into the window (a provider item's Inspector holds its key field and its switch; the model rows hold
