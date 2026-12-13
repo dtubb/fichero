@@ -1706,7 +1706,7 @@ def parse_model_address(text: str) -> tuple[str, str]:
             if repo is None:
                 raise ValueError(f"{text} does not name a Hugging Face model (org/name)")
             return "hugging-face", repo
-        if host.endswith("zenodo.org") and len(parts) >= 2 and parts[0] in ("record", "records") and parts[1].isdigit():
+        if host in ("zenodo.org", "www.zenodo.org") and len(parts) >= 2 and parts[0] in ("record", "records") and parts[1].isdigit():
             return "zenodo", f"10.5281/zenodo.{parts[1]}"
         if host in ("doi.org", "dx.doi.org") and re.fullmatch(r"10\.5281/zenodo\.\d+", "/".join(parts)):
             return "zenodo", "/".join(parts)
