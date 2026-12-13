@@ -158,6 +158,7 @@ targets:
       source/image-enhancement.md: image-enhancement
       source/image-preparation.md: null
       source/models-chains-and-projects.md: null
+      source/processing-model.md: recipe-designer
       source/recipe-designer.md: recipe-designer
       source/wide-onboarding.md: recipe-designer
       ui/recipes-window.md: null
