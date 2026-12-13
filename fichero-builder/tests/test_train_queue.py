@@ -1735,6 +1735,22 @@ def test_a_named_guard_runs_though_the_diff_touches_none_of_its_inputs(tmp_path)
     (root / "scripts").mkdir()
     g = root / "scripts" / "check_x.py"
     g.write_text("")
-    cfg = check_tool.Config(guard_inputs={"check_x": ["fichero-server/pyproject.toml"]}) if hasattr(check_tool, "Config") else None
+    cfg = check_tool.Config(guard_inputs={"check_x": ["fichero-server/pyproject.toml"]})
     assert check_tool.untouched_guards([g], root, cfg, ["docs/a.md"]) == {g}
     assert check_tool.untouched_guards([g], root, cfg, ["docs/a.md"], force=("check_x",)) == set()
+
+
+def test_the_forced_run_on_the_merged_base_keeps_the_projects_skipped_guards_skipped(tmp_path, monkeypatch):
+    """A guard the project hands to the nightly (`guard_skip`) does not run on the merged tree; only the named one does."""
+    from fichero_builder import check_tool
+    (tmp_path / "scripts").mkdir()
+    for n in ("check_named", "check_other", "check_nightly"):
+        (tmp_path / "scripts" / f"{n}.py").write_text("")
+    cfg = check_tool.Config(guard_glob="scripts/check_*.py", guard_skip=frozenset({"check_nightly"}))
+    seen = {}
+    monkeypatch.setattr(check_tool, "_merged_with_base", lambda *a: ("m", "tip0000000"))
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tmp_path))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a: None)
+    monkeypatch.setattr(check_tool, "guards", lambda tree, c, *a, **k: seen.update(skip=c.guard_skip) or {"ok": True, "results": []})
+    assert check_tool._forced_on_base(tmp_path, "h", tmp_path, cfg, ("check_named",)) is None
+    assert seen["skip"] == {"check_other", "check_nightly"}

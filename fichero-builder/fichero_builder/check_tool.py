@@ -1570,11 +1570,11 @@ def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tre
     if r["ok"] or not reds or not all(STALE_ENTRY.search(f"{x.get('stdout_tail', '')}\n{x.get('stderr_tail', '')}") for x in reds):
         return r
     tip = (_lines(pinned, "rev-parse", "HEAD") or [""])[0]
-    if not tip or tip.startswith(since) or _git(root, "merge-base", "--is-ancestor", tip, head)["ok"]:
+    if not tip or tip.startswith(since):
+        return r
+    merged, tip = _merged_with_base(root, head, pinned)
+    if not merged and _git(root, "merge-base", "--is-ancestor", tip, head)["ok"]:
         return r  # the lane already has integration's tip: a real red
-    tree_id = (_lines(root, "merge-tree", "--write-tree", head, tip) or [""])[0]  # None (a conflict, exit 1) = no tree
-    who = ("-c", "user.name=builder", "-c", "user.email=builder@localhost")  # a throwaway commit object, never on a branch
-    merged = (_lines(root, *who, "commit-tree", tree_id, "-p", head, "-p", tip, "-m", "check: head merged with the current base") or [""])[0] if tree_id else ""
     if not merged:
         return {**r, "reason": (r.get("reason") or "") + f" (head does not merge cleanly with {tip[:9]}: the stale-base re-run was not possible)"}
     mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
@@ -1607,7 +1607,7 @@ def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, **scratc
         return None
     mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
     try:
-        r = guards(mtree, replace(cfg, guard_skip=frozenset(s.stem for s in _found_guards(Path(mtree), cfg)) - set(force), min_guards=0))
+        r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0))
     finally:
         drop_tree(root, mtree)
     if r["ok"]:
