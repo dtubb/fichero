@@ -1426,6 +1426,20 @@
                   "$ref": "#/components/schemas/ModelRunSettingsResponse"
                 }
               }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
           },
           "404": {
@@ -1570,6 +1584,20 @@
                   "$ref": "#/components/schemas/ModelHoldResponse"
                 }
               }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
           },
           "404": {
@@ -1653,6 +1681,20 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ModelHoldResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -37655,36 +37697,6 @@
               }
             }
           },
-          "400": {
-            "description": "The key's format is not valid for this provider, or the provider is local",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProviderKeyError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such provider type",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProviderKeyError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The keychain is not available",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProviderKeyError"
-                }
-              }
-            }
-          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -37770,6 +37782,36 @@
                 "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The key's format is not valid for this provider, or the provider is local",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderKeyError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such provider type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderKeyError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The keychain is not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderKeyError"
                 }
               }
             }
@@ -37911,6 +37953,20 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProviderAccountResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -100674,11 +100730,6 @@
           "count": {
             "type": "integer",
             "title": "Count"
-          },
-          "cloud_allowed": {
-            "type": "boolean",
-            "nullable": true,
-            "title": "Cloud Allowed"
           }
         },
         "type": "object",
@@ -100923,6 +100974,11 @@
           "count": {
             "type": "integer",
             "title": "Count"
+          },
+          "cloud_allowed": {
+            "type": "boolean",
+            "nullable": true,
+            "title": "Cloud Allowed"
           }
         },
         "type": "object",
