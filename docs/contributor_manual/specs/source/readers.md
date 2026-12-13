@@ -229,12 +229,13 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   seconds a page (the model's load apart from the reading), and the peak memory of the reading, measured in the run,
   beside CER and WER. Built: the seconds, load included (`evaluation.speed`, `tests/unit/training/test_evaluation_job.py`).
   Not built: no memory is measured or kept; the load is not apart.
-- `readers.bakeoff.cheapest-among-equals-on-a-mac` — **[BROKEN]** (#5582 → #6820) among readers within the noise band
+- `readers.bakeoff.cheapest-among-equals-on-a-mac` — **[OK]** (#5582 → #6820) among readers within the noise band
   of the best, the recommendation is the cheapest, and for readers that cost nothing "cheapest" is the faster, then
-  the one needing less memory, and never one whose measured peak does not fit this Mac. Today `bakeoff.recommend`
-  compares price, then local, then CER: of two free readers inside the band it names the lower CER even when the
-  other is fifty times faster (checked 2026-11-20). The table's order (`_rank`, `training.ab.fixed-order`) already
-  breaks ties by speed and size; the recommendation does not follow it.
+  the one needing less memory, and never one whose measured peak does not fit this Mac. Built: `bakeoff.recommend`
+  orders the readers in the band by price, then local, then seconds (an untimed reader after every timed one), then
+  the card's `memory_gb`, then CER, and leaves out a reader whose `memory_gb` is above this Mac's physical memory
+  (`tests/unit/recipes/test_reader_tiers_recommendation_5922.py`). The table's order (`_rank`,
+  `training.ab.fixed-order`) breaks ties the same way.
 - `readers.bakeoff.every-measured-specialist-takes-part` — **[GAP]** (#5533 → #6821) every seeded reader measured for the
   project's script and material takes part (they read a page in seconds); the limit of two a kind stays for the slow
   kinds (MLX, cloud). Today `PER_KIND = 2` for Kraken too, so of five Latin-script readers the rules' order admits
