@@ -169,6 +169,8 @@ private struct StorageDisplayImageCanvas: View {
     /// path won — handed down so the preview does NOT re-fetch them.
     @State private var renderedRenditionId: String?
     @State private var loadError: Error?
+    /// Set with `loadError` when the original is refused for its folder (#7038): the words and the Grant Access button.
+    @State private var folderAccess: SourceFolderAccess?
     /// Monotonic token: each load claims a generation and only the latest may
     /// publish. Guards the rapid page-flip race — an older page's slower fetch
     /// must not land AFTER the current page's image and replace it.
@@ -234,10 +236,9 @@ private struct StorageDisplayImageCanvas: View {
                     if sayingUnavailable, let loadError {
                         HStack(spacing: 8) {
                             Image(systemName: "exclamationmark.triangle")
-                            Text("Showing thumbnail — original unavailable")
+                            Text(folderAccess?.message ?? String(localized: "Showing thumbnail — original unavailable"))
                                 .font(.caption)
-                            Button("Retry") { retryOriginal() }
-                                .controlSize(.small)
+                            failureButtons.controlSize(.small)
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -252,9 +253,9 @@ private struct StorageDisplayImageCanvas: View {
                 ContentUnavailableView {
                     Label("Couldn't load image", systemImage: "photo")
                 } description: {
-                    Text(loadError?.localizedDescription ?? "")
+                    Text(folderAccess?.message ?? loadError?.localizedDescription ?? "")
                 } actions: {
-                    Button("Retry") { retryOriginal() }
+                    failureButtons
                 }
             case .skeleton:
                 // ★ EVERY FRAME PERFECT (#3616): a sized skeleton, not a bare spinner, so the page cross-fades in.
@@ -262,6 +263,33 @@ private struct StorageDisplayImageCanvas: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Grant Access alone when the original is refused for its folder; else Retry.
+    @ViewBuilder
+    private var failureButtons: some View {
+        if let folderAccess {
+            Button(folderAccess.buttonTitle) { grantFolderAccess(folderAccess) }
+        } else {
+            Button("Retry") { retryOriginal() }
+        }
+    }
+
+    /// The File > Grant Folder Access panel, opened at the folder, then the open is tried again.
+    private func grantFolderAccess(_ access: SourceFolderAccess) {
+        #if os(macOS)
+        FolderAccessManager.shared.requestFolderAccess(request: LibraryAccessGrant.Request(sourceFolder: access.folder)) { granted in
+            guard granted else { return }
+            Task { await loadImage() }
+        }
+        #endif
+    }
+
+    /// The path of the shown document's original, from the lists the window holds.
+    private var sourcePath: String? {
+        guard let store = documentStore else { return nil }
+        let candidates = store.currentDocuments + store.collections + [store.selectedDocument].compactMap { $0 }
+        return candidates.first(where: { $0.id == documentId })?.path
     }
 
     private func loadImage() async {
@@ -274,6 +302,7 @@ private struct StorageDisplayImageCanvas: View {
         loadGeneration += 1
         let claimed = loadGeneration
         loadError = nil
+        folderAccess = nil
         // Bounded retry (2026-09-02, search-results 404): the storage
         // endpoints GENERATE a missing rendition on request, but shed a
         // transient 404 when the generation semaphore is saturated — the
@@ -293,6 +322,7 @@ private struct StorageDisplayImageCanvas: View {
                 // A failed load must not silently keep showing the WRONG page.
                 image = nil
                 loadError = error
+                folderAccess = SourceFolderAccess(error: error, sourcePath: sourcePath)
                 promptForSourceAccessIfMissing()
                 return
             }
@@ -380,12 +410,7 @@ private struct StorageDisplayImageCanvas: View {
 
     private func promptForSourceAccess(force: Bool) {
         #if os(macOS)
-        guard let store = documentStore else { return }
-        let candidates = store.currentDocuments
-            + store.collections
-            + [store.selectedDocument].compactMap { $0 }
-        guard let sourcePath = candidates.first(where: { $0.id == documentId })?.path,
-              !sourcePath.isEmpty else { return }
+        guard let sourcePath, !sourcePath.isEmpty else { return }
         // A moved original asks once for the PROJECT's originals (#5535); a folder panel only for an unreadable file.
         if let originals = windowState?.library?.originalsStore, originals.isMissing(documentId) {
             originals.askOnce(force: force)
