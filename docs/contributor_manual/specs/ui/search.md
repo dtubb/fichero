@@ -770,7 +770,7 @@ The two indexes are fast; nearly all of the time is what is done around them.
   test_vector_index_built_past_threshold.py in `fichero-server/tests/unit/db/`. *Built:* `Database._start_vector_index_build` (called by `search_vectors`) starts `Database._ensure_vector_index` on a background thread when a build is due and none is running, so the search that finds it due goes on with the exact scan; the build casts the `vector` column to float16 (half size) and builds an IVF_PQ index at 500,000 rows, again when more than a tenth of the rows are not in it; the index keeps each 16 dimensions as one byte. The int8 switch is unchanged: it stores the int8 codes beside the float vector and does not shrink the table. Pinned at a lowered threshold by `fichero-server/tests/unit/db/test_vector_index_built_past_threshold.py` and at 501,000 rows (32-wide vectors) by `fichero-server/tests/perf/test_vector_index_when_large.py`.
 - `search.adopt.keyword-now-meaning-when-ready` — **[PARTIAL]** (#4302, → #6794) adopt: keyword results
   are shown at once and the pages found by meaning join when the model has loaded (7.5 s after an idle
-  spell on the M1), instead of the whole search waiting; and a search never unloads a running reader. Built: `SearchStore.performSearch` shows a fulltext response first and replaces it with the hybrid one (`fichero/fichero/Models/SearchStore.swift`; `SearchStoreTests.swift`). A search embeds its query under the same lease as an embed, and `release_idle_embedders` skips a leased model (`fichero-server/tests/unit/db/test_embedding_model_only_while_needed.py::test_a_search_query_embed_never_unloads_a_reader_that_holds_the_model`). Not built: `KeywordFirstResultsTests.swift` (Step 1.15) and the system-embedder trial.
+  spell on the M1), instead of the whole search waiting; and a search never unloads a running reader. Built: `SearchStore.performSearch` shows a fulltext response first and replaces it with the hybrid one (`fichero/fichero/Models/SearchStore.swift`; `SearchStoreTests.swift`). A search embeds its query under the same lease as an embed, and `release_idle_embedders` skips a leased model (`fichero-server/tests/unit/db/test_embedding_model_only_while_needed.py::test_a_search_query_embed_never_unloads_a_reader_that_holds_the_model`). Pinned in the app by `fichero/Tests/Unit/general/Models/SearchStoreTests.swift` (`keywordResultsShowBeforeHybrid`, `failedKeywordLegIsNotAFailure`). Not built: the system-embedder trial (`search.adopt.system-embedder-as-small-tier`).
 - `search.index-build-failure-is-a-failed-job` **[GAP]** (#5315): when building a project's full-text index fails, the build shows as a failed job in Activity, with its reason and Retry, and the project's health shows the index as failed with the same Retry; a failure is never only written to the log. (Ruled 2026-10-04.)
 
 ### I. The search model (embeddings)
@@ -1315,7 +1315,7 @@ line here still cites. Engine tests sit under `fichero-server/tests/`, Swift tes
 
 #### Step 1.15 — Keyword results first, meaning when ready; a measured trial of the system embedder (#6794)
 - Behaviours: `search.adopt.keyword-now-meaning-when-ready`, `search.adopt.system-embedder-as-small-tier`
-- Tests: `KeywordFirstResultsTests.swift` in fichero/Tests/Unit/general/Views/ (to write)
+- Tests: `SearchStoreTests.swift` in fichero/Tests/Unit/general/Models/ (written); the system-embedder trial has none yet
 - Depends on: 1.7
 - Size: M
 
