@@ -244,6 +244,8 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   project's script and material takes part (they read a page in seconds); the limit of two a kind stays for the slow
   kinds (MLX, cloud). Today `PER_KIND = 2` for Kraken too, so of five Latin-script readers the rules' order admits
   two, and the reader that would have won (LECTAUREP at 2.0% on the register) may not be one of them.
+  Built: every Kraken reader that runs here and fits the project's script and material takes part; the cap of two
+  stays for Apple Vision, MLX and cloud readers (`tests/unit/recipes/test_bakeoff_contenders_5660.py`).
 - `readers.bakeoff.the-whole-page-is-measured` — **[GAP]** (#5441, #6080 → #6822) beside the error on given lines, the
   bake-off measures the page as a run would make it (the project's line finder, the reader, the reading order)
   against the page's checked text, and shows three figures: on given lines, the page text, and the page with its
