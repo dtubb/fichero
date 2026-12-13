@@ -612,10 +612,10 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   of the page text a mention's offsets count in, and reads as cleared, in words, once that text differs
   (`knowledge/page_checked.checked_state`); `checked_pages` lists the marked pages. The restore that undo calls takes only a mark an audit row of the page and work recorded. The
   count of pages left out for want of the mark belongs to the builder (`kg.teach.names-set-from-corrections`), and
-  the mark in the app to `kg.teach.page-is-marked-in-the-app`.
+  the person's side of the mark to `kg.teach.page-is-marked-by-a-person`.
   *Test:* `fichero-server/tests/unit/knowledge/test_page_checked_for_names.py` (a marked page is in, per kind of work,
   and undo takes the mark away; correcting its reading clears the mark and says so). 
-- `kg.teach.page-is-marked-in-the-app` — **[GAP]** (#5545) app. A person marks a page's names (and, apart, its
+- `kg.teach.page-is-marked-by-a-person` — **[GAP]** (#5545) app. A person marks a page's names (and, apart, its
   statements) checked from the page's menu ("Mark names checked", and "Clear the mark" while it holds), sees who marked
   it and when, and sees in words when a correction of the reading cleared it. The opener calls `page.mark_checked`
   and its undo; the mark is read through a read route that this opener is the one caller of (a route no app code

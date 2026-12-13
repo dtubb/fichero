@@ -7,7 +7,7 @@ its undo through `POST /api/actions/audit/{id}/undo`; the state read with `knowl
 from __future__ import annotations
 
 import fichero_server.api.main  # noqa: F401  (registers every action)
-from fichero_server.knowledge.page_checked import WORKS, checked_pages, checked_state, page_text_sha, stored_mark
+from fichero_server.knowledge.page_checked import WORKS, checked_pages, checked_state, stored_mark
 from fichero_server.models import DocType, Document, FileType
 
 
