@@ -7421,6 +7421,13 @@ one landing at a time: most of them edit the train or the check logic, so
 - Depends on: 15.17
 - Size: M
 
+### Stage 16 — built before they were placed
+
+#### Step 16.1 — five built dev-workflows behaviours placed in the build order (#6589)
+- Behaviours: `dev-workflows.check.train-ui-smoke`, `dev-workflows.queue.workers-zero-stops-starts`, `dev-workflows.review.quality-lenses`, `dev-workflows.run.nightly-check-on-a-remote-mac`, `dev-workflows.run.verify-all-reds-at-once`
+- Tests: fichero-builder/tests/test_ui_smoke.py, fichero-builder/tests/test_queue_verb.py, fichero-builder/tests/test_nightly.py, fichero-builder/tests/test_verify_all_reds.py, fichero-builder/tests/test_perf_sweep.py
+- Size: S
+
 ### From `dev-workflows.md` — Build order (history; Step headings demoted so `builder steps` files only this spec's steps)
 
 
@@ -8390,6 +8397,11 @@ Every behaviour names its test above, written in its step; each `security.*` and
 | `dev-workflows.ladder.all-cheap-reds-in-one-pass` | 11.10 |
 | `dev-workflows.nightly.cleanup` | 11.10 |
 | `dev-workflows.queue.adopt-only-a-matching-session` | 11.10 |
+| `dev-workflows.check.train-ui-smoke` | 16.1 |
+| `dev-workflows.queue.workers-zero-stops-starts` | 16.1 |
+| `dev-workflows.review.quality-lenses` | 16.1 |
+| `dev-workflows.run.nightly-check-on-a-remote-mac` | 16.1 |
+| `dev-workflows.run.verify-all-reds-at-once` | 16.1 |
 | `dev-workflows.queue.disk-floor` | 11.10 |
 | `dev-workflows.queue.split-brief` | 11.10 |
 | `dev-workflows.run.done-after-delivery` | 11.10 |
