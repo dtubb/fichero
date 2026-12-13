@@ -154,7 +154,7 @@ per pane as today. Pane Options has no Font item. Where a person looks for the f
 Language & Script section shows it, with the level it came from and the pop-up that sets it for this source.
 
 **Today (read from the code 2026-12-13).** The choice is made in the view pane: Pane Options ▸ Font ▸ in the Reader
-and the Source pane (`fichero/fichero/Views/Reader/TranscriptionFontMenu.swift:7-25`, mounted at
+and the Source pane (the `TranscriptionFontMenu` file, removed with the pane Font menu in #7041; it was mounted at
 `fichero/fichero/Views/Shell/PaneHead/PaneChromeMenu.swift:358-362`, offered by
 `fichero/fichero/Views/Reader/Page/ReadingPaneView.swift:514` and
 `fichero/fichero/Views/Shell/ContentView/Layout/ContentView+PreviewPaneHead.swift:174`). It is saved for the project,
