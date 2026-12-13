@@ -50,16 +50,19 @@ final class ProviderDetailSplitLayoutTests: XCTestCase {
     }
 
     /// `models.providers.detail`: the Models window's provider page with a long name, a long summary and many long
-    /// model names lays out repeatedly beside a list in a real `NSSplitView`.
+    /// model names lays out repeatedly beside a list in a real `NSSplitView`. The page is a local server's, whose models
+    /// are the models answer's rows drawn as cards (`models.cards.one-card-view`); a cloud page draws its chosen models.
     func testTheModelsWindowProviderPageLaysOutRepeatedlyWithLongContent() async throws {
         let long = String(repeating: "a-very-long-provider-name-", count: 12)
         let row = ModelsProviderRules.rows(
-            catalog: [.init(type: "openai", name: long, summary: long, isLocal: false, isBuiltin: false, hasKey: true)],
-            added: [.init(type: "openai", enabled: true, hasKey: true, error: nil)]
+            catalog: [.init(type: "ollama", name: long, summary: long, isLocal: true, isBuiltin: false, hasKey: true)],
+            added: [.init(type: "ollama", enabled: true, hasKey: true, error: nil)]
         )[0]
         let store = ModelsProvidersStore(service: ProviderAPIService(ficheroClient: FicheroClient(libraryPath: nil)))
         func page(_ models: [String]) -> some View {
-            ModelsProviderPage(row: row, store: store, models: models)
+            ModelsProviderPage(row: row, store: store, rows: models.map {
+                ActivityModelEntry(id: "this-mac|\(long)|\($0)", name: $0, place: .thisMac, provider: long)
+            })
                 .frame(minWidth: 350, idealWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
         }
         let longModels = (0..<30).map { "\(long)-\($0)" }

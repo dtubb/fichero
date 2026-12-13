@@ -7,11 +7,13 @@ import SwiftUI
 struct ModelsProviderPage: View {
     let row: ModelsProviderRules.Row
     let store: ModelsProvidersStore
-    /// The names of the models the engine lists under this provider.
-    let models: [String]
+    /// The models answer's rows of this provider (`ModelsProviderRules.models(of:in:)`): what each ran here today.
+    let rows: [ActivityModelEntry]
     /// The on-device runtimes' store (`AppState.localInferenceStore`): a managed local runtime's page draws its downloads,
     /// provisioning and services from it. Nil draws none.
     var localInference: LocalInferenceStore?
+    /// The card the Inspector shows (`models.cards.one-card-view`).
+    var selection: Binding<ModelsCard?> = .constant(nil)
     @State private var key = ""
 
     var body: some View {
@@ -27,20 +29,15 @@ struct ModelsProviderPage: View {
             if row.takesKey {
                 keySection
             }
-            if let localInference, ModelsProviderRules.runtimeControls(row) != .none {
-                let full = ModelsProviderRules.runtimeControls(row) == .runtimeAndModels
-                LocalRuntimeModelsView(store: localInference, providerType: row.type, showRuntime: full, showServices: full,
-                                       modelsTitle: "On-Device Models", hidesEmptyCatalog: false)
+            if let localInference, ModelsProviderRules.runtimeControls(row) == .runtimeAndModels {
+                LocalRuntimeModelsView(store: localInference, providerType: row.type, showRuntime: true, showServices: true,
+                                       showsCatalog: false)
             }
             if row.takesKey {
-                ModelsChosenModelsSection(row: row, store: store)
+                ModelsChosenModelsSection(row: row, store: store, today: rows, selection: selection)
             } else {
-                Section("Models") {
-                    if models.isEmpty {
-                        Text("No model listed yet.").foregroundStyle(.secondary)
-                    }
-                    ForEach(models, id: \.self) { Text($0) }
-                }
+                ModelsCardGrid(cards: localCards, selection: selection, remove: removeLocal,
+                               emptyWords: "No model for \(row.name) on this Mac yet.")
             }
         }
         .formStyle(.grouped)
@@ -51,6 +48,23 @@ struct ModelsProviderPage: View {
             if ModelsProviderRules.runtimeControls(row) != .none { await localInference?.load() }
         }
         .accessibilityIdentifier("models.provider.page")
+    }
+
+    /// A runtime's models as cards: its catalog's (downloaded, built in or to download) where the app manages it, else the
+    /// models answer's rows (Apple Intelligence, a local server, the search embedders).
+    private var localCards: [ModelsCard] {
+        guard let localInference, ModelsProviderRules.runtimeControls(row) != .none else {
+            return rows.map { ModelsCardRules.card($0, madeBy: row.madeBy) }
+        }
+        return ModelsCardRules.sorted(localInference.catalog.filter { $0.providerType.rawValue == row.type }.map { entry in
+            ModelsCardRules.withToday(ModelsCardRules.card(entry, madeBy: row.madeBy),
+                                      row: rows.first { $0.modelId == entry.modelId || $0.name == entry.modelId })
+        })
+    }
+
+    private func removeLocal(_ removal: ModelsCard.Removal) {
+        guard case .localModel(let id) = removal else { return }
+        Task { await localInference?.deleteModel(modelId: id) }
     }
 
     /// The key: a paste or an edit saves it after a short pause and shows it masked, with its test's result at the row's end;
@@ -107,7 +121,7 @@ struct ModelsProviderPage: View {
     return ModelsProviderPage(
         row: row,
         store: ModelsProvidersStore(service: ProviderAPIService(ficheroClient: FicheroClient(libraryPath: nil))),
-        models: ["gpt-5.5", "gpt-5.5-mini"]
+        rows: []
     )
     .frame(width: 640, height: 480)
 }
