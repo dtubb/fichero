@@ -704,11 +704,17 @@ def write(page: SourcePage, report: LossReport) -> bytes:
                 coords.set("conf", f"{segment.confidence:.2f}")
         else:
             report.note_confidence_not_written(segment, "PAGE XML (a segment with no Coords)", reading=False)
-        if segment.baseline:
+        if segment.baseline and element_name == "TextLine":
             etree.SubElement(
                 element,
                 f"{{{PAGE_NS_2019}}}Baseline",
                 points=_points_out(segment.baseline, width, height),
+            )
+        elif segment.baseline:
+            report.note(
+                "baselines on words or glyphs",
+                1,
+                "PAGE XML 2019 has a Baseline on a TextLine only; the line's own baseline is kept",
             )
         language = _language_out(segment.language, report)
         if language:
