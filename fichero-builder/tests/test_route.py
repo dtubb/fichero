@@ -300,7 +300,6 @@ def test_the_gui_launch_probe_keeps_its_plist_and_proof_in_a_private_mktemp_dir_
 def test_the_gui_launch_passes_a_source_name_holding_quote_amp_lt_as_one_program_argument_never_into_the_plist_or_script(tmp_path):
     """The tree file name reaches the host only as the last ProgramArguments entry: a name holding `" & <` neither breaks nor forges
     the plist, and the script text is the `js` constant unchanged. Played with a fake launchctl that keeps the plist it was given."""
-    import json
     tree = tmp_path / "gate" / "build-tree"
     tree.mkdir(parents=True)
     name = 'a"&<b.swift'
