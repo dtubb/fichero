@@ -24,7 +24,7 @@ enum ModelsSidebarTree {
         func count(_ rows: [ActivityModelEntry]) -> String? { rows.isEmpty ? nil : "\(rows.count)" }
         func provider(_ row: ModelsProviderRules.Row) -> Node {
             Node(item: .providerPage(row.type), title: row.name,
-                 badge: row.state.needsYou ? row.state.words : count(models.filter { $0.provider == row.name }))
+                 badge: row.state.needsYou ? row.state.words : count(ModelsProviderRules.models(of: row, in: models)))
         }
         func heading(_ place: ActivityModelEntry.Place, _ children: [Node]) -> Node {
             Node(item: .place(place), title: ModelsWindowModel.placeRowTitle(place),

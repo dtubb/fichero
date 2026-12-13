@@ -182,6 +182,14 @@ enum ModelsProviderRules {
         return row.type == "omlx" ? .runtimeAndModels : .models
     }
 
+    /// The models answer's rows that belong to a provider row (`models.window.sidebar-is-a-tree-of-places`): by the local-models
+    /// routes' runtime (`omlx`, `kraken`, …), else by the provider's name with the catalog's note in brackets left off
+    /// ("MLX (Local)" is the answer's "MLX").
+    static func models(of row: Row, in models: [ActivityModelEntry]) -> [ActivityModelEntry] {
+        let name = row.name.components(separatedBy: " (").first ?? row.name
+        return models.filter { $0.modelType == row.type || $0.provider == row.name || $0.provider == name }
+    }
+
     /// Where the provider runs, in words.
     static func whereItRuns(_ row: Row) -> String { row.isLocal ? "On this Mac" : "In the cloud, by \(row.name)" }
 
