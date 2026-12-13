@@ -7,7 +7,7 @@
 
 Tier 1 in `docs/contributor_manual/specs/build-order.md`. This is the one spec for getting files into a
 project: a dropped file, a set of files, a folder, a spreadsheet, and what the engine does to each page once it
-has landed (thumbnail, text, embedding, draft entities), how an import survives a quit, and how a linked
+has landed (thumbnail and text; the embedding and the draft entities are in the audit of `importer.nothing-automatic-audit`), how an import survives a quit, and how a linked
 original is found again. Capture and clipping (camera, share sheet, a page by its address) is its own feature
 with its own milestone and spec, `docs/contributor_manual/specs/importer/capture-and-clip.md`.
 
@@ -21,8 +21,9 @@ on that date.
 
 A person drops a folder of scans on a project and gets, at once, a folder in the sidebar that fills in. Each
 file becomes a page exactly once. The original is copied, moved or linked, as the person chose. Text that the
-file already carries is taken; a thumbnail and an embedding follow in the background without slowing the
-machine. Nothing fails silently: a file that cannot be read says why, on the page and in Activity. A quit in
+file already carries is taken; a thumbnail follows in the background without slowing the machine. Any other job
+the engine starts by itself is a step of the chosen recipe or is listed, with its verdict, in the audit table below
+(the embedding waits for the owner's ruling on search embedding). Nothing fails silently: a file that cannot be read says why, on the page and in Activity. A quit in
 the middle loses nothing and is offered again at the next open. A linked original that has moved is found
 again, or the page says in words that it is missing.
 
