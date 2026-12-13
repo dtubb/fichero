@@ -287,6 +287,19 @@ filters Activity by `model:`.
   `ModelsProviderRules.sidebarSplit`, `Item.huggingFaceJobs` with its page (`ModelsHuggingFaceJobsPage`), the Inspector's
   Runs on and Cost lines, tested there. **Not built:** a cloud model's price (the
   models answer carries none; ui-5 and cards-1), whether the project allows cloud use drawn on a cloud row, "what it does".
+- `models.window.sidebar-is-a-tree-of-places` — **[OK]** (#6588; owner 2026-12-13; app) the places are a tree in the
+  sidebar, a standard source list with disclosure triangles: **Local**, **Cloud**, **Clusters** and **Shared** are
+  headings, each selecting every model there in the table; Local's and Cloud's children are the providers added (by the
+  catalog's own local flag), Clusters' the clusters set up then Hugging Face Jobs, Shared's the Macs sharing with this one.
+  Each row says at its right what it needs ("Needs a key") or how many models it holds. A heading with nothing under it is
+  a plain row, and its table says so in one sentence ("No other Mac shares its projects with this one yet."). One + ▾ / −
+  pair sits at the sidebar's foot: + adds a model, a provider or a cluster; − (or Delete) removes the selected provider.
+  The toolbar's Add Provider and Add by ID or URL buttons, the "Every … model" rows, the "Add a Cluster…" row and each
+  section's empty "Add Provider…" button are gone. Owed: Found and Work leave the sidebar once the Add Model sheet and the
+  table's filters stand in for them (questions 4 to 6). *Built:* `ModelsSidebarTree`, `ModelsSidebar`,
+  `ModelsProvidersStore.remove`, `Item.allClusters`. *Tests:*
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsSidebarTreeTests.swift`;
+  `ModelsWindowLayoutTests.swift::placesOrder`.
 - `models.search.over-every-model` — **[PARTIAL]** (#6588, owner 2026-11-24) the window's search field filters the list shown
   by name, provider, place or licence, every word needed, ignoring case and accents; the finder's Search Online reaches
   further (cards, Hugging Face, Zenodo and the cloud providers' lists: by name, job, script, language or period) through

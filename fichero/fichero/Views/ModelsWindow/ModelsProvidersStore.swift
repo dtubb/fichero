@@ -14,8 +14,14 @@ final class ModelsProvidersStore {
     private(set) var savedKeys: [String: String] = [:]
     /// What the test run after a save said, per provider: "Works", or a short reason in red.
     private(set) var keyChecks: [String: KeyCheck] = [:]
-    /// Why a key could not be saved or removed; the page shows it as an alert, and dismissing the alert clears it.
-    var keyAlert: String?
+    /// What could not be done and why (a key saved or removed, a provider removed): the window shows it as an alert, and
+    /// dismissing the alert clears it.
+    var alert: Refusal?
+
+    struct Refusal: Equatable, Sendable {
+        let title: String
+        let why: String
+    }
     /// The save a paste or an edit of the key field waits on; a newer edit cancels it (`models.providers.key-saves-on-paste`).
     private(set) var pendingKeySave: Task<Void, Never>?
     /// Reads a provider's saved key from the app's Keychain (`ProviderKeyStore`); a test fakes it.
@@ -65,6 +71,18 @@ final class ModelsProvidersStore {
         return true
     }
 
+    /// Removes an added provider (the sidebar's − or Delete): the engine forgets it and its model list; a key it had stays
+    /// in the Keychain for when it is added again. Reads the rows again.
+    func remove(type: String) async -> Bool {
+        let removed = await change("The provider could not be removed") {
+            for provider in try await self.service.listProviders() where provider.providerType == type {
+                try await self.service.deleteProvider(provider.id)
+            }
+        }
+        if removed { await load() }
+        return removed
+    }
+
     /// The key field changed (a paste or typing): after `keyPause` with no newer change, the key is saved and tested.
     /// `saved` runs when it went through, so the page can empty the field and show the masked key.
     func keyChanged(type: String, key: String, saved: @escaping () -> Void = {}) {
@@ -79,7 +97,10 @@ final class ModelsProvidersStore {
 
     /// Saves the key (engine and Keychain), shows it masked, reads the rows again and tests it.
     func saveKey(type: String, key: String) async -> Bool {
-        guard await change({ try await self.service.setAPIKey(providerType: type, apiKey: key) }) else { return false }
+        let saved = await change("The key could not be saved") {
+            try await self.service.setAPIKey(providerType: type, apiKey: key)
+        }
+        guard saved else { return false }
         savedKeys[type] = ModelsProviderRules.masked(key.trimmingCharacters(in: .whitespacesAndNewlines))
         await load()
         await check(type: type)
@@ -94,7 +115,8 @@ final class ModelsProvidersStore {
 
     /// Removes the saved key (engine and Keychain).
     func removeKey(type: String) async -> Bool {
-        guard await change({ try await self.service.deleteAPIKey(providerType: type) }) else { return false }
+        let removed = await change("The key could not be removed") { try await self.service.deleteAPIKey(providerType: type) }
+        guard removed else { return false }
         savedKeys[type] = nil
         keyChecks[type] = nil
         await load()
@@ -116,9 +138,9 @@ final class ModelsProvidersStore {
         }
     }
 
-    private func change(_ work: () async throws -> Void) async -> Bool {
+    private func change(_ title: String, _ work: () async throws -> Void) async -> Bool {
         do { try await work() } catch {
-            keyAlert = error.inWords
+            alert = Refusal(title: title, why: error.inWords)
             return false
         }
         return true

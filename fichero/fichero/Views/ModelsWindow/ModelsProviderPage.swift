@@ -49,8 +49,8 @@ struct ModelsProviderPage: View {
     }
 
     /// The key: a paste or an edit saves it after a short pause and shows it masked, with its test's result at the row's end;
-    /// ⌫ on the empty field or the field's menu removes it; a key that cannot be saved is an alert
-    /// (`models.providers.key-saves-on-paste`).
+    /// ⌫ on the empty field or the field's menu removes it; a key that cannot be saved is the window's alert (`store.alert`,
+    /// drawn by the sidebar) (`models.providers.key-saves-on-paste`).
     private var keySection: some View {
         let saved = row.state != .needsKey
         let mask = store.savedKeys[row.type] ?? (saved ? "••••" : nil)
@@ -80,12 +80,6 @@ struct ModelsProviderPage: View {
             }
         }
         .task(id: row.type) { await store.readSavedKey(type: row.type) }
-        .alert("The key could not be saved", isPresented: Binding(get: { store.keyAlert != nil },
-                                                                 set: { if !$0 { store.keyAlert = nil } })) {
-            Button("OK") {}
-        } message: {
-            Text(store.keyAlert ?? "")
-        }
     }
 
     /// The saved key's test result, at the end of its row: "Works", or the provider's short reason.
