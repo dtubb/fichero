@@ -75,8 +75,11 @@ the other deleted; Stage 1 does that before anything else is built on the import
   layout file with its image. `import_file_set` (by path; also what the synced folder uses) is that body. The
   upload route (`POST /api/documents/import-batch`) stages its files, same-named ones kept apart, and calls it
   with the staged files and the count of uploads that share each image's name; `import_dropped_set` is deleted.
+  An uploaded file that is empty or over the upload limit is named in the answer's `failed` with its reason and
+  the rest of the set is imported (#5220); a request with no file left is refused, 422 or 413.
   Tests: `fichero-server/tests/unit/importers/test_same_named_uploads_import.py`,
-  `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`.
+  `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`,
+  `fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py`.
 - `importer.one-path.local-client-sends-paths` — **[OK]** (#5220) the Mac client sends paths in every mode and
   uses the set route for files and the folder route for folders. `importFiles` in
   `fichero/fichero/Services/ImportService.swift` sends two or more loose files as one `POST /api/ingest/files`
