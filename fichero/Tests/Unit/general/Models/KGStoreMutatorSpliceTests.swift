@@ -90,7 +90,7 @@ final class KGStoreMutatorSpliceTests: XCTestCase {
         MockTransportURLProtocol.reset([])
         await store.setScope(documentId: "doc-1")
         MockTransportURLProtocol.reset([
-            Stub(pathContains: "/api/citations/graph/citations/c1", method: "PATCH", status: 200,
+            Stub(pathContains: "/api/citations/graph/c1", method: "PATCH", status: 200,
                  body: try JSONSerialization.data(withJSONObject: [
                      "id": "c1", "source_document_id": "doc-2", "target_document_id": "doc-1",
                      "target_citation_text": "Ada 1843"

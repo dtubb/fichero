@@ -100,7 +100,10 @@ final class ToolbarDuplicateRegistrationGuardTests: XCTestCase {
         // would permit two live registrations, the exact crash this guards.
         let allowlist: [String: Int] = [
             "Views/Shell/ContentView/ContentView+ToolbarSearch.swift": 1,  // the native search (2026-08-29)
-            "Views/Components/MiniToolbar.swift": 1  // conditionalSearchable's definition
+            "Views/Components/MiniToolbar.swift": 1,  // conditionalSearchable's definition
+            // The Models & Providers window is its own window with its own NSToolbar; ModelsPaneView
+            // searches only when `ownWindow` (ModelsWindow), never inside ContentView's window (#6588).
+            "Views/ModelsWindow/ModelsPaneView.swift": 1
         ]
 
         for (path, source) in try Self.appSwiftFiles() {
