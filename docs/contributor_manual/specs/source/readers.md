@@ -296,7 +296,7 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   one and is a setting. Built for Kraken (`source.read.batch-of-one`,
   `tests/unit/llm/test_kraken_batch_bounded_5758.py`); re-measured 2026-11-20: batch 8 is four times the memory for the
   LSTM readers and no faster. TrOCR's batch is still the fixed 8 (`readers.kinds.trocr-is-measured-and-bounded`, [GAP]).
-  Built since: TrOCR's batch is the `trocr` run setting, one by default.
+  Built: TrOCR's batch is the `trocr` run setting, one by default.
 - `readers.memory.guard-knows-the-reader` — **[OK]** (#6212 → #6819) the memory a Kraken page asks for before it starts
   counts the reader, from its measured peak (`readers.catalogue.card-memory-is-measured`); today the guard is sized for the
   line finder (`kraken_runtime.kraken_need_bytes`: 0.5 GB plus 0.6 GB a megapixel of the network's input) and a
