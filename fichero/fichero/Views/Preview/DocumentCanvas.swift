@@ -150,7 +150,7 @@ struct DocumentCanvas: View {
     }
 }
 
-private struct StorageDisplayImageCanvas: View {
+struct StorageDisplayImageCanvas: View {
     let documentId: String
     var onNavigateToDocument: ((String) -> Void)?
     var isEditing: Binding<Bool>?
@@ -161,8 +161,8 @@ private struct StorageDisplayImageCanvas: View {
     @Environment(StorageService.self) private var storageService
     /// Optional: hosts without a store (isolated previews) skip the
     /// grant-prompt path; the degraded-thumbnail capsule still renders.
-    @Environment(DocumentStore.self) private var documentStore: DocumentStore?
-    @Environment(WindowState.self) private var windowState: WindowState?
+    @Environment(DocumentStore.self) var documentStore: DocumentStore?
+    @Environment(WindowState.self) var windowState: WindowState?
     @Environment(RenditionService.self) private var renditionService: RenditionService?
     @State private var image: PlatformImage?
     /// The rendition whose pixels `image` holds, when the preferred-first
@@ -170,7 +170,7 @@ private struct StorageDisplayImageCanvas: View {
     @State private var renderedRenditionId: String?
     @State private var loadError: Error?
     /// Set with `loadError` when the original is refused for its folder (#7038): the words and the Grant Access button.
-    @State private var folderAccess: SourceFolderAccess?
+    @State var folderAccess: SourceFolderAccess?
     /// Monotonic token: each load claims a generation and only the latest may
     /// publish. Guards the rapid page-flip race — an older page's slower fetch
     /// must not land AFTER the current page's image and replace it.
@@ -265,34 +265,7 @@ private struct StorageDisplayImageCanvas: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// Grant Access alone when the original is refused for its folder; else Retry.
-    @ViewBuilder
-    private var failureButtons: some View {
-        if let folderAccess {
-            Button(folderAccess.buttonTitle) { grantFolderAccess(folderAccess) }
-        } else {
-            Button("Retry") { retryOriginal() }
-        }
-    }
-
-    /// The File > Grant Folder Access panel, opened at the folder, then the open is tried again.
-    private func grantFolderAccess(_ access: SourceFolderAccess) {
-        #if os(macOS)
-        FolderAccessManager.shared.requestFolderAccess(request: LibraryAccessGrant.Request(sourceFolder: access.folder)) { granted in
-            guard granted else { return }
-            Task { await loadImage() }
-        }
-        #endif
-    }
-
-    /// The path of the shown document's original, from the lists the window holds.
-    private var sourcePath: String? {
-        guard let store = documentStore else { return nil }
-        let candidates = store.currentDocuments + store.collections + [store.selectedDocument].compactMap { $0 }
-        return candidates.first(where: { $0.id == documentId })?.path
-    }
-
-    private func loadImage() async {
+    func loadImage() async {
         // ★ EVERY FRAME PERFECT (#18/#113 page-turn flash): do NOT nil the
         // current image while the next page loads. Nil-first meant every page
         // flip dropped to the white skeleton for the fetch+decode window; the
@@ -387,39 +360,5 @@ private struct StorageDisplayImageCanvas: View {
             // The retry loop in loadImage owns failure handling.
             throw error
         }
-    }
-
-    /// A display 404 for a linked source usually means the sandboxed engine
-    /// has no grant for the source's folder ("No source found",
-    /// has_bookmark=False) — so ask for it RIGHT HERE instead of leaving the
-    /// user to discover File ▸ Grant Folder Access… (user, 2026-08-21:
-    /// "can't we ask for folder access directly if it's needed?"). At most
-    /// one panel per folder per run; a fresh grant reaches the running
-    /// engine, so the retry succeeds without a relaunch.
-    private func promptForSourceAccessIfMissing() {
-        promptForSourceAccess(force: false)
-    }
-
-    /// The banner's Retry: an explicit click always offers the folder picker
-    /// when access is missing (bypassing the once-per-folder prompt guard),
-    /// then reloads — with access already in hand it just reloads.
-    func retryOriginal() {
-        promptForSourceAccess(force: true)
-        Task { await loadImage() }
-    }
-
-    private func promptForSourceAccess(force: Bool) {
-        #if os(macOS)
-        guard let sourcePath, !sourcePath.isEmpty else { return }
-        // A moved original asks once for the PROJECT's originals (#5535); a folder panel only for an unreadable file.
-        if let originals = windowState?.library?.originalsStore, originals.isMissing(documentId) {
-            originals.askOnce(force: force)
-            return
-        }
-        FolderAccessManager.shared.promptForSource(path: sourcePath, force: force) { granted in
-            guard granted else { return }
-            Task { await loadImage() }
-        }
-        #endif
     }
 }
