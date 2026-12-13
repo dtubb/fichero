@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parents[2] / "src" / "fichero_server"
+SRC = Path(__file__).resolve().parents[3] / "src" / "fichero_server"
 
 
 def test_no_engine_source_file_names_a_build_note():
