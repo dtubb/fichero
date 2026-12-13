@@ -370,6 +370,9 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   against the page's checked text, and shows three figures: on given lines, the page text, and the page with its
   lines matched (so a bad order is told from bad reading). `training.eval.lines-found` scores the finder alone; this
   line scores the chain. Today only given lines are read (`evaluation.read_with_kraken`).
+  Built: each read page also gets `page_cer` (the lines Kraken's finder finds, read, in `layout_order.reading_order`
+  order) and `matched_cer` (each checked line matched to the found line over it); a page whose lines could not be found
+  keeps `whole_page_why` instead (`tests/unit/recipes/test_bakeoff_readers.py`).
 - `readers.bakeoff.policy-follows-the-convention` — **[GAP]** (#5441 → #6825) the ranking uses the policy that matches
   how the project's checked text is written, and the row shows every policy. A reader trained to a convention is not
   ranked down for it: the same reading scores 25% under the default policy and 7% without case and punctuation
