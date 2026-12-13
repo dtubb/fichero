@@ -9,8 +9,8 @@ from pathlib import Path as _Path
 
 import pytest
 
-_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
-from perf_scale import measure  # noqa: E402
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
+from test_scale_support import measure  # noqa: E402
 
 import fichero_server.api.routes.document.format_import  # noqa: F401,E402  (registers format.import)
 from fichero_server.actions.registry import ActionContext, registry  # noqa: E402
