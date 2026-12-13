@@ -40,6 +40,8 @@ extension ContentView {
         navigationSplitColumn
             .modifier(ChainSegmentModifier { decorated($0) })
             .modifier(ChainSegmentModifier { withRequestBuses($0) })
+            .modifier(ChainSegmentModifier { withBusScopeAndHandlers($0) })
+            .modifier(ChainSegmentModifier { withMainContentModifiers($0) })
             .adaptiveInspector(placement: inspectorPlacement, isPresented: inspectorIsPresented) {
                 // `.inspector` hosts this content OUTSIDE the tab tree, so the
                 // library environment does NOT inherit (live crash loop,
@@ -596,6 +598,13 @@ extension ContentView {
             .onChange(of: readerPageActivationState.requestID) { _, _ in
                 handleReaderPageActivated()
             }
+    }
+
+    /// The request buses' environment scope and the UI-verb and graph handlers: the second part of the buses
+    /// segment, split so each function stays small.
+    @ViewBuilder
+    fileprivate func withBusScopeAndHandlers(_ column: some View) -> some View {
+        column
             // Scope both request buses to this window's subtree (#3437).
             .environment(entitySearchState)
             .environment(claimSourceNavigationState)
@@ -634,6 +643,12 @@ extension ContentView {
                     await workflowStore.loadWorkflows()
                 }
             }
+    }
+
+    /// `MainContentModifiers`: the last segment of the chain.
+    @ViewBuilder
+    fileprivate func withMainContentModifiers(_ column: some View) -> some View {
+        column
             .modifier(
                 MainContentModifiers(
                     documentStore: documentStore,
