@@ -176,8 +176,8 @@ appears; the Inspector's groups are `../ui/recipes-window.md`'s (`recipes-window
 section is Set Up's part. The names of tools (`designer.names.tools-have-a-names-table`) moved to
 `processing-model.md` on 2026-12-13, id unchanged.
 
-The rename table and Translate as a step of its own (section 6b) are positions as written, pending owner ruling
-(Recipes question 6: `processing-model.md`'s questions 1 to 3 and this spec's questions 13 to 19).
+The rename table and Translate as a step of its own (section 6b) were ruled by the owner on 2026-12-13
+(`processing-model.md`'s questions 1 to 3 and this spec's questions 13 to 18); this spec's question 19 is still open.
 
 - `designer.names.set-up-says-instructions` [GAP] (#6052; app) — where a page of Set Up shows or edits what a step is
   told to do, the group is titled Instructions, as the Review page's "Instructions for each pass" is today; a page
@@ -1669,17 +1669,15 @@ Each has a recommendation; the lines of "The names a person sees" and section 6b
 
 10. to 12. **The rename table; pages and steps; where a workflow's and a Tool's name may show.** Ruled by the owner on
     2026-12-13, as questions 1 to 3 of `processing-model.md` ("The owner's rulings").
-13. **Normalise and Translate: two pages, or one?** *Recommend:* two, as built (#5668), each run named by its target.
-14. **Several languages at once?** *Recommend:* yes ("Into which languages?"), since each is one more reading and a
-    cloud model answers them in one request.
-15. **What Translate reads by default.** *Recommend:* each line's current reading, text only, with "Translate from"
-    offering the levels the recipe makes. The other choice is Modernised whenever the recipe makes it.
-16. **Is the second model's check on or off by default?** The shipped Translate workflow double-checks by default
-    (#3907); in a recipe it doubles the step's cloud cost. *Recommend:* off until the person turns it on, as Read's
-    second model is.
-17. **Apple's on-device translator as a candidate.** *Recommend:* yes, as the free choice for modern text and for
-    text translated from Modernised, with its limits said on the row.
-18. **The measure.** *Recommend:* chrF against checked translations, since it needs no model and no new dependency.
+13. to 18. **Normalise and Translate: the six defaults.** Accepted by the owner on 2026-12-13 (paraphrased), each as
+    recommended; section 6b is written to them.
+    - 13: Normalise and Translate are two pages of Set Up, as built (#5668), each run named by its target.
+    - 14: several target languages may be asked at once; each is one more reading.
+    - 15: Translate reads each line's current reading, as text, and "Translate from" offers the levels the recipe
+      makes.
+    - 16: the second model's check is off until the person turns it on.
+    - 17: Apple's on-device translator is a candidate, with its limits said on its row.
+    - 18: quality is measured with chrF against checked translations.
 19. **What "not set up" looked like.** The code starts a run for a chosen language when the step has a model. With
     the cloud off and no installed text model the step is skipped with "Translate, transliterate or normalise has no
     model". Is that the screen this review was asked about, or another?
