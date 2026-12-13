@@ -437,9 +437,11 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   its reference (three times) is "not read: the answer ran on (N characters against M)", as a too-short one is
   (`training.eval.not-read-is-not-100`); it is never summed. Today `evaluation.judge_page` judges only too little text
   (`READ_SHARE`), so one looping page puts a reader at 600% or more.
+  Built: `evaluation.judge_page` calls a page more than three times its reference's characters not read, with why "the answer ran on (N characters against M)", and it carries no CER (`fichero-server/tests/unit/recipes/test_bakeoff_not_read.py`).
 - `readers.vlm.unreadable-answers-are-counted` — **[GAP]** (#5722 → #6824) a row says how many requests came back as
   something other than the list asked for ("14 of 30 answers not readable"), beside its CER. Today those lines are
   empty readings inside the CER (`evaluation.read_with_vision` says why only when EVERY answer failed).
+  Built: `read_with_vision` counts the requests asked and the ones not answered as the list asked for; a row carries `answers_asked`, `answers_unreadable` and `answers_note` (`fichero-server/tests/unit/recipes/test_bakeoff_granularity_5722.py`).
 - `readers.vlm.memory-is-the-measured-peak` — **[PARTIAL]** (#5641) a local model's memory on its card is the peak
   measured reading on this Mac once it has read, the estimate before (`ai.where.one-memory-number`). Built: the
   estimate (`llm/local_inference.py` `fit_estimate`, `fichero-server/tests/unit/llm/test_mlx_fit_estimate_5641.py`).
