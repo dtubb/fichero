@@ -43,10 +43,6 @@ class PageRestoreMarkParams(PageMarkParams):
     audit_id: str
 
 
-def _mark_audit_id() -> str:
-    return uuid4().hex
-
-
 def _spec(document: Document, work: str, previous: dict | None, audit_id: str | None = None) -> ChangeSpec:
     return ChangeSpec(
         domains=["document"], target_ids=[document.id], before={"previous": previous},
@@ -64,7 +60,7 @@ def _action_mark(db: Database, params: PageMarkParams, ctx: ActionContext):
     document = _page(db, params.document_id)
     previous = stored_mark(document, params.work)
     put_mark(db, document, params.work, new_mark(db, document, ctx.actor or None))
-    return checked_state(db, document, params.work), _spec(document, params.work, previous, _mark_audit_id())
+    return checked_state(db, document, params.work), _spec(document, params.work, previous, uuid4().hex)
 
 
 def _recorded_before(db: Database, params: PageRestoreMarkParams, previous: dict | None) -> bool:
