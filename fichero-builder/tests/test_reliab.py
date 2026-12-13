@@ -179,3 +179,21 @@ def test_a_red_window_counts_against_the_lanes_cap(state):
     _set("p0", **{"1.1": "parked"})
     handles = {"r0": object(), "p0": object()}
     assert queue._working(handles) == 1, "the red window counts, the parked one does not"
+
+
+def test_two_parked_steps_whose_queued_tails_wait_on_each_other_stop_in_one_tick(state):
+    """#7725: lane concepts-and-terms, 2026-12-12: 1.1 and 3.1 (and 4.1) parked, each one's queued tail waiting on another parked
+    step, rotated to the end forever inside one tick (98 min, ~74,000 rows). Each parked step moves once; the cursor then waits."""
+    plan = [("1.1", None), ("1.2", "1.1"), ("2.1", "1.2"), ("2.2", "2.1"), ("3.1", None), ("3.2", "3.1"), ("3.3", "3.2"), ("3.4", "3.3"),
+            ("4.1", None), ("4.2", "4.1")]
+    for n, w in plan:
+        (state / f"c{n}").write_text(f"concepts brief {n}")
+        queue.add("ct", "/w/ct", n, str(state / f"c{n}"), [int(n.replace(".", ""))], waits=[w] if w else None, alone=True)
+    _set("ct", **{n: "parked" for n in ("1.1", "1.2", "2.1", "2.2", "3.1", "4.1")})
+    fake = Fake()
+    _tick(fake)
+    assert fake.starts == [], "every queued step waits for a parked one"
+    rows = [r for r in journal.read() if r.get("state") in ("cursor-advanced", "cursor-waits")]
+    assert [r["state"] for r in rows] == ["cursor-advanced"] * 3 + ["cursor-waits"], "one move per parked step, then one row"
+    ln = queue.load()[0]
+    assert ln["steps"][ln["cursor"]]["state"] == "parked"

@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import contextlib
+import faulthandler
 import json
 import os
 import pwd
@@ -1110,12 +1111,17 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     if (STACK_DEPTH[0] or s.get("stacked_on") or s.get("stack_held")) and lane.get("kind") != "external":
         if (stk := _stack(lane, s, procs, handles, chains, out)) is not None:
             return stk
+    moved: set[str] = set()  # #7725: each parked step moves once a tick; two parked steps whose queued tails wait on each other rotated 98 min
     while lane["cursor"] < len(lane["steps"]) - 1 and s["state"] in ("parked", "landed") and (deps := _dependents(lane, s) if s["state"] == "parked" else []) is not None and any(
             x["state"] == "queued" and x not in deps for x in lane["steps"][lane["cursor"] + 1:]):
         # #6589 reliab-1: the cursor sat on a parked step (or one already landed) with a queued step behind it, and the lane idled for hours
+        if s["step"] in moved:  # a full rotation: every queued step behind waits for some parked step, so the lane waits for an unpark
+            journal.append("queue", lane=lane["id"], step=s["step"], state="cursor-waits", detail="every queued step behind waits for a parked step")
+            break
         if s["state"] == "landed":
             lane["cursor"] += 1
         else:
+            moved.add(s["step"])
             _to_end(lane, s)  # to the end of the lane, still parked, its dependents behind it: `unpark` and `retry` find it there
         journal.append("queue", lane=lane["id"], step=s["step"], state="cursor-advanced", detail=f"the cursor stood on a {s['state']} step with a queued one behind it")
         store(lane)
@@ -4123,7 +4129,23 @@ def _cursor_to_stranded(lane: dict) -> bool:
     return True
 
 
+TICK_MAX_S = 600  # #7725: a tick longer than this appends every thread's stack to tick-stack.txt, so the next hang names its line
+
+
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
+    journal.STATE.mkdir(parents=True, exist_ok=True)
+    t0 = time.monotonic()
+    with open(journal.STATE / "tick-stack.txt", "a") as f:
+        faulthandler.dump_traceback_later(TICK_MAX_S, file=f)
+        try:
+            return _tick(procs, handles, workers_n=workers_n, push=push, out=out, chains=chains)
+        finally:
+            faulthandler.cancel_dump_traceback_later()
+            if (took := time.monotonic() - t0) > TICK_MAX_S:
+                journal.append("loop", state="tick-slow", detail=f"the tick took {took:.0f} s; the stacks are in tick-stack.txt")
+
+
+def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     workers_n = WRITERS[0] or workers_n  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick
     workers_n = min(workers_n, LANES_CAP[0]) if LANES_CAP[0] else workers_n  # local.loop.from-roadmap: the phase's lane count
     busy = False
