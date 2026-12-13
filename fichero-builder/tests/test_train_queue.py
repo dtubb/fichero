@@ -278,6 +278,11 @@ def test_a_red_train_halves_the_next_ones_size(world):
     """A red that landed nothing (its one step was the culprit) halves the size."""
     t = Trained(*world, ["1"], bad={"h1"}, cfg=train.Cfg(max_steps=4))
     t.go(4)
+    t.fake.sent.append("merge train")  # the worker is told and fixes the culprit at a new head, which boards again
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="queued", rounds=0)
+    queue.save(lanes)
+    t.go(4)
     rows = [r for r in journal.read() if r["event"] == "train"]
     assert rows[0]["size"] == 4 and rows[0]["result"] == "red" and rows[1]["size"] == 2
 
