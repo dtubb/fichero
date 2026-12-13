@@ -55,7 +55,7 @@ def test_a_lane_whose_tick_raises_is_a_row_and_the_other_lanes_still_tick(state,
 
 RUN_HELPERS = ("reload_rules", "follow_capacity", "check_stall", "machines_tick", "publish_all")
 TICK_HELPERS = ("tip_tick", "idle_alert", "park_alert", "held_alert", "disk_floor_alerts", "train_when_due", "daily_when_due", "nightly_when_due",
-                "reconcile_when_due", "uv_prune_when_due", "worker_cli_when_due", "deps_when_due", "gh_watch_when_due", "verify_when_idle")
+                "reconcile_when_due", "train_overdue", "uv_prune_when_due", "worker_cli_when_due", "deps_when_due", "gh_watch_when_due", "verify_when_idle")
 
 
 @pytest.mark.parametrize("name", RUN_HELPERS + TICK_HELPERS)
