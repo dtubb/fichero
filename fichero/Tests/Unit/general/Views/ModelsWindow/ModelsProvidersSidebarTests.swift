@@ -171,6 +171,19 @@ import Testing
         #expect(ModelsProviderRules.runtimeControls(local("openai", local: false)) == ModelsProviderRules.RuntimeControls.none)
     }
 
+    /// `models.providers.about-and-link`: the catalog's about, maker and homepage reach the row the page draws.
+    @Test func aRowCarriesWhatItIsWhoMakesItAndItsPage() {
+        var line = ModelsProviderRules.CatalogLine(type: "kraken", name: "Kraken", summary: "", isLocal: true, isBuiltin: false,
+                                                   hasKey: false)
+        line.about = "Reads historical handwriting."
+        line.madeBy = "Benjamin Kiessling and contributors"
+        line.homepage = "https://kraken.re"
+        let row = ModelsProviderRules.rows(catalog: [line], added: [])[0]
+        #expect(row.about == "Reads historical handwriting.")
+        #expect(row.madeBy == "Benjamin Kiessling and contributors")
+        #expect(row.homepage == "https://kraken.re")
+    }
+
     @Test func whereItRunsIsInWords() {
         #expect(ModelsProviderRules.whereItRuns(row(local: true, hasKey: false)) == "On this Mac")
         #expect(ModelsProviderRules.whereItRuns(row(hasKey: true)) == "In the cloud, by Prov")

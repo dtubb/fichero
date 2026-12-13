@@ -100071,6 +100071,21 @@
           "sort_order": {
             "type": "integer",
             "title": "Sort Order"
+          },
+          "about": {
+            "type": "string",
+            "nullable": true,
+            "title": "About"
+          },
+          "made_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Made By"
+          },
+          "homepage_url": {
+            "type": "string",
+            "nullable": true,
+            "title": "Homepage Url"
           }
         },
         "type": "object",
