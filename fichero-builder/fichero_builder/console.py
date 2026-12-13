@@ -1424,6 +1424,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _download(self, sha: str):
         """One dev DMG, streamed: only a path a green `build` row names (owner 2026-11-05: download the build on this Mac)."""
         try:
+            if not re.fullmatch(r"[0-9a-f]{9,40}", sha):
+                raise ValueError(f"{sha!r} is not a build sha")
             f = Path(_build_path(sha))
         except ValueError as e:
             return _json(self, 404, {"error": str(e)})

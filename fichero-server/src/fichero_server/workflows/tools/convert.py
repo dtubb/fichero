@@ -68,7 +68,7 @@ CONVERT_CONFIG = {
 # The whole output wrapped in a single code fence — models add this despite
 # the "no code fences" instruction.
 _FENCE_RE = re.compile(r"^```[a-zA-Z0-9_+-]*[ \t]*\n(.*)\n?```\s*$", re.DOTALL)
-_SCRIPT_RE = re.compile(r"<script\b.*?</script\s*>", re.IGNORECASE | re.DOTALL)
+_SCRIPT_RE = re.compile(r"<script\b.*?</script[^>]*>", re.IGNORECASE | re.DOTALL)
 _EVENT_ATTR_RE = re.compile(
     r"\s+on[a-zA-Z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", re.IGNORECASE
 )

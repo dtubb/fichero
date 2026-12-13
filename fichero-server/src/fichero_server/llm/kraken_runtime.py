@@ -339,7 +339,7 @@ def repository_listing() -> dict[str, dict[str, object]]:
 
 #: A Kraken reader hosted on Hugging Face (`library_name: kraken`): `kraken-hf-<owner>--<repo>`
 #: (`source.onboard.model-search-kraken-on-hub`).
-_HUB_READER = re.compile(r"^kraken-hf-([A-Za-z0-9_.-]+?)--([A-Za-z0-9_.-]+)$")
+_HUB_READER = re.compile(r"^kraken-hf-([A-Za-z0-9_.-]{1,96}?)--([A-Za-z0-9_.-]{1,96})$")
 
 
 def reader_id_for_hub(repo: str) -> str:
