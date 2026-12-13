@@ -186,6 +186,11 @@ def on_this_mac(model: str, reader: str, provider: str = "omlx") -> bool:
         from fichero_server.llm.kraken_runtime import is_recognition_model_installed
 
         return is_recognition_model_installed(model)
+    if reader == "trocr":
+        from fichero_server.llm.trocr_runtime import is_installed, repo_of
+
+        repo = repo_of(model)
+        return repo is not None and is_installed(repo)
     from fichero_server.llm.mlx_model_store import get_mlx_model_store
 
     store = get_mlx_model_store()
@@ -368,6 +373,18 @@ def read_with_kraken(photo: str, model: str, lines: list[dict[str, Any]],
     reads = kraken_runtime.read_given_lines(photo, model_path, lines, frame=frame)
     if not kraken_runtime._usable(lines):
         return reads, "its lines carry no baseline and outline for Kraken to read on"
+    return reads, None
+
+
+def read_with_trocr(photo: str, model: str, lines: list[dict[str, Any]],
+                    frame: str | None = None) -> tuple[list[str], str | None]:
+    """(the lines' readings, why TrOCR read nothing when that is known): each line is cut from the page by its outline and
+    read by `trocr_runtime.read_lines`, as a run reads it; a line with no outline reads as empty."""
+    from fichero_server.llm import trocr_runtime
+
+    reads = trocr_runtime.read_lines(photo, trocr_runtime.repo_of(model), lines, frame=frame)
+    if not any(len(ln.get("polygon") or []) >= 3 for ln in lines):
+        return reads, "its lines carry no outline for TrOCR to cut the lines from"
     return reads, None
 
 
@@ -771,7 +788,7 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
         per_page = list((so_far.get(key) or {}).get("per_page") or [])
         seconds = float((so_far.get(key) or {}).get("seconds") or 0.0)
         peak = int((so_far.get(key) or {}).get("peak_bytes") or 0)
-        on_this_mac_reader = c.reader == "kraken" or c.provider in LOCAL_PROVIDERS
+        on_this_mac_reader = c.reader in ("kraken", "trocr") or c.provider in LOCAL_PROVIDERS
         done = {p["document_id"] for p in per_page}
         for page in pages:
             if page["document_id"] in done:
@@ -786,6 +803,7 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
             try:
                 (reads, why), page_peak = read_peak(
                     lambda: (read_with_kraken(page["photo"], c.model, page["lines"], page.get("frame")) if c.reader == "kraken"
+                             else read_with_trocr(page["photo"], c.model, page["lines"], page.get("frame")) if c.reader == "trocr"
                              else read_with_vision(page["photo"], c, page["lines"], request.language, page.get("frame"))))
                 peak = max(peak, page_peak) if on_this_mac_reader else 0
             except MemoryShortError:

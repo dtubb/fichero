@@ -177,9 +177,13 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   Not built: the bake-off gives no place to a TrOCR pin, a Kraken reader on the Hub or a reader Fichero trained
   (`bakeoff._family` and `_reader_of` answer nothing for `trocr`, `kraken_hf` and `trained` pins, checked 2026-11-20),
   so a reader the recipe can run cannot be compared.
+  Built since: a TrOCR pin is the `trocr` kind (read through `trocr_runtime.read_lines`), and a Kraken reader on the Hub
+  and a reader Fichero trained are Kraken readers, each a row of the bake-off (`tests/unit/recipes/test_bakeoff_contenders_5660.py`).
 - `readers.kinds.trocr-is-measured-and-bounded` — **[GAP]** (#5981 → #6821) TrOCR takes part in the bake-off as its own
   kind, reads through `trocr_runtime.read_lines` there as in a run, and its batch is a run setting with the Kraken
   default of one (today a fixed 8 in `economy_htr.trocr_transcribe_lines`, with no knob in `model_run_settings.KNOBS`).
+  Built: the batch is the `trocr` `batch_size` run setting (`model_run_settings.KNOBS`), one line by default; the workflow
+  tool `economy_htr` still passes its own `batch_size` input (`tests/unit/recipes/test_trocr_runs_here_5981.py`).
 - `readers.kinds.page-reader-reads-the-page` — **[GAP]** (#5980) a page-level OCR model is given the page's picture
   (reduced to the model's own limit) and answers the page's text; its lines are tied to the found lines by the tie
   step. Today "asked by page" is every line's picture in one request (`evaluation.requests_for`), which such a model
@@ -345,6 +349,8 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   project's script and material takes part (they read a page in seconds); the limit of two a kind stays for the slow
   kinds (MLX, cloud). Today `PER_KIND = 2` for Kraken too, so of five Latin-script readers the rules' order admits
   two, and the reader that would have won (LECTAUREP at 2.0% on the register) may not be one of them.
+  Built: every Kraken reader that runs here and fits the project's script and material takes part; the cap of two
+  stays for Apple Vision, MLX and cloud readers (`tests/unit/recipes/test_bakeoff_contenders_5660.py`).
 - `readers.bakeoff.the-whole-page-is-measured` — **[GAP]** (#5441, #6080 → #6822) beside the error on given lines, the
   bake-off measures the page as a run would make it (the project's line finder, the reader, the reading order)
   against the page's checked text, and shows three figures: on given lines, the page text, and the page with its
@@ -391,6 +397,7 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   one and is a setting. Built for Kraken (`source.read.batch-of-one`,
   `tests/unit/llm/test_kraken_batch_bounded_5758.py`); re-measured 2026-11-20: batch 8 is four times the memory for the
   LSTM readers and no faster. TrOCR's batch is still the fixed 8 (`readers.kinds.trocr-is-measured-and-bounded`, [GAP]).
+  Built: TrOCR's batch is the `trocr` run setting, one by default.
 - `readers.memory.guard-knows-the-reader` — **[OK]** (#6212 → #6819) the memory a Kraken page asks for before it starts
   counts the reader, from its measured peak (`readers.catalogue.card-memory-is-measured`); today the guard is sized for the
   line finder (`kraken_runtime.kraken_need_bytes`: 0.5 GB plus 0.6 GB a megapixel of the network's input) and a

@@ -166,11 +166,17 @@ def _load_trocr(model_id: str) -> tuple[Any, Any, str]:
 
 
 def trocr_transcribe_lines(
-    crop_paths: list[str], model_id: str, batch_size: int = 8
+    crop_paths: list[str], model_id: str, batch_size: int | None = None
 ) -> list[str]:
-    """Run a local TrOCR-family model over line crops, batched, in order."""
+    """Run a local TrOCR-family model over line crops, batched, in order. `batch_size` None is the TrOCR run setting
+    (`model_run_settings`), one line at a time when unset."""
     import torch
     from PIL import Image
+
+    if batch_size is None:
+        from fichero_server.llm.model_run_settings import run_settings
+
+        batch_size = run_settings("trocr")["batch_size"] or 1
 
     processor, model, device = _load_trocr(model_id)
     texts: list[str] = []

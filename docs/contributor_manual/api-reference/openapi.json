@@ -81444,10 +81444,11 @@
             "type": "string",
             "enum": [
               "kraken",
+              "trocr",
               "vision"
             ],
             "title": "Reader",
-            "description": "How it reads: a Kraken reader on each line's own baseline and outline, or a vision model on each line's picture.",
+            "description": "How it reads: a Kraken reader on each line's own baseline and outline, a TrOCR reader on each line cut by its outline, or a vision model on each line's picture.",
             "default": "kraken"
           },
           "provider": {

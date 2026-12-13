@@ -98,14 +98,17 @@ def test_the_comma_reader_is_a_card_the_bake_off_takes_for_latin(app_db, monkeyp
     named = {c["card"]: c for c in bakeoff.candidates(a, list(all_seed_cards()), volume=100)}
     comma = next(c for card, c in named.items() if COMMA in card)
     assert comma["role"] == "contender" and comma["reader"] == "vision" and comma["model"] == COMMA
-    # At most two of each kind, and no fixed ranking crowns three Kraken readers.
-    kinds = [bakeoff._family(next(x for x in all_seed_cards() if x.id == card)) for card in named
-             if any(x.id == card for x in all_seed_cards())]
-    assert max(kinds.count(k) for k in set(kinds)) <= bakeoff.PER_KIND
+    # At most two of each slow kind; every Kraken reader that runs here takes part, so no fixed ranking picks among them.
+    cards = {x.id: x for x in all_seed_cards()}
+    kinds = [bakeoff._family(cards[card]) for card in named if card in cards]
+    assert max(kinds.count(k) for k in set(kinds) if k != "kraken") <= bakeoff.PER_KIND
+    kraken_here = [x.id for x in cards.values() if bakeoff._family(x) == "kraken" and x.runs_here]
+    assert kinds.count("kraken") > bakeoff.PER_KIND
+    assert kinds.count("kraken") <= len(kraken_here)
     assert all(c["role"] != "rule rank" for c in named.values())
 
 
-def test_a_language_with_no_kraken_reader_still_gets_hugging_face_and_remote_contenders(app_db, claude_row,
+def test_a_language_with_no_kraken_reader_still_gets_hugging_face_and_remote_contenders(app_db, claude_row,  # noqa: F811
                                                                                       monkeypatch):
     """A German Kurrent project: no Kraken reader covers its script, yet a Hub reader and the person's remote
     endpoint take part, and the cost of reading the sample is said before it starts."""
@@ -132,7 +135,7 @@ def test_a_language_with_no_kraken_reader_still_gets_hugging_face_and_remote_con
     assert f"{bakeoff.PER_KIND} cloud readers on 10 pages" in said["sentence"]
 
 
-def test_the_finder_lists_the_remote_endpoints_every_time(client, claude_row):
+def test_the_finder_lists_the_remote_endpoints_every_time(client, claude_row):  # noqa: F811
     r = client.get("/api/recipes/candidates", params={"scripts": "Latn", "languages": "la", "mac_memory_gb": 16})
     assert r.status_code == 200, r.text
     sources = {s["source"]: s for s in r.json()["sources"]}
