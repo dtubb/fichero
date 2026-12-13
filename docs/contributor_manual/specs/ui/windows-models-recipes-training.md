@@ -9,8 +9,8 @@
 > pattern, not three, and no Training window. Until an issue of its own is filed, each line cites the issue that owns
 > its area today.
 >
-> **Owns / Does not own.** This file OWNS the layout the two windows share (`windows.pattern.*`), the words Recipe,
-> Step, Tool, Instructions, Ingredients and Makes, and the questions below. Each window's own lines are in its own
+> **Owns / Does not own.** This file OWNS the layout the two windows share (`windows.pattern.*`) and the questions
+> below. The words Recipe, Step, Tool, Instructions, Ingredients and Makes are `../source/processing-model.md`'s. Each window's own lines are in its own
 > spec: Models & Providers (`models-and-compute-window.md`, section A4 and Stage 6) and Recipes (`recipes-window.md`,
 > which also draws teaching a step). The house style they grow from is Activity's (`activity-pane.md`).
 >
@@ -76,75 +76,16 @@ Six questions of the review of 2026-12-10 are open. Each is written into the spe
 5. **A Tools section in the sidebar, now that a tool runs alone?** Position, pending owner ruling: yes, as the one
    place a tool's own instructions are set; the palette stays for building a step.
 6. **Are the step rename table and Translate as a step of its own taken as written
-   (`../source/recipe-designer.md`, questions 10 to 19)?** Position, pending owner ruling: yes to both, and
+   (`../source/processing-model.md`, questions 1 to 3, and `../source/recipe-designer.md`, questions 13 to 19)?** Position, pending owner ruling: yes to both, and
    `../source/languages-scripts-signs.md` is approved for its built lines, leaving fonts, the input palette and sign
    pictures as planned work.
 
 ## The words (questions 1 to 3, answered 2026-11-28; instructions and ingredients, 2026-12-10)
 
-On screen, as the owner answered on 2026-11-28 (`../../roadmap/questions.yaml`, questions 1 to 4):
-
-- **Recipe**: the plan, Steps in order.
-- **Step**: one job of the plan. It is the graph of Tools wired together (today's workflow), edited on the canvas.
-- **Tool**: one capability with its own instructions (a prompt, settings) and typed inputs: a segment, line, word,
-  page, flow or document, joined on the canvas (today's node). The editor sidebar's palette lists the Tools.
-- **A Tool made of other tools is still a "Tool"**, with "made of 3 tools" (its count) as secondary text.
-  "Compound tool" is not said on screen.
-- **What each Step is called** (proposed 2026-12-10, DRAFT until the owner rules): one name per Step, the one Set Up
-  shows, on every screen; the names, the screens that differ today and the rename table are in
-  `../source/recipe-designer.md`, "The names a person sees".
-- **"Run steps…"** is the unsaved sequence the bar runs over a selection; saving it makes a Recipe.
-- **"Stage" is dropped.** Set Up's pages are pages of steps, and teaching says Step.
-- **Instructions** (owner 2026-12-10, paraphrased): what a tool is told to do, its prompt and the settings that shape
-  the result (levels, thresholds, sizes, the second model's check). A step's instructions are its tools'
-  instructions shown together; a step with one tool shows that tool's.
-- **Ingredients** (owner 2026-12-10, paraphrased): what a step takes in, the pages, regions, lines, readings and
-  names it needs. Each has a kind and a source: the project's material, or an earlier step that makes it.
-- **Makes** (pending owner ruling, Recipes question 2): what a step or tool writes. It pairs with Ingredients, and
-  Activity already says "What this run made".
-- **Project** is the word for what a person opens (owner 2026-12-10, paraphrased): This Project, Use in This Project.
-- **"Workflow", "chain" and "node" appear on no screen.** "Action" stays the engine's audited, undoable edit, never
-  a run's unit.
-
-Where the two new words appear:
-
-| Place | Instructions | Ingredients |
-|---|---|---|
-| A recipe's step list (the Recipes window's editor) | not shown; a row stays short | a column ("Lines" for Read Each Line, "A reading" for Translate); a missing one is the sentence under the step |
-| A step on the canvas | a tool's card opens them (the popover that exists) | the dots on a tool's left edge; their help says the kind |
-| The Inspector, a step | a group, Instructions: the prompt as editable text with Reset to Built-in, then the settings; one sub-group per tool | the first group, Ingredients: each with its kind and where it comes from |
-| The Inspector, a tool; a tool's page | the tool's own instructions, used when it runs alone | what it needs; this is what the bar checks |
-| The bar and the context menu | Edit Instructions… opens the tool or step in the Recipes window | a tool or step the selection cannot feed is dimmed, with help "Needs lines" |
-| Activity, a step that waits | | "Waiting for an ingredient: a reading" (`../source/recipes-run.md`, section 13) |
-| Set Up, a page of steps | "Instructions" where it says so today (Review) | not said; Set Up orders the steps so the ingredients are there |
-
-The words they meet, each with the position taken (pending owner ruling, Recipes question 2, where it says so):
-
-| Existing word | Where | Position |
-|---|---|---|
-| Reads / Writes | the first draft of `recipes-window.md` | **Ingredients** replaces Reads and **Makes** replaces Writes (pending, question 2). |
-| typed inputs | the Tool's definition above; the canvas | On screen a tool's inputs are ingredients too (pending, question 2). "Typed inputs" and `accepted_inputs` stay words of the specs and the code. |
-| Material | Set Up: Add Material, About the Material | Both stay. Material is what the project holds; an ingredient is what one step takes, from the material or from an earlier step. |
-| Prompt | a tool's settings, Models › Defaults, chat's "System instructions…" | The group is Instructions; the text field inside it may still be labelled Prompt. Chat is left alone. |
-| Model and Place | the step's Inspector | Not instructions (pending, question 2): instructions are how, Model and Place are who and where, in a group of their own. |
-| Translate from | `../source/recipe-designer.md`, section 6b | It chooses an ingredient, so it sits under Ingredients. |
-| Teach / Fine-tune | the designer's verb; the buttons | Teach names the tab; Fine-tune… and Distil… are its two buttons (pending, question 3). |
-
-Fichero Server's names do not change.
-
-The comparison that chose the word Tool:
-
-| Candidate | What it already means here | Verdict |
-|---|---|---|
-| **Tool** | One capability a workflow node runs: the engine's tool registry (`fichero-server/src/fichero_server/workflows/registry.py`), the `tool` id on every node, the canvas's palette of tools (`workflows.canvas.hidden-tools-in-palette`), and the tools the MCP server and chat offer. | **Recommended.** It is the word the code and the specs use for exactly this unit, so nothing is renamed and no word gets a second meaning. |
-| Action | The audited action: every change to the library is one named action with an audit row and an undo (`fichero-server/src/fichero_server/actions`, `docs/contributor_manual/action-registry.md`); also what Shortcuts and App Intents call their units (`automation.md`). | No. A Step's unit would be a second, different "action" in the code, the specs and Shortcuts. |
-| Workflow | A saved graph of tool nodes; what carries one recipe step out (`recipe-designer.md`, "The words"; `WORKFLOW_FOR_JOB` in `recipes/start.py`). | No. It is the wiring of a whole Step, not one unit of it. |
-| Job | A step's kind in the job registry (`recipes/jobs.py`), and a row in Activity's one job model. | No. Taken twice. |
-| Operation | A research operation (`research-operations.md`); a Prepare operation (`recipes/prepare_operations.py`). | No. Taken twice. |
-| Node | The box on the canvas that holds a tool. | A drawing word; it stays in the canvas's code, not on screen. |
-
-So, on screen: **Recipe** › **Step** › **Tool**, as the list above defines them. In code nothing is renamed:
-`recipes/`, `workflows/` and `actions/` keep their names and meanings, and so does `recipes/stages.py`.
+The words Recipe, Step, Tool, Instructions, Ingredients and Makes, the words that appear on no screen, the table of
+where Instructions and Ingredients appear, the words they meet and why the unit is called a Tool are defined once, in
+`../source/processing-model.md`, section A (moved there on 2026-12-13). What each Step is called is its section F.
+The positions that wait on Recipes questions 2 and 3 above are marked there.
 
 ## The pattern (the layout both share)
 

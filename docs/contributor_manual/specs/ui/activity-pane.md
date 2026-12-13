@@ -846,6 +846,8 @@ view's per-step rates (decision 37); no second model.
 
 ### Proposed 2026-12-10 (design review; DRAFT until the owner rules): a row says its step, a Tool row its tool, a workflow's name only in the details
 
+The rule for what each row is named is one table, `source/processing-model.md`, section H; a run's row is
+`processing.activity.run-row-is-the-recipes-name` there. The lines below are
 Activity's half of `source/recipe-designer.md`'s "The names a person sees" (asked for by the owner on 2026-12-10,
 paraphrased: Activity and run titles name a step after the workflow that runs it). It keeps the 2026-11-28 tree (Run →
 Step → File → Tool) and changes what each row is called. Read from the code at a6114b99b2. Nothing below is built.

@@ -32,6 +32,8 @@
 > **Added 2026-12-10, DRAFT until the owner rules (nothing is built until then):** "The names a person sees" (after
 > "The words"), section 6b "Translate: the step end to end", Stage 20 of the build order and the open questions 10 to
 > 19 (`designer.names.*`, `designer.translate.*`). A design review asked for by the owner on 2026-12-10.
+> **Moved 2026-12-13:** the words, the one rule for names, the rename table and questions 10 to 12 are defined once in
+> `processing-model.md`; this spec keeps a pointer at each place and its own Set Up behaviours.
 > Replaces: `recipe-ranking-and-compare.md` (the 2026-10-24 first draft on this branch, `git mv`'d here).
 > Sources: two design briefs of 2026-10-24 (local working notes, not in the repository; their facts are
 > inlined in the appendix "Screens review facts") and the owner's directions of 2026-10-24, paraphrased.
@@ -55,22 +57,11 @@ answer and still say "stage", "stage page" and "workflow"; they are read as "a S
 step's Tools" until the vocabulary step of the roadmap's Phase 2 rewords them, and no label is to be built from the
 old words.
 
-- **Recipe**: the whole plan for a project: the answers about the material, the path, the chosen steps,
-  and for each step its chosen model, place and settings, with the measured results that chose them
-  (`source.recipe.is-a-file` (G), `source.recipe.folder-format` (P), `source.recipe.names-models-and-where` (P)).
-- **Step**: one job in the recipe (`find-regions`, `find-lines`, `read-a-line`, `review-lines`,
-  `find-names`…), from the job registry (`source.recipe.steps-are-jobs` (P), `source.recipe.jobs-are-a-registry` (P),
-  `source.recipe.steps-work-alone-in-order`).
-- **Tool** (the engine's word is **workflow** for the wired graph and **node** for one box of it; neither is said
-  on screen): what carries a step out. Every step runs as a workflow of the visual node-editor
-  system: `recipes/start.py` maps each job to a shipped workflow preset (`WORKFLOW_FOR_JOB`, `_shipped`,
-  `workflows.default_workflows.preset_workflow_id`) and passes the step's provider and model as the
-  override (`source.recipe.makes-a-workflow` (P), `source.recipe.start-runs-the-steps`; the editor is
-  `ui/workflows.md` and `ui/workflow-node-config.md`: `workflows.canvas.renders-nodes-edges-ports` (P),
-  `workflows.canvas.locked-preset-is-read-only`, `nodeconfig.model.same-list-as-settings`,
-  `nodeconfig.prompt.shows-effective-prompt`). **The recipe and the workflows are one system**: the
-  recipe is the plan the person reads and chooses in Set Up; a workflow is how one step of it is wired
-  and run. Choosing a model on a Set Up page and in the Tool's settings is the same choice (section 6).
+- **Recipe**, **Step**, **Tool**, **Instructions**, **Ingredients**, **Makes**, and how a step relates to the saved
+  graph (the workflow) that carries it out: defined once, in `processing-model.md`, sections A and B. In short: the
+  recipe is the plan the person reads and chooses in Set Up; a workflow is how one step of it is wired and run, and
+  is never named on a screen. Choosing a model on a page of Set Up and in the tool's settings is the same choice
+  (section 6).
 - **Candidate**: a model and the place it runs that a step could use; **pick**: the one it does.
 - **Large cloud model**: the on-screen words for what the engine calls a frontier model (Claude, Gemini,
   GPT); "frontier" never appears on a screen.
@@ -159,37 +150,12 @@ surfaces of the fourth and seventh rows.
 
 ### The one rule
 
-**A step has one name, the one Set Up shows on its row, and that is its name everywhere a person looks.** A step that
-runs once per target is named by its target. The name of a shipped workflow and of a Tool inside it are details:
-shown where a person opens the step to see how it is carried out, and nowhere else.
+The rule, the four behaviours that state it (`designer.names.one-name-per-step`,
+`designer.names.a-run-per-target-is-named-by-its-target`, `designer.names.the-rename-table`,
+`designer.names.workflow-and-tool-names-are-details`) and how every name is generated from Set Up's answers and
+written into the recipe moved on 2026-12-13, ids unchanged, to `processing-model.md`, section F and "Behaviors".
+What stays here is the inventory above and Set Up's own words.
 
-- `designer.names.one-name-per-step` [GAP] (#6052) — the engine serves every step's name from one place (the job's
-  topic title in `recipes/seed/topics.yaml`) as a field `name` on every answer that lists steps or runs of steps: the
-  recipe's steps, Start's plan, `redo_steps`, a run's status, the job tree's step rows, the Recipes view, a failure's
-  `step` and the estimate's rows. No answer names a step by its workflow's name, a node id or a job id, and the app
-  composes no step name of its own. Acceptance: for a recipe with Read, Normalise (Modernised) and Names, every one
-  of those answers names the runs "Read Each Line", "Modernise" and "Find Names", and none holds "Transcribe (Kraken)",
-  "Modernización" or "Extract Entities" outside a field named `workflow` or `tool`. *Tests (to write):*
-  `test_a_step_has_one_name_on_every_answer` in fichero-server/tests/unit/recipes/.
-- `designer.names.a-run-per-target-is-named-by-its-target` [GAP] (#6052) — a step that runs once per target names each
-  run by the target, from one table in the engine (`answers.normalise_run_titles`, extended): "Expand Abbreviations",
-  "Normalise Spelling", "Modernise", "Write As Written", "Translate into English". The name is the run's `name`
-  wherever `designer.names.one-name-per-step` serves one, so two runs of one step are never told apart by a step id
-  or "1 of 2". The table is built today and reaches only the assemble answer's `run_titles`. Acceptance: with Modernised
-  and English asked, Start's plan and `redo_steps` hold "Modernise" and "Translate into English". *Tests (to write):*
-  `test_a_run_per_target_is_named_by_its_target` in fichero-server/tests/unit/recipes/.
-- `designer.names.the-rename-table` [GAP] (#6052) — the step names are those of the table below: in title case as a
-  menu item is, in British spelling (normalise, modernise, organise, catalogue), with no abbreviation (HTR, OCR, SVO,
-  KG, LLM) and no name of a model, a library or a language that is not the target. Acceptance: the topic registry's
-  job titles equal the table's column "Name everywhere", and a test fails on a title holding one of the listed
-  abbreviations. *Tests (to write):* `test_step_names_are_the_rename_table` in fichero-server/tests/unit/recipes/.
-- `designer.names.workflow-and-tool-names-are-details` [GAP] (#6052) — the name of a shipped workflow and the label of
-  a Tool are shown in two places: the Recipes window's editor, where the step's Tools are edited (`recipes-window.md`),
-  and the detail of a run (Activity's Tool rows and the Inspector's Details for a step, `activity-pane.md`). They are
-  never the title of a menu item, a run's or a step's row, a group header, a picker row or a sentence. A Tool's row is
-  named by its label in words, never by a node id. Acceptance: in the app's sources no menu item, row name or header
-  reads `workflowName`, `workflow.name` or a node id for a recipe step outside those two places. *Tests (to write):*
-  `StepNamesOnEverySurfaceTests` in fichero/Tests/Unit/general/App/ (a source scan with the two places allowed).
 - `designer.names.help-says-step-and-the-names` [BROKEN] (#6052) — the route docs the CLI and MCP help are generated
   from say "stage" for a page of steps and "The eleven stages of Set Up" for a list of sixteen, and describe `--steps`
   by step ids without saying where the names are listed. Proposed: they say "step", give no count, and say that
@@ -199,58 +165,19 @@ shown where a person opens the step to see how it is carried out, and nowhere el
 
 ### The rename table
 
-The left columns are today's; "Name everywhere" is proposed. Where the step's name in Set Up already says what the
-step does, the proposal is that name in title case; the workflow's name stops being shown (the rule above), and the
-preset files keep their keys.
-
-| Step id (job) | Step name today | Workflow name today | Name everywhere |
-|---|---|---|---|
-| `split-pages` | Split pages | Split Pages | Split Pages |
-| `prepare-the-image` | Prepare the image | none | Prepare the Image |
-| `find-the-script` | Find the script | Classify Script | Find the Script |
-| `find-regions` | Find regions | none | Find Regions |
-| `find-lines` | Find lines | Detect Segments (Kraken), Detect Segments (Apple Vision, lines only) | Find Lines |
-| `put-in-order` | Put in order | none | Put in Order |
-| `refine-shapes` | Refine shapes | none | Refine Shapes |
-| `leave-out` | Leave out | none | Leave Out |
-| `read-a-line` | Read each line | Transcribe (Kraken), Read Lines (Kraken lines, vision model) | Read Each Line |
-| `read-a-page` | Read the whole page | Transcribe HTR | Read the Whole Page |
-| `correct` | Review the reading | Review the Reading | Review the Reading |
-| `tie-text-to-lines` | Tie text to lines | none ("Check on the pages" in Activity) | Tie Text to Lines |
-| `find-where-readers-disagree` | Find where the readers disagree | none | Find Where the Readers Disagree |
-| `translate-transliterate-normalise`, target `as_written` | Translate, transliterate or normalise | Modernización (Spanish) | Write As Written |
-| the same, target `expanded` | the same | the same | Expand Abbreviations |
-| the same, target `regularised` | the same | the same | Normalise Spelling |
-| the same, target `modernised` | the same | the same | Modernise |
-| the same, target `translation:<language>` (its own step once section 6b is built) | the same | the same | Translate into <Language> |
-| `find-documents-in-a-folder` | Find documents in a folder | none | Find Documents in a Folder |
-| `split-into-entries` | Split into entries | none | Split into Entries |
-| `find-names-tag-words` | Find names | Extract Entities | Find Names |
-| `place-in-a-gazetteer` | Place in a gazetteer | none | Place in a Gazetteer |
-| `link-to-authorities` | Link to authorities | none | Link to Authorities |
-| `find-statements` | Find statements | Extract SVO → Claims | Find Statements |
-| `work-out-dates` | Work out dates | Work Out Dates | Work Out Dates |
-| `pull-out-passages` | Pull out passages | none | Pull Out Passages |
-| `find-a-tables-cells` | Find a table's cells | none | Find a Table's Cells |
-| `extract-to-a-table` | Extract to a table | none | Extract to a Table |
-| `make-a-vector` | Make vectors for search | none | Make Searchable |
-| `describe-for-the-catalogue` | Describe for the catalogue | none | Describe for the Catalogue |
-
-A reading is named by a second, shorter table, since a reading is a thing and a run is a doing: "As written",
-"Abbreviations expanded", "Normalised spelling", "Modernised", "Translation, English". That table and the screens
-that show it are `segment-editor-crud.md`'s (`source.editor.reading-names-come-from-one-table`).
+Moved on 2026-12-13 to `processing-model.md`, section F ("The rename table"), with a column for each step's words
+while it runs. The names of readings are `segment-editor-crud.md`'s
+(`source.editor.reading-names-come-from-one-table`); what each step makes is `processing-model.md`, section C.
 
 ### Instructions and ingredients; a tool's name (owner 2026-12-10, paraphrased; DRAFT until the owner approves)
 
-Two words join Recipe, Step and Tool. **Instructions**: what a tool or step is told to do, its prompt and the
-settings that shape the result. **Ingredients**: what a step takes in, the pages, lines and readings it needs, each
-from the project's material or from an earlier step; what a step writes is under **Makes** (pending owner ruling,
-Recipes question 2). The definitions, the table of where each word appears and the words they meet are in
-`../ui/windows-models-recipes-training.md`, "The words"; the Inspector's groups are `../ui/recipes-window.md`'s
-(`recipes-window.inspector.step-groups`). This section is Set Up's part and the names of tools.
+Instructions, Ingredients and Makes are defined in `processing-model.md`, section A, with the table of where each
+appears; the Inspector's groups are `../ui/recipes-window.md`'s (`recipes-window.inspector.step-groups`). This
+section is Set Up's part. The names of tools (`designer.names.tools-have-a-names-table`) moved to
+`processing-model.md` on 2026-12-13, id unchanged.
 
-The rename table above and Translate as a step of its own (section 6b) are this spec's position as written, pending
-owner ruling (Recipes question 6, which is this spec's questions 10 to 19).
+The rename table and Translate as a step of its own (section 6b) are positions as written, pending owner ruling
+(Recipes question 6: `processing-model.md`'s questions 1 to 3 and this spec's questions 13 to 19).
 
 - `designer.names.set-up-says-instructions` [GAP] (#6052; app) — where a page of Set Up shows or edits what a step is
   told to do, the group is titled Instructions, as the Review page's "Instructions for each pass" is today; a page
@@ -263,14 +190,6 @@ owner ruling (Recipes question 6, which is this spec's questions 10 to 19).
   "Choose the Steps". Today its label says "Choose the Stages" (the click-around test PrepareImagesSetupUITests finds
   it by that text), though "Stage" was dropped on 2026-11-28. Acceptance: no string of Set Up a person reads holds
   "Stage" or "Stages". *Tests (to write):* `SetUpWordsTests` in fichero/Tests/Unit/general/Views/Onboarding/.
-- `designer.names.tools-have-a-names-table` [GAP] (#6052; Fichero Server) — every tool has one name in words, served
-  with the tool by the tool routes and shown wherever a tool is listed: the Recipes window's Tools section and
-  palette, the bar and the context menu's Run Tool. The names follow the rule of the steps' table: title case as a
-  menu item is, British spelling, no abbreviation (HTR, OCR, SVO, KG, LLM), no name of a model or a library, and
-  never a node id. The table is written with this step, one row per registered tool (101 on 2026-12-11), before any
-  tool is shown in the bar. Acceptance: every registered tool has a name, no two tools share one, and a test fails on
-  a name holding one of the listed abbreviations. *Tests (to write):* `test_tool_names_are_the_table` in
-  fichero-server/tests/unit/recipes/.
 - `designer.names.open-in-the-editor-opens-recipes` [GAP] (#6052; app) — "Open in the Editor" is on Set Up's Ready
   page and on each page of steps; it closes Set Up and opens the Recipes window on that recipe or step
   (`recipes-window.window.ways-in`). "Adjust in the editor" (`designer.step.adjust-in-the-editor`) opens the same
@@ -1748,15 +1667,8 @@ On the open questions of the 2026-10-30 additions; question 6 (the defaults tabl
 
 Each has a recommendation; the lines of "The names a person sees" and section 6b are written to it.
 
-10. **The rename table.** Is the column "Name everywhere" right, row by row? Three rows are new words and not only a
-    change of case: "Write As Written" (the `as_written` target), "Make Searchable" (was "Make vectors for search")
-    and "Translate into <Language>". *Recommend:* the table as written.
-11. **Pages and steps.** Set Up's pages (Read, Names) and the steps on them (Read Each Line, Find Names) are two sets
-    of names. Does a run say the step's name (recommended: a run is of one step, and a page can hold several), or the
-    page's?
-12. **Where a workflow's and a Tool's name may show.** The 2026-11-28 answer keeps Tool rows at the bottom of
-    Activity's tree. *Recommend:* those rows and the Recipes window's editor are the detail views; no other place
-    shows a workflow's or a Tool's name. Or should Activity's Tool rows move to the Inspector's Details?
+10. to 12. **The rename table; pages and steps; where a workflow's and a Tool's name may show.** Ruled by the owner on
+    2026-12-13, as questions 1 to 3 of `processing-model.md` ("The owner's rulings").
 13. **Normalise and Translate: two pages, or one?** *Recommend:* two, as built (#5668), each run named by its target.
 14. **Several languages at once?** *Recommend:* yes ("Into which languages?"), since each is one more reading and a
     cloud model answers them in one request.
@@ -2245,31 +2157,29 @@ The gate step measures CER and WER on the held-out checked pages (the measure of
 
 ### Stage 20 — One name for a step everywhere; Translate as a step of its own (design review 2026-12-10; DRAFT until the owner rules)
 
-Engine first. Step 20.1 serves the names; the app's surfaces follow it in their own specs (`recipes-run.md` Step 7.1,
+Engine first. `processing-model.md` Step 1.1 serves the names; the app's surfaces follow it in their own specs (`recipes-run.md` Step 7.1,
 `ui/activity-pane.md` Step 12.1, `segment-actions.md` Step 1.7, `segment-editor-crud.md` Step 1.41). Steps 20.2 and
 20.3 build Translate's own step; the run's side is `recipes-run.md` Step 7.2. Nothing here starts before the open
 questions under "Open questions for the owner (the 2026-12-10 design review)" are answered.
 
-#### Step 20.1 — The names table: one name per step, a run per target named by its target, the help
-- Behaviours: `designer.names.one-name-per-step`, `designer.names.a-run-per-target-is-named-by-its-target`, `designer.names.the-rename-table`, `designer.names.workflow-and-tool-names-are-details`, `designer.names.help-says-step-and-the-names`
-- Tests: test_a_step_has_one_name_on_every_answer, test_a_run_per_target_is_named_by_its_target, test_step_names_are_the_rename_table, test_recipe_help_says_step (fichero-server/tests/unit/recipes/, to write); StepNamesOnEverySurfaceTests (fichero/Tests/Unit/general/App/, to write)
-- Size: M
+#### Step 20.1 — The help says step and where the names are listed
+- Behaviours: `designer.names.help-says-step-and-the-names`
+- Tests: test_recipe_help_says_step (fichero-server/tests/unit/recipes/, to write)
+- Size: S
+
+The names table itself (one name per step, a run per target, the rename table, the tools' names) is
+`processing-model.md` Steps 1.1 and 1.2, moved there on 2026-12-13 with its behaviours.
 
 #### Step 20.2 — Translate is its own step: its Tools, the reading it reads, a reading per language
 - Behaviours: `designer.translate.is-its-own-step`, `designer.translate.reads-the-chosen-reading`, `designer.translate.one-reading-per-language`
 - Tests: test_translate_is_its_own_step, test_translate_reads_the_chosen_reading, test_a_translation_says_its_language (fichero-server/tests/unit/recipes/, to write)
-- Depends on: 20.1
+- Work: after `processing-model.md` Steps 1.1 (the names) and 3.1 (what a step makes).
 - Size: M
 
 #### Step 20.3 — Translate's candidates and cost, the second model's check, not checked until a person checks, the measure
 - Behaviours: `designer.translate.candidates-per-place-with-cost`, `designer.translate.a-second-model-checks-when-asked`, `designer.translate.not-checked-until-a-person-checks`, `designer.translate.measured-with-chrf`
 - Tests: test_translate_candidates_and_cost, test_translation_check_is_a_separate_pass, test_a_translation_is_not_checked_until_a_person_checks, test_translate_measure_is_chrf (fichero-server/tests/unit/recipes/, to write)
 - Depends on: 20.2
-- Size: M
-
-#### Step 20.4 — The tools' names table (Fichero Server)
-- Behaviours: `designer.names.tools-have-a-names-table`
-- Tests: test_tool_names_are_the_table (fichero-server/tests/unit/recipes/, to write)
 - Size: M
 
 #### Step 20.5 — Set Up's words and its link to the Recipes window (app)

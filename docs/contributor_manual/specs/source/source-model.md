@@ -169,8 +169,9 @@ primitive with a kind. A segment has:
   one or more **named reading orders**;
 - **typed links** to other segments, to any depth;
 - **language, script and direction**, inherited from above unless set;
-- a set of **readings** (as written, expanded, normalised, as read aloud, translation,
-  description), each with its author; one chosen;
+- a set of **readings**, each of a kind and, for a transcription, a level, in a language and a
+  script, each with its author; one chosen per kind and level (the kinds and levels are
+  `readings-and-apparatus.md`'s; which step makes which is `processing-model.md`, section C);
 - a **hand** and a **campaign**; the **state of the page** there; the scholar's
   **certainty**; the machine's **confidence**: three separate things;
 - **signs** that need not be characters;
@@ -193,9 +194,9 @@ primitive with a kind. A segment has:
 | **mark set** | one researcher's notes, highlights, stars and tags | |
 | **worked-out things** | pictures, vectors, search entries, word-level analysis, made from segments and readings | the older spec's "representations" |
 | **profile** | a named, shareable set-up for a kind of project ("Spanish palaeography"): languages, scripts, chain, models, guideline | the older plan's per-document "Profile" hinge is retired: a project's profile, plus overrides lower in the cascade, does its job |
-| **job** | one kind of work a model does, with what it takes and gives (find lines; read a line) | |
-| **chain** | jobs in order; what runs is always a workflow | |
-| **recipe** | a shareable file describing a best-practice chain, which makes a workflow when applied (ruled; how it meets the shipped default workflows is blocked on the maintainer) | |
+| **job** | a step's kind in the code; on screen it is a Step (`processing-model.md`, sections A and B) | |
+| **chain** | steps in order; on screen it is a Recipe (`processing-model.md`, section A) | |
+| **recipe** | the plan for a project, its steps in order; defined in `processing-model.md`, section A; the file is `models-chains-and-projects.md`'s | |
 | **sign** | the unit of a script; a **declared sign** is one with no Unicode character | "declared glyph" |
 | **flow** | a named reading order over text that continues across a column, page or picture | |
 | **projection** | a cut-down copy made for one purpose (an export, a training set, the synced folder) that can always be made again from the project | |
@@ -252,6 +253,8 @@ Moving around is the same everywhere: up to the parent, down to the children, ne
 previous in a reading order, across a link.
 
 ### Every output comes into the page (ruled 2026-10-05, #5467; proposal below awaits the maintainer)
+
+What a page holds once a recipe has run on it, step by step, is `processing-model.md`, section E.
 
 **The ruling.** A page has one canonical model: its segments (region, line, word, letter, each
 the child of the one above) and what stands on them. Every artifact and output is brought into
@@ -814,6 +817,9 @@ are unchanged.)
   slots and its delivery rule move here; it stays as the roadmap.
 - `segment-representations.md` — the first slice: read a segment's crop and text, in the
   Inspector, over MCP and CLI, exported.
+- `processing-model.md` — how a source is processed: recipe, step and tool, what each step makes
+  (kind, level, language, script), how that meets names and statements, how each is named, and
+  what a source holds when its recipe is done (its section E, "The finished source").
 - `historical-text-normalization.md` — the text side: normalisation, dates, name variants
   across scripts, language detection, translation, transliteration.
 - `ui/reader-overlay-frame-identity.md` and `ui/preview-surface.md` — already own "a box is

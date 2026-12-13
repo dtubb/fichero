@@ -287,6 +287,10 @@ any other: several can exist, one is chosen, none is overwritten.
 
 ## Behaviors (every one is **[GAP]**: designed, not built; each cites its issue on milestone `source-model`, 322)
 
+Which step of a recipe makes which reading (its kind, level, language and script) and what it is called on screen is
+one table, in `processing-model.md`, section C. The meaning of a level for a script other than Latin comes from that
+script's normalisation profile (`processing-model.md`, section G).
+
 Readings
 - `source.reading.set` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_three_readings_of_one_line_coexist_and_adding_one_changes_no_other`) a segment can have many readings; adding one never changes another.
 - `source.reading.kinds` — **[OK]** (#4934; pinned by `tests/unit/models/test_reading_kinds_and_choices.py::TestTheKindsListIsOpen::test_an_unknown_kind_is_refused_and_the_list_is_named`) a reading has a kind from an extendable list whose shipped defaults

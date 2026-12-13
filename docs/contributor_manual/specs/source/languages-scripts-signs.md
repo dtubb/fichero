@@ -138,6 +138,9 @@ instance of one abbreviation in a codex.
 
 ## Behaviors (each cites its issue on milestone `source-model`, 322)
 
+How a recipe's names, prompts and helpers take the language and script from these facts and assume none of their own
+(Normalise per language and script; helpers that say which languages they know) is `processing-model.md`, section G.
+
 This section said "every one is **[GAP]**: designed, not built" until 2026-09-26, when an audit
 against the code found that most of the language, script and direction half had been BUILT by
 slice 9 and the tags had never been moved. A stale `[GAP]` is not harmless: it hides finished work,
