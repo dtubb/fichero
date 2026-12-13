@@ -158,7 +158,7 @@ def sweep(sh, repo_dir: str, ref: str, grace_h: float, removed: str, live: set[s
     return out
 
 
-def sweep_one(root, worktree: str) -> tuple[int, str]:
+def sweep_one(root, worktree: str, ref: str = "") -> tuple[int, str]:
     """`builder sweep --worktree P`: the console's Clean up. The same sweep for that one tree with no grace (the owner asked
     for it): landed, a patch first, `git worktree remove`, never rm. A jail tree is swept as the worker, any other as the owner."""
     doc = tomllib.loads((Path(root) / "harness.toml").read_text())
@@ -169,7 +169,7 @@ def sweep_one(root, worktree: str) -> tuple[int, str]:
     else:
         sh = lambda script: subprocess.run(["sh", "-c", script], capture_output=True, text=True, cwd=str(root))  # noqa: E731
         repo_dir, removed = str(Path(root).resolve()), str(journal.STATE / "removed")
-    done = sweep(sh, repo_dir, f"origin/{branch}", 0, removed, live_worktrees(), only={wt})
+    done = sweep(sh, repo_dir, ref or f"origin/{branch}", 0, removed, live_worktrees(), only={wt})  # ref: sweep_parked, a tree landed by patch (its commits bundled first)
     ok = bool(done) and ": removed" in done[0]
     journal.append("sweep", worktree=wt, ok=ok, detail="; ".join(done) or "not swept: not a linked worktree of the repo, not landed, or a lane holds it")
     return (0 if ok else 1), ("; ".join(done) or "not swept: not landed, or a lane holds it")
