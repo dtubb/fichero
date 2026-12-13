@@ -105,7 +105,11 @@ struct ModelsSidebar<Header: View>: View {
                 .accessibilityIdentifier("models.sidebar.remove")
             Spacer()
         }
-        .padding(8)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        // Its own bar, as Finder's and Mail's sidebars have: the list's last rows scroll above it, never under the buttons.
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
     }
 
     /// The selected provider when it is one the person added; nil for anything else.
