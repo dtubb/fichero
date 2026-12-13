@@ -63,10 +63,13 @@ def head_of(s: dict) -> str:
     return s.get("head") or s.get("checked_head") or s.get("red_head") or ""
 
 
-def is_landed(tree: str, branch: str, head: str) -> bool:
+def is_landed(tree: str, branch: str, head: str, empty_ok: bool = False) -> bool:
     """Every commit of `head` is on origin/<branch> by patch (`git cherry`), or merging it there changes nothing (a squash landing).
-    No recorded head (a step that never said DONE) is never landed."""
+    No recorded head (a step that never said DONE) is never landed, nor, unless `empty_ok` (an external lane, or a finished
+    lane's tree), a head with no commits over origin: a worker step with no commits is never landed (queue.py, #6589)."""
     if not head or not Path(tree).is_dir():
+        return False
+    if not empty_ok and _git(tree, "rev-list", "--count", f"origin/{branch}..{head}").stdout.strip() == "0":
         return False
     if queue.missing(tree, branch, head) == 0:
         return True
@@ -206,7 +209,7 @@ def sweep(root, ask=None) -> list[str]:
             except models.Question:
                 up = ""
             facts = {"held": bool(lane.get("hold")) or s.get("why", "").startswith("parked from the console"),
-                     "landed": is_landed(tree, branch, head), "spec": spec_state(lanes, s.get("waits_spec", "")),
+                     "landed": is_landed(tree, branch, head, empty_ok=lane.get("kind") == "external"), "spec": spec_state(lanes, s.get("waits_spec", "")),
                      "rule": next((name for name, pat, _ in RULES if pat.search(text)), ""),
                      "spent": bool(up) and s.get("fix_rounds", 0) >= queue.MAX_ROUNDS[0], "tried": tried.get(key, [])}
             action = classify(s, facts)
@@ -262,7 +265,7 @@ def sweep(root, ask=None) -> list[str]:
         if lane.get("hold") or not tree or not Path(tree).is_dir() or any(s["state"] not in CLOSED for s in lane["steps"]):
             continue
         head = queue.lane_head(tree)
-        if is_landed(tree, branch, head):
+        if is_landed(tree, branch, head, empty_ok=True):  # a finished lane's tree with nothing over origin has nothing to lose
             if lane["id"] in finished:  # only a lane this pass finished; other trees are the landing's sweep's
                 journal.append("sweep-parked", lane=lane["id"], step="-", action="tree", ok=True, detail=f"{tree}: {remove_tree(root, tree, branch)}"[:500])
         elif queue.missing(tree, branch, head) > 0:

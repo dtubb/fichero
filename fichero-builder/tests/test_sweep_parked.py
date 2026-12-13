@@ -128,6 +128,16 @@ def test_a_tree_with_unlanded_commits_is_never_removed_without_its_bundle(repo, 
     assert git(repo / "root", "log", "-1", "--format=%s", "FETCH_HEAD") == "unlanded work", "the commits can be had back from the bundle"
 
 
+def test_a_worker_step_with_no_commits_over_origin_is_never_landed(repo):
+    head = git(repo / "wt-a", "rev-parse", "HEAD")  # the tree sits at origin/integration: nothing of its own
+    assert not sweep_parked.is_landed(str(repo / "wt-a"), "integration", head), "no commits is not a landing (#6589)"
+    assert sweep_parked.is_landed(str(repo / "wt-a"), "integration", head, empty_ok=True), "an external lane's or a finished tree's may be"
+    sha = commit(repo / "wt-a", "a.txt", "a\n", "work")
+    land(repo, sha)
+    git(repo / "wt-a", "fetch", "-q")
+    assert sweep_parked.is_landed(str(repo / "wt-a"), "integration", sha), "work landed by a cherry-pick still counts"
+
+
 def test_an_owner_branch_of_the_same_name_is_never_deleted_with_a_jail_tree(repo, monkeypatch):
     jail = repo / "jail"
     subprocess.run(["git", "clone", "-q", str(repo / "origin.git"), str(jail)], check=True, capture_output=True)
