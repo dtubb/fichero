@@ -124,6 +124,53 @@ font collections by script, showing the licence, one step to add), the same in s
 finding a model. If a needed font is missing, Fichero says so and shows sign pictures or a fallback;
 it never shows empty boxes without explanation.
 
+**Where the font is chosen (owner 2026-12-13, paraphrased: the font belongs to the project's set-up, the recipe or
+the source, not to the selector in the view pane).** This section is the one home of that rule; `ui/reader-view.md`,
+`ui/layers-on-the-source.md`, `ui/panes-workspaces.md`, `ui/settings-window.md` and `line-editor.md` point here.
+
+A font is a fact about the material, like its script and its direction: the same page is drawn in the same font in
+every pane, window and export, for everyone who opens the project. A pane is a view, so it chooses no font. The font
+is keyed by script (an ISO 15924 code), so a page in two scripts is drawn in two fonts, and it is set at three
+levels, the nearest one that says anything winning:
+
+| Level | Where the person sets it | Where it is kept | What it covers |
+|---|---|---|---|
+| The source | The Inspector's Language & Script section, on a folder, a document, a page or a segment | the attribute cascade (`source_setting.set`, `segment.update`) | that source and what is inside it |
+| The recipe | The recipe's settings in the Recipes window, one row per script the recipe reads | the recipe file, `defaults.fonts` (a map of script to family) | every source the recipe is the recipe of |
+| The project | Set Up, on the row of each script chosen | the project's set-up, `answers.fonts` | everything in the project |
+
+Below the three levels is what Fichero works out, never asked: the bundled font for a script macOS cannot draw, the
+medievalist's font for Latin script in a period that ends by 1500 (the table and the rule are `recipes/derived.py`'s,
+keyed by script code and period only), and then the system font with the bundled fonts as its fallback. Every place a
+font is shown says which level answered ("from the project", "from the recipe", "set on this folder", "worked out from
+the script and period"), as `source.lang.says-where-from` does for language.
+
+The words Recipe, Step, Tool, Instructions, Ingredients and Makes are those of `source/processing-model.md`. A font
+is a setting of the recipe as a whole, not of one step: no step's tool reads it, and it changes no reading, only how
+readings are drawn.
+
+**What the view pane keeps.** Size only: zoom (⌘+ and ⌘−, pinch) and the reader's text scale are the view's, kept
+per pane as today. Pane Options has no Font item. Where a person looks for the font in a pane, the Inspector's
+Language & Script section shows it, with the level it came from and the pop-up that sets it for this source.
+
+**Today (read from the code 2026-12-13).** The choice is made in the view pane: Pane Options ▸ Font ▸ in the Reader
+and the Source pane (`fichero/fichero/Views/Reader/TranscriptionFontMenu.swift:7-25`, mounted at
+`fichero/fichero/Views/Shell/PaneHead/PaneChromeMenu.swift:358-362`, offered by
+`fichero/fichero/Views/Reader/Page/ReadingPaneView.swift:514` and
+`fichero/fichero/Views/Shell/ContentView/Layout/ContentView+PreviewPaneHead.swift:174`). It is saved for the project,
+per script, through `PUT /api/recipes/font` (`fichero-server/src/fichero_server/api/routes/system/recipes.py:1039-1070`,
+`answers.fonts`), so the project level exists in the engine and only its control is in the wrong place. The app asks
+only about the first script of the set-up (`fichero/fichero/Models/TranscriptionFontStore.swift:59-62`). Set Up shows
+"Shown in <font>" under a script as words with no control (`fichero/fichero/Views/Onboarding/RecipeSetupFields.swift:268-286`).
+A recipe's `defaults: fonts:` is stored and read by nothing
+(`fichero-server/src/fichero_server/recipes/seed/spanish-hands/recipe.yaml:23`). No source carries a font. Only the
+Reader's lines and the words drawn on the image use the chosen family
+(`fichero/fichero/Views/Reader/Page/Lines/ReaderLinesView.swift:137`,
+`fichero/fichero/Views/Preview/ImageViewer/Regions/InlineWords.swift:65-73`); the Reader's page text, the web Reader,
+the Inspector's reading editor, Correct This Line, the disagreement view and the Segments rows draw with the system
+font and the bundled fallback whatever was chosen. Settings › General has a second Font pop-up that nothing reads
+(`settings.general.typography` in `ui/settings-window.md`).
+
 ### Input
 
 Transcribing an unfamiliar script should not depend on the Mac having a keyboard for it: a
@@ -363,17 +410,64 @@ Signs
   PARTIAL:** the PDF page's annotations, and a look in the app on the clm13027 page.
 - `source.fonts.per-script` — **[GAP]** (#5210) a person can choose the font a script is shown in, and the
   choice CASCADES like language and direction.
-  - It is a `font` fact, a family name from the bundled fonts or the project's own, set at the project,
-    a folder or document, or a segment. It is keyed by script (e.g. `Syrc` → "Noto Sans Syriac" or a
-    project's Estrangela).
-  - It is resolved by the same rungs as direction, and says which rung answered
-    (`source.lang.says-where-from`). With none set, the system's font leads and the bundled fonts follow.
-  - The resolved font is applied everywhere a reading is drawn: the Reader (its `@font-face` stack, the
-    chosen family first), the Inspector, the Segments rows and captions, the on-image labels and every
-    home of the line editor (`line-editor.md`).
-  - Set in the Inspector's Language & Script section and in Settings for the project, through
-    `source_setting.set` (a node or the project) or `segment.update` (a segment), audited, with ⌘Z.
+  - It is a `font` fact, a family name from the bundled fonts or the project's own, keyed by script (e.g.
+    `Syrc` → "Noto Sans Syriac" or a project's Estrangela). The levels, their order and where each is set are
+    the lines below (`source.fonts.chosen-at-three-levels` to `source.fonts.pane-keeps-size-only`); the design is
+    "Fonts", above.
   - The engine half (the fact, its rungs, and serving the project's own font files) goes to the bugs lane.
+- `source.fonts.chosen-at-three-levels` — **[PARTIAL]** (#5210; owner 2026-12-13; engine) the font for a script is
+  resolved by one function in the engine, in this order, the first that answers winning: the source (segment, page,
+  document, folder: the attribute cascade), the recipe (`defaults.fonts` of the recipe the source's folder is read
+  by, the project's recipe when the folder names none), the project (`answers.fonts`), then what Fichero works out
+  from the script and the period, then the system font. The answer says which level gave it. Acceptance: with
+  Junicode set for `Latn` on the project, a Syriac family set for `Syrc` in the recipe and another family set for
+  `Latn` on one folder, a page in that folder resolves the folder's family for `Latn` and the recipe's for `Syrc`,
+  a page outside it resolves Junicode, and each answer names its level; clearing the folder's gives Junicode back.
+  Built: the project level and the worked-out default (`derived.script_facts`, `PUT /api/recipes/font`,
+  `fichero-server/tests/unit/recipes/test_transcription_font_from_script_and_period.py`). Not built: the recipe
+  level is stored and never read; no source level; one route answers for one script at a time and takes no source.
+  *Tests (to write):* `test_font_resolves_source_recipe_project.py`.
+- `source.fonts.every-script-of-the-project` — **[BROKEN]** (#5210; engine + app) every script the project chose
+  has its own font, and a page is drawn with the font of each script on it. Acceptance: a project set up with `Latn`
+  and `Syrc` shows two rows in Set Up, each with its font, and a line of Syriac inside a Latin page is drawn in the
+  Syriac family. *Today:* the app reads and writes the font of the first script only
+  (`fichero/fichero/Models/TranscriptionFontStore.swift:59-62`), so a second script's choice cannot be made or
+  seen. *Tests (to write):* a two-script case in `test_font_resolves_source_recipe_project.py`;
+  `TranscriptionFontStoreTests` (one family per script, keyed by code).
+- `source.fonts.set-in-set-up-recipe-and-inspector` — **[GAP]** (#5210; owner 2026-12-13; app) the three controls:
+  Set Up's row for each chosen script has a Font pop-up (Automatic, then the bundled and the project's families that
+  can draw that script) in place of the words "Shown in …"; the recipe's settings in the Recipes window list the
+  same pop-up per script the recipe reads; the Inspector's Language & Script section shows the resolved font of the
+  selected source with its level, and its pop-up sets it for that source, with Use the Project's Font to clear it.
+  Each change is audited and undone by ⌘Z. Automatic is checked when no level has a choice. Acceptance: choosing a
+  font in Set Up changes every open pane of the project at once; choosing one in the Inspector on a folder changes
+  only that folder's pages; ⌘Z gives the earlier font back. *Tests (to write):* `FontChoiceSurfacesTests` in
+  fichero/Tests/Unit/general/Models/ (each surface writes its own level; Automatic clears it).
+- `source.fonts.pane-keeps-size-only` — **[GAP]** (#5210; owner 2026-12-13; app) no pane chooses a font: Pane
+  Options has no Font item in the Reader or the Source pane, and Settings › General has no Font pop-up
+  (`settings.general.typography`). A pane keeps its size (zoom, the reader's text scale). Acceptance: the pane menu
+  of the Reader and of the Source pane lists no Font; the size keys still work; the font drawn is unchanged by
+  opening a second pane on the same page. *Today:* `TranscriptionFontMenu` under Pane Options
+  (`fichero/fichero/Views/Shell/PaneHead/PaneChromeMenu.swift:358-362`). *Tests (to change):*
+  `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift` (no `.font` option),
+  `fichero/Tests/Unit/general/Models/TranscriptionFontWiringShapeTests.swift` (no pane offers Font).
+- `source.fonts.drawn-the-same-everywhere` — **[PARTIAL]** (#5210, #5206; app) every surface that draws a reading
+  draws it in the resolved font: the Reader's lines and its page text, the web Reader (its `@font-face` stack, the
+  chosen family first), the words on the image, the Inspector's reading editor, Correct This Line, the disagreement
+  view, the Segments rows and captions, the reading-order list and every home of the line editor (`line-editor.md`).
+  Acceptance: with a family chosen for the project, the same line reads in that family on each of those surfaces.
+  Built: the Reader's lines and the words on the image. *Not built:* the others draw the system font with the
+  bundled fallback (`fichero/fichero/Views/Reader/Page/AnnotatableTextView.swift:21-31`,
+  `fichero/fichero/Views/Inspector/Source/InspectorReadingEditor.swift:99`,
+  `fichero/fichero/Views/Segments/CorrectThisLine.swift:115`,
+  `fichero/fichero/Views/Reader/Disagreement/ReaderDisagreementView.swift:262`,
+  `fichero/fichero/Views/Reader/Knowledge/DocumentKGWebPane+Theme.swift:50-53`). *Tests (to write):*
+  `ReadingFontEverywhereTests` (each surface asks the one resolver; none builds a font of its own).
+- `source.fonts.no-table-by-language` — **[OK]** (#5210) nothing chooses a font from a language's name: the
+  worked-out default is keyed by ISO 15924 script code and the period (`fichero-server/src/fichero_server/recipes/derived.py`
+  `FONT_SCRIPTS`), and a script with no bundled font and no choice is drawn by the system. Pinned by
+  `fichero-server/tests/unit/recipes/test_setup_derives_not_asks.py` and
+  `fichero-server/tests/unit/api/test_bundled_fonts.py`.
 - `source.input.palette` — **[GAP]** (#4939) a searchable palette of a script's characters and the project's
   signs inserts into a reading.
 

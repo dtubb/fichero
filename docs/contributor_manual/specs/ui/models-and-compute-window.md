@@ -363,7 +363,9 @@ toolbar's search field, whose results are listed in the sidebar instead (questio
   container (`windows.pattern.three-columns`): choosing a group in the sidebar shows its table in the detail, choosing
   one model, provider or cluster shows that thing's page, and the Inspector follows the detail's selection. *Test (to
   write):* ModelsWindowSharedLayoutTests, aProviderItemShowsItsPageAndAGroupItsTable.
-- `models.sidebar.search-finds-local-and-online` — **[GAP]** (#6588, #5611; app + engine) the sidebar's search field
+- `models.sidebar.search-finds-local-and-online` — **[GAP]** (#6588, #5611; app + engine; where the field sits and where
+  its results are listed is superseded by the owner's ruling of 2026-12-13, `models.search.one-field-with-a-scope-bar`: the
+  toolbar's one field, a scope bar, results in the table. This line keeps the engine half) the sidebar's search field
   finds models on this Mac, in the model lists of the providers that have a key, and on Hugging Face and the finder's
   other sources, through the one `find-models` job (`models.search.is-the-finder`); the results are listed in the
   sidebar under the field, grouped On This Mac, by provider, and Hugging Face, each row with the finder's words for
@@ -416,8 +418,9 @@ Found and owed to lines that exist: a key or a default that does not save is red
 `affordances.failure.alert-names-what-and-why` (settled 2026-11-28) asks for an alert; two searches (the Search Online button
 and the "Search models" field) where `models.sidebar.search-finds-local-and-online` has one.
 
-Proposed (questions 4 to 6): one name; one Add control with a remove beside it; Work's two items as filters over the
-table; Default Models as one table.
+Ruled by the owner on 2026-12-13 (questions 5 and 6): one Add control with a remove beside it, one search field with
+a scope bar, Work's two items as filters over the table, and Default Models as one table. The lines are section A6;
+the drawing below is theirs. Question 4 (one name) is still the owner's.
 
 ```
 ┌ Models & Providers ───────────────  [+▾]  Show Inspector ── [⌕ Search models             ] ┐
@@ -440,6 +443,105 @@ Setup › Default Models:   Kind of work     Model                        Where
                           Audio            Not set                    ▾ —
                                                                         [Reset All Defaults…]
 ```
+
+### A6. One +, one search with a scope bar, two filters, Default Models as one table; what was measured; Compare (owner 2026-12-13)
+
+**Ruled by the owner, 2026-12-13** (questions 5 and 6 of this file, paraphrased): one + pop-up (Provider, Model by ID or
+URL, Cluster, Another Mac) with a − button; one search field with a scope bar (This Mac, My Providers, Online);
+Running now and Failed today as filters; Default Models as one table, a row per kind of work. The same day the owner
+found that searching for models, measuring their errors and comparing them have not been done well; the lines below
+that are not the two rulings repair what the code shows. The measures and their words are
+`compute/training-and-evaluation.md`'s ("Evaluation: one scorer"), and the comparison is its one flow ("The bake-off,
+end to end"): this window is a door to both and defines neither.
+
+**What these lines replace.** A4's results listed in the sidebar under the field (`models.sidebar.search-finds-local-and-online`
+keeps its engine half: the finder searches the providers' lists); the Work section of the sidebar; Add Provider at
+the sidebar's foot (`models.providers.add-button-at-sidebar-foot` in `windows-models-recipes-training.md`); the
+toolbar's Search Online, Add Provider and Add by id or URL…; the Add a Cluster… row.
+
+**Today (read from the code 2026-12-13).**
+
+| What a person meets | Evidence |
+|---|---|
+| Six separate add controls and no way to remove a provider or a cluster from the window | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:75`, `:80`, `:85`, `:147`, `:196`; `fichero/fichero/Views/ModelsWindow/ModelsClusterSection.swift:20`; `fichero/fichero/Views/ModelsWindow/ModelsProviderPage.swift:39`; `fichero/fichero/Views/ModelsWindow/ModelsClusterPage.swift:17` |
+| Another Mac can never be listed: the sidebar is always built with none | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:372` |
+| The search field matches names already on screen; what is typed never reaches the engine, a provider's list or Hugging Face | `fichero/fichero/Views/ModelsWindow/ModelCandidateRules.swift:74-77` |
+| Search Online starts the finder's job and never follows it, so the button stays dimmed and no result arrives until another view reloads | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:75-76`; the only follower is `fichero/fichero/Views/Models/ModelFinderView.swift:79` |
+| The window's finder is made once, for the first project open when the window opens; with none open, search and add stay dimmed | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:110`, `:322-330` |
+| The online search is asked by the project's languages only; typed words and the scripts are not sent | `fichero-server/src/fichero_server/recipes/discovery.py:2225`, `:2299`; `fichero-server/src/fichero_server/api/routes/system/recipes.py:1868-1870` |
+| A provider that refused is drawn as if it answered | `fichero/fichero/Views/ModelsWindow/ModelsProvidersStore.swift:93` |
+| Default Models is ten groups of two pop-ups, with no row for embeddings, and opening the page starts an online search | `fichero/fichero/Views/Settings/AI/AISettingsView+Tabs.swift:44-184`, `:187`, `:233`; `fichero/fichero/Views/Models/ModelFinderView.swift:74-77` |
+| The engine's reason for each default is never shown | `fichero-server/src/fichero_server/api/routes/system/settings.py:73-76` |
+| No row or card in the window shows an error rate, though the engine sends the published one, the one measured per script and the one measured on this project | `fichero-server/src/fichero_server/api/routes/system/recipes.py:1854-1865`; `fichero/fichero/Views/ModelsWindow/ModelCandidatesListView.swift:62-85`; `fichero/fichero/Views/ModelsWindow/ModelsWindowModel.swift:364-380` |
+| Nothing in the window compares two models | no Compare verb in `fichero/fichero/Views/ModelsWindow/` |
+
+- `models.add.one-plus-menu` — **[GAP]** (#6588; owner 2026-12-13; app) the window has one Add control, a + pop-up at
+  the sidebar's foot: Provider…, Model by ID or URL…, Cluster…, Another Mac…. Beside it a − removes the selected
+  provider, cluster or other Mac, after the alert that names what stops working with it (the steps whose model runs
+  there; `models.destructive.asks-first-everywhere`); it is dimmed for any other selection. The toolbar and the
+  sections hold no other add control. Another Mac… opens the pairing flow of `compute/targets-and-connection.md`,
+  and a paired Mac is a row under Clusters. Acceptance: the window shows one + and one −; each of the four entries
+  opens its page or sheet; − on a provider with a key asks, then removes the key and the row; − on a model row is
+  dimmed. *Tests (to write):* `ModelsAddMenuTests` in fichero/Tests/Unit/general/Views/ModelsWindow/ (four entries
+  in this order; − is enabled only for a provider, a cluster or another Mac; no other add control is mounted).
+- `models.search.engine-takes-words-and-scope` — **[GAP]** (#5611, #6588; owner 2026-12-13; engine) the finder is
+  asked with the words typed and a scope: `this-mac` (what is installed, answered at once), `providers` (the model
+  lists of the providers that have a key), `online` (Hugging Face, Zenodo, HTR-United and the finder's other
+  sources, by the one `find-models` job). The words reach each source's own search; with a project open its
+  languages and scripts narrow the search and are said on the answer, and with none open the search still runs. A
+  source that did not answer is named with why. Acceptance: with stub sources, `q=qwen&scope=online` and no project
+  open returns the stub's cards and a `sources` row per source; the same with a refusing provider names it; an
+  empty `q` with a project open searches by its languages and scripts as today. *Tests (to write):*
+  `test_find_models_by_words_and_scope.py`.
+- `models.search.one-field-with-a-scope-bar` — **[BROKEN]** (#6588, #5611; owner 2026-12-13; app) the window has one
+  search field, in the toolbar, and under it a scope bar: This Mac, My Providers, Online. This Mac filters as the
+  person types. My Providers and Online ask the engine on Return (`models.search.engine-takes-words-and-scope`),
+  show "Searching…" with the source being asked, follow the job to its end, and list the results in the one table,
+  grouped by where they are, each row with its verbs (Download, Bookmark, Add). A source that did not answer is one
+  line under the results. The Defaults page has no search of its own and starts none. *Today:* rows 3 to 7 of the
+  table above. Acceptance: with no project open, typing a model family's name, choosing Online and pressing Return
+  lists the stub source's cards within the job's time; choosing This Mac lists only installed models; a provider
+  that refuses is named under the results. *Tests (to write):* `ModelsSearchScopeTests` in
+  fichero/Tests/Unit/general/Views/ModelsWindow/ (the scope sent, the job followed to done, the refused source's line).
+- `models.filters.running-and-failed` — **[GAP]** (#6588; owner 2026-12-13; app) Running now and Failed today are
+  two filter buttons over the table, each on or off, working with any sidebar item and any search scope; the sidebar
+  has no Work section. Acceptance: with Local selected and Failed today on, the table lists the local models that
+  failed today and nothing else; both off lists Local. *Tests (to change):*
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift` (no Work items; the two filters
+  narrow whatever is listed).
+- `models.defaults.one-table` — **[GAP]** (#6588, #4307; owner 2026-12-13; app) Default Models is one table, a row
+  per kind of work the engine lists (text, vision, audio, embeddings, and each size of text and vision; video when
+  its flag is on): Kind of Work, Model, Where, and why it holds that value in the engine's words. The Model cell is
+  one pop-up of every usable model, grouped by provider, with Automatic first. A row with no usable model says Not
+  Set. Reset All Defaults… sits under the table (`models.defaults.reset-asks-first`). Acceptance: every kind the
+  engine's defaults answer names has exactly one row; choosing a model in a row saves that kind and no other;
+  Automatic clears it. *Today:* row 8 and 9 of the table above. *Tests (to write):* `DefaultModelsTableTests` in
+  fichero/Tests/Unit/general/Views/Settings/ (the rows are the engine's kinds, embeddings among them; one write a
+  change).
+- `models.row.shows-what-was-measured` — **[GAP]** (#6588, #6817; app) a model's row and its card say how well it
+  reads, in the plain words of the measures: measured on this project's pages when it has been (the figure, its
+  range, the lines and the date), else measured on the test corpus for the script and material, else the figure its
+  makers published, marked as theirs; and Not Measured when none. The table can be sorted by it. Acceptance: a
+  reader with a comparison on the open project shows that figure first; one with only corpus rows shows the row
+  for the project's script; one with neither says Not Measured. *Tests (to write):* `ModelMeasuredWordsTests` in
+  fichero/Tests/Unit/general/Views/ModelsWindow/.
+- `models.compare.selected-models` — **[GAP]** (#6588, #5727; app) with two or more models of one kind of work
+  selected, Compare… (the toolbar, the context menu) opens the comparison's sheet for the front project's step of
+  that kind, with those models named (`training.ab.says-who-and-the-cost-first` in
+  `compute/training-and-evaluation.md`); its result is that flow's table. With no project open it says a project's
+  pages are needed and offers Open a Project…. Acceptance: two installed readers selected, Compare… lists both in
+  the sheet at no cost; the comparison it starts is the project's, listed on its reading step. *Tests (to write):*
+  `ModelsCompareVerbTests` in fichero/Tests/Unit/general/Views/ModelsWindow/.
+- `models.search-and-compare.works-end-to-end` — **[GAP]** (#6588) the acceptance of finding, adding and comparing
+  models, run as a person runs it, on a seeded library with stub sources (a stub provider, a stub Hugging Face and
+  Zenodo), nightly on a runner Mac with a screen. **Engine:** search by words in each scope, add by id, the stub
+  download lands, the model is listed as installed and usable. **App (UI test):** open the window with no project
+  open; type a name, choose Online, press Return, see the search follow to its results; open a result's card and
+  see its measured figure or Not Measured; Download it and see it under This Mac; + › Provider… adds the stub
+  provider and − removes it after the alert; Default Models' table sets the vision row; with the seeded project
+  open, select two readers, Compare…, and see the sheet name both. *Tests (to write):*
+  `test_model_search_add_compare_e2e.py`; `ModelsWindowUITests` in
+  fichero/Tests/UI/mac/.
 
 ### B. What a row says
 
@@ -756,6 +858,40 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
 - Tests: MainWindowHasNoModelsPaneTests (fichero/Tests/Unit/general/Views/Shell/, to write); fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift, fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift (changed)
 - Size: S
 
+### Stage 7 — One +, one search, the filters, Default Models as one table; measured figures and Compare (owner 2026-12-13)
+
+Engine first. The comparison itself is built by `source/readers.md` Stage 0; Step 7.4 opens it from this window.
+
+#### Step 7.1 — The finder takes the words typed and a scope, with no project open (#5611)
+- Behaviours: `models.search.engine-takes-words-and-scope`
+- Tests: test_find_models_by_words_and_scope.py (to write)
+- Depends on: 6.1
+- Size: M
+
+#### Step 7.2 — One + with a −; one search field with its scope bar; Running now and Failed today as filters (#6588)
+- Behaviours: `models.add.one-plus-menu`, `models.search.one-field-with-a-scope-bar`, `models.filters.running-and-failed`
+- Tests: ModelsAddMenuTests, ModelsSearchScopeTests (fichero/Tests/Unit/general/Views/ModelsWindow/, to write); fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift (changed)
+- Depends on: 7.1
+- Size: M
+
+#### Step 7.3 — Default Models as one table, a row per kind of work (#4307)
+- Behaviours: `models.defaults.one-table`
+- Tests: DefaultModelsTableTests (fichero/Tests/Unit/general/Views/Settings/, to write)
+- Depends on: 6.3
+- Size: S
+
+#### Step 7.4 — What was measured on every row and card; Compare… on the selected models (#6817)
+- Behaviours: `models.row.shows-what-was-measured`, `models.compare.selected-models`
+- Tests: ModelMeasuredWordsTests, ModelsCompareVerbTests (fichero/Tests/Unit/general/Views/ModelsWindow/, to write)
+- Depends on: 7.2
+- Size: M
+
+#### Step 7.5 — Acceptance: find a model, add it, set a default, compare two, from the window (#6588)
+- Behaviours: `models.search-and-compare.works-end-to-end`
+- Tests: test_model_search_add_compare_e2e.py, ModelsWindowUITests (fichero/Tests/UI/mac/) (to write)
+- Depends on: 7.3, 7.4
+- Size: M
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -796,11 +932,20 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
 4. **The window's name (UX review 2026-12-10).** The code says "Models & Providers", this spec's title "Models and Providers", its
    file name models-and-compute, and the owner's request of 2026-12-10 "Models & Providers". Recommended: **Models &
    Providers**, used in the window's title, the Window menu, the Settings link and this spec, renamed in one commit.
-5. **One Add control and one search (UX review 2026-12-10).** Today: Search Online and Add by id or URL… in the toolbar, Add
+5. **Ruled** (owner 2026-12-13): the recommendation, all of it. The lines are `models.add.one-plus-menu`,
+   `models.search.one-field-with-a-scope-bar` and `models.filters.running-and-failed` (section A6, Steps 7.1 and 7.2).
+   **One Add control and one search (UX review 2026-12-10).** Today: Search Online and Add by id or URL… in the toolbar, Add
    a Cluster… in the sidebar's list, Add Provider at its foot, and no way to remove a provider. Recommended: one + pop-up
    (Provider…, Model by ID or URL…, Cluster…, Another Mac…) with a − for the selected provider or cluster, and A4's one
    search field with a scope bar (This Mac, My Providers, Online); Work's Running now and Failed today become filters over
    the table.
-6. **Default Models as one table (UX review 2026-12-10).** Today ten groups, each a provider pop-up and a model pop-up.
+6. **Ruled** (owner 2026-12-13): the recommendation: one table, a row per kind of work. The line is
+   `models.defaults.one-table` (section A6, Step 7.3). **Default Models as one table (UX review 2026-12-10).** Today ten groups, each a provider pop-up and a model pop-up.
    Recommended: one table, a row per kind of work (kind, model, where), the model chosen from one pop-up grouped by
    provider.
+7. **Search with no project open (2026-12-13).** Today the online search needs a project's languages. Recommended
+   (written into `models.search.engine-takes-words-and-scope`): it runs on the typed words alone, and a project
+   open in front only narrows it; the scope bar says which project when one does.
+8. **Compare from this window, with which pages? (2026-12-13).** Recommended (written into
+   `models.compare.selected-models`): the front project's sample pages, through the one comparison; the window
+   never compares on pages of its own.

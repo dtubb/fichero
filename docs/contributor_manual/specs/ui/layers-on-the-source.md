@@ -122,10 +122,14 @@ statement's text and its review) stays in the Inspector, reached by selecting th
 - `layers.text.font-from-script-and-period` — **[GAP]** (#5438) transcription text (inline on the
   image, in the lines mode, in text panes; never the app's own chrome, which keeps semantic system
   fonts) is drawn in the font setup derived for the library's script and period: Junicode for
-  medieval Latin (MUFI letters, long s), a Noto face for a script macOS lacks. Each pane's What to
-  show menu can change it, and the choice is remembered per library. It is the per-script `font`
-  fact of `source/languages-scripts-signs.md` `source.fonts.per-script` ([GAP], #5210), defaulted
-  at setup. **Today:** `GET /api/recipes/derived` names a bundled font per script
+  medieval Latin (MUFI letters, long s), a Noto face for a script macOS lacks. No pane changes it
+  (owner 2026-12-13): it is chosen in Set Up, in the recipe or on the source, by the rule of
+  `source/languages-scripts-signs.md`, "Fonts" (`source.fonts.chosen-at-three-levels`,
+  `source.fonts.pane-keeps-size-only`; #5210), which is the one home of where a font is set and how
+  it cascades; this line keeps only what is drawn in it. **Re-read 2026-12-13:** the period rule
+  (Junicode for Latin up to 1500), the project's saved choice and the inline text drawn in the
+  chosen family are built (`recipes/derived.py` `script_facts`, `Regions/InlineWords.swift:65-73`);
+  the sentences after "Today" describe the code before them. **Today (2026-10):** `GET /api/recipes/derived` names a bundled font per script
   (`recipes/derived.py`, `FONT_SCRIPTS`), but none for Latin (`_SYSTEM_DRAWS`), with no period
   input, and stores nothing (no `font` fact exists in the engine). Bundled, each SIL OFL 1.1 with
   its licence text and `resources/fonts/PROVENANCE.md`: Junicode and Noto Sans Syriac (with

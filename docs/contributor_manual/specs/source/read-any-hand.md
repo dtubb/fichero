@@ -259,6 +259,29 @@ which is small and private), so the builder's benchmark has to be its own.
 - **A cloud cap and one egress gate** (`recipes/cloud_cap.py`, `llm/egress.py` `require_project_yes`); neither knows a
   page's licence, which is why the ceiling run has its own refusal.
 
+### Why a person cannot teach Fichero a hand today (read from the code 2026-12-13)
+
+The owner's finding, paraphrased: read-any-hand has specs and no working path to a person reading a hand. The path
+has eight links; the table says where each stops, with the file and line, and which step of Stage 5 repairs it. A
+person who uses only the app stops first at link 2 (the count they must reach is 2,000 lines and is shown nowhere);
+the one break no patience gets past is link 5 (a reader trained on this Mac is never measured, so nothing can switch
+to it).
+
+| # | Link | What happens today | Evidence | Fixed by |
+|---|---|---|---|---|
+| 1 | Correct a line | Works: a correction is kept as a person's reading and counts as truth. It cannot be undone with ⌘Z. | `fichero-server/src/fichero_server/api/routes/document/segment_readings.py:1167`; `fichero/fichero/Views/Segments/CorrectThisLine.swift` | built (`hands.correct.line-in-place`, Step 1.5, owes the rest) |
+| 2 | Know how far along they are | Four different counts decide what is offered (100 lines on 2 pages to compare, 2,000 lines to be offered training, 20 lines to fit confidence, 15 held-out pages to switch by itself, which at one page in ten is about 150 corrected pages), and the app shows none of them where the person corrects: one caption in Set Up, no line in the Reader. Below the count the training offer is dropped, with no greyed row and no figure. | `fichero-server/src/fichero_server/recipes/bakeoff.py:52-53`; `fichero-server/src/fichero_server/recipes/assemble.py:120`; `fichero-server/src/fichero_server/recipes/train_offers.py:256`, `:262`; `fichero-server/src/fichero_server/training/calibration.py:21`; `fichero-server/src/fichero_server/training/evaluation.py:583`; `fichero-server/src/fichero_server/training/held_out.py:27`; `fichero/fichero/Views/Onboarding/Stages/SetupStagePage.swift:162` | Steps 5.1, 5.3 |
+| 3 | Imported transcriptions count | The engine's sentence tells the person to mark imported pages as ground truth; the app has no control that does it (the verb is reachable by AppleScript only). | `fichero-server/src/fichero_server/recipes/bakeoff.py:366-368`; `fichero/fichero/Services/AppleScript/ActionVerbRows3.swift:23`, `:127` | Step 5.3 |
+| 4 | Teach | Training on this Mac runs, but the offer the app posts names no reader to start from, so the trainer starts from nothing and needs thousands of lines where a fine-tune needs hundreds. The only door is Project › Train › Train a Model…, which opens Set Up's last page; the sheet named for starting training starts nothing. | `fichero-server/src/fichero_server/recipes/train_offers.py:121-138`; `fichero-server/src/fichero_server/models/compute_requests.py:75`; `fichero-server/src/fichero_server/training/local.py:193-194`; `fichero/fichero/App/Menus/FocusedCommands/FocusedCommandButtons+Train.swift:47-65`; `fichero/fichero/Views/Inspector/Model/TrainingStartSheet.swift:6` | Steps 5.1, 5.3 |
+| 5 | Measure the taught reader | **The break.** Training on this Mac ends by landing the reader and starts no evaluation. Training on Hugging Face Jobs starts one only when held-out pages were sent with the request, and no caller sends them. From the app the evaluation is reachable by AppleScript only. | `fichero-server/src/fichero_server/training/local.py:262-278` (no call to the evaluation); `fichero-server/src/fichero_server/training/job.py:422-429`; `fichero/fichero/Services/AppleScript/ActionVerbRows2.swift:23` | Step 5.2 |
+| 6 | Switch to it | The rule that sets a better reader on the step is built and is called only at the end of an evaluation, which link 5 never starts. Once set, a run does read with the trained reader. A trained reader is not a card a comparison can list. | `fichero-server/src/fichero_server/training/evaluation.py:886`, `:973`; `fichero-server/src/fichero_server/training/cycle.py:92`; `fichero-server/src/fichero_server/recipes/cards.py:71` | Step 5.2; `source/readers.md` Step 2.2 |
+| 7 | Be told, in plain words | The confidence bands are drawn only when an evaluation fitted them; there is no sentence that says how the hand was read before and is read now, and no place that lists a project's hands with their figures. | `fichero/fichero/Models/Training/ReaderConfidenceBands.swift`; `fichero/fichero/Views/Inspector/Model/ModelCycleSection.swift:33` | Step 5.3 (the sentence); Steps 2.7 and 2.9 (the hand's page) |
+| 8 | Proof that it works | One test trains a real reader; none goes from corrections to a measured, switched reader, in the engine or the app. | `fichero-server/tests/unit/jobs/test_training_on_this_mac.py:267` | Step 5.4 |
+
+Not a break, and worth knowing: the hands a person names are records nothing in training reads, so "per hand" is
+today "per project" at every link (`hands.adapter.per-hand-on-the-measured-base`, Step 2.1). Stage 5 repairs the
+path for the project's one reader; Stage 2 then cuts it by hand.
+
 ## The design
 
 ### The benchmark: blind hands, in three tracks
@@ -922,8 +945,80 @@ and the rulings of `compute/remote-compute.md`.
   write):* HandRecipeStepsTests.swift (the three rows with Where; a step taken out shows no automatic start and is
   offered on a selection; the sheet shows the place and the price).
 
+### O. The working path, repaired first (owner 2026-12-13)
+
+The lines that close the breaks of "Why a person cannot teach Fichero a hand today". They change built code and
+wait on no measurement: Stage 5 runs before Stage 0's report. Each works for the project's one reader, and
+Stage 2's lines then make it true per hand. A train step, a measure step and a switch step are steps of the recipe
+(section N; `source/processing-model.md` for Recipe, Step and Tool).
+
+- `hands.path.one-readiness-answer` — **[BROKEN]** (#5441, #7051) engine. One answer per project says where
+  teaching stands, from one table of counts read by every caller: the corrected lines and pages now; and for each
+  next thing (compare readers, teach a reader, measure it, switch by itself) whether it is ready, and if not how
+  many more lines or pages it needs, as a sentence. The training offer is in the answer from the first corrected
+  line, not ready, with its count; it is never dropped. *Today:* link 2 of the table. Acceptance: a project with
+  40 corrected lines on 2 pages answers four rows, each with "needs N more"; at each threshold the row turns
+  ready; the comparison, the train offer and the adoption rule read their counts from this table and no other
+  constant. *Tests (to write):* `test_one_readiness_answer.py`.
+- `hands.path.teach-starts-from-the-current-reader` — **[BROKEN]** (#6974, #7389) engine. The train offer for a
+  reading step names the reader the step reads with as the one to start from, whenever that reader can be taught
+  further (a Kraken reader today), and the trainer fine-tunes it; only a step whose reader cannot be taught trains
+  from nothing, and the offer says which of the two it is. A fine-tune is offered from the smaller count of the
+  readiness table (open question 1). *Today:* link 4. Acceptance: with a Kraken reader on the step, the offer's
+  parameters carry it as `base` and the trainer's command loads it; with Apple Vision on the step the offer says
+  it trains from nothing and needs the larger count. *Tests (to write):*
+  `test_train_offer_starts_from_the_steps_reader.py`.
+- `hands.path.measured-when-training-ends` — **[BROKEN]** (#7389, #7052) engine. Every training, on this Mac or
+  elsewhere, ends by starting the evaluation on the project's held-out pages, which the engine draws itself
+  (`hands.heldout.*`); no caller sends them. The taught reader and the reader it started from are both measured,
+  the figures land on the taught reader's card, and the one rule for switching runs
+  (`source.train.adopt-only-past-the-noise-band`). With too few held-out pages for the rule, the reader is still
+  measured, the figure carries its range and the count of pages, and the switch is offered to the person, never
+  made by itself (open question 2). Nothing to measure is said in words. *Today:* links 5 and 6. Acceptance:
+  training on this Mac over a seeded project ends with an evaluation job whose result names both readers; past
+  the band with enough pages the step's reader changes, with its audit row; with 3 held-out pages the step keeps
+  its reader and the answer carries the offer. *Tests (to write):*
+  `test_training_ends_with_a_measurement.py`.
+- `hands.path.app-shows-the-count-and-the-doors` — **[GAP]** (#7051, #7390) app. Where a person corrects (the
+  Reader) and on the reading step (the Inspector), one line says the readiness answer's next sentence ("212
+  corrected lines; 88 more and Fichero can teach a reader from them"), and when a thing is ready the line carries
+  its button: Compare Readers…, Teach a Reader…. Teach a Reader… opens the one sheet that says what will be
+  taught from what, where, and starts it; the menu command opens the same sheet. An imported transcription has
+  Mark as Ground Truth (and its undo) on the page's and the selection's context menu and in the Edit menu.
+  *Today:* links 2, 3 and 4. Acceptance: correcting a line changes the count in the Reader's line without a
+  reload; at the threshold the button appears; the sheet's Start posts the engine's offer unchanged; Mark as
+  Ground Truth on an imported page raises the count. *Tests (to write):* `TeachingReadinessLineTests`,
+  `TeachReaderSheetTests`, `MarkGroundTruthCommandTests` in fichero/Tests/Unit/general/Models/.
+- `hands.path.app-says-what-changed-and-offers-the-switch` — **[GAP]** (#7390, #7052) app. When a taught reader
+  has been measured, the project says so in one sentence in the plain words of the measures (it read 18 of 100
+  characters wrong before and 6 now, on 4 of your pages it never saw), in Activity's row for the training, on the
+  reading step and in the Reader's line; with Use This Reader when the engine offers the switch, and "Fichero now
+  reads with it" with Undo when the engine made it. The confidence bands follow the fit that evaluation wrote.
+  *Today:* link 7. Acceptance: a finished evaluation with an offer shows the sentence and the button in the three
+  places; pressing it changes the step's reader and the sentence; Undo restores it. *Tests (to write):*
+  `TaughtReaderNewsTests` in fichero/Tests/Unit/general/Models/.
+- `hands.path.works-end-to-end` — **[GAP]** (#5441) the acceptance of the working path, run as a person runs it,
+  on the seeded synthetic hand of the test fixtures (generated lines in a font no shipped reader reads well, with
+  their true text), nightly on a runner Mac with a screen; the real trainer and the real readers, nothing stubbed.
+  **Engine:** read the pages; apply the true text as a person's corrections to enough lines; the readiness answer
+  turns ready; the offer fine-tunes from the step's reader on this Mac; the evaluation starts by itself; the
+  taught reader's error on the held-out pages is lower than the starting reader's by more than the band; the
+  switch is made or offered as the rule says; a new run reads a page with the taught reader. **App (UI test):**
+  open the seeded project part-corrected; see the count in the Reader; correct lines to the threshold; Teach a
+  Reader…, Start; see Activity's row to its end; see the sentence of what changed; Use This Reader; re-read a page
+  and see its text change. *Tests (to write):*
+  `test_teach_a_hand_e2e.py`; `TeachAHandUITests` in fichero/Tests/UI/mac/.
+
 ## What the person sees
 
+- **How far along teaching is** (`hands.path.app-shows-the-count-and-the-doors`,
+  `hands.path.app-says-what-changed-and-offers-the-switch`). *Opener:* one line under the Reader's text and on the
+  reading step in the Inspector; Project › Train › Teach a Reader… opens the same sheet as the line's button.
+  *Empty:* nothing corrected yet: "Correct a line and Fichero starts counting", no figure. *Loading:* the line is
+  blank until the readiness answer arrives, never a count from another project. *Error:* one line saying the count
+  could not be read; the buttons stay off. *Acceptance:* the count changes as a line is corrected; at each threshold
+  the line carries that thing's button; after a taught reader is measured the line is the sentence of what changed,
+  with Use This Reader or Undo.
 - **Word confidence in the Reader.** *Opener:* the legend appears under the line with the first calibrated reading the
   person opens in the Reader's Lines mode; View > Show Word Confidence turns the layer off. *Empty:* no calibrated
   reading (the reader has no fit): no tint, and the line says "not calibrated yet". *Loading:* the words show untinted
@@ -992,7 +1087,8 @@ and the rulings of `compute/remote-compute.md`.
 Measurement first: Stage 0 is scripts and a report, and is the only stage that runs while the roadmap holds this
 spec at "measurement only". Stages 1 and 2 are product code, each step 25 files or fewer; Steps 2.7 to 2.11 are the
 person's journey, which is the product. Stage 3 sits beside it. Stage 4 is the builder's internal bar. A step that names a line of another spec waits for that spec's step; it does not rebuild
-it. `compute/correct-measure-distil.md` Steps 1.1 to 4.2 (#7043 to #7050, this milestone) are built before Steps 1.5
+it. **Stage 5 is built first** (owner 2026-12-13): it repairs the built path from a correction to a measured, switched
+reader, changes no figure the measurement reports, and is not held by "measurement only". `compute/correct-measure-distil.md` Steps 1.1 to 4.2 (#7043 to #7050, this milestone) are built before Steps 1.5
 and 2.6 here. "Server" is the engine and the scripts; "App" is the Swift client.
 
 ### Stage 0 — The measurement (server; scripts only, no product code)
@@ -1261,6 +1357,35 @@ by the publish step.
 | 4.2 | #7363 | server | open |
 | shared contract | #7043 to #7050 | `compute/correct-measure-distil.md` Steps 1.1 to 4.2 | open |
 
+### Stage 5 — The working path, repaired (owner 2026-12-13; built first, before Stage 0's report)
+
+The lines are section O; the breaks are the table "Why a person cannot teach Fichero a hand today". Engine first.
+`source/readers.md` Stage 0 (the comparison works) is built beside it, and its Step 2.2 makes a taught reader a
+candidate of a comparison.
+
+#### Step 5.1 — Engine: one readiness answer from one table of counts; the offer starts from the step's reader (#7051)
+- Behaviours: `hands.path.one-readiness-answer`, `hands.path.teach-starts-from-the-current-reader`
+- Tests: test_one_readiness_answer.py, test_train_offer_starts_from_the_steps_reader.py (to write)
+- Size: M
+
+#### Step 5.2 — Engine: every training ends with a measurement, and the switch is made or offered (#7389)
+- Behaviours: `hands.path.measured-when-training-ends`
+- Tests: test_training_ends_with_a_measurement.py (to write); fichero-server/tests/unit/jobs/test_training_on_this_mac.py (changed)
+- Depends on: 5.1
+- Size: M
+
+#### Step 5.3 — App: the count and its doors where a person corrects; Mark as Ground Truth; what changed, and Use This Reader (#7390)
+- Behaviours: `hands.path.app-shows-the-count-and-the-doors`, `hands.path.app-says-what-changed-and-offers-the-switch`
+- Tests: TeachingReadinessLineTests, TeachReaderSheetTests, MarkGroundTruthCommandTests, TaughtReaderNewsTests (fichero/Tests/Unit/general/Models/, to write)
+- Depends on: 5.2
+- Size: M
+
+#### Step 5.4 — Acceptance: a person teaches a hand, end to end, in the engine and the app (#5441)
+- Behaviours: `hands.path.works-end-to-end`
+- Tests: test_teach_a_hand_e2e.py, TeachAHandUITests (fichero/Tests/UI/mac/) (to write)
+- Depends on: 5.3
+- Size: M
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -1356,3 +1481,12 @@ None open. All were ruled or answered:
    and claims.
 11. **Answered** (owner 2026-11-21): adapters are pooled across consenting projects; lines only from openly licensed
    material; a corpus ruled local stays local.
+
+**Added 2026-12-13, for Stage 5 (each has a default the steps build unless the owner says otherwise):**
+
+1. **From how many corrected lines is a fine-tune offered?** Today one count, 2,000 lines, for training from
+   nothing. Recommended: 200 lines when the step's reader can be taught further, 2,000 from nothing, both in the
+   one table of counts; Stage 0's curve (Step 0.2) then replaces 200 with what it measures.
+2. **A taught reader measured on too few held-out pages to switch by itself (fewer than 15).** Recommended: it is
+   never switched to by itself; the figure is shown with its range and page count, and the person is offered Use
+   This Reader. The alternative, lowering 15, weakens the noise band's rule for everyone.

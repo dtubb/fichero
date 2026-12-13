@@ -194,7 +194,8 @@ section, not a bullet here: one home per behaviour.
   (`EntityKindRow`, `KnowledgeGraphInspectorSection`, `ClaimSummaryCardView`) with a default of 13 where the pane's is
   14, so the pane shows a size the views do not use until it is touched. Those views take the Editor text size
   (`settings.reading.editor-text-size`) instead. Fonts and colours, when built, are
-  `reader.fonts-and-colors-settings`'s, in the Reading pane.
+  `reader.fonts-and-colors-settings`'s, in the Reading pane. The font a reading is drawn in is never a preference of the
+  app: it is the project's, the recipe's or the source's (`source/languages-scripts-signs.md`, "Fonts"; owner 2026-12-13).
 - `settings.general.import-mode` — **[BROKEN]** (#7396; app) there is no "When adding files" picker. Today it stores
   `defaultImportMode` and nothing reads it; File › Import has Link Files…, Copy Files… and Move Files… as three
   commands, which is the choice (manager ruling 2026-12-09: deleted; a default for files dragged in would be the importer's spec's).
