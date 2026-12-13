@@ -206,6 +206,11 @@ class BakeoffRow(BaseModel):
                                       "reads it: the line finder, the reader, the reading order (#6822)")
     matched_cer: Optional[float] = Field(default=None, description="the same with each checked line matched to the "
                                          "found line over it (#6822)")
+    answers_asked: Optional[int] = Field(default=None, description="a vision model: the requests it was asked (#6824)")
+    answers_unreadable: Optional[int] = Field(default=None, description="of those, the requests that came back as "
+                                              "something other than the list asked for (#6824)")
+    answers_note: Optional[str] = Field(default=None, description="'14 of 30 answers not readable', beside the CER; "
+                                        "none when every answer was readable (#6824)")
     lines_found: Optional[int] = Field(default=None, description="a line finder: the checked lines it found")
     granularity: Optional[Literal["lines", "region", "page"]] = Field(default=None, description=(
         "how a vision model was asked (#5722): a line, a region or the whole page a request; one row for each way it "

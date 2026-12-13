@@ -481,7 +481,9 @@ def _scored_row(entry: dict[str, Any]) -> dict[str, Any]:
                           "whole_page_why": p.get("whole_page_why")}
                          for p in j["per_page"]],
             "measured": j["measured"], "pages_read": j["pages_read"], "pages_total": j["pages_total"],
-            "why": j["why"], "pages_per_hour": speed.get("pages_per_hour"), "seconds": speed.get("seconds"),
+            "why": j["why"], "answers_asked": j["answers_asked"], "answers_unreadable": j["answers_unreadable"],
+            "answers_note": j["answers_note"],
+            "pages_per_hour": speed.get("pages_per_hour"), "seconds": speed.get("seconds"),
             "peak_memory_gb": speed.get("peak_memory_gb"),
             "wer": wer_over(j["per_page"]) if j["measured"] else None,
             "page_cer": j["page_text"][DEFAULT_POLICY_NAME]["cer"] if j["measured"] else None,

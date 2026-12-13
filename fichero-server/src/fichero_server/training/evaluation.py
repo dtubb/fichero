@@ -28,6 +28,10 @@ project's held-out pages with each candidate and scores each against the checked
   Hebrew bake-off at 100% against two readers that had read something. A candidate is measured only when
   it read at least `MEASURED_SHARE` of the pages; its CER is over the pages it read, shown with that
   count. A best (the bake-off's winner) is named only when at least two candidates were measured.
+* **An answer that ran on** (#6824). A page whose text is more than `RUN_ON_TIMES` times the reference's
+  characters is not read either ("the answer ran on (N characters against M)"), never summed.
+* **Unreadable answers** (#6824). A vision model's row counts the requests that came back as something
+  other than the list asked for (`answers_unreadable` of `answers_asked`).
 * **The speed.** The seconds each candidate spent reading, and so its pages an hour on this Mac, measured
   in the run (`source.try.bakeoff-is-the-same-tool`: speed is measured where the model has run).
 * **Where it lands.** On each model's card, appended to `evaluations` and never overwriting one: a
@@ -65,6 +69,9 @@ CARDS_DIR = "cards"
 #: 58%-CER reader wrote whole pages); one that wrote a tenth of it did not read the page, and a CER of
 #: ~100% on it would measure the failure, not the reading (Czech: 26-29 characters over 8 pages).
 READ_SHARE = 0.10
+#: A page whose answer is more than this many times the reference's characters is not read: the answer ran on
+#: (one looping page put a reader at 600% or more, and summed into its score).
+RUN_ON_TIMES = 3
 #: A candidate is measured only when it read at least this share of the pages: a CER over the few pages it
 #: happened to read is a score on a different, self-chosen sample, not comparable with the others'.
 MEASURED_SHARE = 0.80
@@ -435,6 +442,14 @@ def granularities_to_try(candidate: EvaluationCandidate) -> tuple[str, ...]:
     return granularities_for(candidate.reader, candidate.provider, candidate.lines_per_request)
 
 
+class VisionReads(list):
+    """The lines' readings, with how many requests were asked and how many came back as something other than
+    the list asked for (`asked`, `unreadable`)."""
+
+    asked: int = 0
+    unreadable: int = 0
+
+
 def read_with_vision(photo: str, candidate: EvaluationCandidate, lines: list[dict[str, Any]],
                      language: str | None, frame: str | None = None) -> tuple[list[str], str | None]:
     """(the lines' readings, why the model gave nothing when it answered nothing or nothing readable).
@@ -470,7 +485,9 @@ def read_with_vision(photo: str, candidate: EvaluationCandidate, lines: list[dic
             out.extend((parsed[i] if parsed else None) or "" for i in range(len(group)))
         return out
 
-    reads = asyncio.run(all_requests())
+    reads = VisionReads(asyncio.run(all_requests()))
+    if not apple:
+        reads.asked, reads.unreadable = len(parsed_all), sum(p is None for p in parsed_all)
     if apple:
         if answers and not any(a.strip() for a in answers):
             return reads, "Apple Vision recognised no text in any line"
@@ -579,9 +596,11 @@ def judge_page(page: dict[str, Any], why: str | None = None) -> dict[str, Any]:
     ref, hyp = s.get("reference_chars"), s.get("hypothesis_chars")
     if ref is None or hyp is None:  # the reference itself could not be scored: not the reader's failure
         return {**page, "read": True, "why": None}
-    if hyp >= READ_SHARE * ref:
+    ran_on = ref > 0 and hyp > RUN_ON_TIMES * ref
+    if hyp >= READ_SHARE * ref and not ran_on:
         return {**page, "read": True, "why": None, "reference_chars": ref, "hypothesis_chars": hyp}
-    why = why or (NO_TEXT if hyp == 0 else f"returned {hyp} characters against {ref} in the reference")
+    why = why or (f"the answer ran on ({hyp} characters against {ref})" if ran_on else
+                  NO_TEXT if hyp == 0 else f"returned {hyp} characters against {ref} in the reference")
     return {**page, "read": False, "why": why, "reference_chars": ref, "hypothesis_chars": hyp,
             "scores": {name: {"cer": None, "why": f"not read: {why}"} for name in page["scores"]}}
 
@@ -618,8 +637,12 @@ def judged(per_page: list[dict[str, Any]], pages: int) -> dict[str, Any]:
     """A candidate's pages judged read or not, its scores over the pages it read, and whether it was
     measured: the one reading of a candidate's pages, live and for an evaluation kept before #5531."""
     kept = [judge_page(p) for p in per_page]
+    asked = sum((p.get("answers") or {}).get("asked", 0) for p in kept)
+    unreadable = sum((p.get("answers") or {}).get("unreadable", 0) for p in kept)
     return {"per_page": kept, "scores": totals(kept), "page_text": totals(kept, "page_text"),
-            "matched": totals(kept, "matched"), **measured(kept, pages)}
+            "matched": totals(kept, "matched"), **measured(kept, pages),
+            "answers_asked": asked, "answers_unreadable": unreadable,
+            "answers_note": f"{unreadable} of {asked} answers not readable" if unreadable else None}
 
 
 def totals(per_page: list[dict[str, Any]], key: str = "scores") -> dict[str, dict[str, Any]]:
@@ -949,7 +972,9 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
                                       "trust": page["trust"], "lines": len(reference),
                                       "seconds": round(page_seconds, 3), "cost_usd": page_cost(c, usage),
                                       "scores": score_page(reference, reads),
-                                      "words": word_errors(reference, reads)}, why)
+                                      "words": word_errors(reference, reads),
+                                      **({"answers": {"asked": reads.asked, "unreadable": reads.unreadable}}
+                                         if isinstance(reads, VisionReads) else {})}, why)
             if judged_page.get("read"):
                 judged_page.update(_whole_page(page, found_lines, lambda lines, frame: read_lines(lines, frame)[0]))
             pairs = _confidence_pairs(reference, reads)
