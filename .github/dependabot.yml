@@ -13,6 +13,9 @@ updates:
     labels: ["dependencies", "python"]
     groups:
       python-minor-patch: { update-types: ["minor", "patch"] }
+    # Owner ruling 2026-12-02 (held lane duckdb-2): duckdb stays <2 until 2.x is stable; pyproject.toml pins "duckdb<2".
+    ignore:
+      - { dependency-name: "duckdb", update-types: ["version-update:semver-major"] }
   - package-ecosystem: "swift"
     directory: "/fichero/fichero-api-client"
     target-branch: "integration"

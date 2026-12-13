@@ -316,3 +316,16 @@ def test_dependabot_swift_entry_ignores_the_generator_versions_above_the_package
     manifest = (ROOT / swift["directory"].lstrip("/") / "Package.swift").read_text()
     assert '"1.6.0"..<"1.13.0"' in manifest
     assert ignore["versions"] == [">=1.13.0"]
+
+
+def test_dependabot_uv_entry_ignores_duckdb_majors_while_duckdb_is_pinned_below_2():
+    doc = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
+    uv = next(u for u in doc["updates"] if u["package-ecosystem"] == "uv" and u["directory"] == "/fichero-server")
+    assert {"dependency-name": "duckdb", "update-types": ["version-update:semver-major"]} in uv["ignore"]
+
+
+def test_no_workflow_runs_on_pull_request_with_a_secret_dependabot_cannot_read():
+    for wf in (ROOT / ".github/workflows").glob("*.yml"):
+        text = wf.read_text()
+        triggers = yaml.safe_load(text).get(True, {})
+        assert not ("pull_request" in triggers and "secrets.CLAUDE_CODE_OAUTH_TOKEN" in text), wf.name
