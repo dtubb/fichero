@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import threading
 from pathlib import Path
 
 from fichero_builder import burn, journal, milestone, review, steps, work_store
@@ -192,14 +193,41 @@ def apply_landed(lane: dict, head: str, *, gh: str = "gh", root=None) -> list[st
         if failed:
             continue
         if spec_text:
-            try:
-                steps.run(spec_rel, gh=gh, cwd=str(root or wt), say=lambda s: None, text=spec_text)
-                journal.append("issue-action", lane=lane["id"], spec=stem, line="builder steps", kind="steps", applied=True, detail="issues filed under the milestone")
-            except steps.Refused as e:  # a PROPOSED spec is not filed: not a failure
-                journal.append("issue-action", lane=lane["id"], spec=stem, line="builder steps", kind="steps", applied=False, detail=str(e)[:300])
+            sync_steps(spec_rel, spec_text, gh=gh, cwd=str(root or wt), lane_id=lane["id"], stem=stem)
         if _delete(wt, f, lane["id"]):
             done.append(f)
     return done
+
+
+_LOCK = threading.Lock()
+_PENDING: dict[str, tuple] = {}  # spec path -> the latest request for it
+WORKER: threading.Thread | None = None  # the one steps-sync thread, None when idle
+
+
+def sync_steps(spec_rel: str, spec_text: str, *, gh: str, cwd: str, lane_id: str, stem: str) -> None:
+    """`builder steps` for a landed spec, off the loop's tick (#7723): one daemon thread at a time works through the pending specs; a second
+    request for a spec still pending replaces it (the newest text wins), so a burst of landings is one sync per spec."""
+    global WORKER
+    with _LOCK:
+        _PENDING[spec_rel] = (spec_text, gh, cwd, lane_id, stem)
+        if WORKER is None:
+            WORKER = threading.Thread(target=_drain, name="steps-sync", daemon=True)
+            WORKER.start()
+
+
+def _drain() -> None:
+    global WORKER
+    while True:
+        with _LOCK:
+            if not _PENDING:
+                WORKER = None
+                return
+            spec_rel, (text, gh, cwd, lane_id, stem) = _PENDING.popitem()
+        try:
+            steps.run(spec_rel, gh=gh, cwd=cwd, say=lambda s: None, text=text)
+            journal.append("issue-action", lane=lane_id, spec=stem, line="builder steps", kind="steps", applied=True, detail="issues filed under the milestone")
+        except Exception as e:  # noqa: BLE001 - a PROPOSED spec, a gh failure, a missing milestone: ONE row, retried at the next landing only
+            journal.append("issue-action", lane=lane_id, spec=stem, line="builder steps", kind="steps", applied=False, detail=str(e)[:300])
 
 
 def _delete(wt, path: str, lane_id: str) -> bool:

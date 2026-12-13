@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import contextlib
+import faulthandler
 import json
 import os
 import pwd
@@ -278,7 +279,38 @@ def _live_train_ids() -> set:
         live.add(FIRST_TID[0])
     if SECOND.get("thread") and SECOND["thread"].is_alive():
         live.add(SECOND.get("tid", ""))
-    return live
+    return live - ABANDONED
+
+
+TRAIN_GRACE_S = 300  # #7726: the loop's own deadline is [train].max_run_min plus this, so the train's inner deadline normally ends it first
+
+
+def train_overdue() -> list[str]:
+    """#7726 every tick: a train thread still alive past `[train].max_run_min` + 5 min (its inner deadline lives in that thread, which can
+    hang: train-20261212-175150 wrote nothing after 18:03) is timed out by the loop as the train's own `timeout` is: one row, one alert,
+    its steps wait again. Its Python stack is journaled; the thread is abandoned, its id is no longer live, a late result from it is
+    ignored, and a new train can start."""
+    out = []
+    for tid, th in ((FIRST_TID[0], TRAIN_THREAD[0]), (SECOND.get("tid", ""), SECOND.get("thread"))):
+        if not tid or th is None or not th.is_alive() or tid in ABANDONED or tid not in TRAIN_STARTED:
+            continue
+        t0, spec = TRAIN_STARTED[tid]
+        if _now() - t0 < TRAIN[0].max_run_min * 60 + TRAIN_GRACE_S:
+            continue
+        ABANDONED.add(tid)
+        train.CANCEL[tid] = lambda: "timed out by the loop"  # should the thread wake, it starts no further run
+        frame = sys._current_frames().get(th.ident)
+        stack = "".join(traceback.format_stack(frame))[-4000:] if frame else "no frame"
+        keys = [x["key"] for x in spec]
+        res = train.Result(id=tid, steps=keys, again=keys, result="timeout")
+        journal.append("train", id=tid, steps=keys, result="timeout", again=keys, seconds=round(_now() - t0, 1), stack=stack,
+                       detail=f"the loop timed out the train thread {th.name}: alive past {TRAIN[0].max_run_min:g} min with no verdict")
+        alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict (its thread hung; the loop "
+              f"timed it out); its {len(keys)} step(s) wait for the next train", str(journal.path()), [])
+        TRAIN_DONE[tid] = res
+        apply_train(res, spec)
+        out.append(tid)
+    return out
 
 
 def requeue_stranded_trains() -> list[str]:
@@ -1110,12 +1142,20 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     if (STACK_DEPTH[0] or s.get("stacked_on") or s.get("stack_held")) and lane.get("kind") != "external":
         if (stk := _stack(lane, s, procs, handles, chains, out)) is not None:
             return stk
-    while lane["cursor"] < len(lane["steps"]) - 1 and s["state"] in ("parked", "landed") and (deps := _dependents(lane, s) if s["state"] == "parked" else []) is not None and any(
+    moved: set[str] = set()  # #7725: each parked step moves once a tick; two parked steps whose queued tails wait on each other rotated 98 min
+    sig = [lane["cursor"], *([x["step"], x["state"]] for x in lane["steps"])]  # the lane as it stood when its cursor last waited
+    while lane.get("cursor_waits") != sig and lane["cursor"] < len(lane["steps"]) - 1 and s["state"] in ("parked", "landed") and (deps := _dependents(lane, s) if s["state"] == "parked" else []) is not None and any(
             x["state"] == "queued" and x not in deps for x in lane["steps"][lane["cursor"] + 1:]):
         # #6589 reliab-1: the cursor sat on a parked step (or one already landed) with a queued step behind it, and the lane idled for hours
+        if s["step"] in moved:  # a full rotation: every queued step behind waits for some parked step, so the lane waits for an unpark
+            journal.append("queue", lane=lane["id"], step=s["step"], state="cursor-waits", detail="every queued step behind waits for a parked step")
+            lane["cursor_waits"] = [lane["cursor"], *([x["step"], x["state"]] for x in lane["steps"])]  # later ticks skip it until a step changes
+            store(lane)
+            break
         if s["state"] == "landed":
             lane["cursor"] += 1
         else:
+            moved.add(s["step"])
             _to_end(lane, s)  # to the end of the lane, still parked, its dependents behind it: `unpark` and `retry` find it there
         journal.append("queue", lane=lane["id"], step=s["step"], state="cursor-advanced", detail=f"the cursor stood on a {s['state']} step with a queued one behind it")
         store(lane)
@@ -3533,6 +3573,8 @@ TRAIN_THREAD: list = [None]  # the first train in flight
 FIRST_TID: list = [""]
 SECOND: dict = {}  # local.train.second-train-on-the-first: {"tid", "thread", "base"} of a train started on the first one's candidate
 TRAIN_DONE: dict = {}  # tid -> its Result, for the second train to read the first's outcome
+TRAIN_STARTED: dict = {}  # tid -> (start time, spec): the loop's own deadline for a train thread (#7726)
+ABANDONED: set = set()  # tids the loop timed out while their thread still ran: no longer live, a late result is ignored (#7726)
 RECENT: list = []  # the last train results, newest last (kept with TRAIN_SIZE in the state dir)
 
 
@@ -3845,10 +3887,10 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         RULES_ALERT[0] = ""
     _train_memory()
     _size_by_hand()
-    first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive()
+    first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and FIRST_TID[0] not in ABANDONED
     base_tid = ""
     if first:  # local.train.second-train-on-the-first: one more, on the running train's candidate, only when the trains are mostly green
-        if (TRAIN[0].overlap < 2 or (SECOND.get("thread") and SECOND["thread"].is_alive()) or not (cand := train.CAND.get(FIRST_TID[0]))
+        if (TRAIN[0].overlap < 2 or (SECOND.get("thread") and SECOND["thread"].is_alive() and SECOND.get("tid") not in ABANDONED) or not (cand := train.CAND.get(FIRST_TID[0]))
                 or sum(1 for r in _mem(FIRST_AREA[0])[1][-5:] if r in ("green", "conflict", "red-landed")) < TRAIN[0].overlap_min_green or not procs.build_free()
                 or check_tool.swift_down()  # local.reliable.no-second-train-on-a-doomed-first: a probe boards only while it stands
                 or any(r in GATE_NO for r in _gate(FIRST_AREA[0])[-5:])):
@@ -3876,6 +3918,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         tid, spec, size, left, area = pick
     kw = {**({"base": cand} if base_tid else {}), **({"resume": resume} if resume else {}), **({"area": area} if area else {})}
     ar = {"area": area} if area else {}
+    TRAIN_STARTED[tid] = (_now(), spec)
 
     def run_it():
         t0 = _now()
@@ -3891,7 +3934,12 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 followed = _follow_now(getattr(procs, "root", "") or "")
                 journal.append("train", id=tid, steps=[x["key"] for x in spec], result="rules-error", detail=str(e)[:300], followed=followed)
                 res = procs.train_run(spec, tid, **kw)
+            if tid in ABANDONED:  # #7726: the loop timed this train out; what its thread says now changes nothing
+                journal.append("train", id=tid, state="train-late-result", detail=f"{tid} ended after the loop timed it out: its result is ignored")
+                return
         except Exception as e:  # noqa: BLE001 - a train that cannot run is a row and an alert; its steps wait again
+            if tid in ABANDONED:  # #7726: timed out by the loop already: no second row, no second alert
+                return
             config_error = rules_error(e)
             # 2026-11-28: "PermissionError: [Errno 1] Operation not permitted" said neither where nor what: the row has both now
             journal.append("train", id=tid, steps=[x["key"] for x in spec], result="error", detail=f"{type(e).__name__}: {e}"[:500],
@@ -3911,8 +3959,8 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict; its {len(res.again)} step(s) "
                       f"wait for the next train ({(res.bisect or [''])[-1][:120]})", str(journal.path()), [])
         if base_tid:  # its result stands only when the first train landed every step it held
-            if TRAIN_THREAD[0] is not None:
-                TRAIN_THREAD[0].join()
+            while TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and base_tid not in ABANDONED:
+                TRAIN_THREAD[0].join(5)
             under = TRAIN_DONE.get(base_tid)
             if under is None or under.back or under.again or under.result not in ("green",):
                 journal.append("train", id=tid, steps=res.steps, result="cancelled", detail=f"cancelled: its base did not land ({base_tid}: "
@@ -3933,6 +3981,13 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             sizes[0] = train.size_after(size, res, TRAIN[0])
             _train_memory(save_it=True)
         apply_train(res, spec)
+
+    def run_it(body=run_it):  # the loop's deadline entries for this train go when its thread ends (TRAIN_STARTED holds its spec)
+        try:
+            body()
+        finally:
+            TRAIN_STARTED.pop(tid, None)
+            ABANDONED.discard(tid)
     if base_tid:
         def base_failed(b=base_tid) -> str:  # it stops at its next run once the first train has a result that is not all landed
             u = TRAIN_DONE.get(b)
@@ -4129,13 +4184,32 @@ def _cursor_to_stranded(lane: dict) -> bool:
     return True
 
 
+TICK_MAX_S = 600  # #7725: a tick longer than this appends every thread's stack to tick-stack.txt, so the next hang names its line
+TICK_STACK_MAX = 1 << 20  # tick-stack.txt starts again past 1 MB: only the latest hangs are kept
+
+
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
+    journal.STATE.mkdir(parents=True, exist_ok=True)
+    t0 = time.monotonic()
+    stacks = journal.STATE / "tick-stack.txt"
+    with open(stacks, "w" if stacks.exists() and stacks.stat().st_size > TICK_STACK_MAX else "a") as f:
+        faulthandler.dump_traceback_later(TICK_MAX_S, file=f)
+        try:
+            return _tick(procs, handles, workers_n=workers_n, push=push, out=out, chains=chains)
+        finally:
+            faulthandler.cancel_dump_traceback_later()
+            if (took := time.monotonic() - t0) > TICK_MAX_S:
+                journal.append("loop", state="tick-slow", detail=f"the tick took {took:.0f} s; the stacks are in tick-stack.txt")
+
+
+def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     workers_n = WRITERS[0] or workers_n  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick
     workers_n = min(workers_n, LANES_CAP[0]) if LANES_CAP[0] else workers_n  # local.loop.from-roadmap: the phase's lane count
     busy = False
     DISK_HELD.clear()
     PARKED.clear()
     _safe(tip_tick, procs)
+    _safe(train_overdue)
     _safe(requeue_stranded_trains)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     for lane in sorted(filter(_ours, load()), key=_green_first):
