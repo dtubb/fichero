@@ -31,7 +31,8 @@ extension RecipeSetupStore {
     /// which kinds of names, which gazetteer, into what form. Every other job's settings have
     /// defaults and live in the Inspector.
     static let jobsWithQuestions: Set<String> = [
-        "find-names-tag-words", "place-in-a-gazetteer", "translate-transliterate-normalise"
+        "find-names-tag-words", "place-in-a-gazetteer", "translate-transliterate-normalise",
+        "translate"
     ]
 
     /// The jobs whose questions open in place under a ticked purpose (ruled 2026-10-06, #5492):
