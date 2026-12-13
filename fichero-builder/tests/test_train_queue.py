@@ -1638,3 +1638,57 @@ def test_a_cleared_last_step_landed_ahead_of_the_cursor_does_not_queue_the_verif
     lane = {x["id"]: x for x in queue.load()}["l1"]
     assert lane["steps"][1]["state"] == "landed" and lane["cursor"] == 0
     assert not verifies and not (journal.STATE / queue.VERIFY_PENDING).exists()
+
+
+def test_a_hung_train_thread_is_timed_out_by_the_tick_and_a_late_result_changes_nothing(world, monkeypatch):
+    """#7726: a train whose rung blocks forever (its inner deadline never runs) is timed out by the loop past [train].max_run_min + grace:
+    one timeout row with the thread's stack, one alert, its steps wait again and board a new train; the old thread's late result is ignored."""
+    import threading
+    tmp, clock = world
+    monkeypatch.setattr(queue, "FIRST_TID", [""])
+    monkeypatch.setattr(queue, "TRAIN_THREAD", [None])
+    monkeypatch.setattr(queue, "SECOND", {})
+    monkeypatch.setattr(queue, "TRAIN_DONE", {})
+    monkeypatch.setattr(queue, "TRAIN_STARTED", {})
+    monkeypatch.setattr(queue, "ABANDONED", set())
+    alerts = []
+    monkeypatch.setattr(queue, "alert", lambda *a, **k: alerts.append(a[2]) or "")
+    queue.TRAIN[0] = train.Cfg(min_steps=2, max_run_min=75)
+    for n in ("1", "2"):
+        (tmp / f"b{n}").write_text("b")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=1.0)
+    queue.save(lanes)
+    release, calls = threading.Event(), []
+
+    def train_run(spec, tid, base=""):
+        keys = [x["key"] for x in spec]
+        calls.append(tid)
+        if len(calls) == 1:
+            release.wait(30)  # the rung that never returns
+        return train.Result(id=tid, steps=keys, landed=keys, result="green")
+    fake = Fake()
+    fake.procs.train_run = train_run
+    fake.procs.touches_app = lambda lane, step: False
+    queue.train_when_due(fake.procs, {})
+    old, hung = queue.FIRST_TID[0], queue.TRAIN_THREAD[0]
+    assert queue.train_overdue() == [], "inside its limit the train runs on"
+    clock.t += 75 * 60 + queue.TRAIN_GRACE_S + 1
+    assert queue.train_overdue() == [old] and queue.train_overdue() == [], "timed out once"
+    row = next(r for r in journal.read() if r["event"] == "train" and r.get("result") == "timeout")
+    assert row["id"] == old and "release.wait" in row["stack"] and len(alerts) == 1
+    assert old not in queue._live_train_ids()
+    st = {x["id"]: x["steps"][0] for x in queue.load()}
+    assert all(s["state"] == "train" and "train_id" not in s and s["train_since"] == 1.0 for s in st.values()), st
+    queue.train_when_due(fake.procs, {})  # a new train boards the same steps while the old thread still hangs
+    new = queue.FIRST_TID[0]
+    assert new != old and hung.is_alive()
+    queue.TRAIN_THREAD[0].join(10)
+    landed = {x["id"]: x["steps"][0]["state"] for x in queue.load()}
+    release.set()
+    hung.join(10)
+    assert {x["id"]: x["steps"][0]["state"] for x in queue.load()} == landed, "the late result changed nothing"
+    assert any(r.get("state") == "train-late-result" and r["id"] == old for r in journal.read())
+    assert len(alerts) == 1
