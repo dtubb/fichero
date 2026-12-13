@@ -24,12 +24,12 @@ names the fix commit and what in it the test checks; a test still red names what
 - `StatusIslandMessageBudgetTests.declaredWidthMatchesTheDerivation`: fixed by `f38ea3cd97` (2026-12-02). The island's
   truncation became `.truncationMode(.middle)` (#6743); that commit makes the test check that string in
   `StatusIslandToolbarItem.swift`, which also still declares `maxWidth: StatusIslandMessage.declaredMaxWidth` at 260.
-- `LogExportTests.testTheExportedFileHoldsALineTheAppJustLogged`: still red (it is the one failing case in the 2026-12-06
-  train fixture, `fichero-builder/tests/test_speed_tests.py`). Neither `LogExport.swift` nor the test changed since
-  2026-10-25. A probe making the same calls as `LogExport.write`, run as the headless worker user, gets `nilError` from
-  `OSLogStore(scope: .currentProcessIdentifier).getEntries`, with or without a position and after a 2-second wait. Waits
-  on the train's failure line: a thrown `nilError` (the runner has no login session; where the test runs is a decision) or
-  the `XCTAssertTrue` failing (the line was not in the store yet).
+- `LogExportTests.testTheExportedFileHoldsALineTheAppJustLogged`: a runner case, no code change. Neither `LogExport.swift`
+  nor the test changed since 2026-10-25, and the test passed on the iMac gate since then. The gate's internal disk was
+  100% full on 2026-12-10/11, so the unified log store could not be opened (`log show`: Could not open local log store)
+  and `OSLogStore.getEntries` threw `nilError`. The disk now has 5.5 GB free. The test's assertion is unchanged. If the
+  next gate run is still red, the cause is something else and this entry is wrong. The second failure of the 2026-12-11
+  00:30 run (5210 tests, 2 failures) is not named here: the newest gate xcresult is not readable by a worker.
 
 ## 2026-12-09: the Activity one-window red (red on integration 2026-12-07 until 13:07)
 
