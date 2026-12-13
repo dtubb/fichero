@@ -360,6 +360,11 @@ zoom-out," "before Preview loads") plus the code read below.
   `fichero/Tests/Unit/general/Views/Preview/SourceThumbnailFallbackTests.swift`,
   `fichero/Tests/Unit/general/Services/StorageThumbnailCacheTests.swift`,
   `fichero/Tests/Unit/general/Services/RefusedMintAtLibraryOpenTests.swift`.
+- `preview.image.original-refused-for-folder` — **[BUILT]** (#7038) app. When a page's original is refused because the
+  app has no grant for its folder, the pane names the folder (not the engine) and shows one Grant Access button in place
+  of Retry; the button opens the Grant Folder Access panel at that folder and the open is tried again. Any other failure
+  keeps its own message and Retry. *Built:* `SourceFolderAccess`, `StorageDisplayImageCanvas+Access.swift`. *Tests:*
+  `fichero/Tests/Unit/general/Models/SourceFolderAccessTests.swift`.
 
 ### Verify-close — evidence posted, left OPEN, not closed here
 
