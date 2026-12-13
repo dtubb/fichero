@@ -1534,11 +1534,11 @@ class ModelCandidateList(BaseModel):
         "at once with what is kept, and a later call, once the job is done, lists what it found (#5594)"))
 
 
-def _search_job(request: Request, library_path: str, languages: frozenset[str], job: str) -> dict[str, Any]:
+def _search_job(request: Request, library_path: str, languages: frozenset[str], job: str, words: str = "") -> dict[str, Any]:
     from fichero_server.api.main import _get_library_database_for_access
     from fichero_server.recipes.discovery import search
 
-    return search(_get_library_database_for_access(request, library_path, write=False), languages, job)
+    return search(_get_library_database_for_access(request, library_path, write=False), languages, job, words=words)
 
 
 def _step_for_job(request: Request, library_path: str, job: str) -> Optional[str]:
@@ -1779,7 +1779,7 @@ async def model_candidates(
                 search_embedder=search_embedder(library_path or None), period=period or "")
     search = None
     if online and egress_allowed() and library_path:
-        search = await run_in_threadpool(_search_job, request, library_path, tags, job)
+        search = await run_in_threadpool(_search_job, request, library_path, tags, job, q or "")
     not_searched = None if library_path else NO_PROJECT
     cards, sources = await run_in_threadpool(
         discover, a, online=online, search=search, not_searched=not_searched, job=job)
