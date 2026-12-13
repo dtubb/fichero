@@ -417,7 +417,11 @@ def _kill_group(p, jailed) -> None:
         pass
     except PermissionError:
         if jailed is None:
-            raise
+            # macOS refuses killpg on a group left with only zombies (train-20261213-091544 ended in "error" at its deadline on
+            # a manager-run git): our own child is killed directly, or is already gone
+            if p.poll() is None:
+                p.kill()
+            return
         subprocess.run([jailed.sudo, "-n", "-u", jailed.user, "/bin/kill", "-KILL", "--", f"-{p.pid}"], capture_output=True, timeout=30)
 
 
