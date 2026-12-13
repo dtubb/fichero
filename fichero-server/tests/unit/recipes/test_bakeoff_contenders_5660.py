@@ -182,3 +182,60 @@ def test_every_kraken_reader_that_runs_here_and_fits_the_project_takes_part(app_
                and bakeoff._refusal(bakeoff.STEP, bakeoff.replace(c, jobs=frozenset({bakeoff.STEP})), a, a.material) is None]
     assert len(fitting) > bakeoff.PER_KIND
     assert set(fitting) <= taking
+
+
+# --- every kind the recipe can run (#6821) ------------------------------------------------------------------------
+
+TROCR_REPO = "someone/trocr-latin-hands"
+TROCR_READER = "trocr-hf-someone--trocr-latin-hands"
+
+
+def _hub_cards():
+    from fichero_server.recipes import discovery
+
+    model = {"id": TROCR_REPO, "modelId": TROCR_REPO}
+    from dataclasses import replace
+
+    trocr = replace(discovery._trocr_hub_card(model, "handwriting", frozenset({"es"})), open_licence=True,
+                    licence="apache-2.0")
+    kraken = discovery._kraken_hub_card({"id": "someone/kraken-latin", "modelId": "someone/kraken-latin",
+                                         "pipeline_tag": "image-to-text", "tags": ["kraken", "ocr"]}, "handwriting",
+                                        frozenset({"es"}))
+    return trocr, kraken
+
+
+def test_a_trocr_a_hub_kraken_and_a_trained_pin_each_have_a_family_and_a_reader():
+    from dataclasses import replace
+
+    trocr, kraken = _hub_cards()
+    trained = replace(trocr, id="trained:x", pin={"trained": "kraken-trained-abc"})
+    assert (bakeoff._family(trocr), bakeoff._reader_of(trocr)) == ("trocr", ("trocr", TROCR_READER, "omlx"))
+    assert kraken is not None and bakeoff._family(kraken) == "kraken" and bakeoff._reader_of(kraken)[0] == "kraken"
+    assert bakeoff._family(trained) == "kraken" and bakeoff._reader_of(trained) == ("kraken", "kraken-trained-abc", "omlx")
+
+
+def test_a_trocr_reader_takes_part_and_is_read_through_trocr_runtime(app_db, apple_here, monkeypatch):
+    from fichero_server.llm import trocr_runtime
+
+    trocr, _ = _hub_cards()
+    a = Answers(purposes=("transcribe",), languages=frozenset({"es"}), scripts=frozenset({"Latn"}),
+                materials=("handwriting",), mac_memory_gb=32)
+    monkeypatch.setattr(trocr_runtime, "is_installed", lambda repo: False)
+    row = {c["card"]: c for c in bakeoff.candidates(a, [trocr], volume=100)}[trocr.id]
+    assert row["reader"] == "trocr" and row["model"] == TROCR_READER
+    assert row["not_scored"] == "not on this Mac: download it to score it"
+    monkeypatch.setattr(trocr_runtime, "is_installed", lambda repo: repo == TROCR_REPO)
+    row = {c["card"]: c for c in bakeoff.candidates(a, [trocr], volume=100)}[trocr.id]
+    assert row["not_scored"] is None
+
+    seen = {}
+
+    def read_lines(photo, repo, lines, *, frame=None):
+        seen.update(photo=photo, repo=repo, frame=frame)
+        return [ln["text"] for ln in lines]
+
+    monkeypatch.setattr(trocr_runtime, "read_lines", read_lines)
+    lines = [{"text": "uno", "polygon": [[0, 0], [9, 0], [9, 5]]}, {"text": "dos"}]
+    assert evaluation.read_with_trocr("p.png", TROCR_READER, lines, "upright") == (
+        ["uno", "dos"], None)
+    assert seen == {"photo": "p.png", "repo": TROCR_REPO, "frame": "upright"}

@@ -82,8 +82,10 @@ def _reader_of(card: Card) -> tuple[str | None, str | None, str]:
         from fichero_server.training.evaluation import APPLE_VISION
 
         return "vision", APPLE_VISION, "apple"
-    if "zenodo" in pin:
+    if pin.keys() & {"zenodo", "kraken_hf", "trained"}:
         return "kraken", kraken_reader_for(pin), "omlx"
+    if "trocr" in pin:
+        return "trocr", kraken_reader_for(pin), "omlx"
     if mlx_model_for(pin):
         return "vision", mlx_model_for(pin), "omlx"
     if set(pin) == {"cloud", "model"}:
@@ -103,7 +105,7 @@ def _not_scored_because(card: Card, reader: str | None, model: str | None, provi
     if not card.open_licence:
         # Reading pages with it is using it: a licence not yet accepted is accepted first (#5683).
         return f"its licence ({card.licence or 'not open'}) is not accepted yet: accept it to compare it"
-    if reader not in ("kraken", "vision") or model is None:
+    if reader not in ("kraken", "trocr", "vision") or model is None:
         return "the evaluation job cannot read with this kind of model yet"
     if reader == "vision" and provider == "apple" and not on_this_mac(model, reader, provider):
         from fichero_server.training.evaluation import apple_vision_warming_up
@@ -174,15 +176,17 @@ def _tesseract_has_the_language(card: Card, a: Answers) -> bool:
 
 #: The kinds of reader a bake-off always tries, at most `PER_KIND` of each (#5660 item 7): Kraken's readers, Apple
 #: Vision, an MLX vision model, and a cloud reader where a provider is set up and the project lets pages leave.
-FAMILIES = ("kraken", "apple", "mlx", "cloud")
+FAMILIES = ("kraken", "trocr", "apple", "mlx", "cloud")
 
 
 def _family(card: Card) -> str | None:
     from fichero_server.recipes.cards import mlx_model_for
 
     pin = card.pin
-    if "zenodo" in pin:
+    if pin.keys() & {"zenodo", "kraken_hf", "trained"}:
         return "kraken"
+    if "trocr" in pin:
+        return "trocr"
     if pin.get("builtin") == "apple-vision":
         return "apple"
     if mlx_model_for(pin):
