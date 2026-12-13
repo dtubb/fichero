@@ -1919,10 +1919,13 @@ async def activity_models(db: Database = Depends(get_library_database)) -> Activ
     """The Models tree (`activity.window.models-tree`, `activity.resources.everything-measured`, #6588): every model this
     project used today, the engine holds now or this Mac has installed, by place (this Mac, remote, cloud) and provider,
     loaded or not, active or not, its memory where measured, today's pages, calls and seconds; and every place set up."""
-    from fichero_server.workflows.activity_models import add_credit, models, places, this_mac, trained_rows
+    from fichero_server.workflows.activity_models import (
+        add_credit, chosen_cloud_models, installed_embedders, models, places, this_mac, trained_rows,
+    )
 
     listed = await asyncio.to_thread(places)
-    found = await asyncio.to_thread(lambda: models(db, accounts={(p["place"], p["provider"]): p["account"] for p in listed}))
+    found = await asyncio.to_thread(lambda: models(db, accounts={(p["place"], p["provider"]): p["account"] for p in listed},
+                                                   chosen=chosen_cloud_models(), embedders=installed_embedders()))
     add_credit(listed, found)
     return ActivityModelsResponse(models=[ActivityModel(**m) for m in found],
                                   trained=[TrainedModel(**t) for t in await asyncio.to_thread(trained_rows, db)],

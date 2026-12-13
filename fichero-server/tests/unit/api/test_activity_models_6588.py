@@ -466,12 +466,48 @@ def test_an_installed_row_says_the_type_and_id_the_delete_and_download_routes_ta
 
 
 def test_apple_intelligence_is_a_provider_and_a_model_on_a_mac_that_has_it(db):
-    """`models.window.providers-and-models-in-the-sidebar` (#6588): the on-device model is a This Mac row under its own
-    provider when the engine can run it, and no row when it cannot."""
+    """`models.apple-intelligence.is-a-provider-and-a-model` (#6588; owner 2026-12-13: "Apple Intelligence has no models
+    listed"): the on-device model is always a This Mac row under its own provider; where the engine cannot run it, the row
+    says why and does not fit here."""
     jobs._ensure(db)
     on = {(m["place"], m["provider"], m["name"]): m
           for m in activity_models.models(db, held=[], installed=[], apple_intelligence=True)}
     row = on[("this-mac", "Apple Intelligence", "Foundation Models")]
     assert not row["loaded"] and row["licence"] == "Apple" and row["account"] is None
-    off = activity_models.models(db, held=[], installed=[], apple_intelligence=False)
-    assert not [m for m in off if m["provider"] == "Apple Intelligence"]
+    assert row["fits_here"] is None and row["fits_note"] is None
+    off = [m for m in activity_models.models(db, held=[], installed=[], apple_intelligence=False)
+           if m["provider"] == "Apple Intelligence"]
+    assert [(m["name"], m["fits_here"], m["fits_note"]) for m in off] == [
+        ("Foundation Models", "no", activity_models.APPLE_INTELLIGENCE_UNAVAILABLE)]
+
+
+def test_a_cloud_model_chosen_at_a_provider_is_listed_before_its_first_call(db):
+    """`models.window.every-model-is-listed` (#6588; owner 2026-12-13: "All Models should show cloud, local etc."): a model
+    the person chose at a cloud provider is a Cloud row under that provider though nothing called it today, and the same
+    row as the calls made to it."""
+    jobs._ensure(db)
+    _job(db, "j1", kind="read-a-line", model="openrouter:qwen/qwen-vl", state="done")
+    found = {(m["place"], m["provider"], m["name"]): m for m in activity_models.models(
+        db, held=[], installed=[], chosen=[("OpenRouter", "qwen/qwen-vl"), ("OpenRouter", "anthropic/claude-sonnet")])}
+    assert ("cloud", "OpenRouter", "anthropic/claude-sonnet") in found
+    assert found[("cloud", "OpenRouter", "qwen/qwen-vl")]["pages_today"] == 1
+    assert len([k for k in found if k[1] == "OpenRouter"]) == 2
+
+
+def test_a_downloaded_search_embedder_is_a_this_mac_row_the_delete_route_can_address(db):
+    """`models.window.every-model-is-listed` (#6588; owner 2026-12-13: "where are the embedding models?"): each embedder
+    downloaded here is a This Mac row under Embeddings, with its size and the local-models routes' address, loaded or not."""
+    jobs._ensure(db)
+    found = {(m["provider"], m["name"]): m for m in activity_models.models(
+        db, held=[], installed=[], embedders=[("intfloat/multilingual-e5-large", 2_200_000_000)])}
+    row = found[("Embeddings", "intfloat/multilingual-e5-large")]
+    assert row["place"] == "this-mac" and not row["loaded"]
+    assert (row["model_type"], row["model_id"], row["size_bytes"]) == (
+        "embeddings", "intfloat/multilingual-e5-large", 2_200_000_000)
+
+
+def test_the_route_lists_nothing_from_this_macs_stores_unless_asked(db):
+    """The two new lists are read only by the route: `models()` alone lists no chosen cloud model and no embedder."""
+    jobs._ensure(db)
+    rows = activity_models.models(db, held=[], installed=[], apple_intelligence=True)
+    assert [m["provider"] for m in rows] == ["Apple Intelligence"]
