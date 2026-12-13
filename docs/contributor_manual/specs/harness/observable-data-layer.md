@@ -188,19 +188,34 @@ Each of these is two live paths doing one job. The first stage keeps one and del
 
 - `data.store-wraps-app-endpoints` — **[PARTIAL]** (#3677) every operation the app's views reach has a store
   accessor, and an operation no view reaches says so. *Built:* `scripts/check_endpoint_coverage_matrix.py` holds the
-  store-missing count to a baseline that only shrinks (324 of 1,035 operations at this review). *Not built:* the 324
-  are not sorted into engine-only (allowlisted with a reason) and reached-by-a-view (wrapped).
+  operations no Swift code names to a ledger (`scripts/check_endpoint_coverage_matrix_known_gaps.json`) in which every
+  entry has a class (`app-todo`, `not-for-app`, `merge`, `remove`) and the fields that class needs
+  (`TestEveryLedgerEntryHasAClassAndItsFields`); the guard exits 0. *Not built:* the 113 `app-todo` entries have no
+  store accessor yet, so no view reaches them; wrapping them is open under #3677.
 
 ### Knowledge-graph panes (tier 6 work in this milestone)
 
 - `observable.claim-store-scope-is-per-window` — **[GAP]** (#4913) two windows on one library each hold their
   own claim scope and claims, so one window's entity focus never replaces the other's rows. Today `ClaimStore` is
   one instance per library (`LibraryManager`) with one `scope`. Still wanted: it is a wrong-data fault, not a
-  refactor.
-- `observable.kg-web-pane-refreshes-on-mutation` — **[GAP]** (#1857) `DocumentKGWebPane` observes the claim and
+  refactor. *Built:* `ClaimStore` is still one instance per library, but it keeps the rows of every scope it loaded
+  (`claims(for:)`); the entity digest reads its own entity's scope, the mutators and the `deleted` event splice every
+  loaded scope, and `reload()` re-reads every loaded scope. `claims` and `scope` still name the scope loaded last,
+  also when a load is served from the cache. At most `ClaimStore.maxLoadedScopes` (8) scopes are kept; the least
+  recently used is dropped. *Tests:* `ClaimStoreGraphTests.testTwoScopesLoadedAtOnceEachReadTheirOwnClaims`,
+  `ClaimStoreGraphTests.testACachedLoadMakesItsScopeCurrent`,
+  `ClaimStoreGraphTests.testTheLeastRecentlyUsedScopeIsEvictedBeyondTheCap`,
+  `ClaimStoreRoutingTests.testEntityDigestReadsItsOwnScopeNotTheLastLoadedOne`. The Swift tests were not built or run.
+- `observable.kg-web-pane-refreshes-on-mutation` — **[PARTIAL]** (#1857) `DocumentKGWebPane` observes the claim and
   entity stores' change token and, when a merge, split, edit or delete lands from any window, re-injects through its
   JS API with no page reload. Today the pane reacts to selection, route and theme only. Still wanted: the pane is
-  the one knowledge-graph surface that goes stale after a merge.
+  the one knowledge-graph surface that goes stale after a merge. *Built:* the Reader page swaps its entities and
+  claims in place on `window.fichero.refreshKnowledge` (`document_view.html`, proved by
+  `tests/unit/api/test_reader_refresh_knowledge.py`); `DocumentKGWebPaneCoordinatorMacOS.followKnowledgeStores`
+  observes `claimStore.changeToken` and `entityStore.rowsRevision` and, 300 ms after the last change, evaluates
+  `DocumentKGPaneRoute.refreshKnowledgeScript` once, never `webView.reload()`
+  (`DocumentKGPaneRouteTests.testKnowledgeMutationRefreshesThePageInPlace`, a source check; the Swift tests were not
+  built or run). *Not built:* the "single click selects, double click opens" comment on #1857.
 
 ### Acceptance (end to end, on a scratch library)
 

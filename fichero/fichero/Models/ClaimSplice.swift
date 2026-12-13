@@ -3,7 +3,7 @@ import FicheroAPIClient
 extension ClaimStore {
     /// The scope the store is currently loaded against. Determines which query
     /// `reload()` re-issues and which change events the store reacts to.
-    enum Scope: Equatable {
+    enum Scope: Hashable {
         case none
         case document(String)
         case entity(String)

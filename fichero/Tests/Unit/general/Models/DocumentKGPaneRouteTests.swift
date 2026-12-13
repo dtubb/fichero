@@ -280,4 +280,17 @@ final class DocumentKGPaneRouteTests: XCTestCase {
         XCTAssertFalse(script.contains("progress * maxScroll"))
         XCTAssertFalse(script.contains("scrollTop / maxScroll"))
     }
+
+    /// A claim or entity edit made anywhere reaches the open Reader as one in-page call, never a
+    /// `webView.reload()` that would lose scroll and selection (#1857).
+    func testKnowledgeMutationRefreshesThePageInPlace() throws {
+        XCTAssertTrue(DocumentKGPaneRoute.refreshKnowledgeScript.contains("refreshKnowledge"))
+        let source = try AppSource.text("Views/Reader/Knowledge/DocumentKGWebPaneCoordinatorMacOS.swift")
+        let start = try XCTUnwrap(source.range(of: "func followKnowledgeStores()"))
+        let body = String(source[start.lowerBound...].prefix(1500))
+        XCTAssertTrue(body.contains("refreshKnowledgeScript"))
+        XCTAssertTrue(body.contains("claimStore.changeToken"))
+        XCTAssertTrue(body.contains("entityStore.rowsRevision"))
+        XCTAssertFalse(body.contains(".reload()"))
+    }
 }

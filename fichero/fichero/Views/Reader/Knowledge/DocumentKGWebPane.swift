@@ -187,6 +187,7 @@ struct DocumentKGWebPane: NSViewRepresentable {
         context.coordinator.readerPageActivationState = readerPageActivationState
         context.coordinator.library = libraryManager.library(atPath: libraryPath)
         context.coordinator.followSegmentStore()
+        context.coordinator.followKnowledgeStores()
         context.coordinator.windowState = windowState
         context.coordinator.syncSelectedLines(into: webView)
         context.coordinator.syncRegionRules(into: webView)

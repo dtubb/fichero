@@ -212,4 +212,90 @@ final class ClaimStoreGraphTests: XCTestCase {
         XCTAssertEqual(store.changeToken, before + 1)
         XCTAssertEqual(MockTransportURLProtocol.recordedCount(), 1, "only the POST")
     }
+
+    // MARK: - per-scope rows (#4913)
+
+    private static func stubClaims(_ ids: [String]) throws {
+        MockTransportURLProtocol.reset([
+            Stub(
+                pathContains: "/api/claims", method: "GET", status: 200,
+                body: try Self.json([
+                    "items": ids.map { ["id": $0, "text": "hello"] },
+                    "count": ids.count
+                ] as [String: Any])
+            )
+        ])
+    }
+
+    /// Two windows on one library focus two entities: the second load must not replace the first's rows.
+    func testTwoScopesLoadedAtOnceEachReadTheirOwnClaims() async throws {
+        let store = Self.storeWithMockTransport()
+        try Self.stubClaims(["a1", "a2"])
+        await store.loadClaims(forEntity: "entity-a")
+        try Self.stubClaims(["b1"])
+        await store.loadClaims(forEntity: "entity-b")
+
+        XCTAssertEqual(store.claims(for: .entity("entity-a")).map(\.id), ["a1", "a2"])
+        XCTAssertEqual(store.claims(for: .entity("entity-b")).map(\.id), ["b1"])
+        XCTAssertTrue(store.claims(for: .entity("entity-c")).isEmpty)
+    }
+
+    /// A cached load makes its scope the one `claims` and `scope` name, without fetching again.
+    func testACachedLoadMakesItsScopeCurrent() async throws {
+        let store = Self.storeWithMockTransport()
+        try Self.stubClaims(["a1"])
+        await store.loadClaims(forEntity: "entity-a")
+        try Self.stubClaims(["b1"])
+        await store.loadClaims(forEntity: "entity-b")
+        XCTAssertEqual(store.claims.map(\.id), ["b1"])
+
+        await store.loadClaims(forEntity: "entity-a")
+
+        XCTAssertEqual(store.scope, .entity("entity-a"))
+        XCTAssertEqual(store.claims.map(\.id), ["a1"])
+    }
+
+    /// Visiting more entities than the cap evicts the least recently used scope, so `reload()` stays bounded.
+    func testTheLeastRecentlyUsedScopeIsEvictedBeyondTheCap() async throws {
+        let store = Self.storeWithMockTransport()
+        for index in 0...ClaimStore.maxLoadedScopes {
+            try Self.stubClaims(["c\(index)"])
+            await store.loadClaims(forEntity: "entity-\(index)")
+        }
+
+        XCTAssertTrue(store.claims(for: .entity("entity-0")).isEmpty)
+        XCTAssertEqual(store.claims(for: .entity("entity-1")).map(\.id), ["c1"])
+        XCTAssertEqual(store.claims.map(\.id), ["c\(ClaimStore.maxLoadedScopes)"])
+    }
+
+    /// A reload re-reads every scope a window still shows, not only the one loaded last.
+    func testReloadRefreshesEveryLoadedScope() async throws {
+        let store = Self.storeWithMockTransport()
+        try Self.stubClaims(["a1"])
+        await store.loadClaims(forEntity: "entity-a")
+        try Self.stubClaims(["b1"])
+        await store.loadClaims(forEntity: "entity-b")
+
+        try Self.stubClaims(["fresh"])
+        await store.reload()
+
+        XCTAssertEqual(store.claims(for: .entity("entity-a")).map(\.id), ["fresh"])
+        XCTAssertEqual(store.claims(for: .entity("entity-b")).map(\.id), ["fresh"])
+    }
+
+    /// A claim a change event deletes leaves every scope that held it.
+    func testADeletedEventRemovesTheClaimFromEveryScope() async throws {
+        let store = Self.storeWithMockTransport()
+        try Self.stubClaims(["shared", "a1"])
+        await store.loadClaims(forEntity: "entity-a")
+        try Self.stubClaims(["shared", "b1"])
+        await store.loadClaims(forEntity: "entity-b")
+
+        let payload: [String: Any] = ["type": "claim.deleted", "claim_ids": ["shared"], "actor": "user"]
+        let event = try JSONDecoder().decode(ChangeEvent.self, from: JSONSerialization.data(withJSONObject: payload))
+        store.apply(event)
+
+        XCTAssertEqual(store.claims(for: .entity("entity-a")).map(\.id), ["a1"])
+        XCTAssertEqual(store.claims(for: .entity("entity-b")).map(\.id), ["b1"])
+    }
 }

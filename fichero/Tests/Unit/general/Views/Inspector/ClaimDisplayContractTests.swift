@@ -208,10 +208,17 @@ final class ClaimDisplayContractTests: XCTestCase {
 
         let body = try XCTUnwrap(patchBody)
         XCTAssertTrue(
-            body.contains("claims[index] = updated"),
+            body.contains("replaceRow(updated)"),
             "the edited claim replaces itself in place")
+        XCTAssertFalse(body.contains("reload()"), "a patch never reloads the list")
+
+        let helper = try XCTUnwrap(
+            source.components(separatedBy: "func replaceRow(").last)
+            .components(separatedBy: "func removeRows(").first
+        let helperBody = try XCTUnwrap(helper)
         XCTAssertTrue(
-            body.contains("firstIndex(where: { $0.id == claimId })"),
+            helperBody.contains("firstIndex(where: { $0.id == claim.id })")
+                && helperBody.contains("rows[index] = claim"),
             "found by id, so the row keeps its position")
     }
 }
