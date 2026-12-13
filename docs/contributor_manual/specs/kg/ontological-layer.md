@@ -32,6 +32,61 @@ relation, and the sources' own categories, which are kept distinct from the hist
 classes, types or higher-order structures. The earlier line asked for a layer of proposed classes and structures
 that a person would accept or reject; that is withdrawn.
 
+## The entity taxonomy, in one place (owner, 2026-12-13; paraphrased)
+
+The owner ruled that the whole entity taxonomy is written in one canonical place, with pointers everywhere else.
+This is that place. Every other spec that speaks of an entity's type, kind or category points here and defines
+none of it: `kg/kg-entities-and-statements.md` ("Words"), `kg/things-and-their-lives.md`,
+`kg/people-and-lives.md`, `../source/attributes-and-prototypes.md` (section 8), `../source/structured-data.md`,
+`../source/processing-model.md` (section D), `../explore/concepts-and-terms.md` and `../ui/panes-workspaces.md`.
+
+**What an entity is sorted by.** Four things, kept apart, and one thing that is not a sort at all:
+
+| Level | Whose it is | What it holds | Defined |
+|---|---|---|---|
+| **Kind** | the app's, closed | what sort of thing an entity is; an entity carries a set of kinds, or none | the table below; `ontology.kinds.*` |
+| **Category** | the project's, as trees | the historian's finer sorting under a kind (textiles, furniture, books; occupation, rank), each with card fields of its own | "Categories, of things and of people" below; stored by `../source/attributes-and-prototypes.md`, section 8 |
+| **Kind of event, type of relation** | the project's, as lists | baptism, sale, lawsuit; parent of, witness for, owner of | `ontology.events.kinds-are-the-sections`, `ontology.relations.one-list-the-person-extends` |
+| **The sources' category** | the sources' | the status, kinship, office and legal words on the pages, as written | `ontology.sources.categories-in-their-own-words` |
+| **Role** (not a sort of entity) | one statement's | the position held in one statement or act | `ontology.role.is-a-position-in-a-statement` |
+
+**The kinds** (the closed list; changed by a spec change only):
+
+| Kind | Holds | Stored today as (`EntityType`, `models/knowledge.py`) |
+|---|---|---|
+| person | a human being, and only that | `person` |
+| place | a named place of any size | `location` |
+| organisation | an institution, an office, a company, a household; a lineage is an organisation with a category | `organization` |
+| event | something that happened, with roles | `event` |
+| document | a writing spoken of in the sources (a deed, a will), as distinct from a page of the project | not stored |
+| object | a made thing | not stored |
+| building | a house, a church, a mill | not stored |
+| land | a field, an estate, a plot | not stored |
+| image | a picture or a devotional image | not stored |
+| nature | a river, an animal, a crop, a weather event | not stored |
+| spiritual being | a saint, a spirit, a demon, the dead | not stored |
+| no kind | an entity the sources name and nobody has sorted: known by the sources' word | `concept`, `citation` and `other`, folded together (below) |
+
+**Concept, citation and other are folded together** (ruled 2026-12-13, closing this spec's first open question).
+The three old types stop being three. Each of their entities becomes an entity with no kind, known by the word the
+sources use for it, exactly as `ontology.kinds.source-category-stands-without-a-kind` describes, and no picker,
+chip or filter offers concept, citation or other. Nothing is lost by the folding: no statement, mention or link
+changes, and the old value is kept on the entity as where it came from. What a concept or a citation really is
+belongs elsewhere and is reached from the entity by a link a person accepts: an idea the historian tracks is a
+term (`../explore/concepts-and-terms.md`), and a work cited is a reference (`kg.card.kinds-reach-things-and-works`:
+a work is a `Reference`, not a kind). A person may give a folded entity a kind at any time.
+
+**What is not an entity, so has no kind**: a date (a value on a statement or a page), a mention (one form on one
+stretch of one reading), a statement, a term, a reference to a work, a tag. Their definitions are
+`kg/kg-entities-and-statements.md`'s ("Words") and `../source/attributes-and-prototypes.md`'s.
+
+**Where the rest is written**, so this section stays the only definition: how an entity carries several kinds and
+hybrids, below ("Beyond people", "Hybrids"); the card and the category trees,
+`../source/attributes-and-prototypes.md` section 8 and `../source/structured-data.md`; things, their transactions
+and provenance, `kg/things-and-their-lives.md`; people, `kg/people-and-lives.md`; mentions, statements and
+proposals, `kg/kg-entities-and-statements.md`; which recipe step makes which, and the kinds Set Up offers,
+`../source/processing-model.md` section D.
+
 ## Intent (the design)
 
 Three lists, kept apart, each small and each visible:
@@ -284,6 +339,14 @@ statement that used it is still there.
   the sources' word"), linked, given a life page and offered suggestions like any other; no route requires a kind
   or writes `other` for a person to see, and no method fills the kind in unasked beyond a labelled proposal
   (`ontology.kinds.an-entity-has-a-set-of-kinds`). *Test wanted:* test_hybrid_entity.py.
+- `ontology.kinds.concept-citation-other-are-folded` — **[GAP]** (#7377, #1678) server. Ruled 2026-12-13. The types
+  concept, citation and other are folded together: a migration makes each such entity an entity with no kind, known
+  by the sources' word, keeping the old value as where it came from and changing no statement, mention or link. The
+  type list every route and view reads no longer holds the three, a write that names one is read as no kind, and a
+  concept's term or a citation's reference is offered as a link for a person to accept. Acceptance: after the
+  migration a project that had entities of the three types has the same count of entities, statements and
+  mentions, none of the three in the type list, and each folded entity opens with its old word shown.
+  *Test wanted:* test_concept_citation_other_are_folded.py.
 - `ontology.life.one-model-for-every-kind` — **[GAP]** (#7378, #5340) server. The life of an entity of any kind,
   hybrid or with no kind, is one answer in one shape: its record, its page as sections and as the paragraph of
   `kg.para.*` (in the sources' language with its translation, `kg.para.two-paragraphs`), its band and its
@@ -343,8 +406,8 @@ This spec's own steps follow. Server before app; each ships alone.
 ### Stage 1 — Hybrids, one life, and the screens
 
 #### Step 1.1 — The lists as one answer; hybrids and the sources' word alone (#7377)
-- Behaviours: `ontology.today.type-list-and-project-types`, `ontology.kinds.hybrid-is-first-class`, `ontology.kinds.source-category-stands-without-a-kind`
-- Tests: test_ontology_lists_route.py, test_hybrid_entity.py
+- Behaviours: `ontology.today.type-list-and-project-types`, `ontology.kinds.hybrid-is-first-class`, `ontology.kinds.source-category-stands-without-a-kind`, `ontology.kinds.concept-citation-other-are-folded`
+- Tests: test_ontology_lists_route.py, test_hybrid_entity.py, test_concept_citation_other_are_folded.py
 - Size: M
 
 Server. Waits for `kg/people-and-lives.md` Steps 1.2 and 6.1.
@@ -411,6 +474,5 @@ for `kg/people-and-lives.md` Step 4.2 (the grouping and the counts).
 
 ## Open questions for the owner
 
-1. **What becomes of today's `concept`, `citation` and `other` types.** Recommendation: `concept` entities move to
-   terms (`explore/concepts-and-terms.md`), `citation` to references, and `other` becomes "no kind, known by the
-   sources' word", by a migration that changes no statement; decided before Step 1.1.
+1. **What becomes of today's `concept`, `citation` and `other` types.** Ruled by the owner on 2026-12-13: the three
+   are folded together ("The entity taxonomy, in one place", above; `ontology.kinds.concept-citation-other-are-folded`).

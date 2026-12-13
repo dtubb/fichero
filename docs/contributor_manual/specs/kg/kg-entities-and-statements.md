@@ -83,11 +83,12 @@ native graph, timeline and map views.
 ## Words
 
 Which step of a recipe makes a mention, a date, a link or a statement, what each rests on, and how the kinds Set Up
-offers meet the types below is `../source/processing-model.md`, section D. The types are defined here and nowhere else.
+offers meet an entity's kinds is `../source/processing-model.md`, section D. The entity taxonomy (kinds, categories, what is
+not an entity, and the folding of concept, citation and other) is defined in one place, `ontological-layer.md`, "The
+entity taxonomy, in one place"; mention, statement and proposal are defined here.
 
 - **Name** (entity): a person, place, organisation or event the pages name, with one preferred
-  form and every form as written (`names`, `aliases`). Types: `person`, `location`,
-  `organization`, `event`; `concept` only for a thing a project declares; a **date** is a value
+  form and every form as written (`names`, `aliases`). Its kinds are `ontological-layer.md`'s; a **date** is a value
   on a statement or a page, never an entity.
 - **Mention**: one form on one stretch of one page's reading (anchored to the line, #5488).
 - **Statement** (claim): subject, verb, object, each copied from the page, resting on its line,
