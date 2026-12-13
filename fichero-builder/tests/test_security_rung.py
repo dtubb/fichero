@@ -294,7 +294,7 @@ def test_the_security_scan_times_out_at_its_own_budget_not_the_build_timeout(tmp
     monkeypatch.setattr(check_tool, "security_lints", lambda *a, **k: [])
     cfg = check_tool.Config(security={"enforce": False, "dirs": ["x"], "pins": {}, "timeout_s": 77}, build_remote="m4:/gate", build_timeout_s=1800)
     r = check_tool.security(wt, "a", "b", ["x.py"], cfg)
-    assert [t for n, _, t in calls if n == "security"] == [77.0]  # not 1800
+    assert [t for n, _, t in calls if n == "security"] == [77.0 + check_tool.LOCK_GRACE_S]  # its own 77 s plus the ssh grace (local.check.heavy-lock-hold-limit), not 1800
     assert r["ok"] and r["results"][0]["timed_out"]  # an alert row, never a red
 
 
