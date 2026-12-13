@@ -31,11 +31,15 @@ struct ModelsProviderPage: View {
                 LocalRuntimeModelsView(store: localInference, providerType: row.type, showRuntime: full, showServices: full,
                                        modelsTitle: "On-Device Models", hidesEmptyCatalog: false)
             }
-            Section("Models") {
-                if models.isEmpty {
-                    Text("None listed yet.").foregroundStyle(.secondary)
+            if row.takesKey {
+                ModelsChosenModelsSection(row: row, store: store)
+            } else {
+                Section("Models") {
+                    if models.isEmpty {
+                        Text("No model listed yet.").foregroundStyle(.secondary)
+                    }
+                    ForEach(models, id: \.self) { Text($0) }
                 }
-                ForEach(models, id: \.self) { Text($0) }
             }
         }
         .formStyle(.grouped)

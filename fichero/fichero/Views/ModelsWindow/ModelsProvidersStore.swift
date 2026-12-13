@@ -5,7 +5,8 @@ import Foundation
 /// catalog and of the providers the person has added, through the project's `ProviderAPIService`.
 @MainActor @Observable
 final class ModelsProvidersStore {
-    private let service: ProviderAPIService
+    /// The project's provider service; the Add Model sheet draws Settings' model list over it.
+    let service: ProviderAPIService
     private(set) var rows: [ModelsProviderRules.Row] = []
     /// The engine's words when the last read failed; the rows keep their last answer.
     private(set) var failure: String?
@@ -24,6 +25,11 @@ final class ModelsProvidersStore {
     }
     /// The save a paste or an edit of the key field waits on; a newer edit cancels it (`models.providers.key-saves-on-paste`).
     private(set) var pendingKeySave: Task<Void, Never>?
+    /// The models the person chose at each provider, by its type (`models.providers.add-a-model`).
+    private(set) var chosenModels: [String: [Components.Schemas.UserModelResponse]] = [:]
+    /// The engine's id of each added provider, by its type: the model routes take it.
+    private(set) var providerIds: [String: String] = [:]
+
     /// Reads a provider's saved key from the app's Keychain (`ProviderKeyStore`); a test fakes it.
     var readKey: @Sendable (String) -> String? = ProviderKeyStore.key
     /// How long the key field waits after the last change before it saves.
@@ -71,6 +77,35 @@ final class ModelsProvidersStore {
         return true
     }
 
+    /// The engine's id of an added provider; nil when it is not added.
+    func providerId(type: String) async -> String? {
+        if let id = providerIds[type] { return id }
+        let id = try? await service.listProviders().first { $0.providerType == type }?.id
+        providerIds[type] = id
+        return id
+    }
+
+    /// Reads the models chosen at a provider, after an add too.
+    func loadChosenModels(type: String) async {
+        guard let id = await providerId(type: type) else { return }
+        do {
+            chosenModels[type] = try await service.listProviderModels(providerId: id)
+        } catch where error.isCancellationError {
+            return
+        } catch {
+            failure = error.inWords
+        }
+    }
+
+    /// Removes chosen models from a provider (its − or Delete); a model a provider offers can be added again.
+    func removeChosenModels(type: String, ids: Set<String>) async {
+        guard let providerId = await providerId(type: type) else { return }
+        _ = await change("The model could not be removed") {
+            for id in ids { try await self.service.removeModel(providerId: providerId, modelId: id) }
+        }
+        await loadChosenModels(type: type)
+    }
+
     /// Removes an added provider (the sidebar's − or Delete): the engine forgets it and its model list; a key it had stays
     /// in the Keychain for when it is added again. Reads the rows again.
     func remove(type: String) async -> Bool {
@@ -79,7 +114,11 @@ final class ModelsProvidersStore {
                 try await self.service.deleteProvider(provider.id)
             }
         }
-        if removed { await load() }
+        if removed {
+            providerIds[type] = nil
+            chosenModels[type] = nil
+            await load()
+        }
         return removed
     }
 
