@@ -1811,7 +1811,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   2026-12-04 (#6589; trains 003125, 050436, 060446-2, 085413, 132509 were green in 6-42 s over generated contract Swift with no Swift test
   run): no affected suite is green only when the diff changes no `.swift` file under `[check].build_paths`; when it does, the rung runs
   `[check].swift_smoke` on the routed runner and its `selection` says
-  `no suite affected: the smoke set, N suite(s)`; with no `swift_smoke` set it is held (NOT RUN), never green. A run that executed no
+  `no suite affected: the smoke set, N suite(s)`; with no `swift_smoke` set it is held (NOT RUN), never green. 2026-12-13 (#6589; seven trains held, the latest train-20261213-110707): harness.toml sets `swift_smoke` to four fast `FicheroTests` suites, `MacTargetCanaryTests` (the app host), `ContentViewRestoredSelectionTests` (the main window), `SidebarStateTests` (the sidebar) and `ReaderExportFocusedValueTests` (the reader); test `fichero-builder/tests/test_train.py::test_the_committed_swift_smoke_names_existing_suites_and_runs_for_a_diff_with_no_affected_suite`. A run that executed no
   test is NOT RUN, never green. Tests: `fichero-builder/tests/test_train.py::test_an_empty_swift_selection_over_a_compiled_swift_file_runs_the_smoke_set`,
   `::test_an_empty_swift_selection_with_no_compiled_swift_file_skips_the_rung`,
   `::test_an_empty_swift_selection_over_compiled_swift_with_no_smoke_set_is_held_never_green`,
