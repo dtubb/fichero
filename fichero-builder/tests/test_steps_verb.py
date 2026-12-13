@@ -115,10 +115,14 @@ def test_a_second_run_updates_by_title_and_files_nothing_new(env):
     env()
     assert env() == 0
     d = env.db()
-    assert len(d["issues"]) == 3 and len(writes(d, "create")) == 3 and len(writes(d, "edit")) == 3
+    assert len(d["issues"]) == 3 and len(writes(d, "create")) == 3 and len(writes(d, "edit")) == 0  # unchanged: no edit (#7723)
     assert "Depends on: #100" in d["issues"][1]["body"]
+    env.spec.write_text(SPEC.format(status="APPROVED").replace("Size: S", "Size: L"))
+    assert env() == 0  # a changed step is edited, the others are left alone
+    d = env.db()
+    assert len(d["issues"]) == 3 and [c[2] for c in writes(d, "edit")] == ["100"] and "Size: L" in d["issues"][0]["body"]
     acts = [(r["action"], r["step"]) for r in journal.read() if r["event"] == "steps"]
-    assert acts == [("create", "1.1"), ("create", "1.2"), ("create", "2.1"), ("update", "1.1"), ("update", "1.2"), ("update", "2.1")]
+    assert acts == [("create", "1.1"), ("create", "1.2"), ("create", "2.1"), ("update", "1.1")]
     assert all(r["issue"] >= 100 and r["title"] for r in journal.read() if r["event"] == "steps")
 
 
@@ -174,3 +178,46 @@ def test_every_step_issue_carries_the_step_label_and_type_feature_never_a_spec_l
     d = env.db()
     assert [c[2] for c in d["calls"] if c[:2] == ["label", "create"]] == creates
     assert all(c[:2] != ["issue", "edit"] or "--add-label" in c for c in d["calls"][len(d["calls"]) // 2:])
+
+
+def _spec_of_n(n: int) -> str:
+    steps_md = "".join(f"#### Step 1.{i} — s{i}\n- Behaviours: `b{i}`\n- Tests: t\n- Size: S\n\n" for i in range(1, n + 1))
+    return f"# X\n\n> Milestone: big\n\n> **Status: APPROVED by the owner.**\n\n## Build order\n\n### Stage 1 — one\n\n{steps_md}## Test matrix\n"
+
+
+def test_a_sync_of_100_unchanged_steps_is_one_list_and_no_edit(tmp_path, monkeypatch):
+    """#7723: the milestone is listed once; an issue whose body and labels already match is never edited."""
+    from fichero_builder import steps
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    text = _spec_of_n(100)
+    _, parsed = steps.parse(text)
+    numbers = {s["id"]: 1000 + k for k, s in enumerate(parsed)}
+    rows = [{"number": numbers[s["id"]], "title": steps.title_of("big", s), "body": steps.body_of(s, "spec.md", numbers),
+             "labels": [{"name": "type:feature"}, {"name": f"step:{s['id']}"}, {"name": "bug"}]} for s in parsed]
+    labels = [{"name": "type:feature"}, *({"name": f"step:{s['id']}"} for s in parsed)]
+    seen = []
+
+    def fake(gh, *args, **kw):
+        seen.append(args)
+        return json.dumps(rows if args[:2] == ("issue", "list") else labels if args[:2] == ("label", "list") else [])
+    monkeypatch.setattr(steps, "_gh", fake)
+    steps.run("spec.md", say=lambda s: None, text=text)
+    assert [a[:2] for a in seen] == [("issue", "list"), ("label", "list")]
+    assert journal.read() == []
+
+
+def test_a_missing_milestone_is_created_once_then_the_issues(tmp_path, monkeypatch):
+    """#7724: gh refuses a list of a milestone that does not exist: the builder creates it with one call, then files the steps."""
+    from fichero_builder import steps
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    seen = []
+
+    def fake(gh, *args, **kw):
+        seen.append(args)
+        if args[:2] == ("issue", "list"):
+            raise steps.Refused("gh issue list failed: no milestone found")
+        return "https://github.com/o/r/issues/7" if args[:2] == ("issue", "create") else "[]"
+    monkeypatch.setattr(steps, "_gh", fake)
+    steps.run("spec.md", say=lambda s: None, text=_spec_of_n(3))
+    assert [a for a in seen if a[0] == "api"] == [("api", "repos/{owner}/{repo}/milestones", "-f", "title=big")]
+    assert sum(a[:2] == ("issue", "create") for a in seen) == 3

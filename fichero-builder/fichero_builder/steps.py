@@ -95,16 +95,45 @@ def ensure_labels(gh: str, names: list[str], cwd=None) -> list[str]:
     return made
 
 
+def listing(gh: str, slug: str, cwd=None) -> dict[str, dict] | None:
+    """The milestone's issues by exact title, from ONE `gh issue list`; None when the list fails (gh refuses a milestone that does not exist)."""
+    try:
+        rows = json.loads(_gh(gh, "issue", "list", "--milestone", slug, "--state", "all",
+                              "--json", "number,title,body,labels", "--limit", "1000", cwd=cwd) or "[]")
+    except Refused:
+        return None
+    return {r["title"]: r for r in rows}
+
+
+def ensure_milestone(gh: str, slug: str, cwd=None) -> None:
+    """The builder owns build-order milestones (#7724): one create; one that exists already (422 already_exists) is fine."""
+    try:
+        _gh(gh, "api", "repos/{owner}/{repo}/milestones", "-f", f"title={slug}", cwd=cwd)
+    except Refused as e:
+        if "already_exists" not in str(e):
+            raise Refused(f"the milestone {slug} is missing and could not be created: {e}") from None
+
+
+def _names(labels) -> set[str]:
+    return {x["name"] if isinstance(x, dict) else x for x in labels or []}
+
+
 def run(spec_path, *, gh: str = "gh", dry_run: bool = False, say=print, cwd=None, text: str | None = None) -> None:
-    """`text` is the spec's content when it is not the file at spec_path (the landed head's, read from git); `cwd` is the repo gh resolves."""
+    """`text` is the spec's content when it is not the file at spec_path (the landed head's, read from git); `cwd` is the repo gh resolves.
+    One list of the milestone's issues; an issue whose body and labels already match is not touched (#7723)."""
     spec = Path(spec_path)
     slug, steps = parse(spec.read_text() if text is None else text)
     numbers: dict[str, int] = {}
+    have = listing(gh, slug, cwd=cwd)
     if not dry_run:
+        if not have:  # no issue under it yet: the milestone may not exist
+            ensure_milestone(gh, slug, cwd=cwd)
         ensure_labels(gh, ["type:feature", *(f"step:{s['id']}" for s in steps)], cwd=cwd)
+    have = have or {}
     for s in steps:
         title = title_of(slug, s)
-        n = find(gh, slug, title, cwd=cwd)
+        row = have.get(title)
+        n = row["number"] if row else None
         body = body_of(s, spec.as_posix(), numbers)
         labels = f"type:feature,step:{s['id']}"
         if dry_run:
@@ -113,6 +142,9 @@ def run(spec_path, *, gh: str = "gh", dry_run: bool = False, say=print, cwd=None
                 numbers[s["id"]] = n
             continue
         if n:
+            numbers[s["id"]] = n
+            if (row.get("body") or "").strip() == body.strip() and set(labels.split(",")) <= _names(row.get("labels")):
+                continue
             _gh(gh, "issue", "edit", str(n), "--body", body, "--add-label", labels, cwd=cwd)
             action = "update"
         else:
