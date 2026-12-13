@@ -12,8 +12,9 @@
 >
 > **Owns / Does not own.** This spec OWNS the catalogue of tools a step can use: the one list of tools, what each tool
 > says about itself (its name in the designer, what it takes and makes, the kind of model it needs, its release state),
-> the 27 tools no other spec names, and where a person meets a tool by itself. It does NOT own: the names of steps and
-> the designer's screens (`source/recipe-designer.md`); the fields of a tool's settings (`ui/workflow-node-config.md`);
+> the 27 tools no other spec names, and where a person meets a tool by itself. It does NOT own: the words Tool, Ingredients and
+> Makes, how a tool relates to a step, and the names of steps and tools (`source/processing-model.md`, sections A, B,
+> C and F); the designer's screens (`source/recipe-designer.md`); the fields of a tool's settings (`ui/workflow-node-config.md`);
 > the canvas a step's tools are wired on (`ui/workflows.md`); the Recipes window (`ui/recipes-window.md`); how a run
 > goes (`source/recipes-run.md`); the image tools one by one (`source/image-enhancement.md`); the readers
 > (`source/readers.md`); sources with a time line, where the audio and video tools get their source view

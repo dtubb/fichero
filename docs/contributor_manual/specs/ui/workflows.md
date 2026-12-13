@@ -76,7 +76,8 @@ changes for this spec:
   main window opens the Recipes window on that row. The line stays as written until the hiding lands, because the
   code it describes is still mounted. `workflows.bar.scope-uses-the-real-primary-selection` is about the bar, which
   stays, and is not touched by the move.
-- **The words** on screen gain Instructions and Ingredients (`windows-models-recipes-training.md`, "The words").
+- **The words** on screen, and how a saved graph and its nodes relate to a Step and its Tools, are defined in
+  `../source/processing-model.md`, sections A and B.
 
 ## Intent (the design)
 
