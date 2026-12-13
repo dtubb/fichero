@@ -473,6 +473,7 @@ def _scored_row(entry: dict[str, Any]) -> dict[str, Any]:
                          for p in j["per_page"]],
             "measured": j["measured"], "pages_read": j["pages_read"], "pages_total": j["pages_total"],
             "why": j["why"], "pages_per_hour": speed.get("pages_per_hour"), "seconds": speed.get("seconds"),
+            "peak_memory_gb": speed.get("peak_memory_gb"),
             "wer": wer_over(j["per_page"]) if j["measured"] else None}
 
 
@@ -503,12 +504,19 @@ def _rank(rows: list[dict[str, Any]], material: str, volume: int) -> list[dict[s
     return ranked
 
 
-def recommend(rows: list[dict[str, Any]], *, volume: int, noise_band: float) -> dict[str, Any] | None:
+def recommend(rows: list[dict[str, Any]], *, volume: int, noise_band: float,
+              mac_memory_gb: float | None = None) -> dict[str, Any] | None:
     """What Set Up recommends from the measured rows (`source.recipe.reader-tiers.frontier-on-the-try-pages`, #5922):
     the reader that reads best by more than the project's noise band; when a local or cheaper reader is within the
     band of the best, that one, and the reason is said in words. Cost is shown per page and for the whole set. Only
-    measured rows are weighed; none measured, no recommendation."""
-    measured = [r for r in rows if r.get("measured") and r.get("cer") is not None]
+    measured rows are weighed; none measured, no recommendation. A local reader whose measured peak memory
+    (`peak_memory_gb`) leaves less than `assemble.MEMORY_HEADROOM_GB` free on this Mac is not weighed."""
+    from fichero_server.recipes.assemble import MEMORY_HEADROOM_GB
+    from fichero_server.recipes.train_offers import this_mac_memory_gb
+
+    room = (this_mac_memory_gb() if mac_memory_gb is None else mac_memory_gb) - MEMORY_HEADROOM_GB
+    measured = [r for r in rows if r.get("measured") and r.get("cer") is not None
+                and not (r.get("local") and (r.get("peak_memory_gb") or 0.0) > room)]
     if not measured:
         return None
     best = min(measured, key=lambda r: r["cer"])
@@ -519,8 +527,9 @@ def recommend(rows: list[dict[str, Any]], *, volume: int, noise_band: float) -> 
         return math.inf if value is None else value
 
     # Within the band the cheapest for the whole set wins, an unpriced reader after every priced one (never as $0), and
-    # at an equal cost the one on this Mac, then the better reading.
-    chosen = min(within, key=lambda r: (price(r), not r.get("local"), r["cer"]))
+    # at an equal cost the one on this Mac, then the faster, the one needing less memory, the better reading.
+    chosen = min(within, key=lambda r: (price(r), not r.get("local"), -(r.get("pages_per_hour") or 0.0),
+                                        math.inf if r.get("peak_memory_gb") is None else r["peak_memory_gb"], r["cer"]))
     set_cost = (chosen.get("cost_usd") or {}).get("value")
     per_page = None if set_cost is None or not volume else round(set_cost / volume, 4)
     name = chosen.get("name") or "this reader"
@@ -601,7 +610,7 @@ def result(db: Any, library: Path, bakeoff_id: str) -> dict[str, Any]:
                                  "cost_usd", "carbon_g_per_page", "trainable", "size_gb", "material")}
         # A record kept before rows carried a name reads it from the card now (one source: the card).
         row["name"] = c.get("name") or _name_of(c["card"])
-        row.update(cer=None, policy=None, scores={}, per_page=[], pages_per_hour=None, seconds=None,
+        row.update(cer=None, policy=None, scores={}, per_page=[], pages_per_hour=None, seconds=None, peak_memory_gb=None,
                    measured=False, pages_read=None, pages_total=None, why=c["not_scored"], wer=None,
                    granularity=None, lines_per_request=c.get("lines_per_request"))
         if c["not_scored"] is not None:

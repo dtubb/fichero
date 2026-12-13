@@ -228,13 +228,18 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
 - `readers.bakeoff.time-and-memory-beside-error` — **[PARTIAL]** (#6710, #6212 → #6820) each candidate's row carries
   seconds a page (the model's load apart from the reading), and the peak memory of the reading, measured in the run,
   beside CER and WER. Built: the seconds, load included (`evaluation.speed`, `tests/unit/training/test_evaluation_job.py`).
-  Not built: no memory is measured or kept; the load is not apart.
+  Built: the engine's highest sampled resident size while a candidate's pages are read is kept as `peak_memory_gb`
+  on the speed entry and the row (`evaluation.read_peak`, `tests/unit/training/test_evaluation_memory.py`). Not built:
+  the model's load is still inside the seconds.
 - `readers.bakeoff.cheapest-among-equals-on-a-mac` — **[BROKEN]** (#5582 → #6820) among readers within the noise band
   of the best, the recommendation is the cheapest, and for readers that cost nothing "cheapest" is the faster, then
   the one needing less memory, and never one whose measured peak does not fit this Mac. Today `bakeoff.recommend`
   compares price, then local, then CER: of two free readers inside the band it names the lower CER even when the
   other is fifty times faster (checked 2026-11-20). The table's order (`_rank`, `training.ab.fixed-order`) already
   breaks ties by speed and size; the recommendation does not follow it.
+  Built: `bakeoff.recommend` orders price, local, pages an hour, `peak_memory_gb`, then CER, and does not weigh a local
+  reader whose peak leaves less than `MEMORY_HEADROOM_GB` free on this Mac
+  (`tests/unit/recipes/test_reader_tiers_recommendation_5922.py`).
 - `readers.bakeoff.every-measured-specialist-takes-part` — **[GAP]** (#5533 → #6821) every seeded reader measured for the
   project's script and material takes part (they read a page in seconds); the limit of two a kind stays for the slow
   kinds (MLX, cloud). Today `PER_KIND = 2` for Kraken too, so of five Latin-script readers the rules' order admits

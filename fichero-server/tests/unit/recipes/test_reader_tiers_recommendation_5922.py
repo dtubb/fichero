@@ -89,3 +89,31 @@ def test_when_the_best_wins_over_a_close_cheaper_reader_the_sentence_says_by_how
     pick = bakeoff.recommend([FRONTIER, close], volume=400, noise_band=BAND)
     assert pick["card"] == FRONTIER["card"]
     assert "Kraken costs less but reads 1.5 points worse, beyond the 1.0-point noise band." in pick["sentence"]
+
+
+def _timed(card, cer, pages_per_hour, peak_gb=None, *, local=True):
+    return {**row(card, card, cer, 0.0, local=local), "pages_per_hour": pages_per_hour, "peak_memory_gb": peak_gb}
+
+
+def test_of_two_free_readers_in_the_band_the_faster_is_recommended_not_the_lower_cer():
+    slow = _timed("a:slow", 0.020, 30.0)
+    fast = _timed("b:fast", 0.025, 1500.0)
+
+    assert bakeoff.recommend([slow, fast], volume=400, noise_band=BAND)["card"] == "b:fast"
+    assert bakeoff.recommend([fast, slow], volume=400, noise_band=BAND)["card"] == "b:fast"
+
+
+def test_at_an_equal_speed_the_reader_needing_less_memory_is_recommended():
+    big = _timed("a:big", 0.020, 900.0, 6.0)
+    small = _timed("b:small", 0.025, 900.0, 1.5)
+
+    assert bakeoff.recommend([big, small], volume=400, noise_band=BAND, mac_memory_gb=16.0)["card"] == "b:small"
+
+
+def test_a_reader_whose_measured_peak_does_not_fit_this_mac_is_never_recommended():
+    too_big = _timed("a:big", 0.020, 5000.0, 7.5)
+    fits = _timed("b:fits", 0.025, 100.0, 2.0)
+
+    assert bakeoff.recommend([too_big, fits], volume=400, noise_band=BAND, mac_memory_gb=8.0)["card"] == "b:fits"
+    assert bakeoff.recommend([too_big], volume=400, noise_band=BAND, mac_memory_gb=8.0) is None
+    assert bakeoff.recommend([too_big], volume=400, noise_band=BAND, mac_memory_gb=16.0)["card"] == "a:big"

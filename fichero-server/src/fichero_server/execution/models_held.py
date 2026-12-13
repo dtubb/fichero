@@ -13,13 +13,14 @@ _RSS_SECONDS = 5.0
 _RSS_FORGET_SECONDS = 60.0
 
 
-def process_bytes(pid: int | None) -> int | None:
-    """The resident size of another process, from `ps` (cached for a few seconds: the popover asks every moment); None unknown."""
+def process_bytes(pid: int | None, *, fresh: bool = False) -> int | None:
+    """The resident size of another process, from `ps` (cached for a few seconds: the popover asks every moment, `fresh`
+    asks again); None unknown."""
     if not pid:
         return None
     now = time.monotonic()
     seen = _RSS.get(pid)
-    if seen is not None and now - seen[0] < _RSS_SECONDS:
+    if seen is not None and now - seen[0] < _RSS_SECONDS and not fresh:
         return seen[1]
     try:
         out = subprocess.run(["/bin/ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True, timeout=2).stdout.strip()
