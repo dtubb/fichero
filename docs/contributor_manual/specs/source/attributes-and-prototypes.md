@@ -675,6 +675,10 @@ overriding it; the effective prototype and the origin of every value asserted pe
     may propose a category tree to accept or edit before anything runs; nowhere else proposes classes.
 14. (2026-11-30) No starter tree ships into a project. The plan proposes a tree in the project's language and
     material; a small library of generic, language-neutral starter trees may be offered, never imposed.
+15. (2026-12-13) A recipe step may propose tags. Tagging is an optional step of a recipe (Propose Tags): it proposes
+    tags such as "has a map" or "damaged" on pages, from the project's list first, and a person accepts or rejects
+    each, like any other attribute a run proposes. Nothing is tagged unasked. The step is
+    `processing-model.md`'s (section I, `processing.optional.propose-tags`); what a tag is stays here (`proto.tags.*`).
 
 ## Open questions for the owner
 
@@ -685,8 +689,6 @@ overriding it; the effective prototype and the origin of every value asserted pe
    write; the library's copy is Fichero's, the original is the person's.
 3. **The star: keep it separate, or make "Starred" one of the tags?** Lean: keep it separate, as
    today (one path for each: the star is a mark, a tag is a word).
-4. **Can a recipe step propose tags** (for example, a reader that tags pages "has a map", "damaged")?
-   Lean: yes, as proposals the person accepts, like any other attribute a run proposes.
 
 The six questions asked on 2026-11-30 for sections 7 and 8 were answered by the owner that day and are removed; the
 answers are rulings 8 to 14 above.

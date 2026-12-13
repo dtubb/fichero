@@ -303,7 +303,8 @@ source view for audio and video (`source/audio-and-video-sources.md`).
    To JSON), the two sinks (Save to Library, Export), the five logic tools (IF, Switch, Loop, Filter, Merge), Custom
    LLM, and the four old image tools (Enhance, Crop, Rotate, Segment), which the newer image tools replace?
    Recommended: delete the four old image tools now; keep the others only where a step of a shipped recipe needs one,
-   and delete the rest.
+   and delete the rest. The owner asked on 2026-12-13 what each is and whether any should be built: each is listed
+   with its purpose, the step it would serve and a recommendation in `processing-model.md`, section K. Still open.
 2. **Tool names in a person's words.** The designer has a table of names for steps and none for tools, and several
    tools and two groups are in the builder's words (LLM, Utility, Write KG, KG Persist / Finalize, ReAct Agent).
    Recommended: one table of tool names in `source/recipe-designer.md` beside the steps' table, ruled with it.
