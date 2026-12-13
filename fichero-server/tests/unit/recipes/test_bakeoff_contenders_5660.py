@@ -56,11 +56,11 @@ def claude_row(app_db):
     return row
 
 
-def test_each_kind_takes_part_two_at_most_and_no_fixed_ranking(app_db, apple_here):
+def test_each_slow_kind_takes_part_two_at_most_and_no_fixed_ranking(app_db, apple_here):
     """Ruled 2026-10-11: the bake-off decides, not the rules' top three; at most two of each kind take part."""
     named = _named()
     assert all(c["role"] == "contender" and c["rule_rank"] is None for c in named.values())
-    assert [c for c in named if c.startswith("kraken:")] == [PPOCR, MEDIEVAL]  # not McCATMuS: two of a kind
+    assert {PPOCR, MEDIEVAL, MCCATMUS} <= {c for c in named if c.startswith("kraken:")}  # no cap of two on Kraken
     contenders = named
     assert {APPLE, SEVEN, "anthropic:claude@settings"} <= set(contenders)
     assert len([c for c in named if c.startswith("mlx:")]) <= 2
@@ -171,3 +171,14 @@ def test_score_lines_counts_found_checked_and_extra():
     checked = [[0.1, 0.10, 0.8, 0.03], [0.1, 0.20, 0.8, 0.03]]
     found = [[0.09, 0.095, 0.82, 0.04], [0.0, 0.5, 1.0, 0.4]]  # the first line, and a box round a whole block
     assert bakeoff.score_lines(found, checked) == {"found": 1, "checked": 2, "extra": 1}
+
+
+def test_every_kraken_reader_that_runs_here_and_fits_the_project_takes_part(app_db, apple_here):
+    a = Answers(purposes=("transcribe",), languages=frozenset({"es"}), scripts=frozenset({"Latn"}),
+                materials=("handwriting",), mac_memory_gb=32)
+    cards = list(all_seed_cards())
+    taking = {c["card"] for c in bakeoff.candidates(a, cards, volume=100)}
+    fitting = [c.id for c in cards if bakeoff._family(c) == "kraken" and c.runs_here
+               and bakeoff._refusal(bakeoff.STEP, bakeoff.replace(c, jobs=frozenset({bakeoff.STEP})), a, a.material) is None]
+    assert len(fitting) > bakeoff.PER_KIND
+    assert set(fitting) <= taking

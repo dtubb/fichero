@@ -209,8 +209,8 @@ def candidates(a: Answers, cards: list[Card], *, volume: int, sample_pages: int 
                named: list[str] | None = None) -> list[dict[str, Any]]:
     """The readers that take part (ruled 2026-10-11: no fixed ranking decides; the bake-off does): from everything the
     finder found (the shipped cards, the models here, Kraken's repository, Hugging Face, and the remote endpoints the
-    person has set up), at most `PER_KIND` of each kind (`FAMILIES`: Kraken, Apple Vision, an MLX vision model, a
-    cloud reader), then the Tesseract baseline where it belongs. Within a kind the rules' order only chooses which
+    person has set up), every Kraken reader that runs here and at most `PER_KIND` of each other kind (`FAMILIES`:
+    Apple Vision, an MLX vision model, a cloud reader), then the Tesseract baseline where it belongs. Within a kind the rules' order only chooses which
     take part; the winner is the one measured best. A kind with no model that reads here is listed once, with why
     (not available yet, not on this Mac, the pages stay here). A language with no Kraken reader still has its
     Hugging Face and remote readers. `sample_pages`: each candidate's `run_cost_usd` is what it costs to read the
@@ -237,7 +237,9 @@ def candidates(a: Answers, cards: list[Card], *, volume: int, sample_pages: int 
                                         not c.open_licence, _rank_key(c, material, a)))
         chosen_by_name = [c for c in options if c.id in wanted]
         rest = [c for c in options if c.id not in wanted]
-        taking = chosen_by_name + ([c for c in rest if c.runs_here][:PER_KIND] or rest[:1])
+        here = [c for c in rest if c.runs_here]
+        # Kraken's readers read a page in seconds: every one that fits takes part. The slow kinds keep the cap.
+        taking = chosen_by_name + ((here if family == "kraken" else here[:PER_KIND]) or rest[:1])
         for card in taking:
             out.append(_candidate(card, rule_rank=None, role="contender", volume=volume, remote_allowed=remote,
                                   sample_pages=sample_pages, a=a))
