@@ -38,8 +38,8 @@ extension ContentView {
         // tighter than macOS's: two segments compiled on Mac and timed out the
         // iOS archive.
         navigationSplitColumn
-            .modifier(DecoratedColumnModifier(host: self))
-            .modifier(RequestBusesModifier(host: self))
+            .modifier(ChainSegmentModifier { decorated($0) })
+            .modifier(ChainSegmentModifier { withRequestBuses($0) })
             .adaptiveInspector(placement: inspectorPlacement, isPresented: inspectorIsPresented) {
                 // `.inspector` hosts this content OUTSIDE the tab tree, so the
                 // library environment does NOT inherit (live crash loop,
@@ -547,7 +547,7 @@ extension ContentView {
     /// a compile-time bound, not a stylistic one — do not recombine them.
     @ViewBuilder
     fileprivate func withRequestBuses(_ column: some View) -> some View {
-        // Each segment is its own ViewModifier (`DecoratedColumnModifier`, `RequestBusesModifier`), so the generic
+        // Each segment is its own `ChainSegmentModifier` (`ChainSegmentModifier`), so the generic
         // type does not compose across segments and no getter carries the whole chain on one stack (#7750; this
         // replaces the 2026-08-11 AnyView stopgap for #4331).
         column
@@ -664,21 +664,6 @@ extension ContentView {
                 )
             )
     }
-}
-
-// MARK: - Chain segments
-
-// Each segment of the window's modifier chain is a ViewModifier, so its body is its own graph node evaluated on its
-// own frame; unoptimised in Debug the one nested getter chain sat at the 8 MB main-thread limit (#7750).
-
-private struct DecoratedColumnModifier: ViewModifier {
-    let host: ContentView
-    func body(content: Content) -> some View { host.decorated(content) }
-}
-
-private struct RequestBusesModifier: ViewModifier {
-    let host: ContentView
-    func body(content: Content) -> some View { host.withRequestBuses(content) }
 }
 
 // MARK: - Platform compat

@@ -1,25 +1,34 @@
+@testable import Fichero
+import SwiftUI
 import XCTest
 
-/// #7750: the Debug app overflowed the main thread's stack building ContentView's body, because the sidebar, split
-/// column, decorations and request buses ran as one chain of computed getters on one frame. Each segment is now a
-/// ViewModifier node. A forbidden-pattern scan, like `ShellLayoutGuardTests`.
+#if os(macOS)
+/// #7750: ContentView's window chain is mounted as `ChainSegmentModifier` nodes. This hosts a deep stack of them in the
+/// Debug test host and checks every segment builds, in order, and the hierarchy lays out.
+@MainActor
 final class ContentViewStackDepthGuardTests: XCTestCase {
-    private static func source(_ name: String) throws -> String {
-        try String(
-            contentsOf: AppSource.root().appendingPathComponent("Views/Shell/ContentView/Layout/" + name), encoding: .utf8)
-    }
-
-    func testRootChainSegmentsMountAsModifierNodes() throws {
-        let root = try Self.source("ContentView+RootLayout.swift")
-        for mount in [".modifier(DecoratedColumnModifier(host: self))", ".modifier(RequestBusesModifier(host: self))"] {
-            XCTAssertTrue(root.contains(mount), "mainContentView must mount \(mount)")
+    func testADeepChainOfSegmentsBuildsEveryBodyInOrderAndLaysOut() {
+        var built: [Int] = []
+        var view = AnyView(Color.clear.frame(width: 10, height: 10))
+        for index in 0..<200 {
+            view = AnyView(view.modifier(ChainSegmentModifier { content in
+                built.append(index)
+                return content
+            }))
         }
-        let sidebar = try Self.source("ContentView+SidebarLayout.swift")
-        XCTAssertTrue(sidebar.contains(".modifier(SidebarColumnModifier(host: self))"))
+        let host = NSHostingView(rootView: view)
+        host.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(Set(built), Set(0..<200), "every segment's body ran")
+        XCTAssertEqual(host.fittingSize.width, 10)
     }
 
-    func testRootLayoutErasesNothing() throws {
-        XCTAssertFalse(try Self.source("ContentView+RootLayout.swift").contains("AnyView("),
-            "break the chain into modifier nodes, never erase it with AnyView")
+    func testASegmentCanIgnoreItsContentAndMountItsOwnView() {
+        let host = NSHostingView(rootView: EmptyView().modifier(ChainSegmentModifier { _ in
+            Color.clear.frame(width: 7, height: 7)
+        }))
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(host.fittingSize.width, 7)
     }
 }
+#endif

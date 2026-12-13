@@ -31,7 +31,7 @@ extension ContentView {
     /// The sidebar column, mounted through a modifier node so its VStack and modifier chain evaluate on their own
     /// frame, not inside `navigationSplitColumn`'s (#7750). The modifier ignores the empty content it is given.
     var sidebarContent: some View {
-        EmptyView().modifier(SidebarColumnModifier(host: self))
+        EmptyView().modifier(ChainSegmentModifier { _ in sidebarColumnBody })
     }
 
     @ViewBuilder
@@ -253,9 +253,4 @@ extension ContentView {
             paneListRow(windowState.focusedPaneLeaf.map { activePaneList.focusing($0) } ?? activePaneList)
         }
     }
-}
-
-private struct SidebarColumnModifier: ViewModifier {
-    let host: ContentView
-    func body(content: Content) -> some View { host.sidebarColumnBody }
 }
