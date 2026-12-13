@@ -10,6 +10,9 @@ struct SearchResult: Identifiable, Codable {
     let metadata: [String: AnyCodable]
     let highlights: [String]?  // Highlighted text snippets
     let transcriptExcerpts: [Components.Schemas.SearchExcerpt]
+    /// The page's segments whose reading holds the match (engine `segment_ids`),
+    /// in reading order. Empty for a page with no readings or an older engine.
+    let segmentIds: [String]
 
     enum CodingKeys: String, CodingKey {
         case documentId = "document_id"
@@ -18,6 +21,7 @@ struct SearchResult: Identifiable, Codable {
         case metadata
         case highlights
         case transcriptExcerpts = "transcript_excerpts"
+        case segmentIds = "segment_ids"
     }
 
     init(
@@ -26,7 +30,8 @@ struct SearchResult: Identifiable, Codable {
         contentPreview: String?,
         metadata: [String: AnyCodable],
         highlights: [String]?,
-        transcriptExcerpts: [Components.Schemas.SearchExcerpt] = []
+        transcriptExcerpts: [Components.Schemas.SearchExcerpt] = [],
+        segmentIds: [String] = []
     ) {
         self.documentId = documentId
         self.score = score
@@ -34,6 +39,7 @@ struct SearchResult: Identifiable, Codable {
         self.metadata = metadata
         self.highlights = highlights
         self.transcriptExcerpts = transcriptExcerpts
+        self.segmentIds = segmentIds
     }
 
     init(from decoder: Decoder) throws {
@@ -47,6 +53,7 @@ struct SearchResult: Identifiable, Codable {
             [Components.Schemas.SearchExcerpt].self,
             forKey: .transcriptExcerpts
         ) ?? []
+        segmentIds = try container.decodeIfPresent([String].self, forKey: .segmentIds) ?? []
     }
 }
 

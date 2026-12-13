@@ -31,6 +31,14 @@ final class SearchResponseDecodingTests: XCTestCase {
         XCTAssertEqual(result.transcriptExcerpts.count, 0)
     }
 
+    /// The engine's `segment_ids` decode in order; absent means none (#7203).
+    func testSearchResultDecodesSegmentIds() throws {
+        let with = Data(#"{"document_id":"d","score":1,"metadata":{},"segment_ids":["s2","s1"]}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(SearchResult.self, from: with).segmentIds, ["s2", "s1"])
+        let without = Data(#"{"document_id":"d","score":1,"metadata":{}}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(SearchResult.self, from: without).segmentIds, [])
+    }
+
     /// Optional fields absent stay nil; the excerpt array still defaults to [].
     func testSearchResultOptionalFieldsAbsent() throws {
         let json = Data("""
