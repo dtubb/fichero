@@ -41,12 +41,10 @@ struct SearchStoreTests {
         await store.performSearch(query: "cat") { type in
             types.append(type)
             if type == "hybrid" { seenWhileWaiting = store.results.map(\.documentId) }
-            var r = self.response(query: "cat")
-            r = SearchResponse(
+            return SearchResponse(
                 results: [SearchResult(documentId: type, score: 1, contentPreview: nil, metadata: [:], highlights: nil)],
                 count: 1, totalResults: 1, query: "cat", searchType: type, executionTimeMs: 0,
                 hasMore: false, filtersApplied: nil, suggestions: nil)
-            return r
         }
         #expect(types == ["fulltext", "hybrid"])
         #expect(seenWhileWaiting == ["fulltext"])
