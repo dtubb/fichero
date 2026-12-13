@@ -151,11 +151,17 @@ enum ModelsProviderRules {
         return (all.filter(\.isLocal), all.filter { !$0.isLocal })
     }
 
-    /// What the provider page offers for the key, by the row's state: nothing for a provider that takes none, Replace and
-    /// Remove with a key saved, Save without one.
+    /// What the provider page's key field offers besides typing, by the row's state: Remove Key with a key saved, nothing
+    /// else. A paste saves and replaces the key, and a saved key is tested by itself (`models.providers.key-saves-on-paste`).
     static func keyActions(_ row: Row) -> [String] {
-        guard row.takesKey, row.isAdded else { return [] }
-        return row.state == .needsKey ? ["Save to Keychain"] : ["Replace Key", "Remove Key", "Test"]
+        guard row.takesKey, row.isAdded, row.state != .needsKey else { return [] }
+        return ["Remove Key"]
+    }
+
+    /// A saved key as the page shows it: four dots and its last four characters, or dots alone for a short key.
+    static func masked(_ key: String?) -> String? {
+        guard let key, !key.isEmpty else { return nil }
+        return key.count > 8 ? "••••" + key.suffix(4) : "••••"
     }
 
     /// The local runtime's own controls a provider page carries (`models.providers.settings-links-here`): the app's managed

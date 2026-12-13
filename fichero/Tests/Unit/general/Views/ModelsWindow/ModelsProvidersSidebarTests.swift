@@ -137,12 +137,18 @@ import Testing
         )[0]
     }
 
-    @Test func aProviderWithoutAKeyOffersSaveOnly() {
-        #expect(ModelsProviderRules.keyActions(row(hasKey: false)) == ["Save to Keychain"])
+    /// `models.providers.key-saves-on-paste`: pasting saves, so a provider without a key offers no button at all.
+    @Test func aProviderWithoutAKeyOffersNoButtonBecausePastingSaves() {
+        #expect(ModelsProviderRules.keyActions(row(hasKey: false)).isEmpty)
     }
 
-    @Test func aProviderWithAKeyOffersReplaceRemoveAndTest() {
-        #expect(ModelsProviderRules.keyActions(row(hasKey: true)) == ["Replace Key", "Remove Key", "Test"])
+    /// Editing the field replaces the key and a saved key is tested by itself, so Remove Key is the one action left.
+    @Test func aProviderWithAKeyOffersRemoveKeyOnly() {
+        #expect(ModelsProviderRules.keyActions(row(hasKey: true)) == ["Remove Key"])
+    }
+
+    @Test func aProviderNotAddedOffersNone() {
+        #expect(ModelsProviderRules.keyActions(row(added: false, hasKey: true)).isEmpty)
     }
 
     @Test func aProviderThatTakesNoKeyOffersNone() {

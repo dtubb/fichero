@@ -2,8 +2,8 @@ import FicheroAPIClient
 import SwiftUI
 
 /// One added provider's page in the Models window's detail pane (`models.providers.detail`, #6588): its state, the key
-/// (save, replace, remove, test), where it runs and its models. The form has its own width, so how long the words are
-/// never decides its layout (#7337).
+/// (saved as it is pasted, tested by itself, removed with ⌫ or its menu), where it runs and its models. The form has its
+/// own width, so how long the words are never decides its layout (#7337).
 struct ModelsProviderPage: View {
     let row: ModelsProviderRules.Row
     let store: ModelsProvidersStore
@@ -13,13 +13,8 @@ struct ModelsProviderPage: View {
     /// provisioning and services from it. Nil draws none.
     var localInference: LocalInferenceStore?
     @State private var key = ""
-    @State private var testResult: String?
-    @State private var isWorking = false
-    @State private var saveNote: String?
-    @FocusState private var keyFocused: Bool
 
     var body: some View {
-        let actions = ModelsProviderRules.keyActions(row)
         Form {
             Section {
                 ModelsProviderHeader(row: row)
@@ -29,21 +24,7 @@ struct ModelsProviderPage: View {
                 LabeledContent("Where it runs", value: ModelsProviderRules.whereItRuns(row))
             }
             if row.takesKey {
-                Section("Key") {
-                    SecureField(actions.contains("Replace Key") ? "Paste a new key" : "Paste your API key", text: $key)
-                        .focused($keyFocused)
-                        .onSubmit { Task { await saveKey() } }
-                        .onChange(of: keyFocused) { _, focused in if !focused { Task { await saveKey() } } }
-                        .accessibilityIdentifier("models.provider.key")
-                    HStack {
-                        ForEach(actions.filter { $0 == "Remove Key" || $0 == "Test" }, id: \.self) { action in
-                            Button(action) { Task { await perform(action) } }.disabled(isWorking)
-                        }
-                    }
-                    if let saveNote { Text(saveNote).foregroundStyle(.secondary) }
-                    if let testResult { Text(testResult).foregroundStyle(.secondary) }
-                    if let failure = store.failure { Text(failure).foregroundStyle(.red) }
-                }
+                keySection
             }
             if let localInference, ModelsProviderRules.runtimeControls(row) != .none {
                 let full = ModelsProviderRules.runtimeControls(row) == .runtimeAndModels
@@ -67,26 +48,53 @@ struct ModelsProviderPage: View {
         .accessibilityIdentifier("models.provider.page")
     }
 
-    /// Saves the typed key (Return or leaving the field); nothing typed does nothing.
-    private func saveKey() async {
-        guard !isWorking, ModelsProviderRules.canSave(row, key: key) else { return }
-        isWorking = true
-        defer { isWorking = false }
-        if await store.replaceKey(type: row.type, key: key) {
-            key = ""
-            saveNote = "Key saved"
-            await store.load()
-        } else {
-            saveNote = nil
+    /// The key: a paste or an edit saves it after a short pause and shows it masked, with its test's result at the row's end;
+    /// ⌫ on the empty field or the field's menu removes it; a key that cannot be saved is an alert
+    /// (`models.providers.key-saves-on-paste`).
+    private var keySection: some View {
+        let saved = row.state != .needsKey
+        let mask = store.savedKeys[row.type] ?? (saved ? "••••" : nil)
+        return Section("API Key") {
+            HStack {
+                SecureField("API Key", text: $key, prompt: Text(mask ?? "Paste your API key"))
+                    .labelsHidden()
+                    .onChange(of: key) { _, typed in store.keyChanged(type: row.type, key: typed) { key = "" } }
+                    .onKeyPress(.delete) {
+                        guard saved, key.isEmpty else { return .ignored }
+                        Task { await store.removeKey(type: row.type) }
+                        return .handled
+                    }
+                    .contextMenu {
+                        ForEach(ModelsProviderRules.keyActions(row), id: \.self) { action in
+                            Button(action) { Task { await store.removeKey(type: row.type) } }
+                        }
+                    }
+                    .accessibilityIdentifier("models.provider.key")
+                if saved, let check = store.keyChecks[row.type] {
+                    if check == .testing {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text(Self.checkWords(check)).foregroundStyle(check.isFailure ? .red : .secondary)
+                    }
+                }
+            }
+        }
+        .task(id: row.type) { await store.readSavedKey(type: row.type) }
+        .alert("The key could not be saved", isPresented: Binding(get: { store.keyAlert != nil },
+                                                                 set: { if !$0 { store.keyAlert = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(store.keyAlert ?? "")
         }
     }
 
-    private func perform(_ action: String) async {
-        isWorking = true
-        defer { isWorking = false }
-        switch action {
-        case "Remove Key": if await store.removeKey(type: row.type) { testResult = nil; saveNote = nil; await store.load() }
-        default: testResult = await store.test(type: row.type)
+    /// The saved key's test result, at the end of its row: "Works", or the provider's short reason.
+    static func checkWords(_ check: ModelsProvidersStore.KeyCheck) -> String {
+        switch check {
+        case .testing: "Checking…"
+        case .works: "Works"
+        case .notVerified: "Not checked by the provider"
+        case .failed(let why): why
         }
     }
 }
