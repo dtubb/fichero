@@ -637,6 +637,12 @@ def test_a_base_red_in_the_same_package_the_candidate_is_red_in_is_a_known_red_t
     assert ok is not None and "did not run" not in said, "the same case red on the base in a package it ran is a known base red"
 
 
+def test_a_base_red_named_bare_in_a_package_it_ran_is_a_known_red_not_held(tmp_path, monkeypatch):
+    """#7729: a suite run from its package names `test_x.py::t`; the base's stopped-run check places it as rerun_files does."""
+    ok, said = _stopped_base_world(tmp_path, monkeypatch, "FAILED test_x.py::t - assert\n1 failed in 0.1s", base_fail="FAILED test_x.py::t - assert")
+    assert ok is not None and "did not run" not in said, said
+
+
 def test_a_base_red_in_a_whole_file_group_that_ran_is_a_known_red_and_one_in_a_group_it_never_reached_is_held(tmp_path, monkeypatch):
     """Whole FILES run engine-shaped (root-relative ids), one pytest per top-level package, before the whole dirs."""
     files = ("a/tests/test_g.py", "b/tests/test_h.py")
@@ -672,6 +678,14 @@ def test_a_whole_file_rerun_runs_the_files_in_their_package_and_a_run_of_no_case
     assert ok is None and "NOT RUN" in said
     ok, said = run(["tests/test_gone.py::t"])
     assert ok is None and "test_gone.py" in said, "a file no dir holds is not run, never read as passing"
+
+
+def test_a_case_named_bare_by_a_suite_run_from_its_package_is_placed_and_rerun_never_unplaced(tmp_path, monkeypatch):
+    """#7729: the builder suite runs from fichero-builder/, so its ids lack the tests/ prefix (`test_a.py::t`); trains
+    20261213-021712 and -052427 cancelled on "no whole-tests dir or tree path holds test_security_rung.py"."""
+    run, asked = _rerun_world(tmp_path, monkeypatch, {"ok": False, "stdout_tail": "FAILED test_a.py::t - assert\n1 failed in 0.1s"})
+    ok, said = run(["test_a.py::t"])
+    assert asked == [("p/tests", ("tests/test_a.py",))] and ok is False, said
 
 
 def test_a_whole_file_rerun_judges_the_selected_cases_only_and_proves_them_passing(tmp_path, monkeypatch):

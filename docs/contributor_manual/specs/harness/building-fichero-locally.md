@@ -1383,10 +1383,14 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   shown `PASSED`, and NOT RUN (held) when it executes no case, times out, cannot place a file or does not show the selected cases;
   a run is finished only when every selected package ran (`green_runs` reports `complete`), so a base that stopped at a red package
   judges every candidate red except one that lies in a package the base never reached (that one is held, "did not run"; each
-  failing file is placed in its package the way `rerun_files` does, and a file no package holds is held too) (#7325). Tests: `fichero-builder/tests/test_swift_not_run.py::test_green_runs_says_whether_every_selected_package_ran`,
+  failing file is placed in its package the way `rerun_files` does, and a file no package holds is held too) (#7325). A failing
+  file named relative to the whole-tests dir itself (`test_x.py`, as the builder suite run from `fichero-builder/` names its cases)
+  is placed in the one dir that holds it, by the same `case_homes` in both places; one under two dirs is not placed, never guessed (#7729). Tests: `fichero-builder/tests/test_swift_not_run.py::test_green_runs_says_whether_every_selected_package_ran`,
   `::test_a_base_run_that_stopped_at_its_first_red_package_judges_nothing_in_a_package_it_never_reached`,
   `::test_a_base_red_in_the_same_package_the_candidate_is_red_in_is_a_known_red_though_a_later_package_did_not_run`,
+  `::test_a_base_red_named_bare_in_a_package_it_ran_is_a_known_red_not_held`,
   `::test_a_whole_file_rerun_runs_the_files_in_their_package_and_a_run_of_no_case_is_not_run_never_red`,
+  `::test_a_case_named_bare_by_a_suite_run_from_its_package_is_placed_and_rerun_never_unplaced`,
   `::test_a_whole_file_rerun_judges_the_selected_cases_only_and_proves_them_passing`, `::test_concurrent_reruns_share_no_flag`.
 - `local.train.guards-on-candidate` [OK] (#6589; built 2026-11-26) — a train runs, once on its candidate, the guards its combined diff
   touches (the `local.check.guards-by-diff` rule over base...candidate); a guard red on the candidate and green on the

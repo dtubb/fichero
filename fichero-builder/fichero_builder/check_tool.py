@@ -1435,14 +1435,22 @@ def _by_package(files: list[str]) -> list[list[str]]:
     return list(groups.values())
 
 
+def case_homes(root, dirs, f: str) -> list[tuple[str, str]]:
+    """Where a failing file lies: (whole-tests dir, the file relative to its package) for every dir whose package holds `f`
+    (`tests/test_x.py`); failing that, the ONE dir that holds `f` named relative to the dir itself (`test_x.py`, as a suite run
+    from its package names it, #7729). A bare name under two dirs has no home: never guessed."""
+    homes = [(d, f) for d in dirs if (Path(root) / Path(d).parent / f).is_file()]
+    bare = [(d, f"{Path(d).name}/{f}") for d in dirs if (Path(root) / d / f).is_file()]
+    return homes or (bare if len(bare) == 1 else [])
+
+
 def rerun_files(tree, dirs: tuple, ids: list[str], cfg: Config, timeout_s: float) -> dict:
     """The step search's rerun: the whole file of each failing case id, run the way its suite runs (a whole-tests dir's package
     folder and config; an id that is a tree-root path runs engine-shaped). `unplaced` names the files no dir or root path holds."""
     root, runs, unplaced, by_dir = Path(tree), [], [], {}
     for f in dict.fromkeys(i.split("::")[0] for i in ids):
-        d = next((d for d in dirs if (root / Path(d).parent / f).is_file()), None)
-        if d is not None:
-            by_dir.setdefault(d, []).append(f)
+        if homes := case_homes(root, dirs, f):
+            by_dir.setdefault(homes[0][0], []).append(homes[0][1])
         elif (root / f).is_file():
             by_dir.setdefault("", []).append(f)
         else:
