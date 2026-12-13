@@ -247,6 +247,10 @@ class ProviderCatalogResponse(BaseModel):
     logo_asset: Optional[str]  # Bundled image asset name (e.g., "Providers/OpenAI")
     color: str  # Color name for SwiftUI
     sort_order: int  # Display order (lower = first)
+    # The window's card for it (`models.providers.about-and-link`, #6588): what it is, who makes it, its own page.
+    about: Optional[str] = None
+    made_by: Optional[str] = None
+    homepage_url: Optional[str] = None
 
 
 class ProviderCatalogListResponse(BaseModel):
