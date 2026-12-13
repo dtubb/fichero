@@ -204,7 +204,7 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   (`source.reading.correct-a-line`, fichero-server/tests/unit/api/test_correct_a_line.py), for verdicts
   (`source.check.verdict-recorded`, fichero-server/tests/unit/check/test_check_to_spec.py
   `test_source_check_verdict_recorded`), and for link decisions, read with who and when and with a machine actor's
-  decision left out (`check_set.py` `check_set`, `is_a_person`; fichero-server/tests/unit/kg/test_check_set_from_decisions.py
+  decision left out (`check_set.py` `check_set`, `is_a_person`; fichero-server/tests/unit/knowledge/test_check_set_from_decisions.py
   `test_a_machine_actors_accept_is_not_in_the_set`). Owed: concept marks and spelling groupings, and the one test across
   steps. *Test (to write):* test_corrections_are_apart.py (one correction per step: the
   machine's row is byte-equal after it; a machine actor's write is refused).
@@ -213,8 +213,8 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   builder, the queue and the progress line call it; it reads the states and audit rows a person's actions leave, and
   no second store (`record.check.is-read-from-decisions`, `truth.rule.one-function`). Built for one step, linking:
   `knowledge/check_set.py` `check_set` reads the match-candidate states and merge audit rows, and `split_check_set`
-  cuts them into train, fit and report (fichero-server/tests/unit/kg/test_check_set_from_decisions.py,
-  fichero-server/tests/unit/kg/test_check_set_held_out.py); its other kinds (name, statement, event) are refused by
+  cuts them into train, fit and report (fichero-server/tests/unit/knowledge/test_check_set_from_decisions.py,
+  fichero-server/tests/unit/knowledge/test_check_set_held_out.py); its other kinds (name, statement, event) are refused by
   name. Owed: the same function for readings, names, statements, concept marks and spelling groupings, the cut by
   hand, and the guard. *Test (to write):*
   test_step_ground_truth_reader.py (six steps, one function; a builder that reads another path fails a guard).
@@ -244,7 +244,7 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   report half and (a to b) its range. Below the minimum of held-out units (100 decisions, or 5 pages in each half) it reads "N corrected, not
   enough checked yet" and shows no figure. The line updates as corrections land, and no response says which units were held out.
   Built: the engine's minimum for link decisions only (`knowledge/check_set.py` `held_out_figure`, 100 held-out
-  decisions, "not enough checked yet"; fichero-server/tests/unit/kg/test_check_set_held_out.py
+  decisions, "not enough checked yet"; fichero-server/tests/unit/knowledge/test_check_set_held_out.py
   `test_under_a_hundred_held_out_shows_no_figure`). Owed: the line itself with N, X and its range, the page minimum,
   every other step, and every surface. *Test (to write):*
   test_progress_line.py; CorrectionProgressLineTests.swift (the wordings from a stub answer).
@@ -257,7 +257,7 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   (`record.check.one-in-ten-held-out`). A page checked through for names is drawn whole. Built: both draws on one hash
   and the project's salt in `training/held_out.py` (`falls_held_out`; pages by `draw_on_correction`, decisions by
   `decision_draw`), pinned by fichero-server/tests/unit/training/test_held_out_one_in_ten.py and
-  fichero-server/tests/unit/kg/test_check_set_held_out.py. Owed: the unit read from each step's contract (none exists,
+  fichero-server/tests/unit/knowledge/test_check_set_held_out.py. Owed: the unit read from each step's contract (none exists,
   `stepcontract.every-step-declares-six`), and the whole-page draw for names. *Test (to write):*
   test_held_out_unit_per_step.py (each step draws over its declared unit; the same unit draws the same way twice).
 - `measure.error.per-step-hand-project` — **[GAP]** (#5441, #5545) one engine answer gives, for a step, its error by
