@@ -2840,6 +2840,20 @@ def test_ending_a_start_kills_every_process_in_its_group():
     assert subprocess.run(["pgrep", "-g", str(p.pid)], capture_output=True).returncode == 1, "nothing of the group is left"
 
 
+def test_a_refused_killpg_on_our_own_child_kills_it_instead_of_ending_the_train(monkeypatch):
+    """macOS refuses killpg on a group left with only zombies: a manager-run command at its deadline is killed directly, never an error."""
+    import subprocess
+
+    from fichero_builder import check_tool
+    p = subprocess.Popen(["sleep", "60"], start_new_session=True)
+
+    def refuse(pid, sig):
+        raise PermissionError(1, "Operation not permitted")
+    monkeypatch.setattr(check_tool.os, "killpg", refuse)
+    check_tool._kill_group(p, None)
+    assert p.wait(timeout=10) is not None
+
+
 def test_a_step_red_over_two_sessions_is_sent_max_rounds_times_then_parked_with_every_finding_in_one_alert(state, monkeypatch):
     """local.speed.rounds-are-capped-per-step: the round count is the step's, kept across a manager's retry; the fourth send never happens."""
     lane(state)
