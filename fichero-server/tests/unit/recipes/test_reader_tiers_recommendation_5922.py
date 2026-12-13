@@ -89,3 +89,33 @@ def test_when_the_best_wins_over_a_close_cheaper_reader_the_sentence_says_by_how
     pick = bakeoff.recommend([FRONTIER, close], volume=400, noise_band=BAND)
     assert pick["card"] == FRONTIER["card"]
     assert "Kraken costs less but reads 1.5 points worse, beyond the 1.0-point noise band." in pick["sentence"]
+
+
+def _free(card, cer, seconds, memory_gb=None):
+    return {**row(card, card, cer, 0.0, local=True), "seconds": seconds, "memory_gb": memory_gb}
+
+
+def test_of_two_free_readers_within_the_band_the_faster_is_recommended_even_with_the_higher_error():
+    slow = _free("kraken:slow", 0.020, 500.0)
+    fast = _free("kraken:fast", 0.025, 10.0)
+    assert bakeoff.recommend([slow, fast], volume=400, noise_band=BAND)["card"] == "kraken:fast"
+
+
+def test_at_an_equal_speed_the_free_reader_needing_less_memory_wins():
+    big = _free("kraken:big", 0.020, 10.0, memory_gb=4.0)
+    small = _free("kraken:small", 0.025, 10.0, memory_gb=1.0)
+    assert bakeoff.recommend([big, small], volume=400, noise_band=BAND)["card"] == "kraken:small"
+
+
+def test_a_reader_whose_measured_peak_does_not_fit_this_mac_is_never_recommended():
+    huge = _free("mlx:huge", 0.010, 5.0, memory_gb=24.0)
+    fits = _free("kraken:fits", 0.015, 50.0, memory_gb=2.0)
+    pick = bakeoff.recommend([huge, fits], volume=400, noise_band=BAND, mac_memory_gb=16.0)
+    assert pick["card"] == "kraken:fits"
+    assert bakeoff.recommend([huge], volume=400, noise_band=BAND, mac_memory_gb=16.0) is None
+
+
+def test_a_reader_with_no_seconds_sorts_after_a_timed_one_never_as_instant():
+    untimed = _free("kraken:untimed", 0.010, None)
+    timed = _free("kraken:timed", 0.015, 90.0)
+    assert bakeoff.recommend([untimed, timed], volume=400, noise_band=BAND)["card"] == "kraken:timed"
