@@ -93,3 +93,24 @@ def test_a_stale_thumbnail_is_not_refreshed_while_the_inline_permits_are_taken(c
             route._inline_thumbnail_permits.release()
     client.get(f"/api/storage/thumbnail/{doc.id}")  # a permit is free again: this serves stale and refreshes
     assert client.get(f"/api/storage/thumbnail/{doc.id}").headers["cache-control"] == "max-age=86400"
+
+
+def test_a_refresh_that_never_runs_does_not_take_a_permit(client, db, tmp_path):
+    """The permit is taken inside the background task, so a request dropped before it runs cannot lose one."""
+    from fichero_server.api.routes.system import storage as route
+
+    doc, path = _page(db, tmp_path)
+    assert client.get(f"/api/storage/thumbnail/{doc.id}").status_code == 200
+    now = time.time_ns()
+    os.utime(path, ns=(now + 5_000_000_000, now + 5_000_000_000))
+    free_before = route._inline_thumbnail_permits._value
+    taken = []
+    while route._inline_thumbnail_permits.acquire(blocking=False):
+        taken.append(1)
+    try:
+        route._refresh_thumbnail_then_release(doc, None, None)  # none free: returns without making one and without releasing
+        assert route._inline_thumbnail_permits._value == 0
+    finally:
+        for _ in taken:
+            route._inline_thumbnail_permits.release()
+    assert route._inline_thumbnail_permits._value == free_before

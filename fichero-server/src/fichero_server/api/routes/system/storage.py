@@ -169,9 +169,12 @@ _inline_thumbnail_permits = threading.BoundedSemaphore(2)
 
 
 def _refresh_thumbnail_then_release(doc, package_path, db) -> None:
-    """Make the current thumbnail after a stale one was served; the caller took an inline permit, released here."""
+    """Make the current thumbnail after a stale one was served. The inline permit is taken here, without waiting, so a
+    request dropped before this runs cannot lose one; with none free the refresh is skipped and the next request tries again."""
     from fichero_server.db.storage import ensure_thumbnail
 
+    if not _inline_thumbnail_permits.acquire(blocking=False):
+        return
     try:
         ensure_thumbnail(doc, package_path=package_path, db=db)
     finally:
@@ -239,16 +242,14 @@ async def get_thumbnail(
             from fichero_server.db.storage import last_good_thumbnail, thumbnail_is_being_made
 
             stale = await asyncio.to_thread(last_good_thumbnail, doc, package_path)
+            being_made = await asyncio.to_thread(thumbnail_is_being_made, doc.id)
             if stale is not None:
-                # The refresh takes an inline permit without waiting and gives it back when done; with none free the
-                # refresh is skipped and the next request tries again, so a grid of stale pages cannot queue N jobs.
-                if not await asyncio.to_thread(thumbnail_is_being_made, doc.id) and _inline_thumbnail_permits.acquire(
-                    blocking=False
-                ):
+                # The refresh (a background task) takes an inline permit itself, so a grid of stale pages cannot queue N jobs.
+                if not being_made:
                     background_tasks.add_task(_refresh_thumbnail_then_release, doc, package_path, db)
                 perf["cache_state"] = "stale"
                 return FileResponse(stale, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
-            if await asyncio.to_thread(thumbnail_is_being_made, doc.id):
+            if being_made:
                 perf["cache_state"] = "shed"
                 return JSONResponse(
                     status_code=404,
