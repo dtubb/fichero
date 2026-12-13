@@ -295,10 +295,13 @@ filters Activity by `model:`.
   a plain row, and its table says so in one sentence ("No other Mac shares its projects with this one yet."). One + ▾ / −
   pair sits at the sidebar's foot: + adds a model, a provider or a cluster; − (or Delete) removes the selected provider.
   The toolbar's Add Provider and Add by ID or URL buttons, the "Every … model" rows, the "Add a Cluster…" row and each
-  section's empty "Add Provider…" button are gone. Owed: Found and Work leave the sidebar once the Add Model sheet and the
+  section's empty "Add Provider…" button are gone. A provider's page and count find its models by the local-models routes'
+  runtime, else by its name without the catalog's bracketed note ("MLX (Local)" lists the answer's "MLX" rows; owner
+  2026-12-13: "MLX and Intelligence seem empty"). Owed: Found and Work leave the sidebar once the Add Model sheet and the
   table's filters stand in for them (questions 4 to 6). *Built:* `ModelsSidebarTree`, `ModelsSidebar`,
   `ModelsProvidersStore.remove`, `Item.allClusters`. *Tests:*
-  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsSidebarTreeTests.swift`;
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsSidebarTreeTests.swift` (with
+  `aRuntimesPageAndCountFindItsModelsThoughTheCatalogNamesItDifferently`);
   `ModelsWindowLayoutTests.swift::placesOrder`.
 - `models.search.over-every-model` — **[PARTIAL]** (#6588, owner 2026-11-24) the window's search field filters the list shown
   by name, provider, place or licence, every word needed, ignoring case and accents; the finder's Search Online reaches
