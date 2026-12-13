@@ -3768,6 +3768,12 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     return tid, spec, size, left, area
 
 
+def _train_guard_data(spec: list, repo: str) -> dict:
+    """#7728: head -> the guard data each boarded step's approve keeps as head's copy (guard_data_for at the boarded head)."""
+    steps = {f"{x['id']}/{s['step']}": s for x in load() for s in x.get("steps") or ()}
+    return {x["head"]: guard_data_for({**steps[x["key"]], "head": x["head"]}, repo) for x in spec if x["key"] in steps}
+
+
 def _board(waiting: list, base_tid: str) -> tuple[str, list]:
     """A new train id; the steps `waiting` take its seats (`train_id`, `train_pos`). (tid, the train's spec)."""
     tid = "train-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())) + ("-2" if base_tid else "")
@@ -5749,7 +5755,7 @@ def real_procs(root) -> Procs:
         deadline = time.time() + TRAIN[0].max_run_min * 60
         merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=tip_watch.scans_on_train(TRAIN[0].security_perf, TRAIN[0].scans_at_tip), area=area,
                                                     infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once,
-                                                    owed={x["head"]: x.get("owed") or [] for x in spec})
+                                                    owed={x["head"]: x.get("owed") or [] for x in spec}, guard_data=_train_guard_data(spec, str(repo)))
         cicfg = ci.load(tomllib.loads((root / "harness.toml").read_text()))  # local.ci.*: read each train, so a change needs no restart
         hosted = ci.Hosted(cicfg, str(repo)) if cicfg.train != "off" else None
         base_sha = base or land_tool.resolve_branch(repo, branch)

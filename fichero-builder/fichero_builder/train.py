@@ -1044,11 +1044,13 @@ def _writable(tree) -> None:
 
 
 def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | None = None, base: str = "", scans: bool = False, area: str = "",
-                 infra: bool = False, python_at_once: bool = False, owed: dict | None = None):
+                 infra: bool = False, python_at_once: bool = False, owed: dict | None = None, guard_data: dict | None = None):
     """(merge, rung, rungs_for) over the engine repo, as the ladder runs them: jailed, in a scratch tree of the candidate. `rung` carries
     `touches_swift(head)` for the Swift search; a swift-tests run is cut at `deadline`. `infra` ([train].infra_is_not_red): every command of a
     rung ends at `deadline` (its process group killed), no engine test falls back to this Mac, and a rung that proved nothing returns
-    False with `infra` and `runner` in its facts (`rung(.., retry=True)` is the second try, on a runner the first one did not use)."""
+    False with `infra` and `runner` in its facts (`rung(.., retry=True)` is the second try, on a runner the first one did not use).
+    `guard_data`: head -> the guard DATA files the manager approved for that step (queue.guard_data_for), kept as the candidate's copy
+    at `guards` (#7728)."""
     from fichero_builder import check_tool, jail, journal, land_tool
     cfg = check_tool.load(pinned)
     REPO[0] = str(repo)
@@ -1135,7 +1137,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             stricter = check_tool.stricter_files(repo, base, cand, cfg, pinned) if name == "guards" else ()
             if name == "guards":  # a known-gap row for an endpoint this candidate adds is the candidate's, not the pinned copy (#7196)
                 stricter += tuple(f for f in check_tool.new_route_gap_files(repo, base, cand, cfg, pinned) if f not in stricter)
-            tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")), stricter_from_head=stricter)
+            data = approved_data(cand) if name == "guards" else ()  # #7728: as the step's own ladder judged it
+            tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")), data_from_head=data, stricter_from_head=stricter)
             if name == "whole-tests" and only:  # the step search: the whole file of each named case, on one step alone
                 from fichero_builder import ci
                 r = check_tool.rerun_files(tree, check_tool._whole_tests(files, cfg), list(only), cfg, 1800)
@@ -1156,7 +1159,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     return True, said
                 return None, f"whole-tests: NOT RUN: the rerun did not show the selected cases passing\n{said[-600:]}"
             if name == "guards" and only:
-                g = guards_on(cand, list(only))
+                g = guards_on(cand, list(only), data)
                 return bool(g.get("ok")), "\n".join(f"{x['name']}: {'ok' if x.get('ok') else 'red'}" for x in g.get("results") or [])
             if name == "whole-tests":
                 return whole_on(tree, cand, files)
@@ -1316,11 +1319,29 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def owed_now() -> list:  # what the steps in this selection owe, by head (the spec's `owed`)
         return [t for h in heads_now for t in (owed or {}).get(h, ())]
 
-    def guards_on(sha: str, names: list[str]) -> dict:
-        """Only `names` of the guards, over a scratch tree of `sha` (the train's base)."""
+    def approved_data(cand: str) -> tuple:
+        """#7728: the approved guard data of the steps the candidate holds, where the candidate holds the approved blob; a file two
+        steps approved with different contents, or that the merge changed, stays pinned, one `train` row each."""
+        blob = lambda sha, f: _git(repo, "rev-parse", "--verify", "-q", f"{sha}:{f}").stdout.strip()  # noqa: E731
+        want: dict = {}
+        for h, fs in (guard_data or {}).items():
+            if fs and _git(repo, "merge-base", "--is-ancestor", h, cand).returncode == 0:
+                for f in fs:
+                    want.setdefault(f, set()).add(blob(h, f))
+        out = []
+        for f, blobs in sorted(want.items()):
+            why = "two steps approved different copies" if len(blobs) > 1 else "" if blob(cand, f) in blobs else "the candidate's copy is not the approved one"
+            if why:
+                journal.append("train", id=tid, state="guard-data-pinned", rung="guards", file=f, detail=f"{f}: {why}: the pinned copy judges")
+            else:
+                out.append(f)
+        return tuple(out)
+
+    def guards_on(sha: str, names: list[str], data: tuple = ()) -> dict:
+        """Only `names` of the guards, over a scratch tree of `sha` (the train's base, or the candidate with its approved `data`)."""
         tree = None
         try:
-            tree = check_tool._scratch_tree(repo, sha, pinned, cfg)
+            tree = check_tool._scratch_tree(repo, sha, pinned, cfg, data_from_head=data)
             every = {p.stem for p in Path(tree).glob(cfg.guard_glob)} if cfg.guard_glob else set()
             return check_tool.guards(tree, replace(cfg, guard_skip=frozenset(every - set(names)), min_guards=0))
         finally:
