@@ -82,7 +82,7 @@ One table, so a budget always names its scenario. The engine scenarios extend th
   payload bytes and peak RSS. Today nothing above 200 documents is measured. Acceptance: the four drivers run on the
   build machine in under 4 minutes in total at 5,000 and under 12 at 50,000; a driver whose corpus hash differs is
   refused. Built: the four drivers at 5,000 pages (`FICHERO_PERF_PAGES=50000` for the larger) and rows w11-w14; the corpus
-  entries pin the generator's parameters and `tests/perf_scale.py` makes the rows. A budget whose fix is not built is
+  entries pin the generator's parameters and `tests/perf/test_scale_support.py` makes the rows. A budget whose fix is not built is
   `xfail(strict)` naming its issue. Test: fichero-server/tests/perf/test_scale_listing_perf.py,
   fichero-server/tests/perf/test_scale_search_perf.py, fichero-server/tests/perf/test_scale_segments_perf.py,
   fichero-server/tests/perf/test_scale_event_writes_perf.py.
