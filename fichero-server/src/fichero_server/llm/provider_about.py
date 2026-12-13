@@ -18,8 +18,9 @@ class About(NamedTuple):
 
 ABOUT: dict[str, About] = {
     "apple": About(
-        "Apple's on-device language model, used through the Foundation Models framework on macOS 26 and later. It runs on "
-        "this Mac, so pages never leave it.", "Apple", "https://developer.apple.com/documentation/foundationmodels"),
+        "Apple's Foundation Models framework opens the large language models behind Apple Intelligence to apps, for tasks "
+        "an app chooses. Fichero uses the model on this Mac, so pages never leave it.", "Apple",
+        "https://developer.apple.com/documentation/foundationmodels"),
     "ollama": About(
         "Runs open models such as Llama, Qwen and Gemma on this Mac through a small local server.", "Ollama",
         "https://ollama.com"),
