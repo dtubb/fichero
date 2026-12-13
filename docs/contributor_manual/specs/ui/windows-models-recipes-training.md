@@ -159,12 +159,13 @@ find and add one.
   one `ProviderLogoView`; the logo is decorative and hidden from VoiceOver. *Tests:* ModelsProviderLogosTests.
 - `models.providers.add-page-local-and-cloud` — **[PARTIAL]** (#6588; owner 2026-12-11; app) the Add Provider page lists every
   catalog provider with its logo under "Local" and "Cloud" (by the catalog's local flag), filtered by the sidebar's search;
-  choosing one opens its key or address step in the detail pane and saves to the one key store (#5369). A + in the window's
-  toolbar and an "Add Provider…" button in an empty Local or Cloud section open the same page. *Tests:*
+  choosing one opens its key or address step in the detail pane and saves to the one key store (#5369). The sidebar foot's
+  + ▾ menu opens the same page with Add Provider… (`models.window.sidebar-is-a-tree-of-places`). *Tests:*
   ModelsProviderLogosTests (the sections).
-- `models.providers.add-button-at-sidebar-foot` — **[OK]** (#6588; owner 2026-12-08; app; superseded by the owner's ruling of 2026-12-13, `models.add.one-plus-menu` in `models-and-compute-window.md`: the foot holds one + pop-up and a −, and Provider… is its first entry, opening the same page) the sidebar has an "Add Provider"
-  button at its foot (a + with its label, the macOS sidebar footer). It opens the find-and-add page in the detail pane,
-  never a sheet; the toolbar + and the empty-section button open the same page (`models.providers.add-page-local-and-cloud`). *Built:* the button in the sidebar's bottom inset selects the find page; it opens the add page with step 2.3. The item-to-page rule is `ModelsWindowModel.detail(for:)`. *Test:* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift`.
+- `models.providers.add-button-at-sidebar-foot` — **[OK]** (#6588; owner 2026-12-08, made one + ▾ / − pair 2026-12-13; app) the
+  sidebar's foot holds one + ▾ / − pair (`models.window.sidebar-is-a-tree-of-places`); the + menu's Add Provider… opens the
+  find-and-add page in the detail pane, never a sheet (`models.providers.add-page-local-and-cloud`). *Built:* the foot's
+  menu in `ModelsSidebar` selects the find page. The item-to-page rule is `ModelsWindowModel.detail(for:)`. *Test:* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift`.
 - `models.providers.add` — **[PARTIAL]** (#6588; app) picking an available provider, or the foot button, opens the add flow in the
   detail pane: what the provider is, what it costs, what it reads, then the key (paste, Save to Keychain, Test) on the same
   page. A provider that needs no key (a local runtime) shows Add only. *Built:* `ModelsProviderAddPage` in the detail pane (what it is, cost, what it reads, key field, Save to Keychain through `setAPIKey`, Test after saving) and `ModelsProviderRules.addWords`/`canSave`. *Not built:* a server URL for Ollama and LM Studio. *Tests:* ModelsProvidersAddTests (the words, when Save is offered).

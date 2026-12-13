@@ -41,7 +41,8 @@ struct ModelsPaneView: View {
 
     var body: some View {
         NavigationSplitView {
-            sidebarList
+            ModelsSidebar(item: $item, groups: sidebarGroups, places: places, providers: providers,
+                          addModel: { addsModel = true }, addCluster: { addsCluster = true }, header: { thisMacLine })
                 .alert("Delete this model?", isPresented: deleting, presenting: store?.pendingDelete) { row in
                     Button("Delete", role: .destructive) { Task { await store?.confirmDelete(row) } }
                     Button("Cancel", role: .cancel) { store?.pendingDelete = nil; store?.deleteWarning = nil }
@@ -77,16 +78,6 @@ struct ModelsPaneView: View {
                     .accessibilityIdentifier("models.toolbar.searchOnline")
             }
             ToolbarItem {
-                Button { item = ModelsWindowModel.addButtonItem } label: { Label("Add Provider", systemImage: "plus.circle") }
-                    .help("Add Provider")
-                    .accessibilityIdentifier("models.toolbar.addProvider")
-            }
-            ToolbarItem {
-                Button { addsModel = true } label: { Label("Add by id or URL…", systemImage: "plus") }
-                    .disabled(store == nil)
-                    .accessibilityIdentifier("models.toolbar.add")
-            }
-            ToolbarItem {
                 Button { showsInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
                     .accessibilityIdentifier("models.toolbar.inspector")
             }
@@ -117,86 +108,11 @@ struct ModelsPaneView: View {
 
     // MARK: Sidebar
 
-    private var sidebarList: some View {
-        List(selection: $item) {
-            Section { thisMacLine }
-            ForEach(sidebarGroups, id: \.section) { group in
-                Section {
-                    ForEach(group.entries, id: \.item) { entry in
-                        if entry.item == .huggingFaceJobs { clusterRows }
-                        Label(entry.title, systemImage: entry.icon)
-                            .badge(entry.badge)
-                            .tag(entry.item)
-                            .accessibilityIdentifier("models.sidebar.\(entry.item.identifier)")
-                    }
-                    sectionTail(group.section, isEmpty: group.entries.count <= 1)
-                } header: {
-                    Text(group.section.title)
-                } footer: {
-                    if let hint = group.section.hint {
-                        Text(hint).font(.caption).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("models.sidebar.\(group.section.rawValue).hint")
-                    }
-                }
-            }
-        }
-        .navigationSplitViewColumnWidth(min: 190, ideal: 220)
-        // The macOS sidebar footer: Add Provider opens the find-and-add page in the detail pane
-        // (`models.providers.add-button-at-sidebar-foot`).
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button { item = ModelsWindowModel.addButtonItem } label: { Label(ModelsProviderRules.addButtonTitle, systemImage: "plus") }
-                .buttonStyle(.borderless)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .accessibilityIdentifier("models.sidebar.addProvider.button")
-        }
-    }
-
-    /// What a section adds after its fixed rows: Local and Cloud their catalog providers, Shared its empty words when no
-    /// other Mac shares with this one, Clusters the Add a Cluster… button.
-    @ViewBuilder private func sectionTail(_ section: ModelsWindowModel.Section, isEmpty: Bool) -> some View {
-        switch section {
-        case .local, .cloud: providerRows(section)
-        case .shared:
-            if isEmpty, let words = section.emptyWords {
-                Text(words).font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("models.sidebar.shared.empty")
-            }
-        case .clusters: ModelsClusterSection.addButton { addsCluster = true }
-        default: EmptyView()
-        }
-    }
-
-    /// One row per cluster set up for this Mac (ACENET's from the cluster list), before Hugging Face Jobs.
-    private var clusterRows: some View { ModelsClusterSection(clusters: clusters) }
-
-    /// The providers the engine's catalog names that the person has added, with their state, in Local or Cloud by the
-    /// catalog's local flag; the ones not added are found through search or the Add Provider page
-    /// (`models.providers.in-sidebar`, `models.providers.find`).
-    @ViewBuilder private func providerRows(_ section: ModelsWindowModel.Section) -> some View {
+    /// The places' tree: Local and Cloud with the providers added (every one while searching), Clusters, Shared.
+    private var places: [ModelsSidebarTree.Node] {
         let split = ModelsProviderRules.sidebarSplit(providers?.rows ?? [], query: search)
-        let rows = section == .local ? split.local : split.cloud
-        ForEach(rows) { row in
-            Label { Text(row.name) } icon: { ProviderLogoView(row: row, size: 18) }
-                .badge(row.state.needsYou ? Text(row.state.words) : Text?.none)
-                .tag(ModelsWindowModel.Item.providerPage(row.type))
-                .accessibilityIdentifier("models.sidebar.providerPage.\(row.type)")
-        }
-        if section == .cloud, let failure = providers?.failure {
-            Text("Providers could not be read: \(failure)")
-                .font(.caption).foregroundStyle(.red)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-                .help(failure)
-                .accessibilityIdentifier("models.sidebar.providers.failure")
-        } else if providers != nil, rows.isEmpty, search.isEmpty {
-            Text(section == .local ? "No local provider added yet" : "No cloud provider added yet")
-                .font(.caption).foregroundStyle(.secondary)
-            Button { item = ModelsWindowModel.addButtonItem } label: { Label("Add Provider…", systemImage: "plus") }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("models.sidebar.\(section.rawValue).addProvider")
-        }
+        return ModelsSidebarTree.places(providers: split.local + split.cloud, clusters: clusters.map { ($0.id, $0.name) },
+                                        otherMacs: [], models: answer.models)
     }
 
     private func loadClusters() async { clusters = await appState.hpcSignInService.listClusters() }
@@ -341,7 +257,8 @@ extension ModelsPaneView {
         )
         .overlay {
             if rows.isEmpty {
-                ContentUnavailableView(ModelsAnswerStore.shared.failure ?? "Nothing here", systemImage: "cpu")
+                ContentUnavailableView(ModelsAnswerStore.shared.failure ?? ModelsSidebarTree.emptyWords(item ?? .allModels),
+                                       systemImage: "cpu")
             }
         }
     }

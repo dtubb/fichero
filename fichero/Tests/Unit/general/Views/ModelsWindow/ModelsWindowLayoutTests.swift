@@ -25,17 +25,18 @@ struct ModelsWindowLayoutTests {
         }
     }
 
-    @Test("each where-it-runs section opens with its place's row; Shared lists each other Mac after it; no This Mac section")
+    /// `models.window.sidebar-is-a-tree-of-places`: each place's row is its heading in the tree, named for the place.
+    @Test("each where-it-runs section opens with its place's heading; Shared lists each other Mac after it; no This Mac section")
     func placesOrder() {
         let sidebar = ModelsWindowModel.sidebar([], otherMacs: ["Studio", "Lab Mac"])
         #expect(!sidebar.map(\.section).contains { $0.rawValue == "thisMac" })
         func titles(_ section: ModelsWindowModel.Section) -> [String]? {
             sidebar.first { $0.section == section }?.entries.map(\.title)
         }
-        #expect(titles(.local) == ["Every local model"])
-        #expect(titles(.shared) == ["Every shared model", "Studio", "Lab Mac"])
-        #expect(titles(.cloud) == ["Every cloud model"])
-        #expect(titles(.clusters) == ["Hugging Face Jobs"])
+        #expect(titles(.local) == ["Local"])
+        #expect(titles(.shared) == ["Shared", "Studio", "Lab Mac"])
+        #expect(titles(.cloud) == ["Cloud"])
+        #expect(titles(.clusters) == ["Clusters", "Hugging Face Jobs"])
         #expect(ModelsWindowModel.Item.otherMac("Studio").section == .shared)
         let studio = ActivityModelEntry(id: "remote|Studio|llama", name: "llama", place: .remote, provider: "Studio")
         #expect(ModelsWindowModel.rows(.otherMac("Studio"), in: [studio, kraken]).map(\.name) == ["llama"])
@@ -148,7 +149,7 @@ struct ModelsWindowLayoutTests {
         #expect(sidebar.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup, .work])
         #expect(sidebar[1].entries.first?.badge == 1)  // chandra failed on this Mac
         #expect(sidebar[3].entries.first?.badge == 1)  // the Anthropic model has no key
-        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [4, 1, 1, 1, 1, 2, 2])
+        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [4, 1, 1, 1, 2, 2, 2])
     }
 
     @Test("each where-it-runs section says what running there means; Shared says so when no other Mac shares")
