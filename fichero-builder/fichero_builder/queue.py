@@ -2417,7 +2417,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
             if action == "retry" and again == "queued" and DRAIN[0] and s["state"] == "done" and not head_:  # a drain starts no check: the step stays done, not sent to a session
                 again = "done"
             s.update(state=again, rounds=0, restarts=0, why="")
-            for k in ("train_red_head", "train_finding"):  # the manager's retry or approve is the one way a train's finding on a head is set aside
+            for k in ("train_red_head", "train_finding", "train_finding_guards"):  # the manager's retry or approve is the one way a train's finding on a head is set aside
                 s.pop(k, None)
             if s.get("fix_rounds", 0) >= MAX_ROUNDS[0]:  # only a manager's answer to the cap's alert sends a capped step again
                 s.pop("fix_rounds"), s.pop("fix_findings", None)

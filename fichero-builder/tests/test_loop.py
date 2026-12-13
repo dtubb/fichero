@@ -1563,9 +1563,13 @@ def test_a_retry_keeps_the_steps_head_and_reruns_the_check_from_the_failed_rung_
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)  # red, every fix round, red again: blocked
     assert steps()["1.1"]["state"] == "blocked" and len(fake.starts) == 1
     a = _alerts()[-1]
+    lanes_ = queue.load()
+    lanes_[0]["steps"][0].update(train_red_head="h1.1", train_finding="red at check_x", train_finding_guards=["check_x"])
+    queue.save(lanes_)
     assert queue.answer(a["id"], "retry")[0] == 0
     s = steps()["1.1"]
     assert s["state"] == "done" and s["head"] == "h1.1" and s["retry_rungs"] is True
+    assert not {"train_red_head", "train_finding", "train_finding_guards"} & set(s), "the retry clears the train's finding with its guards"
     assert [r["detail"] for r in journal.read() if r.get("state") == "retry"][-1].startswith("same head (h1.1)"), "the row names the head, never 'no head'"
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
     assert seen[queue.ROUNDS + 1] is True and steps()["1.1"]["state"] == "landed", "the chain again, the green rungs reusable"
