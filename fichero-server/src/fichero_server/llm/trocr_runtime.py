@@ -17,7 +17,7 @@ from typing import Any, Callable
 
 from fichero_server.core.atomic_json import write_json_atomic
 
-_READER = re.compile(r"^trocr-hf-([A-Za-z0-9_.-]+?)--([A-Za-z0-9_.-]+)$")
+_READER = re.compile(r"^trocr-hf-([A-Za-z0-9_.-]{1,96}?)--([A-Za-z0-9_.-]{1,96})$")
 #: A strip is cut a little wider than the outline, as the economy tool does, so a stroke at the edge is not lost.
 PAD = 6
 
