@@ -93,7 +93,9 @@ def remove_tree(root, tree: str, branch: str) -> str:
     rc, out = landed.sweep_one(root, tree, ref=head)
     if rc:
         return f"kept: {out[-200:]}{note}"
-    gone = name not in ("", "HEAD") and _git(root, "branch", "-D", name).returncode == 0
+    # the branch goes only when the repo's branch of that name is this very head: a jail tree's branch name can match an unrelated owner branch
+    tip = _git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}").stdout.strip() if name not in ("", "HEAD") else ""
+    gone = tip == head and _git(root, "branch", "-D", name).returncode == 0
     return f"removed{', branch ' + name + ' deleted' if gone else ''}{note}"
 
 
@@ -118,12 +120,16 @@ def _retry(lane_id: str, s: dict, a: dict | None, note: str, action: str = "retr
     if a and "retry" in a.get("actions", ()):
         return queue.answer(a["id"], "retry", text=note, only=OURS)[0] == 0
     _set(lane_id, s["step"], ("blocked",), state="parked", blocked_at=None)  # never the console's park: its why would read as a person's, left forever
-    if queue.reorder(lane_id, s["step"], "unpark"):
-        return False
+    noted = False
     if note and s.get("brief") and Path(s["brief"]).is_file():
+        # the note goes on while the step is still parked: set after the unpark, the loop could start it first and lose the answer
         f = journal.STATE / f"retrynote-sweep-{lane_id}-{s['step']}.txt"
         f.write_text(Path(queue.brief_of(s)).read_text().rstrip("\n") + f"\n\n{queue.RETRY_NOTE} {note}\n")
-        _set(lane_id, s["step"], ("queued",), resume_brief=str(f))
+        noted = _set(lane_id, s["step"], ("parked",), resume_brief=str(f))
+    if queue.reorder(lane_id, s["step"], "unpark"):
+        if noted:
+            _set(lane_id, s["step"], ("parked",), resume_brief=None)
+        return False
     return True
 
 

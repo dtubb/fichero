@@ -128,6 +128,28 @@ def test_a_tree_with_unlanded_commits_is_never_removed_without_its_bundle(repo, 
     assert git(repo / "root", "log", "-1", "--format=%s", "FETCH_HEAD") == "unlanded work", "the commits can be had back from the bundle"
 
 
+def test_an_owner_branch_of_the_same_name_is_never_deleted_with_a_jail_tree(repo, monkeypatch):
+    jail = repo / "jail"
+    subprocess.run(["git", "clone", "-q", str(repo / "origin.git"), str(jail)], check=True, capture_output=True)
+    git(jail, "worktree", "add", "-q", "-b", "lane-b", str(repo / "wt-b"), "origin/integration")
+    commit(repo / "wt-b", "b.txt", "b\n", "jail work")
+    owner = commit(repo / "root", "o.txt", "o\n", "owner work")
+    git(repo / "root", "branch", "lane-b", owner)  # the owner's own branch, same name, other commits
+    monkeypatch.setattr(sweep_parked.landed, "sweep_one", lambda root, tree, ref: (0, "removed"))
+    assert sweep_parked.remove_tree(repo / "root", str(repo / "wt-b"), "integration").startswith("removed")
+    assert git(repo / "root", "rev-parse", "lane-b") == owner, "only a branch at this very head goes"
+
+
+def test_a_retry_note_is_on_the_step_before_it_leaves_parked(repo, monkeypatch):
+    step(repo, state="blocked", brief=str(repo / "brief"), why="red")
+    seen = []
+    real = queue.reorder
+    monkeypatch.setattr(queue, "reorder", lambda lane, name, how: seen.append(the().get("resume_brief")) or real(lane, name, how))
+    assert sweep_parked._retry("a", the(), None, "use the spec line 4")
+    assert seen[0] and "use the spec line 4" in Path(seen[0]).read_text(), "the loop can start it the moment it is unparked"
+    assert the()["state"] == "queued" and the()["resume_brief"] == seen[0]
+
+
 def test_spent_fix_rounds_get_one_more_round_on_the_next_model_up(repo):
     step(repo, state="parked", fix_rounds=queue.MAX_ROUNDS[0], fix_findings=["E1 in a.py"], why="fix rounds spent (3 of [loop].max_rounds): ruff red")
     queue.alert("a", "1.1", "fix rounds spent (3 of [loop].max_rounds): ruff red", "", ["retry", "park", "ask-owner"])
