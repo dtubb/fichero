@@ -188,8 +188,10 @@ Each of these is two live paths doing one job. The first stage keeps one and del
 
 - `data.store-wraps-app-endpoints` — **[PARTIAL]** (#3677) every operation the app's views reach has a store
   accessor, and an operation no view reaches says so. *Built:* `scripts/check_endpoint_coverage_matrix.py` holds the
-  store-missing count to a baseline that only shrinks (324 of 1,035 operations at this review). *Not built:* the 324
-  are not sorted into engine-only (allowlisted with a reason) and reached-by-a-view (wrapped).
+  operations no Swift code names to a ledger (`scripts/check_endpoint_coverage_matrix_known_gaps.json`) in which every
+  entry has a class (`app-todo`, `not-for-app`, `merge`, `remove`) and the fields that class needs
+  (`TestEveryLedgerEntryHasAClassAndItsFields`); the guard exits 0. *Not built:* the 113 `app-todo` entries have no
+  store accessor yet, so no view reaches them; wrapping them is open under #3677.
 
 ### Knowledge-graph panes (tier 6 work in this milestone)
 
