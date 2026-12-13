@@ -279,6 +279,8 @@ Rules for every format
   A TEI edition dropped with its scans pairs each of its pages with its scan, each line placed in
   the zone its page break names
   (`fichero-server/tests/unit/importers/test_folder_with_a_tei_edition.py::test_each_scan_carries_exactly_the_lines_of_its_own_pages`).
+  Route: `POST /api/ingest/folder` (app: `ImportService.startFolderImport` in
+  `fichero/fichero/Services/ImportService+Ingest.swift`), `POST /api/documents/import-batch`.
 - `source.format.corpus-sidecars` — **[OK]** (→ #5174, ruled 2026-09-28) two sidecars that are not
   interchange formats still reach their page, through the same folder pairing and `format.import`:
   **a Tesseract `.box` file** (`glyph left bottom right top page`, pixels from the BOTTOM-left) becomes
