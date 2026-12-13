@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import subprocess
+import time
 import types
 
 import pytest
@@ -1643,3 +1644,50 @@ def test_the_train_prune_keeps_a_red_the_tip_run_wrote_for_another_plan_and_clea
         "NavTests.testC()": {"first_seen": 1.0, "line": "l", "base": "b"}}))
     train.base_reds_seen([], None, "", "b2", now=2.0)  # a base run that ran everything and saw no red
     assert set(_json.loads((tmp_path / "base-reds.json").read_text())) == {"UITests.testA()", "_alerted"}
+
+
+def test_a_rung_thread_stuck_past_the_deadline_ends_the_train_timeout_not_a_silent_wait(monkeypatch):
+    """#7730 (trains 20261213-054927 and -071119): reds_of joined its rung threads with no limit, so one stuck rung hung the train
+    until the loop's 75-min kill. Past the deadline the train ends `timeout` while the stuck thread is still out."""
+    import threading
+    release = threading.Event()
+
+    def rung(name, cand, only=(), retry=False):
+        if name == "unit":
+            release.wait(30)
+        return True, f"{name} ok"
+    t0 = time.time()
+    try:
+        res = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda heads: ("c", {}), rung=rung, rungs_for=lambda hs: ["guards", "unit"],
+                              tid="t", deadline=time.time() + 1.5, python_at_once=True)
+    finally:
+        release.set()
+    assert res.result == "timeout" and res.again == ["l/a"] and time.time() - t0 < 10, (res.result, time.time() - t0)
+
+
+def test_a_base_swift_run_that_cannot_get_the_build_lock_by_the_deadline_is_held_with_the_reason_never_red(monkeypatch, tmp_path):
+    """#7730: train-20261213-071119's swift-tests red at 07:39 was judged on the base, whose run waited on the build lock with no
+    deadline (lane checks kept taking it) until 08:15. A lock held by another holder now ends the base run at the train's deadline:
+    the base did not run, the rung is held (no step sent back), and the row says why."""
+    import fcntl
+    from fichero_builder import check_tool
+    lock = tmp_path / "build.lock"
+    red = {"ok": False, "failing": ["FicheroTests/SegmentToolTests/draw()"], "failures": 1, "results": [{}], "stdout_tail": "1 failed"}
+    rung, head, _ = _real_rung(monkeypatch, tmp_path, [], real_kw={"deadline": time.time() + 1.5, "python_at_once": True},
+                               build_lock=str(lock), swift_test_target="FicheroTests")
+    calls = []
+
+    def swift_tests(tree, c, sel, left, **_k):
+        calls.append(sel)
+        if len(calls) == 1:
+            return red
+        with check_tool.build_lock(c):  # the base run's build: as _remote_build takes it
+            return {"ok": True, "results": [{}]}
+    monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
+    with open(lock, "a") as other:
+        fcntl.flock(other, fcntl.LOCK_EX)  # a lane's build holds it throughout
+        t0 = time.time()
+        ok, out = rung("swift-tests", head)
+    assert ok is None and "build lock" in out and "did not run" in out and len(calls) == 2, out
+    assert time.time() - t0 < 6, "ends at the deadline, not when the lock frees"
+    assert getattr(check_tool.TRAIN_LIMIT, "at", None) is None

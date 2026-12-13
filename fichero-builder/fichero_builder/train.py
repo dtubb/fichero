@@ -333,9 +333,13 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             except Exception as e:  # noqa: BLE001 - fail closed: a chain that crashed never reads as "no red" (train-20261203-023248)
                 crashed.append(e)
         if side_by_side or python_at_once:
-            ts = [threading.Thread(target=go, args=(i,), name=f"train-{tid}-{i}") for i, c in enumerate(chains) if c]
+            ts = [threading.Thread(target=go, args=(i,), name=f"train-{tid}-{i}", daemon=True) for i, c in enumerate(chains) if c]
             [t.start() for t in ts]
-            [t.join() for t in ts]
+            for t in ts:  # #7730: a rung thread stuck past the deadline ends the train `timeout`, never a silent wait for the loop's kill
+                while t.is_alive():
+                    t.join(1.0)
+                    if t.is_alive() and deadline is not None and clock() > deadline:
+                        raise OutOfTime(res, t_start)
         else:
             for i, c in enumerate(chains):
                 if c and not late and not crashed:
@@ -901,8 +905,9 @@ def against_base(failing: list[str], out: str, base: str, run_base: Callable[[],
         if known is None:
             b = run_base()
             if not b.get("ok") and not b.get("failing"):  # local.reliable.base-not-run-holds-the-train: held, never the step's red
-                journal.append("train", state="base-not-run", base=base, detail=f"{label}: the base run did not run: {len(failing)} red case(s) not judged")
-                return None, f"{label}: the base {base[:9]} did not run: it judges nothing, the rung is held and no step is sent back\n{out[-2700:]}"
+                why = next(iter((b.get("stdout_tail") or "").strip().splitlines()), "")[:300]  # #7730: the reason, e.g. the build lock
+                journal.append("train", state="base-not-run", base=base, detail=f"{label}: the base run did not run: {len(failing)} red case(s) not judged" + (f" ({why})" if why else ""))
+                return None, f"{label}: the base {base[:9]} did not run: it judges nothing, the rung is held and no step is sent back" + (f" ({why})" if why else "") + f"\n{out[-2700:]}"
             known = [] if b.get("ok") else b["failing"]
             early = bool(b.get("early"))  # judged this once, never kept: it did not run every suite of `only`
             if not early:
@@ -1197,6 +1202,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 journal.append("train", id=tid, state="swift-not-run-retry", runner=other, detail=(r.get("stdout_tail") or "")[:200])
                 r = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left())
                 ran_on = other
+        except TimeoutError as e:  # #7730: the build lock stayed held to the train's deadline: held with the reason, never red
+            return None, f"{name}: NOT RUN: {e}"
         finally:
             check_tool._jail_exit()
             check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local, check_tool.TRAIN_LIMIT.base = None, False, ""
@@ -1373,6 +1380,15 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     def base_swift(suites: list[str]) -> dict:
         from fichero_builder import journal
+        check_tool.TRAIN_LIMIT.at = deadline  # #7730: judged after the rung's own limit is cleared; the base's lock wait ends at the deadline too
+        try:
+            return base_swift_run(suites, journal)
+        except TimeoutError as e:  # train-20261213-071119 waited 36 min for the build lock with no deadline, then the 75-min kill
+            return {"ok": False, "failing": [], "stdout_tail": f"NOT RUN: the base Swift run {e}"}
+        finally:
+            check_tool.TRAIN_LIMIT.at = None
+
+    def base_swift_run(suites: list[str], journal) -> dict:
         return swift_base_run(lambda clean: run_on_base(base, "swift-tests", lambda t: check_tool.swift_tests(t, cfg, suites, left(), clean=clean)),
                               lambda: journal.append("train", id=tid, state="base-crash-clean", base=base, detail="the base's Swift run crashed the test host: rebuilt clean, run once more"))
 

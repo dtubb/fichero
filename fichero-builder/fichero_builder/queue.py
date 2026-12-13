@@ -299,11 +299,13 @@ def train_overdue() -> list[str]:
             continue
         ABANDONED.add(tid)
         train.CANCEL[tid] = lambda: "timed out by the loop"  # should the thread wake, it starts no further run
-        frame = sys._current_frames().get(th.ident)
-        stack = "".join(traceback.format_stack(frame))[-4000:] if frame else "no frame"
+        frames = sys._current_frames()
+        stack = "".join(traceback.format_stack(frames[th.ident]))[-4000:] if th.ident in frames else "no frame"
+        rungs = {t.name: "".join(traceback.format_stack(frames[t.ident]))[-3000:] for t in threading.enumerate()  # #7730: the rung threads
+                 if t.name.startswith(f"train-{tid}-") and t.ident in frames}  # it joins: the one that hangs is named
         keys = [x["key"] for x in spec]
         res = train.Result(id=tid, steps=keys, again=keys, result="timeout")
-        journal.append("train", id=tid, steps=keys, result="timeout", again=keys, seconds=round(_now() - t0, 1), stack=stack,
+        journal.append("train", id=tid, steps=keys, result="timeout", again=keys, seconds=round(_now() - t0, 1), stack=stack, rung_stacks=rungs,
                        detail=f"the loop timed out the train thread {th.name}: alive past {TRAIN[0].max_run_min:g} min with no verdict")
         alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict (its thread hung; the loop "
               f"timed it out); its {len(keys)} step(s) wait for the next train", str(journal.path()), [])
