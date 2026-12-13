@@ -151,6 +151,8 @@ async def test_a_download_reports_its_bytes_as_they_arrive(tmp_path, monkeypatch
     monkeypatch.setattr(mlx_model_store, "get_mlx_runtime", lambda: Runtime())
     monkeypatch.setattr(mlx_model_store.asyncio, "create_subprocess_exec", fake_exec)
     monkeypatch.setattr(mlx_model_store, "DOWNLOAD_PROGRESS_POLL_SECONDS", 0.01)
+    # The test is about the bytes as they arrive; a 7 GB hosted Mac must not refuse the 8 GB model before the download starts.
+    monkeypatch.setattr(MLXModelStore, "require_supported", lambda self, spec: None)
 
     job = await store.start_download("Qwen2.5-VL-3B")
     assert job.total == spec.download_size_bytes, "progress is out of the model's bytes, not 3 steps"
