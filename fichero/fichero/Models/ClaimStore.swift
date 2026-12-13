@@ -19,15 +19,12 @@ import OSLog
 /// surface that keeps its own differently-scoped read resyncs. `ClaimStoreRoutingTests`
 /// sweeps all of `Views/` for direct claim writes.
 ///
-/// Claims are loaded against a scope, and the store keeps the rows of every scope it has loaded
-/// (`claims(for:)`), so two windows on one library showing different entities each read their own
-/// rows (#4913):
-///   • a *document* scope (`loadClaims(forDocument:)`), backed by `/api/claims?source_document_id=…`
-///     (no view calls it today; the document Inspector's Knowledge tab reads `documentKnowledgeGraph`);
-///   • an *entity* scope (`loadClaims(forEntity:)`) — the entity-detail / related
-///     claims panel, backed by `/api/claims?entity_id=…`.
-/// `claims` and `scope` name the scope loaded last; a reader that must not follow another window's
-/// load reads `claims(for:)`.
+/// The store keeps the rows of every scope it loaded (`claims(for:)`), so two windows on one library
+/// showing different entities each read their own rows (#4913):
+///   • a *document* scope (`loadClaims(forDocument:)`), `/api/claims?source_document_id=…` (no view
+///     calls it today; the document Inspector's Knowledge tab reads `documentKnowledgeGraph`);
+///   • an *entity* scope (`loadClaims(forEntity:)`), `/api/claims?entity_id=…`.
+/// `claims` and `scope` name the scope loaded last; other readers use `claims(for:)`.
 ///
 /// Mirrors `WorkflowExecutionObserver`: typed event in → mutate observable state
 /// → SwiftUI re-renders every bound view. One instance per library (registered on
@@ -35,18 +32,15 @@ import OSLog
 @MainActor
 @Observable
 final class ClaimStore: ObservableDomainStore {
-    // ─── Published domain state (views read these directly) ───
     private var claimsByScope: [Scope: [Components.Schemas.KnowledgeClaim]] = [:] {
         didSet { claimsRevision &+= 1 }
     }
-    /// Loaded scopes, least recently used first; the store keeps at most `maxLoadedScopes` of them.
+    /// Loaded scopes, least recently used first (at most `maxLoadedScopes`).
     @ObservationIgnored private var scopeOrder: [Scope] = []
     static let maxLoadedScopes = 8
 
-    /// The rows of the scope loaded last.
     var claims: [Components.Schemas.KnowledgeClaim] { claimsByScope[scope] ?? [] }
 
-    /// The rows loaded for `scope`; empty when that scope was never loaded.
     func claims(for scope: Scope) -> [Components.Schemas.KnowledgeClaim] { claimsByScope[scope] ?? [] }
 
     /// Bumped on every change to `claims`, so a table rebuilds its rows only when they changed, not
@@ -57,7 +51,6 @@ final class ClaimStore: ObservableDomainStore {
     private(set) var scope: Scope = .none
 
     /// The Inspector's and the Reader's grouped document reads, one per document and scope (#3186).
-    /// Separate from `claims`: that list is the flat `/api/claims` scope.
     let graphs = ClaimGraphs()
 
     /// Monotonic counter bumped on every applied `claim.*` change event, regardless of scope. Views that keep
@@ -118,48 +111,6 @@ final class ClaimStore: ObservableDomainStore {
                 limit: 500
             )
         }
-    }
-
-    private func load(
-        _ newScope: Scope,
-        _ fetch: @escaping () async throws -> [Components.Schemas.KnowledgeClaim]
-    ) async {
-        isLoading = true
-        loadError = nil
-        defer { isLoading = false }
-        do {
-            let loaded = try await fetch()
-            claimsByScope[newScope] = loaded
-            makeCurrent(newScope)
-            log.debug("Loaded \(loaded.count, privacy: .public) claims for scope")
-        } catch {
-            if error.isCancellationError {
-                // Superseded by a newer selection — keep current state.
-                return
-            }
-            loadError = "Couldn't load claims: \(error.localizedDescription)"
-            claimsByScope[newScope] = []
-            makeCurrent(newScope)
-            log.error("Failed to load claims: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    /// Make `target` the scope loaded last and evict the least recently used scopes beyond the cap,
-    /// so `reload()` re-reads a bounded number of scopes however many entities a session visits.
-    private func makeCurrent(_ target: Scope) {
-        scope = target
-        scopeOrder.removeAll { $0 == target }
-        scopeOrder.append(target)
-        while scopeOrder.count > Self.maxLoadedScopes {
-            claimsByScope[scopeOrder.removeFirst()] = nil
-        }
-    }
-
-    /// Re-fetch every loaded scope (post-mutation / reconnect resync), the one loaded last last.
-    func reload() async {
-        let last = scope
-        for loaded in claimsByScope.keys where loaded != last { await reloadScope(loaded) }
-        await reloadScope(last)
     }
 
     // MARK: - Named actions (map 1:1 to the audited action layer, #1848)
@@ -381,6 +332,27 @@ final class ClaimStore: ObservableDomainStore {
 }
 
 extension ClaimStore {
+    private func load(
+        _ newScope: Scope,
+        _ fetch: @escaping () async throws -> [Components.Schemas.KnowledgeClaim]
+    ) async {
+        isLoading = true
+        loadError = nil
+        defer { isLoading = false }
+        do {
+            let loaded = try await fetch()
+            claimsByScope[newScope] = loaded
+            makeCurrent(newScope)
+            log.debug("Loaded \(loaded.count, privacy: .public) claims for scope")
+        } catch {
+            if error.isCancellationError { return }  // superseded by a newer selection
+            loadError = "Couldn't load claims: \(error.localizedDescription)"
+            claimsByScope[newScope] = []
+            makeCurrent(newScope)
+            log.error("Failed to load claims: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     /// Apply `change` to the rows of every loaded scope.
     private func updateRows(_ change: (inout [Components.Schemas.KnowledgeClaim]) -> Void) {
         for key in claimsByScope.keys { change(&claimsByScope[key]!) }
@@ -403,12 +375,25 @@ extension ClaimStore {
 
     private func reloadScope(_ target: Scope) async {
         switch target {
-        case .none:
-            return
-        case .document(let documentId):
-            await loadClaims(forDocument: documentId, force: true)
-        case .entity(let entityId):
-            await loadClaims(forEntity: entityId, force: true)
+        case .none: return
+        case .document(let documentId): await loadClaims(forDocument: documentId, force: true)
+        case .entity(let entityId): await loadClaims(forEntity: entityId, force: true)
         }
+    }
+
+    /// Make `target` the scope loaded last and evict the least recently used scopes beyond the cap,
+    /// so `reload()` re-reads a bounded number of scopes however many entities a session visits.
+    fileprivate func makeCurrent(_ target: Scope) {
+        scope = target
+        scopeOrder.removeAll { $0 == target }
+        scopeOrder.append(target)
+        while scopeOrder.count > Self.maxLoadedScopes { claimsByScope[scopeOrder.removeFirst()] = nil }
+    }
+
+    /// Re-fetch every loaded scope (post-mutation / reconnect resync), the one loaded last last.
+    func reload() async {
+        let last = scope
+        for loaded in claimsByScope.keys where loaded != last { await reloadScope(loaded) }
+        await reloadScope(last)
     }
 }
