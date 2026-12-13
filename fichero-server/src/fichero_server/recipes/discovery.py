@@ -2403,6 +2403,32 @@ def model_link(card: Card) -> str | None:
     return None
 
 
+#: A card's runtime pin -> the catalog entry whose maker made it (`llm/provider_about.py`).
+_MAKER_OF_PIN = {"kraken": "kraken", "spacy": "spacy", "yolo": "yolo", "apple": "apple", "whisper": "whisper"}
+
+
+def made_by(card: Card) -> str | None:
+    """Who made or published a card's model, only as its pin states it (`models.cards.say-who-and-what`, #6588): a Hugging
+    Face repository's owner, the maker of the runtime or cloud provider it belongs to; None where nothing states it (a
+    Zenodo record, whose kept listing carries no creators), never a guess."""
+    from fichero_server.llm.provider_about import about
+
+    if card.pin.get("hf"):
+        owner = str(card.pin["hf"]).split("/", 1)[0]
+        return f"{owner} on Hugging Face" if owner else None
+    kind = card.pin.get("cloud") or next((_MAKER_OF_PIN[k] for k in card.pin if k in _MAKER_OF_PIN), None)
+    found = about(str(kind)) if kind else None
+    return found.made_by if found else None
+
+
+def period_words(card: Card) -> str | None:
+    """The years a card's model was trained on, in words ("1500–1700"); None where its card states none."""
+    if not card.period:
+        return None
+    start, end = card.period
+    return str(start) if start == end else f"{start}–{end}"
+
+
 def does_the_step(card: Card, job: str) -> bool:
     """Whether a card does a step's job: the ONE rule behind both what a step's menu lists (`step_candidates`) and what
     `use-candidate` accepts (`recipes/start.py::use_candidate`), so a listed model is never one the press refuses (#5808).

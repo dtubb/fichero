@@ -93929,6 +93929,32 @@
             "description": "the person kept this found card (`models.bookmark.kept-not-added`, #6588)",
             "default": false
           },
+          "cost": {
+            "type": "string",
+            "title": "Cost",
+            "description": "what using it costs, in words; empty where its card states none",
+            "default": ""
+          },
+          "made_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Made By",
+            "description": "who made or published it, as its pin states; null: not stated"
+          },
+          "period": {
+            "type": "string",
+            "nullable": true,
+            "title": "Period",
+            "description": "the years it was trained on, in words; null: not stated"
+          },
+          "material": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Material",
+            "description": "the material it reads: handwriting, print, typescript"
+          },
           "other_period": {
             "type": "boolean",
             "title": "Other Period",
