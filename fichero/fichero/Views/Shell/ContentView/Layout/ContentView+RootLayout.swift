@@ -37,7 +37,7 @@ extension ContentView {
         // The third split was forced by iOS, whose type-checker budget is
         // tighter than macOS's: two segments compiled on Mac and timed out the
         // iOS archive.
-        requestBusesAndAppleScript
+        ContentViewRequestBusesPart(host: self)
             .adaptiveInspector(placement: inspectorPlacement, isPresented: inspectorIsPresented) {
                 // `.inspector` hosts this content OUTSIDE the tab tree, so the
                 // library environment does NOT inherit (live crash loop,
@@ -368,13 +368,13 @@ extension ContentView {
     /// exceeds the Swift type-checker's complexity budget (#"unable to
     /// type-check this expression in reasonable time").
     @ViewBuilder
-    private var navigationSplitColumn: some View {
+    var navigationSplitColumn: some View {
         NavigationSplitView(
             columnVisibility: $columnVisibility,
             preferredCompactColumn: $preferredCompactColumn
         ) {
             // Each column runs to the iPad's bottom edge (`BottomSafeAreaPolicy`).
-            sidebarContent
+            ContentViewSidebarPart(host: self)
                 .columnBottomEdge(isCompact: horizontalSizeClass == .compact)
         } detail: {
             detailColumn
@@ -471,8 +471,8 @@ extension ContentView {
     /// `navigationSplitColumn` + the SECOND half of the modifier chain.
     /// See `navigationSplitColumn` for why the chain is split.
     @ViewBuilder
-    private var decoratedNavigationSplitColumn: some View {
-        navigationSplitColumn
+    var decoratedNavigationSplitColumn: some View {
+        ContentViewSplitColumnPart(host: self)
             // The sidebar's selection, watched by a child view so a click does not re-evaluate this
             // whole window to draw its highlight (#4228, `SidebarSelectionObserver`). Multi-selection
             // scoping (2026-08-09) first, so a shrink-to-one still lets the navigate path run after
@@ -544,14 +544,11 @@ extension ContentView {
     /// "unable to type-check this expression in reasonable time". Each split is
     /// a compile-time bound, not a stylistic one — do not recombine them.
     @ViewBuilder
-    private var requestBusesAndAppleScript: some View {
-        // AnyView is LOAD-BEARING (#4331 class, crash 2026-08-11): the
-        // three-way property split bounds the TYPE-CHECKER, but the concrete
-        // generic still composes across all three segments, and its
-        // value-witness copy overflowed the stack (EXC_BAD_ACCESS code=2 in
-        // ___chkstk_darwin inside this getter). Erasing here restarts the
-        // generic depth for the outer chain. Do not remove.
-        AnyView(decoratedNavigationSplitColumn)
+    var requestBusesAndAppleScript: some View {
+        // Each segment is its own View struct (`ContentViewRootParts`): the generic type no longer composes
+        // across segments and no body getter carries the whole chain on one stack (#7750; the
+        // 2026-08-11 AnyView stopgap for #4331 is replaced by these boundaries).
+        ContentViewDecoratedPart(host: self)
             .onChange(of: entitySearchState.requestID) { _, _ in
                 handleEntitySearchRequested()
             }
