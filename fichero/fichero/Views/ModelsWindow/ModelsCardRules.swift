@@ -77,7 +77,7 @@ enum ModelsCardRules {
             switch state {
             case .builtIn: 0
             case .onThisMac, .added: 1
-            case .download: 2
+            case .download, .elsewhere: 2
             case .unavailable: 3
             }
         }

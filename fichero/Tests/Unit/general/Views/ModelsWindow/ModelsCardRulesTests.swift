@@ -68,3 +68,40 @@ import Testing
         #expect(ModelsCardRules.sorted(cards).map(\.title) == ["Blla", "Catmus", "Tridis", "Old"])
     }
 }
+
+/// `models.search.reaches-online-for-the-words` (#6588; owner 2026-12-13: "show reliability, success, etc."): a search
+/// result's card says where it is and how far to trust it: what it reads, its years, its published accuracy, what is
+/// measured here and why it is offered, with its download through the finder.
+@Suite struct ModelsSearchCardTests {
+    private func candidate(availability: Components.Schemas.CandidateAvailability, cer: Double? = 0.062)
+        -> Components.Schemas.ModelCandidate {
+        .init(id: "mlx:hf/acme/hands@main", name: "acme/hands", shortName: "Hands", source: .huggingFace,
+              offeredBecause: "an MLX build on Hugging Face that runs on this Mac", pin: .init(),
+              jobs: ["read-a-line"], scripts: ["Latn"], languages: ["de"], licence: "Apache-2.0", openLicence: true,
+              size: "2.1 GB", cerPublished: cer, measured: "unmeasured until a bake-off", inRecipeRules: true,
+              runsWhere: .thisMac, availability: availability, availabilityWords: "Download (2.1 GB)",
+              link: "https://huggingface.co/acme/hands", madeBy: "acme on Hugging Face", period: "1600–1650",
+              material: ["handwriting"])
+    }
+
+    @Test func aFoundModelSaysWhatItReadsAndHowFarToTrustIt() {
+        let card = ModelsCardRules.card(candidate(availability: .download))
+        #expect(card.title == "Hands" && card.madeBy == "acme on Hugging Face" && card.candidateId == "mlx:hf/acme/hands@main")
+        #expect(card.state == .download("2.1 GB") && card.removal == nil)
+        let lines = Dictionary(uniqueKeysWithValues: card.lines.map { ($0.label, $0.value) })
+        #expect(lines["Reads"] == "handwriting · de · Latn")
+        #expect(lines["Years"] == "1600–1650")
+        #expect(lines["Published accuracy"] == "6.2% characters wrong")
+        #expect(lines["Measured here"] == "unmeasured until a bake-off")
+        #expect(card.lines.last?.label == "State")
+        #expect(card.link?.absoluteString == "https://huggingface.co/acme/hands")
+    }
+
+    @Test func whereAFoundModelIsDecidesItsOneState() {
+        #expect(ModelsCardRules.card(candidate(availability: .installed)).state == .onThisMac)
+        #expect(ModelsCardRules.card(candidate(availability: .ships)).state == .builtIn)
+        #expect(ModelsCardRules.card(candidate(availability: .elsewhere)).state == .elsewhere("Download (2.1 GB)"))
+        let unmeasured = ModelsCardRules.card(candidate(availability: .download, cer: nil))
+        #expect(!unmeasured.lines.contains { $0.label == "Published accuracy" })
+    }
+}

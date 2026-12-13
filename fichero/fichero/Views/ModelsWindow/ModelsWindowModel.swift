@@ -201,7 +201,8 @@ enum ModelsWindowModel {
     /// Every fixed item, by section, in the sidebar's order. Each where-it-runs section opens with its place's row (every model
     /// there); the view adds the catalog's providers to Local and Cloud and the set-up clusters to Clusters.
     static let items: [(section: Section, items: [Item])] = [
-        (.models, [.allModels, .usableNow, .bookmarked, .found]),
+        // Found is the one search's Online group now (`models.search.reaches-online-for-the-words`), not a row.
+        (.models, [.allModels, .usableNow, .bookmarked]),
         (.local, [.place(.thisMac)]),
         (.shared, [.place(.remote)]),
         (.cloud, [.place(.cloud)]),

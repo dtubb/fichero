@@ -77,11 +77,6 @@ struct ModelsPaneView: View {
         }
         .toolbar {
             ToolbarItem {
-                Button { Task { await store?.finder.searchOnline() } } label: { Label("Search Online", systemImage: "network") }
-                    .disabled(store == nil || store?.finder.isSearching == true)
-                    .accessibilityIdentifier("models.toolbar.searchOnline")
-            }
-            ToolbarItem {
                 Button { showsInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
                     .accessibilityIdentifier("models.toolbar.inspector")
             }
@@ -171,6 +166,17 @@ struct ModelsPaneView: View {
 
     /// The cards for a Models item, else the one table over the models answer.
     @ViewBuilder private var content: some View {
+        if !search.trimmingCharacters(in: .whitespaces).isEmpty {
+            // The one search (`models.search.reaches-online-for-the-words`): what is here, at the providers and online.
+            ModelsSearchResults(search: search, rows: ModelsWindowModel.search(answer.models, query: search),
+                                finder: store?.finder, activity: libraryManager.openLibraries.first?.activityStore,
+                                selection: $selectedCard)
+        } else {
+            itemContent
+        }
+    }
+
+    @ViewBuilder private var itemContent: some View {
         switch ModelsWindowModel.detail(for: item) {
         case .findProvider: findProviderPage
         case .providerPage(let type): providerPage(type)
@@ -295,9 +301,14 @@ extension ModelsPaneView {
         }
     }
 
-    /// The selected card's one action: a model not on this Mac yet offers its download, as Settings' button does.
+    /// The selected card's one action: a model not on this Mac yet offers its download, as Settings' button does; a search
+    /// result through the finder, which follows the download in Activity.
     @ViewBuilder private func cardAction(_ card: ModelsCard) -> some View {
-        if case .download = card.state, let id = card.localModelId,
+        if case .download(let size) = card.state, let id = card.candidateId,
+           let candidate = store?.finder.candidates.first(where: { $0.id == id }) {
+            Button(size.isEmpty ? "Download" : "Download \(size)") { Task { await store?.finder.download(candidate) } }
+                .accessibilityIdentifier("models.inspector.card.download")
+        } else if case .download = card.state, let id = card.localModelId,
            let entry = appState.localInferenceStore.catalog.first(where: { $0.modelId == id }) {
             SettingsModelDownloadButton(key: ModelDownloads.key(entry), name: entry.displayName) {
                 Task { await appState.localInferenceStore.refreshCatalog() }
