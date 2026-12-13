@@ -25,6 +25,8 @@ struct ModelsPaneView: View {
     @State private var expansion = ModelsProviderTree.Expansion()
     @State private var showsInspector = true
     @State private var addsModel = false
+    /// The cloud provider the sidebar's Add Model… adds to, while its sheet is up.
+    @State private var addsModelTo: ModelsProviderRules.Row?
     /// The clusters set up for this Mac: one sidebar row each (`models.providers.settings-links-here`).
     @State private var clusters: [HpcSignInService.Cluster] = []
     @State private var addsCluster = false
@@ -42,7 +44,7 @@ struct ModelsPaneView: View {
     var body: some View {
         NavigationSplitView {
             ModelsSidebar(item: $item, groups: sidebarGroups, places: places, providers: providers,
-                          addModel: { addsModel = true }, addCluster: { addsCluster = true }, header: { thisMacLine })
+                          addModel: addModel, addCluster: { addsCluster = true }, header: { thisMacLine })
                 .alert("Delete this model?", isPresented: deleting, presenting: store?.pendingDelete) { row in
                     Button("Delete", role: .destructive) { Task { await store?.confirmDelete(row) } }
                     Button("Cancel", role: .cancel) { store?.pendingDelete = nil; store?.deleteWarning = nil }
@@ -92,6 +94,11 @@ struct ModelsPaneView: View {
             }
         }
         .background {
+            Color.clear.sheet(item: $addsModelTo) { row in
+                if let providers { ModelsAddModelSheet(row: row, store: providers) { addsModelTo = nil } }
+            }
+        }
+        .background {
             Color.clear.sheet(isPresented: $addsCluster) {
                 AddClusterSheet(service: appState.hpcSignInService) { Task { await loadClusters() } }
             }
@@ -113,6 +120,16 @@ struct ModelsPaneView: View {
         let split = ModelsProviderRules.sidebarSplit(providers?.rows ?? [], query: search)
         return ModelsSidebarTree.places(providers: split.local + split.cloud, clusters: clusters.map { ($0.id, $0.name) },
                                         otherMacs: [], models: answer.models)
+    }
+
+    /// The sidebar's Add Model…: to the selected cloud provider, through its model list; anywhere else, by ID or address.
+    private func addModel() {
+        if case .providerPage(let type) = item, let row = providers?.rows.first(where: { $0.type == type }),
+           row.takesKey, row.isAdded {
+            addsModelTo = row
+        } else {
+            addsModel = true
+        }
     }
 
     private func loadClusters() async { clusters = await appState.hpcSignInService.listClusters() }
