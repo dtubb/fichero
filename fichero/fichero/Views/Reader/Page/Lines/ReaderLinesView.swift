@@ -17,11 +17,39 @@ struct ReaderLinesView: View {
     #endif
     @Environment(SegmentService.self) private var segmentService: SegmentService?
     @Environment(WindowState.self) private var windowState: WindowState?
+    @Environment(ReadingOrderService.self) private var readingOrderService: ReadingOrderService?
+    /// The page's orders and the one the Reader follows (`reader.order.switchable`, #6576): the Segments pane's
+    /// store and picker, the choice kept per item (`ReaderLines.OrderMemory`).
+    @State private var orders: ReadingOrderStore?
+    @State private var sequence: [String] = []
+    @State private var pickedOrder: String?
+    @State private var settled: ReaderLines.SettledOrder?
 
     var body: some View {
         if let segmentService {
-            content(SegmentStore.shared(for: segmentService))
-                .task(id: documentId) { await SegmentStore.shared(for: segmentService).load(documentId: documentId) }
+            VStack(spacing: 0) {
+                if let orders, !orders.orders.isEmpty {
+                    ReadingOrderPicker(documentId: documentId, store: orders, selection: $pickedOrder)
+                    Divider()
+                }
+                content(SegmentStore.shared(for: segmentService))
+            }
+            .task(id: documentId) {
+                settled = nil
+                await SegmentStore.shared(for: segmentService).load(documentId: documentId)
+                await loadOrders(segmentService)
+            }
+            .onChange(of: orders?.orderId) { _, now in
+                // Only the person's own pick is remembered, never the default a load passes through.
+                if let id = ReaderLines.orderToRemember(newId: now, settled: settled, documentId: documentId) {
+                    ReaderLines.OrderMemory().remember(id, for: documentId)
+                    settled?.orderId = id
+                }
+            }
+            .task(id: orders?.orderId) {
+                guard let orders, orders.orderId != nil else { return }
+                sequence = await orders.fullSequence(opening: { _ in true })
+            }
         } else {
             PaneEmptyStateView(reason: "This window cannot read a page's lines.")
         }
@@ -29,7 +57,7 @@ struct ReaderLinesView: View {
 
     @ViewBuilder
     private func content(_ store: SegmentStore) -> some View {
-        let lines = ReaderLines.lines(documentId: documentId, store: store)
+        let lines = ReaderLines.ordered(ReaderLines.lines(documentId: documentId, store: store), by: sequence)
         if lines.isEmpty {
             PaneEmptyStateView(
                 reason: store.isLoading(documentId: documentId)
@@ -72,6 +100,21 @@ struct ReaderLinesView: View {
                 }
             }
         }
+    }
+
+    /// Read the page's orders and follow the one remembered for this item, else the page order.
+    private func loadOrders(_ segmentService: SegmentService) async {
+        guard let readingOrderService else { return }
+        let store = orders ?? ReadingOrderStore(transport: readingOrderService)
+        let working = SegmentStore.shared(for: segmentService).workingPass(documentId: documentId)?.id
+        do {
+            try await store.loadFollowing(documentId: documentId, workingPassId: working)
+            if let remembered = ReaderLines.OrderMemory().chosen(for: documentId) { try await store.choose(remembered) }
+        } catch {
+            NSLog("Reader lines: reading the orders of \(documentId) failed: \(error)")
+        }
+        settled = .init(documentId: documentId, orderId: store.orderId)
+        orders = store
     }
 
     /// The focused Preview's selection on this page, as segment ids -- the Inspector's one resolution.
@@ -348,53 +391,8 @@ struct ReaderLineRow: View {
     }
 }
 
-/// The Preview's double-click popover (`preview.segment.double-click-popover`): the segment's picture
-/// large, its reading below, editable -- one row of the Lines mode, the same view.
-struct ReaderLinePopover: View {
-    let segmentId: String
-    let documentId: String
-
-    @Environment(SegmentService.self) private var segmentService: SegmentService?
-
-    var body: some View {
-        Group {
-            if let segmentService, let row = Self.row(segmentId: segmentId, documentId: documentId,
-                                                       store: SegmentStore.shared(for: segmentService)) {
-                row
-            } else {
-                Text("This segment cannot be read here.").font(.callout).foregroundStyle(.secondary).padding()
-            }
-        }
-        .frame(minWidth: 320, idealWidth: 520, maxWidth: 720)
-    }
-
-    /// The row the popover shows: the Lines mode's row for that segment, at the popover's zoom.
-    @MainActor
-    static func row(segmentId: String, documentId: String, store: SegmentStore) -> ReaderLineRow? {
-        guard let segment = store.segments(documentId: documentId).first(where: { $0.id == segmentId }) else { return nil }
-        return ReaderLineRow(
-            segment: segment, direction: store.direction(of: segmentId, documentId: documentId),
-            zoom: ReaderLines.popoverZoom
-        )
-    }
-}
-
 #if DEBUG
-#Preview("Lines: a Syriac line and a vertical Chinese line") {
-    let anchor = SourceAnchorValue(generated: Components.Schemas.SourceAnchorOutput(documentId: "p1"))
-    let syriac = Segment(
-        id: "l1", provisional: false, documentId: "p1", passId: "p", kind: "line", kindRaw: nil,
-        parentSegmentId: nil, provenanceKind: .externalImport, anchor: anchor, baseline: nil,
-        text: "ܐܒܪܗܡ ܐܘܠܕ ܠܐܝܣܚܩ", confidence: nil, sourceArtifactId: nil, boxIndex: 0, pageIndex: nil, metadata: nil
-    )
-    var chinese = syriac
-    chinese.id = "l2"
-    chinese.text = "登庸九年"
-    return VStack(alignment: .leading, spacing: 12) {
-        ReaderLineRow(segment: syriac, direction: "rtl", zoom: 1.2, isSelected: true)
-        ReaderLineRow(segment: chinese, direction: "ttb", zoom: 1.2)
-    }
-    .padding()
-    .frame(width: 480)
+#Preview("Lines: a window with no segment service") {
+    ReaderLinesView(documentId: "p1", zoom: 1.0).frame(width: 480, height: 240)
 }
 #endif

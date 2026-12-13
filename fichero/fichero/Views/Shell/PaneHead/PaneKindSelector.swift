@@ -48,7 +48,7 @@ struct PaneKindSelector<Lens: Hashable & Identifiable>: View {
     var body: some View {
         BodyCount.tick("PaneKindSelector")
         return PaneChromeMenu(
-            title: kindTitle, icon: kindIcon, shown: shownDescription, viewAs: viewAsMenu,
+            title: kindTitle, icon: kindIcon, shown: shownDescription, viewAs: viewAsMenu, viewTitle: lensTitle(lens),
             splitActions: menuContext.splitActions, isPinned: menuContext.isPinned,
             closeTitle: menuContext.closeTitle, onClose: menuContext.onClose
         )
@@ -120,8 +120,11 @@ struct PaneKindSelector<Lens: Hashable & Identifiable>: View {
 @MainActor
 protocol PaneViewChooser {
     var viewAsMenu: AnyView { get }
+    /// The title of the view on screen, for "Kind > View" and the tick in Pane ▸.
+    var currentViewTitle: String { get }
 }
 
 extension PaneKindSelector: PaneViewChooser {
     var viewAsMenu: AnyView { AnyView(Menu("View As") { lensMenuItems }) }
+    var currentViewTitle: String { lensTitle(lens) }
 }

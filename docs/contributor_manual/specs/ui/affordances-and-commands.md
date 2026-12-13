@@ -1214,7 +1214,6 @@ File abbreviations for the tables below (`ROL`, `ROM`, `ROP`, `SMC`, `LV`, `SVM`
 `SRF` = `Views/Segments/SegmentRowFactsView.swift` ·
 `SSE` = `Views/Preview/ImageViewer/Regions/Zoomable/ZoomableImagePreviewMac+SegmentSelectionEdits.swift` ·
 `SSV` = `Views/Inspector/Source/SourceSectionView.swift` ·
-`TFM` = `Views/Reader/TranscriptionFontMenu.swift` ·
 `TIV` = `Views/Preview/ImageViewer/TrackingImageView.swift` ·
 `TLB` = `Views/Reader/Page/Tries/TryLabelButton.swift` ·
 `VMP` = `App/Menus/ViewMenuPaneSections.swift` ·

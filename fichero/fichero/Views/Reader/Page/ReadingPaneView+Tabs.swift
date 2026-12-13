@@ -371,7 +371,7 @@ extension ReadingPaneView {
                 documentId: kgDocId,
                 documentScope: doc.docType == .page ? .page : .folder,
                 libraryPath: libraryPath,
-                pageIds: pageIds,
+                pageIds: tab == .transcript && pageIds.isEmpty ? ReaderContentScope.pageIds(for: doc) : pageIds,
                 // The representation switcher applies to the PAGE reading of
                 // the document; the knowledge sub-modes read the live graph.
                 // The artifact lens outranks the representation switcher
