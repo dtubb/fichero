@@ -62,6 +62,16 @@ struct MoveCopyToTests {
         )
     }
 
+    @Test("a folder-cell copy that stops partway counts what was copied, not only the failures")
+    func cellDropCopyCounts() {
+        let stopped = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."], copied: 2)
+        #expect(
+            libraryCellDropMessage(.copy, result: stopped) == "Copied 2 of 4 items (1 failed, 1 not tried). Locked."
+        )
+        let plain = LibraryDropResult(ids: ["a"], failures: ["Locked."])
+        #expect(libraryCellDropMessage(.move, result: plain) == libraryCellDropOutcomeMessage(attempted: 1, failures: ["Locked."]))
+    }
+
     @Test("a partial copy says how many were copied and why the rest were not")
     func partialCopy() {
         var skips = SidebarDropSkipSummary()
