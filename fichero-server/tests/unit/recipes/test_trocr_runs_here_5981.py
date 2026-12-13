@@ -27,7 +27,7 @@ def test_a_trocr_reader_has_an_id_that_names_its_repository():
 
 
 def test_each_line_is_cut_from_the_page_by_its_outline_and_read_in_order(tmp_path, monkeypatch):
-    page = tmp_path / "p.png"
+    page = tmp_path / "p.png"  # noqa: F811
     Image.new("RGB", (400, 300), "white").save(page)
     seen = []
 
@@ -44,7 +44,7 @@ def test_each_line_is_cut_from_the_page_by_its_outline_and_read_in_order(tmp_pat
 
 
 def test_a_line_with_no_outline_reads_as_empty_and_is_not_sent(tmp_path, monkeypatch):
-    page = tmp_path / "p.png"
+    page = tmp_path / "p.png"  # noqa: F811
     Image.new("RGB", (400, 300), "white").save(page)
     monkeypatch.setattr("fichero_server.workflows.tools.economy_htr.trocr_transcribe_lines",
                         lambda paths, model_id, batch_size=8: [f"t{i}" for i in range(len(paths))])
@@ -86,7 +86,7 @@ def test_where_it_runs_says_this_mac_only_with_the_reason_for_the_rest():
 
 
 @pytest.mark.asyncio
-async def test_the_transcribe_tool_reads_the_pages_working_lines_with_it(page, monkeypatch):
+async def test_the_transcribe_tool_reads_the_pages_working_lines_with_it(page, monkeypatch):  # noqa: F811
     """Through the real Transcribe tool on the 5654 page (Kraken found and read three lines): the TrOCR reader's texts become
     the lines' readings; Kraken's recogniser is not asked."""
     from fichero_server.llm import LLMConfig

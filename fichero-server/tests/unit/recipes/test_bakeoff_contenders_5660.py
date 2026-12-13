@@ -90,7 +90,7 @@ def test_claude_reads_only_where_pages_may_leave(app_db, apple_here, claude_row)
         evaluation.plan(None, EvaluationRunRequest(candidates=[cand], add_out_of_the_box=False))
 
 
-def test_apple_vision_reads_the_same_pages_scored_by_cer_and_wer(client, db, tmp_path, folder, readers, apple_here,
+def test_apple_vision_reads_the_same_pages_scored_by_cer_and_wer(client, db, tmp_path, folder, readers, apple_here,  # noqa: F811
                                                                   monkeypatch, with_material):
     """Apple Vision's recognised text is the reading (not a JSON array); every reader gets a WER beside its CER."""
     _set_up(client)
@@ -122,7 +122,7 @@ def test_apple_vision_reads_the_same_pages_scored_by_cer_and_wer(client, db, tmp
 # --- the line finders --------------------------------------------------------------------------------------------
 
 
-def test_the_line_finders_are_scored_by_the_checked_lines_they_find(client, db, tmp_path, folder, apple_here,
+def test_the_line_finders_are_scored_by_the_checked_lines_they_find(client, db, tmp_path, folder, apple_here,  # noqa: F811
                                                                      monkeypatch, with_material):
     from fichero_server.execution import jobs
 

@@ -105,7 +105,7 @@ def test_the_comma_reader_is_a_card_the_bake_off_takes_for_latin(app_db, monkeyp
     assert all(c["role"] != "rule rank" for c in named.values())
 
 
-def test_a_language_with_no_kraken_reader_still_gets_hugging_face_and_remote_contenders(app_db, claude_row,
+def test_a_language_with_no_kraken_reader_still_gets_hugging_face_and_remote_contenders(app_db, claude_row,  # noqa: F811
                                                                                       monkeypatch):
     """A German Kurrent project: no Kraken reader covers its script, yet a Hub reader and the person's remote
     endpoint take part, and the cost of reading the sample is said before it starts."""
@@ -132,7 +132,7 @@ def test_a_language_with_no_kraken_reader_still_gets_hugging_face_and_remote_con
     assert f"{bakeoff.PER_KIND} cloud readers on 10 pages" in said["sentence"]
 
 
-def test_the_finder_lists_the_remote_endpoints_every_time(client, claude_row):
+def test_the_finder_lists_the_remote_endpoints_every_time(client, claude_row):  # noqa: F811
     r = client.get("/api/recipes/candidates", params={"scripts": "Latn", "languages": "la", "mac_memory_gb": 16})
     assert r.status_code == 200, r.text
     sources = {s["source"]: s for s in r.json()["sources"]}
