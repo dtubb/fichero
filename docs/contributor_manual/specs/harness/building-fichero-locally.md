@@ -1806,6 +1806,11 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   (default 30): no run starts past it and a Swift test run is cut at it; the train ends `timeout`, every step not sent back waits
   for the next train, and one alert says so (train-20261126-134056 ran 90 min with no result). Test:
   `fichero-builder/tests/test_train.py::test_a_train_past_its_time_limit_stops_and_every_step_waits_again`.
+  Built 2026-12-12 (#7726; train-20261212-175150 hung in its thread, so its own deadline never ran): the loop enforces the limit too.
+  Every tick (`queue.train_overdue`) a train thread still alive past `[train].max_run_min` plus 5 min is timed out as above (one
+  `timeout` row carrying the thread's Python stack, one alert, its steps wait again); its id is no longer live, a new train can start,
+  and a later result from the abandoned thread is ignored (one `train-late-result` row). Test:
+  `fichero-builder/tests/test_train_queue.py::test_a_hung_train_thread_is_timed_out_by_the_tick_and_a_late_result_changes_nothing`.
 - `local.train.off-keeps-per-step` [OK] (#6589; test `fichero-builder/tests/test_train_queue.py::test_a_train_that_is_off_lands_each_step_by_itself`) — with `[train].enabled = false` a step runs the whole ladder alone and lands as before.
 - `local.train.journal-row` [OK] (#6589; test `fichero-builder/tests/test_train_queue.py::test_four_green_steps_land_together_after_one_swift_run`) — every train writes one journal row: its id, its steps, the candidate, the result, the steps
   landed and the steps sent back. Built 2026-12-06 (#7303; 90 cancelled and 3 timeout rows had none): a row with no green result also says its reason in `detail` (the why, else the last bisect line). Test: `fichero-builder/tests/test_train_queue.py::test_a_train_with_no_green_verdict_writes_its_reason_in_detail`.
