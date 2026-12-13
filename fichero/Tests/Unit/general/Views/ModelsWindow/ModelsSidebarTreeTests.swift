@@ -55,6 +55,25 @@ import Testing
         #expect(headings.allSatisfy { ModelsSidebarTree.emptyWords($0).hasSuffix(".") })
     }
 
+    /// The owner's report (2026-12-13): MLX's and Apple Intelligence's pages were empty while All Models listed their models,
+    /// because the catalog says "MLX (Local)" where the answer says "MLX".
+    @Test func aRuntimesPageAndCountFindItsModelsThoughTheCatalogNamesItDifferently() {
+        let mlx = row("omlx", "MLX (Local)", local: true)
+        let spacy = row("spacy", "spaCy (local NLP)", local: true)
+        let apple = row("apple", "Apple Intelligence", local: true)
+        let answer = [
+            ActivityModelEntry(id: "this-mac|MLX|qwen", name: "qwen", place: .thisMac, provider: "MLX", modelType: "omlx"),
+            ActivityModelEntry(id: "this-mac|spaCy|en", name: "en_core_web_sm", place: .thisMac, provider: "spaCy"),
+            ActivityModelEntry(id: "this-mac|Apple Intelligence|fm", name: "Foundation Models", place: .thisMac,
+                               provider: "Apple Intelligence")
+        ]
+        #expect(ModelsProviderRules.models(of: mlx, in: answer).map(\.name) == ["qwen"])
+        #expect(ModelsProviderRules.models(of: spacy, in: answer).map(\.name) == ["en_core_web_sm"])
+        #expect(ModelsProviderRules.models(of: apple, in: answer).map(\.name) == ["Foundation Models"])
+        let local = ModelsSidebarTree.places(providers: [mlx, spacy, apple], clusters: [], otherMacs: [], models: answer)[0]
+        #expect(local.children.map(\.badge) == ["1", "1", "1"])
+    }
+
     @Test func aHeadingShowsEveryModelAtItsPlaceInTheTable() {
         #expect(ModelsWindowModel.detail(for: .place(.thisMac)) == .table)
         #expect(ModelsWindowModel.rows(.place(.thisMac), in: models).map(\.name) == ["blla", "catmus"])
