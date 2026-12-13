@@ -151,12 +151,15 @@ Activity window.
 
 ### D. The word
 
-- `libraries.word.library-everywhere` — **[GAP]** (#7174) the thing a person opens has one word, library, in every
-  path, schema, refusal and menu; registry is not a word a person or a client reads (pending the owner's answer to
-  question 3 of the surface review; if project is kept for people, it is the only other word and is used in menus
-  alone). Today the paths say registry and library, resolve and release answer in the word project, and the menus say
-  Close Project. Acceptance: a scan of the contract, the refusal texts and the app's strings finds one word.
-  *Test:* to write, with the naming guard of `architecture/server-api.md`.
+- `libraries.word.library-everywhere` — **[GAP]** (#7174; ruled by the owner 2026-12-13) one thing, two words, each
+  in its own place: a person reads **project** (menus, windows, alerts, Help), and Fichero Server's paths, schemas
+  and refusals say **library**. A project is the library in the sidebar; neither side uses a third word, and
+  registry is not a word a person or a client reads. No other thing is called a project on any screen ("Project and
+  library", below). The engine's older names that say project for the library (the seven `/api/recipes/project`
+  paths, the set-up and facts schemas, the words resolve and release answer in) are kept, listed in one allowlist
+  that only shrinks, and no new path or schema adds one. Acceptance: a scan of the app's strings finds "library" in
+  no sentence a person reads and "project" for nothing but the library; a scan of the contract finds "project" for
+  the library only in the allowlist. *Test:* to write, with the naming guard of `architecture/server-api.md`.
 
 ### E. In the app
 
@@ -194,6 +197,40 @@ renames (`architecture/server-api.md`).
 - Depends on: 1.1
 - Size: M
 
+## Project and library (owner, 2026-12-13; paraphrased)
+
+The app says project. A project is the library in the sidebar: the package a person opens. The engine's word for
+the same thing is library, and stays.
+
+**Is the engine to be renamed? Read from the code at 49a897ff0e: it already says library, and the rest is not a
+simple rename.**
+
+- Under `fichero-server/src/fichero_server/` 6,936 lines say library and its routes are `/api/libraries/…`; nothing
+  needs renaming for the thing itself.
+- 2,864 lines in 256 files say project, and they mean four different things: the library (the seven
+  `/api/recipes/project…` paths, `ProjectSetup`, `ProjectFacts`, the trained models of a project, the answers of
+  resolve and release), a set of items inside a library (`Project`, `ProjectInclusion`, `/api/projects`), a piece of
+  research (`ResearchProject`), and ordinary English. No search and replace can tell them apart.
+- The paths and schemas that say project for the library are in the contract, so the generated client, the CLI's
+  commands and the MCP tools carry the word in their names (start project, get project setup, copy pages into
+  project); renaming them changes names that scripts and saved agent set-ups call.
+
+So the engine is left as it is. Two cheaper things are done: the allowlist of
+`libraries.word.library-everywhere`, so the word spreads no further, and the renames below, which free the word
+project for the one thing a person means by it.
+
+**Other things called a project, and the names proposed** (the owner chooses; question 5 below):
+
+| What it is | Where | Called today | Proposed | Why |
+|---|---|---|---|---|
+| a named set of documents, names, statements and notes inside one library, gathered for one piece of writing | the engine alone (`Project`, `ProjectInclusion`, `/api/projects`, #918); no screen shows it today | Project | **Dossier** (or Working Set) | it is a gathering inside a project, not a project; the word must not collide before it reaches a screen |
+| one piece of research an agent carries out, with its tasks and findings | the research window ("New Research Project"), `ResearchProject` | Research Project | **Investigation** | it lives inside a project and a person may have many; "Research" alone names the window |
+| the software Fichero is built on | the credits ("open-source projects") | projects | **open-source software** | a third meaning on screen for no gain |
+| a model trained on a project's corrections | the engine (`training/project_models.py`) | project model | no change | it means the library's, which is what a project is |
+
+The engine's own names for the first two follow the screen's word when the screen gets it; until then they are
+internal and are left.
+
 ## Test matrix
 
 | Layer | Needed | What | Where |
@@ -205,8 +242,10 @@ renames (`architecture/server-api.md`).
 
 ## Open questions for the owner
 
-1. **The word.** The surface review's question 3: library in every path, schema and refusal. Does the app say
-   library too, or keep project in its menus? Recommended: one word, library, everywhere.
+1. **The word.** Ruled by the owner on 2026-12-13 (paraphrased): the app says project, and a project is the library
+   in the sidebar. The engine is renamed to library only if that is not complex; it is not, and is left
+   ("Project and library", above). Whatever else the app or the engine calls a project gets a better name; the
+   names proposed above are for the owner to choose.
 2. **Close in the app.** Close Project takes a library off the known list, so it leaves Open Recent as well as the
    sidebar. Should a closed library stay in Open Recent? Recommended: yes; close keeps it known and not open, and a
    separate Remove from Recents forgets it.
@@ -215,6 +254,9 @@ renames (`architecture/server-api.md`).
 4. **The CLI's `library reset` and `library delete`.** One clears the whole known list, the other deletes a package
    from disk. Recommended: delete goes through the Trash rules of `safety/undo-trash-rollback.md` or goes; reset stays
    for operators.
+5. **The names for the other things called a project.** Dossier for the set of items inside a library, and
+   Investigation for a piece of research. Recommended: both, and "open-source software" in the credits.
+
 
 ## Sources
 

@@ -106,7 +106,8 @@ statement with its page, and the chain is computed from them, never written.
 
 ### The kinds of thing
 
-This spec adds no list. The kinds are the closed list of `kg/ontological-layer.md` (`ontology.kinds.beyond-people`:
+This spec adds no list. The whole entity taxonomy is in one place, `kg/ontological-layer.md` ("The entity taxonomy,
+in one place"). The kinds are its closed list (`ontology.kinds.beyond-people`:
 object, building, land, image, nature, spiritual being, beside person, place, organisation, event, document), and an
 entity carries a set of them (`ontology.kinds.an-entity-has-a-set-of-kinds`). The finer sorting (textiles and linens,
 furniture, books, sacred objects; under those sheets, candle holders, chalices) is the project's own category tree,

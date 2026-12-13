@@ -306,11 +306,12 @@ Rules:
 
 ## D. What steps make and the entity taxonomy
 
-The entity taxonomy is `../kg/kg-entities-and-statements.md`'s ("Words"): a **name** (entity) is a person, a
-location, an organisation or an event, or a concept a project declares; a **date** is a value, never an entity; a
-**mention** is one form on one stretch of one reading; a **statement** is subject, verb and object, each copied from
-the page, resting on its line. The types a project uses are its own list (the project's entity types, with the planned
-entity-taxonomy milestone of `../build-order.md`, tier 1). None of that is redefined here. This section says how the
+The entity taxonomy is defined in one place, `../kg/ontological-layer.md` ("The entity taxonomy, in one place",
+ruled by the owner on 2026-12-13): the closed list of kinds, the project's categories, kinds of event and types of
+relation, the sources' own categories, and what is not an entity (a **date** is a value; concept, citation and other
+are folded together as "no kind"). A **mention** is one form on one stretch of one reading and a **statement** is
+subject, verb and object, each copied from the page, resting on its line
+(`../kg/kg-entities-and-statements.md`, "Words"). None of that is redefined here. This section says how the
 table of section C meets it.
 
 | Step | Makes | Rests on | Becomes, once a person or a rule decides |
@@ -756,7 +757,7 @@ This spec adds no window. Its names and its Makes rows show on screens other spe
 | Level labels | three copies that differ | `models/readings.py:95`; `recipes/stages.py:50`; `recipes/answers.py:274` |
 | What a step gives | internal kinds, no kind, level or language of a reading | `recipes/jobs.py` (`gives`) |
 | Done | rules per job, by artifact type and model | `recipes/done.py:33` (`KNOWS_DONE`) |
-| Entity types | the spec's five, and two more in code (citation, other) | `models/knowledge.py` (`EntityType`) |
+| Entity types | seven values in code, three of them (concept, citation, other) ruled folded together on 2026-12-13; the kinds are `../kg/ontological-layer.md`'s | `models/knowledge.py` (`EntityType`) |
 | Kinds of names in Set Up | a fixed list of five that includes dates | `recipes/stages.py` (`NAME_KINDS`) |
 | Languages and scripts | any, from the registries | `recipes/names.py` |
 | Review prompts | a profile per language and script, else generic | `recipes/review_profiles.py:208` (`choose`) |
@@ -814,7 +815,7 @@ Paths are under `fichero-server/src/fichero_server/` unless they begin `fichero/
 
 - `processing.entities.name-kinds-are-the-projects-types` — **[GAP]** (#6052, #5478; Fichero Server) Set Up's "Which
   kinds of names" offers a fixed list of five written in the recipe code, with dates among the names. Proposed: the
-  list is the project's entity types by their names, a type the project declared included, and dates and times is
+  list is the kinds of `../kg/ontological-layer.md` the project uses, by their names, with a category the project made included and none of concept, citation or other; dates and times is
   offered beside them as a kind of mention. Acceptance: a project that declares a type sees it among the kinds, and
   the answer marks dates as a value and not a type of name. *Tests (to write):*
   `test_name_kinds_are_the_projects_entity_types` in fichero-server/tests/unit/recipes/.
