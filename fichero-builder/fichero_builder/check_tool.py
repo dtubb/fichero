@@ -1082,20 +1082,34 @@ def _drop_remote(cfg: Config) -> None:
         _ALERTED.clear()
 
 
-_LOCK_CODE = ("import fcntl, os, subprocess, sys; f = open(sys.argv[1], 'a'); fcntl.flock(f, fcntl.LOCK_EX); "
-              "sys.exit(subprocess.call(['/bin/sh', '-c', sys.argv[2]]))")
-_LOCK_WAIT_CODE = ("import fcntl, subprocess, sys, time\nf, t = open(sys.argv[1], 'a'), time.time()\nwhile True:\n"
-                   "    try:\n        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)\n        break\n    except BlockingIOError:\n"
-                   "        if time.time() - t >= float(sys.argv[3]):\n            print('the heavy lock stayed held', file=sys.stderr)\n            sys.exit(75)\n"
-                   "        time.sleep(1)\nsys.exit(subprocess.call(['/bin/sh', '-c', sys.argv[2]]))")
+_LOCK_CODE = (
+    "import fcntl, os, signal, subprocess, sys, time\n"
+    "f, t = open(sys.argv[1], 'a'), time.time()\n"
+    "wait = float(sys.argv[3]) if sys.argv[3] else None\n"
+    "limit = float(sys.argv[4]) if sys.argv[4] else None\n"
+    "while True:\n"
+    "    try:\n        fcntl.flock(f, fcntl.LOCK_EX | (fcntl.LOCK_NB if wait is not None else 0))\n        break\n"
+    "    except BlockingIOError:\n"
+    "        if time.time() - t >= wait:\n            print('the heavy lock stayed held', file=sys.stderr)\n            sys.exit(75)\n"
+    "        time.sleep(1)\n"
+    "p = subprocess.Popen(['/bin/sh', '-c', sys.argv[2]], start_new_session=True)\n"
+    "try:\n    sys.exit(p.wait(None if limit is None else max(1, limit - (time.time() - t))))\n"
+    "except subprocess.TimeoutExpired:\n"
+    "    try:\n        os.killpg(p.pid, signal.SIGKILL)\n    except ProcessLookupError:\n        pass\n"
+    "    p.wait()\n    print(f'the run holding the heavy lock passed {limit:g} s and was killed', file=sys.stderr)\n    sys.exit(76)")
+LOCK_GRACE_S = 30  # the ssh outlives the wrapper's limit by this much, so the wrapper's own exit code reaches the caller
 LOCK_BUSY = 75  # #7274: the wrapper with a wait limit gave up on the heavy lock (EX_TEMPFAIL); the script never ran
+LOCK_HELD_TOO_LONG = 76  # the script held the lock past the wrapper's limit: its process group was killed and the lock freed
 
 
-def _remote_heavy(py: str, lock: str, script: str, wait_s: float | None = None) -> str:
+def _remote_heavy(py: str, lock: str, script: str, wait_s: float | None = None, limit_s: float | None = None) -> str:
     """`script` on the remote under that machine's own one-heavy-job lock (a flock file in its gate dir, held while the script runs;
     macOS has no flock(1), so the remote python takes it). Owner order 2026-11-02: one heavy job at a time per machine. With `wait_s`,
-    a lock still held after that long exits LOCK_BUSY and the script does not run."""
-    return shlex.join([py, "-c", _LOCK_CODE, lock, script] if wait_s is None else [py, "-c", _LOCK_WAIT_CODE, lock, script, f"{wait_s:g}"])
+    a lock still held after that long exits LOCK_BUSY and the script does not run. With `limit_s` (counted from the wrapper's start,
+    waiting included) the script runs in its own session and a run still going at the limit has its whole process group killed, the
+    lock freed, and exits LOCK_HELD_TOO_LONG; without `wait_s` the wait ends at `limit_s` too."""
+    wait = wait_s if wait_s is not None else limit_s
+    return shlex.join([py, "-c", _LOCK_CODE, lock, script, "" if wait is None else f"{wait:g}", "" if limit_s is None else f"{limit_s:g}"])
 
 
 SECURITY_PATH = ("/opt/homebrew/bin", "~/.local/bin")  # semgrep and gitleaks (brew), bandit (a uv tool); overridden by `[check.security].path`
@@ -1132,10 +1146,17 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     script = (f'cd {shlex.quote(sub(cwd or root))} && B=$(mktemp -d) && env -i HOME="$HOME" PATH=/usr/bin:/bin {kv} {bp}'
               f'{shlex.join(cmd)}; rc=$?; rm -rf "$B"; exit $rc')
     lock = f"check-slot-{slot}.lock" if slot is not None else "heavy.lock"  # declared machines: the heavy lock is per check slot (#6887)
-    script = _remote_heavy(py, f"{rdir.rsplit('/', 1)[0]}/{lock}", script)
-    r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], root, timeout_s, None, as_jail=False)
+    script = _remote_heavy(py, f"{rdir.rsplit('/', 1)[0]}/{lock}", script, limit_s=timeout_s)  # the lock is never held past the rung's limit
+    r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], root, timeout_s + LOCK_GRACE_S, None, as_jail=False)
     if r["exit_code"] == 255:  # ssh's own failure, never pytest's
         return _remote_down(cfg, r["stderr_tail"][-200:], remote)
+    if r["exit_code"] in (LOCK_BUSY, LOCK_HELD_TOO_LONG):  # nothing was judged: infra, never red
+        why = (f"waited {timeout_s:g} s for the heavy lock on {host} and gave up" if r["exit_code"] == LOCK_BUSY
+               else f"the run holding the heavy lock passed {timeout_s:g} s and was killed")
+        journal.append("check", state="heavy-lock-limit", rung=name, runner=host, detail=why)
+        _remote_back(remote)
+        return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": r.get("seconds", 0), "not_run": True,
+                "infra": True, "stdout_tail": f"NOT RUN: {why}", "stderr_tail": r["stderr_tail"], "remote": host, "runner": remote}
     _remote_back(remote)
     return {**r, "remote": host, "runner": remote, **_PREP.pop((str(root), remote), {})}  # prep on the first rung that used the tree; the gate dir too: imac:~/fichero-gate and ~/fichero-gate2 read apart
 
@@ -2221,8 +2242,9 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _built_set(cfg.build_remote, None)
     lock = (f"build-slot-{BUILD_SLOT[0]}.lock" if BUILD_SLOT[0] is not None  # declared machines: the heavy lock is per build slot (#6887)
             else "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock")  # side by side: the iOS compile has its own lock file
-    script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}", wait_s=lock_wait_s)
-    timeout_s = (timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0)  # the lock wait has its own limit: the run keeps all of timeout_s
+    script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}", wait_s=lock_wait_s,
+                         limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0))
+    timeout_s = (timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0) + LOCK_GRACE_S  # the lock wait has its own limit: the run keeps all of timeout_s
     daily = name in cfg.daily_builds or name == "ios"  # a daily build's log is named so, for the alert's evidence
     log = journal.STATE / "build-logs" / f"{'daily-' if daily else ''}{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"
     stop, hit = threading.Event(), {}
@@ -2245,6 +2267,10 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     if lock_wait_s is not None and r["exit_code"] == LOCK_BUSY:  # the heavy lock stayed held: nothing ran, nothing is said of the runner
         journal.append("check", state="heavy-lock-busy", rung=name, runner=host, detail=f"the runner's heavy lock stayed held for {lock_wait_s:g} s")
         return {"ok": False, "skipped": False, "lock_busy": True, "remote": host, "results": [r]}
+    if r["exit_code"] == LOCK_HELD_TOO_LONG:  # this run passed its limit holding the lock and was killed: not judged, the runner's
+        journal.append("check", state="heavy-lock-limit", rung=name, runner=host, detail=r["stderr_tail"][-200:])
+        r["stderr_tail"] = f"NOT RUN: {r['stderr_tail'].strip()}"
+        return {"ok": False, "skipped": False, "remote_env_red": True, "remote": host, "results": [r]}
     if not r["ok"] and not r.get("timed_out") and name != "perf" and STALE_CACHE.search((r.get("errors") or "") + (r.get("stdout_tail") or "") + (r.get("stderr_tail") or "")):
         # a stale module cache (a module not found, a PCM mismatch) is the runner's kept DerivedData, not the code: clear it, build once more
         journal.append("check", state="retry", rung=name, runner=host, detail=f"stale-cache signature: {derived} cleared, built once more")

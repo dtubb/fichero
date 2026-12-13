@@ -16,7 +16,7 @@ def test_the_remote_script_does_not_carry_the_runners_tmpdir(tmp_path, monkeypat
     seen = {}
     monkeypatch.setattr(check_tool, "_ship", lambda root, cfg, remote="": str(tmp_path))
     monkeypatch.setattr(check_tool, "_gate_python", lambda cfg, gate: sys.executable)
-    monkeypatch.setattr(check_tool, "_remote_heavy", lambda py, lock, script: script)
+    monkeypatch.setattr(check_tool, "_remote_heavy", lambda py, lock, script, **k: script)
     monkeypatch.setattr(check_tool, "_remote_back", lambda remote: None)
     monkeypatch.setattr(check_tool, "run_command", lambda name, argv, *a, **k: seen.setdefault("script", argv[-1]) and {"exit_code": 0, "stderr_tail": ""})
     check_tool._remote_run("t", [sys.executable, "-c", "import os; print(os.environ.get('TMPDIR', '-'))"], tmp_path, 60,
