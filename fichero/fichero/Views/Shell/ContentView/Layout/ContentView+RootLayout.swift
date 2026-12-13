@@ -38,10 +38,10 @@ extension ContentView {
         // tighter than macOS's: two segments compiled on Mac and timed out the
         // iOS archive.
         navigationSplitColumn
-            .modifier(ChainSegmentModifier { decorated($0) })
-            .modifier(ChainSegmentModifier { withRequestBuses($0) })
-            .modifier(ChainSegmentModifier { withBusScopeAndHandlers($0) })
-            .modifier(ChainSegmentModifier { withMainContentModifiers($0) })
+            .modifier(ChainSegmentModifier(host: self, kind: .decorated))
+            .modifier(ChainSegmentModifier(host: self, kind: .requestBuses))
+            .modifier(ChainSegmentModifier(host: self, kind: .busScope))
+            .modifier(ChainSegmentModifier(host: self, kind: .mainContent))
             .adaptiveInspector(placement: inspectorPlacement, isPresented: inspectorIsPresented) {
                 // `.inspector` hosts this content OUTSIDE the tab tree, so the
                 // library environment does NOT inherit (live crash loop,
@@ -475,7 +475,7 @@ extension ContentView {
     /// `navigationSplitColumn` + the SECOND half of the modifier chain.
     /// See `navigationSplitColumn` for why the chain is split.
     @ViewBuilder
-    fileprivate func decorated(_ column: some View) -> some View {
+    func decorated(_ column: some View) -> some View {
         column
             // The sidebar's selection, watched by a child view so a click does not re-evaluate this
             // whole window to draw its highlight (#4228, `SidebarSelectionObserver`). Multi-selection
@@ -548,8 +548,8 @@ extension ContentView {
     /// "unable to type-check this expression in reasonable time". Each split is
     /// a compile-time bound, not a stylistic one — do not recombine them.
     @ViewBuilder
-    fileprivate func withRequestBuses(_ column: some View) -> some View {
-        // Each segment is its own `ChainSegmentModifier` (`ChainSegmentModifier`), so the generic
+    func withRequestBuses(_ column: some View) -> some View {
+        // Each segment is its own `ChainSegmentModifier`, so the generic
         // type does not compose across segments and no getter carries the whole chain on one stack (#7750; this
         // replaces the 2026-08-11 AnyView stopgap for #4331).
         column
@@ -603,7 +603,7 @@ extension ContentView {
     /// The request buses' environment scope and the UI-verb and graph handlers: the second part of the buses
     /// segment, split so each function stays small.
     @ViewBuilder
-    fileprivate func withBusScopeAndHandlers(_ column: some View) -> some View {
+    func withBusScopeAndHandlers(_ column: some View) -> some View {
         column
             // Scope both request buses to this window's subtree (#3437).
             .environment(entitySearchState)
@@ -647,7 +647,7 @@ extension ContentView {
 
     /// `MainContentModifiers`: the last segment of the chain.
     @ViewBuilder
-    fileprivate func withMainContentModifiers(_ column: some View) -> some View {
+    func withMainContentModifiers(_ column: some View) -> some View {
         column
             .modifier(
                 MainContentModifiers(
