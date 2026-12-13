@@ -5575,9 +5575,9 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `test_the_context_lists_at_most_ten_landed_commits_and_the_queued_siblings`, and the existing split and refuse tests).
 - `local.speed.briefs-carry-only-what-the-prompt-does-not` [OK] — the code brief's preamble no longer repeats the standing
   prompt's one-commit and list-every-reader rules; it keeps the `Fixes #N` line, the `Already built` line and
-  the DONE line. The preamble is 636 bytes, 732 before; the `reading` row's `tokens_before_first_commit` is the yardstick
+  the DONE line. The preamble is 636 bytes, 732 before, and 830 with the pinned-approval sentence (`dev-workflows.run.auto-rules`); the `reading` row's `tokens_before_first_commit` is the yardstick
   to compare a week of steps before and after. Test: fichero-builder/tests/test_milestone_verb.py (the preamble is at most
-  650 bytes and the prompt still carries the rules). (#6589)
+  850 bytes and the prompt still carries the rules). (#6589)
 - `local.speed.cap-parks-at-a-step-boundary` [GAP] — past 90% of `[spend].day_usd` no new step is sent; a session that
   is writing a step goes on to its DONE line or until the day's spend passes the cap by that lane's median cost of a
   step, whichever comes first, and is parked then. Today a cap parks a session mid-step: 158 sessions, 979 USD. Not to
