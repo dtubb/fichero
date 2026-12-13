@@ -1889,6 +1889,8 @@ def _action_flow_restore(db: Database, params: FlowRestoreParams, ctx: ActionCon
     """Write back the entries a `flow_remove` took, where they were."""
     order = _live_order(db, params.order_id)
     restore_segment_entries(db, [row.model_dump() for row in params.entries])
+    pages = {order.document_id}
+    pages.update(seg.document_id for seg in db.query_in(Segment, "id", sorted({row.segment_id for row in params.entries})))
     spec = ChangeSpec(
         domains=["reading_order"],
         target_ids=[order.id],
@@ -1896,7 +1898,7 @@ def _action_flow_restore(db: Database, params: FlowRestoreParams, ctx: ActionCon
         after={"order_id": order.id, "restored": len(params.entries)},
         emit_type="reading_order.changed",
         pass_ids=[order.pass_id],
-        document_ids=[order.document_id],
+        document_ids=sorted(pages),
     )
     return {"order_id": order.id, "restored": len(params.entries)}, spec
 

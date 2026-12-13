@@ -175,6 +175,21 @@ class TestRemove:
         assert len(db.query(ReadingOrderEntry, order_id=flow)) == 2
 
 
+class TestRestoreTellsEveryPageItTouched:
+    def test_the_restore_names_the_pages_of_the_entries_it_writes_back_like_the_removal_did(self, db):
+        flow, (p1, p2, _p3), s = _letter(db)
+        entry = _entry_of(db, flow, s["b1"])
+        taken = registry.get("reading_order.flow_remove")
+        _result, removed = taken.execute(db, taken.params_model(order_id=flow, entry_id=entry.id), PERSON)
+        assert set(removed.document_ids) == {p1.id, p2.id}
+
+        restoring = registry.get("reading_order.flow_restore")
+        _result, spec = restoring.execute(
+            db, restoring.params_model(order_id=flow, entries=removed.before["entries"]), PERSON)
+
+        assert set(spec.document_ids) == {p1.id, p2.id}
+
+
 class TestRestoreIsTyped:
     def test_an_entry_with_an_unknown_field_is_refused_before_it_runs(self, db):
         flow, _pages, s = _letter(db)
