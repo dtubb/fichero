@@ -14,7 +14,7 @@ extension RemoteClientPairing {
                 let url = try validatedRemoteURL(from: address.url, allowLocalhost: false, requireSecureTransportForRemote: true)
                 let pin = try address.spki.map(RemoteCertificatePinning.validatedSPKIPin)
                 let transport = GeneratedKeySignInTransport(client: try FicheroClient(baseURL: url, expectedSPKIPin: pin))
-                return try await SyncedKeySignIn(transport: transport, signer: key)
+                return try await SyncedKeySignIn(transport: transport, identity: key)
                     .signIn(deviceName: deviceName, host: ProcessInfo.processInfo.hostName)
             }
         }
