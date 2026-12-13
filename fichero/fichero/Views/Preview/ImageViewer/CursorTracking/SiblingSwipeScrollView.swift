@@ -10,6 +10,33 @@ extension Notification.Name {
     static let previewRenditionSwipe = Notification.Name("previewRenditionSwipe")
 }
 
+/// What a finished two-finger gesture does, from its accumulated deltas (#7037). Pure, so the rule is testable
+/// without an NSEvent: the axis is read from the totals; a horizontal swipe steps a sibling only when the scaled
+/// image cannot pan horizontally; a vertical one flips the rendition only when nothing pans (or in ladder mode).
+enum SwipeDecision: Equatable {
+    case sibling(Int)
+    case rendition(Int)
+
+    static let threshold: CGFloat = 60
+
+    static func outcome(
+        accumulatedX: CGFloat, accumulatedY: CGFloat,
+        canPanHorizontally: Bool, canPanVertically: Bool,
+        verticalSwipeAlwaysNavigates: Bool
+    ) -> SwipeDecision? {
+        let horizontalIntent = abs(accumulatedX) > abs(accumulatedY)
+        if horizontalIntent, !canPanHorizontally, abs(accumulatedX) > threshold {
+            // Natural scrolling: fingers left → negative deltaX → NEXT, matching Preview.app's page grammar.
+            return .sibling(accumulatedX < 0 ? 1 : -1)
+        }
+        if !horizontalIntent, !canPanVertically || verticalSwipeAlwaysNavigates, abs(accumulatedY) > threshold {
+            // Vertical = the RENDITION axis. Fingers up → negative deltaY → NEXT rendition.
+            return .rendition(accumulatedY < 0 ? 1 : -1)
+        }
+        return nil
+    }
+}
+
 #if canImport(AppKit)
 
 // MARK: - Swipe left/right = previous/next library item (Daniel, 2026-08-10)
@@ -24,7 +51,6 @@ final class SiblingSwipeScrollView: NSScrollView {
     private var accumulatedX: CGFloat = 0
     private var accumulatedY: CGFloat = 0
     private var firedThisGesture = false
-    private static let threshold: CGFloat = 60
     /// Entry ladder (2026-08-23): at the REGION rung the crop is fully
     /// visible but the page around it still pans, so pan-first would swallow
     /// the zoom-out swipe. When set, vertical swipes NAVIGATE regardless of
@@ -78,27 +104,19 @@ final class SiblingSwipeScrollView: NSScrollView {
             accumulatedY += event.scrollingDeltaY
         }
         if event.phase == .ended || event.momentumPhase == .ended, !firedThisGesture {
-            let horizontalIntent = abs(accumulatedX) > abs(accumulatedY)
-            if horizontalIntent, !canPanHorizontally, abs(accumulatedX) > Self.threshold {
-                // Natural scrolling: fingers left → negative deltaX → NEXT,
-                // matching Preview.app's page grammar.
+            switch SwipeDecision.outcome(
+                accumulatedX: accumulatedX, accumulatedY: accumulatedY,
+                canPanHorizontally: canPanHorizontally, canPanVertically: canPanVertically,
+                verticalSwipeAlwaysNavigates: verticalSwipeAlwaysNavigates
+            ) {
+            case .sibling(let step):
                 firedThisGesture = true
-                NotificationCenter.default.post(
-                    name: .previewSiblingSwipe,
-                    object: accumulatedX < 0 ? 1 : -1
-                )
-            } else if !horizontalIntent,
-                      !canPanVertically || verticalSwipeAlwaysNavigates,
-                      abs(accumulatedY) > Self.threshold {
-                // Vertical = the RENDITION axis (Daniel, 2026-08-21). Same
-                // pan-first rule: a vertically-overflowing zoom keeps native
-                // scrolling; the flip engages only when there is nothing to
-                // pan. Fingers up → negative deltaY → NEXT rendition.
+                NotificationCenter.default.post(name: .previewSiblingSwipe, object: step)
+            case .rendition(let step):
                 firedThisGesture = true
-                NotificationCenter.default.post(
-                    name: .previewRenditionSwipe,
-                    object: accumulatedY < 0 ? 1 : -1
-                )
+                NotificationCenter.default.post(name: .previewRenditionSwipe, object: step)
+            case nil:
+                break
             }
         }
         if event.momentumPhase == .ended {
