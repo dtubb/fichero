@@ -2352,7 +2352,8 @@ def _train_waiting(lp: Path) -> bool:
 def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = None):
     """local.train.build-lock-first: `[check].build_lock` held for one build. A merge train's build (its rung key starts `train `) says it
     waits first, so a lane's build rung that gets the lock meanwhile lets go at once and tries again: the train takes the next turn.
-    With `wait_s` (the Swift canary, #7274): a lock still held after that long is a TimeoutError, with no turn taken."""
+    With `wait_s` (the Swift canary, #7274): a lock still held after that long is a TimeoutError, with no turn taken. A train's wait ends
+    at its deadline (`TRAIN_LIMIT.at`) with a TimeoutError too (#7730)."""
     if not cfg.build_lock:
         yield
         return
@@ -2373,8 +2374,16 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
         elif train:
             want = lp.with_name(f"{lp.name}.train-{os.getpid()}-{threading.get_ident()}")
             want.write_text(str(_KEY[0]))
+            at, t0 = getattr(TRAIN_LIMIT, "at", None), time.time()
             try:
-                fcntl.flock(f, fcntl.LOCK_EX)
+                while True:  # #7730: a train rung waits no longer than the train's deadline (TRAIN_LIMIT.at), then a TimeoutError says why
+                    try:
+                        fcntl.flock(f, fcntl.LOCK_EX | (fcntl.LOCK_NB if at is not None else 0))
+                        break
+                    except BlockingIOError:
+                        if time.time() >= at:
+                            raise TimeoutError(f"could not get the build lock in {(time.time() - t0) / 60:.0f} min, before the train's deadline") from None
+                        time.sleep(max(0.05, min(1.0, at - time.time())))
             finally:
                 want.unlink(missing_ok=True)
         else:

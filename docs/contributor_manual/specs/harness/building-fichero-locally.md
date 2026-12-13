@@ -1815,6 +1815,13 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `timeout` row carrying the thread's Python stack, one alert, its steps wait again); its id is no longer live, a new train can start,
   and a later result from the abandoned thread is ignored (one `train-late-result` row). Test:
   `fichero-builder/tests/test_train_queue.py::test_a_hung_train_thread_is_timed_out_by_the_tick_and_a_late_result_changes_nothing`.
+  Built 2026-12-13 (#7730; trains 20261213-054927 and -071119 hung past their deadline joining a stuck rung thread, the second on a
+  base Swift run waiting 36 min for the build lock): the train's own deadline reaches inside its rungs. Rungs running side by side are
+  joined against it, so a rung thread still out past it ends the train `timeout`. A rung's or a base run's wait for `[check].build_lock` ends at it:
+  the rung is held (NOT RUN, never red) and a base that could not get the lock did not run (`base-not-run`, its reason in the row), so no
+  step is sent back. The loop's `timeout` row also carries each rung thread's stack (`rung_stacks`). Tests:
+  `fichero-builder/tests/test_train.py::test_a_rung_thread_stuck_past_the_deadline_ends_the_train_timeout_not_a_silent_wait`,
+  `::test_a_base_swift_run_that_cannot_get_the_build_lock_by_the_deadline_is_held_with_the_reason_never_red`.
 - `local.train.off-keeps-per-step` [OK] (#6589; test `fichero-builder/tests/test_train_queue.py::test_a_train_that_is_off_lands_each_step_by_itself`) — with `[train].enabled = false` a step runs the whole ladder alone and lands as before.
 - `local.train.journal-row` [OK] (#6589; test `fichero-builder/tests/test_train_queue.py::test_four_green_steps_land_together_after_one_swift_run`) — every train writes one journal row: its id, its steps, the candidate, the result, the steps
   landed and the steps sent back. Built 2026-12-06 (#7303; 90 cancelled and 3 timeout rows had none): a row with no green result also says its reason in `detail` (the why, else the last bisect line). Test: `fichero-builder/tests/test_train_queue.py::test_a_train_with_no_green_verdict_writes_its_reason_in_detail`.
