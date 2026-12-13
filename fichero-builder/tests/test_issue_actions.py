@@ -29,7 +29,8 @@ SPEC = """# Widgets
 @pytest.fixture
 def state(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
-    return tmp_path
+    yield tmp_path
+    _wait_steps()  # a landing's steps sync never writes into the next test's journal
 
 
 def fake_gh(tmp_path):
@@ -140,6 +141,7 @@ milestone-description : the widgets
 bad line
 """)
     done = issue_actions.apply_landed({"id": "L", "worktree": str(wt)}, head, gh=gh, root=wt)
+    _wait_steps()
     c = calls(log)
     assert ["issue", "edit", "5", "--add-label", "step:1.1"] in c
     assert any(x[:3] == ["issue", "close", "6"] and "not planned" in x for x in c)
@@ -181,3 +183,36 @@ def test_the_deletion_commits_only_its_own_path(state):
     shown = subprocess.run(["git", "-C", str(wt), "show", "--name-only", "--format=", "HEAD"], capture_output=True, text=True).stdout.split()
     assert shown == [issue_actions.DIR + "widgets.txt"]
     assert "other.txt" in subprocess.run(["git", "-C", str(wt), "diff", "--cached", "--name-only"], capture_output=True, text=True).stdout
+
+
+def _wait_steps():
+    t = issue_actions.WORKER
+    if t:
+        t.join(30)
+
+
+def test_the_steps_sync_runs_off_the_caller_one_thread_and_a_failure_is_one_row(state, monkeypatch):
+    """#7723/#7724: the caller (the loop's tick) returns while the sync runs; requests made meanwhile wait for the one thread, the same spec
+    twice is one run; a sync that fails (a milestone gh will not create) is ONE row, not one per step."""
+    import threading
+    from fichero_builder import steps
+    gate, ran = threading.Event(), []
+
+    def fake_run(spec, **kw):
+        gate.wait(10)
+        ran.append(spec)
+        if spec == "bad.md":
+            raise steps.Refused("the milestone bad is missing and could not be created")
+    monkeypatch.setattr(steps, "run", fake_run)
+    kw = {"gh": "gh", "cwd": str(state), "lane_id": "L"}
+    issue_actions.sync_steps("a.md", "x", stem="a", **kw)
+    assert issue_actions.WORKER.is_alive() and ran == []  # returned before the sync finished
+    first = issue_actions.WORKER
+    issue_actions.sync_steps("bad.md", "x", stem="bad", **kw)
+    issue_actions.sync_steps("bad.md", "y", stem="bad", **kw)
+    assert issue_actions.WORKER is first  # never a second thread
+    gate.set()
+    _wait_steps()
+    assert sorted(ran) == ["a.md", "bad.md"] and issue_actions.WORKER is None
+    rows = [r for r in journal.read() if r["event"] == "issue-action" and r["kind"] == "steps"]
+    assert sorted((r["spec"], r["applied"]) for r in rows) == [("a", True), ("bad", False)]

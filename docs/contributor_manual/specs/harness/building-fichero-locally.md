@@ -1342,7 +1342,7 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   `map #N Step N.M`, `close #N done|obsolete|duplicate #M : reason`, `move #N to-milestone <name>`,
   `file "<title>" Step N.M : body`, `milestone-description : <text>`. After the commit lands the builder applies the file with
   gh (a filed issue carries the `filed-by-claude` label; a close never touches an awaiting-owner issue), runs `builder steps` for an
-  APPROVED spec, deletes the file in a follow-up commit on the lane's branch (kept when a gh call failed), and journals one
+  APPROVED spec (on its own daemon thread, never the loop's tick: one thread at a time, a spec asked for again while pending is one run, a failure is ONE `steps` row retried at the next landing only, #7723; test `test_issue_actions.py::test_the_steps_sync_runs_off_the_caller_one_thread_and_a_failure_is_one_row`), deletes the file in a follow-up commit on the lane's branch (kept when a gh call failed), and journals one
   `issue-action` row per line; a line already applied is not applied twice, and a line that is none of the five kinds is
   refused with a row, never guessed. Tests: `fichero-builder/tests/test_issue_actions.py`. Serves: reliable, fast.
 - `local.review.fix-round-reads-the-fix` [OK] (#6589; built 2026-11-26) — a review of a head that descends from a head already
@@ -1980,7 +1980,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   and files one issue per step under the spec's milestone (`gh`): the step's title, behaviours, tests, size and
   `Depends on` as issue links in the body; a second run updates the step's issue rather than filing another (the body
   carries the step id); every write is a journal row. **Built** (2026-11-01): `builder steps --spec FILE [--gh gh] [--dry-run]` titles each issue `<milestone> Step N.M: <title>`, finds it again by that exact title
-  (it lists the milestone's issues with `gh issue list --milestone` and compares exact titles; no search), edits it on a second run, writes `Depends on: #N` once those issues exist, and refuses a PROPOSED spec; `--dry-run` writes nothing.
+  (it lists the milestone's issues with `gh issue list --milestone` and compares exact titles; no search), edits it on a second run only when its body or step labels differ (one `gh issue list --json number,title,body,labels` per spec; an unchanged step makes no gh call, #7723), creates a missing milestone once (`gh api repos/{owner}/{repo}/milestones -f title=<milestone>`, the builder owns build-order milestones; a create that fails stops the spec with one refusal, #7724), writes `Depends on: #N` once those issues exist, and refuses a PROPOSED spec; `--dry-run` writes nothing. Tests: `fichero-builder/tests/test_steps_verb.py::test_a_sync_of_100_unchanged_steps_is_one_list_and_no_edit`, `::test_a_missing_milestone_is_created_once_then_the_issues`.
   Test: `fichero-builder/tests/test_steps_verb.py::test_a_second_run_updates_by_title_and_files_nothing_new`. **The step key is
   (milestone, `step:N.M`)** (built 2026-11-01; owner: the milestone is the spec, no spec label): every step issue carries
   `step:N.M` and `type:feature` in the spec's milestone; the verb lists the repo's labels once, creates only the absent
