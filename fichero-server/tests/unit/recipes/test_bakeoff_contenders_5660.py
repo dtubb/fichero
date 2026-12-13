@@ -56,7 +56,7 @@ def claude_row(app_db):
     return row
 
 
-def test_each_slow_kind_takes_part_two_at_most_and_no_fixed_ranking(app_db, apple_here):
+def test_each_kind_takes_part_two_at_most_and_no_fixed_ranking(app_db, apple_here):
     """Ruled 2026-10-11: the bake-off decides, not the rules' top three; at most two of each kind take part."""
     named = _named()
     assert all(c["role"] == "contender" and c["rule_rank"] is None for c in named.values())
