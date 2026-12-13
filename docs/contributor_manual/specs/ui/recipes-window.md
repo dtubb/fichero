@@ -53,10 +53,9 @@
 
 Today a person's workflows are a mode of each project's main window, and a project's recipe is reached only through
 Set Up. The Recipes window is one place for both: every recipe the person has, the steps recipes are made of, the
-tools inside a step, and how each step is taught from the project's corrections. A **Recipe** has **Steps** in order;
-a **Step** runs one or more **Tools** wired together (today's workflow); a **Tool** is one capability with its
-**instructions** and its **ingredients** (today's node). No label says "workflow", "chain", "node" or "stage" (the
-owner's answers of 2026-11-28; the full list is "The words" in `windows-models-recipes-training.md`).
+tools inside a step, and how each step is taught from the project's corrections. The words Recipe, Step, Tool,
+Instructions, Ingredients and Makes, and the words no label says, are defined in `../source/processing-model.md`,
+section A; how a step relates to its saved graph and its tools is its section B.
 
 Set Up stays what it is: a guided sheet over a project's window that asks about the material and proposes a recipe.
 The Recipes window is the standing library and editor. Set Up hands off with "Open in the Editor".

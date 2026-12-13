@@ -82,6 +82,9 @@ native graph, timeline and map views.
 
 ## Words
 
+Which step of a recipe makes a mention, a date, a link or a statement, what each rests on, and how the kinds Set Up
+offers meet the types below is `../source/processing-model.md`, section D. The types are defined here and nowhere else.
+
 - **Name** (entity): a person, place, organisation or event the pages name, with one preferred
   form and every form as written (`names`, `aliases`). Types: `person`, `location`,
   `organization`, `event`; `concept` only for a thing a project declares; a **date** is a value

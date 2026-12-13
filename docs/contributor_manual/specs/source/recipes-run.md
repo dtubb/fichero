@@ -1064,7 +1064,9 @@ but not faster, is not done.
 
 ### 16. A run says the step's name, and Translate runs as its own step (design review 2026-12-10; DRAFT until the owner rules)
 
-The run's half of `recipe-designer.md`'s "The names a person sees" and section 6b (asked for by the owner on
+The names are generated when the recipe is assembled and written into it (`processing-model.md`, section F); when a
+page is done is its section E. This section is
+the run's half of `recipe-designer.md`'s "The names a person sees" and section 6b (asked for by the owner on
 2026-12-10, paraphrased: the same step has different names from one screen to the next, and no translation
 workflow was designed). Read from the code at a6114b99b2. Nothing below is built.
 

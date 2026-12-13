@@ -120,7 +120,10 @@ exist, says plainly where none does, and leads into training one.
 ## The words (one meaning each)
 
 These terms are used in this slice and nowhere with another meaning. They refine the glossary in
-`source-model.md` ("The words"); where that table is shorter, this one is the detail.
+`source-model.md` ("The words"); where that table is shorter, this one is the detail. The words a person
+sees (Recipe, Step, Tool, Instructions, Ingredients, Makes) and how a step relates to a workflow are
+defined in `processing-model.md`, sections A and B; the rows below for workflow, chain, recipe and step
+say only what the recipe file adds.
 
 | Word | Means |
 |---|---|
@@ -129,8 +132,8 @@ These terms are used in this slice and nowhere with another meaning. They refine
 | **layer** | a family of work that a purpose switches on or off at import: lines and regions, reading, entities, search vectors, knowledge graph (plus `prepare` and `output`, which follow the others) |
 | **job** | one kind of work, registered by name with what it **takes** and **gives** ("find lines", "read a line"). The registry is open |
 | **model card** | the one description Fichero keeps of a model: what it does, what it suits, how it runs, how far to trust it |
-| **workflow** | a saved graph of tools, as `ui/workflows.md` defines it. What runs is always a workflow |
-| **chain** | jobs in order. A chain is a workflow; there is no second kind of thing |
+| **workflow** | the saved graph of tools that carries a step out (`processing-model.md`, section B). What runs is always a workflow |
+| **chain** | steps in order: a recipe (`processing-model.md`, section A). There is no second kind of thing |
 | **recipe** | how a project's material is processed: its steps in order, and for each step the job, where it applies, the model, the settings, the prompt and where it runs; plus its **defaults** (below). It refers to workflows by name and may carry its own. It is data, never code |
 | **step** | one entry in a recipe: one job, one layer, one model (or none yet), its settings and prompt, where it runs |
 | **profile** | the **defaults** section of a recipe: what a project *is* (languages, scripts, period, direction, guideline, level of normalisation, record rule, fonts, metadata fields, views that open first). Stored as a prototype the project inherits from. There is no separate profile file |
