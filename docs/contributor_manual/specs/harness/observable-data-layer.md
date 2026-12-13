@@ -200,8 +200,11 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   one instance per library (`LibraryManager`) with one `scope`. Still wanted: it is a wrong-data fault, not a
   refactor. *Built:* `ClaimStore` is still one instance per library, but it keeps the rows of every scope it loaded
   (`claims(for:)`); the entity digest reads its own entity's scope, the mutators and the `deleted` event splice every
-  loaded scope, and `reload()` re-reads every loaded scope. `claims` and `scope` still name the scope loaded last.
-  *Tests:* `ClaimStoreGraphTests.testTwoScopesLoadedAtOnceEachReadTheirOwnClaims`,
+  loaded scope, and `reload()` re-reads every loaded scope. `claims` and `scope` still name the scope loaded last,
+  also when a load is served from the cache. At most `ClaimStore.maxLoadedScopes` (8) scopes are kept; the least
+  recently used is dropped. *Tests:* `ClaimStoreGraphTests.testTwoScopesLoadedAtOnceEachReadTheirOwnClaims`,
+  `ClaimStoreGraphTests.testACachedLoadMakesItsScopeCurrent`,
+  `ClaimStoreGraphTests.testTheLeastRecentlyUsedScopeIsEvictedBeyondTheCap`,
   `ClaimStoreRoutingTests.testEntityDigestReadsItsOwnScopeNotTheLastLoadedOne`. The Swift tests were not built or run.
 - `observable.kg-web-pane-refreshes-on-mutation` — **[PARTIAL]** (#1857) `DocumentKGWebPane` observes the claim and
   entity stores' change token and, when a merge, split, edit or delete lands from any window, re-injects through its

@@ -240,6 +240,34 @@ final class ClaimStoreGraphTests: XCTestCase {
         XCTAssertTrue(store.claims(for: .entity("entity-c")).isEmpty)
     }
 
+    /// A cached load makes its scope the one `claims` and `scope` name, without fetching again.
+    func testACachedLoadMakesItsScopeCurrent() async throws {
+        let store = Self.storeWithMockTransport()
+        try Self.stubClaims(["a1"])
+        await store.loadClaims(forEntity: "entity-a")
+        try Self.stubClaims(["b1"])
+        await store.loadClaims(forEntity: "entity-b")
+        XCTAssertEqual(store.claims.map(\.id), ["b1"])
+
+        await store.loadClaims(forEntity: "entity-a")
+
+        XCTAssertEqual(store.scope, .entity("entity-a"))
+        XCTAssertEqual(store.claims.map(\.id), ["a1"])
+    }
+
+    /// Visiting more entities than the cap evicts the least recently used scope, so `reload()` stays bounded.
+    func testTheLeastRecentlyUsedScopeIsEvictedBeyondTheCap() async throws {
+        let store = Self.storeWithMockTransport()
+        for index in 0...ClaimStore.maxLoadedScopes {
+            try Self.stubClaims(["c\(index)"])
+            await store.loadClaims(forEntity: "entity-\(index)")
+        }
+
+        XCTAssertTrue(store.claims(for: .entity("entity-0")).isEmpty)
+        XCTAssertEqual(store.claims(for: .entity("entity-1")).map(\.id), ["c1"])
+        XCTAssertEqual(store.claims.map(\.id), ["c\(ClaimStore.maxLoadedScopes)"])
+    }
+
     /// A reload re-reads every scope a window still shows, not only the one loaded last.
     func testReloadRefreshesEveryLoadedScope() async throws {
         let store = Self.storeWithMockTransport()

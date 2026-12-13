@@ -39,6 +39,10 @@ final class ClaimStore: ObservableDomainStore {
     private var claimsByScope: [Scope: [Components.Schemas.KnowledgeClaim]] = [:] {
         didSet { claimsRevision &+= 1 }
     }
+    /// Loaded scopes, least recently used first; the store keeps at most `maxLoadedScopes` of them.
+    @ObservationIgnored private var scopeOrder: [Scope] = []
+    static let maxLoadedScopes = 8
+
     /// The rows of the scope loaded last.
     var claims: [Components.Schemas.KnowledgeClaim] { claimsByScope[scope] ?? [] }
 
@@ -85,7 +89,10 @@ final class ClaimStore: ObservableDomainStore {
         includeDescendants: Bool = false,
         force: Bool = false
     ) async {
-        if !force, !claims(for: .document(documentId)).isEmpty { return }
+        if !force, !claims(for: .document(documentId)).isEmpty {
+            makeCurrent(.document(documentId))
+            return
+        }
         await load(.document(documentId)) {
             try await self.entityService.listClaims(
                 sourceDocumentId: documentId,
@@ -101,7 +108,10 @@ final class ClaimStore: ObservableDomainStore {
         forEntity entityId: String,
         force: Bool = false
     ) async {
-        if !force, !claims(for: .entity(entityId)).isEmpty { return }
+        if !force, !claims(for: .entity(entityId)).isEmpty {
+            makeCurrent(.entity(entityId))
+            return
+        }
         await load(.entity(entityId)) {
             try await self.entityService.listClaims(
                 entityId: entityId,
@@ -120,7 +130,7 @@ final class ClaimStore: ObservableDomainStore {
         do {
             let loaded = try await fetch()
             claimsByScope[newScope] = loaded
-            scope = newScope
+            makeCurrent(newScope)
             log.debug("Loaded \(loaded.count, privacy: .public) claims for scope")
         } catch {
             if error.isCancellationError {
@@ -129,8 +139,19 @@ final class ClaimStore: ObservableDomainStore {
             }
             loadError = "Couldn't load claims: \(error.localizedDescription)"
             claimsByScope[newScope] = []
-            scope = newScope
+            makeCurrent(newScope)
             log.error("Failed to load claims: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Make `target` the scope loaded last and evict the least recently used scopes beyond the cap,
+    /// so `reload()` re-reads a bounded number of scopes however many entities a session visits.
+    private func makeCurrent(_ target: Scope) {
+        scope = target
+        scopeOrder.removeAll { $0 == target }
+        scopeOrder.append(target)
+        while scopeOrder.count > Self.maxLoadedScopes {
+            claimsByScope[scopeOrder.removeFirst()] = nil
         }
     }
 
