@@ -4,6 +4,7 @@ that fits (load, memory, disk, swap), one `route` row each."""
 from __future__ import annotations
 
 import os
+import plistlib
 import subprocess
 
 
@@ -312,8 +313,7 @@ def test_the_gui_launch_passes_a_source_name_holding_quote_amp_lt_as_one_program
     script = check_tool.GUI_LAUNCH.replace("TREEDIR", str(tmp_path / "gate"))
     r = subprocess.run(["sh", "-c", script], env={"PATH": f"{bin_dir}:/usr/bin:/bin"}, capture_output=True, text=True, timeout=30)
     assert r.stdout.split()[:3] == ["gui-launch", "0", "1"], r.stdout + r.stderr
-    got = json.loads(subprocess.run(["plutil", "-extract", "ProgramArguments", "json", "-o", "-", str(kept)],
-                                    capture_output=True, text=True, check=True).stdout)
+    got = plistlib.loads(kept.read_bytes())["ProgramArguments"]  # plistlib reads both plist encodings, where plutil exists only on a Mac
     assert got[:4] == ["/usr/bin/osascript", "-l", "JavaScript", "-e"] and len(got) == 6, got
     assert got[4].startswith('ObjC.import("AppKit")') and "tree denied" in got[4]
     assert got[5] == str(tree / name), "the name is the one argument after the script, byte for byte"
