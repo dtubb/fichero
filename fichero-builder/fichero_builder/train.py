@@ -1280,7 +1280,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     def unjudged(f: str) -> bool:
                         if f in unrun_files:
                             return True
-                        homes = [d for d in dirs if not d.endswith(".py") and (Path(btree) / Path(d).parent / f).is_file()]
+                        homes = [d for d, _f in check_tool.case_homes(btree, [d for d in dirs if not d.endswith(".py")], f)]
                         return not homes and f not in pyfiles or any(d in unrun_dirs for d in homes)
                     if any(unjudged(c.split("::")[0]) for c in failing):
                         return {"ok": False, "failing": []}  # a candidate red may lie in a package the base never reached: unjudged
