@@ -15,6 +15,8 @@ struct ModelsCard: Identifiable, Equatable {
         case download(String)
         /// It cannot run here, and why.
         case unavailable(String)
+        /// It runs somewhere else (a cloud provider, another Mac), in the finder's words.
+        case elsewhere(String)
 
         var words: String {
             switch self {
@@ -22,7 +24,7 @@ struct ModelsCard: Identifiable, Equatable {
             case .builtIn: "Built in"
             case .added: "Added"
             case .download(let size): size.isEmpty ? "Download" : "Download \(size)"
-            case .unavailable(let why): why
+            case .unavailable(let why), .elsewhere(let why): why
             }
         }
     }
@@ -47,6 +49,10 @@ struct ModelsCard: Identifiable, Equatable {
     let removal: Removal?
     /// A local runtime's model id: the Inspector offers its download through the catalog entry with this id.
     var localModelId: String?
+    /// A search result's candidate id: the Inspector offers its download through the finder.
+    var candidateId: String?
+    /// What only a search result states: what it reads, its years, its published and measured accuracy, why it is offered.
+    var extraLines: [ModelsWindowModel.InspectorLine] = []
     /// What it ran today here: pages, calls and the newest failure, from the models answer.
     var today: String?
     var lastFailed: String?
@@ -56,5 +62,9 @@ struct ModelsCard: Identifiable, Equatable {
         [("By", madeBy), ("Size", size), ("Price", price), ("Licence", licence), ("Here today", today),
          ("Last failed", lastFailed), ("State", state.words)]
             .compactMap { label, value in value.map { ModelsWindowModel.InspectorLine(label: label, value: $0) } }
+            .reduce(into: [ModelsWindowModel.InspectorLine]()) { lines, line in
+                if line.label == "State" { lines += extraLines }
+                lines.append(line)
+            }
     }
 }

@@ -353,9 +353,15 @@ filters Activity by `model:`.
   internet and show results based on whatever we search for") the words typed in the window's search reach Hugging Face:
   `GET /api/recipes/candidates?online=true&q=<words>` queues a `find-models` job for those words (its own job, kept for a
   day like the project's), which asks the Hub for the words first, then its usual terms; what it finds is added to the
-  kept list without dropping what the project's own search found, and the answer is filtered by the words. *Not built:*
-  the app's one search field over it, its results as cards with their reliability (`models.cards.one-card-view`). *Test:*
-  `fichero-server/tests/unit/recipes/test_search_reaches_online_for_the_words_6588.py`.
+  kept list without dropping what the project's own search found, and the answer is filtered by the words. In the
+  window there is one search field (the toolbar's): while it holds words, the detail is Search Results, cards in three
+  groups (On This Mac, Your Providers, Online), and after a short pause the words narrow the finder and reach the online
+  search, whose progress line shows while it runs. A found card says what it reads, its years, its published accuracy
+  (characters wrong), what is measured on the project and why it is offered; the Inspector offers its download. The
+  toolbar's Search Online button and the sidebar's Found row are gone (owner 2026-12-13: "just the one search"). *Not
+  built:* a result's success here once it has run (today's pages and failures show on a model's card on its page).
+  *Tests:* `fichero-server/tests/unit/recipes/test_search_reaches_online_for_the_words_6588.py`;
+  `ModelsCardRulesTests.swift` (`ModelsSearchCardTests`); `ModelsWindowLayoutTests.swift::modelsSection`.
 - `models.settings.window-replaces-ai-panes` — **[PARTIAL]** (superseded 2026-12-08 by `models.providers.*` in windows-models-recipes-training.md: the window embeds no Settings form; Settings draws the AI tabs again until its rows exist) (#6588, #4307, owner 2026-11-24) Models & Providers folds in Settings'
   AI models and providers panes: every provider's key, switch, base URL and model list, the defaults per kind of work and
   the local models move into the window (a provider item's Inspector holds its key field and its switch; the model rows hold
