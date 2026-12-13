@@ -73,7 +73,7 @@ final class ManageOrdersModelTests: XCTestCase {
         XCTAssertEqual(model().moving("i", by: -1, documentId: "d"), .init(documentId: "d", orderIds: ["w", "i", "m"]))
         XCTAssertEqual(model().moving("w", by: 1, documentId: "d"), .init(documentId: "d", orderIds: ["m", "w", "i"]))
         XCTAssertNil(model().moving("w", by: -1, documentId: "d"))
-        XCTAssertNil(model().moving("m", by: 1, documentId: "d"))
+        XCTAssertNil(model().moving("i", by: 1, documentId: "d"))
     }
 
     func testTheOutlineRowsAreTheSheetsRows() {
