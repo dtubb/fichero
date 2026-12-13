@@ -129,10 +129,12 @@ struct ModelsWindowLayoutTests {
         #expect(ModelsWindowModel.inspectorLines(for: kraken).first { $0.label == "Using now" }?.value == "kraken-lines")
     }
 
-    @Test("the Models section holds All Models, Usable now, Bookmarked and Found; the last three are drawn from the candidates")
+    /// Found is no row (owner 2026-12-13, one search): what a search finds is the search's Online group, still drawn from
+    /// the finder's `.found` list.
+    @Test("the Models section holds All Models, Usable now and Bookmarked; those two and Found are drawn from the candidates")
     func modelsSection() {
         let items: [ModelsWindowModel.Item] = [.usableNow, .bookmarked, .found]
-        #expect(ModelsWindowModel.items.first?.items == [.allModels] + items)
+        #expect(ModelsWindowModel.items.first?.items == [.allModels, .usableNow, .bookmarked])
         #expect(items.map(\.candidateList) == [.usableNow, .bookmarked, .found])
         #expect(items.allSatisfy { ModelsWindowModel.rows($0, in: [kraken, idle]).isEmpty && $0.section == .models })
         #expect(ModelsWindowModel.Item.place(.thisMac).candidateList == nil)
@@ -149,7 +151,7 @@ struct ModelsWindowLayoutTests {
         #expect(sidebar.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup, .work])
         #expect(sidebar[1].entries.first?.badge == 1)  // chandra failed on this Mac
         #expect(sidebar[3].entries.first?.badge == 1)  // the Anthropic model has no key
-        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [4, 1, 1, 1, 2, 2, 2])
+        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [3, 1, 1, 1, 2, 2, 2])
     }
 
     @Test("each where-it-runs section says what running there means; Shared says so when no other Mac shares")
