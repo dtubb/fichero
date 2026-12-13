@@ -140,6 +140,8 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
     claude = [claude_bin, "--dangerously-skip-permissions", "--model", model, "--settings", str(scratch / "settings.json"),
               "--setting-sources", "", "--strict-mcp-config", f"--mcp-config={scratch / 'mcp.json'}"]  # =form: --mcp-config is variadic and would swallow the brief
     # #7171: ENABLE_TOOL_SEARCH=false keeps the index's tools in the first turn's tool list, not behind a tool search.
+    # #6589: CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 removes run_in_background and the timeout move to the background (the binary gates both on it),
+    # so a worker never ends its turn waiting on a background task. CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS is not set: the same flag covers it.
     # #6869: PYTEST_ADDOPTS is set by queue.real_procs.start for the lane; a window in a running tmux server gets the server's environment, not ours
-    claude = ["env", "ENABLE_TOOL_SEARCH=false", *(f"{k}={os.environ[k]}" for k in ("TMPDIR", "PYTEST_ADDOPTS") if k in os.environ), *claude]
+    claude = ["env", "ENABLE_TOOL_SEARCH=false", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1", *(f"{k}={os.environ[k]}" for k in ("TMPDIR", "PYTEST_ADDOPTS") if k in os.environ), *claude]
     return ["sh", "-c", _READ_PROMPT, "sh", str(scratch / "prompt.md"), brief, *claude]  # the brief stays the first user message
