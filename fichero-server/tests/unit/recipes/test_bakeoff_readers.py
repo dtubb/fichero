@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from fichero_server.execution import jobs
+from fichero_server.execution.throttle import MemoryShortError
 from fichero_server.llm import kraken_runtime
 from fichero_server.models import ActionAudit, DocType, Document
 from fichero_server.models.knowledge import ProvenanceKind
@@ -504,3 +505,22 @@ def test_a_page_whose_lines_could_not_be_found_says_why_and_has_no_page_figures(
     assert ppocr["measured"] and ppocr["cer"] == 0.0
     assert ppocr["page_cer"] is None and ppocr["matched_cer"] is None
     assert all("the line finder broke" in p["whole_page_why"] for p in ppocr["per_page"])
+
+
+def test_a_memory_shortage_in_the_line_finder_reaches_the_job_and_is_not_kept_as_could_not_read(
+        client, db, tmp_path, folder, readers, monkeypatch, with_material):  # noqa: F811
+    """The job lane waits on a `MemoryShortError` and runs the page again (#5524); the finder must not turn it
+    into a cached "could not read" that costs the page its whole-page figures for good."""
+    def short(image_path, **kw):
+        raise kraken_runtime.KrakenMemoryUnavailableError("not enough memory for the line finder")
+
+    monkeypatch.setattr(kraken_runtime, "segment_lines", short)
+    found = evaluation._FoundLines()
+    with pytest.raises(MemoryShortError):
+        found("page.png")
+    assert found._kept == {}
+    _set_up(client)
+    for i in (1, 2, 3):
+        _corrected(db, tmp_path, f"SM_NPQ_C01_00{i}", folder)
+    with pytest.raises(MemoryShortError):
+        _run(client, db)

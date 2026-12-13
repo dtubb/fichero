@@ -874,6 +874,8 @@ class _FoundLines:
             try:
                 found = kraken_runtime.segment_lines(photo)["lines"]
                 self._kept[photo] = ([{**ln, "id": f"found-{i}"} for i, ln in enumerate(found)], None)
+            except MemoryShortError:
+                raise
             except Exception as exc:  # said on the page as why it has no whole-page figures, never a silent gap
                 self._kept[photo] = ([], f"the line finder could not read this page: {exc}")
         return self._kept[photo]
