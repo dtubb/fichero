@@ -6,6 +6,9 @@ no new action. One page is one `image.enhance` invoke; N pages are N invokes tak
 """
 from __future__ import annotations
 
+import tempfile
+
+import pytest
 from PIL import Image
 
 import fichero_server.api.routes.ingest.image_editing  # noqa: F401  (registers the image.* actions)
@@ -14,6 +17,13 @@ from fichero_server.actions.undo import undo_set
 from fichero_server.models import ActionAudit, DocType, Document, FileType, ImageEditChain
 
 CTX = ActionContext(actor="ui", library_path="/lib/test.fichero")
+
+
+@pytest.fixture(autouse=True)
+def engine_temp_dir_is_this_tests_own(tmp_path_factory, monkeypatch):
+    """The editor writes under `tempfile.gettempdir()/fichero-image-edits`; with TMPDIR unset that is the shared /tmp,
+    where another user's copy of the folder makes the write a PermissionError (#7316)."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path_factory.mktemp("engine-tmp")))
 
 
 def _folder(db, pages: int) -> tuple[Document, list[Document]]:

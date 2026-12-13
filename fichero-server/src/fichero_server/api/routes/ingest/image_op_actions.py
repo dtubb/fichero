@@ -26,13 +26,13 @@ from fastapi import Depends, HTTPException
 
 from fichero_server.api.auth import action_context
 from fichero_server.api.main import get_library_database_for_write
-from fichero_server.api.routes.ingest.image_editing import router
+from fichero_server.api.routes.ingest.image_editing import WhoField, router
 from fichero_server.db import Database
 
 
 def _register(name: str, request_model: type[BaseModel]) -> None:
     params_model = create_model(
-        f"{name.title().replace('_', '')}ImageActionParams", __base__=request_model, document_id=(str, ...), who=(str, "person")
+        f"{name.title().replace('_', '')}ImageActionParams", __base__=request_model, document_id=(str, ...), who=(WhoField, "person")
     )
 
     def run(db: Database, params, ctx: ActionContext) -> tuple[dict, ChangeSpec]:

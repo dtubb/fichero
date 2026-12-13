@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from fichero_server.core.naturalsort import natural_key
 from fichero_server.core.timeutil import utc_now
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, Optional
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -926,14 +926,14 @@ def _render_op(document_id: str, source_path: Path, op: dict[str, Any], page: in
 
 
 def crop_image_impl(
-    db: Database, document_id: str, request: CropOperationRequest
+    db: Database, document_id: str, request: CropOperationRequest, *, who: str = "person"
 ) -> ImageEditChain:
     doc = _get_or_404_document(db, document_id)
     source_path, page = _resolve_source_and_page(db, doc, request.page)
     op = {
         "op": "crop",
         "page": page,
-        "who": getattr(request, "who", "person"),
+        "who": who,
         "params": {
             "left": request.left,
             "top": request.top,
@@ -946,14 +946,14 @@ def crop_image_impl(
 
 
 def rotate_image_impl(
-    db: Database, document_id: str, request: RotateOperationRequest
+    db: Database, document_id: str, request: RotateOperationRequest, *, who: str = "person"
 ) -> ImageEditChain:
     doc = _get_or_404_document(db, document_id)
     source_path, page = _resolve_source_and_page(db, doc, request.page)
     op = {
         "op": "rotate",
         "page": page,
-        "who": getattr(request, "who", "person"),
+        "who": who,
         "params": {"angle": request.angle, "expand": request.expand},
     }
     chain = _render_and_append(db, document_id, source_path, op, page)
@@ -962,7 +962,7 @@ def rotate_image_impl(
 
 
 def straighten_image_impl(
-    db: Database, document_id: str, request: StraightenOperationRequest
+    db: Database, document_id: str, request: StraightenOperationRequest, *, who: str = "person"
 ) -> ImageEditChain:
     doc = _get_or_404_document(db, document_id)
     source_path, page = _resolve_source_and_page(db, doc, request.page)
@@ -979,7 +979,7 @@ def straighten_image_impl(
         "op": "straighten",
         "page": page,
         "params": {"angle": angle, "expand": True, "method": method},
-        "who": getattr(request, "who", "person"),
+        "who": who,
     }
     op["derived_path"] = _write_derived_image(document_id, page, derived)
     op["created_at"] = utc_now().isoformat()
@@ -990,14 +990,14 @@ def straighten_image_impl(
 
 
 def enhance_image_impl(
-    db: Database, document_id: str, request: EnhanceOperationRequest
+    db: Database, document_id: str, request: EnhanceOperationRequest, *, who: str = "person"
 ) -> ImageEditChain:
     doc = _get_or_404_document(db, document_id)
     source_path, page = _resolve_source_and_page(db, doc, request.page)
     op = {
         "op": "enhance",
         "page": page,
-        "who": getattr(request, "who", "person"),
+        "who": who,
         "params": {
             "brightness": request.brightness,
             "contrast": request.contrast,
@@ -1013,14 +1013,14 @@ def enhance_image_impl(
 
 
 def remove_background_image_impl(
-    db: Database, document_id: str, request: RemoveBackgroundOperationRequest
+    db: Database, document_id: str, request: RemoveBackgroundOperationRequest, *, who: str = "person"
 ) -> ImageEditChain:
     doc = _get_or_404_document(db, document_id)
     source_path, page = _resolve_source_and_page(db, doc, request.page)
     op = {
         "op": "remove_background",
         "page": page,
-        "who": getattr(request, "who", "person"),
+        "who": who,
         "params": {"method": request.method, "threshold": request.threshold},
     }
     return _render_and_append(db, document_id, source_path, op, page)
@@ -1544,6 +1544,10 @@ class SetImageOperationsParams(BaseModel):
     operations: list[dict[str, Any]] = Field(default_factory=list)
 
 
+#: Who made an edit: a person, or a run or batch by its id. Bounded, so a caller cannot write free text onto a chain row.
+WhoField = Annotated[str, Field(max_length=64, pattern=r"^(person|run \S+|batch \S+)$")]
+
+
 class ClearImageOperationsParams(BaseModel):
     """Params for image.clear_operations — delete the whole edit chain."""
 
@@ -1552,27 +1556,27 @@ class ClearImageOperationsParams(BaseModel):
 
 class CropImageActionParams(CropOperationRequest):
     document_id: str
-    who: str = "person"
+    who: WhoField = "person"
 
 
 class RotateImageActionParams(RotateOperationRequest):
     document_id: str
-    who: str = "person"
+    who: WhoField = "person"
 
 
 class StraightenImageActionParams(StraightenOperationRequest):
     document_id: str
-    who: str = "person"
+    who: WhoField = "person"
 
 
 class EnhanceImageActionParams(EnhanceOperationRequest):
     document_id: str
-    who: str = "person"
+    who: WhoField = "person"
 
 
 class RemoveBackgroundImageActionParams(RemoveBackgroundOperationRequest):
     document_id: str
-    who: str = "person"
+    who: WhoField = "person"
 
 
 class SegmentImageActionParams(SegmentOperationRequest):
@@ -1692,7 +1696,7 @@ def _action_crop(
     db: Database, params: CropImageActionParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
     before_ops = _chain_ops_snapshot(db, params.document_id)
-    chain = crop_image_impl(db, params.document_id, params)
+    chain = crop_image_impl(db, params.document_id, params, who=params.who)
     after_ops = [dict(op) for op in chain.operations]
     return _chain_result(chain), _image_chain_spec(
         params.document_id, before_ops, after_ops
@@ -1710,7 +1714,7 @@ def _action_straighten(
     db: Database, params: StraightenImageActionParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
     before_ops = _chain_ops_snapshot(db, params.document_id)
-    chain = straighten_image_impl(db, params.document_id, params)
+    chain = straighten_image_impl(db, params.document_id, params, who=params.who)
     after_ops = [dict(op) for op in chain.operations]
     return _chain_result(chain), _image_chain_spec(
         params.document_id, before_ops, after_ops
@@ -1728,7 +1732,7 @@ def _action_enhance(
     db: Database, params: EnhanceImageActionParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
     before_ops = _chain_ops_snapshot(db, params.document_id)
-    chain = enhance_image_impl(db, params.document_id, params)
+    chain = enhance_image_impl(db, params.document_id, params, who=params.who)
     after_ops = [dict(op) for op in chain.operations]
     return _chain_result(chain), _image_chain_spec(
         params.document_id, before_ops, after_ops
@@ -1746,7 +1750,7 @@ def _action_remove_background(
     db: Database, params: RemoveBackgroundImageActionParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
     before_ops = _chain_ops_snapshot(db, params.document_id)
-    chain = remove_background_image_impl(db, params.document_id, params)
+    chain = remove_background_image_impl(db, params.document_id, params, who=params.who)
     after_ops = [dict(op) for op in chain.operations]
     return _chain_result(chain), _image_chain_spec(
         params.document_id, before_ops, after_ops
