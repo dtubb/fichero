@@ -50,7 +50,7 @@ cards:
     material: [handwriting, print, typescript]
     licence: CC-BY-4.0
     size_gb: 0.016
-    memory_gb: 1.0
+    memory_gb: 5.7          # peak reading a page at batch 1, top of the 1.4 to 5.7 GB measured over 10 scripts x 3 pages (#6819)
     trainable: true
     period: [1500, 2100]     # 16th-21st century, per its card (#5516)
     note: McCATMuS, general Latin-script recognition, 16th-21st century.
@@ -67,7 +67,7 @@ cards:
     material: [handwriting]
     licence: CC-BY-4.0
     size_gb: 0.016
-    memory_gb: 1.0
+    memory_gb: 5.7          # peak reading a page at batch 1, top of the 1.4 to 5.7 GB measured over 10 scripts x 3 pages (#6819)
     trainable: true
     period: [800, 1550]      # medieval manuscripts, per its card (#5516)
     note: CATMuS Medieval, medieval manuscripts (French, Latin, Spanish).
@@ -100,7 +100,7 @@ cards:
     material: [handwriting, print]
     licence: Apache-2.0
     size_gb: 0.06
-    memory_gb: 1.0
+    memory_gb: 2.2          # peak reading a page at batch 1, top of the 1.2 to 2.2 GB measured over 10 scripts x 3 pages (#6819)
     trainable: true
     cer_published: 0.0391    # aggregate over 44 languages, per its card
     measured:                # 10 scripts x 3 ground-truth pages (readers review)

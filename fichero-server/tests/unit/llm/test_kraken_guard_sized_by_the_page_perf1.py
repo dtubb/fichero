@@ -1,4 +1,6 @@
 """Kraken's memory guard is sized by the page's network megapixels, not a flat 2.5 GB (runner.measured, perf-1)."""
+import pytest
+
 from fichero_server.llm import kraken_runtime as kr
 
 GIB = 1024**3
@@ -51,3 +53,49 @@ def test_segment_lines_sets_the_page_size_for_the_guard(tmp_path):
         pass
     assert seen == [kr.network_megapixels(360, 500)]
     assert kr._PAGE_MEGAPIXELS.get() is None  # restored
+
+
+def _need_with_reader(monkeypatch, reader_gb, resident):
+    monkeypatch.delenv(kr._MEMORY_NEED_ENV_VAR, raising=False)
+    monkeypatch.setattr(kr, "_RESIDENT", {"segment": ("blla", object()), "read": ("/m/r.mlmodel", object())} if resident else {})
+    monkeypatch.setattr("fichero_server.recipes.cards.reader_peak_bytes", lambda path: int(reader_gb * GIB) if path == "/m/r.mlmodel" else None)
+    token = kr._WANTED.set({"segment": "blla", "read": "/m/r.mlmodel"})
+    size = kr._PAGE_MEGAPIXELS.set(kr.network_megapixels(2480, 3508))
+    try:
+        return kr.kraken_need_bytes() / GIB
+    finally:
+        kr._PAGE_MEGAPIXELS.reset(size)
+        kr._WANTED.reset(token)
+
+
+def test_the_guard_counts_the_readers_measured_peak(monkeypatch):
+    """`readers.memory.guard-knows-the-reader`: a reader that peaks at 5.7 GB asks 5.7 GB, loaded or not; a reader
+    whose peak is smaller than the line finder's figure leaves it as it was."""
+    assert _need_with_reader(monkeypatch, 5.7, resident=False) == pytest.approx(5.7)
+    assert _need_with_reader(monkeypatch, 5.7, resident=True) == pytest.approx(5.7)
+    assert 1.8 < _need_with_reader(monkeypatch, 1.0, resident=False) < 2.0
+
+
+def test_readers_memory_guard_knows_the_reader_a_big_reader_raises_the_need(monkeypatch):
+    """`readers.memory.guard-knows-the-reader`: the page's need counts the reader's measured peak (its card's
+    `memory_gb`), cold or loaded; a reader the cards do not name leaves the figure as it was."""
+    from fichero_server.recipes.cards import kraken_reader_for
+
+    mccatmus = "kraken-mccatmus"
+    assert kraken_reader_for({"zenodo": "10.5281/zenodo.13788177"}) == mccatmus
+    monkeypatch.delenv(kr._MEMORY_NEED_ENV_VAR, raising=False)
+    monkeypatch.setattr(kr, "_RESIDENT", {})
+    monkeypatch.setattr(kr, "recognition_model_path",
+                        lambda model_id, home=None: "/models/mccatmus.mlmodel" if model_id == mccatmus else None)
+    token = kr._WANTED.set({"read": "/models/mccatmus.mlmodel"})
+    try:
+        cold = kr.kraken_need_bytes()
+        monkeypatch.setattr(kr, "_RESIDENT", {"read": ("/models/mccatmus.mlmodel", object())})
+        loaded = kr.kraken_need_bytes()
+        kr._WANTED.set({"read": "/models/unknown.mlmodel"})
+        monkeypatch.setattr(kr, "_RESIDENT", {})
+        unknown = kr.kraken_need_bytes()
+    finally:
+        kr._WANTED.reset(token)
+    assert cold == loaded == int(5.7 * GIB)
+    assert unknown == int(2.5 * GIB)

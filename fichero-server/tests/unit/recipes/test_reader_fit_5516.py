@@ -52,3 +52,21 @@ def test_an_early_modern_project_gets_the_reader_of_its_period(client, with_mate
 def test_a_german_print_set_to_latin_gets_the_reader_of_its_period(client, with_material):
     """"a 19th-century German print set to Latin gets McCATMuS" (the run: NZZ Fraktur set to Latn got PP-OCRv6)."""
     assert _reader(client, ["de"], ["Latn"], material="print", period="19th century")["model"] == MCCATMUS
+
+
+def _reader_on(client, mac_gb, period=None) -> dict:
+    body = {"purposes": ["transcribe"], "languages": ["es"], "scripts": ["Latn"], "materials": ["handwriting"],
+            "mac_memory_gb": mac_gb}
+    if period:
+        body["period"] = period
+    r = client.post("/api/recipes/assemble", json=body)
+    assert r.status_code == 200, r.text
+    return next(s for s in r.json()["steps"] if s["job"] == "read-a-line")
+
+
+def test_a_small_mac_is_not_offered_a_reader_whose_measured_peak_does_not_fit(client, with_material):
+    """`readers.catalogue.card-memory-is-measured`: McCATMuS peaks at 5.7 GB reading a page at batch 1 (PP-OCRv6 at
+    2.2), so a 6 GB Mac (4 GB after macOS and Fichero) gets PP-OCRv6 for a period McCATMuS fits, and a 16 GB Mac
+    gets McCATMuS."""
+    assert _reader_on(client, 16, period="1702")["model"] == MCCATMUS
+    assert _reader_on(client, 6, period="1702")["model"] == PP_OCR
