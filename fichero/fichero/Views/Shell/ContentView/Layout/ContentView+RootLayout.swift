@@ -37,7 +37,9 @@ extension ContentView {
         // The third split was forced by iOS, whose type-checker budget is
         // tighter than macOS's: two segments compiled on Mac and timed out the
         // iOS archive.
-        ContentViewRequestBusesPart(host: self)
+        navigationSplitColumn
+            .modifier(DecoratedColumnModifier(host: self))
+            .modifier(RequestBusesModifier(host: self))
             .adaptiveInspector(placement: inspectorPlacement, isPresented: inspectorIsPresented) {
                 // `.inspector` hosts this content OUTSIDE the tab tree, so the
                 // library environment does NOT inherit (live crash loop,
@@ -368,13 +370,13 @@ extension ContentView {
     /// exceeds the Swift type-checker's complexity budget (#"unable to
     /// type-check this expression in reasonable time").
     @ViewBuilder
-    var navigationSplitColumn: some View {
+    private var navigationSplitColumn: some View {
         NavigationSplitView(
             columnVisibility: $columnVisibility,
             preferredCompactColumn: $preferredCompactColumn
         ) {
             // Each column runs to the iPad's bottom edge (`BottomSafeAreaPolicy`).
-            ContentViewSidebarPart(host: self)
+            sidebarContent
                 .columnBottomEdge(isCompact: horizontalSizeClass == .compact)
         } detail: {
             detailColumn
@@ -471,8 +473,8 @@ extension ContentView {
     /// `navigationSplitColumn` + the SECOND half of the modifier chain.
     /// See `navigationSplitColumn` for why the chain is split.
     @ViewBuilder
-    var decoratedNavigationSplitColumn: some View {
-        ContentViewSplitColumnPart(host: self)
+    fileprivate func decorated(_ column: some View) -> some View {
+        column
             // The sidebar's selection, watched by a child view so a click does not re-evaluate this
             // whole window to draw its highlight (#4228, `SidebarSelectionObserver`). Multi-selection
             // scoping (2026-08-09) first, so a shrink-to-one still lets the navigate path run after
@@ -544,11 +546,11 @@ extension ContentView {
     /// "unable to type-check this expression in reasonable time". Each split is
     /// a compile-time bound, not a stylistic one — do not recombine them.
     @ViewBuilder
-    var requestBusesAndAppleScript: some View {
-        // Each segment is its own View struct (`ContentViewRootParts`): the generic type no longer composes
-        // across segments and no body getter carries the whole chain on one stack (#7750; the
-        // 2026-08-11 AnyView stopgap for #4331 is replaced by these boundaries).
-        ContentViewDecoratedPart(host: self)
+    fileprivate func withRequestBuses(_ column: some View) -> some View {
+        // Each segment is its own ViewModifier (`DecoratedColumnModifier`, `RequestBusesModifier`), so the generic
+        // type does not compose across segments and no getter carries the whole chain on one stack (#7750; this
+        // replaces the 2026-08-11 AnyView stopgap for #4331).
+        column
             .onChange(of: entitySearchState.requestID) { _, _ in
                 handleEntitySearchRequested()
             }
@@ -662,6 +664,21 @@ extension ContentView {
                 )
             )
     }
+}
+
+// MARK: - Chain segments
+
+// Each segment of the window's modifier chain is a ViewModifier, so its body is its own graph node evaluated on its
+// own frame; unoptimised in Debug the one nested getter chain sat at the 8 MB main-thread limit (#7750).
+
+private struct DecoratedColumnModifier: ViewModifier {
+    let host: ContentView
+    func body(content: Content) -> some View { host.decorated(content) }
+}
+
+private struct RequestBusesModifier: ViewModifier {
+    let host: ContentView
+    func body(content: Content) -> some View { host.withRequestBuses(content) }
 }
 
 // MARK: - Platform compat

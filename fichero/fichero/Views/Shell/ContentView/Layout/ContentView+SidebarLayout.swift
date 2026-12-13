@@ -28,8 +28,14 @@ extension ContentView {
 
     // MARK: - Sidebar
 
-    @ViewBuilder
+    /// The sidebar column, mounted through a modifier node so its VStack and modifier chain evaluate on their own
+    /// frame, not inside `navigationSplitColumn`'s (#7750). The modifier ignores the empty content it is given.
     var sidebarContent: some View {
+        EmptyView().modifier(SidebarColumnModifier(host: self))
+    }
+
+    @ViewBuilder
+    fileprivate var sidebarColumnBody: some View {
         // The chat stands alone when the far-left sidebar button hid the tree (`SidebarColumnState`).
         let chatAlone = windowState.sidebarTreeHidden && showChatPane && appState.isBackendRunning
         VStack(spacing: 0) {
@@ -247,4 +253,9 @@ extension ContentView {
             paneListRow(windowState.focusedPaneLeaf.map { activePaneList.focusing($0) } ?? activePaneList)
         }
     }
+}
+
+private struct SidebarColumnModifier: ViewModifier {
+    let host: ContentView
+    func body(content: Content) -> some View { host.sidebarColumnBody }
 }
