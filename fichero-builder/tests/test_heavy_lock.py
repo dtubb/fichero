@@ -367,3 +367,49 @@ def test_runner_rows_reads_only_the_journals_tail_and_only_fresh_rows(tmp_path, 
     journal.path().write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in lines))
     rows = check_tool._runner_rows()
     assert set(rows) == {"a:~/g"} and rows["a:~/g"]["load"] == 2
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_a_run_past_the_limit_is_killed_with_its_group_and_the_lock_frees(tmp_path):
+    """A fake child (and a grandchild) that sleeps past the limit: both die, the wrapper exits LOCK_HELD_TOO_LONG, and the next run takes the lock."""
+    import shlex
+    lock, pids = str(tmp_path / "heavy.lock"), tmp_path / "pids"
+    script = f"sleep 300 & echo $! > {shlex.quote(str(pids))}; echo $$ >> {shlex.quote(str(pids))}; sleep 300"
+    r = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, lock, script, limit_s=2)], capture_output=True, text=True, timeout=30)
+    assert r.returncode == check_tool.LOCK_HELD_TOO_LONG
+    assert "passed 2 s and was killed" in r.stderr
+    time.sleep(0.3)
+    assert not any(_alive(int(x)) for x in pids.read_text().split()), "the whole process group died"
+    nxt = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, lock, "echo ran", wait_s=2)], capture_output=True, text=True, timeout=30)
+    assert (nxt.returncode, nxt.stdout.strip()) == (0, "ran"), "the lock was freed"
+
+
+def test_a_waiter_past_its_deadline_gives_up_and_a_run_inside_the_limit_is_untouched(tmp_path):
+    lock = str(tmp_path / "heavy.lock")
+    holder = subprocess.Popen(["sh", "-c", check_tool._remote_heavy(sys.executable, lock, "sleep 6")])
+    time.sleep(1)
+    r = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, lock, "echo ran", limit_s=2)], capture_output=True, text=True, timeout=30)
+    assert r.returncode == check_tool.LOCK_BUSY and r.stdout == "", "the waiter gave up at its limit without running"
+    holder.kill()
+    holder.wait()
+    ok = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, lock, "echo ran; exit 3", limit_s=20)], capture_output=True, text=True, timeout=30)
+    assert (ok.returncode, ok.stdout.strip()) == (3, "ran")
+
+
+def test_remote_run_turns_a_killed_or_given_up_wrapper_into_a_not_run_infra_row(tmp_path, monkeypatch):
+    monkeypatch.setattr(check_tool, "_ship", lambda *a, **k: str(tmp_path / "gate" / "tree"))
+    monkeypatch.setattr(check_tool, "_remote_back", lambda r: None)
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    for code, text in ((check_tool.LOCK_HELD_TOO_LONG, "the run holding the heavy lock passed 100 s and was killed"),
+                       (check_tool.LOCK_BUSY, "waited 100 s for the heavy lock on imac and gave up")):
+        monkeypatch.setattr(check_tool, "run_command", lambda *a, _c=code, **k: {"exit_code": _c, "stderr_tail": "x", "ok": False, "seconds": 1})
+        row = check_tool._remote_run("tests", ["pytest"], tmp_path, 100, check_tool.Config(remote="imac:~/g"), None, None, "imac:~/g")
+        assert row["not_run"] and row["infra"] and not row["ok"]
+        assert row["stdout_tail"] == f"NOT RUN: {text}"

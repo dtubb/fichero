@@ -1086,20 +1086,34 @@ def _drop_remote(cfg: Config) -> None:
         _ALERTED.clear()
 
 
-_LOCK_CODE = ("import fcntl, os, subprocess, sys; f = open(sys.argv[1], 'a'); fcntl.flock(f, fcntl.LOCK_EX); "
-              "sys.exit(subprocess.call(['/bin/sh', '-c', sys.argv[2]]))")
-_LOCK_WAIT_CODE = ("import fcntl, subprocess, sys, time\nf, t = open(sys.argv[1], 'a'), time.time()\nwhile True:\n"
-                   "    try:\n        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)\n        break\n    except BlockingIOError:\n"
-                   "        if time.time() - t >= float(sys.argv[3]):\n            print('the heavy lock stayed held', file=sys.stderr)\n            sys.exit(75)\n"
-                   "        time.sleep(1)\nsys.exit(subprocess.call(['/bin/sh', '-c', sys.argv[2]]))")
+_LOCK_CODE = (
+    "import fcntl, os, signal, subprocess, sys, time\n"
+    "f, t = open(sys.argv[1], 'a'), time.time()\n"
+    "wait = float(sys.argv[3]) if sys.argv[3] else None\n"
+    "limit = float(sys.argv[4]) if sys.argv[4] else None\n"
+    "while True:\n"
+    "    try:\n        fcntl.flock(f, fcntl.LOCK_EX | (fcntl.LOCK_NB if wait is not None else 0))\n        break\n"
+    "    except BlockingIOError:\n"
+    "        if time.time() - t >= wait:\n            print('the heavy lock stayed held', file=sys.stderr)\n            sys.exit(75)\n"
+    "        time.sleep(1)\n"
+    "p = subprocess.Popen(['/bin/sh', '-c', sys.argv[2]], start_new_session=True)\n"
+    "try:\n    sys.exit(p.wait(None if limit is None else max(1, limit - (time.time() - t))))\n"
+    "except subprocess.TimeoutExpired:\n"
+    "    try:\n        os.killpg(p.pid, signal.SIGKILL)\n    except ProcessLookupError:\n        pass\n"
+    "    p.wait()\n    print(f'the run holding the heavy lock passed {limit:g} s and was killed', file=sys.stderr)\n    sys.exit(76)")
+LOCK_GRACE_S = 30  # the ssh outlives the wrapper's limit by this much, so the wrapper's own exit code reaches the caller
 LOCK_BUSY = 75  # #7274: the wrapper with a wait limit gave up on the heavy lock (EX_TEMPFAIL); the script never ran
+LOCK_HELD_TOO_LONG = 76  # the script held the lock past the wrapper's limit: its process group was killed and the lock freed
 
 
-def _remote_heavy(py: str, lock: str, script: str, wait_s: float | None = None) -> str:
+def _remote_heavy(py: str, lock: str, script: str, wait_s: float | None = None, limit_s: float | None = None) -> str:
     """`script` on the remote under that machine's own one-heavy-job lock (a flock file in its gate dir, held while the script runs;
     macOS has no flock(1), so the remote python takes it). Owner order 2026-11-02: one heavy job at a time per machine. With `wait_s`,
-    a lock still held after that long exits LOCK_BUSY and the script does not run."""
-    return shlex.join([py, "-c", _LOCK_CODE, lock, script] if wait_s is None else [py, "-c", _LOCK_WAIT_CODE, lock, script, f"{wait_s:g}"])
+    a lock still held after that long exits LOCK_BUSY and the script does not run. With `limit_s` (counted from the wrapper's start,
+    waiting included) the script runs in its own session and a run still going at the limit has its whole process group killed, the
+    lock freed, and exits LOCK_HELD_TOO_LONG; without `wait_s` the wait ends at `limit_s` too."""
+    wait = wait_s if wait_s is not None else limit_s
+    return shlex.join([py, "-c", _LOCK_CODE, lock, script, "" if wait is None else f"{wait:g}", "" if limit_s is None else f"{limit_s:g}"])
 
 
 SECURITY_PATH = ("/opt/homebrew/bin", "~/.local/bin")  # semgrep and gitleaks (brew), bandit (a uv tool); overridden by `[check.security].path`
@@ -1136,10 +1150,17 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     script = (f'cd {shlex.quote(sub(cwd or root))} && B=$(mktemp -d) && env -i HOME="$HOME" PATH=/usr/bin:/bin {kv} {bp}'
               f'{shlex.join(cmd)}; rc=$?; rm -rf "$B"; exit $rc')
     lock = f"check-slot-{slot}.lock" if slot is not None else "heavy.lock"  # declared machines: the heavy lock is per check slot (#6887)
-    script = _remote_heavy(py, f"{rdir.rsplit('/', 1)[0]}/{lock}", script)
-    r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], root, timeout_s, None, as_jail=False)
+    script = _remote_heavy(py, f"{rdir.rsplit('/', 1)[0]}/{lock}", script, limit_s=timeout_s)  # the lock is never held past the rung's limit
+    r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], root, timeout_s + LOCK_GRACE_S, None, as_jail=False)
     if r["exit_code"] == 255:  # ssh's own failure, never pytest's
         return _remote_down(cfg, r["stderr_tail"][-200:], remote)
+    if r["exit_code"] in (LOCK_BUSY, LOCK_HELD_TOO_LONG):  # nothing was judged: infra, never red
+        why = (f"waited {timeout_s:g} s for the heavy lock on {host} and gave up" if r["exit_code"] == LOCK_BUSY
+               else f"the run holding the heavy lock passed {timeout_s:g} s and was killed")
+        journal.append("check", state="heavy-lock-limit", rung=name, runner=host, detail=why)
+        _remote_back(remote)
+        return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": r.get("seconds", 0), "not_run": True,
+                "infra": True, "stdout_tail": f"NOT RUN: {why}", "stderr_tail": r["stderr_tail"], "remote": host, "runner": remote}
     _remote_back(remote)
     return {**r, "remote": host, "runner": remote, **_PREP.pop((str(root), remote), {})}  # prep on the first rung that used the tree; the gate dir too: imac:~/fichero-gate and ~/fichero-gate2 read apart
 
@@ -1527,39 +1548,42 @@ def _isolated(script: Path, root: Path, cfg: Config) -> list[str]:
     return [_py(cfg), "-I", "-c", code]
 
 
-def guards(root, cfg: Config, changed: list[str] | None = None) -> dict:
+def guards(root, cfg: Config, changed: list[str] | None = None, force: tuple = ()) -> dict:
     """The guards rung: the guards that run HERE under their OWN lock (speed batch 3, manager 2026-11-03: never behind the machine's
     heavy lock, where it waited 65 min for a dev build). The ones sent to a runner go outside it (2026-11-26: the lock held across the
     remote batch made every lane's guards wait on one another, 2 h of waits a day with three runners free). `changed`: the batch's
     paths, for `[check].guards_by_diff`; None (verify, the nightly) = every guard."""
-    return _guards(root, cfg, changed)
+    return _guards(root, cfg, changed, force)
 
 
 STALE_ENTRY = re.compile(r"no longer occur", re.I)  # a shrink-only allowlist's red: an entry the tree no longer has
 
 
-def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tree, **scratch) -> dict:
+def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tree, force: tuple = (), **scratch) -> dict:
     """local.check.stale-base-guards (#6589): the guards over `tree` (head on its own base). When every red is a shrink-only allowlist's
     "no longer occurs" and the lane's base is older than the pinned copy's (integration now), the guards run again over head merged with
     that tip: integration's allowlist names code the old base never had, so the merge is what lands and what is judged. Green there =
     green, with the reason said; a conflict or a red there keeps the first red."""
     changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
     by = (changed,) if changed is not None else ()
-    r = guards(tree, cfg, *by)
+    r = guards(tree, cfg, *by, **({"force": force} if force else {}))
+    if force and r["ok"]:  # local.train.sent-back-keeps-its-finding: the guards a train was red at run on head merged with the current base too
+        if (red := _forced_on_base(root, head, pinned, cfg, force, **scratch)) is not None:
+            return red
     reds = [x for x in r.get("results") or [] if not x.get("ok")]
     if r["ok"] or not reds or not all(STALE_ENTRY.search(f"{x.get('stdout_tail', '')}\n{x.get('stderr_tail', '')}") for x in reds):
         return r
     tip = (_lines(pinned, "rev-parse", "HEAD") or [""])[0]
-    if not tip or tip.startswith(since) or _git(root, "merge-base", "--is-ancestor", tip, head)["ok"]:
+    if not tip or tip.startswith(since):
+        return r
+    merged, tip = _merged_with_base(root, head, pinned)
+    if not merged and _git(root, "merge-base", "--is-ancestor", tip, head)["ok"]:
         return r  # the lane already has integration's tip: a real red
-    tree_id = (_lines(root, "merge-tree", "--write-tree", head, tip) or [""])[0]  # None (a conflict, exit 1) = no tree
-    who = ("-c", "user.name=builder", "-c", "user.email=builder@localhost")  # a throwaway commit object, never on a branch
-    merged = (_lines(root, *who, "commit-tree", tree_id, "-p", head, "-p", tip, "-m", "check: head merged with the current base") or [""])[0] if tree_id else ""
     if not merged:
         return {**r, "reason": (r.get("reason") or "") + f" (head does not merge cleanly with {tip[:9]}: the stale-base re-run was not possible)"}
     mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
     try:
-        again = guards(mtree, cfg, *by)
+        again = guards(mtree, cfg, *by, **({"force": force} if force else {}))
     finally:
         drop_tree(root, mtree)
     if not again["ok"]:
@@ -1570,7 +1594,32 @@ def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tre
                                f"the current base {tip[:9]} every guard is green (the current base still needs those entries)", "stale_base": True}
 
 
-def untouched_guards(found: list[Path], root: Path, cfg: Config, changed: list[str]) -> set[Path]:
+def _merged_with_base(root, head: str, pinned) -> tuple[str, str]:
+    """(a throwaway commit of head merged with the pinned copy's tip, that tip); the commit is "" on a conflict or when head has the tip."""
+    tip = (_lines(pinned, "rev-parse", "HEAD") or [""])[0]
+    if not tip or _git(root, "merge-base", "--is-ancestor", tip, head)["ok"]:
+        return "", tip
+    tree_id = (_lines(root, "merge-tree", "--write-tree", head, tip) or [""])[0]
+    who = ("-c", "user.name=builder", "-c", "user.email=builder@localhost")
+    return ((_lines(root, *who, "commit-tree", tree_id, "-p", head, "-p", tip, "-m", "check: head merged with the current base") or [""])[0] if tree_id else ""), tip
+
+
+def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, **scratch) -> dict | None:
+    """The guards `force` names, run over head merged with the current base; the red result, or None when green or not runnable."""
+    merged, tip = _merged_with_base(root, head, pinned)
+    if not merged:
+        return None
+    mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
+    try:
+        r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0))
+    finally:
+        drop_tree(root, mtree)
+    if r["ok"]:
+        return None
+    return {**r, "reason": f"{', '.join(x['name'] for x in r['results'] if not x.get('ok'))}: red on head merged with the current base {tip[:9]}, the guard a merge train sent this step back for"}
+
+
+def untouched_guards(found: list[Path], root: Path, cfg: Config, changed: list[str], force: tuple = ()) -> set[Path]:
     """The guards with declared inputs (`[check.guard_inputs]`) that no changed path is under, and whose own script did not change:
     their verdict is base's, which the nightly's full gate judges. A guard with no declared inputs reads the whole tree: it runs."""
     def under(n: str, p: str) -> bool:
@@ -1580,7 +1629,7 @@ def untouched_guards(found: list[Path], root: Path, cfg: Config, changed: list[s
     for s in found:
         ins = cfg.guard_inputs.get(s.stem)
         own = str(s.relative_to(root)) if s.is_relative_to(root) else str(s)
-        if ins and own not in changed and not any(under(n, p) for n in changed for p in ins):
+        if ins and s.stem not in force and own not in changed and not any(under(n, p) for n in changed for p in ins):
             out.add(s)
     return out
 
@@ -1590,7 +1639,7 @@ def _found_guards(root: Path, cfg: Config) -> list[Path]:
     return [s for s in sorted(root.glob(cfg.guard_glob)) if s.stem not in cfg.guard_skip]
 
 
-def _guards(root, cfg: Config, changed: list[str] | None = None) -> dict:
+def _guards(root, cfg: Config, changed: list[str] | None = None, force: tuple = ()) -> dict:
     """Every guard script matching the project's glob and not in its skip list. Fewer than `min_guards` found =
     blind = not green."""
     root = Path(root)
@@ -1601,7 +1650,7 @@ def _guards(root, cfg: Config, changed: list[str] | None = None) -> dict:
         return {"ok": False, "reason": f"fewer than {cfg.min_guards} guards to run ({len(found)}): blind is not green",
                 "results": []}
     results = []
-    skip = untouched_guards(found, root, cfg, changed) if cfg.guards_by_diff and changed is not None else set()
+    skip = untouched_guards(found, root, cfg, changed, force) if cfg.guards_by_diff and changed is not None else set()
     if skip:
         journal.append("check", state="guards-by-diff", rung="guards", skipped=len(skip), ran=len(found) - len(skip),
                        detail="guards whose declared inputs the batch does not touch: base's verdict, the nightly runs them")
@@ -2225,8 +2274,9 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _built_set(cfg.build_remote, None)
     lock = (f"build-slot-{BUILD_SLOT[0]}.lock" if BUILD_SLOT[0] is not None  # declared machines: the heavy lock is per build slot (#6887)
             else "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock")  # side by side: the iOS compile has its own lock file
-    script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}", wait_s=lock_wait_s)
-    timeout_s = (timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0)  # the lock wait has its own limit: the run keeps all of timeout_s
+    script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}", wait_s=lock_wait_s,
+                         limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0))
+    timeout_s = (timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0) + LOCK_GRACE_S  # the lock wait has its own limit: the run keeps all of timeout_s
     daily = name in cfg.daily_builds or name == "ios"  # a daily build's log is named so, for the alert's evidence
     log = journal.STATE / "build-logs" / f"{'daily-' if daily else ''}{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"
     stop, hit = threading.Event(), {}
@@ -2249,6 +2299,10 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     if lock_wait_s is not None and r["exit_code"] == LOCK_BUSY:  # the heavy lock stayed held: nothing ran, nothing is said of the runner
         journal.append("check", state="heavy-lock-busy", rung=name, runner=host, detail=f"the runner's heavy lock stayed held for {lock_wait_s:g} s")
         return {"ok": False, "skipped": False, "lock_busy": True, "remote": host, "results": [r]}
+    if r["exit_code"] == LOCK_HELD_TOO_LONG:  # this run passed its limit holding the lock and was killed: not judged, the runner's
+        journal.append("check", state="heavy-lock-limit", rung=name, runner=host, detail=r["stderr_tail"][-200:])
+        r["stderr_tail"] = f"NOT RUN: {r['stderr_tail'].strip()}"
+        return {"ok": False, "skipped": False, "remote_env_red": True, "remote": host, "results": [r]}
     if not r["ok"] and not r.get("timed_out") and name != "perf" and STALE_CACHE.search((r.get("errors") or "") + (r.get("stdout_tail") or "") + (r.get("stderr_tail") or "")):
         # a stale module cache (a module not found, a PCM mismatch) is the runner's kept DerivedData, not the code: clear it, build once more
         journal.append("check", state="retry", rung=name, runner=host, detail=f"stale-cache signature: {derived} cleared, built once more")
@@ -4836,17 +4890,17 @@ class EmptyRange(RuntimeError):
 
 
 def ladder_over(root, since_sha: str, head: str, pinned, protected_ids=(), maintainer: bool = False, approve_weakened: bool | tuple = False,
-                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "") -> dict:
+                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "", train_guards: tuple = ()) -> dict:
     """The one way `builder check` and `builder work` run the ladder: an empty range is refused, never judged. `lane`: the lane whose
     batch this is; the `unit` rung pushes only to its branch (from_actions)."""
     if since_sha == head:
         raise EmptyRange(f"{since_sha[:9]}..{head[:9]} is empty: nothing to check")
     return run_ladder(root, since_sha, head, pinned, list(protected_ids), maintainer=maintainer, approve_weakened=approve_weakened, approve_red=approve_red,
-                      approve_pinned_new=approve_pinned_new, guard_data=guard_data, lane=lane)
+                      approve_pinned_new=approve_pinned_new, guard_data=guard_data, lane=lane, train_guards=train_guards)
 
 
 def run_ladder(root, since: str, head: str, pinned, protected_ids=(), jail_required: bool = True, maintainer: bool = False,
-               approve_weakened: bool | tuple = False, approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "") -> dict:
+               approve_weakened: bool | tuple = False, approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "", train_guards: tuple = ()) -> dict:
     """The project's whole ladder over the diff since..head, judged by the PINNED copy (an engine-owned checkout
     outside the worker's tree; its harness.toml is the config): pinned-checks, ready, diff bound, red-on-base for
     the changed test files (its green run is the pytest rung), guards, contract. Stops at the first red.
@@ -4871,7 +4925,7 @@ def run_ladder(root, since: str, head: str, pinned, protected_ids=(), jail_requi
     ACTIVITY(kind="check", key=_KEY[0], state="start")
     ended: dict = {}
     try:
-        ended = _run_ladder(root, since, head, pinned, protected_ids, maintainer, approve_weakened, approve_red, approve_pinned_new, guard_data, lane)
+        ended = _run_ladder(root, since, head, pinned, protected_ids, maintainer, approve_weakened, approve_red, approve_pinned_new, guard_data, lane, train_guards)
         return ended
     finally:
         ACTIVITY(kind="check", key=_KEY[0], state="end", ok=bool(ended.get("ok")), failed=ended.get("failed", "?"))
@@ -4988,7 +5042,7 @@ def pinned_checks(root, since: str, head: str, cfg: Config, pinned, protected_id
 
 
 def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintainer: bool = False, approve_weakened: bool | tuple = False,
-                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "") -> dict:
+                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "", train_guards: tuple = ()) -> dict:
     cfg = load(pinned)
     bad, noted, stricter = pinned_checks(root, since, head, cfg, pinned, protected_ids, maintainer, approve_weakened, approve_pinned_new)
     if bad:
@@ -5052,8 +5106,8 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             return seen["security"]
 
         def guards_rung() -> dict:
-            local = lambda c: guards_on_current_base(root, since, head, pinned, c, tree, data_from_head=tuple(guard_data), stricter_from_head=stricter)  # noqa: E731
-            if guard_data or stricter:  # the hosted overlay is the pinned copy alone: a head's own guard data or stricter guard stays here
+            local = lambda c: guards_on_current_base(root, since, head, pinned, c, tree, force=tuple(train_guards), data_from_head=tuple(guard_data), stricter_from_head=stricter)  # noqa: E731
+            if guard_data or stricter or train_guards:  # the hosted overlay is the pinned copy alone: a head's own guard data or stricter guard stays here
                 return local(cfg)
             changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
             return guards_from_actions(root, head, (_lines(pinned, "rev-parse", "HEAD") or [""])[0], cfg, tree, changed, local, scan, lane,

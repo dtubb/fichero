@@ -166,6 +166,16 @@ def test_a_stale_cache_that_fails_again_is_red_after_one_retry_only(tmp_path, mo
     assert len(fake.runs) == 2
 
 
+def test_a_remote_build_that_held_the_heavy_lock_past_its_limit_is_not_run_and_a_runner_fault(tmp_path, monkeypatch):
+    fake = Fake(monkeypatch, tmp_path, [(check_tool.LOCK_HELD_TOO_LONG, "")])
+    run = fake.run
+    monkeypatch.setattr(check_tool, "run_command", lambda *a, **k: {**run(*a, **k), "stderr_tail": "the run holding the heavy lock passed 100 s and was killed"})
+    r = check_tool._remote_build(tmp_path, _cfg(), reuse=False)
+    assert r["remote_env_red"] and not r["ok"]
+    assert r["results"][0]["stderr_tail"] == "NOT RUN: the run holding the heavy lock passed 100 s and was killed"
+    assert any(x.get("state") == "heavy-lock-limit" for x in journal.read())
+
+
 def test_the_daily_builds_clear_and_retry_the_same_way(tmp_path, monkeypatch):
     fake = Fake(monkeypatch, tmp_path, [(65, "module 'Foo' not found"), (0, "")])
     r = check_tool._remote_build(tmp_path, _cfg(), BUILD, "ios-sim", reuse=False)

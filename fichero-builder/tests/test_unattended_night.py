@@ -230,6 +230,8 @@ def test_count_slots_sweeps_a_runner_under_the_disk_floor(world, monkeypatch):
     swept = []
     monkeypatch.setattr(check_tool, "sweep_gate_runs", lambda remote, keep_h, **k: swept.append((remote, keep_h)) or 3.0)
     monkeypatch.setattr(queue, "DISK_FLOOR_GB", [20.0])
+    monkeypatch.setattr(queue, "PROBED_AT", [0.0])  # earlier tests leave the probe timer set
+    monkeypatch.setattr(queue, "PROBING", [None])
     cfg = check_tool.Config(machines={}, run_keep_h=6)
     monkeypatch.setattr(check_tool, "load", lambda root: cfg)
     monkeypatch.setattr(check_tool, "pinned_root", lambda root: root)

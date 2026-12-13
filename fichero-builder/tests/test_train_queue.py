@@ -32,6 +32,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "RECENT", [])
     monkeypatch.setattr(queue, "MEMORY_READ", [False])
     monkeypatch.setattr(queue, "CYCLES_SEEN", set())
+    monkeypatch.setattr(queue, "GATE", {})  # a train's gate list outlives the test that set it
+    monkeypatch.setattr(train, "CANCEL", {})  # a timed-out train's cancel flag is keyed by an id the fake clock repeats
     for name, empty in (("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
@@ -53,7 +55,10 @@ class Trained:
 
     def chain(self, lane, step, stage):
         stage("checking"), stage("reviewing")
-        return {"ok": True, "head": "h" + step["step"], "why": "", "findings": ""}
+        head = "h" + step["step"]
+        if head in self.bad and any("merge train" in m for m in self.fake.sent):  # a sent-back step is fixed at a NEW head (local.train.sent-back-keeps-its-finding)
+            head += "x"
+        return {"ok": True, "head": head, "why": "", "findings": ""}
 
     def merge(self, heads):
         return "+".join(h for h in heads if h not in self.conflict), {h: f"conflict in {h}" for h in heads if h in self.conflict}
@@ -102,7 +107,7 @@ def test_a_red_train_of_four_lands_three_and_sends_the_culprit_back(world):
     told = [m for m in t.fake.sent if "swift-tests failed" in m]
     assert told and "DONE <short sha" in told[0], "the culprit's lane got the failing output as its fix brief"
     assert queue.load()[2]["steps"][0]["rounds"] == 1
-    assert t.fake.landed_calls[-1][0] == "h3", "fixed, it waited for the next train (max_wait) and landed"
+    assert t.fake.landed_calls[-1][0] == "h3x", "fixed, it waited for the next train (max_wait) and landed"
     assert len([r for r in journal.read() if r["event"] == "train"]) == 2
 
 
@@ -272,6 +277,11 @@ def test_size_halves_after_a_red_train_and_doubles_after_a_green_one_up_to_max_s
 def test_a_red_train_halves_the_next_ones_size(world):
     """A red that landed nothing (its one step was the culprit) halves the size."""
     t = Trained(*world, ["1"], bad={"h1"}, cfg=train.Cfg(max_steps=4))
+    t.go(4)
+    t.fake.sent.append("merge train")  # the worker is told and fixes the culprit at a new head, which boards again
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="queued", rounds=0)
+    queue.save(lanes)
     t.go(4)
     rows = [r for r in journal.read() if r["event"] == "train"]
     assert rows[0]["size"] == 4 and rows[0]["result"] == "red" and rows[1]["size"] == 2
@@ -986,7 +996,7 @@ AREAS_ON = dict(by_area=True, min_steps=3)
 
 
 def by_area(t, areas: dict):
-    t.fake.procs.area_of = lambda head: areas[head]
+    t.fake.procs.area_of = lambda head: areas[head[:2]]  # a fixed step has a new head "hNx" (local.train.sent-back-keeps-its-finding)
 
 
 def test_two_app_two_other_and_one_docs_step_make_three_trains_docs_first_none_mixed(world):
@@ -1693,3 +1703,59 @@ def test_a_hung_train_thread_is_timed_out_by_the_tick_and_a_late_result_changes_
     assert {x["id"]: x["steps"][0]["state"] for x in queue.load()} == landed, "the late result changed nothing"
     assert any(r.get("state") == "train-late-result" and r["id"] == old for r in journal.read())
     assert len(alerts) == 1
+
+
+def test_a_step_a_train_sent_back_does_not_board_again_at_the_same_head_but_does_at_a_new_one(world):
+    """local.train.sent-back-keeps-its-finding (2026-12-08: github-ci-reds went back three times at one head, each time green on the
+    cheap rungs): the same head waits for a retry; a new head boards."""
+    t = Trained(*world, ["1"], bad={"h1"}, cfg=train.Cfg(max_steps=1, min_steps=1))
+    sent_back_head = {"h": "h1"}
+    t.fake.chain = t.fake.procs.chain = lambda lane, step, stage: (stage("checking"), stage("reviewing"), {"ok": True, "head": sent_back_head["h"], "why": "", "findings": ""})[-1]
+    hs: dict = {}
+    for _ in range(12):
+        queue.tick(t.fake.procs, hs, workers_n=1, push=True, out=lambda s: None)
+    s = queue.load()[0]["steps"][0]
+    assert len(t.trains) == 1, f"one train only: {t.trains}"
+    assert s["state"] == "blocked", s["state"]
+    assert s["train_red_head"] == "h1" and "swift-tests" in s["train_finding"]
+    sent_back_head["h"] = "h1y"  # a new head: the fix round's
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="queued", rounds=0)
+    queue.save(lanes)
+    for _ in range(12):
+        queue.tick(t.fake.procs, hs, workers_n=1, push=True, out=lambda s: None)
+    assert len(t.trains) == 2 and queue.load()[0]["steps"][0]["state"] == "landed", f"a new head boards: {t.trains}"
+
+
+def test_a_train_red_at_a_guard_names_it_to_the_lane_check(world):
+    """The guards a train was red at (named in its finding) are the lane check's `train_guards`."""
+    st: dict = {}
+    queue._keep_finding(st, {"findings": "red at guards\nfailing: check_requirements_matches_pyproject\nx"})
+    assert st["train_finding_guards"] == ["check_requirements_matches_pyproject"] and "failing" in st["train_finding"]
+
+
+def test_a_named_guard_runs_though_the_diff_touches_none_of_its_inputs(tmp_path):
+    from fichero_builder import check_tool
+    root = tmp_path
+    (root / "scripts").mkdir()
+    g = root / "scripts" / "check_x.py"
+    g.write_text("")
+    cfg = check_tool.Config(guard_inputs={"check_x": ["fichero-server/pyproject.toml"]})
+    assert check_tool.untouched_guards([g], root, cfg, ["docs/a.md"]) == {g}
+    assert check_tool.untouched_guards([g], root, cfg, ["docs/a.md"], force=("check_x",)) == set()
+
+
+def test_the_forced_run_on_the_merged_base_keeps_the_projects_skipped_guards_skipped(tmp_path, monkeypatch):
+    """A guard the project hands to the nightly (`guard_skip`) does not run on the merged tree; only the named one does."""
+    from fichero_builder import check_tool
+    (tmp_path / "scripts").mkdir()
+    for n in ("check_named", "check_other", "check_nightly"):
+        (tmp_path / "scripts" / f"{n}.py").write_text("")
+    cfg = check_tool.Config(guard_glob="scripts/check_*.py", guard_skip=frozenset({"check_nightly"}))
+    seen = {}
+    monkeypatch.setattr(check_tool, "_merged_with_base", lambda *a: ("m", "tip0000000"))
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tmp_path))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a: None)
+    monkeypatch.setattr(check_tool, "guards", lambda tree, c, *a, **k: seen.update(skip=c.guard_skip) or {"ok": True, "results": []})
+    assert check_tool._forced_on_base(tmp_path, "h", tmp_path, cfg, ("check_named",)) is None
+    assert seen["skip"] == {"check_other", "check_nightly"}

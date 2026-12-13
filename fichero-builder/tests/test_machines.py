@@ -218,7 +218,7 @@ def test_a_placed_check_rung_holds_its_own_slots_lock_on_the_remote_not_the_gate
     monkeypatch.setattr(check_tool, "_remote_back", lambda remote: None)
     locks = []
     real = check_tool._remote_heavy
-    monkeypatch.setattr(check_tool, "_remote_heavy", lambda py, lock, script: locks.append(lock) or real(py, lock, script))
+    monkeypatch.setattr(check_tool, "_remote_heavy", lambda py, lock, script, **k: locks.append(lock) or real(py, lock, script, **k))
     monkeypatch.setattr(check_tool, "run_command", lambda name, argv, *a, **k: {"exit_code": 0, "ok": True, "stderr_tail": ""})
     cfg = check_tool.Config(remotes=("imac:~/g", "imac:~/g2", "m4:~/g"), machines=tuple(ms.values()))
     check_tool._run("pytest", ["python", "-m", "pytest", "tests/a.py"], str(tmp_path), 5, cfg, remote=True)
