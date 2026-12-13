@@ -65,7 +65,7 @@ def test_any_per_tick_helper_that_raises_writes_one_row_and_the_tick_goes_on(sta
     import inspect
 
     from fichero_builder import scratch
-    assert name in inspect.getsource(queue.run if name in RUN_HELPERS else queue.tick), "the helper is one the loop calls"
+    assert name in inspect.getsource(queue.run if name in RUN_HELPERS else queue._tick), "the helper is one the loop calls"
     called = []
     for h in RUN_HELPERS + TICK_HELPERS:
         def fake(*a, _h=h, **k):
