@@ -5514,6 +5514,11 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   51,057 tool calls since 2026-11-15. The session starts with `ENABLE_TOOL_SEARCH=false`, so the tools are not deferred. The
   `reading` row's `index_calls_before_first_commit` counts `jcodemunch` calls. Test: fichero-builder/tests/test_codemap.py (a server
   that answers, and ones that do not). (#6589)
+- `local.speed.worker-session-runs-no-background-tasks` [OK] (#6589; built 2026-12-13) — the session command the builder gives every worker
+  carries `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, so a worker cannot start a test in the background and end its turn
+  waiting for it. The same flag covers a long foreground command's move to the background, so
+  `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS` is not set. Test: fichero-builder/tests/test_adapters.py (the env in the session
+  argv). (#6589)
 - `local.speed.unchecked-done-holds-no-in-flight-place` [OK] (#6589; built 2026-12-01) — a step in `done` whose check
   never starts, because its lane is paused or it is not one of its lane's live steps (the cursor step, or the step that
   one is stacked on), is not counted against `[loop].max_in_flight`; a `done` step its check will take, and every step
