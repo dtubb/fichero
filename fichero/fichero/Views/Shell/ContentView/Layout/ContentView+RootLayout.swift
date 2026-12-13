@@ -37,7 +37,11 @@ extension ContentView {
         // The third split was forced by iOS, whose type-checker budget is
         // tighter than macOS's: two segments compiled on Mac and timed out the
         // iOS archive.
-        requestBusesAndAppleScript
+        navigationSplitColumn
+            .modifier(ChainSegmentModifier(host: self, kind: .decorated))
+            .modifier(ChainSegmentModifier(host: self, kind: .requestBuses))
+            .modifier(ChainSegmentModifier(host: self, kind: .busScope))
+            .modifier(ChainSegmentModifier(host: self, kind: .mainContent))
             .adaptiveInspector(placement: inspectorPlacement, isPresented: inspectorIsPresented) {
                 // `.inspector` hosts this content OUTSIDE the tab tree, so the
                 // library environment does NOT inherit (live crash loop,
@@ -471,8 +475,8 @@ extension ContentView {
     /// `navigationSplitColumn` + the SECOND half of the modifier chain.
     /// See `navigationSplitColumn` for why the chain is split.
     @ViewBuilder
-    private var decoratedNavigationSplitColumn: some View {
-        navigationSplitColumn
+    func decorated(_ column: some View) -> some View {
+        column
             // The sidebar's selection, watched by a child view so a click does not re-evaluate this
             // whole window to draw its highlight (#4228, `SidebarSelectionObserver`). Multi-selection
             // scoping (2026-08-09) first, so a shrink-to-one still lets the navigate path run after
@@ -544,14 +548,11 @@ extension ContentView {
     /// "unable to type-check this expression in reasonable time". Each split is
     /// a compile-time bound, not a stylistic one — do not recombine them.
     @ViewBuilder
-    private var requestBusesAndAppleScript: some View {
-        // AnyView is LOAD-BEARING (#4331 class, crash 2026-08-11): the
-        // three-way property split bounds the TYPE-CHECKER, but the concrete
-        // generic still composes across all three segments, and its
-        // value-witness copy overflowed the stack (EXC_BAD_ACCESS code=2 in
-        // ___chkstk_darwin inside this getter). Erasing here restarts the
-        // generic depth for the outer chain. Do not remove.
-        AnyView(decoratedNavigationSplitColumn)
+    func withRequestBuses(_ column: some View) -> some View {
+        // Each segment is its own `ChainSegmentModifier`, so the generic
+        // type does not compose across segments and no getter carries the whole chain on one stack (#7750; this
+        // replaces the 2026-08-11 AnyView stopgap for #4331).
+        column
             .onChange(of: entitySearchState.requestID) { _, _ in
                 handleEntitySearchRequested()
             }
@@ -597,6 +598,13 @@ extension ContentView {
             .onChange(of: readerPageActivationState.requestID) { _, _ in
                 handleReaderPageActivated()
             }
+    }
+
+    /// The request buses' environment scope and the UI-verb and graph handlers: the second part of the buses
+    /// segment, split so each function stays small.
+    @ViewBuilder
+    func withBusScopeAndHandlers(_ column: some View) -> some View {
+        column
             // Scope both request buses to this window's subtree (#3437).
             .environment(entitySearchState)
             .environment(claimSourceNavigationState)
@@ -635,6 +643,12 @@ extension ContentView {
                     await workflowStore.loadWorkflows()
                 }
             }
+    }
+
+    /// `MainContentModifiers`: the last segment of the chain.
+    @ViewBuilder
+    func withMainContentModifiers(_ column: some View) -> some View {
+        column
             .modifier(
                 MainContentModifiers(
                     documentStore: documentStore,
