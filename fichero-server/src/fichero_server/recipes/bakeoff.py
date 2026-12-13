@@ -475,12 +475,17 @@ def _scored_row(entry: dict[str, Any]) -> dict[str, Any]:
     return {"cer": cer, "policy": DEFAULT_POLICY_NAME if cer is not None else None,
             "scores": {name: s.get("cer") for name, s in j["scores"].items()} if j["measured"] else {},
             "per_page": [{"document_id": p["document_id"], "name": p["name"], "lines": p["lines"],
-                          "cer": p["scores"][DEFAULT_POLICY_NAME].get("cer"), "read": p["read"], "why": p["why"]}
+                          "cer": p["scores"][DEFAULT_POLICY_NAME].get("cer"), "read": p["read"], "why": p["why"],
+                          "page_cer": ((p.get("page_text") or {}).get(DEFAULT_POLICY_NAME) or {}).get("cer"),
+                          "matched_cer": ((p.get("matched") or {}).get(DEFAULT_POLICY_NAME) or {}).get("cer"),
+                          "whole_page_why": p.get("whole_page_why")}
                          for p in j["per_page"]],
             "measured": j["measured"], "pages_read": j["pages_read"], "pages_total": j["pages_total"],
             "why": j["why"], "pages_per_hour": speed.get("pages_per_hour"), "seconds": speed.get("seconds"),
             "peak_memory_gb": speed.get("peak_memory_gb"),
-            "wer": wer_over(j["per_page"]) if j["measured"] else None}
+            "wer": wer_over(j["per_page"]) if j["measured"] else None,
+            "page_cer": j["page_text"][DEFAULT_POLICY_NAME]["cer"] if j["measured"] else None,
+            "matched_cer": j["matched"][DEFAULT_POLICY_NAME]["cer"] if j["measured"] else None}
 
 
 def _rank(rows: list[dict[str, Any]], material: str, volume: int) -> list[dict[str, Any]]:
@@ -618,7 +623,7 @@ def result(db: Any, library: Path, bakeoff_id: str) -> dict[str, Any]:
         row["name"] = c.get("name") or _name_of(c["card"])
         row.update(cer=None, policy=None, scores={}, per_page=[], pages_per_hour=None, seconds=None, peak_memory_gb=None,
                    measured=False, pages_read=None, pages_total=None, why=c["not_scored"], wer=None,
-                   granularity=None, lines_per_request=c.get("lines_per_request"))
+                   page_cer=None, matched_cer=None, granularity=None, lines_per_request=c.get("lines_per_request"))
         if c["not_scored"] is not None:
             rows.append(row)
             continue

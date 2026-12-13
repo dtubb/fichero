@@ -160,6 +160,11 @@ class BakeoffPageScore(BaseModel):
                        "against the reference, for this page: not read, never scored as 100% CER (#5531)")
     why: Optional[str] = Field(default=None, description="why the page was not read: the reader's error or what "
                                "it said, else 'returned no text'")
+    page_cer: Optional[float] = Field(default=None, description="the page read as a run reads it (the line finder, the "
+                                      "reader, the reading order) against the checked text (#6822)")
+    matched_cer: Optional[float] = Field(default=None, description="the same chain with each checked line matched to "
+                                         "the found line over it, so a bad order is told from bad reading (#6822)")
+    whole_page_why: Optional[str] = Field(default=None, description="why the page has no whole-page figures")
 
 
 class BakeoffRow(BaseModel):
@@ -197,6 +202,10 @@ class BakeoffRow(BaseModel):
     why: Optional[str] = Field(default=None, description="why it has no score (not on this Mac, not in this build, "
                                "remote, still running, or 'not measured: read N of M pages (why)')")
     wer: Optional[float] = Field(default=None, description="a reader's word error rate over the pages it read (#5660)")
+    page_cer: Optional[float] = Field(default=None, description="its character error rate on the page read as a run "
+                                      "reads it: the line finder, the reader, the reading order (#6822)")
+    matched_cer: Optional[float] = Field(default=None, description="the same with each checked line matched to the "
+                                         "found line over it (#6822)")
     lines_found: Optional[int] = Field(default=None, description="a line finder: the checked lines it found")
     granularity: Optional[Literal["lines", "region", "page"]] = Field(default=None, description=(
         "how a vision model was asked (#5722): a line, a region or the whole page a request; one row for each way it "

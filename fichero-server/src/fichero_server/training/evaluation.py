@@ -527,6 +527,45 @@ def score_page(reference: list[str], reads: list[str]) -> dict[str, dict[str, An
     return scores
 
 
+def _bbox(polygon: list[list[float]]) -> tuple[float, float, float, float]:
+    xs, ys = [pt[0] for pt in polygon], [pt[1] for pt in polygon]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def page_reading_order(lines: list[dict[str, Any]]) -> list[int]:
+    """The indexes of the found lines in the order a run puts them in (`media/layout_order.reading_order`)."""
+    from fichero_server.media.layout_order import reading_order
+
+    return reading_order([_bbox(ln["polygon"]) for ln in lines])
+
+
+def match_reads(checked: list[dict[str, Any]], found: list[dict[str, Any]], reads: list[str]) -> list[str]:
+    """For each checked line, the read of the found line whose outline overlaps its outline most ("" when none
+    overlaps): the page's lines matched, whatever order the finder and the reading order put them in.
+    ponytail: both outlines are taken in the one frame the finder reports (upright); a page whose checked lines
+    are in the raw frame of a rotated photograph matches by the wrong pixels."""
+    boxes = [_bbox(ln["polygon"]) for ln in found]
+    out = []
+    for ln in checked:
+        x0, y0, x1, y1 = _bbox(ln["polygon"])
+        overlaps = [max(0.0, min(x1, b[2]) - max(x0, b[0])) * max(0.0, min(y1, b[3]) - max(y0, b[1])) for b in boxes]
+        best = max(range(len(boxes)), key=overlaps.__getitem__, default=None)
+        out.append(reads[best] if best is not None and overlaps[best] > 0 else "")
+    return out
+
+
+def read_whole_page(page: dict[str, Any], found: list[dict[str, Any]],
+                    read: Callable[[list[dict[str, Any]], str | None], list[str]]) -> dict[str, Any]:
+    """The page as a run would read it: the lines the finder found, read by `read`, put in reading order, against
+    the page's checked text: its scores as the page text, and with each checked line matched to the found line over
+    it (so a bad order is told from bad reading)."""
+    reference = [ln["text"] for ln in page["lines"]]
+    reads = read(found, "upright")
+    ordered = [reads[i] for i in page_reading_order(found)]
+    return {"page_text": score_page(reference, ordered),
+            "matched": score_page(reference, match_reads(page["lines"], found, reads))}
+
+
 def judge_page(page: dict[str, Any], why: str | None = None) -> dict[str, Any]:
     """The page as read, or not read with why (#5531): the one judgement for a page just read and for one an
     older evaluation kept without it (judged from the characters its scores recorded). `why` is the reader's
@@ -579,17 +618,19 @@ def judged(per_page: list[dict[str, Any]], pages: int) -> dict[str, Any]:
     """A candidate's pages judged read or not, its scores over the pages it read, and whether it was
     measured: the one reading of a candidate's pages, live and for an evaluation kept before #5531."""
     kept = [judge_page(p) for p in per_page]
-    return {"per_page": kept, "scores": totals(kept), **measured(kept, pages)}
+    return {"per_page": kept, "scores": totals(kept), "page_text": totals(kept, "page_text"),
+            "matched": totals(kept, "matched"), **measured(kept, pages)}
 
 
-def totals(per_page: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def totals(per_page: list[dict[str, Any]], key: str = "scores") -> dict[str, dict[str, Any]]:
     """Per policy: total edits over total reference characters across the pages scored (a page not read
-    carries no CER, so it is never summed)."""
+    carries no CER, so it is never summed). `key` names which scores: the given lines' (`scores`), the whole
+    page's text (`page_text`) or the page with its lines matched (`matched`); a page without them is left out."""
     from fichero_server.workflows.transcription_accuracy import POLICIES
 
     out = {}
     for name in POLICIES:
-        scored = [p["scores"][name] for p in per_page if p["scores"][name].get("cer") is not None]
+        scored = [p[key][name] for p in per_page if p.get(key) and p[key][name].get("cer") is not None]
         distance = sum(s["distance"] for s in scored)
         chars = sum(s["reference_chars"] for s in scored)
         out[name] = {"cer": distance / chars if chars else None, "distance": distance, "reference_chars": chars,
@@ -820,6 +861,40 @@ def _calibration_row(db: Any, per_page: list[dict[str, Any]], fitted_at: str) ->
             "fit_pages": pages["fit"], "report_pages": pages["report"]}
 
 
+class _FoundLines:
+    """The lines Kraken's finder finds on each page, found once however many readers read the page."""
+
+    def __init__(self) -> None:
+        self._kept: dict[str, tuple[list[dict[str, Any]], str | None]] = {}
+
+    def __call__(self, photo: str) -> tuple[list[dict[str, Any]], str | None]:
+        if photo not in self._kept:
+            from fichero_server.llm import kraken_runtime
+
+            try:
+                found = kraken_runtime.segment_lines(photo)["lines"]
+                self._kept[photo] = ([{**ln, "id": f"found-{i}"} for i, ln in enumerate(found)], None)
+            except Exception as exc:  # said on the page as why it has no whole-page figures, never a silent gap
+                self._kept[photo] = ([], f"the line finder could not read this page: {exc}")
+        return self._kept[photo]
+
+
+def _whole_page(page: dict[str, Any], found_lines: _FoundLines,
+                read: Callable[[list[dict[str, Any]], str | None], list[str]]) -> dict[str, Any]:
+    """The page's whole-page scores (`read_whole_page`), or `whole_page_why` when the chain could not run."""
+    found, why = found_lines(page["photo"])
+    if why is None and not found:
+        why = "the line finder found no lines on this page"
+    if why is not None:
+        return {"whole_page_why": why}
+    try:
+        return read_whole_page(page, found, read)
+    except MemoryShortError:
+        raise
+    except Exception as exc:
+        return {"whole_page_why": f"the page could not be read as a whole: {exc}"}
+
+
 def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[str, Any],
              *, progress: Any = None) -> dict[str, Any]:
     from fichero_server.llm import collect_usage
@@ -830,6 +905,7 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
     trust = {t: sum(p["trust"] == t for p in pages) for t in sorted({p["trust"] for p in pages})}
     models = []
     so_far = _measured_so_far(db, job_id)
+    found_lines = _FoundLines()
     queue, i, trial_done = list(candidates), 0, False
     while i < len(queue):
         c = queue[i]
@@ -851,13 +927,15 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
                          + (f", asked by {asked}" if asked else ""))
             reference = [ln["text"] for ln in page["lines"]]
             began = time.monotonic()
+            def read_lines(lines: list[dict[str, Any]], frame: str | None) -> tuple[list[str], str | None]:
+                return (read_with_kraken(page["photo"], c.model, lines, frame) if c.reader == "kraken"
+                        else read_with_trocr(page["photo"], c.model, lines, frame) if c.reader == "trocr"
+                        else read_with_vision(page["photo"], c, lines, request.language, frame))
+
             usage: list[dict[str, Any]] = []
             try:
                 with collect_usage() as usage:
-                    (reads, why), page_peak = read_peak(
-                        lambda: (read_with_kraken(page["photo"], c.model, page["lines"], page.get("frame")) if c.reader == "kraken"
-                                 else read_with_trocr(page["photo"], c.model, page["lines"], page.get("frame")) if c.reader == "trocr"
-                                 else read_with_vision(page["photo"], c, page["lines"], request.language, page.get("frame"))))
+                    (reads, why), page_peak = read_peak(lambda: read_lines(page["lines"], page.get("frame")))
                 peak = max(peak, page_peak) if on_this_mac_reader else 0
             except MemoryShortError:
                 raise  # not the reader's failure: the job waits for memory and carries on (#5524)
@@ -870,6 +948,8 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
                                       "seconds": round(page_seconds, 3), "cost_usd": page_cost(c, usage),
                                       "scores": score_page(reference, reads),
                                       "words": word_errors(reference, reads)}, why)
+            if judged_page.get("read"):
+                judged_page.update(_whole_page(page, found_lines, lambda lines, frame: read_lines(lines, frame)[0]))
             pairs = _confidence_pairs(reference, reads)
             if pairs and judged_page.get("read"):
                 judged_page["calibration_pairs"] = pairs  # kept in the job for a resume; not written on the card
@@ -901,7 +981,7 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
             **({"calibration": fit} if fit else {}),
             "job_id": job_id, "measured_at": measured_at, "checked": request.checked, "trust": trust,
             "definition": CER_DEFINITION, "pages": [p["document_id"] for p in pages], "role": m["role"],
-            "scores": m["scores"], "per_page": m["per_page"], "speed": m["speed"], "measured": m["measured"],
+            "scores": m["scores"], "page_text": m["page_text"], "matched": m["matched"], "per_page": m["per_page"], "speed": m["speed"], "measured": m["measured"],
             "pages_read": m["pages_read"], "pages_total": m["pages_total"], "why": m["why"],
             "lines": sum(p["lines"] for p in m["per_page"] if p.get("read", True)),
             "granularity": m["granularity"], "lines_per_request": m["lines_per_request"],

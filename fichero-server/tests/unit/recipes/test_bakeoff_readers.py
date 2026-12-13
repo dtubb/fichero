@@ -436,3 +436,71 @@ def test_no_card_id_in_a_refusal(client, db, tmp_path, folder, with_material):
     for card in TAKING_PART:
         assert bakeoff.reader_name(cards[card]) in said
     assert "not on this Mac" in said and _evaluation_jobs(db) == 0
+
+
+# --- the whole page (#6822, `readers.bakeoff.the-whole-page-is-measured`) ------------------------------------------
+
+
+@pytest.fixture
+def finder(monkeypatch):
+    """The line finder faked at its seam: it finds the checked lines' own outlines (with their text, which the
+    faked reader reads), and says which photographs it was given."""
+    seen = []
+
+    def segment(image_path, **kw):
+        seen.append(str(image_path))
+        page = next(p for p in pages_by_photo if p["photo"] == str(image_path))
+        return {"width": 0, "height": 0, "lines": [{**ln, "id": f"f{i}"} for i, ln in enumerate(page["lines"])]}
+
+    pages_by_photo: list[dict] = []
+    monkeypatch.setattr(kraken_runtime, "segment_lines", segment)
+    segment.seen, segment.pages = seen, pages_by_photo
+    return segment
+
+
+def _whole_page_rows(client, db, tmp_path, folder, finder):
+    _set_up(client)
+    for i in (1, 2, 3):
+        doc = _corrected(db, tmp_path, f"SM_NPQ_C01_00{i}", folder)
+        finder.pages.append(evaluation.reference_page(db, doc.id, None)[0])
+    _started, done = _run(client, db)
+    return {r["card"]: r for r in done["rows"]}
+
+
+def test_a_row_has_three_figures_the_given_lines_the_page_text_and_the_page_with_its_lines_matched(
+        client, db, tmp_path, folder, readers, finder, with_material):  # noqa: F811
+    rows = _whole_page_rows(client, db, tmp_path, folder, finder)
+    ppocr, medieval = rows[PPOCR], rows[MEDIEVAL]
+    # PP-OCRv6 reads every line right: the chain, in the finder's order, reads the page as the checked text is.
+    assert (ppocr["cer"], ppocr["page_cer"], ppocr["matched_cer"]) == (0.0, 0.0, 0.0)
+    # CATMuS Medieval drops each line's last character: the chain reads the same lines, so the three figures agree.
+    assert medieval["cer"] > 0 and medieval["page_cer"] == pytest.approx(medieval["cer"], rel=0.05)
+    assert medieval["matched_cer"] == pytest.approx(medieval["cer"], rel=0.05)
+    assert len(finder.seen) == 3  # one finding per page, shared by the readers
+    assert all(p["page_cer"] is not None and p["matched_cer"] is not None for p in ppocr["per_page"])
+
+
+def test_interleaved_columns_show_as_a_page_figure_far_from_the_matched_one(
+        client, db, tmp_path, folder, readers, finder, monkeypatch, with_material):  # noqa: F811
+    """A reading order that takes one line from each column in turn reads every line right and the page wrong."""
+    monkeypatch.setattr(evaluation, "page_reading_order",
+                        lambda lines: list(range(0, len(lines), 2)) + list(range(1, len(lines), 2)))
+    ppocr = _whole_page_rows(client, db, tmp_path, folder, finder)[PPOCR]
+    assert ppocr["cer"] == 0.0 and ppocr["matched_cer"] == 0.0
+    assert ppocr["page_cer"] > 0.3
+
+
+def test_a_page_whose_lines_could_not_be_found_says_why_and_has_no_page_figures(
+        client, db, tmp_path, folder, readers, monkeypatch, with_material):  # noqa: F811
+    def broken(image_path, **kw):
+        raise kraken_runtime.KrakenSegmentationError("the line finder broke")
+
+    monkeypatch.setattr(kraken_runtime, "segment_lines", broken)
+    _set_up(client)
+    for i in (1, 2, 3):
+        _corrected(db, tmp_path, f"SM_NPQ_C01_00{i}", folder)
+    _started, done = _run(client, db)
+    ppocr = {r["card"]: r for r in done["rows"]}[PPOCR]
+    assert ppocr["measured"] and ppocr["cer"] == 0.0
+    assert ppocr["page_cer"] is None and ppocr["matched_cer"] is None
+    assert all("the line finder broke" in p["whole_page_why"] for p in ppocr["per_page"])
