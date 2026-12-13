@@ -675,7 +675,7 @@ Swift, after the Stage 1-3 regeneration. Pure types are verified with a standalo
 #### Step 4.9 — The bar lists tools as well as steps (#4797)
 - Behaviours: `workflows.bar.lists-tools-as-well-as-steps`
 - Tests: WorkflowBarPolicyTests (to write)
-- Work: after `recipes-window.md` Step 4.2 (Fichero Server runs one tool alone) and `../source/recipe-designer.md` Step 20.4 (the tools' names).
+- Work: after `recipes-window.md` Step 4.2 (Fichero Server runs one tool alone) and `../source/processing-model.md` Step 1.2 (the tools' names).
 - Size: S
 
 ### Stage 5 — Swift: the canvas

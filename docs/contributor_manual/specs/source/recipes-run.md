@@ -1329,7 +1329,7 @@ the paused word are engine work. The word waits on the pause lane's proposal (`r
 
 ### Stage 7 — The step's name on every answer; Translate in a run (design review 2026-12-10; DRAFT until the owner rules)
 
-After `recipe-designer.md` Step 20.1 (the names) for 7.1, and Step 20.2 (Translate's own step) for 7.2.
+After `processing-model.md` Step 1.1 (the names) for 7.1, and `recipe-designer.md` Step 20.2 (Translate's own step) for 7.2.
 
 #### Step 7.1 — Every run answer carries the step's name; no sentence holds a step id
 - Behaviours: `recipes-run.names.every-run-answer-carries-the-step-name`, `recipes-run.names.sentences-say-the-step-in-words`

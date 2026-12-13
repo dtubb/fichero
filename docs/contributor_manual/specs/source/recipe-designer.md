@@ -1667,8 +1667,8 @@ On the open questions of the 2026-10-30 additions; question 6 (the defaults tabl
 
 Each has a recommendation; the lines of "The names a person sees" and section 6b are written to it.
 
-10. to 12. **The rename table; pages and steps; where a workflow's and a Tool's name may show.** Asked once, as
-    questions 1 to 3 of `processing-model.md`, with the same recommendations.
+10. to 12. **The rename table; pages and steps; where a workflow's and a Tool's name may show.** Ruled by the owner on
+    2026-12-13, as questions 1 to 3 of `processing-model.md` ("The owner's rulings").
 13. **Normalise and Translate: two pages, or one?** *Recommend:* two, as built (#5668), each run named by its target.
 14. **Several languages at once?** *Recommend:* yes ("Into which languages?"), since each is one more reading and a
     cloud model answers them in one request.
@@ -2173,7 +2173,7 @@ The names table itself (one name per step, a run per target, the rename table, t
 #### Step 20.2 — Translate is its own step: its Tools, the reading it reads, a reading per language
 - Behaviours: `designer.translate.is-its-own-step`, `designer.translate.reads-the-chosen-reading`, `designer.translate.one-reading-per-language`
 - Tests: test_translate_is_its_own_step, test_translate_reads_the_chosen_reading, test_a_translation_says_its_language (fichero-server/tests/unit/recipes/, to write)
-- Depends on: 20.1
+- Work: after `processing-model.md` Steps 1.1 (the names) and 3.1 (what a step makes).
 - Size: M
 
 #### Step 20.3 — Translate's candidates and cost, the second model's check, not checked until a person checks, the measure

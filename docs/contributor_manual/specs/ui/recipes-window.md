@@ -55,7 +55,8 @@ Today a person's workflows are a mode of each project's main window, and a proje
 Set Up. The Recipes window is one place for both: every recipe the person has, the steps recipes are made of, the
 tools inside a step, and how each step is taught from the project's corrections. The words Recipe, Step, Tool,
 Instructions, Ingredients and Makes, and the words no label says, are defined in `../source/processing-model.md`,
-section A; how a step relates to its saved graph and its tools is its section B.
+section A; how a step relates to its saved graph and its tools is its section B, which also records the ruling of
+2026-12-13 that this window's recipe editor is where a step's tools and its saved graph are shown, and Set Up is not.
 
 Set Up stays what it is: a guided sheet over a project's window that asks about the material and proposes a recipe.
 The Recipes window is the standing library and editor. Set Up hands off with "Open in the Editor".
@@ -523,7 +524,7 @@ Smallest first; each step lands alone. Stages 1 to 3 need no change to Fichero S
 - Behaviours: `recipes-window.tools.run-from-the-bar-and-the-menu`
 - Tests: RunToolMenuTests (to write)
 - Depends on: 4.2
-- Work: after the tools' names table (`../source/recipe-designer.md` Step 20.4).
+- Work: after the tools' names table (`../source/processing-model.md` Step 1.2).
 - Size: S
 
 ### Stage 5 — Teach, in full
