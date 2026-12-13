@@ -21,6 +21,8 @@ struct ModelsPaneView: View {
     /// Providers added from the add page this session: it stays up for their Test.
     @State private var addedHere: Set<String> = []
     @State private var selection: Set<ModelsTreeNode.ID> = []
+    /// The card selected on a provider's page; the Inspector shows it (`models.cards.one-card-view`).
+    @State private var selectedCard: ModelsCard?
     /// The groups the person closed, per sidebar row.
     @State private var expansion = ModelsProviderTree.Expansion()
     @State private var showsInspector = true
@@ -107,7 +109,10 @@ struct ModelsPaneView: View {
         .task { await ModelsAnswerStore.shared.watch(libraryManager) }
         .task { await openStore() }
         .onChange(of: ModelsAnswerStore.shared.answers, initial: true) { refresh() }
-        .onChange(of: item) { refresh() }
+        .onChange(of: item) {
+            selectedCard = nil
+            refresh()
+        }
         .onChange(of: clusters) { refresh() }
         .onChange(of: search) { refresh() }
         .accessibilityIdentifier("models.pane")
@@ -233,8 +238,8 @@ extension ModelsPaneView {
     @ViewBuilder private func providerPage(_ type: String) -> some View {
         if let row = providers?.rows.first(where: { $0.type == type }), let providers {
             if row.isAdded, !addedHere.contains(type) {
-                ModelsProviderPage(row: row, store: providers, models: ModelsProviderRules.models(of: row, in: answer.models).map(\.name),
-                                   localInference: appState.localInferenceStore)
+                ModelsProviderPage(row: row, store: providers, rows: ModelsProviderRules.models(of: row, in: answer.models),
+                                   localInference: appState.localInferenceStore, selection: $selectedCard)
             } else {
                 ModelsProviderAddPage(row: row, store: providers) { addedHere.insert(type) }
             }
@@ -282,7 +287,25 @@ extension ModelsPaneView {
 
     // MARK: Inspector
 
-    private var inspector: some View {
+    @ViewBuilder private var inspector: some View {
+        if let card = selectedCard {
+            ModelsCardInspector(card: card) { cardAction(card) }
+        } else {
+            rowInspector
+        }
+    }
+
+    /// The selected card's one action: a model not on this Mac yet offers its download, as Settings' button does.
+    @ViewBuilder private func cardAction(_ card: ModelsCard) -> some View {
+        if case .download = card.state, let id = card.localModelId,
+           let entry = appState.localInferenceStore.catalog.first(where: { $0.modelId == id }) {
+            SettingsModelDownloadButton(key: ModelDownloads.key(entry), name: entry.displayName) {
+                Task { await appState.localInferenceStore.refreshCatalog() }
+            }
+        }
+    }
+
+    private var rowInspector: some View {
         Form {
             if selection.count == 1, let row = ModelsWindowModel.selectedRow(selection.first, in: rows) {
                 ForEach(ModelsWindowModel.inspectorLines(for: row), id: \.label) { line in

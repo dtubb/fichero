@@ -333,8 +333,22 @@ filters Activity by `model:`.
   using it costs in words, who made or published it, the years it was trained on and the material it reads, beside the
   link to its own page it already carried. Who made it comes only from what its pin states (a Hugging Face repository's
   owner; the maker of its runtime or cloud provider, `llm/provider_about.py`), never a guess: a Zenodo record says none
-  until its kept listing carries the creators. *Not built:* the card that draws them (`models.cards.one-card-view`).
+  until its kept listing carries the creators. *Not built:* the search results' cards that draw them
+  (`models.cards.one-card-view`).
   *Test:* `fichero-server/tests/unit/recipes/test_cards_say_who_and_what_6588.py`.
+- `models.cards.one-card-view` — **[PARTIAL]** (#6588; owner 2026-12-13: "the green checkmark with the Delete beside it is
+  unclear"; "Kraken and Whisper have the cards then below the models, that makes no sense"; "for Anthropic, Hugging Face
+  and other cloud providers we also want cards"; "click an item on the provider page and see it in the Inspector") every
+  model on a provider's or runtime's page is one card in one grid: its name, who made it, Settings' capability chips, its
+  size or price, and one state (On this Mac, Built in, Added, Download <size>, or why it cannot run here), never a state
+  and a verb side by side. A local runtime's cards are its catalog's (downloaded and to download together; the separate
+  "On-Device Models" list is gone, MLX keeps its runtime and services above); a cloud provider's are the models chosen
+  there, with their price per million tokens; Apple Intelligence's, a local server's and the embedders' come from the
+  models answer. Clicking a card shows its full card in the Inspector: who made it, its facts, what it ran here today and
+  its newest failure, a link to its page, and its one action (Download). The Mac's + / − sit beneath the grid; − or
+  Delete removes the selected card, asking first when that deletes a model's files. *Not built:* the search results as
+  these cards (`models.sidebar.search-finds-local-and-online`). *Tests:*
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsCardRulesTests.swift`; `ProviderDetailSplitLayoutTests.swift`.
 - `models.settings.window-replaces-ai-panes` — **[PARTIAL]** (superseded 2026-12-08 by `models.providers.*` in windows-models-recipes-training.md: the window embeds no Settings form; Settings draws the AI tabs again until its rows exist) (#6588, #4307, owner 2026-11-24) Models & Providers folds in Settings'
   AI models and providers panes: every provider's key, switch, base URL and model list, the defaults per kind of work and
   the local models move into the window (a provider item's Inspector holds its key field and its switch; the model rows hold
