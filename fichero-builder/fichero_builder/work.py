@@ -563,7 +563,7 @@ def _check_key(a) -> dict:
     return {k: (list(v) if isinstance(v, tuple) else v) for k, v in (
         ("maintainer", bool(getattr(a, "maintainer", False))), ("approve_weakened", getattr(a, "approve_weakened", False)),
         ("approve_red", getattr(a, "approve_red", False)), ("approve_pinned_new", bool(getattr(a, "approve_pinned_new", False))),
-        ("guard_data", list(getattr(a, "guard_data", ()) or ())), ("retry", bool(getattr(a, "retry", False))),
+        ("guard_data", list(getattr(a, "guard_data", ()) or ())), ("train_guards", list(getattr(a, "train_guards", ()) or ())), ("retry", bool(getattr(a, "retry", False))),
         ("train", bool(getattr(a, "train", False))), ("owe_scans", bool(getattr(a, "owe_scans", False))),
         ("owe_whole", bool(getattr(a, "owe_whole", False))), ("ids", list(getattr(a, "ids", []) or [])))}
 
@@ -634,7 +634,8 @@ def do_check(a, repo: str, branch: str, head: str, ladder: str, partial: tuple |
     check_tool.OWE_WHOLE[0] = bool(getattr(a, "owe_whole", False))  # [train].whole_tests: so are the whole-tests dirs (local.check.red-on-base-changed-tests-only)
     try:
         r = check_tool.ladder_over(repo, since, head, a.pinned, getattr(a, "ids", []), maintainer=maintainer, approve_weakened=approve, approve_red=red_ok,
-                                   approve_pinned_new=pin_new, guard_data=guard_data, lane=a.name)
+                                   approve_pinned_new=pin_new, guard_data=guard_data, lane=a.name,
+                                   train_guards=tuple(getattr(a, "train_guards", ()) or ()))
     finally:
         check_tool.REUSE[0] = None
         check_tool.HEAD_GREEN_ONLY[0] = False

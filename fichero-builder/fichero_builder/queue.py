@@ -1644,6 +1644,12 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             rc, part2_commits = procs.push_part2(lane, s["part2"])
             if rc:
                 return block(s, f"the split branch {s['part2']} was not pushed: {part2_commits}")
+        if train_on(procs) and not s.get("train_cleared") and s.get("train_finding") and s.get("train_red_head") == r["head"]:
+            # local.train.sent-back-keeps-its-finding: a train judged this head red; green cheap rungs do not send it to another train
+            ev = journal.STATE / f"train-finding-{lane['id']}-{s['step']}.txt"
+            ev.write_text(s["train_finding"] + "\n")
+            return block(s, f"the merge train sent {r['head'][:9]} back and the head is unchanged: it boards a train again at a new head or after a retry",
+                         evidence=str(ev), red=True)
         if train_on(procs) and not s.get("train_cleared"):  # green on the cheap rungs: the expensive ones run once, for every waiting step (local.train.*)
             s.pop("train_id", None)
             s["train_since"] = _now()
@@ -2411,6 +2417,8 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
             if action == "retry" and again == "queued" and DRAIN[0] and s["state"] == "done" and not head_:  # a drain starts no check: the step stays done, not sent to a session
                 again = "done"
             s.update(state=again, rounds=0, restarts=0, why="")
+            for k in ("train_red_head", "train_finding"):  # the manager's retry or approve is the one way a train's finding on a head is set aside
+                s.pop(k, None)
             if s.get("fix_rounds", 0) >= MAX_ROUNDS[0]:  # only a manager's answer to the cap's alert sends a capped step again
                 s.pop("fix_rounds"), s.pop("fix_findings", None)
             s.pop("waiting", None)  # the question is answered, retried or approved past: it is not asked again by a later alert
@@ -3671,6 +3679,13 @@ ABANDONED: set = set()  # tids the loop timed out while their thread still ran: 
 RECENT: list = []  # the last train results, newest last (kept with TRAIN_SIZE in the state dir)
 
 
+def _keep_finding(st: dict, back: dict) -> None:
+    """local.train.sent-back-keeps-its-finding: what a train said about a step it sent back stays on the step, with the guards it names,
+    until the step's head changes or the manager retries it."""
+    st["train_finding"] = (back.get("findings") or back.get("why") or "")[-3000:]
+    st["train_finding_guards"] = sorted(set(re.findall(r"\bcheck_[a-z0-9_]+\b", st["train_finding"])))
+
+
 def _waiting_for_train() -> list[tuple[dict, dict]]:
     """[(lane, step)] of every step in state `train` of the lanes in [loop].only, wherever the lane's cursor stands, oldest first (the
     train's queue order; local.train.steps-off-cursor-still-board); a stacked step comes right behind the step under it, and not at all
@@ -4189,6 +4204,7 @@ def apply_train(res: train.Result, spec: list) -> None:
                 elif key in res.back:
                     st["train_back"] = {"ok": False, **res.back[key]}
                     st["train_red_head"] = st["head"]  # named in a train red: the size floor leaves it out until its head changes
+                    _keep_finding(st, res.back[key])
                 elif res.result == "unresolved" and not res.base_red and not res.tooling and len(spec) == 1 and st.get("train_unresolved_head") == st["head"]:
                     # local.train.unresolved-rides-alone: unresolved with others, then alone, on a base that judged: the red is its own
                     red = next((r for r in reversed(res.rungs) if not r.get("ok") and r.get("tail")), {})
@@ -5596,7 +5612,7 @@ def real_procs(root) -> Procs:
                                      maintainer=_approved(step, "maintainer") or bool(lane.get("maintainer")), **content_approvals(step, tree, land_tool.resolve_branch(repo, branch) or f"origin/{branch}"),
                                      external=lane.get("kind") == "external",
                                      approve_pinned_new=_approved(step, "approve_pinned_new"),
-                                     guard_data=guard_data_for(step, tree), retry=bool(step and step.get("retry_rungs")),
+                                     guard_data=guard_data_for(step, tree), train_guards=tuple((step or {}).get("train_finding_guards") or ()), retry=bool(step and step.get("retry_rungs")),
                                      reviewer_fast=reviewer if lane["id"] in opus_lanes else reviewer_fast, opus_paths=opus_paths,
                                      last_step=bool(step) and lane.get("kind") != "external" and bool(lane.get("steps")) and step is lane["steps"][-1],
                                      train=TRAIN[0].enabled,  # a merge train runs the build and ui rungs once for many steps

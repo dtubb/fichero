@@ -1544,25 +1544,28 @@ def _isolated(script: Path, root: Path, cfg: Config) -> list[str]:
     return [_py(cfg), "-I", "-c", code]
 
 
-def guards(root, cfg: Config, changed: list[str] | None = None) -> dict:
+def guards(root, cfg: Config, changed: list[str] | None = None, force: tuple = ()) -> dict:
     """The guards rung: the guards that run HERE under their OWN lock (speed batch 3, manager 2026-11-03: never behind the machine's
     heavy lock, where it waited 65 min for a dev build). The ones sent to a runner go outside it (2026-11-26: the lock held across the
     remote batch made every lane's guards wait on one another, 2 h of waits a day with three runners free). `changed`: the batch's
     paths, for `[check].guards_by_diff`; None (verify, the nightly) = every guard."""
-    return _guards(root, cfg, changed)
+    return _guards(root, cfg, changed, force)
 
 
 STALE_ENTRY = re.compile(r"no longer occur", re.I)  # a shrink-only allowlist's red: an entry the tree no longer has
 
 
-def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tree, **scratch) -> dict:
+def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tree, force: tuple = (), **scratch) -> dict:
     """local.check.stale-base-guards (#6589): the guards over `tree` (head on its own base). When every red is a shrink-only allowlist's
     "no longer occurs" and the lane's base is older than the pinned copy's (integration now), the guards run again over head merged with
     that tip: integration's allowlist names code the old base never had, so the merge is what lands and what is judged. Green there =
     green, with the reason said; a conflict or a red there keeps the first red."""
     changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
     by = (changed,) if changed is not None else ()
-    r = guards(tree, cfg, *by)
+    r = guards(tree, cfg, *by, force=force)
+    if force and r["ok"]:  # local.train.sent-back-keeps-its-finding: the guards a train was red at run on head merged with the current base too
+        if (red := _forced_on_base(root, head, pinned, cfg, force, **scratch)) is not None:
+            return red
     reds = [x for x in r.get("results") or [] if not x.get("ok")]
     if r["ok"] or not reds or not all(STALE_ENTRY.search(f"{x.get('stdout_tail', '')}\n{x.get('stderr_tail', '')}") for x in reds):
         return r
@@ -1576,7 +1579,7 @@ def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tre
         return {**r, "reason": (r.get("reason") or "") + f" (head does not merge cleanly with {tip[:9]}: the stale-base re-run was not possible)"}
     mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
     try:
-        again = guards(mtree, cfg, *by)
+        again = guards(mtree, cfg, *by, force=force)
     finally:
         drop_tree(root, mtree)
     if not again["ok"]:
@@ -1587,7 +1590,32 @@ def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tre
                                f"the current base {tip[:9]} every guard is green (the current base still needs those entries)", "stale_base": True}
 
 
-def untouched_guards(found: list[Path], root: Path, cfg: Config, changed: list[str]) -> set[Path]:
+def _merged_with_base(root, head: str, pinned) -> tuple[str, str]:
+    """(a throwaway commit of head merged with the pinned copy's tip, that tip); the commit is "" on a conflict or when head has the tip."""
+    tip = (_lines(pinned, "rev-parse", "HEAD") or [""])[0]
+    if not tip or _git(root, "merge-base", "--is-ancestor", tip, head)["ok"]:
+        return "", tip
+    tree_id = (_lines(root, "merge-tree", "--write-tree", head, tip) or [""])[0]
+    who = ("-c", "user.name=builder", "-c", "user.email=builder@localhost")
+    return ((_lines(root, *who, "commit-tree", tree_id, "-p", head, "-p", tip, "-m", "check: head merged with the current base") or [""])[0] if tree_id else ""), tip
+
+
+def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, **scratch) -> dict | None:
+    """The guards `force` names, run over head merged with the current base; the red result, or None when green or not runnable."""
+    merged, tip = _merged_with_base(root, head, pinned)
+    if not merged:
+        return None
+    mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
+    try:
+        r = guards(mtree, replace(cfg, guard_skip=frozenset(s.stem for s in _found_guards(Path(mtree), cfg)) - set(force), min_guards=0))
+    finally:
+        drop_tree(root, mtree)
+    if r["ok"]:
+        return None
+    return {**r, "reason": f"{', '.join(x['name'] for x in r['results'] if not x.get('ok'))}: red on head merged with the current base {tip[:9]}, the guard a merge train sent this step back for"}
+
+
+def untouched_guards(found: list[Path], root: Path, cfg: Config, changed: list[str], force: tuple = ()) -> set[Path]:
     """The guards with declared inputs (`[check.guard_inputs]`) that no changed path is under, and whose own script did not change:
     their verdict is base's, which the nightly's full gate judges. A guard with no declared inputs reads the whole tree: it runs."""
     def under(n: str, p: str) -> bool:
@@ -1597,7 +1625,7 @@ def untouched_guards(found: list[Path], root: Path, cfg: Config, changed: list[s
     for s in found:
         ins = cfg.guard_inputs.get(s.stem)
         own = str(s.relative_to(root)) if s.is_relative_to(root) else str(s)
-        if ins and own not in changed and not any(under(n, p) for n in changed for p in ins):
+        if ins and s.stem not in force and own not in changed and not any(under(n, p) for n in changed for p in ins):
             out.add(s)
     return out
 
@@ -1607,7 +1635,7 @@ def _found_guards(root: Path, cfg: Config) -> list[Path]:
     return [s for s in sorted(root.glob(cfg.guard_glob)) if s.stem not in cfg.guard_skip]
 
 
-def _guards(root, cfg: Config, changed: list[str] | None = None) -> dict:
+def _guards(root, cfg: Config, changed: list[str] | None = None, force: tuple = ()) -> dict:
     """Every guard script matching the project's glob and not in its skip list. Fewer than `min_guards` found =
     blind = not green."""
     root = Path(root)
@@ -1618,7 +1646,7 @@ def _guards(root, cfg: Config, changed: list[str] | None = None) -> dict:
         return {"ok": False, "reason": f"fewer than {cfg.min_guards} guards to run ({len(found)}): blind is not green",
                 "results": []}
     results = []
-    skip = untouched_guards(found, root, cfg, changed) if cfg.guards_by_diff and changed is not None else set()
+    skip = untouched_guards(found, root, cfg, changed, force) if cfg.guards_by_diff and changed is not None else set()
     if skip:
         journal.append("check", state="guards-by-diff", rung="guards", skipped=len(skip), ran=len(found) - len(skip),
                        detail="guards whose declared inputs the batch does not touch: base's verdict, the nightly runs them")
@@ -4858,17 +4886,17 @@ class EmptyRange(RuntimeError):
 
 
 def ladder_over(root, since_sha: str, head: str, pinned, protected_ids=(), maintainer: bool = False, approve_weakened: bool | tuple = False,
-                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "") -> dict:
+                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "", train_guards: tuple = ()) -> dict:
     """The one way `builder check` and `builder work` run the ladder: an empty range is refused, never judged. `lane`: the lane whose
     batch this is; the `unit` rung pushes only to its branch (from_actions)."""
     if since_sha == head:
         raise EmptyRange(f"{since_sha[:9]}..{head[:9]} is empty: nothing to check")
     return run_ladder(root, since_sha, head, pinned, list(protected_ids), maintainer=maintainer, approve_weakened=approve_weakened, approve_red=approve_red,
-                      approve_pinned_new=approve_pinned_new, guard_data=guard_data, lane=lane)
+                      approve_pinned_new=approve_pinned_new, guard_data=guard_data, lane=lane, train_guards=train_guards)
 
 
 def run_ladder(root, since: str, head: str, pinned, protected_ids=(), jail_required: bool = True, maintainer: bool = False,
-               approve_weakened: bool | tuple = False, approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "") -> dict:
+               approve_weakened: bool | tuple = False, approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "", train_guards: tuple = ()) -> dict:
     """The project's whole ladder over the diff since..head, judged by the PINNED copy (an engine-owned checkout
     outside the worker's tree; its harness.toml is the config): pinned-checks, ready, diff bound, red-on-base for
     the changed test files (its green run is the pytest rung), guards, contract. Stops at the first red.
@@ -4893,7 +4921,7 @@ def run_ladder(root, since: str, head: str, pinned, protected_ids=(), jail_requi
     ACTIVITY(kind="check", key=_KEY[0], state="start")
     ended: dict = {}
     try:
-        ended = _run_ladder(root, since, head, pinned, protected_ids, maintainer, approve_weakened, approve_red, approve_pinned_new, guard_data, lane)
+        ended = _run_ladder(root, since, head, pinned, protected_ids, maintainer, approve_weakened, approve_red, approve_pinned_new, guard_data, lane, train_guards)
         return ended
     finally:
         ACTIVITY(kind="check", key=_KEY[0], state="end", ok=bool(ended.get("ok")), failed=ended.get("failed", "?"))
@@ -5010,7 +5038,7 @@ def pinned_checks(root, since: str, head: str, cfg: Config, pinned, protected_id
 
 
 def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintainer: bool = False, approve_weakened: bool | tuple = False,
-                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "") -> dict:
+                approve_red: bool = False, approve_pinned_new: bool = False, guard_data: tuple = (), lane: str = "", train_guards: tuple = ()) -> dict:
     cfg = load(pinned)
     bad, noted, stricter = pinned_checks(root, since, head, cfg, pinned, protected_ids, maintainer, approve_weakened, approve_pinned_new)
     if bad:
@@ -5074,8 +5102,8 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             return seen["security"]
 
         def guards_rung() -> dict:
-            local = lambda c: guards_on_current_base(root, since, head, pinned, c, tree, data_from_head=tuple(guard_data), stricter_from_head=stricter)  # noqa: E731
-            if guard_data or stricter:  # the hosted overlay is the pinned copy alone: a head's own guard data or stricter guard stays here
+            local = lambda c: guards_on_current_base(root, since, head, pinned, c, tree, force=tuple(train_guards), data_from_head=tuple(guard_data), stricter_from_head=stricter)  # noqa: E731
+            if guard_data or stricter or train_guards:  # the hosted overlay is the pinned copy alone: a head's own guard data or stricter guard stays here
                 return local(cfg)
             changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
             return guards_from_actions(root, head, (_lines(pinned, "rev-parse", "HEAD") or [""])[0], cfg, tree, changed, local, scan, lane,
