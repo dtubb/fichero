@@ -954,6 +954,33 @@ def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_en
         assert ok and (set(seen[-1]) - {"GET /old"} == set(rows)) is kept, (rows, seen[-1])
 
 
+def test_the_guards_rung_judges_a_step_with_the_guard_data_its_approve_keeps_and_without_one_the_pinned_copy(tmp_path, monkeypatch):
+    """#7728: a step green at guards on its approved guard data went red in the train, which laid the pinned copy over the candidate."""
+    import json
+    from pathlib import Path
+    from fichero_builder import check_tool, journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r = tmp_path / "r"
+    (r / "scripts").mkdir(parents=True)
+    g = lambda *a: subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    data = "scripts/check_x_known_gaps.json"
+    (r / "harness.toml").write_text('[check]\ncheck_paths = ["scripts/", "harness.toml"]\nguard_glob = "scripts/check_*.py"\n')
+    (r / "scripts/check_x.py").write_text("")
+    (r / data).write_text(json.dumps({"GET /old": "#1"}))
+    g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    subprocess.run(["git", "clone", "-q", str(r), str(tmp_path / "pinned")], check=True)
+    (r / data).write_text(json.dumps({"GET /old": "#1", "GET /seeded": "#2"}))
+    g("commit", "-qam", "step")
+    h = g("rev-parse", "HEAD")
+    seen = []
+    monkeypatch.setattr(check_tool, "guards", lambda tree, cfg, files: seen.append(json.loads((Path(tree) / data).read_text())) or {"ok": True, "results": []})
+    for approved, want in (({}, {"GET /old"}), ({h: (data,)}, {"GET /old", "GET /seeded"})):
+        merge, rung, _for = train.real_runners(r, "integration", str(tmp_path / "pinned"), "t-1", base=base, guard_data=approved)
+        cand, _bad = merge([h])
+        assert rung("guards", cand)[0] and set(seen[-1]) == want, (approved, seen[-1])
+
+
 def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, **cfg_kw):
     """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
     import subprocess as sp
