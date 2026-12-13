@@ -143,16 +143,10 @@ final class ClaimStore: ObservableDomainStore {
 
     // MARK: - Named actions (map 1:1 to the audited action layer, #1848)
 
-    /// Set the curation state of `claimIds` and optionally write library-wide
-    /// suppress rules. Splices `curationState` onto the rows the SERVER
-    /// confirms it actually touched (#4824) — `BatchClaimCurationResponse`
-    /// carries an optional `claim_ids` list of exactly which ids succeeded
-    /// (not merely an echo of the request; some could be rejected). When
-    /// `claim_ids` is nil (an older/partial server) the response's `updated`
-    /// count still lets us trust the FULL request ONLY IF it exactly matches
-    /// — a partial count with no id list is genuinely ambiguous, and painting
-    /// a state the server never confirmed is worse than guessing, so that
-    /// case fetches each listed requested row by id and splices it.
+    /// Set the curation state of `claimIds` and optionally write library-wide suppress rules.
+    /// Splices `curationState` onto the rows the server confirms it touched (#4824): its `claim_ids`
+    /// list, or the whole request when `updated` equals the request size. A partial count with no id
+    /// list is ambiguous, so each requested row in a loaded list is fetched by id and spliced.
     func setCuration(
         claimIds: [String],
         to state: Components.Schemas.ClaimCurationState,
@@ -199,17 +193,9 @@ final class ClaimStore: ObservableDomainStore {
     /// Edit a claim in place (`InlineClaimEditor`, #1135). Returns the updated
     /// claim so callers can update not-yet-migrated surfaces.
     ///
-    /// **Updates the one row, never the list** (#4393, #4389). This used to end
-    /// in `await reload()` like every other action here, and for a patch that is
-    /// wrong twice over. The server has just handed back the authoritative
-    /// updated claim, so re-fetching 500 rows asks a question already answered;
-    /// and replacing the whole array re-renders every row, which loses scroll
-    /// position and selection at the exact moment the user is mid-edit. An edit
-    /// that makes the list jump reads as an edit that failed.
-    ///
-    /// A patch cannot move a claim out of the current scope — neither
-    /// `source_document_id` nor `entity_ids` is patchable. An id absent from
-    /// the list (edited from another scope) leaves the list as it is.
+    /// **Updates the one row, never the list** (#4393, #4389): the server returned the updated claim,
+    /// and replacing the array would lose scroll position and selection mid-edit. A patch cannot move
+    /// a claim out of a scope; when the id is in no loaded list the lists are left as they are.
     @discardableResult
     func patch(
         claimId: String,
@@ -259,21 +245,12 @@ final class ClaimStore: ObservableDomainStore {
         return updated
     }
 
-    /// Merge `absorbedIds` into `survivorId` — NOT a one-item change (#4824):
-    /// two-plus rows become one. `ClaimAuditResponse` carries no updated claim
-    /// body, only which ids were absorbed (`sourceClaimIds`) and which id
-    /// survived (`targetClaimId`), so this removes the absorbed rows
-    /// outright, then — only if the survivor is still present in the CURRENT
-    /// scope — fetches its fresh copy (aggregate fields like corroboration/
-    /// mention counts plausibly changed) and splices it in by index. If that
-    /// follow-up fetch fails, the merge itself already succeeded: the
-    /// absorbed rows stay removed and the survivor's row is left as it was
-    /// pre-merge — nothing is resurrected, nothing is thrown.
+    /// Merge `absorbedIds` into `survivorId` (#4824). The response names the absorbed ids and the
+    /// survivor, not a claim body, so this removes the absorbed rows, then — when the survivor is in
+    /// a loaded list — fetches its fresh copy and splices it in. If that fetch fails the merge still
+    /// stands: nothing is resurrected and nothing is thrown.
     ///
-    /// Returns the audit response, which carries the audit id an unmerge needs.
-    /// The one caller discards it today — the unmerge UI is #1689, unbuilt — so this
-    /// is a return value kept for a caller that does not exist yet, deliberately:
-    /// the id is not recoverable from anywhere else once the response is dropped.
+    /// Returns the audit response, whose audit id an unmerge needs (the unmerge UI, #1689, is unbuilt).
     @discardableResult
     func merge(
         absorbedIds: [String],
@@ -294,17 +271,9 @@ final class ClaimStore: ObservableDomainStore {
         return response
     }
 
-    /// Link two claims (contradicts / supports / …). `KnowledgeClaim` carries
-    /// no link-count/link-list field at all (checked the full generated
-    /// schema, #4824) — creating a link changes neither claim's OWN visible
-    /// fields, so there is nothing in `claims` to splice or reload. The
-    /// cross-surface notification `HeuristicReviewSheet.accept`'s doc comment
-    /// relies on ("shows up wherever claims are displayed") is `changeToken`,
-    /// not the `claims` array — `EntityDigestView`/`KnowledgeGraphInspectorSection`
-    /// both observe `changeToken` and re-run their OWN bespoke claim loads on
-    /// change, independent of this store's `claims`. Bumping it here keeps
-    /// that promise immediate instead of waiting ~300ms for the change-stream
-    /// echo's own `apply(_:)` bump.
+    /// Link two claims (contradicts / supports / …). `KnowledgeClaim` carries no link field (#4824),
+    /// so there is no row to splice; the surfaces that keep their own claim loads observe
+    /// `changeToken`, which this bumps now instead of waiting for the change-stream echo.
     @discardableResult
     func link(
         claimId: String,
@@ -324,14 +293,8 @@ final class ClaimStore: ObservableDomainStore {
         return linkResult
     }
 
-    /// Delete the given claims. Removes each id from `claims` INSIDE the
-    /// loop, immediately after its own successful delete (#4824) — not just
-    /// a wholesale-reload fix: the OLD code threw on the first failure
-    /// without catching, so `await reload()` at the end was never reached,
-    /// and any claims already deleted before that failure stayed visibly
-    /// present until some unrelated later reload. Splicing per-success fixes
-    /// that latent bug too — a failed id further down the list still throws
-    /// (unchanged contract), but everything deleted before it is gone.
+    /// Delete the given claims. Each id leaves the rows right after its own successful delete (#4824),
+    /// so a failure further down the list still throws but everything deleted before it is gone.
     func delete(claimIds: [String]) async throws {
         for claimId in claimIds {
             try await entityService.deleteClaim(claimId)
