@@ -305,3 +305,12 @@ def test_swift_packages_behind_script_lists_a_pin_below_its_newest_tag_and_a_maj
     assert rows == [("a", "1.2.0", "1.4.1", "1.4.1"), ("b", "4.5.2", "", "5.2.0")]
     assert "| b | 4.5.2 | none | 5.2.0 |" in mod.table(rows)
     assert mod.table([]) == ""
+
+
+def test_dependabot_swift_entry_ignores_the_generator_versions_above_the_package_swift_cap():
+    doc = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
+    swift = next(u for u in doc["updates"] if u["package-ecosystem"] == "swift")
+    ignore = next(i for i in swift["ignore"] if i["dependency-name"] == "swift-openapi-generator")
+    manifest = (ROOT / swift["directory"].lstrip("/") / "Package.swift").read_text()
+    assert '"1.6.0"..<"1.13.0"' in manifest
+    assert ignore["versions"] == [">=1.13.0"]
