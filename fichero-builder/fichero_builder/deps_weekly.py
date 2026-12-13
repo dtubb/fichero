@@ -175,7 +175,7 @@ def part_python(c: Ctx) -> dict:
 def part_swift(c: Ctx) -> dict:
     hit = next((i for i in c.issues() if (i.get("body") or "").lstrip().startswith(SWIFT_KEY)), None)
     if not hit:
-        return {"counts": {"outdated": 0, "issues": 0}, "lines": [f"no open issue starts with {SWIFT_KEY}: the weekly Swift-pins workflow (deps-coverage-1) has not filed one"]}
+        return {"counts": {"outdated": 0, "issues": 0}, "lines": [f"no open issue starts with {SWIFT_KEY}: the weekly swift-packages-behind workflow has not filed one"]}
     rows = [ln for ln in hit["body"].splitlines() if ln.startswith("|") and not re.match(r"^\|[\s:|-]+\|?$", ln)][1:]
     return {"counts": {"outdated": len(rows), "issues": 1}, "lines": [f"#{hit['number']} {hit['title']}: {len(rows)} package row(s), {age_days(hit['createdAt']):.0f} day(s) old"]}
 

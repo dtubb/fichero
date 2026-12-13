@@ -40,7 +40,7 @@ jobs:
           title="Swift packages behind"
           n="$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")"
           if [ -s "$RUNNER_TEMP/behind.md" ]; then
-            { echo "The Xcode app's Swift packages with a newer release than \`Package.resolved\` pins (read $(date -u +%F) by \`.github/workflows/swift-packages-behind.yml\`). Apply them in Xcode; nothing here edits the project."; echo; cat "$RUNNER_TEMP/behind.md"; } > "$RUNNER_TEMP/body.md"
+            { echo "deps:swift-pins"; echo; echo "The Xcode app's Swift packages with a newer release than \`Package.resolved\` pins (read $(date -u +%F) by \`.github/workflows/swift-packages-behind.yml\`). Apply them in Xcode; nothing here edits the project."; echo; cat "$RUNNER_TEMP/behind.md"; } > "$RUNNER_TEMP/body.md"
             if [ -n "$n" ]; then gh issue edit "$n" --body-file "$RUNNER_TEMP/body.md"; else gh issue create --title "$title" --label dependencies --body-file "$RUNNER_TEMP/body.md"; fi
           elif [ -n "$n" ]; then
             gh issue close "$n" --comment "Every pin is at its newest release as of $(date -u +%F)."

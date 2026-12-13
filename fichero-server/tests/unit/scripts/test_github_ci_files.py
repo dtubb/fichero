@@ -276,6 +276,8 @@ def test_swift_packages_behind_workflow_is_weekly_resolves_the_project_and_only_
     assert "-resolvePackageDependencies" in code and "scripts/swift_packages_behind.py" in code
     assert 'title="Swift packages behind"' in code and "gh issue edit" in code and "gh issue create" in code
     assert "git add" not in code and "git commit" not in code and "pull-requests" not in code
+    key = re.search(r'^SWIFT_KEY = "([^"]+)"', (ROOT / "fichero-builder/fichero_builder/deps_weekly.py").read_text(), re.M).group(1)
+    assert f'echo "{key}"' in code, "the issue body starts with the key the builder's part_swift reads"
 
 
 def test_no_workflow_enables_auto_merge():

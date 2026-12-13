@@ -64,7 +64,7 @@ Every open line names its test; `test_deps_weekly.py` exists. Each part is behin
   too, is compared with each package's latest release and its advisories, and one issue carries the exact list
   (package, from, to, why). A worker never commits a `Package.resolved` or the project file: the person with Xcode
   applies the list (`ci.dependabot`, `harness/github-ci.md`: nobody edits a `Package.resolved` by hand). The workflow
-  that runs the comparison is `.github/workflows/swift-packages-behind.yml` (`ci.swift-packages-behind`, `harness/github-ci.md`). Test: `test_deps_weekly.py` (the report issue is read and shown; the workflow that files it, deps-coverage-1, is not built).
+  that runs the comparison is `.github/workflows/swift-packages-behind.yml` (`ci.swift-packages-behind`, `harness/github-ci.md`). Test: `test_deps_weekly.py` (the report issue is read and shown; the workflow's issue body starts with the `deps:swift-pins` key, checked in `test_github_ci_files.py`).
 - `deps.weekly.support-package-and-openssl` [PARTIAL] (#6600) — the Briefcase support package's version and the OpenSSL
   version inside it are read weekly. A newer build, or one whose OpenSSL is 3.5 or newer, files an issue. The floor
   itself is `crypto.tls.engine-openssl-floor` (`transport/cryptography-policy.md`); this line only watches for a
