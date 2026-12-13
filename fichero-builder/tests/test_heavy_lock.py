@@ -188,6 +188,7 @@ def test_a_runner_over_its_load_or_with_a_stale_row_gives_no_slot_and_one_slots_
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     monkeypatch.setattr(queue, "RUNNERS", {})
     monkeypatch.setattr(queue, "PROBING", [None])
+    monkeypatch.setattr(queue, "PROBED_AT", [0.0])  # the off-path call below stamps it; a later test's probe must not be throttled
     monkeypatch.setattr(queue, "SLOT_WHY", [None])
     monkeypatch.setattr(work, "SLOTS", [0])
     (tmp_path / "harness.toml").write_text('[check]\nslots_from_runners = true\nparallel = 4\nremote = ["air:~/g", "imac:~/g"]\n')
