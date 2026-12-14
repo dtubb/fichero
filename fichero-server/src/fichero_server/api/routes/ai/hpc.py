@@ -32,6 +32,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from fichero_server.api.errors import ErrorDetail
 from fichero_server.db.app import AppDatabase
 from fichero_server.api.routes.ai.providers import get_app_database
 from fichero_server.api.routes.auth.accounts import (
@@ -254,7 +255,7 @@ async def create_or_update_cluster(
     return _to_response(cfg)
 
 
-@router.delete("/clusters/{cluster_id}", response_model=DeletedResponse)
+@router.delete("/clusters/{cluster_id}", response_model=DeletedResponse, responses={404: {"model": ErrorDetail, "description": "No cluster with this id."}})
 async def delete_cluster(
     cluster_id: str,
     _owner: None = Depends(_require_owner_or_bootstrap),
@@ -570,7 +571,7 @@ class HpcClusterModelAdd(BaseModel):
     card_id: str = Field(min_length=1, max_length=512)
 
 
-@router.get("/clusters/{cluster_id}/models", response_model=HpcClusterModels)
+@router.get("/clusters/{cluster_id}/models", response_model=HpcClusterModels, responses={404: {"model": ErrorDetail, "description": "No cluster with this id."}})
 async def list_cluster_models(
     cluster_id: str,
     _owner: None = Depends(_require_owner_or_bootstrap),
@@ -581,7 +582,7 @@ async def list_cluster_models(
     return HpcClusterModels(cluster_id=cluster_id, card_ids=_load_cluster_models(app_db).get(cluster_id, []))
 
 
-@router.post("/clusters/{cluster_id}/models", response_model=HpcClusterModels)
+@router.post("/clusters/{cluster_id}/models", response_model=HpcClusterModels, responses={404: {"model": ErrorDetail, "description": "No cluster with this id."}})
 async def add_cluster_model(
     cluster_id: str,
     request: HpcClusterModelAdd,
@@ -599,7 +600,7 @@ async def add_cluster_model(
     return HpcClusterModels(cluster_id=cluster_id, card_ids=chosen)
 
 
-@router.delete("/clusters/{cluster_id}/models/{card_id:path}", response_model=HpcClusterModels)
+@router.delete("/clusters/{cluster_id}/models/{card_id:path}", response_model=HpcClusterModels, responses={404: {"model": ErrorDetail, "description": "No cluster with this id."}})
 async def remove_cluster_model(
     cluster_id: str,
     card_id: str,
