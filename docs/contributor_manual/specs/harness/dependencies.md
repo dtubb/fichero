@@ -42,7 +42,7 @@ only what the report must contain.
 
 ## Behaviours
 
-Every open line names its test; `test_deps_weekly.py` exists. Each part is behind a `[deps]` key (`python`, `swift`, `support`, `backlog`, `scan`) that is off in the committed rules until the maintainer turns it on; a [PARTIAL] line is built and tested, not yet running.
+Every open line names its test; `test_deps_weekly.py` exists. Each part is behind a `[deps]` key (`python`, `swift`, `support`, `backlog`, `scan`). The committed `harness.toml` turns `enabled` and `backlog` on (owner 2026-12-11; test `fichero-builder/tests/test_deps_weekly.py::test_the_committed_harness_toml_turns_the_backlog_part_on`); `python`, `swift`, `support` and `scan` stay off until the maintainer turns them on; a [PARTIAL] line is built and tested, not yet running.
 
 ### The weekly pass
 
