@@ -34,7 +34,7 @@ struct MoveCopyToTests {
         let documents = [doc("folder", folder: true), doc("pdf"), doc("target", folder: true)]
         let plan = libraryMovePlan(draggedIds: ["folder", "pdf"], intoFolderId: "target", documents: documents)
         #expect(plan.ids == ["folder", "pdf"])
-        #expect(moveCopyOutcomeMessage(.move, result: LibraryDropResult(ids: plan.ids, skips: plan.skips)) == nil)
+        #expect(libraryDropOutcomeMessage(.move, result: LibraryDropResult(ids: plan.ids, skips: plan.skips)) == nil)
     }
 
     @Test("a move into itself is refused and says why")
@@ -42,17 +42,7 @@ struct MoveCopyToTests {
         let documents = [doc("a", folder: true)]
         let plan = libraryMovePlan(draggedIds: ["a"], intoFolderId: "a", documents: documents)
         let result = LibraryDropResult(ids: plan.ids, skips: plan.skips)
-        #expect(moveCopyOutcomeMessage(.move, result: result) == "Nothing was moved (1 item: 1 can’t be moved into itself).")
-    }
-
-    @Test("a refused batch landed nothing, so a New Folder… made for it is taken away again")
-    func appliedCount() {
-        let documents = [doc("a", folder: true)]
-        let plan = libraryMovePlan(draggedIds: ["a"], intoFolderId: "a", documents: documents)
-        #expect(moveCopyAppliedCount(LibraryDropResult(ids: plan.ids, skips: plan.skips)) == 0)
-        #expect(moveCopyAppliedCount(LibraryDropResult(ids: ["a", "b"])) == 2)
-        #expect(moveCopyAppliedCount(LibraryDropResult(ids: ["a", "b"], failures: ["Locked."])) == 0)
-        #expect(moveCopyAppliedCount(LibraryDropResult(ids: ["a", "b", "c"], failures: ["Locked."], copied: 1)) == 1)
+        #expect(libraryDropOutcomeMessage(.move, result: result) == "Nothing was moved (1 item: 1 can’t be moved into itself).")
     }
 
     @Test("the pane drop of a folder onto its own child names the refusal and the true counts")
@@ -61,12 +51,18 @@ struct MoveCopyToTests {
         let plan = libraryMovePlan(draggedIds: ["a"], intoFolderId: "b", documents: documents)
         let refused = LibraryDropResult(ids: plan.ids, skips: plan.skips)
         #expect(libraryDropOutcomeMessage(.move, result: refused)?.hasPrefix("Nothing was moved") == true)
-        let failedMove = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."])
+        let failedMove = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."], done: 0)
         #expect(
             libraryDropOutcomeMessage(.move, result: failedMove)
-                == "Nothing was moved (4 items: 4 failed). Locked."
+                == "Nothing was moved (4 items: 1 failed, 3 not tried). Locked."
         )
-        let stopped = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."], copied: 2)
+        // Two items were moved before the third failed: they stand, and the words say so.
+        let partialMove = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."], done: 2)
+        #expect(
+            libraryDropOutcomeMessage(.move, result: partialMove)
+                == "Moved 2 of 4 items (1 failed, 1 not tried). Locked."
+        )
+        let stopped = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."], done: 2)
         #expect(
             libraryDropOutcomeMessage(.copy, result: stopped) == "Copied 2 of 4 items (1 failed, 1 not tried). Locked."
         )
@@ -74,7 +70,7 @@ struct MoveCopyToTests {
 
     @Test("a folder-cell copy that stops partway counts what was copied, not only the failures")
     func cellDropCopyCounts() {
-        let stopped = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."], copied: 2)
+        let stopped = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."], done: 2)
         #expect(
             libraryCellDropMessage(.copy, result: stopped) == "Copied 2 of 4 items (1 failed, 1 not tried). Locked."
         )
@@ -88,7 +84,7 @@ struct MoveCopyToTests {
         skips.selfDrop = 1
         let result = LibraryDropResult(ids: ["pdf"], skips: skips)
         #expect(
-            moveCopyOutcomeMessage(.copy, result: result)
+            libraryDropOutcomeMessage(.copy, result: result)
                 == "Copied 1 of 2 items (1 can’t be moved into itself)."
         )
     }
@@ -96,7 +92,7 @@ struct MoveCopyToTests {
     @Test("a failed batch names the engine's reason")
     func failure() {
         let result = LibraryDropResult(ids: ["x", "y"], failures: ["Locked."])
-        #expect(moveCopyOutcomeMessage(.move, result: result)?.hasSuffix("Locked.") == true)
+        #expect(libraryDropOutcomeMessage(.move, result: result)?.hasSuffix("Locked.") == true)
     }
 
     @Test("the drop wording is unchanged")
@@ -111,18 +107,18 @@ struct MoveCopyToTests {
 
     @Test("a copy batch that stops after 2 of 4 reports the 2 made, the failure and the 1 not tried")
     func partialCopyMessage() {
-        let result = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."], copied: 2)
+        let result = LibraryDropResult(ids: ["a", "b", "c", "d"], failures: ["Locked."], done: 2)
         #expect(
-            moveCopyOutcomeMessage(.copy, result: result)
+            libraryDropOutcomeMessage(.copy, result: result)
                 == "Copied 2 of 4 items (1 failed, 1 not tried). Locked."
         )
     }
 
     @Test("a copy batch that fails at the first item says nothing was copied")
     func nothingCopied() {
-        let result = LibraryDropResult(ids: ["a", "b"], failures: ["Locked."], copied: 0)
+        let result = LibraryDropResult(ids: ["a", "b"], failures: ["Locked."], done: 0)
         #expect(
-            moveCopyOutcomeMessage(.copy, result: result)
+            libraryDropOutcomeMessage(.copy, result: result)
                 == "Nothing was copied (2 items: 1 failed, 1 not tried). Locked."
         )
     }
@@ -139,13 +135,13 @@ struct MoveCopyToTests {
             seen.append(params)
             return "audit-\(params.docId)"
         }
-        #expect(outcome == LibraryCopyOutcome(copied: 2, failure: nil))
+        #expect(outcome == LibraryBatchOutcome(done: 2, failure: nil))
         #expect(seen.map(\.parentId) == ["F", "F"])
         let single = await copyBatch(["a"], folderId: nil, service: nil, steps: steps) { params in
             #expect(params.toRoot)
             return "audit"
         }
-        #expect(single.copied == 1)
+        #expect(single.done == 1)
     }
 
     @Test("a copy that fails on the third of four keeps the two made and stops")
@@ -157,7 +153,7 @@ struct MoveCopyToTests {
             return "audit"
         }
         #expect(calls == ["a", "b", "c"])
-        #expect(outcome.copied == 2)
+        #expect(outcome.done == 2)
         #expect(outcome.failure == "Locked.")
     }
 }

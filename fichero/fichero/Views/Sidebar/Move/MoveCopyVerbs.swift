@@ -49,10 +49,8 @@ struct MoveCopyVerbs: Equatable {
                 )
                 if let message = outcome.message { report(message) }
                 if let createdFolder, outcome.appliedCount == 0 {
-                    // A refused batch leaves nothing in the folder this action made: take it away again.
-                    sidebarRemoveRowsBeforeDelete([createdFolder], from: library.documentStore)
-                    try? await library.documentStore.documentService.deleteDocument(createdFolder.id)
-                    await library.documentStore.refresh()
+                    // Nothing landed in the folder this action made: take it away again, as an audited delete.
+                    await removeEmptyFolder(createdFolder, library: library, steps: steps, report: report)
                 } else if outcome.appliedCount > 0 {
                     RecentMoveFolders.record(folderId, libraryId: libraryId)
                 }
@@ -61,24 +59,16 @@ struct MoveCopyVerbs: Equatable {
     }
 }
 
-/// The words for what `applyLibraryDrop` did in a menu: nil when every item went, else what was refused or failed.
-func moveCopyOutcomeMessage(_ operation: MoveCopyOperation, result: LibraryDropResult) -> String? {
-    libraryDropOutcomeMessage(operation.dropOperation, result: result)
-}
-
 /// The same words for any drop or menu action on a folder: the pane drop and the menus report one way.
 func libraryDropOutcomeMessage(_ operation: SidebarDropOperation, result: LibraryDropResult) -> String? {
     var failed = result.failures.count
     var notTried = 0
     var applied = result.ids.count - failed
-    if let copied = result.copied {
-        // A copy batch stops at its first failure: the copies made stand, the rest were never tried.
-        applied = copied
+    if let done = result.done {
+        // A move or copy batch stops at its first failure: what it finished stands, the rest were never tried.
+        applied = done
         failed = result.failures.isEmpty ? 0 : 1
-        notTried = result.ids.count - copied - failed
-    } else if operation == .move, !result.failures.isEmpty {
-        failed = result.ids.count  // a move batch that fails is reported whole
-        applied = 0
+        notTried = result.ids.count - done - failed
     }
     let verb: SidebarDropVerb = operation == .move ? .move : operation == .copy ? .copy : .drop
     guard let summary = sidebarDropOutcomeMessage(
@@ -98,12 +88,28 @@ func moveCopyItems(
     )
     await library.documentStore.refresh()
     return MoveCopyOutcome(
-        message: moveCopyOutcomeMessage(operation, result: result), appliedCount: moveCopyAppliedCount(result)
+        message: libraryDropOutcomeMessage(operation.dropOperation, result: result),
+        appliedCount: result.done ?? result.ids.count
     )
 }
 
-/// Items that landed: a copy counts what it made, a move that failed is whole-batch (nothing landed).
-func moveCopyAppliedCount(_ result: LibraryDropResult) -> Int {
-    if let copied = result.copied { return copied }
-    return result.failures.isEmpty ? result.ids.count : 0
+/// Delete the folder a refused New Folder… made, through `document.delete`, only if it still holds nothing.
+@MainActor
+private func removeEmptyFolder(
+    _ folder: Document, library: LibraryManager.LibraryReference, steps: WindowSteps?,
+    report: @MainActor (String) -> Void
+) async {
+    let store = library.documentStore
+    await store.refresh()
+    guard sidebarAllCachedDocuments(in: store).allSatisfy({ $0.parentId != folder.id }) else { return }
+    sidebarRemoveRowsBeforeDelete([folder], from: store)
+    do {
+        try await UndoableChange.invoke(
+            "document.delete", params: DocumentDeleteActionParams(docId: folder.id), named: "Move to Trash",
+            service: library.actionsService, steps: steps, afterEach: { await store.refresh() }
+        )
+    } catch {
+        await store.refresh()  // the engine kept it: the row comes back
+        report(error.localizedDescription)
+    }
 }

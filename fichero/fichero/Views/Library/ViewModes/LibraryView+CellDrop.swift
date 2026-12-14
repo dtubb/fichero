@@ -355,9 +355,9 @@ struct DropAccessGrantButton: View {
 }
 
 /// The words for a folder-cell drop: a copy that stopped partway or a refused row is counted by the shared
-/// drop wording (what was copied, failed and not tried); a plain failure keeps the cell's own sentence.
+/// drop wording (what was done, failed and not tried); a plain failure keeps the cell's own sentence.
 func libraryCellDropMessage(_ operation: SidebarDropOperation, result: LibraryDropResult) -> String? {
-    if result.skips.total > 0 || result.copied != nil {
+    if result.skips.total > 0 || result.done != nil {
         return libraryDropOutcomeMessage(operation, result: result)
     }
     return libraryCellDropOutcomeMessage(attempted: result.ids.count, failures: result.failures)

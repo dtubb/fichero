@@ -320,7 +320,7 @@ extension SidebarItemRow {
             sidebarRowLogger.error("⌥-copy failed: \(reason)")
             sidebarState.dropErrorMessage = reason
         }
-        return outcome.copied
+        return outcome.done
     }
 
     enum FolderDropItemOutcome {
