@@ -173,6 +173,34 @@ def test_spent_fix_rounds_get_one_more_round_on_the_next_model_up(repo):
     assert len(asked) == 1 and acts()[-1] == ("a", "1.1", "spec-step")
 
 
+def test_a_spent_step_with_a_head_escalates_to_a_new_session_not_a_retry_of_its_head(repo):
+    head = git(repo / "wt-a", "rev-parse", "HEAD")
+    step(repo, state="parked", head=head, fix_rounds=queue.MAX_ROUNDS[0], fix_findings=["E1 in a.py"], why="fix rounds spent: ruff red")
+    queue.alert("a", "1.1", "fix rounds spent: ruff red", "", ["retry", "park", "ask-owner"])
+    assert sweep_parked.sweep(repo / "root", ask=no_ask) == ["a 1.1: escalate"]
+    s = the()
+    assert s["state"] == "queued" and not s.get("head") and not s.get("retry_rungs"), "a session again, never the same head re-checked"
+    assert (s["model_up"], s["fix_rounds"]) == ("opus", queue.MAX_ROUNDS[0] - 1)
+
+
+def test_a_refused_escalation_leaves_the_step_as_it_was(repo, monkeypatch):
+    head = git(repo / "wt-a", "rev-parse", "HEAD")
+    step(repo, state="parked", head=head, fix_rounds=queue.MAX_ROUNDS[0], why="fix rounds spent")
+    monkeypatch.setattr(sweep_parked, "_retry", lambda *a, **k: False)
+    sweep_parked.sweep(repo / "root", ask=no_ask)
+    s = the()
+    assert s["head"] == head and s["fix_rounds"] == queue.MAX_ROUNDS[0] and "model_up" not in s
+
+
+def test_send_fix_skips_the_live_session_for_a_step_on_the_model_up(repo):
+    step(repo, state="fixing", brief=str(repo / "brief"), head="abc", model_up="opus")
+    lane = queue.load()[0]
+    s, sent, moves = lane["steps"][0], [], []
+    procs = queue.Procs(start=None, alive=lambda h: True, send=lambda l, t: sent.append(t), rebase=None, row=None, chain=None, landed=None, end_of=None, stop=None)
+    queue.send_fix(lane, s, "fix it", "f", "red", procs, {"a": "live"}, lambda x, st, why: moves.append(st))
+    assert sent == [] and moves == ["queued"] and s["resume_brief"], "a new session on the model up"
+
+
 def test_the_model_up_is_one_steps_session_and_the_lane_goes_back_to_its_own_model(repo):
     step(repo, "1.1", state="landed", model_up="opus")
     step(repo, "1.2")

@@ -243,9 +243,13 @@ def sweep(root, ask=None) -> list[str]:
                         f"rule {name}. The brief is {queue.brief_of(s)}. {queue.test_python_line()}")
                 row(*key, action, _retry(lane["id"], s, a, note), f"rule {name}: retried with its {attach}")
             elif action == "escalate":
+                # all set while the step is still parked, so the loop never starts it on the lane's model: the head goes too, so the answer
+                # queues a NEW session (a retry of a step with a head re-checks that head and sends the fix to the lane's live session)
+                keep = {k: s.get(k) for k in ("model_up", "fix_rounds", "head", "checked_head")}
+                _set(lane["id"], s["step"], OURS, model_up=up, fix_rounds=max(queue.MAX_ROUNDS[0] - 1, 0), head=None, checked_head=None)
                 ok = _retry(lane["id"], s, a, f"fix rounds spent: one more round, on {up}. Every finding:\n{findings_of(lane['id'], s)[-6000:]}")
-                if ok:  # one round, not a fresh allowance: the count sits one under the cap, and that round's session runs on the model up
-                    _set(lane["id"], s["step"], queue.STATES, model_up=up, fix_rounds=max(queue.MAX_ROUNDS[0] - 1, 0))
+                if not ok:
+                    _set(lane["id"], s["step"], OURS, **keep)
                 row(*key, action, ok, f"fix rounds spent: one more round on {up} with every finding")
             else:
                 question = findings_of(lane["id"], s) or text.strip()
