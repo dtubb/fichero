@@ -387,6 +387,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/renderer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/review_precision.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/spacy_ner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/spacy_svo.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/statements_scorer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_cleanup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_quality.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/trash_visibility.py

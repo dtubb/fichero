@@ -707,7 +707,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   costlier student. *Test (to write):* test_extractor_lora_set_and_landing.py (a recording stand-in for the trainer:
   the chat lines it is given match the set; the adapter it returns lands with a card; an answer naming a string not
   on the page is dropped before scoring).
-- `kg.teach.statements-set-and-scorer` — **[GAP]** (#5545, #5637, #6386) engine. The statements set is the claims a
+- `kg.teach.statements-set-and-scorer` — **[PARTIAL]** (#5545, #5637, #6386) engine. The statements set is the claims a
   person curated on pages marked checked for statements, each as subject, verb and object with their spans and the
   entities they resolve to; rejected claims are kept as counted wrong answers. A predicted statement is right when its
   subject and object fall on the checked statement's spans (or resolve to the same entities) and its verb is the same
@@ -717,7 +717,11 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   (`kg.statements.grounded` already refuses the ungrounded ones before scoring). `kg.statements.measured` and
   `kg.compare.relations-candidates-on-the-check-set` use this scorer and no other. *Test (to write):*
   test_statements_set_and_scorer.py (five curated and two rejected claims on a fixture page: a candidate repeating a
-  rejected claim loses precision; a page not marked gives precision only).
+  rejected claim loses precision; a page not marked gives precision only). *Built:* `knowledge/statements_scorer.score_statements` over statements given as spans, verb and
+  optional entity ids, with the curated, rejected and marked pages passed in; tested by
+  fichero-server/tests/unit/kg/test_statements_set_and_scorer.py. *Not built:* reading the set from the claims table,
+  the "checked for statements" mark on a page, the `repeats_rejected` row's examples, and the callers
+  (`kg.statements.measured`, `kg.compare.relations-candidates-on-the-check-set`).
 - `kg.teach.linking-set-and-scorer` — **[GAP]** (#6386, #6280) engine. The linking set is read from decisions that
   already exist: every merge a person made is a pair that is one thing; every split, undone merge and rejected
   proposal is a pair that is two; every authority link a person confirmed is a name with its record
