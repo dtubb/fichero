@@ -644,7 +644,8 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   `kg.names.prompt-is-versioned`); tokens with begin and inside tags for a token classifier on Hugging Face. Both text
   classes are written when the page has both (the corrected reading and the raw reading it was corrected from, the
   spans carried across by `actions/highlight_reanchor`'s re-anchoring), because the model will run on raw readings.
-  *Built:* `knowledge/names_writers.write_writers` writes `spacy/<split>.spacy`, `chat.jsonl` and `bio.jsonl` beside
+  *Test (to write):* test_names_set_writers.py (the three forms of one fixture set agree on every span that survives;
+  the dropped count is on the manifest). *Built:* `knowledge/names_writers.write_writers` writes `spacy/<split>.spacy`, `chat.jsonl` and `bio.jsonl` beside
   `names.jsonl` through one alignment against the blank tokenizer, so the three agree on every span that survives;
   the dropped count is on the manifest under `writers`; the chat lines say the prompt version is absent
   (`chat_prompt_version` on the manifest, null on each line) because the names prompt is not versioned yet. *Not
@@ -685,7 +686,9 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   that names its set, its base, its seed and its scores; it is offered only above the threshold the offer names
   (`recipes/train_offers.WAYS` loses its "no spaCy trainer" sentence) and is never the step's model until the gate
   passes it and a person takes it (`distill.gate.one-rule`). The same script runs as a Hugging Face Job and on a
-  cluster with no change (`compute.tune.one-trainer-three-places`); it needs no accelerator. *Built:* `training/spacy_names_local.py` (kind
+  cluster with no change (`compute.tune.one-trainer-three-places`); it needs no accelerator. *Test (to write):*
+  test_spacy_names_trainer.py (a twelve-page fixture set trains on CPU in the test, the pipeline loads from the store
+  by its pin, its card holds set, base and scores; a set under the threshold is refused in words). *Built:* `training/spacy_names_local.py` (kind
   `train-names-on-this-mac`, model `spacy:train`, `Gentle` at every batch): trains in process on CPU from the stock
   pipeline or an empty one, stops on the validation F-score with patience, lands `<name>-<SPACY_PIPELINE_VERSION>`
   in the model store with `card.json` (set sha, base, seed, scores, held-out scores); `start` refuses a set under
@@ -740,7 +743,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   band of the best (the readers' rule, `recipes/bakeoff.recommend`, with the names scorer in place of CER); the
   sentence says so ("as good as the hosted model on 40 pages, free, 0.02 s a page"). A person may choose any other.
   *Test (to write):* test_names_cheapest_as_good.py (a tagger within the band of a hosted model is offered; one
-  outside it is listed, not offered). Built for names: tested by fichero-server/tests/unit/kg/test_names_cheapest_as_good.py: `knowledge/names_scorer.offer` through `recipes/bakeoff.recommend`. Not built: the statements and linking steps' candidates (Steps 8.5 and 8.6) and the project cost per candidate from a run.
+  outside it is listed, not offered). *Built:* for names, tested by fichero-server/tests/unit/kg/test_names_cheapest_as_good.py: `knowledge/names_scorer.offer` through `recipes/bakeoff.recommend`. *Not built:* the statements and linking steps' candidates (Steps 8.5 and 8.6) and the project cost per candidate from a run.
 - `kg.teach.runs-anywhere-and-is-published` — **[GAP]** (#5971, #5240) engine. A trained tagger is a folder that runs
   wherever the engine runs, the remote runner included; an adapter runs under MLX on a Mac and under transformers
   elsewhere, and its card names both builds (`compute.engine.same-card-resolves-by-platform`). Publishing either to
