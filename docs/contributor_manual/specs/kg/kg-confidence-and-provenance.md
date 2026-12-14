@@ -525,15 +525,18 @@ paid model was used).
   set aside (`dedupe.normalize_name`, `dedupe.spelling_key`), by an authority's other names once
   linked, and by meaning (the entity vectors); a statement by its words, its subject, its
   object and its source's words. Built: `GET /api/kg/search` (names, statements, notes and
-  annotations by lower-cased substring), `GET /api/kg/entity-curation/semantic` (names by
-  vector), `GET /api/kg/claim-search` (statements by vector), SPARQL with examples. Not built: accents
-  and old spellings set aside (a name typed without its accent finds nothing); one route that
-  merges the three; the app calls none of the mixed search (`EntityService.searchKnowledgeGraph`
+  annotations by lower-cased substring, then with accents and punctuation set aside, then with old
+  spellings set aside; an entity also by the names of the cached authority records it is `same_as`;
+  each hit says which, `matched_by`), `GET /api/kg/entity-curation/semantic` (names by
+  vector), `GET /api/kg/claim-search` (statements by vector), SPARQL with examples. Not built: one route that
+  merges the vector searches with it; the app calls none of the mixed search (`EntityService.searchKnowledgeGraph`
   has no caller), only the MCP and CLI tools do.
-- `kg.search.filters-are-the-lens` — **[GAP]** (#4604, #5032) a search narrows by type, decision
+- `kg.search.filters-are-the-lens` — **[PARTIAL]** (#4604, #5032) a search narrows by type, decision
   state, minimum confidence, maker, date range (reading the qualifier values, bounded ones
   included when the range overlaps), place (a place name or a region) and folder, and its
-  result IS a lens: it can be reviewed, exported and saved.
+  result IS a lens: it can be reviewed, exported and saved. Built: `GET /api/kg/search` narrows by entity
+  type, state (entities and statements), minimum confidence (statements) and years (`year_from`,
+  `year_to`: a date range overlapping them). Not built: maker, place, folder, the lens.
 - `kg.search.what-connects-two-names` — **[PARTIAL]** (#5551) "what connects A and B" returns
   the shortest paths with the statement and page behind each step, honouring the confidence and
   "as of" controls. Built: `GET /api/kg/graph/path`. Not built: the controls; a door in

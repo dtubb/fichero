@@ -7674,9 +7674,19 @@
         "path_params": [],
         "query_params": [
           {
+            "name": "entity_type",
+            "required": false,
+            "type": "string"
+          },
+          {
             "name": "limit",
             "required": false,
             "type": "integer"
+          },
+          {
+            "name": "min_confidence",
+            "required": false,
+            "type": "number"
           },
           {
             "name": "q",
@@ -7684,9 +7694,24 @@
             "type": "string"
           },
           {
+            "name": "state",
+            "required": false,
+            "type": "string"
+          },
+          {
             "name": "types",
             "required": false,
             "type": "array"
+          },
+          {
+            "name": "year_from",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "year_to",
+            "required": false,
+            "type": "integer"
           }
         ],
         "request_model": null,
