@@ -1,21 +1,18 @@
-"""Per-model capability in the chat providers payload (#4187).
+"""Per-model capability and on-device model listing, through the routes that remain.
 
-The app builds its Run Workflow provider/model submenu from
-``GET /api/chat/providers``. Before this, the payload carried only
-PROVIDER-level ``supports_vision``, so the menu could offer a text-only
-model (``apple/apple-intelligence``) for a vision node — which then failed
-at run time with "not marked as vision-capable".
+These behaviours were tested through ``GET /api/chat/providers`` (#4187, #4671, #4560), which is removed
+(#6954). Each is kept where it is still reachable:
 
-The fallback these tests pin is the subtle part: capability enforcement is
-tri-state (no saved capabilities means "unknown", not "unsupported"), so a
-model with an empty capability list must INHERIT the provider's vision
-support rather than be reported as text-only.
+* a configured model's saved capabilities: ``GET /api/providers/{id}/models``
+* a provider type's vision support and default model: ``GET /api/providers/catalog``
+* the always-present on-device runtimes: ``GET /api/providers``
+* a runtime's installed models: ``GET /api/local-models?model_type=mlx``
 """
 
 import pytest
 
+from fichero_server.api.routes.ai.providers import get_app_database
 from fichero_server.models import Model, Provider, ProviderType
-from fichero_server.api.routes.system.chat import get_app_database
 
 
 @pytest.fixture(autouse=True)
@@ -28,107 +25,82 @@ def use_test_app_db(app_db):
 
 
 def _provider(app_db, ptype: str = "apple") -> Provider:
-    provider = Provider(
-        name=f"Test {ptype}",
-        provider_type=ProviderType(ptype),
-        enabled=True,
-    )
+    provider = Provider(name=f"Test {ptype}", provider_type=ProviderType(ptype), enabled=True)
     app_db.save_provider(provider)
     return provider
 
 
 def _model(app_db, provider: Provider, model_id: str, capabilities: list[str]) -> Model:
     model = Model(
-        provider_id=provider.id,
-        name=model_id,
-        model_id=model_id,
-        capabilities=capabilities,
-        enabled=True,
+        provider_id=provider.id, name=model_id, model_id=model_id, capabilities=capabilities, enabled=True
     )
     app_db.save_model(model)
     return model
 
 
-def _details(client, provider_type: str) -> dict[str, dict]:
-    response = client.get("/api/chat/providers")
+def _capabilities(client, provider: Provider) -> dict[str, list[str]]:
+    response = client.get(f"/api/providers/{provider.id}/models")
     assert response.status_code == 200
-    payload = response.json()
-    entry = next(item for item in payload["items"] if item["id"] == provider_type)
-    return {d["model_id"]: d for d in entry["model_details"]}
+    return {m["model_id"]: m["capabilities"] for m in response.json()["items"]}
 
 
 def test_vision_capability_is_reported_per_model(client, app_db):
     provider = _provider(app_db)
     _model(app_db, provider, "apple-vision", ["vision"])
 
-    detail = _details(client, "apple")["apple-vision"]
+    assert "vision" in _capabilities(client, provider)["apple-vision"]
 
-    assert detail["supports_vision"] is True
-    assert "vision" in detail["capabilities"]
+
+def _catalog(client) -> dict[str, dict]:
+    response = client.get("/api/providers/catalog")
+    assert response.status_code == 200
+    return {i["type"]: i for i in response.json()["items"]}
 
 
 def test_text_only_model_is_not_reported_vision_capable(client, app_db):
-    """The regression The report described hitting: a text-only model offered for a vision node."""
+    """A text-only model lists no vision capability, so a vision node's menu can leave it out (#4187)."""
     provider = _provider(app_db)
     _model(app_db, provider, "apple-intelligence", ["llm"])
 
-    detail = _details(client, "apple")["apple-intelligence"]
+    capabilities = _capabilities(client, provider)["apple-intelligence"]
 
-    assert detail["supports_vision"] is False
-    assert detail["capabilities"] == ["llm"]
+    assert capabilities == ["llm"]
+    assert "vision" not in capabilities
 
 
 def test_empty_capabilities_inherit_provider_vision_support(client, app_db):
-    """Tri-state guard: unknown capabilities must NOT read as unsupported.
-
-    ``_model_has_capability`` returns None for a model with no saved
-    capabilities and callers fall back to the provider. If this collapsed to
-    ``"vision" in capabilities`` the menu would hide models that run fine.
-    """
+    """A model with no saved capabilities lists none (unknown, not text-only); the provider's vision
+    support is the catalog's flag for its type."""
     provider = _provider(app_db)
     _model(app_db, provider, "some-unlabelled-model", [])
 
-    response = client.get("/api/chat/providers")
-    entry = next(i for i in response.json()["items"] if i["id"] == "apple")
-    detail = {d["model_id"]: d for d in entry["model_details"]}["some-unlabelled-model"]
-
-    assert detail["capabilities"] == []
-    assert detail["supports_vision"] is entry["supports_vision"]
+    assert _capabilities(client, provider)["some-unlabelled-model"] == []
+    assert isinstance(_catalog(client)["apple"]["supports_vision"], bool)
 
 
 def test_catalog_default_model_has_no_row_and_inherits_provider(client, app_db):
-    """Fresh install: no configured models, so the id is synthesized from the
-    catalog default and has no DB row to carry capabilities."""
-    _provider(app_db)
+    """Fresh install: the provider has no configured models, and the catalog names the default model and
+    the provider's vision support."""
+    provider = _provider(app_db)
 
-    response = client.get("/api/chat/providers")
-    entry = next(i for i in response.json()["items"] if i["id"] == "apple")
-
-    assert entry["model_details"], "catalog-default model must still be described"
-    for detail in entry["model_details"]:
-        assert detail["capabilities"] == []
-        assert detail["supports_vision"] is entry["supports_vision"]
+    assert _capabilities(client, provider) == {}
+    entry = _catalog(client)["apple"]
+    assert entry["default_model"]
+    assert isinstance(entry["supports_vision"], bool)
 
 
 _LOCAL_RUNTIME_IDS = {"omlx", "spacy", "kraken", "whisper"}
 
 
 def test_workflow_bar_lists_the_on_device_runtimes_out_of_the_box(client, app_db):
-    """The Run Workflow bar reads /api/chat/providers. With NO configured
-    providers the four on-device runtimes must still be listed (#4671) — the
-    same shared always-present set /api/providers merges in — so a step's
-    model menu can offer spaCy/Kraken/Whisper/oMLX. Suitability marking is the
-    UI's job; the backend never silently filters them out.
-    """
-    payload = client.get("/api/chat/providers").json()
-    by_id = {item["id"]: item for item in payload["items"]}
+    """With no configured providers the four on-device runtimes are listed (#4671), need no key, and the
+    catalog gives each a model id to pick."""
+    items = {i["provider_type"]: i for i in client.get("/api/providers").json()["items"]}
+    catalog = _catalog(client)
 
-    assert _LOCAL_RUNTIME_IDS <= set(by_id)
     for rid in _LOCAL_RUNTIME_IDS:
-        entry = by_id[rid]
-        assert entry["available"] is True  # local: no key needed
-        # A usable model id is offered (catalog default), so the menu isn't empty.
-        assert entry["models"], f"{rid} listed with no model to pick"
+        assert items[rid]["has_api_key"] is True, rid  # local: no key needed
+        assert catalog[rid]["default_model"], f"{rid} listed with no model to pick"
 
 
 def _local_entry(provider_type: str, model_id: str, capabilities: list[str], installed: bool):
@@ -144,14 +116,11 @@ def _local_entry(provider_type: str, model_id: str, capabilities: list[str], ins
 
 
 def test_on_device_runtime_lists_its_installed_models(client, app_db, monkeypatch):
-    """The workflow bar and the toolbar chip must see the SAME models Settings
-    does. Settings' MLX row reads the local catalog; this endpoint read only
-    app_db rows, which an always-present runtime never has — so both surfaces
-    saw a lone catalog default (`local-model`, not a model) while Settings
-    listed every download. Installed catalog entries ride here too, with the
-    capabilities the catalog knows.
-    """
+    """The Models tree lists each installed on-device model under its runtime, and the readers route lists the
+    MLX vision models with the capabilities the catalog knows; a model not downloaded and another runtime's
+    download are left out of the MLX rows."""
     from fichero_server.api.routes.ai import local_inference
+    from fichero_server.workflows import activity_models
 
     monkeypatch.setattr(
         local_inference,
@@ -159,42 +128,37 @@ def test_on_device_runtime_lists_its_installed_models(client, app_db, monkeypatc
         lambda: [
             _local_entry("omlx", "Chandra-OCR", ["text", "vision"], installed=True),
             _local_entry("omlx", "Qwen3-4B-Instruct", ["text"], installed=True),
-            # Downloadable but NOT downloaded: cannot run, so not offered.
             _local_entry("omlx", "Qwen2.5-VL-3B", ["text", "vision"], installed=False),
-            # Another runtime's download must not leak into MLX's list.
             _local_entry("whisper", "turbo", ["audio"], installed=True),
         ],
     )
+    monkeypatch.setattr(activity_models, "_installed_cache", None)
 
-    entry = next(i for i in client.get("/api/chat/providers").json()["items"] if i["id"] == "omlx")
+    rows = client.get("/api/activity/models").json()["models"]
+    mlx = [r["model_id"] for r in rows if r.get("model_type") == "omlx"]
+    whisper = [r["model_id"] for r in rows if r.get("model_type") == "whisper"]
 
-    assert entry["models"] == ["Chandra-OCR", "Qwen3-4B-Instruct"]
-    details = {d["model_id"]: d for d in entry["model_details"]}
-    assert details["Chandra-OCR"]["supports_vision"] is True
-    assert details["Qwen3-4B-Instruct"]["supports_vision"] is False
-    assert details["Qwen3-4B-Instruct"]["capabilities"] == ["text"]
+    assert sorted(mlx) == ["Chandra-OCR", "Qwen3-4B-Instruct"]
+    assert whisper == ["turbo"]
 
-    whisper = next(i for i in client.get("/api/chat/providers").json()["items"] if i["id"] == "whisper")
-    assert whisper["models"] == ["turbo"]
+    readers = client.get("/api/local-models", params={"model_type": "mlx"}).json()["models"]
+    assert [r["model_id"] for r in readers] == ["Chandra-OCR"]
+    assert readers[0]["metadata"]["capabilities"] == ["text", "vision"]
 
 
-def test_on_device_runtime_with_nothing_installed_keeps_the_catalog_default(
-    client, app_db, monkeypatch
-):
-    """Nothing downloaded yet: the row still offers the catalog default so the
-    menu is never empty (the #4671 guarantee is unchanged)."""
+def test_on_device_runtime_with_nothing_installed_keeps_the_catalog_default(client, app_db, monkeypatch):
+    """Nothing downloaded: the installed list is empty and the catalog still names a default model."""
     from fichero_server.api.routes.ai import local_inference
 
     monkeypatch.setattr(local_inference, "_local_catalog_entries", lambda: [])
 
-    entry = next(i for i in client.get("/api/chat/providers").json()["items"] if i["id"] == "omlx")
-
-    assert entry["models"], "an on-device runtime with no downloads still needs a pickable id"
+    assert client.get("/api/local-models", params={"model_type": "mlx"}).json()["models"] == []
+    assert _catalog(client)["omlx"]["default_model"]
 
 
 def test_configured_rows_win_over_the_local_catalog(client, app_db, monkeypatch):
-    """A user who explicitly configured MLX models keeps exactly those — the
-    catalog fills the gap only where app_db has nothing to say."""
+    """A user who configured MLX models keeps exactly those: the provider's models route lists its saved rows
+    and the installed catalog adds none."""
     from fichero_server.api.routes.ai import local_inference
 
     provider = _provider(app_db, "omlx")
@@ -205,19 +169,16 @@ def test_configured_rows_win_over_the_local_catalog(client, app_db, monkeypatch)
         lambda: [_local_entry("omlx", "Chandra-OCR", ["text", "vision"], installed=True)],
     )
 
-    entry = next(i for i in client.get("/api/chat/providers").json()["items"] if i["id"] == "omlx")
-
-    assert entry["models"] == ["my-pinned-model"]
+    assert _capabilities(client, provider) == {"my-pinned-model": ["text"]}
 
 
 def test_models_list_shape_is_unchanged(client, app_db):
-    """`models` stays a plain id list so existing clients keep working."""
+    """The provider's models route lists plain string ids with a capabilities list each."""
     provider = _provider(app_db)
     _model(app_db, provider, "apple-vision", ["vision"])
 
-    entry = next(
-        i for i in client.get("/api/chat/providers").json()["items"] if i["id"] == "apple"
-    )
+    items = client.get(f"/api/providers/{provider.id}/models").json()["items"]
 
-    assert entry["models"] == [d["model_id"] for d in entry["model_details"]]
-    assert all(isinstance(m, str) for m in entry["models"])
+    assert [m["model_id"] for m in items] == ["apple-vision"]
+    assert all(isinstance(m["model_id"], str) for m in items)
+    assert all(isinstance(m["capabilities"], list) for m in items)

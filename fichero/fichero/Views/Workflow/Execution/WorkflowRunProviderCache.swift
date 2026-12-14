@@ -35,9 +35,8 @@ final class WorkflowRunProviderCache {
     /// cycle on a fresh instance; the app always uses `shared`.
     init() {}
 
-    func ensureLoaded(chatService: ChatService?) async {
-        guard let chatService else { return }
-        await ensureLoaded { try await chatService.listProviders() }
+    func ensureLoaded(providerService: ProviderAPIService) async {
+        await ensureLoaded { try await providerService.listConfiguredLLMProviders() }
     }
 
     /// Same load-once guard with an injectable fetch (test seam).

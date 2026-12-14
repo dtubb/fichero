@@ -3570,17 +3570,6 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
-    @target_app.command("list-providers")
-    def chat_list_providers_get(
-        ctx: typer.Context,
-    ) -> None:
-        """List Providers (GET /api/chat/providers)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = "/api/chat/providers"
-            params = None
-            return client.request("GET", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
     @target_app.command("list-agent-workspaces")
     def chat_list_agent_workspaces_get(
         ctx: typer.Context,

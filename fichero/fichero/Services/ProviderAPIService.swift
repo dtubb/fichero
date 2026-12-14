@@ -94,6 +94,57 @@ class ProviderAPIService {
         }
     }
 
+    /// The enabled providers with their configured models, as the Run Workflow
+    /// menus and the model chip list them. Vision comes from the configured
+    /// row's capabilities, with the family-floor fallback for rows saved
+    /// without capabilities (the same rule the node popover uses). The on-device
+    /// runtimes the engine lists but does not store (404 on their model route)
+    /// list their installed models from `/api/local-models`. A provider is
+    /// available when the engine reports a key for it (the on-device runtimes report one).
+    func listConfiguredLLMProviders() async throws -> [LLMProvider] {
+        var result: [LLMProvider] = []
+        var installed: [Components.Schemas.LocalModelInfoResponse]?
+        for provider in try await listProviders() where provider.enabled {
+            let rows = try await configuredModels(providerId: provider.id)
+            var details = rows.map { row in
+                LLMProviderModelDetail(
+                    modelId: row.modelId,
+                    supportsVision: row.capabilities.contains("vision")
+                        || (row.capabilities.isEmpty
+                            && AISettingsView.TierCapability.idLooksVisionCapable(row.modelId))
+                )
+            }
+            if rows.isEmpty {
+                if installed == nil { installed = try await installedLocalModels() }
+                details = (installed ?? []).filter { $0.modelType == provider.providerType && $0.isDownloaded }.map {
+                    LLMProviderModelDetail(
+                        modelId: $0.modelId,
+                        supportsVision: AISettingsView.TierCapability.idLooksVisionCapable($0.modelId)
+                    )
+                }
+            }
+            result.append(
+                LLMProvider(
+                    id: provider.id,
+                    name: provider.name,
+                    models: details.map(\.modelId),
+                    available: provider.hasApiKey,
+                    supportsVision: details.contains { $0.supportsVision },
+                    modelDetails: details
+                )
+            )
+        }
+        return result
+    }
+
+    private func installedLocalModels() async throws -> [Components.Schemas.LocalModelInfoResponse] {
+        switch try await client.api.listLocalModelsApiLocalModelsGet(query: .init()) {
+        case .ok(let okResponse): return try okResponse.body.json.models
+        case .unprocessableContent: throw ProviderAPIServiceError.validationError("Validation error")
+        case .undocumented(let statusCode, _): throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        }
+    }
+
     /// Create a new provider configuration
     func createProvider(
         providerType: String,

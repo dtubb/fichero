@@ -2481,16 +2481,6 @@
       },
       {
         "method": "GET",
-        "path": "/chat/providers",
-        "operation_id": "list_providers_api_chat_providers_get",
-        "summary": "List Providers",
-        "path_params": [],
-        "query_params": [],
-        "request_model": null,
-        "response_model": "ChatProviderListResponse"
-      },
-      {
-        "method": "GET",
         "path": "/chat/workspaces",
         "operation_id": "list_agent_workspaces_api_chat_workspaces_get",
         "summary": "List Agent Workspaces",

@@ -106,15 +106,26 @@ extension ChatView {
         }
     }
 
-    /// The model choice, compact, in the bottom bar (Daniel, 2026-08-23:
-    /// "the model to use" lives down here, not in a top row). The SAME
-    /// picker the old toolbar used — shared, not rewritten.
+    /// The model that answers, as quiet text: the text default the Models settings give, read again
+    /// each time the chat appears or the app becomes active. Clicking it opens the AI models settings.
     var chatModelMenu: some View {
-        ChatModelPicker(
-            providers: providers,
-            selectedProvider: $selectedProvider,
-            selectedModel: $selectedModel
-        )
-        .equatable()
+        Button {
+            appState?.openSettings(tab: .aiModels)
+        } label: {
+            Text(defaultModelName.isEmpty ? "Model: set in Settings" : defaultModelName)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .buttonStyle(.plain)
+        .help("The model that answers is set in AI Settings")
+        .accessibilityLabel("Model")
+        .accessibilityValue(defaultModelName.isEmpty ? "Not set" : defaultModelName)
+        .task(id: scenePhase) { await loadDefaultModelName() }
+    }
+
+    func loadDefaultModelName() async {
+        guard let defaults = try? await appState?.fetchAIDefaults() else { return }
+        defaultModelName = defaults.textModel
     }
 }
