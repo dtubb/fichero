@@ -2,5 +2,10 @@
   "hideThinkingBlock": true,
   "defaultThinkingLevel": "medium",
   "quietStartup": true,
-  "lastChangelogVersion": "0.75.5"
+  "lastChangelogVersion": "0.75.5",
+  "compaction": {
+    "enabled": true,
+    "reserveTokens": 30000,
+    "keepRecentTokens": 20000
+  }
 }

@@ -1,0 +1,2 @@
+    |                               `- error: 'link' is unavailable in iOS
+fichero/Views/About/AboutView.swift:264:31: error: 'link' is unavailable in iOS
