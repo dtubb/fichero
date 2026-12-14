@@ -23,7 +23,7 @@ import Testing
         ModelsSidebarTree.places(
             providers: [row("kraken", "Kraken", local: true), row("openrouter", "OpenRouter", local: false),
                         row("huggingface", "Hugging Face", local: false, hasKey: false)],
-            clusters: [(id: "acenet-1", name: "ACENET")], otherMacs: [], models: models)
+            clusters: [(id: "acenet-1", name: "ACENET")], otherMacs: [], models: models, embedders: false)
     }
 
     @Test func thePlacesAreHeadingsInOrderLocalCloudClustersShared() {
@@ -70,7 +70,8 @@ import Testing
         #expect(ModelsProviderRules.models(of: mlx, in: answer).map(\.name) == ["qwen"])
         #expect(ModelsProviderRules.models(of: spacy, in: answer).map(\.name) == ["en_core_web_sm"])
         #expect(ModelsProviderRules.models(of: apple, in: answer).map(\.name) == ["Foundation Models"])
-        let local = ModelsSidebarTree.places(providers: [mlx, spacy, apple], clusters: [], otherMacs: [], models: answer)[0]
+        let local = ModelsSidebarTree.places(providers: [mlx, spacy, apple], clusters: [], otherMacs: [], models: answer,
+                                             embedders: false)[0]
         #expect(local.children.map(\.badge) == ["1", "1", "1"])
     }
 

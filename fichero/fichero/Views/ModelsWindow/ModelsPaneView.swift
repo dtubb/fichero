@@ -23,6 +23,7 @@ struct ModelsPaneView: View {
     @State private var selection: Set<ModelsTreeNode.ID> = []
     /// The card selected on a provider's page; the Inspector shows it (`models.cards.one-card-view`).
     @State private var selectedCard: ModelsCard?
+    @State private var workFilter = ModelsWindowModel.WorkFilter.all
     /// The groups the person closed, per sidebar row.
     @State private var expansion = ModelsProviderTree.Expansion()
     @State private var showsInspector = true
@@ -119,7 +120,8 @@ struct ModelsPaneView: View {
     private var places: [ModelsSidebarTree.Node] {
         let split = ModelsProviderRules.sidebarSplit(providers?.rows ?? [], query: search)
         return ModelsSidebarTree.places(providers: split.local + split.cloud, clusters: clusters.map { ($0.id, $0.name) },
-                                        otherMacs: [], models: answer.models)
+                                        otherMacs: [], models: answer.models,
+                                        embedders: FeatureManager.shared.isSettingsModelsTabEnabled)
     }
 
     /// The sidebar's Add Model…: to the selected cloud provider, through its model list; anywhere else, by ID or address.
@@ -276,18 +278,30 @@ extension ModelsPaneView {
     // MARK: The one table
 
     private var table: some View {
-        ModelsTreeView(
-            item: item ?? .allModels, rows: rows, selection: $selection, expansion: $expansion,
+        let shown = workFilter.rows(rows)
+        return ModelsTreeView(
+            item: item ?? .allModels, rows: shown, selection: $selection, expansion: $expansion,
             openProvider: { name in
                 if let row = providers?.rows.first(where: { $0.name == name }) { item = .providerPage(row.type) }
             },
             press: { verb, rows in Task { await store?.press(verb, rows: rows) } }
         )
         .overlay {
-            if rows.isEmpty {
-                ContentUnavailableView(ModelsAnswerStore.shared.failure ?? ModelsSidebarTree.emptyWords(item ?? .allModels),
-                                       systemImage: "cpu")
+            if shown.isEmpty {
+                ContentUnavailableView(ModelsAnswerStore.shared.failure ?? workFilter.emptyWords
+                                       ?? ModelsSidebarTree.emptyWords(item ?? .allModels), systemImage: "cpu")
             }
+        }
+        // What is running now and what failed today filter the table; they are no sidebar rows (owner 2026-12-13).
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Picker("Show", selection: $workFilter) {
+                ForEach(ModelsWindowModel.WorkFilter.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(6)
+            .accessibilityIdentifier("models.table.filter")
         }
     }
 

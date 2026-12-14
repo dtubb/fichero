@@ -362,6 +362,12 @@ filters Activity by `model:`.
   built:* a result's success here once it has run (today's pages and failures show on a model's card on its page).
   *Tests:* `fichero-server/tests/unit/recipes/test_search_reaches_online_for_the_words_6588.py`;
   `ModelsCardRulesTests.swift` (`ModelsSearchCardTests`); `ModelsWindowLayoutTests.swift::modelsSection`.
+- `models.window.work-is-a-filter` — **[OK]** (#6588; owner 2026-12-13: "'Nothing here yet' under Running makes no sense";
+  "we don't need a separate folder for downloads") the sidebar has no Work section and no Downloads row: what is running
+  now and what failed today are a filter above the table (All · Running Now · Failed Today), each saying in one sentence
+  when nothing is ("Nothing is running.", "Nothing failed today."); the downloads page, which holds the search embedders,
+  is Local's own row, Search Embeddings, beside the runtimes (left out where the build tier's models-tab gate is off).
+  *Tests:* `ModelsWindowLayoutTests.swift::workFilter`, `::sections`; `AISettingsPlacementTests.swift::setupRows`, `::gateOff`.
 - `models.settings.window-replaces-ai-panes` — **[PARTIAL]** (superseded 2026-12-08 by `models.providers.*` in windows-models-recipes-training.md: the window embeds no Settings form; Settings draws the AI tabs again until its rows exist) (#6588, #4307, owner 2026-11-24) Models & Providers folds in Settings'
   AI models and providers panes: every provider's key, switch, base URL and model list, the defaults per kind of work and
   the local models move into the window (a provider item's Inspector holds its key field and its switch; the model rows hold
