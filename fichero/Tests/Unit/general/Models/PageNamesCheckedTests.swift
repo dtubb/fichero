@@ -64,7 +64,7 @@ struct PageNamesCheckedTests {
         #expect(PageNamesChecked.menuTitle == "Names Checked on This Page")
         #expect(!PageNamesChecked.isMarked(page()))
         #expect(PageNamesChecked.isMarked(page(marked)))
-        #expect(PageNamesChecked.mark(of: page(marked))?.by == "ana")
+        #expect(PageNamesChecked.mark(of: page(marked))?.author == "ana")
     }
 
     @Test("the reader names who and when while the mark stands, and says so in words once a correction cleared it")

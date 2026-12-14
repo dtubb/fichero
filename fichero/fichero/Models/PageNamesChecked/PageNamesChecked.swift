@@ -12,8 +12,8 @@ enum PageNamesChecked {
     static let clearStepName = "Clear Names Checked Mark"
 
     struct Mark: Equatable {
-        let by: String
-        let at: Date?
+        let author: String
+        let time: Date?
     }
 
     private static func slot(_ key: String, in document: Document) -> [String: Any]? {
@@ -23,8 +23,8 @@ enum PageNamesChecked {
     /// The mark the page carries now, nil without one.
     static func mark(of document: Document) -> Mark? {
         guard let slot = slot("checked_for", in: document) else { return nil }
-        let at = (slot["at"] as? String).flatMap { Self.parse($0) }
-        return Mark(by: slot["by"] as? String ?? "someone", at: at)
+        let time = (slot["at"] as? String).flatMap { Self.parse($0) }
+        return Mark(author: slot["by"] as? String ?? "someone", time: time)
     }
 
     static func isMarked(_ document: Document) -> Bool { mark(of: document) != nil }
@@ -33,8 +33,8 @@ enum PageNamesChecked {
     static func readerLine(for document: Document?) -> String? {
         guard let document else { return nil }
         if let mark = mark(of: document) {
-            guard let at = mark.at else { return "Names checked by \(mark.by)" }
-            return "Names checked by \(mark.by), \(at.formatted(date: .abbreviated, time: .shortened))"
+            guard let time = mark.time else { return "Names checked by \(mark.author)" }
+            return "Names checked by \(mark.author), \(time.formatted(date: .abbreviated, time: .shortened))"
         }
         return slot("checked_for_cleared", in: document) == nil ? nil : clearedLine
     }
