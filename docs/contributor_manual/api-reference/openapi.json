@@ -21175,28 +21175,6 @@
         }
       }
     },
-    "/api/chat/providers": {
-      "get": {
-        "tags": [
-          "chat"
-        ],
-        "summary": "List Providers",
-        "description": "List available LLM providers and their models from user configuration.\n\nProviders are stored app-wide (not per-library), so we query the app database.",
-        "operationId": "list_providers_api_chat_providers_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChatProviderListResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/chat/extract-text": {
       "post": {
         "tags": [
@@ -70466,28 +70444,6 @@
         "title": "ChatMessage",
         "description": "A single chat message."
       },
-      "ChatProviderListResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ProviderInfo"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "count": {
-            "type": "integer",
-            "title": "Count"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "count"
-        ],
-        "title": "ChatProviderListResponse",
-        "description": "Envelope for a list of chat providers."
-      },
       "ChatRequest": {
         "properties": {
           "message": {
@@ -100426,51 +100382,6 @@
         "title": "ProviderCreate",
         "description": "Create a new provider configuration."
       },
-      "ProviderInfo": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "models": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Models"
-          },
-          "available": {
-            "type": "boolean",
-            "title": "Available"
-          },
-          "supports_vision": {
-            "type": "boolean",
-            "title": "Supports Vision",
-            "default": false
-          },
-          "model_details": {
-            "items": {
-              "$ref": "#/components/schemas/ProviderModelInfo"
-            },
-            "type": "array",
-            "title": "Model Details",
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "models",
-          "available"
-        ],
-        "title": "ProviderInfo",
-        "description": "Information about an LLM provider."
-      },
       "ProviderKeyState": {
         "type": "string",
         "enum": [
@@ -100503,33 +100414,6 @@
         ],
         "title": "ProviderListResponse",
         "description": "Envelope for a list of user-configured providers."
-      },
-      "ProviderModelInfo": {
-        "properties": {
-          "model_id": {
-            "type": "string",
-            "title": "Model Id"
-          },
-          "capabilities": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Capabilities",
-            "default": []
-          },
-          "supports_vision": {
-            "type": "boolean",
-            "title": "Supports Vision",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "model_id"
-        ],
-        "title": "ProviderModelInfo",
-        "description": "Per-model capability for one configured model (#4187).\n\n``supports_vision`` is NOT ``\"vision\" in capabilities``. Capability\nenforcement (``_model_has_capability`` in ``fichero_server.llm``) is TRI-STATE:\na model with NO saved capabilities returns ``None``, meaning \"unknown \u2014\nfall back to the provider's capability\", and only an explicit mismatch\nrejects the run. Collapsing that to a membership test would hide every\nmodel whose capabilities were never populated \u2014 which is most of them on\nan existing install \u2014 so the fallback is resolved HERE, server-side, and\nclients consume the resulting bool."
       },
       "ProviderRefCreate": {
         "properties": {

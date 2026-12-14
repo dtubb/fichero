@@ -1666,12 +1666,6 @@ def fichero_chat_extract_text(
     return _rt.call("POST", "/api/chat/extract-text", json=_rt.body({"document_ids": document_ids, "force": force}))
 
 
-def fichero_chat_list_providers(
-) -> Any:
-    'List Providers\n\nList available LLM providers and their models from user configuration.\n\nProviders are stored app-wide (not per-library), so we query the app database.\n\nRoute: GET /api/chat/providers (toolset `chat`; reads).'
-    return _rt.call("GET", "/api/chat/providers")
-
-
 def fichero_chat_list_agent_workspaces(
 ) -> Any:
     'List Agent Workspaces\n\nList explicit agent-session workspace nodes in the current library.\n\nRoute: GET /api/chat/workspaces (toolset `chat`; reads).'
@@ -10161,7 +10155,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_chat_duplicate_conversation", "chat", "POST", "/api/chat/conversations/{conversation_id}/duplicate", fichero_chat_duplicate_conversation),
     GeneratedTool("fichero_chat_save_conversation_as_workspace", "chat", "POST", "/api/chat/conversations/{conversation_id}/workspace", fichero_chat_save_conversation_as_workspace),
     GeneratedTool("fichero_chat_extract_text", "chat", "POST", "/api/chat/extract-text", fichero_chat_extract_text),
-    GeneratedTool("fichero_chat_list_providers", "chat", "GET", "/api/chat/providers", fichero_chat_list_providers),
     GeneratedTool("fichero_chat_list_agent_workspaces", "chat", "GET", "/api/chat/workspaces", fichero_chat_list_agent_workspaces),
     GeneratedTool("fichero_chat_delete_agent_workspace", "chat", "DELETE", "/api/chat/workspaces/{workspace_id}", fichero_chat_delete_agent_workspace),
     GeneratedTool("fichero_chat_get_agent_workspace", "chat", "GET", "/api/chat/workspaces/{workspace_id}", fichero_chat_get_agent_workspace),
