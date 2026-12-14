@@ -272,7 +272,7 @@ final class MenuTerminologyBoundaryTests: XCTestCase {
         let project = try XCTUnwrap(source.range(of: "CommandMenu(\"Project\")"))
         let body = String(source[page.upperBound..<project.lowerBound])
         for item in ["Menu(\"Reader Lens\")", "DoubtfulWordMenuSection()", "ImagePreviewMenuCommands()",
-                     "RotateImageMenuSection()"] {
+                     "RotateImageMenuSection()", "PageNamesCheckedMenuSection()"] {
             XCTAssertTrue(body.contains(item), "Page is missing \(item)")
         }
         XCTAssertFalse(body.contains("SegmentMenuContent()"), "the Segments section moved to Edit › Segments ▸ (#6413)")

@@ -253,6 +253,9 @@ struct ReadingPaneView: View {
                 // passes under the glass.
                 .safeAreaInset(edge: .top, spacing: 0) { paneHead }
 
+            // Names checked by <who>, <when>: the mark's line, where the page's status is shown (#5545).
+            PageNamesCheckedLine(document: multiDocuments.count > 1 ? nil : effectiveDocument)
+
             if MiniToolbarPlacement.preferredForReader == .bottom {
                 PaneFilterBar(placement: .bottom) { readerFindBar }
             }
@@ -545,6 +548,7 @@ extension ReadingPaneView {
         } else {
             content
                 .focusedSceneValue(\.readerLens, publishedReaderLens)
+                .modifier(PageNamesCheckedPublisher(document: multiDocuments.count > 1 ? nil : effectiveDocument))
                 // What File ▸ Export ▸ Markdown/Word act on (Daniel, 2026-09-03).
                 // Published from the pane, so the commands are live exactly when a
                 // reader is — and they name the documents the pane is SHOWING,
