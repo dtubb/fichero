@@ -23,7 +23,6 @@ from fichero_server.api.main import (
     LibraryAccessDeniedError, _is_allowed_local_path, db_manager, get_library_database_for_write,
 )
 from fichero_server.db import Database
-from fichero_server.importers import interrupted_import
 from fichero_server.importers.derivatives import queue_derivatives
 from fichero_server.importers.sources_folder import import_parent_id
 from fichero_server.models import Document, Status
@@ -1022,6 +1021,8 @@ async def ingest_folder(
 
     Returns immediately with a task_id. Use /status/{task_id} to check progress.
     """
+    from fichero_server.importers import interrupted_import  # lazy (#3950)
+
     _require_ingest_owner(http_request)
     path = Path(request.path)
     _validate_ingest_path(request.path)
@@ -1588,6 +1589,8 @@ def _upsert_sidecar_entities(db: Database, docs: list[Document], ctx) -> None:
 def _action_import_folder(
     db: Database, params: IngestFolderRequest, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
+    from fichero_server.importers import interrupted_import  # lazy (#3950)
+
     # The route ingests in a BackgroundTask; the action ingests SYNCHRONOUSLY so
     # the audit can record the created doc ids in ``after``.
     package_path = Path(ctx.library_path) if ctx.library_path else Path(db.path).parent
