@@ -71,7 +71,7 @@ The place map
 - `explore.place.map-of-any-set` — **[PARTIAL]** (#5032) a place map can be asked for on a
   folder, a search result, a collection of claims or entities, or one entity, as a Library view
   mode. Built for folder rows; the claims map exists only as a Reader tab.
-  *Built (#5037, Swift uncompiled):* the Claims content of a folder or the project in Map mode shows the claims map (`KGScopeMapView`, `KGMapPlaces.scopeId`); Show Inferred is off by default, so only places the sources name are pinned and the hidden ones are counted; a pin lists its statements and each opens its passage. *Tests:* `KGMapPlacesTests`.
+  Built: (#5037, Swift uncompiled) the Claims content of a folder or the project in Map mode shows the claims map (`KGScopeMapView`, `KGMapPlaces.scopeId`); Show Inferred is off by default, so only places the sources name are pinned and the hidden ones are counted; a pin lists its statements and each opens its passage. Tests: `fichero/Tests/Unit/general/Views/Library/KGMapPlacesTests.swift`.
 - `explore.place.one-map` — **[GAP]** (#5032) the dataset map and the knowledge-graph map become
   one drawing, not two code paths.
 - `explore.place.pins-gather-when-many` — **[GAP]** (#5032) many marks near each other are drawn

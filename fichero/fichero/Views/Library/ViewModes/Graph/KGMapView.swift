@@ -200,7 +200,7 @@ struct KGMapView: View {
     }
 
     /// The statements behind a pin; a row opens that statement and its passage.
-    private func statements(at place: KGMapPlace) -> some View {
+    private func statements(at place: KGMapPlaces.Place) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(place.label).font(.headline)
             List(Array(place.claims.enumerated()), id: \.offset) { _, claim in
@@ -227,7 +227,7 @@ struct KGMapView: View {
         }
     }
 
-    private func pin(for place: KGMapPlace) -> some View {
+    private func pin(for place: KGMapPlaces.Place) -> some View {
         let primary = place.claims.lazy.compactMap { $0.subjectEntityId ?? ($0.entityIds ?? []).first }.first
         let isSelected = primary != nil && primary == selectedEntityId
         return Image(systemName: place.provenance == .asserted ? "mappin.circle.fill" : "mappin.circle")

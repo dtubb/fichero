@@ -22,3 +22,8 @@ struct KGScopeMapView: View {
         .id(scope ?? "project")
     }
 }
+
+#Preview("Project map") {
+    KGScopeMapView(folderId: nil, projectWide: true)
+        .frame(width: 600, height: 400)
+}

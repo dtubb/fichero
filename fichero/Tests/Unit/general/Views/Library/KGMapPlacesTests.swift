@@ -27,10 +27,10 @@ struct KGMapPlacesTests {
         let off = KGMapPlaces(claims: claims, showInferred: false)
         #expect(off.places.map(\.label) == ["Quibdó"])
         #expect(off.hiddenInferredCount == 1)
-        let on = KGMapPlaces(claims: claims, showInferred: true)
-        #expect(on.places.count == 2)
-        #expect(on.hiddenInferredCount == 0)
-        #expect(on.places.last?.provenance == .inferred)
+        let shown = KGMapPlaces(claims: claims, showInferred: true)
+        #expect(shown.places.count == 2)
+        #expect(shown.hiddenInferredCount == 0)
+        #expect(shown.places.last?.provenance == .inferred)
     }
 
     @Test("statements at one point share a pin, each reachable from it")

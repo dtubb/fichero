@@ -2,17 +2,6 @@ import CoreLocation
 import FicheroAPIClient
 import Foundation
 
-/// One spot on the map and the statements behind it (#6776). Claims that carry
-/// the same coordinate share a pin, so a click can open every statement there.
-struct KGMapPlace: Identifiable {
-    let id: String
-    let label: String
-    let coordinate: CLLocationCoordinate2D
-    let claims: [Components.Schemas.KnowledgeClaim]
-    /// Asserted when any statement here gives the point itself.
-    let provenance: KGProvenance
-}
-
 /// What the map draws from a list of claims, as plain values (#6776, #5037).
 ///
 /// Pins come only from places the sources name: a geocoded, coarse or
@@ -20,7 +9,18 @@ struct KGMapPlace: Identifiable {
 /// until the person turns Show Inferred on. Hidden ones are counted, never
 /// dropped without a word, and a name with no coordinate stays in `unplaced`.
 struct KGMapPlaces {
-    let places: [KGMapPlace]
+    /// One spot on the map and the statements behind it (#6776). Claims that carry
+    /// the same coordinate share a pin, so a click can open every statement there.
+    struct Place: Identifiable {
+        let id: String
+        let label: String
+        let coordinate: CLLocationCoordinate2D
+        let claims: [Components.Schemas.KnowledgeClaim]
+        /// Asserted when any statement here gives the point itself.
+        let provenance: KGProvenance
+    }
+
+    let places: [Place]
     let hiddenInferredCount: Int
     let unplaced: [String]
 
@@ -54,7 +54,7 @@ struct KGMapPlaces {
             let label = group.lazy.compactMap { $0.claimLocation ?? $0.claimGeo?.placeName }.first
                 ?? group.first?.subjectCanonical ?? "Place"
             let asserted = group.contains { KGSpatial.provenance(for: $0) == .asserted }
-            return KGMapPlace(
+            return Place(
                 id: key, label: label,
                 coordinate: CLLocationCoordinate2D(latitude: geo.lat, longitude: geo.lon),
                 claims: group, provenance: asserted ? .asserted : .inferred
