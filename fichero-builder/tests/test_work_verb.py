@@ -1265,3 +1265,15 @@ def test_a_remembered_verdict_takes_no_ladder_slot(chain, monkeypatch):
     (chain.tmp / "s" / "ladder-n1.json").write_text("{}")  # the verdict is read from the lane's ladder file
     chain()
     assert ("check", "integration", HEAD) in chain.calls
+
+
+def test_a_not_red_on_base_alert_names_the_test_file_not_pytests_banner():
+    """manager 2026-12-14: the alert kept the LAST 300 characters, so a NOT RED ON BASE refusal showed pytest's KNOWN BROKEN banner
+    and hid the file; research 1.4 was misread as a passing run. The alert keeps the start, which names the reason and the file."""
+    banner = " | ".join(["====================== KNOWN BROKEN, SPECIFIED, NOT FIXED ======================"] * 6)
+    tail = ("NOT RED ON BASE: fichero-server/tests/unit/api/test_chat_provider_model_details.py passes at 2108227e4, so it proves "
+            f"nothing (base ran on imac, tree /x: {banner})\nneeds-approval")
+    why = work.refusal_why(tail)
+    assert why.startswith("NOT RED ON BASE: fichero-server/tests/unit/api/test_chat_provider_model_details.py passes")
+    assert len(why) <= 300 and "needs-approval" not in why
+    assert work.refusal_why("short reason\nneeds-approval") == "short reason"

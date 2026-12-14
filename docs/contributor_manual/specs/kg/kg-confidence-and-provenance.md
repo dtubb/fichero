@@ -597,7 +597,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   maker on what was reviewed, with the count reviewed beside it and the words "of the reviewed, not of all" on every
   figure. It reads the review states and the attribution chain that exist; it needs no new data. It is not recall and
   never stands in for the check set. *Test (to write):* test_precision_from_review_decisions.py (two makers, one with
-  8 verified and 2 rejected names, one unreviewed: 0.80 on 10 for the first, "not reviewed" for the second). Built: tested by fichero-server/tests/unit/kg/test_precision_from_review_decisions.py:
+  8 verified and 2 rejected names, one unreviewed: 0.80 on 10 for the first, "not reviewed" for the second). Built: tested by fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py:
   `knowledge/review_precision.precision_by_maker`; the prompt version is read from the attribution step when it carries
   one (none does until `kg.names.prompt-is-versioned`), else it is absent.
 - `kg.teach.page-is-checked-for-names` — **[GAP]** (#5545) engine and app. A page counts as ground truth for names
@@ -853,10 +853,10 @@ the trainer its Step 6.2 starts. Each step is one builder step of at most 25 fil
 
 #### Step 8.1 — precision from the review decisions that exist (#5545)
 - Behaviours: `kg.teach.precision-from-review-decisions`
-- Tests: fichero-server/tests/unit/kg/test_precision_from_review_decisions.py
+- Tests: fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py
 - Size: S
 
-- test: `test_precision_from_review_decisions.py` in fichero-server/tests/unit/kg/ (per maker and kind: verified, rejected, merged and the precision on the reviewed, with its count; an unreviewed maker reads "not reviewed"; the same for curated and rejected statements)
+- test: `test_precision_from_review_decisions.py` in fichero-server/tests/unit/knowledge/ (per maker and kind: verified, rejected, merged and the precision on the reviewed, with its count; an unreviewed maker reads "not reviewed"; the same for curated and rejected statements)
 
 #### Step 8.2 — a page marked checked for names; the names set, one file with a manifest (#5545, #5536)
 - Behaviours: `kg.teach.page-is-checked-for-names`, `kg.teach.names-set-from-corrections`, `kg.teach.teacher-names-must-stand-on-the-page`
