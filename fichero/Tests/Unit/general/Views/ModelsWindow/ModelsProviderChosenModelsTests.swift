@@ -1,6 +1,6 @@
+@testable import Fichero
 import FicheroAPIClient
 import Foundation
-@testable import Fichero
 import Testing
 
 /// The engine for these tests: one added provider, OpenRouter (`p1`), with the models it was given. Only the transport is
@@ -35,7 +35,8 @@ private final class ChosenModelsEngine: URLProtocol {
             Self.models[String(path.split(separator: "/").last ?? "")] = nil
         }
         let rows = Self.models.sorted { $0.key < $1.key }.map { id, name in
-            #"{"id":"\#(id)","provider_id":"p1","name":"\#(name)","model_id":"\#(name)","capabilities":[],"is_default":false,"enabled":true}"#
+            #"{"id":"\#(id)","provider_id":"p1","name":"\#(name)","model_id":"\#(name)","#
+                + #""capabilities":[],"is_default":false,"enabled":true}"#
         }
         Self.lock.unlock()
         let json = switch path {
