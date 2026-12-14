@@ -145,7 +145,7 @@ def _child_pids(pid: int) -> list[int]:
         got = ctypes.CDLL("libproc.dylib").proc_listchildpids(pid, buf, ctypes.sizeof(buf))
     except (OSError, AttributeError):
         return []
-    return [buf[i] for i in range(max(got, 0) // ctypes.sizeof(ctypes.c_int)) if buf[i] > 0]
+    return [buf[i] for i in range(min(max(got, 0), len(buf))) if buf[i] > 0]  # libproc answers a count of pids, not bytes
 
 
 def fichero_resident_bytes(pid: int | None = None) -> int | None:
