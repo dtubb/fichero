@@ -272,7 +272,11 @@ extension LibraryView {
     /// a door to its source page through the shared claim cursor.
     @ViewBuilder
     var claimsContent: some View {
-        if let service = scopedLibraryReference?.entityService {
+        if displayMode == .geoMap {
+            // Map mode over Claims: this folder's statements, or the project's (#5037).
+            KGScopeMapView(folderId: folderId, projectWide: isLibraryWideKG || folderId == nil)
+                .padding(.leading, browserLeadingInset)
+        } else if let service = scopedLibraryReference?.entityService {
             ClaimsLibraryContent(
                 folderId: isLibraryWideKG ? nil : folderId,
                 entityService: service,

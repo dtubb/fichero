@@ -241,6 +241,7 @@ For the graph find bar, the path chain and the graph List toggle.
   select the statement's first entity (`KGTimelineView.handleTap`, `KGMapView` pin tap); the
   timeline picks the nearest mark by date alone, so a tap in an empty stretch still selects
   something.
+  Built: (#6776, Swift uncompiled) a map pin holds every statement at its point and lists them; a row, like a timeline mark, requests the statement's passage in the Reader and the Preview (`.both`) (`KGMapPlaces`, `KGMapPlacesTests`).
   Was: that "Today" sentence describes the code before #6776; the timeline no longer selects on
   an empty stretch, and both views now also request the statement's page.
   Built: a timeline tap chooses the nearest mark within 14 points (`KGMarkHit.nearestIndex`) and

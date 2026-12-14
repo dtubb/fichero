@@ -47,6 +47,31 @@ makes possible and does not restate it.
 - No GeoJSON exporter. Georeferencing a scanned map has an old open issue (#1755) and the
   source-model behaviours above, all [GAP].
 
+## What the person sees
+
+For the claims map of a folder or the project (`explore.place.map-of-any-set`).
+
+- **Where it opens.** In the Library, show Claims and choose Map as the view mode
+  (`LibraryView+ContentBranches.swift`, `claimsContent`). In a folder it maps that folder's
+  statements and its subfolders'; with the whole project selected it maps the project's. The Reader's
+  Map lens maps the one document.
+- **Empty.** A scope with no statements says "No mapped claims" and "Claims will appear here once
+  extraction has run"; with statements but none carrying a coordinate, "Claims need coordinates
+  (claimGeo) to plot on the map". Names with no coordinate are listed beside the map under
+  "Unplaced".
+- **Loading.** "Loading map…" until the statements arrive.
+- **Error.** A scope that cannot load says "Couldn't load map" with the reason; with no project it
+  says "No project".
+- **Show Inferred.** A switch in the map head, off by default. Off, only places the sources name
+  are pinned; geocoded or coarse places are not drawn and the head says how many ("N inferred
+  hidden"). On, they are drawn as open, dimmed pins. When the scope has 500 statements or more the
+  head says "first 500 statements".
+- **Acceptance.** In a folder whose statements name Quibdó (a point the source gives, two
+  statements) and Istmina (a geocoder's point): the map shows one pin for Quibdó and the head says
+  "1 inferred hidden"; turning Show Inferred on adds an open pin for Istmina; clicking the Quibdó
+  pin lists its two statements, and clicking one opens that statement's page and passage in the
+  Reader and the Preview.
+
 ## Behaviors
 
 Honest places
@@ -71,6 +96,7 @@ The place map
 - `explore.place.map-of-any-set` — **[PARTIAL]** (#5032) a place map can be asked for on a
   folder, a search result, a collection of claims or entities, or one entity, as a Library view
   mode. Built for folder rows; the claims map exists only as a Reader tab.
+  Built: (#5037, Swift uncompiled) the Claims content of a folder or the project in Map mode shows the claims map (`KGScopeMapView`, `KGMapPlaces.scopeId`); Show Inferred is off by default, so only places the sources name are pinned and the hidden ones are counted; a pin lists its statements and each opens its passage. Tests: `fichero/Tests/Unit/general/Views/Library/KGMapPlacesTests.swift`.
 - `explore.place.one-map` — **[GAP]** (#5032) the dataset map and the knowledge-graph map become
   one drawing, not two code paths.
 - `explore.place.pins-gather-when-many` — **[GAP]** (#5032) many marks near each other are drawn
