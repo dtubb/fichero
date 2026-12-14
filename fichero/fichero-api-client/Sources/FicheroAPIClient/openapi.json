@@ -31322,6 +31322,68 @@
             }
           },
           {
+            "name": "entity_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/fichero_server__models__knowledge__EntityType",
+              "nullable": true,
+              "description": "Entities of this type only.",
+              "title": "Entity Type"
+            },
+            "description": "Entities of this type only."
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "description": "Entities or statements in this curation state only (entities: unreviewed, verified, rejected, merged; statements: unreviewed, shortlisted, curated, rejected).",
+              "title": "State"
+            },
+            "description": "Entities or statements in this curation state only (entities: unreviewed, verified, rejected, merged; statements: unreviewed, shortlisted, curated, rejected)."
+          },
+          {
+            "name": "min_confidence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "nullable": true,
+              "description": "Statements at or above this confidence; one with no figure is left out.",
+              "title": "Min Confidence"
+            },
+            "description": "Statements at or above this confidence; one with no figure is left out."
+          },
+          {
+            "name": "year_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "nullable": true,
+              "description": "Statements and entities whose dates end in or after this year (a range with no end counts).",
+              "title": "Year From"
+            },
+            "description": "Statements and entities whose dates end in or after this year (a range with no end counts)."
+          },
+          {
+            "name": "year_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "nullable": true,
+              "description": "Statements and entities whose dates begin in or before this year (a range with no start counts).",
+              "title": "Year To"
+            },
+            "description": "Statements and entities whose dates begin in or before this year (a range with no start counts)."
+          },
+          {
             "name": "types",
             "in": "query",
             "required": false,
@@ -88433,6 +88495,11 @@
             "type": "string",
             "nullable": true,
             "title": "Entity Id"
+          },
+          "matched_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Matched By"
           }
         },
         "type": "object",

@@ -11018,17 +11018,27 @@ def register_generated_openapi_commands(
     @target_app.command("search-kg-search")
     def kg_search_kg_search_get(
         ctx: typer.Context,
+        entity_type: Optional[str] = typer.Option(None, '--entity-type', help='Entities of this type only.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        min_confidence: Optional[float] = typer.Option(None, '--min-confidence', help='Statements at or above this confidence; one with no figure is left out.'),
         q: str = typer.Option(..., '--q', help='Q.'),
+        state: Optional[str] = typer.Option(None, '--state', help='Entities or statements in this curation state only (entities: unreviewed, verified, rejected, merged; statements: unreviewed, shortlisted, curated, rejected).'),
         types: Optional[list[str]] = typer.Option(None, '--types', help="Filter to specific row types — pass repeated 'types' params. Defaults to all four when omitted. A list: repeat the flag, or give the values comma-separated, or as JSON."),
+        year_from: Optional[int] = typer.Option(None, '--year-from', help='Statements and entities whose dates end in or after this year (a range with no end counts).'),
+        year_to: Optional[int] = typer.Option(None, '--year-to', help='Statements and entities whose dates begin in or before this year (a range with no start counts).'),
     ) -> None:
         """Mixed-type KG search — one call, hits across entities + claims + notes + annotations (GET /api/kg/search)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = "/api/kg/search"
             params = {
+                "entity_type": entity_type,
                 "limit": limit,
+                "min_confidence": min_confidence,
                 "q": q,
+                "state": state,
                 "types": _list_values(types),
+                "year_from": year_from,
+                "year_to": year_to,
             }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)

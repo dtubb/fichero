@@ -5228,12 +5228,17 @@ def fichero_knowledge_graph_review_summary(
 
 def fichero_knowledge_graph_search_kg(
     *,
+    entity_type: Annotated[Optional[str], Field(description='Entities of this type only.')] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    min_confidence: Annotated[Optional[float], Field(description='Statements at or above this confidence; one with no figure is left out.')] = None,
     q: Annotated[str, Field(description='Q')],
+    state: Annotated[Optional[str], Field(description='Entities or statements in this curation state only (entities: unreviewed, verified, rejected, merged; statements: unreviewed, shortlisted, curated, rejected).')] = None,
     types: Annotated[Optional[list[str]], Field(description="Filter to specific row types — pass repeated 'types' params. Defaults to all four when omitted.")] = None,
+    year_from: Annotated[Optional[int], Field(description='Statements and entities whose dates end in or after this year (a range with no end counts).')] = None,
+    year_to: Annotated[Optional[int], Field(description='Statements and entities whose dates begin in or before this year (a range with no start counts).')] = None,
 ) -> Any:
     'Mixed-type KG search — one call, hits across entities + claims + notes + annotations\n\nRoute: GET /api/kg/search (toolset `knowledge-graph`; reads).'
-    return _rt.call("GET", "/api/kg/search", params={"limit": limit, "q": q, "types": types})
+    return _rt.call("GET", "/api/kg/search", params={"entity_type": entity_type, "limit": limit, "min_confidence": min_confidence, "q": q, "state": state, "types": types, "year_from": year_from, "year_to": year_to})
 
 
 def fichero_knowledge_graph_sparql_query_legacy(
