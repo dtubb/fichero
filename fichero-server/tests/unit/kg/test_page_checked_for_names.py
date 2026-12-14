@@ -56,3 +56,15 @@ def test_the_same_text_stored_again_keeps_the_mark(client, db):
 
 def test_an_unknown_page_is_a_404(client):
     assert client.post("/api/documents/nope/checked", json={}).status_code == 404
+
+
+def test_the_mark_is_one_undoable_step(client, db):
+    doc = _page(db)
+    marked = _checked(client, doc.id)
+    assert marked["audit_id"]
+    assert client.post(f"/api/actions/audit/{marked['audit_id']}/undo").status_code == 200
+    assert db.get(Document, doc.id).metadata["checked_for"] == {}
+    _checked(client, doc.id)
+    taken = _checked(client, doc.id, checked=False)
+    assert client.post(f"/api/actions/audit/{taken['audit_id']}/undo").status_code == 200
+    assert "names" in db.get(Document, doc.id).metadata["checked_for"]

@@ -4827,6 +4827,7 @@ class PageCheckedAnswer(BaseModel):
     checked: bool
     by: Optional[str] = None
     at: Optional[str] = None
+    audit_id: Optional[str] = Field(None, description="The audited action: undoing it restores the earlier mark.")
 
 
 def _invert_page_checked(before: dict | None, after: dict | None, ctx: "ActionContext"):
@@ -4864,4 +4865,4 @@ async def set_page_checked(document_id: str, body: PageCheckedBody,
     """Mark this page's names (or statements) checked, or take the mark away (#5545). A later change of the page text clears it."""
     invoked = await asyncio.to_thread(registry.invoke, db, "document.set_checked",
                                       {"document_id": document_id, **body.model_dump()}, ctx)
-    return PageCheckedAnswer(**invoked.result)
+    return PageCheckedAnswer(**invoked.result, audit_id=invoked.audit_id)
