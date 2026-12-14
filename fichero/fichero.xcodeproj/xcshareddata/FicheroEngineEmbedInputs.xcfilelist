@@ -378,6 +378,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/pykeen_predictor.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/readable.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/rebuild.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/renderer.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/review_precision.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/spacy_ner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/spacy_svo.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_cleanup.py

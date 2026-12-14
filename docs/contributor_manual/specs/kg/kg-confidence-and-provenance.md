@@ -596,7 +596,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   verified, rejected or merged away, and how many of its statements a person curated or rejected: the precision of each
   maker on what was reviewed, with the count reviewed beside it and the words "of the reviewed, not of all" on every
   figure. It reads the review states and the attribution chain that exist; it needs no new data. It is not recall and
-  never stands in for the check set. *Test (to write):* test_precision_from_review_decisions.py (two makers, one with
+  never stands in for the check set. *Test:* fichero-server/tests/unit/kg/test_precision_from_review_decisions.py (two makers, one with
   8 verified and 2 rejected names, one unreviewed: 0.80 on 10 for the first, "not reviewed" for the second). Built:
   `knowledge/review_precision.precision_by_maker`; the prompt version is read from the attribution step when it carries
   one (none does until `kg.names.prompt-is-versioned`), else it is absent.
