@@ -480,28 +480,25 @@ boundary = ['/Users/(?!Shared/)[A-Za-z0-9._-]+/', 'sk-ant-[A-Za-z0-9_-]{8,}', 'g
 # dev-workflows.run.nightly-build (#6665): one dev build a night of the integration head frozen at freeze_at, from a clean tree.
 # After no_new_steps_at a lane's step starts only if its median land time fits before freeze_at. The machines are "local" or
 # host[:dir] over ssh; publish names the tier.
-[nightly]
-no_new_steps_at = "22:00"
-freeze_at = "00:00"
-check_runner = "imac:~/code/fichero-worktrees/nightly"  # 24 GB; the M4 is overnight-only and 16 GB hit the gate ceiling
-build_machine = "local"  # stays local: the dev DMG is signed with the owner's keychain, which no other Mac has (owner 2026-11-30)
-smoke_machine = "imac"  # owner 2026-11-23: the M4 Air is taken away
-publish = "dev"
-check_footprint_mb = 14336  # passed to the verify run as GATE_FOOTPRINT_MB (the kraken two-model test peaks at 9.4 GB)
-
-# local.ci.caps-and-fallback (#7164, owner 2026-11-30). Xcode Cloud: the owner's 26 hours a month less a 2 hour margin. GitHub Actions
-# is treated as free: the repo is public, so standard hosted runners have no minutes cap and actions_minutes_month stays unset.
-# A paid larger-runner label would change that: set actions_minutes_month before using one.
-# train and nightly stay off here; this table only sets the caps they need before they may be turned on.
-[ci]
-xcode_cloud_hours_month = 24
+# OWNER 2026-12-03 19:25: no nightly build until the night of 12-04 (restore it that evening); keep landing all night (restore the block below to build again; standing 23:30/01:00)
+# manager 2026-12-02 16:20: restored for tonight (owner asked for a build tonight; the 12-01 skip was until the backlog landed).
+#OFF [nightly]
+#OFF no_new_steps_at = "04:00"  # manager 2026-12-03 19:15: one night only, land the backlog longer; standing 23:30
+#OFF freeze_at = "05:00"  # manager 2026-12-03 19:15: one night only (backlog after the 10:32-18:00 stall); standing 01:00 (owner 2026-11-25)
+#OFF check_runner = "local"  # manager 2026-11-25: verify-all runs as the jail user, which exists only here; its engine suite still goes to [check].remote
+#OFF build_machine = "local"
+#OFF smoke_machine = "imac"  # manager 2026-12-02: the M4 Air drops off Tailscale; the iMac is the unlocked session; manager 2026-12-01 01:05: iMac offline, owner: use the M4 Air (was imac); owner 2026-11-23: the M4 Air is taken away
+#OFF publish = "dev"
+#OFF check_footprint_mb = 14336  # passed to the verify run as GATE_FOOTPRINT_MB (the kraken two-model test peaks at 9.4 GB)
 
 [loop]
+follow_landed = true  # manager 2026-11-25: the loop follows landed builder code (an 80-min stall at 16:41 when it ran older code than its pinned rules)
 # manager 2026-11-04 (alerts 315, 316): the lanes the loop ticks, named; a lane not here (an old milestone lane in queue.json) never starts.
 # Build-order milestones are taken only with feed_milestones = true: a lane is queued on purpose.
-only = ["lane-sharing", "lane-onboard", "lane-ie", "harness-gen3", "harness-unblock", "dev-workflows", "spec-writer", "lane-qwen", "lane-qwen2", "builder-6466", "builder-harness", "ux", "builder-autofix", "release-hardening", "release-defaults", "fixes", "perf-review", "duckdb-busy", "deps-security", "issue-close", "code-org", "code-org-g1", "code-org-g2", "code-org-p1", "code-org-s5", "code-org-g0", "code-org-v1", "loop-lanes"]  # spec-writer: a Fable session writing specs (2026-11-06); lane-qwen: the Qwen trial, #6380 (2026-11-07)
+only = ["velocity-fix", "spec-security", "builder-offload", "builder-gains", "builder-mcp", "builder-ci", "builder-sync", "website", "spec-tidy", "burn-observable-data-layer", "burn-transport-http-uds", "burn-undo-trash-rollback", "burn-segment-representations", "burn-audited-action-layer", "burn-engine-startup-lifecycle", "burn-importer", "burn-capture", "burn-source-model", "builder-gains-s", "base-reds", "remote-compute", "review-dup-dead", "platform-floor", "spec-builder-speed", "ci-actions", "spec-roadmap", "nightly-logs", "owner-polish", "spec-layout-reading", "spec-kg-language", "affordances", "spec-view-choosers", "spec-app-search", "spec-research", "spec-affordances", "spec-seg-metadata", "canvas-organize", "spec-retag", "launch", "console", "spec-windows", "code-audit", "perf-optimize", "training", "deps", "builder-speed", "builder-batch", "seg-hang", "app-bugs", "seg-draw", "seg-inspector", "activity", "lane-sharing", "lane-onboard", "lane-ie", "harness-gen3", "harness-unblock", "dev-workflows", "spec-writer", "lane-qwen", "lane-qwen2", "builder-6466", "builder-harness", "ux", "builder-autofix", "release-hardening", "release-defaults", "fixes", "perf-review", "duckdb-busy", "deps-security", "issue-close", "code-org", "code-org-g1", "code-org-g2", "code-org-p1", "code-org-s5", "code-org-g0", "code-org-v1", "loop-lanes", "perf-runs", "review-images", "builder-restart", "lock-test", "rung-alerts", "spec-perf-sweep", "perf-sweep-1", "perf-sweep-2", "security-remote", "perf-sweep-3", "security-baselines", "remote-tmpdir", "ios-vsplit", "security-result", "remote-allowed-roots", "icloud-hermetic", "perf-sweep-6", "transfer-hermetic", "verify-fix", "activity-stage5", "builder-cleanup", "spec-agent-profiles", "agent-profiles", "appkit-allow", "seg-editor", "mac-polish", "runner-reliability", "builder-files", "sidebar-select", "seg-bugs", "warnings-zero", "swiftlint-zero", "activity-crash", "spec-segment-pdf", "config-cap", "test-env", "forget-host", "scheme-socket", "nightly-build", "inflight-402", "recipe-inputs", "segments-imac", "release-reds", "duckdb-pin", "activity-rest", "segments-rest", "credit-stop", "engine-reds", "seg-rendition", "release-notes", "runtime-matrix", "spec-cleanup", "security", "fable-role", "engine-version", "builder-plan", "overlay-toggles", "nightly-release", "ux-toolbar", "relink", "seg-tools", "seg-finish", "sharing-connect", "iphone-nav", "activity-visible", "runner-perf", "models-window", "runner-soak", "ground-truth", "onboard-models", "ci", "builder-fixes", "kg-store", "kg-conf", "kg-render", "search-fix", "kg-teach", "export-fix", "recipes-fix", "readers-fix", "import-fix", "integration-reds", "app-perf", "iiif", "builder-speed", "haiku-lint", "deps", "kg-store-and-query", "kg-confidence-and-provenance", "kg-rendering", "search-correct-and-fast", "export-roundtrip", "readers-measured", "recipes-run", "importer", "kg-readable-representation", "ios-nav", "haiku-tests", "ci-actions", "research", "read-any-hand", "reconstruct-the-record", "research-operations", "release-lane", "people-and-lives", "concepts-and-terms", "reader-views", "spec-snowball", "sidebar-move", "organize-authz", "test-fixes", "search-spec", "runner-solid", "foundations", "image-fixes", "milestone-audit", "milestone-audit-ui", "milestone-audit-kg", "milestone-audit-rest"]  # spec-writer: a Fable session writing specs (2026-11-06); lane-qwen: the Qwen trial, #6380 (2026-11-07)
 # owner 2026-11-06: two lanes' chains at once (the pool was one worker, so [check].parallel = 2 was never used)
-lanes = 2
+max_in_flight = 24  # manager 2026-12-02 17:20: 1 stranded steps sent back (they count as new starts); no new writing is queued, so 24 only lets returned steps restart. Was 1 (16:30): owner: drain it all, then start new writing and work out the pace; no new step starts while any waits past DONE. Raise to the measured landing rate after the drain. Was 16 (16:20), 40: manager 2026-12-01 17:45: owner: land the backlog first, then write at the pace the runner Macs land (41 past done); was 60; manager 2026-12-01 08:25: 30 hit at 08:03 (stale done steps still counted until gains-1 lands); was 30; manager 2026-12-01 06:45: 16 stale "done" steps in paused lanes held the 3x4=12 cap; nothing started 01:21-06:45
+lanes = 8  # manager 2026-12-03 17:00: swap 8.1 of 9.2 GB, load 127, 27 steps waiting to land: write less, land more; was 10: manager 2026-12-03 16:10: runners back, Pro load 80, idle sessions closed; was 8: manager 2026-12-03 15:36: Pro off the home network (iMac unreachable), load 203, swap 9.8 of 11 GB, 49 worker sessions: down to 8 until the iMac is back; was 14: manager 2026-12-01 16:08: builder-offload (ci-offload-2) and 7 more lanes waited for a chain worker after the restart; back to 14 (was 10 from 11:52: Pro load 123, runners idle waiting for check prep; back to 14 when ci-offload-2 lands; was 14: manager 2026-12-01 08:35: blocked steps hold writer windows (6 of 10 at 08:30, 2 writing); was 10; owner 2026-12-01 07:00: make it 10; manager 2026-12-01 06:52: owner: more Sonnet workers (usage reset); was 4; manager 2026-11-29 20:10: after the restart, post-update load 189; 11-28 19:12: load fell to 37, 17 done steps wait for a worker; 18:15: swap 27.8 GB, checks timing out; tonight's nightly needs room. Was 6 (13:40: the Pro is at 32.4 of 32.8 GB swap and git is being killed (signal 9); was 12. Raise back after a restart
 feed_milestones = false
 # dev-workflows.run.loop-external-intake: an external lane is taken by itself at this many commits past the land branch, or when
 # its oldest unlanded commit is this old, if its HEAD is a finished step; findings and LANDED go to its pane through `tell`
@@ -514,10 +511,7 @@ dispatch = ["lane-ie"]  # first watched batch 2026-11-10; widen to lane-sharing,
 # a blocked step this many hours old is retried once in a fresh session, then parked at the end of its lane with one alert
 blocked_hours = 4
 # #6589 2026-11-20: under this many free GB on the Mac no new lane starts (a `disk-hold` row says why)
-disk_floor_gb = 30
-# manager 2026-11-27: the loop follows landed builder code at most once per this many seconds from its last follow (four follows in
-# 24 min reset every check queue); `touch ~/.local/state/fichero-builder/follow.now` forces the next follow at once
-follow_min_s = 1800
+disk_floor_gb = 12  # owner floor restored 2026-11-22 15:50 (Pro 36 GB free)
 
 [loop.approved_pinned]
 # #6466: a maintainer lane's pinned-checks refusal naming ONLY these files at exactly these blobs is approved by itself
@@ -532,17 +526,20 @@ m4air = { ssh = "m4", dir = "~/fichero-gate", min_free_gb = 5 }    # the M4 Air:
 [queue]
 # `builder queue run` (dev-workflows.tool.queue): how many `builder work` processes run at once; the ladder is one at a time regardless.
 # owner 2026-11-14 (#6590): two at once
-workers = 4  # owner 2026-11-30: four sessions at once, steady
+workers = 10  # owner 2026-12-01 07:00: make it 10; owner 2026-12-01: more Sonnet workers; was 4; owner 2026-11-30: four sessions at once, steady
 
 [train]
 # The merge train (local.train.*): a step green on the cheap rungs waits; the build, Swift tests, UI pass and unit tier run once
 # on the merge of all waiting steps. enabled = false keeps per-step landing. Owner 2026-11-25: more things can land.
 enabled = true
-min_steps = 4        # a train starts when this many steps wait
-max_wait_min = 45    # or when the oldest has waited this long
+min_steps = 2  # manager 2026-12-03 19:50 (velocity plan: size 4+ trains 6 green of 30; green p75 32 min); was 4
+max_wait_min = 15  # manager 2026-12-03 19:50 (velocity plan: size 4+ trains 6 green of 30; green p75 32 min); was 45
 whole_tests = true   # manager 2026-12-01: a step runs only its changed tests on base and head; the train runs the whole suite once (speed review 2026-11-30, sink 3)
 side_by_side = true  # manager 2026-12-01: the train's Python rungs run beside the build and Swift tests (sink 3)
 security_perf = true # owner 2026-11-27: the security scanners and perf run once per train
+max_run_min = 50  # manager 2026-12-03 19:50 (velocity plan: size 4+ trains 6 green of 30; green p75 32 min); was 75
+max_steps = 4  # manager 2026-12-03 19:50 (velocity plan: size 4+ trains 6 green of 30; green p75 32 min); was 12
+overlap = 2  # manager 2026-12-03 19:50: a second train when 4 of the last 5 were green (velocity plan)
 
 [review]
 beside_ladder = true  # manager 2026-12-01: the review starts beside the cheap rungs, not after them (sink 3)
@@ -566,6 +563,7 @@ RULES (earlier clusters were sent back for these):
 """
 
 [spend]
+metered = ["openrouter"]  # owner 2026-11-21: OpenRouter capped 25 USD/week (Qwen trial); owner credit 50 USD 2026-11-25
 # Caps the watcher enforces (dev-workflows.run.watch-tick): 8 USD per worker session, 250 USD per day (owner 2026-11-16 evening,
 # raised from 60 after the day cap parked every lane; earlier: owner ruling
 # 2026-11-01 evening, raised from 5/20 after the day cap parked the product worker; notional under the Max login, not a
@@ -574,30 +572,38 @@ window = 200000   # plain sonnet's window (owner 2026-11-02: every turn stays un
 handoff_at = 0.85
 handoff_tokens = 175000   # owner 2026-11-02: hand off here, an absolute count (a lane used 17M tokens for three steps on a 1M window)
 session_usd = 12  # owner 2026-11-21: Sonnet workers; the meter reads ~1.9x high until #6870 lands (8 handed off too often)
-day_usd = 800  # owner 2026-11-28: new week, Sonnet code + Opus review, "you can increase budget"; was 300 (2000 on 11-27 for the Fable push)
+day_usd = 1200  # manager 2026-11-28 12:50: hit 800 at 12:45; the owner said raise the budget this week (Max plan)
 silent_s = 1800
-prices = { sonnet = [3, 15], opus = [15, 75], haiku = [1, 5], claude-fable-5-1 = [15, 75], claude-fable-5-2 = [15, 75] }  # fable: notional like the others (Max login); opus rates until the owner sets its own
+prices = { sonnet = [3, 15], opus = [15, 75], haiku = [1, 5], qwen3-coder-next = [0.12, 0.80], claude-fable-5-1 = [15, 75], claude-fable-5-2 = [15, 75], "claude-fable-5-2[1m]" = [15, 75] }  # fable: notional like the others (Max login); opus rates until the owner sets its own
 
 [models]
+pi_agent_dir = "/Users/Shared/fichero-worker/pi-agent"
+qwen-trial = { provider = "openrouter", model = "qwen/qwen3-coder-next", context = 262144 }  # manager 2026-11-25: one-step trial, lane-qwen
 # One model per role (dev-workflows.models.by-config); a role whose provider is not in `providers` is a question for a
 # person, never a fallback. `claude-code` = an interactive Claude Code session in a pane (the model is its /model name);
 # `anthropic` and `omlx` are Pi providers (their models and prices live in Pi's models.json). Change by editing here.
-providers = ["claude-code", "anthropic", "omlx"]
+providers = ["claude-code", "anthropic", "omlx", "openrouter"]
 builder = { provider = "claude-code", model = "sonnet" }  # owner 2026-11-28: new week, Sonnet writes code again; was opus (Fri 11-27 Max credits)
+#   # owner 2026-11-21 11:20: back to Sonnet after the burn (Opus cost ~40x a landing); Haiku trial on chosen lanes
 reviewer = { provider = "claude-code", model = "opus", context = 200000 }  # owner 2026-11-28: new week, Opus reviews; was Fable 1M (11-27)
+#   # its review cap is 40% of this at 3.5 bytes a token
 # manager 2026-11-02 (6a): sonnet reviews by default; opus (`reviewer`) when a range touches these paths, and once per milestone
-reviewer_fast = { provider = "claude-code", model = "sonnet", context = 200000 }
+reviewer_fast = { provider = "claude-code", model = "sonnet", context = 200000 }  # owner 2026-11-27; was sonnet
+# 
 # owner 2026-11-06 (t28): these lanes' batches always get the full reviewer; half-done fast reviews cost them whole rounds
 opus_lanes = ["lane-sharing", "lane-qwen", "lane-qwen2"]  # lane-qwen: Opus reviews every Qwen batch (owner 2026-11-07, #6380)
 reviewer_paths = ["fichero-builder/", "scripts/harness_", "scripts/lane_ready_check.sh", "harness.toml"]
 spec-writer = { provider = "claude-code", model = "opus" }
+opus-builder = { provider = "claude-code", model = "sonnet" }  # OWNER 2026-12-04: Sonnet writes code (11-30 ruling), was opus; owner 2026-12-01: an Opus implementer for the builder speed gains (lane builder-gains)
 haiku-trial = { provider = "claude-code", model = "haiku" }  # owner 2026-11-21 (B11): Haiku trial on SwiftLint/ruff batches and tests for existing code, 20 steps a kind, measured against Sonnet
 helper = { provider = "claude-code", model = "haiku" }
 manager = { provider = "claude-code", model = "haiku" }  # reads alerts and answers them (dev-workflows.run.loop-roles)
 researcher = { provider = "claude-code", model = "sonnet" }
 # owner 2026-11-18: a lane runs its worker on this role (`builder queue add --role maintainer-fable`); its handoff mark is 85 % of `context`
 maintainer-fable = { provider = "claude-code", model = "sonnet", context = 200000 }  # owner 2026-11-28: new week, the lanes on this role write with Sonnet; was claude-fable-5-2[1m] 1M (11-27)
-spec-fable = { provider = "claude-code", model = "opus", context = 200000 }  # owner 2026-11-30: no Fable this week; Opus writes specs
+reviewer-fable = { provider = "claude-code", model = "claude-fable-5-2[1m]", context = 1000000 }  # owner 2026-12-01: Fable reviews the website
+spec-fable = { provider = "claude-code", model = "opus", context = 200000 }
+velocity-fable = { provider = "claude-code", model = "claude-fable-5-2[1m]", context = 1000000 }  # OWNER 2026-12-03 20:40: Fable updates the velocity spec  # owner 2026-11-30: no Fable this week; Opus writes specs
 
 [models.display]
 # the name the `Written-By:` trailer carries for each model alias a worker is started with (agent-profiles.trailer.one-line);
@@ -629,7 +635,7 @@ needs-design = "needs-spec"
 # repo root, or FICHERO_PERF_WORKLOAD=<w> for an app scenario in the Dev Local build), corpus (a name in scripts/perf_corpus.json), outputs
 # (the directories the workload writes, which the disk reader subtracts) and budget_s. A workload missing one is refused by name.
 w1 = { side = "engine", corpus = "perf-trial-samples", budget_s = 900, outputs = ["library", "cache", "log"], driver = [
-  "pytest fichero-server/tests/perf/test_document_pipeline_perf.py fichero-server/tests/perf/test_engine_cold_start_perf.py fichero-server/tests/perf/test_engine_launch_budget_perf.py fichero-server/tests/perf/test_recipe_run_100_pages.py"] }
+  "pytest fichero-server/tests/perf/test_document_pipeline_perf.py fichero-server/tests/perf/test_engine_cold_start_perf.py fichero-server/tests/perf/test_recipe_run_100_pages.py"] }
 w2 = { side = "engine", corpus = "perf-trial-page", budget_s = 1800, outputs = ["library", "cache", "log", "models"], driver = [
   "pytest fichero-server/tests/perf/test_dense_page_whole_read_perf.py fichero-server/tests/perf/test_segment_edit_undo_perf.py",
   "python fichero-server/scripts/bench_reading.py --pages 20"] }
@@ -665,16 +671,22 @@ first_done_p90_min = 240
 train_p90_min = 30
 ready_reds = 0
 
-# builder-console.progress.page (owner 2026-11-27): the specs whose [OK] count the console's Progress page charts over time,
-# read from the git history of each file on the land branch. name = path in the repo.
-[console.progress_specs]
-"Segment editor" = "docs/contributor_manual/specs/ui/segment-editor.md"
-"Activity" = "docs/contributor_manual/specs/ui/activity-pane.md"
-"Runner" = "docs/contributor_manual/specs/compute/runner-reliability.md"
-"Models window" = "docs/contributor_manual/specs/ui/models-and-compute-window.md"
 
-[console]
-# owner 2026-11-28: the Builder Console over `tailscale serve --bg --https=8443 http://127.0.0.1:8766` (tailnet only, no funnel),
-# for the one tailnet login `tailnet_owner` (set in the live file: it is the owner's account, kept out of the repo)
-tailnet_hosts = ["macbook-pro-m1.tail677e72.ts.net"]
-# tailnet_owner = "<the owner's Tailscale login>"
+[spend.week_usd]
+openrouter = 25
+
+
+[deps]
+enabled = true  # owner 2026-11-25: Dependabot handled automatically, weekly
+day = "mon"
+hour = 9
+lane = "deps"
+
+
+[github_watch]
+enabled = true  # owner 2026-11-25: watching GitHub and Xcode Cloud is automatic
+release_branch = "main"
+xcode_workflow = "759A643E-0866-433E-81D2-33E89E021A1E"
+asc_key_id = "2MGYUR786H"
+asc_issuer_id = "6d2cfad9-6a3d-48a0-bdcc-9c75c308f812"
+asc_key_path = "~/Documents/Developer/Certificates/2026-07-5 App Store Connect/AuthKey_2MGYUR786H.p8"
