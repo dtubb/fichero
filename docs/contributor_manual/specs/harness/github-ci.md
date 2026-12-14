@@ -23,9 +23,10 @@ it. Spec-change: owner 2026-11-20.
   Minor and patch updates are grouped per ecosystem and labelled `dependencies` plus the ecosystem.
   Dependabot edits the manifests and `Package.resolved` itself; nobody edits a `Package.resolved` by hand.
   The `swift` entry ignores `swift-openapi-generator` versions `>=1.13.0`, the cap in `Package.swift` (`"1.6.0"..<"1.13.0"`, apple/swift-openapi-generator#947); lifting the cap removes the ignore in the same commit.
+  The `uv` entry for `/fichero-server` ignores `duckdb` major updates (`version-update:semver-major`) while `fichero-server/pyproject.toml` pins `"duckdb<2"` (owner 2026-12-02, held lane duckdb-2); lifting the pin removes the ignore in the same commit.
   Acceptance: `.github/dependabot.yml` parses, is `version: 2`, and every entry has
   `target-branch: integration`, a weekly schedule and a `directory` that exists in the tree; a `swift` entry's directory holds a `Package.swift`; the pip entries are `/fichero-builder` and `/`.
-  Test: `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_dependabot_yml_targets_integration_weekly_over_directories_that_exist` and `::test_dependabot_swift_entry_ignores_the_generator_versions_above_the_package_swift_cap` in fichero-server/tests/unit/scripts/.
+  Test: `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_dependabot_yml_targets_integration_weekly_over_directories_that_exist` and `::test_dependabot_swift_entry_ignores_the_generator_versions_above_the_package_swift_cap` and `::test_dependabot_uv_entry_ignores_duckdb_majors_while_duckdb_is_pinned_below_2` in fichero-server/tests/unit/scripts/.
   What Dependabot does not read (the Xcode project's pins, reported by `ci.swift-packages-behind` below; the support package and its OpenSSL, the Xcode on each runner) is `deps.weekly.swift-pins-report`, `deps.weekly.support-package-and-openssl` and `deps.weekly.xcode-per-runner` (`harness/dependencies.md`).
 - `ci.swift-packages-behind` [PARTIAL] (deps-coverage-1, #7215; the workflow and its tests are in the tree, no run of it on GitHub has been read yet) — `.github/workflows/swift-packages-behind.yml` runs weekly (Monday) and on dispatch
   on the `xcode-27` runner, resolves the project's packages (the `-resolvePackageDependencies` action of Xcode's command-line build tool, against `fichero/fichero.xcodeproj`),
