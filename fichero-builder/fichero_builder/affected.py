@@ -16,6 +16,8 @@ from pathlib import Path
 
 WHOLE_NAMES = ("conftest.py", "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pyproject.toml", "tox.ini", "setup.cfg")
 FIXTURE_DIRS = {"fixtures", "test-fixtures"}
+DYNAMIC = "<dynamic-import>"  # an edge name a file gets when it imports by a computed name: the map cannot say who reaches it
+DYNAMIC_CALLS = {"__import__", "import_module", "entry_points", "iter_entry_points", "load_entry_point"}
 SKIP_DIRS = {".git", "node_modules", ".build", "derived", "venv", ".venv", "__pycache__"}
 
 
@@ -56,7 +58,9 @@ def _imports(src: str, path: str) -> set[str]:
         out.update(".".join(bits[:i]) for i in range(1, len(bits) + 1))
 
     for n in ast.walk(tree):
-        if isinstance(n, ast.Import):
+        if isinstance(n, ast.Call) and (getattr(n.func, "id", None) or getattr(n.func, "attr", None)) in DYNAMIC_CALLS:
+            out.add(DYNAMIC)
+        elif isinstance(n, ast.Import):
             for a in n.names:
                 add(a.name)
         elif isinstance(n, ast.ImportFrom):
@@ -102,8 +106,10 @@ def whole_reason(changed: list[str], python_path: tuple[str, ...]) -> str:
     """Why the whole suite must run, or '' when every changed path can be placed."""
     for c in changed:
         p = Path(c)
-        if p.name in WHOLE_NAMES:
+        if p.name in WHOLE_NAMES or (p.name.startswith("requirements") and p.suffix in (".txt", ".in")):
             return f"{c} configures every test"
+        if {"migrations", "migration"} & set(p.parts[:-1]):
+            return f"{c} is a migration"
         if FIXTURE_DIRS & set(p.parts[:-1]):
             return f"{c} is a fixture"
         if p.suffix not in (".py", ".md") and (_is_test_dir(p) or any(c.startswith(r.rstrip("/") + "/") for r in python_path)):
@@ -138,6 +144,55 @@ def select(root, changed: list[str], blobs: dict[str, str], cfg_test_globs: tupl
             for n in module_names(f, python_path) - seen_names:
                 seen_names.add(n)
                 todo.append(n)
+    if unplaced := [c for c in changed if DYNAMIC in (m["edges"].get(c) or ())]:
+        return {"whole": f"{unplaced[0]} imports by a computed name, so who reaches it cannot be placed", "tests": [], "changed_tests": [],
+                "always": list(always)}
     changed_tests = [c for c in changed if c.endswith(".py") and is_test(c) and c in m["edges"]]
     tests = sorted({*(f for f in seen_files if is_test(f)), *changed_tests, *(a for a in always if a in m["edges"])})
     return {"whole": "", "tests": tests, "changed_tests": changed_tests, "always": list(always)}
+
+
+def replay(rows: list[dict], select_for) -> dict:
+    """local.check.tests-by-reach, before the key goes on: for each landed step (`{"step", "red_alone": [test files red on that step alone]}`)
+    `select_for(row)` answers the selection (the `select` dict); a step is a miss when the selection is not whole and lacks one of its red
+    tests. {"steps": n, "misses": [{"step", "left_out": [tests]}]}."""
+    misses = []
+    for row in rows:
+        sel = select_for(row)
+        if sel["whole"]:
+            continue
+        if out := [t for t in row.get("red_alone", ()) if t not in sel["tests"]]:
+            misses.append({"step": row["step"], "left_out": out})
+    return {"steps": len(rows), "misses": misses}
+
+
+def main(argv: list[str] | None = None) -> int:
+    """`python -m fichero_builder.affected replay <rows.json> [--repo DIR]`: rows = [{"step", "parent", "sha", "red_alone"}] of the landed
+    steps; each is selected on a scratch checkout of its sha with its own diff against its parent. Prints the count and every miss; exits
+    1 on a miss."""
+    import subprocess
+    import sys
+    import tempfile
+    from . import check_tool
+    a = list(sys.argv[1:] if argv is None else argv)
+    repo = a[a.index("--repo") + 1] if "--repo" in a else "."
+    rows = json.loads(Path(a[1]).read_text())
+    cfg = check_tool.load(Path(repo))
+
+    def select_for(row: dict) -> dict:
+        changed = subprocess.run(["git", "-C", repo, "diff", "--name-only", row["parent"], row["sha"]], capture_output=True, text=True,
+                                 check=True).stdout.split()
+        with tempfile.TemporaryDirectory() as d:
+            tree = Path(d) / "t"
+            subprocess.run(["git", "-C", repo, "worktree", "add", "--detach", str(tree), row["sha"]], check=True, capture_output=True)
+            try:
+                return check_tool.reach_selection(tree, changed, cfg)[0]
+            finally:
+                subprocess.run(["git", "-C", repo, "worktree", "remove", "--force", str(tree)], check=False, capture_output=True)
+    res = replay(rows, select_for)
+    print(json.dumps(res, indent=1))
+    return 1 if res["misses"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

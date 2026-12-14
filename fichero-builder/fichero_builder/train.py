@@ -1256,14 +1256,22 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         dirs = whole_dirs(files, cfg, owed_now())
         if not dirs:  # the steps owe dirs (rungs_for judged them), the candidate's diff names none: nothing ran, so it is not green
             return None, "whole-tests: NOT RUN: the candidate's diff is under no [check.whole_tests] prefix, so no dir ran"
-        facts.last = {"dirs": list(dirs)}
-        r = check_tool.green_runs(tree, [], dirs, cfg, 1800)
+        only, reach = None, ""
+        if cfg.tests_by_reach:  # local.check.tests-by-reach: only the tests the combined diff can reach; the row says how many ran and were left out
+            plan = check_tool.reach_plan(tree, files, dirs, cfg)
+            dirs, only = plan["dirs"], plan["only"]
+            reach = (f"tests-by-reach: the whole suite ({plan['whole']})" if plan["whole"]
+                     else f"tests-by-reach: {plan['ran']} test file(s) ran, {plan['left_out']} left out")
+            if not dirs:
+                return True, f"whole-tests: {reach}; the diff reaches no test of the owed dirs"
+        facts.last = {"dirs": list(dirs), **({"reach": reach} if reach else {})}
+        r = check_tool.green_runs(tree, [], dirs, cfg, 1800, only=only)
         out = "\n".join((x.get("stdout_tail") or "") + (x.get("stderr_tail") or "") for x in r.get("runs") or [r])[-3000:]
         if r.get("ok") and (not r.get("runs") or INFRA_WORDS.search(out)):  # zero cases ran: NOT RUN, never green
             facts.last = {}
             return None, f"whole-tests: NOT RUN: the run executed no test case\n{out[-600:]}"
         if r.get("ok"):
-            return True, f"whole-tests: {len(dirs)} dir(s) green on the candidate"
+            return True, f"whole-tests: {len(dirs)} dir(s) green on the candidate" + (f"; {reach}" if reach else "")
         if infra and (r.get("infra") or (not ci.failing(out) and INFRA_WORDS.search(out))):  # no runner answered, or it ran no case
             mark_infra(("no check runner answered" if r.get("infra") else "the run executed no test") + f": {out[-160:]}", r.get("runner") or r.get("remote") or "")
             return False, out
@@ -1275,7 +1283,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             btree = None
             try:
                 btree = check_tool._scratch_tree(repo, base, pinned, cfg, overlay=False)
-                b = check_tool.green_runs(btree, [], dirs, cfg, 1800)
+                b = check_tool.green_runs(btree, [], dirs, cfg, 1800, only=only)
                 bfail = ci.failing("\n".join((x.get("stdout_tail") or "") for x in b.get("runs") or [b]))
                 if not b.get("ok") and b.get("complete") is False:  # a red package stopped the later ones: the base did not run them all
                     # ids of a whole dir are package-relative (`tests/test_x.py::t`); a whole FILE runs engine-shaped, root-relative
