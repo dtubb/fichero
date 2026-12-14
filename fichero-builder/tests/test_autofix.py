@@ -263,7 +263,7 @@ def lane_repo(tmp_path, monkeypatch):
         monkeypatch.setenv(k, v)
     pin, w = tmp_path / "pin", tmp_path / "wt"
     (w / "scripts").mkdir(parents=True), pin.mkdir()
-    (pin / "harness.toml").write_text(f'[check]\npython = "{sys.executable}"\nautofix = ["known-gaps-now-clean", "ratchet-baseline-lower", "spec-change-trailer"]\n')
+    (pin / "harness.toml").write_text(f'[check]\npython = "{sys.executable}"\nautofix = ["known-gaps-now-clean", "ratchet-baseline-lower", "spec-change-trailer", "requirements-regen"]\n')
     (w / "scripts" / "check_endpoint_coverage_matrix_known_gaps.json").write_text('{\n  "GET /a": "x",\n  "GET /b": "y",\n  "GET /c": "z"\n}\n')
     (w / "scripts" / "check_ratchet.py").write_text("import sys\nprint('ok')\nif '--update-baseline' in sys.argv:\n    open('scripts/ratchet.json', 'w').write('{\"n\": 3}\\n')\n")
     (w / "scripts" / "ratchet.json").write_text('{"n": 5}\n')
@@ -503,3 +503,20 @@ def test_trailer_order_is_judged_and_fixed_by_moving_only_trailer_lines(world):
     assert autofix.trailers_in_order(_g(lane, "log", "-1", "--format=%B")) and "body line one" in _g(lane, "log", "-1", "--format=%B")
     assert [r for r in journal.read() if r.get("event") == "trailer-order"]
     assert autofix.fix_trailer_order(lane, "origin/integration") == "", "already in order: nothing rewritten"
+
+
+REQ_RED = ("FAIL: scripts/check_requirements_matches_pyproject.py\nrequirements.txt / pyproject sync guardrail:\n"
+           "\n  1 in pyproject but MISSING from requirements.txt:\n      lxml>=5\n")
+
+
+def test_a_requirements_red_runs_the_guards_fix_and_may_change_only_requirements_txt(lane_repo):
+    a, w, _ = lane_repo
+    (w / "fichero-server").mkdir()
+    (w / "fichero-server" / "requirements.txt").write_text("fastapi\n")
+    guard = "open('fichero-server/requirements.txt', 'w').write('fastapi\\nlxml>=5\\n')\n"
+    (w / "scripts" / "check_requirements_matches_pyproject.py").write_text(guard)
+    _g(w, "add", "."), _g(w, "commit", "-qm", "reqs (#1)\n\nWritten-By: claude-opus-5-5")
+    assert work.autofix(a, "1.1", "FAIL: scripts/check_requirements_matches_pyproject.py\nall fine\n", "") == {"rows": [], "ask": False}
+    res = work.autofix(a, "1.1", REQ_RED, "")
+    assert res["rows"][0]["class"] == "requirements-regen" and res["rows"][0]["files"] == ["fichero-server/requirements.txt"]
+    assert (w / "fichero-server" / "requirements.txt").read_text() == "fastapi\nlxml>=5\n" and _g(w, "status", "--porcelain") == ""
