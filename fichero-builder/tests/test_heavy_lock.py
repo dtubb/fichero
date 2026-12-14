@@ -374,8 +374,8 @@ def test_one_row_freshness_window_for_placement_and_load_ranking(tmp_path, monke
     import json
     from fichero_builder import machines
     assert not hasattr(machines, "ROW_FRESH_S") and not hasattr(check_tool, "ROW_FRESH_S")
-    m = machines.Machine.__new__(machines.Machine)
-    object.__setattr__(m, "ssh", "a") if hasattr(type(m), "__dataclass_fields__") and type(m).__dataclass_params__.frozen else setattr(m, "ssh", "a")
+    m = machines.Machine(name="a", role="runner", cores=4, ram_gb=16, check_slots=1, build_slots=1, test_workers=1, min_free_gb=1.0,
+                         work_root="/w", checks_beside_build=1, ssh="a")
     s = check_tool.ROUTE_ROW_S
     assert machines._row(m, {"a:~/g": {"at": 1000.0}}, 1000.0 + s - 1) is not None
     assert machines._row(m, {"a:~/g": {"at": 1000.0}}, 1000.0 + s) is None
