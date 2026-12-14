@@ -291,7 +291,7 @@ Rules:
 1. **A reading's name is its level, or its kind, then its language where that is not the source's.** "Modernised";
    "Translation, French". The step's name is the doing form of the same row: "Modernise"; "Translate into French"
    (section F). The labels a reading is shown by are one served table (`source.editor.reading-names-come-from-one-table`
-   in `segment-editor-crud.md`); this table's last column is that table's content for what recipes make.
+   in `segment-editor.md`); this table's last column is that table's content for what recipes make.
 2. **Every reading says its language and script.** A transcription takes them from the cascade
    (`source.lang.cascade`); a translation or transliteration records its target.
 3. **The source's language and script are never part of a step's name.** They are part of the recipe's name and of
@@ -496,7 +496,7 @@ only when it is the target; and no row holds an abbreviation, a model's or a lib
 
 Where each surface changes is in its own spec: the run's answers in `recipes-run.md` (`recipes-run.names.*`), Activity
 in `../ui/activity-pane.md` (`activity.names.*`), the Run Step menus and the run sheet in `segment-actions.md`
-(`segment-actions.menu-names-are-the-step-names`), the Reader and the Inspector's readings in `segment-editor-crud.md`,
+(`segment-actions.menu-names-are-the-step-names`), the Reader and the Inspector's readings in `segment-editor.md`,
 Set Up's own words in `recipe-designer.md` (`designer.names.set-up-*`, `designer.names.help-says-step-and-the-names`).
 
 ## G. Normalise, for any language and script
@@ -1106,7 +1106,7 @@ Paths are under `fichero-server/src/fichero_server/` unless they begin `fichero/
 
 Engine before app. The owner ruled on all seven questions on 2026-12-13, so no step waits on a question. The
 surfaces that show the names follow Stage 1 in their own specs: `recipes-run.md` Step 7.1, `../ui/activity-pane.md`
-Step 12.1, `segment-actions.md` Step 1.7, `segment-editor-crud.md` Step 1.41. Translate as a step of its own stays
+Step 12.1, `segment-actions.md` Step 1.7, `segment-editor.md` Step 11.7 (was CRUD step 1.41). Translate as a step of its own stays
 `recipe-designer.md` Steps 20.2 and 20.3 and `recipes-run.md` Step 7.2; they come after Stage 3 here. The Recipes
 window that Step 5.2 fills is `../ui/recipes-window.md`'s build order. Stages 6 and 7 are Fichero Server work ruled
 on 2026-12-13 after the first five stages were placed; they come after Stage 3 and need no app change of their own,

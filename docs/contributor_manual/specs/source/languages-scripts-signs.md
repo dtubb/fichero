@@ -154,7 +154,7 @@ it never shows empty boxes without explanation.
 
 **Where the font is chosen (owner 2026-12-13, paraphrased: the font belongs to the project's set-up, the recipe or
 the source, not to the selector in the view pane).** This section is the one home of that rule; `ui/reader-view.md`,
-`ui/layers-on-the-source.md`, `ui/panes-workspaces.md`, `ui/settings-window.md` and `line-editor.md` point here.
+`ui/layers-on-the-source.md`, `ui/panes-workspaces.md`, `ui/settings-window.md` and `editable-reader.md` point here.
 
 A font is a fact about the material, like its script and its direction: the same page is drawn in the same font in
 every pane, window and export, for everyone who opens the project. A pane is a view, so it chooses no font. The font
@@ -584,7 +584,7 @@ Signs
 - `source.fonts.drawn-the-same-everywhere` — **[PARTIAL]** (#5210, #5206; app) every surface that draws a reading
   draws it in the resolved font: the Reader's lines and its page text, the web Reader (its `@font-face` stack, the
   chosen family first), the words on the image, the Inspector's reading editor, Correct This Line, the disagreement
-  view, the Segments rows and captions, the reading-order list and every home of the line editor (`line-editor.md`).
+  view, the Segments rows and captions, the reading-order list and every home of the line editor (`editable-reader.md`).
   Acceptance: with a family chosen for the project, the same line reads in that family on each of those surfaces.
   Built: the Reader's lines and the words on the image. *Not built:* the others draw the system font with the
   bundled fallback (`fichero/fichero/Views/Reader/Page/AnnotatableTextView.swift:21-31`,
