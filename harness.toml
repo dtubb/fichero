@@ -508,10 +508,6 @@ xcode_cloud_hours_month = 24
 only = ["lane-sharing", "lane-onboard", "lane-ie", "harness-gen3", "harness-unblock", "dev-workflows", "spec-writer", "lane-qwen", "lane-qwen2", "builder-6466", "builder-harness", "ux", "builder-autofix", "release-hardening", "release-defaults", "fixes", "perf-review", "duckdb-busy", "deps-security", "issue-close", "code-org", "code-org-g1", "code-org-g2", "code-org-p1", "code-org-s5", "code-org-g0", "code-org-v1", "loop-lanes"]  # spec-writer: a Fable session writing specs (2026-11-06); lane-qwen: the Qwen trial, #6380 (2026-11-07)
 # owner 2026-11-06: two lanes' chains at once (the pool was one worker, so [check].parallel = 2 was never used)
 lanes = 2
-# #6589 gains-auto (owner 2026-12-01 "be more dynamic"): the writers follow the checks, load and swap each tick, never under lanes_min, never over lanes_max
-# (local.flow.writers-follow-the-checks); the manager's cap from 2026-12-01 was 10 writers. Read per tick.
-lanes_max = 10
-lanes_min = 2
 feed_milestones = false
 # dev-workflows.run.loop-external-intake: an external lane is taken by itself at this many commits past the land branch, or when
 # its oldest unlanded commit is this old, if its HEAD is a finished step; findings and LANDED go to its pane through `tell`
