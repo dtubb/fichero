@@ -38818,6 +38818,142 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HpcMakeKey",
+                "nullable": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HpcPublicKey"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hpc/clusters/{cluster_id}/key/replace": {
+      "post": {
+        "tags": [
+          "hpc"
+        ],
+        "summary": "Start Replace Cluster Key",
+        "description": "Replace Key, step 1 (`crypto.ssh.replace-key`): make a second pair beside the first and return its public\nhalf to add at the cluster. The old key stays in use.",
+        "operationId": "start_replace_cluster_key_api_hpc_clusters__cluster_id__key_replace_post",
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cluster Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HpcMakeKey",
+                "nullable": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HpcPublicKey"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hpc/clusters/{cluster_id}/key/replace/confirm": {
+      "post": {
+        "tags": [
+          "hpc"
+        ],
+        "summary": "Finish Replace Cluster Key",
+        "description": "Replace Key, step 2: log in with the new key; only if that works is the old pair deleted. A failed login\nanswers 409 with the reason and leaves the old key in use.",
+        "operationId": "finish_replace_cluster_key_api_hpc_clusters__cluster_id__key_replace_confirm_post",
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cluster Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -85341,6 +85477,18 @@
             },
             "type": "array",
             "title": "Steps"
+          },
+          "kex": {
+            "type": "string",
+            "title": "Kex",
+            "description": "The key exchange `ssh` negotiated with the cluster, from `ssh -v`.",
+            "default": ""
+          },
+          "post_quantum": {
+            "type": "boolean",
+            "title": "Post Quantum",
+            "description": "True when that exchange is a post-quantum hybrid.",
+            "default": false
           }
         },
         "type": "object",
@@ -85646,6 +85794,18 @@
         ],
         "title": "HpcKeyState"
       },
+      "HpcMakeKey": {
+        "properties": {
+          "key_type": {
+            "type": "string",
+            "nullable": true,
+            "title": "Key Type",
+            "description": "Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make."
+          }
+        },
+        "type": "object",
+        "title": "HpcMakeKey"
+      },
       "HpcPrompt": {
         "properties": {
           "id": {
@@ -85705,6 +85865,18 @@
             "type": "string",
             "title": "Public Key",
             "description": "To add to the person's own cluster account (CCDB on the Alliance)."
+          },
+          "key_type": {
+            "type": "string",
+            "title": "Key Type",
+            "description": "The type made: `mldsa`, `ecdsa-p384`, `rsa-3072` or `ed25519`.",
+            "default": ""
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "Said when the type is the weakest accepted choice (Ed25519).",
+            "default": ""
           }
         },
         "type": "object",

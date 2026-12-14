@@ -5877,7 +5877,7 @@
           "cluster_id"
         ],
         "query_params": [],
-        "request_model": null,
+        "request_model": "HpcMakeKey",
         "response_model": "HpcPublicKey"
       },
       {
@@ -5885,6 +5885,30 @@
         "path": "/hpc/clusters/{cluster_id}/key/public",
         "operation_id": "get_cluster_public_key_api_hpc_clusters__cluster_id__key_public_get",
         "summary": "Get Cluster Public Key",
+        "path_params": [
+          "cluster_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "HpcPublicKey"
+      },
+      {
+        "method": "POST",
+        "path": "/hpc/clusters/{cluster_id}/key/replace",
+        "operation_id": "start_replace_cluster_key_api_hpc_clusters__cluster_id__key_replace_post",
+        "summary": "Start Replace Cluster Key",
+        "path_params": [
+          "cluster_id"
+        ],
+        "query_params": [],
+        "request_model": "HpcMakeKey",
+        "response_model": "HpcPublicKey"
+      },
+      {
+        "method": "POST",
+        "path": "/hpc/clusters/{cluster_id}/key/replace/confirm",
+        "operation_id": "finish_replace_cluster_key_api_hpc_clusters__cluster_id__key_replace_confirm_post",
+        "summary": "Finish Replace Cluster Key",
         "path_params": [
           "cluster_id"
         ],
