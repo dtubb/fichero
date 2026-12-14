@@ -52,6 +52,9 @@ logger = logging.getLogger(__name__)
 # cluster_id. Cheap, migration-free persistence for the first slice; a
 # dedicated table can replace this later without changing the route contract.
 _CLUSTERS_SETTING_KEY = "hpc.clusters"
+#: The model cards chosen for each cluster (`models.cluster.add-a-model`, #6588): {cluster id: [card id, ...]}, kept apart
+#: from the clusters' own settings so a cluster's connection never changes shape.
+_CLUSTER_MODELS_SETTING_KEY = "hpc.cluster_models"
 
 
 router = APIRouter(dependencies=[Depends(_require_authenticated_or_bootstrap)])
@@ -80,6 +83,19 @@ def _load_clusters(app_db: AppDatabase) -> dict[str, dict]:
 
 def _save_clusters(app_db: AppDatabase, clusters: dict[str, dict]) -> None:
     app_db.set_setting(_CLUSTERS_SETTING_KEY, json.dumps(clusters, sort_keys=True))
+
+
+def _load_cluster_models(app_db: AppDatabase) -> dict[str, list[str]]:
+    try:
+        data = json.loads(app_db.get_setting(_CLUSTER_MODELS_SETTING_KEY) or "{}")
+    except (ValueError, TypeError):
+        logger.warning("hpc: stored cluster models blob is not valid JSON; ignoring")
+        return {}
+    return {k: [str(c) for c in v] for k, v in data.items() if isinstance(v, list)} if isinstance(data, dict) else {}
+
+
+def _save_cluster_models(app_db: AppDatabase, models: dict[str, list[str]]) -> None:
+    app_db.set_setting(_CLUSTER_MODELS_SETTING_KEY, json.dumps(models, sort_keys=True))
 
 
 def _broadcast_hpc_change() -> None:
@@ -250,6 +266,9 @@ async def delete_cluster(
         raise HTTPException(status_code=404, detail=f"HPC cluster not found: {cluster_id}")
     del clusters[cluster_id]
     _save_clusters(app_db, clusters)
+    models = _load_cluster_models(app_db)
+    if models.pop(cluster_id, None) is not None:
+        _save_cluster_models(app_db, models)
     from fichero_server.remote_read.ssh_prompts import remove_cluster_key
 
     remove_cluster_key(cluster_id)  # the key goes with its cluster (compute.secret.fichero-makes-the-key)
@@ -532,3 +551,68 @@ async def check_cluster_live(
     cfg = _require_cluster(app_db, cluster_id)
     result = await asyncio.to_thread(check_cluster, _shell_for(cfg, cluster_id))
     return HpcCheckResponse(cluster_id=cluster_id, **result)
+
+
+# ---------------------------------------------------------------------------
+# A cluster's models (`models.cluster.add-a-model`, #6588)
+# ---------------------------------------------------------------------------
+
+
+class HpcClusterModels(BaseModel):
+    """The model cards chosen for one cluster, in the order they were added."""
+
+    cluster_id: str
+    card_ids: list[str]
+
+
+class HpcClusterModelAdd(BaseModel):
+    #: A finder card's id (`<runtime>:<source>@<version>`), as `GET /api/recipes/candidates` names it.
+    card_id: str = Field(min_length=1, max_length=512)
+
+
+@router.get("/clusters/{cluster_id}/models", response_model=HpcClusterModels)
+async def list_cluster_models(
+    cluster_id: str,
+    _owner: None = Depends(_require_owner_or_bootstrap),
+    app_db: AppDatabase = Depends(get_app_database),
+) -> HpcClusterModels:
+    """The model cards chosen for a cluster; none when nothing was added. 404 for a cluster not set up."""
+    _require_cluster(app_db, cluster_id)
+    return HpcClusterModels(cluster_id=cluster_id, card_ids=_load_cluster_models(app_db).get(cluster_id, []))
+
+
+@router.post("/clusters/{cluster_id}/models", response_model=HpcClusterModels)
+async def add_cluster_model(
+    cluster_id: str,
+    request: HpcClusterModelAdd,
+    _owner: None = Depends(_require_owner_or_bootstrap),
+    app_db: AppDatabase = Depends(get_app_database),
+) -> HpcClusterModels:
+    """Add a model card to a cluster's list; adding one already there changes nothing."""
+    _require_cluster(app_db, cluster_id)
+    models = _load_cluster_models(app_db)
+    chosen = models.setdefault(cluster_id, [])
+    if request.card_id not in chosen:
+        chosen.append(request.card_id)
+        _save_cluster_models(app_db, models)
+        _broadcast_hpc_change()
+    return HpcClusterModels(cluster_id=cluster_id, card_ids=chosen)
+
+
+@router.delete("/clusters/{cluster_id}/models/{card_id:path}", response_model=HpcClusterModels)
+async def remove_cluster_model(
+    cluster_id: str,
+    card_id: str,
+    _owner: None = Depends(_require_owner_or_bootstrap),
+    app_db: AppDatabase = Depends(get_app_database),
+) -> HpcClusterModels:
+    """Take a model card off a cluster's list; one not on it is a 404."""
+    _require_cluster(app_db, cluster_id)
+    models = _load_cluster_models(app_db)
+    chosen = models.get(cluster_id, [])
+    if card_id not in chosen:
+        raise HTTPException(status_code=404, detail=f"{card_id} is not on this cluster's list")
+    chosen.remove(card_id)
+    _save_cluster_models(app_db, models)
+    _broadcast_hpc_change()
+    return HpcClusterModels(cluster_id=cluster_id, card_ids=chosen)

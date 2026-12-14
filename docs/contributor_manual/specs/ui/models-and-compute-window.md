@@ -370,6 +370,16 @@ filters Activity by `model:`.
   is Local's own row, Search Embeddings, beside the runtimes (left out where the build tier's models-tab gate is off).
   *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift::workFilter`, `::sections`;
   `fichero/Tests/Unit/general/Views/Settings/AISettingsPlacementTests.swift::setupRows`, `::gateOff`.
+- `models.cluster.add-a-model` — **[OK]** (#6588; the owner's brief 2026-12-13: "there's no way to add a model to a
+  cluster: add one + at the bottom of the list, with − to remove, opening the same model search, scoped to models that can
+  run there") a cluster's page lists the models chosen for it as cards with the Mac's + / − beneath: + opens Add a Model to
+  <cluster>, the finder's cards the engine says can run there (each candidate's `places` option for that cluster with
+  `can`), one click adding it; − or Delete takes the selected one off. The engine keeps each cluster's list apart from its
+  connection: `GET /api/hpc/clusters/{cluster_id}/models`, `POST /api/hpc/clusters/{cluster_id}/models` (adding one
+  already there changes nothing) and `DELETE /api/hpc/clusters/{cluster_id}/models/{card_id}`; removing the cluster drops
+  its list. The sidebar's − (or Delete) removes the selected cluster through `DELETE /api/hpc/clusters/{cluster_id}`.
+  *Tests:* `fichero-server/tests/unit/api/test_cluster_models_6588.py`;
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsClusterRulesTests.swift`.
 - `models.settings.window-replaces-ai-panes` — **[PARTIAL]** (superseded 2026-12-08 by `models.providers.*` in windows-models-recipes-training.md: the window embeds no Settings form; Settings draws the AI tabs again until its rows exist) (#6588, #4307, owner 2026-11-24) Models & Providers folds in Settings'
   AI models and providers panes: every provider's key, switch, base URL and model list, the defaults per kind of work and
   the local models move into the window (a provider item's Inspector holds its key field and its switch; the model rows hold
@@ -532,7 +542,7 @@ toolbar's Search Online, Add Provider and Add by id or URL…; the Add a Cluster
 
 | What a person meets | Evidence |
 |---|---|
-| Six separate add controls and no way to remove a provider or a cluster from the window | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:75`, `:80`, `:85`, `:147`, `:196`; `fichero/fichero/Views/ModelsWindow/ModelsSidebarTree.swift:20`; `fichero/fichero/Views/ModelsWindow/Providers/ModelsProviderPage.swift:39`; `fichero/fichero/Views/ModelsWindow/ModelsClusterPage.swift:17` |
+| Six separate add controls and no way to remove a provider or a cluster from the window | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:75`, `:80`, `:85`, `:147`, `:196`; `fichero/fichero/Views/ModelsWindow/ModelsSidebarTree.swift:20`; `fichero/fichero/Views/ModelsWindow/Providers/ModelsProviderPage.swift:39`; `fichero/fichero/Views/ModelsWindow/Clusters/ModelsClusterPage.swift:17` |
 | Another Mac can never be listed: the sidebar is always built with none | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:372` |
 | The search field matches names already on screen; what is typed never reaches the engine, a provider's list or Hugging Face | `fichero/fichero/Views/ModelsWindow/ModelCandidateRules.swift:74-77` |
 | Search Online starts the finder's job and never follows it, so the button stays dimmed and no result arrives until another view reloads | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:75-76`; the only follower is `fichero/fichero/Views/Models/ModelFinderView.swift:79` |

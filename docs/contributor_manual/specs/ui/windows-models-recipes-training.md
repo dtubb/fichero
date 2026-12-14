@@ -194,7 +194,7 @@ find and add one.
   text about them from their sites, with links") every provider and runtime the window shows says, under its name on its
   page, what it is, who makes it and a link to its own site. The words come from the engine's catalog
   (`llm/provider_about.py`, paraphrased from each project's own site, read 2026-12-13) on the catalog route's `about`,
-  `made_by` and `homepage_url`; the app draws them as they come (`ModelsProviderAbout`). *Tests:*
+  `made_by` and `homepage_url`; the app draws them as they come (`ModelsProviderAboutHeader`). *Tests:*
   `fichero-server/tests/unit/api/test_provider_about_6588.py`;
   `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift::aRowCarriesWhatItIsWhoMakesItAndItsPage`.
 - `models.providers.key-entry-never-relayouts` — **[GAP]** (#7337, #6447, #5628; app) the key can be typed, pasted, saved and tested in a provider's page without the window relayouting forever (AppKit's "too many Update Constraints passes" abort). Every pane of a split view (`PlatformHSplitView`) is sized by a minimum, an ideal and a maximum width, never by its content, and long status, error and caption text wraps. *Test:* ProviderDetailSplitLayoutTests (the real `ProvidersView`, with a long-named provider selected, lays out repeatedly in its own split view).

@@ -20,7 +20,7 @@ struct ModelsProviderPage: View {
         Form {
             Section {
                 ModelsProviderHeader(row: row)
-                ModelsProviderAbout(row: row)
+                ModelsProviderAboutHeader(row: row)
             }
             Section {
                 LabeledContent("State", value: row.state.words)

@@ -21,7 +21,7 @@ struct ModelsCardGrid: View {
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
                     ForEach(cards) { card in
-                        ModelsCardTile(card: card, isSelected: selection?.id == card.id)
+                        ModelsCardTileView(card: card, isSelected: selection?.id == card.id)
                             .focusable()
                             .focused($focused, equals: card.id)
                             .onTapGesture {

@@ -5903,6 +5903,43 @@
         "response_model": "HpcPublicKey"
       },
       {
+        "method": "GET",
+        "path": "/hpc/clusters/{cluster_id}/models",
+        "operation_id": "list_cluster_models_api_hpc_clusters__cluster_id__models_get",
+        "summary": "List Cluster Models",
+        "path_params": [
+          "cluster_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "HpcClusterModels"
+      },
+      {
+        "method": "POST",
+        "path": "/hpc/clusters/{cluster_id}/models",
+        "operation_id": "add_cluster_model_api_hpc_clusters__cluster_id__models_post",
+        "summary": "Add Cluster Model",
+        "path_params": [
+          "cluster_id"
+        ],
+        "query_params": [],
+        "request_model": "HpcClusterModelAdd",
+        "response_model": "HpcClusterModels"
+      },
+      {
+        "method": "DELETE",
+        "path": "/hpc/clusters/{cluster_id}/models/{card_id}",
+        "operation_id": "remove_cluster_model_api_hpc_clusters__cluster_id__models__card_id__delete",
+        "summary": "Remove Cluster Model",
+        "path_params": [
+          "cluster_id",
+          "card_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "HpcClusterModels"
+      },
+      {
         "method": "POST",
         "path": "/hpc/clusters/{cluster_id}/sign-in",
         "operation_id": "sign_in_api_hpc_clusters__cluster_id__sign_in_post",

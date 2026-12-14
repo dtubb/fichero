@@ -548,5 +548,7 @@
   "POST /api/activity/models/load": "#6588, #7337 - a probe, a load or a run setting changes no document: the held state or a setting the person can set back (Reset to Auto is null); the app's undo wiring is not built",
   "POST /api/activity/models/unload": "#6588, #7337 - a probe, a load or a run setting changes no document: the held state or a setting the person can set back (Reset to Auto is null); the app's undo wiring is not built",
   "POST /api/providers/{provider_type}/probe": "#6588, #7337 - a probe, a load or a run setting changes no document: the held state or a setting the person can set back (Reset to Auto is null); the app's undo wiring is not built",
-  "PUT /api/activity/models/run-settings": "#6588, #7337 - a probe, a load or a run setting changes no document: the held state or a setting the person can set back (Reset to Auto is null); the app's undo wiring is not built"
+  "PUT /api/activity/models/run-settings": "#6588, #7337 - a probe, a load or a run setting changes no document: the held state or a setting the person can set back (Reset to Auto is null); the app's undo wiring is not built",
+  "DELETE /api/hpc/clusters/{cluster_id}/models/{card_id}": "a cluster's model list is a choice changed in place on its page, not project data: a model taken off is put back with the same + (models.cluster.add-a-model, #6588)",
+  "POST /api/hpc/clusters/{cluster_id}/models": "a cluster's model list is a choice changed in place on its page, not project data: a model taken off is put back with the same + (models.cluster.add-a-model, #6588)"
 }

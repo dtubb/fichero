@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What a provider or runtime is, who makes it and a link to its own page, under its name (`models.providers.about-and-link`,
 /// #6588): the catalog's words, drawn as they come. Draws nothing for an entry the catalog says nothing about.
-struct ModelsProviderAbout: View {
+struct ModelsProviderAboutHeader: View {
     let row: ModelsProviderRules.Row
 
     var body: some View {
@@ -28,7 +28,7 @@ struct ModelsProviderAbout: View {
     line.about = "An open-source engine for reading historical handwriting and print."
     line.madeBy = "Benjamin Kiessling and contributors"
     line.homepage = "https://kraken.re"
-    return Form { ModelsProviderAbout(row: ModelsProviderRules.rows(catalog: [line], added: [])[0]) }
+    return Form { ModelsProviderAboutHeader(row: ModelsProviderRules.rows(catalog: [line], added: [])[0]) }
         .formStyle(.grouped)
         .frame(width: 480, height: 160)
 }

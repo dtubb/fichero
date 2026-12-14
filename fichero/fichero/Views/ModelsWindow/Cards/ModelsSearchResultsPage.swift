@@ -3,7 +3,7 @@ import SwiftUI
 /// What the window's one search finds (`models.search.reaches-online-for-the-words`, #6588, owner 2026-12-13): cards in
 /// three groups: on this Mac, at the person's providers, and online (Hugging Face and Zenodo, through the finder's search
 /// for the words). Selecting a card shows it in the Inspector, with its download when it has one.
-struct ModelsSearchResults: View {
+struct ModelsSearchResultsPage: View {
     let search: String
     /// The models answer's rows that hold the words (`ModelsWindowModel.search`).
     let rows: [ActivityModelEntry]
@@ -59,7 +59,7 @@ struct ModelsSearchResults: View {
         } else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
                 ForEach(cards) { card in
-                    ModelsCardTile(card: card, isSelected: selection?.id == card.id)
+                    ModelsCardTileView(card: card, isSelected: selection?.id == card.id)
                         .onTapGesture { selection = card }
                         .accessibilityIdentifier("models.search.card.\(card.id)")
                 }
@@ -69,7 +69,7 @@ struct ModelsSearchResults: View {
 }
 
 #Preview("Search results with no project open") {
-    ModelsSearchResults(
+    ModelsSearchResultsPage(
         search: "qwen",
         rows: [ActivityModelEntry(id: "this-mac|MLX|qwen", name: "qwen2.5-vl-7b", place: .thisMac, provider: "MLX")],
         finder: nil, activity: nil, selection: .constant(nil))
