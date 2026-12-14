@@ -14,10 +14,11 @@ struct ModelsWindowLayoutTests {
     private let keyless = ActivityModelEntry(id: "cloud|Anthropic|claude", name: "claude", place: .cloud,
                                              provider: "Anthropic", account: .needsKey)
 
-    @Test("the sidebar is Models, then by where a model runs: Local, Shared Fichero Projects, Cloud, Clusters; then Setup, Work")
+    @Test("the sidebar is Models, then by where a model runs: Local, Shared Fichero Projects, Cloud, Clusters; then Setup")
     func sections() {
         // The catalog's providers and the set-up clusters are added to their sections from lists
-        #expect(ModelsWindowModel.items.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup, .work])
+        // Work is no section (owner 2026-12-13): what is running or failed filters the table (`WorkFilter`).
+        #expect(ModelsWindowModel.items.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup])
         let titles = ["Models", "Local", "Shared Fichero Projects", "Cloud", "Clusters", "Setup", "Work"]
         #expect(ModelsWindowModel.Section.allCases.map(\.title) == titles)
         for entry in ModelsWindowModel.items {
@@ -40,6 +41,20 @@ struct ModelsWindowLayoutTests {
         #expect(ModelsWindowModel.Item.otherMac("Studio").section == .shared)
         let studio = ActivityModelEntry(id: "remote|Studio|llama", name: "llama", place: .remote, provider: "Studio")
         #expect(ModelsWindowModel.rows(.otherMac("Studio"), in: [studio, kraken]).map(\.name) == ["llama"])
+    }
+
+    /// `models.window.work-is-a-filter` (owner 2026-12-13: "'Nothing here yet' in Running makes no sense"): what is running
+    /// and what failed today filter any item's table, each saying in one sentence when nothing is.
+    @Test("the table's filter keeps all, what is running now, or what failed today, each with its sentence when empty")
+    func workFilter() {
+        let all = [kraken, idle, broken, keyless]
+        typealias Filter = ModelsWindowModel.WorkFilter
+        #expect(Filter.all.rows(all).count == 4 && Filter.all.emptyWords == nil)
+        #expect(Filter.runningNow.rows(all).map(\.name) == ["blla"])
+        #expect(Filter.failedToday.rows(all).map(\.name) == ["chandra"])
+        #expect(Filter.runningNow.rows([idle]).isEmpty && Filter.runningNow.emptyWords == "Nothing is running.")
+        #expect(Filter.failedToday.emptyWords == "Nothing failed today.")
+        #expect(Filter.allCases.map(\.title) == ["All", "Running Now", "Failed Today"])
     }
 
     @Test("an item groups the one list; Work lists what is running and what failed")
@@ -148,10 +163,10 @@ struct ModelsWindowLayoutTests {
         let all = [keyless, kraken, apple, broken, idle]
         #expect(ModelsWindowModel.providers(in: all) == ["Apple Intelligence", "Kraken", "MLX", "Anthropic"])
         let sidebar = ModelsWindowModel.sidebar(all)
-        #expect(sidebar.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup, .work])
+        #expect(sidebar.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup])
         #expect(sidebar[1].entries.first?.badge == 1)  // chandra failed on this Mac
         #expect(sidebar[3].entries.first?.badge == 1)  // the Anthropic model has no key
-        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [3, 1, 1, 1, 2, 2, 2])
+        #expect(ModelsWindowModel.sidebar([]).map(\.entries.count) == [3, 1, 1, 1, 2, 1])
     }
 
     @Test("each where-it-runs section says what running there means; Shared says so when no other Mac shares")

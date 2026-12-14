@@ -19,7 +19,7 @@ enum ModelsSidebarTree {
     /// set up come before Hugging Face Jobs; a Mac sharing its projects with this one goes under Shared.
     static func places(
         providers: [ModelsProviderRules.Row], clusters: [(id: String, name: String)], otherMacs: [String],
-        models: [ActivityModelEntry]
+        models: [ActivityModelEntry], embedders: Bool = true
     ) -> [Node] {
         func count(_ rows: [ActivityModelEntry]) -> String? { rows.isEmpty ? nil : "\(rows.count)" }
         func provider(_ row: ModelsProviderRules.Row) -> Node {
@@ -30,13 +30,17 @@ enum ModelsSidebarTree {
             Node(item: .place(place), title: ModelsWindowModel.placeRowTitle(place),
                  badge: count(models.filter { $0.place == place }), children: children)
         }
+        // The search embedders, Local's own row (owner 2026-12-13: "no separate folder for downloads"): their page lists
+        // them and their downloads. The build tier's models-tab gate leaves it out.
+        let embeddersNode = Node(item: .downloads, title: Item.downloads.title,
+                                 badge: count(models.filter { $0.place == .thisMac && $0.provider == "Embeddings" }))
         let macs = otherMacs.map { name in
             Node(item: .otherMac(name), title: name, badge: count(models.filter { $0.place == .remote && $0.provider == name }))
         }
         let clusterNodes = clusters.map { Node(item: .cluster($0.id), title: $0.name, badge: nil) }
             + [Node(item: .huggingFaceJobs, title: Item.huggingFaceJobs.title, badge: nil)]
         return [
-            heading(.thisMac, providers.filter(\.isLocal).map(provider)),
+            heading(.thisMac, providers.filter(\.isLocal).map(provider) + (embedders ? [embeddersNode] : [])),
             heading(.cloud, providers.filter { !$0.isLocal }.map(provider)),
             Node(item: .allClusters, title: Item.allClusters.title, badge: nil, children: clusterNodes),
             heading(.remote, macs)
