@@ -59,6 +59,13 @@ it. Spec-change: owner 2026-11-20.
   are settings, not code, and this workflow does not set them. Acceptance: the workflow triggers on `pull_request` to
   `integration` and on a schedule, names `security_scan_run.py`, reads the pins and `osv` from `harness.toml`, fails on a refused scanner, and its CodeQL matrix is Python only (Swift out, with the reason in a comment).
   Test: `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_security_workflow_runs_on_prs_and_nightly_reuses_the_rungs_scanner_and_adds_codeql` in fichero-server/tests/unit/scripts/.
+- `ci.no-secret-on-pull-request` [OK] (deps-coverage-1, #7215) — no workflow that runs on `pull_request` reads the
+  `CLAUDE_CODE_OAUTH_TOKEN` secret. A `pull_request` run from a Dependabot branch or a fork gets no secrets, so such a job
+  fails every time; moving it to `pull_request_target` would hand the token to a prompt built from Dependabot PR bodies
+  (dependency release notes). `claude-code-review.yml` broke this rule and is removed; the builder's deps job reviews each
+  Dependabot PR instead (`ci.dependabot-lands-through-the-builder`). `claude.yml` runs only on comments, reviews and issues
+  by the owner and is unchanged. Acceptance: no file in `.github/workflows` both triggers on `pull_request` and names
+  `secrets.CLAUDE_CODE_OAUTH_TOKEN`. Test: `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_no_workflow_runs_on_pull_request_with_a_secret_dependabot_cannot_read`.
 
 ## Test workflow
 
