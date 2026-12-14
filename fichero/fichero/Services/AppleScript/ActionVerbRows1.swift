@@ -127,6 +127,7 @@ enum ActionVerbRows1 {
         "document relink originals": "document.relink_originals",
         "document reorder": "document.reorder",
         "document restore": "document.restore",
+        "document set checked": "document.set_checked",
         "document set column choice": "document.set_column_choice",
         "document set date": "document.set_date",
         "document set language": "document.set_language",
@@ -151,8 +152,7 @@ enum ActionVerbRows1 {
         "entity add name": "entity.add_name",
         "entity add relative place": "entity.add_relative_place",
         "entity adopt boundary": "entity.adopt_boundary",
-        "entity batch curation": "entity.batch_curation",
-        "entity bulk upsert": "entity.bulk_upsert"
+        "entity batch curation": "entity.batch_curation"
     ]
 }
 #endif
