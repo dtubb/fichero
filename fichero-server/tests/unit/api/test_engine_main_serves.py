@@ -98,7 +98,7 @@ def test_main_gates_multiuser_env_without_an_owner_password_and_health_says_why(
         body = None
         while time.monotonic() < deadline and process.poll() is None:
             body = _health(sock_path)
-            if body is not None:
+            if body is not None and not body.get("starting"):  # health answers before the app DB opens and the Multi-user gate runs (#6371)
                 break
             time.sleep(0.25)
         assert body is not None, f"main() never answered /api/health (exit {process.poll()}):\n{(Path(home) / 'engine.log').read_text(errors='replace')[-3000:]}"
