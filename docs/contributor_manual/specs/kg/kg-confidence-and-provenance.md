@@ -636,16 +636,21 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   fichero-server/tests/unit/kg/test_names_set_from_corrections.py: `knowledge/names_set.build_names_set` and
   `write_names_set` (`names.jsonl` and `manifest.json`); the split is by the page's folder; a page whose standing
   text differs from its page text is left out and counted, because the spans count in the page text; one text class
-  (`page_text`) until Step 8.4's writers add the raw reading.
-- `kg.teach.one-set-three-writers` — **[GAP]** (#5536, #6385) engine. Every trainer reads that one file through a
+  (`page_text`); the raw reading is not built (`kg.teach.one-set-three-writers`).
+- `kg.teach.one-set-three-writers` — **[PARTIAL]** (#5536, #6385) engine. Every trainer reads that one file through a
   writer, and no trainer has a set of its own: spaCy's binary documents (a span that does not fall on token edges is
   dropped and counted on the manifest, never silently); chat lines for a language model (the page as the question, the
   names as a list of exact text and kind as the answer, the prompt the registry's versioned one,
   `kg.names.prompt-is-versioned`); tokens with begin and inside tags for a token classifier on Hugging Face. Both text
   classes are written when the page has both (the corrected reading and the raw reading it was corrected from, the
   spans carried across by `actions/highlight_reanchor`'s re-anchoring), because the model will run on raw readings.
-  *Test (to write):* test_names_set_writers.py (the three forms of one fixture set agree on every span that survives;
-  the dropped count is on the manifest).
+  *Built:* `knowledge/names_writers.write_writers` writes `spacy/<split>.spacy`, `chat.jsonl` and `bio.jsonl` beside
+  `names.jsonl` through one alignment against the blank tokenizer, so the three agree on every span that survives;
+  the dropped count is on the manifest under `writers`; the chat lines say the prompt version is absent
+  (`chat_prompt_version` on the manifest, null on each line) because the names prompt is not versioned yet. *Not
+  built:* the raw reading's text class (`names_set.TEXT_CLASS` is `page_text` only) and the prompt version. *Test:*
+  fichero-server/tests/unit/kg/test_names_set_writers.py (the three forms of one fixture set agree on every span that
+  survives; the dropped count is on the manifest).
 - `kg.teach.teacher-names-must-stand-on-the-page` — **[PARTIAL]** (#5488, #5337) engine. A teacher's name becomes a
   lesson only where its text is found on the page as written; one that is not is kept unanchored with its reason and
   never enters a set, and the share a teacher lost this way is on its run and its card, because a teacher that
@@ -672,7 +677,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   run, and is what the step card shows under the figures (`training.errors.*` in
   `compute/training-and-evaluation.md` is the readers' form of the same idea). *Test (to write):*
   test_names_error_table.py (one fixture page with one error of each kind: five rows of one, each with its example). Built: tested by fichero-server/tests/unit/kg/test_names_error_table.py: the table comes from `score_names` (`errors.table` over all kinds, `errors.by_kind`, up to three examples a row); the step card showing it is not built.
-- `kg.teach.spacy-trained-on-this-mac` — **[GAP]** (#5536) engine. The names trainer for a tagger is spaCy, trained
+- `kg.teach.spacy-trained-on-this-mac` — **[PARTIAL]** (#5536) engine. The names trainer for a tagger is spaCy, trained
   whole on this Mac as a job in the local machine-learning lane (`compute.tune.on-this-mac`), from the language's
   stock pipeline when one is installed and from an empty one otherwise, with the project's kinds as its labels; it
   stops on the validation pages, not on a fixed count of passes; the pipeline it writes lands in the model store as a
@@ -680,9 +685,16 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   that names its set, its base, its seed and its scores; it is offered only above the threshold the offer names
   (`recipes/train_offers.WAYS` loses its "no spaCy trainer" sentence) and is never the step's model until the gate
   passes it and a person takes it (`distill.gate.one-rule`). The same script runs as a Hugging Face Job and on a
-  cluster with no change (`compute.tune.one-trainer-three-places`); it needs no accelerator. *Test (to write):*
-  test_spacy_names_trainer.py (a twelve-page fixture set trains on CPU in the test, the pipeline loads from the store
-  by its pin, its card holds set, base and scores; a set under the threshold is refused in words).
+  cluster with no change (`compute.tune.one-trainer-three-places`); it needs no accelerator. *Built:* `training/spacy_names_local.py` (kind
+  `train-names-on-this-mac`, model `spacy:train`, `Gentle` at every batch): trains in process on CPU from the stock
+  pipeline or an empty one, stops on the validation F-score with patience, lands `<name>-<SPACY_PIPELINE_VERSION>`
+  in the model store with `card.json` (set sha, base, seed, scores, held-out scores); `start` refuses a set under
+  5000 training words, or with no validation page holding a name, in words. *Not built:* an action or route that
+  starts it (it would need entries in the pinned known-gap files), so `recipes/train_offers.WAYS` still lists the way
+  as "not available yet", now saying the trainer exists; resuming a stopped job (it starts again); the Hugging Face
+  Job and cluster places. *Test:* fichero-server/tests/unit/kg/test_spacy_names_trainer.py (a twelve-page fixture set
+  trains on CPU in the test, the pipeline loads from the store by its pin, its card holds set, base and scores; a
+  small set is refused in words).
 - `kg.teach.extractor-lora-on-this-mac` — **[GAP]** (#5240, #6385; → #6795 "A small language model taught to find
   names and statements: LoRA with mlx-lm on this Mac, the same set as a PEFT job elsewhere") engine. A small open
   language model is taught to answer the names prompt (and, from the statements set, the statements prompt) by an
@@ -892,7 +904,7 @@ Order: the mark as a route with its audit row and its clearing when the page's t
 
 #### Step 8.4 — the set's three writers and the spaCy trainer as a job on this Mac (#5536)
 - Behaviours: `kg.teach.one-set-three-writers`, `kg.teach.spacy-trained-on-this-mac`
-- Tests: fichero-server/tests/unit/knowledge/test_one_spacy_pipeline_per_model_5370.py, test_names_set_writers.py (not yet written), test_spacy_names_trainer.py (not yet written)
+- Tests: fichero-server/tests/unit/knowledge/test_one_spacy_pipeline_per_model_5370.py, fichero-server/tests/unit/kg/test_names_set_writers.py, fichero-server/tests/unit/kg/test_spacy_names_trainer.py
 - Depends on: 8.3
 - Size: M
 
