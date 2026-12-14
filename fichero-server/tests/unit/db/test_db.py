@@ -2639,6 +2639,37 @@ class TestLibraryLinkBackfill:
         finally:
             shutil.rmtree(tmpdir)
 
+    def test_reopen_backfills_research_workspace_document(self):
+        """Existing research-project rows are backfilled into workspace nodes on open."""
+        tmpdir = tempfile.mkdtemp()
+        db_path = Path(tmpdir) / "test.duckdb"
+        db = Database(db_path)
+        try:
+            project = ResearchProject(name="Reopen Workspace")
+            # A row from before the folder was the one record: written to the old table directly.
+            table = db._sql_table_name(ResearchProject)
+            data = db._dump_row(project)
+            cols = list(data)
+            db._execute(
+                f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join('$' + c for c in cols)})",
+                data,
+            )
+            assert db.get(Document, project.id) is None
+            db.close()
+
+            reopened = Database(db_path)
+            try:
+                mirrored = reopened.get(Document, project.id)
+                assert mirrored is not None
+                assert mirrored.node_kind == "workspace"
+                assert mirrored.prototype_key == "research_workspace"
+                assert mirrored.is_workspace is True
+                assert mirrored.attributes["description"] == ""
+            finally:
+                reopened.close()
+        finally:
+            shutil.rmtree(tmpdir)
+
     def test_reopen_backfills_spatial_room_document(self):
         """Existing SpatialRoom rows are backfilled into room document nodes on open."""
         tmpdir = tempfile.mkdtemp()
