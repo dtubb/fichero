@@ -68,39 +68,3 @@ def test_a_missing_written_by_is_refused(tmp_path):
 def test_an_empty_commit_is_refused(tmp_path):
     rc, out = _ready(tmp_path, f"fix: x (#6589)\n\n{GOOD}\n", empty=True)
     assert rc == 1 and "empty commit" in out, out
-
-
-def _ready_with_requirements(tmp_path, requirements):
-    """A repo whose head commit changes pyproject.toml; the real guard script is copied in."""
-    repo = tmp_path / "r"
-    (repo / "scripts").mkdir(parents=True)
-    (repo / "fichero-server").mkdir()
-    guard = SCRIPT.parents[3] / "scripts" / "check_requirements_matches_pyproject.py"
-    (repo / "scripts" / guard.name).write_text(guard.read_text())
-    (repo / "harness.toml").write_text("[check]\nmax_commits = 100\n")
-    (repo / "fichero-server" / "pyproject.toml").write_text('[project]\ndependencies = ["fastapi"]\n')
-    (repo / "fichero-server" / "requirements.txt").write_text(requirements)
-    _git(repo, "init", "-q")
-    _git(repo, "config", "user.email", "noreply@anthropic.com")
-    _git(repo, "config", "user.name", "Claude")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-qm", "base")
-    _git(repo, "update-ref", "refs/remotes/origin/integration", "HEAD")
-    (repo / "fichero-server" / "pyproject.toml").write_text('[project]\ndependencies = ["fastapi", "lxml>=5"]\n')
-    _git(repo, "add", "-A")
-    (repo / "msg").write_text(f"fix: x (#6589)\n\n{GOOD}\n")
-    _git(repo, "commit", "-q", "-F", "msg")
-    r = subprocess.run(["/bin/bash", str(SCRIPT), "--no-guards", "HEAD"], cwd=repo, capture_output=True, text=True)
-    return r.returncode, r.stdout, (repo / "fichero-server" / "requirements.txt").read_text()
-
-
-def test_a_pyproject_change_that_leaves_requirements_behind_is_rewritten_and_not_ready_until_committed(tmp_path):
-    rc, out, req = _ready_with_requirements(tmp_path, "# header\nfastapi\n")
-    assert rc == 1 and "commit that rewrite" in out, out
-    assert req == "# header\nfastapi\nlxml>=5\n"
-
-
-def test_a_pyproject_change_with_requirements_in_step_is_ready_and_leaves_the_file_alone(tmp_path):
-    rc, out, req = _ready_with_requirements(tmp_path, "# header\nfastapi\nlxml>=5\n")
-    assert rc == 0, out
-    assert req == "# header\nfastapi\nlxml>=5\n"

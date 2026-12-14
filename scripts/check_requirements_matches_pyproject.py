@@ -26,12 +26,12 @@ Usage:
     scripts/check_requirements_matches_pyproject.py
     scripts/check_requirements_matches_pyproject.py --list
     scripts/check_requirements_matches_pyproject.py --fix
+    scripts/check_requirements_matches_pyproject.py --help
 
 --fix rewrites requirements.txt so its requirement lines match the union: a line
 whose specifier differs is replaced (its inline comment stays), a line pyproject
 does not declare is dropped, a missing dependency is appended. The header and
 every comment line stay. A file that already matches is not written.
-    scripts/check_requirements_matches_pyproject.py --help
 """
 
 from __future__ import annotations
@@ -182,10 +182,10 @@ def main() -> int:
                 print(f"      {line}")
             return 1
         before = REQUIREMENTS.read_text(encoding="utf-8")
-        after = _fixed_requirements(before, expected, raw)
         if _load_requirements() == expected:
             print("requirements.txt already matches pyproject; left alone.")
             return 0
+        after = _fixed_requirements(before, expected, raw)
         REQUIREMENTS.write_text(after, encoding="utf-8")
         print(
             f"requirements.txt rewritten to match pyproject ({len(expected)} dep(s)); commit it."
