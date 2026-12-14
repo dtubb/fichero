@@ -98,7 +98,8 @@ enum ModelsWindowModel {
             switch self {
             case .allModels, .usableNow, .bookmarked, .found: .models
             case .provider, .providerPage, .addProvider: nil
-            case .defaults, .downloads: .setup
+            case .defaults: .setup
+            case .downloads: .local
             case .cluster, .huggingFaceJobs, .allClusters: .clusters
             case .place(.thisMac): .local
             case .place(.remote), .otherMac: .shared
@@ -114,7 +115,7 @@ enum ModelsWindowModel {
             case .providerPage(let type): type
             case .addProvider: ModelsProviderRules.addButtonTitle
             case .defaults: "Defaults"
-            case .downloads: "Downloads"
+            case .downloads: "Search Embeddings"
             case .cluster(let id): id
             case .huggingFaceJobs: "Hugging Face Jobs"
             case .allClusters: "Clusters"
@@ -134,7 +135,7 @@ enum ModelsWindowModel {
             case .provider, .providerPage: "shippingbox"
             case .addProvider: "plus"
             case .defaults: "slider.horizontal.3"
-            case .downloads: "arrow.down.circle"
+            case .downloads: "magnifyingglass.circle"
             case .cluster, .allClusters: "server.rack"
             case .huggingFaceJobs: "square.stack.3d.up"
             case .usableNow: "checkmark.circle"
@@ -207,8 +208,9 @@ enum ModelsWindowModel {
         (.shared, [.place(.remote)]),
         (.cloud, [.place(.cloud)]),
         (.clusters, [.allClusters, .huggingFaceJobs]),
-        (.setup, [.defaults, .downloads]),
-        (.work, [.runningNow, .failedToday])
+        // The search embedders are Local's own row now (`ModelsSidebarTree`), and what is running or failed is a filter over
+        // the table (`WorkFilter`), not a row (owner 2026-12-13).
+        (.setup, [.defaults])
     ]
 
     /// A place's heading in the sidebar's tree (`models.window.sidebar-is-a-tree-of-places`): selecting it shows every model
@@ -221,10 +223,8 @@ enum ModelsWindowModel {
         }
     }
 
-    /// `items` for a build tier: with the models-tab gate off, Downloads is not a row.
-    static func items(modelsTabEnabled: Bool) -> [(section: Section, items: [Item])] {
-        modelsTabEnabled ? items : items.map { group in (section: group.section, items: group.items.filter { $0 != .downloads }) }
-    }
+    /// `items` for a build tier. The models-tab gate's one row, the search embedders, is Local's (`ModelsSidebarTree`).
+    static func items(modelsTabEnabled: Bool) -> [(section: Section, items: [Item])] { items }
 
     /// One drawn sidebar item: the item, its words and the count of its rows needing you.
     struct SidebarEntry: Equatable {
