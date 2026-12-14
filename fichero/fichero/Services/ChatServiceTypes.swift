@@ -171,24 +171,39 @@ struct DocumentSourceAPI: Codable, Identifiable {
     let documentName: String
     let excerpt: String
     let relevanceScore: Double
+    var kind: String? = nil
+    var claimId: String? = nil
+    var pageLabel: String? = nil
+    var charStart: Int? = nil
+    var charEnd: Int? = nil
 
-    var id: String { documentId }
+    var id: String { claimId ?? documentId }
 
     enum CodingKeys: String, CodingKey {
         case documentId = "document_id"
         case documentName = "document_name"
         case excerpt
         case relevanceScore = "relevance_score"
+        case kind
+        case claimId = "claim_id"
+        case pageLabel = "page_label"
+        case charStart = "char_start"
+        case charEnd = "char_end"
     }
 
     /// Convert to local DocumentSource model.
     func toDocumentSource() -> DocumentSource {
         DocumentSource(
-            id: documentId,
+            id: id,
             documentId: documentId,
             documentName: documentName,
             excerpt: excerpt,
-            relevanceScore: relevanceScore
+            relevanceScore: relevanceScore,
+            kind: kind,
+            claimId: claimId,
+            pageLabel: pageLabel,
+            charStart: charStart,
+            charEnd: charEnd
         )
     }
 }
