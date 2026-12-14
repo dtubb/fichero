@@ -3,6 +3,8 @@
 #if os(macOS)
 enum ActionVerbRows3 {
     static let rows: [String: String] = [
+        "provider create": "provider.create",
+        "provider delete": "provider.delete",
         "provider delete api key": "provider.delete_api_key",
         "provider delete ref": "provider.delete_ref",
         "provider list": "provider.list",
@@ -150,9 +152,7 @@ enum ActionVerbRows3 {
         "set delete": "set.delete",
         "set rename": "set.rename",
         "sharing set multiuser": "sharing.set_multiuser",
-        "sign declare": "sign.declare",
-        "sign restore": "sign.restore",
-        "sign withdraw": "sign.withdraw"
+        "sign declare": "sign.declare"
     ]
 }
 #endif

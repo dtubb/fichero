@@ -2807,6 +2807,7 @@ from fichero_server.api.routes.document import (  # noqa: E402
     editorial as document_editorial,
     letterforms as document_letterforms,
     campaigns as document_campaigns,
+    page_checked as document_page_checked,
     view as document_view,
 )
 from fichero_server.api.routes.entity import (  # noqa: E402
@@ -2952,6 +2953,9 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (document_letterforms.router, "/api", ["letterforms"]),
     # Slice 14 (#4935): campaigns of writing -- what lies over what.
     (document_campaigns.router, "/api", ["campaigns"]),
+    # #5545: a page marked checked for names or statements -- the pages a names set may learn from.
+    # No endpoints of its own: included so importing it registers `page.mark_checked` / `page.restore_checked`.
+    (document_page_checked.router, "/api", ["pages"]),
     # Source-model (#4943): a file becomes a pass. The export half lives in
     # `page_export`; this is the way in, so `source.format.everywhere` has both
     # directions from the app rather than an export-only surface.
