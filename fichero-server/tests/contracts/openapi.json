@@ -80802,6 +80802,11 @@
             "type": "integer",
             "nullable": true,
             "title": "Page Number"
+          },
+          "page_label": {
+            "type": "string",
+            "nullable": true,
+            "title": "Page Label"
           }
         },
         "type": "object",

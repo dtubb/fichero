@@ -187,6 +187,30 @@ class TestGraphAwareRetriever:
         assert payload.kg_claims_used == 0
         assert payload.kg_entities_used == 0
 
+    def test_sources_carry_the_page_label_and_the_statement_span(self, db):
+        db.save(Document(id="doc-lab", name="Ledger", page_content="Ada served in Popayan.", page_label="iv"))
+        db.save(KnowledgeEntity(id="ent-lab-ada", canonical_name="Ada"))
+        db.save(
+            KnowledgeClaim(
+                id="claim-lab",
+                text="Ada served in Popayan.",
+                source_document_id="doc-lab",
+                source_page_label="iv",
+                source_char_start=0,
+                source_char_end=22,
+                entity_ids=["ent-lab-ada"],
+            )
+        )
+
+        payload = GraphAwareRetriever(db).retrieve(
+            query="Ada", max_sources=5, document_ids=["doc-lab"], graph_hops=1, max_kg_claims=4
+        )
+
+        by_kind = {row["kind"]: row for row in payload.sources}
+        assert by_kind["page"]["page_label"] == "iv"
+        assert by_kind["statement"]["page_label"] == "iv"
+        assert (by_kind["statement"]["char_start"], by_kind["statement"]["char_end"]) == (0, 22)
+
     def test_retrieve_treats_source_ids_as_seed_claim_links(self, db):
         seed = Document(
             id="doc-seed",

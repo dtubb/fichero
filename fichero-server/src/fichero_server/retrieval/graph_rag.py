@@ -130,6 +130,7 @@ class GraphAwareRetriever:
                     "char_start": start,
                     "char_end": end,
                     "page_number": doc.sequence if doc.doc_type == DocType.page else None,
+                    "page_label": doc.page_label,
                 }
             )
 
@@ -315,6 +316,9 @@ class GraphAwareRetriever:
                         "label": len(payload.context_docs),
                         "kind": "statement",
                         "claim_id": claim.id,
+                        "page_label": claim.source_page_label,
+                        "char_start": claim.source_char_start,
+                        "char_end": claim.source_char_end,
                     }
                 )
 

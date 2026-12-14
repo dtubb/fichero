@@ -139,6 +139,7 @@ class DocumentSource(BaseModel):
     char_end: Optional[int] = None
     claim_id: Optional[str] = None  # the statement a "statement" source is
     page_number: Optional[int] = None  # 1-based; set for a page source whose document is a page
+    page_label: Optional[str] = None  # the page's own numbering, as the reader shows it
 
 
 class ChatRequest(BaseModel):
