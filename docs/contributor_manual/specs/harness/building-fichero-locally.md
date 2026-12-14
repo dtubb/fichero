@@ -5431,7 +5431,8 @@ The manager:
   and `fichero-builder/tests/test_status_page.py::test_status_reports_the_days_alerts_per_landing_without_those_a_rule_answered_and_its_auto_rows_per_landing`
   (alerts per landing in `status`). Owed: a step out of fix rounds is parked with one alert
   (`test_loop.py::test_a_step_red_over_two_sessions_is_sent_max_rounds_times_then_parked_with_every_finding_in_one_alert`),
-  not taken by the next model tier, and alerts per landing is not yet in the nightly report.
+  not taken by the next model tier. Built (#6589): alerts per landing is in `builder nightly-status`
+  (`fichero-builder/tests/test_nightly.py::test_status_gives_each_nights_alerts_per_landing_without_those_a_rule_answered`).
   (#6589) → #6893
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 - `local.scale.inherited-red-blocks-no-lane` [OK] — a test the lane did not change that is red on its base and on its
