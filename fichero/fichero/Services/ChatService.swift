@@ -56,22 +56,6 @@ class ChatService {
         }
     }
 
-    // MARK: - Providers
-
-    /// List available LLM providers.  GET /api/chat/providers
-    func listProviders() async throws -> [LLMProvider] {
-        // Providers are app-wide (not per-library), so no library path header needed
-        let response = try await client.api.listProvidersApiChatProvidersGet(.init())
-
-        switch response {
-        case .ok(let okResponse):
-            let providers = try okResponse.body.json
-            return providers.items.map { convertToLLMProvider($0) }
-        default:
-            throw ChatServiceError.unexpectedResponse
-        }
-    }
-
     // MARK: - Text Extraction
 
     /// Extract text from documents (populates page_content for search/chat).  POST /api/chat/extract-text
@@ -135,25 +119,6 @@ class ChatService {
             auditId: call.auditId,
             isMutation: call.isMutation,
             status: ToolCall.Status(rawValue: call.status ?? "ok") ?? .succeeded
-        )
-    }
-
-    /// Convert generated ProviderInfo to app LLMProvider
-    private func convertToLLMProvider(_ provider: Components.Schemas.ProviderInfo) -> LLMProvider {
-        // Capability comes from the server (#4187) — the engine resolves the
-        // tri-state per-model fallback; never re-derive it client-side.
-        LLMProvider(
-            id: provider.id,
-            name: provider.name,
-            models: provider.models,
-            available: provider.available,
-            supportsVision: provider.supportsVision ?? false,
-            modelDetails: (provider.modelDetails ?? []).map {
-                LLMProviderModelDetail(
-                    modelId: $0.modelId,
-                    supportsVision: $0.supportsVision ?? false
-                )
-            }
         )
     }
 
