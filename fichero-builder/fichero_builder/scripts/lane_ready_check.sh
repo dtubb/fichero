@@ -16,12 +16,16 @@ run_lint() {  # $1 = ruff|swiftlint, file names on stdin: the ratchet runs from 
   rm -rf "$d"; return $rc
 }
 
-run_fast_guards() {  # prints each red guard with its output tail; returns 1 if any is red
-  # tomllib is Python 3.11+: the system python3 may be older, so take the first interpreter that has it
+find_py() {  # prints the first interpreter with tomllib (Python 3.11+: the system python3 may be older)
   local py
   for py in "${FICHERO_PYTHON_BIN:-}" python3.13 python3.12 python3.11 python3; do
-    [ -n "$py" ] && command -v "$py" >/dev/null && "$py" -c 'import tomllib' 2>/dev/null && break; py=""; done
-  [ -n "$py" ] || { echo "FAIL: no python with tomllib (3.11+) to read pipeline/projects/fichero.toml"; return 1; }
+    [ -n "$py" ] && command -v "$py" >/dev/null && "$py" -c 'import tomllib' 2>/dev/null && { echo "$py"; return 0; }; done
+  return 1
+}
+
+run_fast_guards() {  # prints each red guard with its output tail; returns 1 if any is red
+  local py
+  py=$(find_py) || { echo "FAIL: no python with tomllib (3.11+) to read pipeline/projects/fichero.toml"; return 1; }
   "$py" - <<'PYEOF'
 import glob, os, subprocess, sys, tomllib
 cfg = tomllib.load(open("pipeline/projects/fichero.toml", "rb"))
@@ -102,6 +106,16 @@ check() {  # check <rev> -> prints FAIL lines, returns count
   # skip list in pipeline/projects/fichero.toml, read from there so no second list is kept here. 60 s each.
   if [ "$rev" = HEAD ] && [ -z "${NO_GUARDS:-}" ]; then
     out=$(run_fast_guards) || { echo "$out"; fails=$((fails+1)); }; fi
+  # 4c. requirements.txt follows pyproject.toml (#6589): when either is in the diff, rewrite requirements.txt from pyproject
+  # with --fix (the train-side guard stays a plain check); a rewrite is left in the tree for the worker to commit
+  if [ "$rev" = HEAD ] && git diff --name-only "$base" "$rev" -- fichero-server/pyproject.toml fichero-server/requirements.txt | grep -q . \
+     && [ -f scripts/check_requirements_matches_pyproject.py ]; then
+    local fpy
+    if ! fpy=$(find_py); then echo "FAIL: no python with tomllib (3.11+) to run check_requirements_matches_pyproject.py --fix"; fails=$((fails+1))
+    elif ! out=$("$fpy" scripts/check_requirements_matches_pyproject.py --fix 2>&1); then
+      echo "FAIL: check_requirements_matches_pyproject.py --fix could not make requirements.txt match pyproject.toml"; echo "$out" | tail -20; fails=$((fails+1))
+    elif ! git diff --quiet -- fichero-server/requirements.txt; then
+      echo "FAIL: fichero-server/requirements.txt did not match pyproject.toml; scripts/check_requirements_matches_pyproject.py --fix rewrote it: commit that rewrite, then run this check again"; fails=$((fails+1)); fi; fi
   # 5. a source change comes with a test change
   local src tst
   src=$(git diff --name-only "$base" "$rev" -- 'fichero-server/src/*.py' 'fichero/fichero/*.swift' | head -1)
