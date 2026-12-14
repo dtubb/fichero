@@ -11,6 +11,17 @@ enum PageNamesChecked {
     static let markStepName = "Mark Names Checked"
     static let clearStepName = "Clear Names Checked Mark"
 
+    /// What Page > Names Checked on This Page acts on: the page, whether it carries the mark, and the toggle.
+    struct Target: Equatable {
+        let documentId: String
+        let isMarked: Bool
+        let toggle: () -> Void
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.documentId == rhs.documentId && lhs.isMarked == rhs.isMarked
+        }
+    }
+
     struct Mark: Equatable {
         let author: String
         let time: Date?
