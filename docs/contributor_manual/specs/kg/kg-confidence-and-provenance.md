@@ -856,7 +856,7 @@ the trainer its Step 6.2 starts. Each step is one builder step of at most 25 fil
 - Tests: fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py
 - Size: S
 
-- test: `test_precision_from_review_decisions.py` in fichero-server/tests/unit/kg/ (per maker and kind: verified, rejected, merged and the precision on the reviewed, with its count; an unreviewed maker reads "not reviewed"; the same for curated and rejected statements)
+- test: `test_precision_from_review_decisions.py` in fichero-server/tests/unit/knowledge/ (per maker and kind: verified, rejected, merged and the precision on the reviewed, with its count; an unreviewed maker reads "not reviewed"; the same for curated and rejected statements)
 
 #### Step 8.2 — a page marked checked for names; the names set, one file with a manifest (#5545, #5536)
 - Behaviours: `kg.teach.page-is-checked-for-names`, `kg.teach.names-set-from-corrections`, `kg.teach.teacher-names-must-stand-on-the-page`
