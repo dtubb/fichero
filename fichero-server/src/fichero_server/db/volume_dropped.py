@@ -16,7 +16,6 @@ from pathlib import Path
 
 import duckdb
 
-from fichero_server.core import failure_ledger
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +81,8 @@ def outage(db_path: str | Path, exc: BaseException) -> LibraryVolumeNotReachable
     if first:
         logger.error('The engine can\'t reach the disk of the library "%s" (an external drive may have disconnected): %s',
                      name, str(exc).splitlines()[0][:200])
+    from fichero_server.core import failure_ledger  # lazy (#3950)
+
     failure_ledger.note(AREA, name, "IOException",
                         sentence=f'The engine can\'t reach the disk of the library "{name}"', at_once=True)
     return LibraryVolumeNotReachable(name)
