@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One model's tile in a grid of cards (`models.cards.one-card-view`, #6588): its name, who made it, what it can do as
 /// Settings' capability chips, its size or price, and its one state. Selecting it shows the full card in the Inspector.
-struct ModelsCardTile: View {
+struct ModelsCardTileView: View {
     let card: ModelsCard
     let isSelected: Bool
 
@@ -41,11 +41,11 @@ struct ModelsCardTile: View {
 
 #Preview("A card, on this Mac and to download") {
     HStack {
-        ModelsCardTile(card: ModelsCard(
+        ModelsCardTileView(card: ModelsCard(
             id: "a", title: "CATMuS Medieval", madeBy: "Benjamin Kiessling and contributors", note: nil,
             capabilities: ["segmentation"], size: "16 MB", price: nil, licence: "CC-BY 4.0", link: nil, state: .onThisMac,
             removal: nil), isSelected: true)
-        ModelsCardTile(card: ModelsCard(
+        ModelsCardTileView(card: ModelsCard(
             id: "b", title: "TRIDIS v2", madeBy: nil, note: nil, capabilities: [], size: "64 MB", price: nil, licence: nil,
             link: nil, state: .download("64 MB"), removal: nil), isSelected: false)
     }

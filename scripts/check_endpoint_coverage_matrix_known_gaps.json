@@ -158,14 +158,6 @@
     "action": "framework.delete",
     "surface_home": "unclear"
   },
-  "DELETE /api/hpc/clusters/{cluster_id}": {
-    "class": "app-todo",
-    "area": "models",
-    "why": "a cluster's detail, key, test and removal",
-    "spec": "docs/contributor_manual/specs/ui/models-and-compute-window.md",
-    "surface": "Models window, Clusters rows",
-    "surface_home": "drafted"
-  },
   "DELETE /api/library/links/{link_id}": {
     "class": "remove",
     "area": "sources",
