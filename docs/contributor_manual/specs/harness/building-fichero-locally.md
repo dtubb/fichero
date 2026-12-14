@@ -5969,12 +5969,13 @@ Running at once:
   watch runs every test. Needed: the whole-tests rung measured a median of 277 s over 20 trains (2026-12-13 18:49 to
   2026-12-14 08:52; min 44 s, max 578 s), over the 3 min bar. Built behind `[check].tests_by_reach` (off in the committed
   harness.toml): the map is `fichero_builder/affected.py` (changed source file -> the test files that import it, directly or
-  through another module, cached by blob sha); a file that imports by a computed name (`importlib`, `__import__`, an entry
-  point) is unplaced, and a diff that touches a conftest, a pytest or pyproject config, a requirements file, a fixture, test
-  data, a migration, or an unplaced file selects the whole suite. The train's whole-tests rung (`train.whole_on`,
+  through another module, cached by blob sha); a file that loads modules by a computed name (`importlib`, `__import__`, an entry
+  point) counts as importing every module under its own source root, so a change to a module it could load reaches the
+  loader's tests (the cache carries a version, so edges written before this tag are rebuilt); a diff that touches a conftest, a
+  pytest or pyproject config, a requirements file, a fixture, test data or a migration selects the whole suite. The train's whole-tests rung (`train.whole_on`,
   `check_tool.reach_plan`) runs, for each owed dir, the reached test files and `[check].always_tests`; a `[check.whole_tests]`
   file entry (a test that reads the tree) always runs; its row says `tests-by-reach: N test file(s) ran, M left out`, or
-  names why the whole suite ran. Key off: whole dirs as before. Replay before the key goes on:
+  names why the whole suite ran; a diff that reaches no test of the owed dirs is green with nothing run, and only the tip watch (when built) would catch a miss. Key off: whole dirs as before. Replay before the key goes on:
   `python -m fichero_builder.affected replay <rows.json> --repo <dir>` (rows `{step, parent, sha, red_alone}` of the last 100
   landed steps; exits 1 on a step whose selection lacks a test that was red on it alone; the replay itself is tested with
   fixture rows, the CLI has not been run on real rows). Tests: `fichero-builder/tests/test_tests_by_reach.py`. Serves: fast.
