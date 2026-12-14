@@ -183,3 +183,25 @@ extension WorkflowRunProviderCacheTests {
         XCTAssertEqual(cache.providers.first?.models, ["Chandra-OCR"])
     }
 }
+
+// MARK: - #6962: sidebar rows must not observe AppState
+
+extension WorkflowRunProviderCacheTests {
+    /// 204 rows each reading AppState relay out on every selection flip, so the
+    /// row warms the cache through the provider service the cache already holds.
+    func testSidebarRowWarmsCacheWithoutObservingAppState() throws {
+        let dir = AppSource.root().appendingPathComponent("Views/Sidebar/ItemRow")
+        for name in ["SidebarItemRow.swift", "SidebarItemRow+Presentation.swift"] {
+            let source = try String(contentsOf: dir.appendingPathComponent(name), encoding: .utf8)
+            XCTAssertFalse(source.contains("AppState"), "\(name) must not read AppState")
+            XCTAssertFalse(source.contains("appState"), "\(name) must not read appState")
+        }
+    }
+
+    func testEnsureLoadedWithoutProviderServiceFailsLoudly() async {
+        let cache = WorkflowRunProviderCache()
+        await cache.ensureLoaded()
+        XCTAssertTrue(cache.lastLoadFailed)
+        XCTAssertFalse(cache.loaded)
+    }
+}
