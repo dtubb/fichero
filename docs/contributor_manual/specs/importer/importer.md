@@ -172,6 +172,8 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `test_a_real_pdf_split_without_kreuzberg_has_the_page_count_and_each_pages_own_text` in
   `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`;
   `fichero-server/tests/unit/media/test_pdf_text.py` for the reader (`media/pdf_text.py`).
+  *Built:* PyMuPDF is out of `fichero-server/pyproject.toml`, `requirements.txt` and `uv.lock`, and no module under
+  `fichero-server/src` or `fichero-server/tests` imports `fitz` or `pymupdf`.
 - `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
   missing library is a PDF with no text and no reason.
