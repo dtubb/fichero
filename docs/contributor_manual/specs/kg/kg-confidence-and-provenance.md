@@ -655,7 +655,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   and a teacher run for names as a step with a sample (`distill.loop.teacher-any-step`).
   *Test (to write):* test_teacher_names_grounded_share.py (a fake teacher returns ten names, two respelled: eight
   mentions, two unanchored, "2 of 10 not on the page" on the run).
-- `kg.teach.names-scorer` — **[GAP]** (#5545) engine. One function scores names for every candidate, in the bake-off
+- `kg.teach.names-scorer` — **[OK]** (#5545) engine. One function scores names for every candidate, in the bake-off
   and after training (`training.eval.names-precision-recall` is this line's figure): a predicted mention is right when
   its start, its end and its kind all match a checked one; precision, recall and F1 per kind and over all, each with
   the number of checked mentions it rests on, and a kind with fewer than 20 checked mentions reads "too few to judge"
@@ -663,15 +663,15 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   boundary habit is told from a miss. The spread of F1 over three held-out splits is the names noise band, as the
   readers' is (`training.regression.noise-band-one-number`). *Test (to write):* test_names_scorer.py (a perfect, a
   boundary-off-by-one, a wrong-kind and an empty prediction each give their known figures; a kind with five
-  mentions reads too few).
-- `kg.teach.names-error-table` — **[GAP]** (#5545) engine. With every names score comes a table of what went wrong,
+  mentions reads too few). Built: tested by fichero-server/tests/unit/kg/test_names_scorer.py: `knowledge/names_scorer.score_names` and `noise_band`; `ranking_f1` is the strict F1 over the judged kinds only.
+- `kg.teach.names-error-table` — **[OK]** (#5545) engine. With every names score comes a table of what went wrong,
   each row with its count and three examples a person can open on the page: the wrong kind (the right stretch, named a
   place when it is a person); the wrong boundary (a title or an office taken into the name, a surname cut); invented
   (a stretch that overlaps no checked name: a role, a common noun, a date); missed entirely; and, for a language
   model, a name it returned that is not written on the page. The table is per kind and per text class, kept with the
   run, and is what the step card shows under the figures (`training.errors.*` in
   `compute/training-and-evaluation.md` is the readers' form of the same idea). *Test (to write):*
-  test_names_error_table.py (one fixture page with one error of each kind: five rows of one, each with its example).
+  test_names_error_table.py (one fixture page with one error of each kind: five rows of one, each with its example). Built: tested by fichero-server/tests/unit/kg/test_names_error_table.py: the table comes from `score_names` (`errors.table` over all kinds, `errors.by_kind`, up to three examples a row); the step card showing it is not built.
 - `kg.teach.spacy-trained-on-this-mac` — **[GAP]** (#5536) engine. The names trainer for a tagger is spaCy, trained
   whole on this Mac as a job in the local machine-learning lane (`compute.tune.on-this-mac`), from the language's
   stock pipeline when one is installed and from an empty one otherwise, with the project's kinds as its labels; it
@@ -718,13 +718,13 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   figure. Teaching an embedder on these pairs is the vectors row of `compute/distillation.md` and is not scheduled before the scorer
   shows the stock embedder losing to the rules. *Test (to write):* test_linking_set_and_scorer.py (three merges, one
   split and one rejected proposal: five pairs with their truth; a resolver proposing the split pair loses precision).
-- `kg.teach.cheapest-as-good-is-offered` — **[GAP]** (#5941, #6385) engine. For each of the three steps the
+- `kg.teach.cheapest-as-good-is-offered` — **[PARTIAL]** (#5941, #6385) engine. For each of the three steps the
   candidates measured on the same held-out pages are listed with score, the seconds a page takes here, the memory
   they hold and the cost of the whole project, and the one offered is the cheapest whose score is within the noise
   band of the best (the readers' rule, `recipes/bakeoff.recommend`, with the names scorer in place of CER); the
   sentence says so ("as good as the hosted model on 40 pages, free, 0.02 s a page"). A person may choose any other.
   *Test (to write):* test_names_cheapest_as_good.py (a tagger within the band of a hosted model is offered; one
-  outside it is listed, not offered).
+  outside it is listed, not offered). Built for names: tested by fichero-server/tests/unit/kg/test_names_cheapest_as_good.py: `knowledge/names_scorer.offer` through `recipes/bakeoff.recommend`. Not built: the statements and linking steps' candidates (Steps 8.5 and 8.6) and the project cost per candidate from a run.
 - `kg.teach.runs-anywhere-and-is-published` — **[GAP]** (#5971, #5240) engine. A trained tagger is a folder that runs
   wherever the engine runs, the remote runner included; an adapter runs under MLX on a Mac and under transformers
   elsewhere, and its card names both builds (`compute.engine.same-card-resolves-by-platform`). Publishing either to
@@ -886,7 +886,7 @@ Order: the mark as a route with its audit row and its clearing when the page's t
 
 #### Step 8.3 — the names scorer and its error table, through the one comparison path (#5545)
 - Behaviours: `kg.teach.names-scorer`, `kg.teach.names-error-table`, `kg.teach.cheapest-as-good-is-offered`
-- Tests: test_names_scorer.py (not yet written), test_names_error_table.py (not yet written), test_names_cheapest_as_good.py (not yet written)
+- Tests: fichero-server/tests/unit/kg/test_names_scorer.py, test_names_error_table.py, test_names_cheapest_as_good.py
 - Depends on: 8.2
 - Size: M
 
