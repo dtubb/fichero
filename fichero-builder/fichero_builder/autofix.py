@@ -175,8 +175,11 @@ def fix_hints(text: str, read, regen: tuple = (), contract_guards: tuple = (), i
     return list(dict.fromkeys(hints))
 
 
-CLASSES = ("known-gaps-now-clean", "ratchet-baseline-lower", "openapi-regen", "spec-change-trailer")  # [check].autofix names these and nothing else
+CLASSES = ("known-gaps-now-clean", "ratchet-baseline-lower", "openapi-regen", "spec-change-trailer", "requirements-regen")  # [check].autofix names these and nothing else
 KNOWN_GAPS_GUARD = "check_endpoint_coverage_matrix.py"
+REQUIREMENTS_GUARD = "check_requirements_matches_pyproject.py"
+REQUIREMENTS_RED = re.compile(r"MISSING from requirements\.txt|but NOT in pyproject|specifier mismatch")  # the plain guard's own lines
+REQUIREMENTS_FILE = "fichero-server/requirements.txt"
 RATCHET_RED = re.compile(r"down to (\d+) \(baseline (\d+)\)[^\n]*--update-baseline")
 RATCHET_FILE = re.compile(r"\.json$")  # ponytail: a ratchet's baseline is a JSON file; upgrade: the guard names its file
 DROP_KEYS = ("import json,sys; p=sys.argv[1]; d=json.load(open(p)); [d.pop(k) for k in sys.argv[2:]]; "
@@ -196,6 +199,8 @@ def plan(classes, text: str, brief: str, read, regen: tuple = (), contract_guard
                         "allowed": (data,)})
         if "ratchet-baseline-lower" in classes and (m := RATCHET_RED.search(said)) and int(m[1]) < int(m[2]):
             out.append({"class": "ratchet-baseline-lower", "rung": script, "cmds": ["{python} " + shlex.quote(script) + " --update-baseline"], "allowed": RATCHET_FILE})
+        if "requirements-regen" in classes and script.endswith(REQUIREMENTS_GUARD) and REQUIREMENTS_RED.search(said):
+            out.append({"class": "requirements-regen", "rung": script, "cmds": ["{python} " + shlex.quote(script) + " --fix"], "allowed": (REQUIREMENTS_FILE,)})
         if "openapi-regen" in classes and regen and (script in contract_guards or (REGEN_RED.search(said) and re.search(r"contract|openapi|embed|generated", script))):
             out.append({"class": "openapi-regen", "rung": script, "cmds": list(regen), "allowed": None})
         if "spec-change-trailer" in classes and "Spec-change:" in said and "check_spec_acceptance" in script:

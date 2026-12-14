@@ -25,8 +25,15 @@ in requirements.txt, not requirement lines, so they are invisible here.
 Usage:
     scripts/check_requirements_matches_pyproject.py
     scripts/check_requirements_matches_pyproject.py --list
+    scripts/check_requirements_matches_pyproject.py --fix
     scripts/check_requirements_matches_pyproject.py --help
+
+--fix rewrites requirements.txt so its requirement lines match the union: a line
+whose specifier differs is replaced (its inline comment stays), a line pyproject
+does not declare is dropped, a missing dependency is appended. The header and
+every comment line stay. A file that already matches is not written.
 """
+
 from __future__ import annotations
 
 import re
@@ -69,7 +76,7 @@ def _parse_requirement(spec: str) -> tuple[str, str] | None:
         return None
     match = _NAME_END.search(text)
     raw_name = text[: match.start()] if match else text
-    remainder = text[len(raw_name):].strip()
+    remainder = text[len(raw_name) :].strip()
     canonical = _canonical_name(raw_name)
     normalized = f"{canonical} {remainder}".strip()
     # Squeeze internal whitespace so `es_core_news_sm @ https://...` compares
@@ -78,8 +85,8 @@ def _parse_requirement(spec: str) -> tuple[str, str] | None:
     return canonical, normalized
 
 
-def _load_pyproject_union() -> tuple[dict[str, str], list[str]]:
-    """Union of the three dependency lists; report intra-pyproject conflicts."""
+def _load_pyproject_union() -> tuple[dict[str, str], list[str], dict[str, str]]:
+    """Union of the three dependency lists, the intra-pyproject conflicts, and each dependency as pyproject spells it."""
     data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
     project = data.get("project", {})
     briefcase_app = (
@@ -99,6 +106,7 @@ def _load_pyproject_union() -> tuple[dict[str, str], list[str]]:
     }
 
     union: dict[str, str] = {}
+    raw: dict[str, str] = {}
     origin: dict[str, str] = {}
     conflicts: list[str] = []
     for block, entries in lists.items():
@@ -114,8 +122,9 @@ def _load_pyproject_union() -> tuple[dict[str, str], list[str]]:
                 )
                 continue
             union.setdefault(name, normalized)
+            raw.setdefault(name, entry.strip())
             origin.setdefault(name, block)
-    return union, conflicts
+    return union, conflicts, raw
 
 
 def _load_requirements() -> dict[str, str]:
@@ -127,6 +136,30 @@ def _load_requirements() -> dict[str, str]:
         name, normalized = parsed
         result[name] = normalized
     return result
+
+
+def _fixed_requirements(
+    text: str, expected: dict[str, str], raw: dict[str, str]
+) -> str:
+    """requirements.txt text with its requirement lines made to match the union; comments and blank lines are kept."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for line in text.splitlines():
+        parsed = _parse_requirement(line)
+        if parsed is None:
+            out.append(line)
+            continue
+        name, normalized = parsed
+        if name not in expected or name in seen:
+            continue  # not declared by pyproject (or a repeat): the line goes
+        seen.add(name)
+        if normalized == expected[name]:
+            out.append(line)
+            continue
+        comment = line.partition("#")[1:]
+        out.append(raw[name] + ("  #" + comment[1] if comment[0] else ""))
+    out.extend(raw[name] for name in raw if name not in seen)
+    return "\n".join(out) + "\n"
 
 
 def main() -> int:
@@ -141,7 +174,23 @@ def main() -> int:
         print(f"ERROR: {REQUIREMENTS.relative_to(ROOT)} not found\n{REGEN_HINT}")
         return 1
 
-    expected, conflicts = _load_pyproject_union()
+    expected, conflicts, raw = _load_pyproject_union()
+    if "--fix" in sys.argv[1:]:
+        if conflicts:
+            print("ERROR: pyproject disagrees with itself; --fix cannot pick a side:")
+            for line in conflicts:
+                print(f"      {line}")
+            return 1
+        before = REQUIREMENTS.read_text(encoding="utf-8")
+        if _load_requirements() == expected:
+            print("requirements.txt already matches pyproject; left alone.")
+            return 0
+        after = _fixed_requirements(before, expected, raw)
+        REQUIREMENTS.write_text(after, encoding="utf-8")
+        print(
+            f"requirements.txt rewritten to match pyproject ({len(expected)} dep(s)); commit it."
+        )
+        return 0
     actual = _load_requirements()
 
     if "--list" in sys.argv[1:]:
@@ -153,9 +202,7 @@ def main() -> int:
     missing = sorted(name for name in expected if name not in actual)
     extra = sorted(name for name in actual if name not in expected)
     mismatched = sorted(
-        name
-        for name in expected
-        if name in actual and expected[name] != actual[name]
+        name for name in expected if name in actual and expected[name] != actual[name]
     )
 
     print("requirements.txt / pyproject sync guardrail:")
