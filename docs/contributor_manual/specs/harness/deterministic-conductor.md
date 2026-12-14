@@ -360,12 +360,12 @@ merged (2026-10-25): the merged ids are listed under "Merged ids" at the end of 
   `scripts/check_requirements_matches_pyproject.py --fix` rewrites the requirement lines of `requirements.txt` to the
   pyproject union (project dependencies plus the two briefcase `requires` blocks): a changed specifier is replaced, a line
   pyproject does not declare is dropped, a missing dependency is appended; the header and every comment stay, and a file
-  that already matches is not written. Without `--fix` the script is the same plain check. When either file is in the
-  diff, the ready check (`scripts/lane_ready_check.sh`, which has no autofix path of its own) runs `--fix`; a rewrite makes
-  it NOT READY with the instruction to commit the rewrite. The train-side guard run stays a plain check, never loosened.
+  that already matches is not written. Without `--fix` the script is the same plain check. The ready check runs no fix:
+  the builder's autofix loop does (`local.autofix.classes`, class `requirements-regen`): when the guard's plain run
+  prints a mismatch, the loop runs `--fix`, may change only `fichero-server/requirements.txt`, and commits the result.
+  The train-side guard run stays a plain check, never loosened.
   Tests: `fichero-builder/tests/test_requirements_fix.py`,
-  `fichero-builder/tests/test_ready_trailers.py::test_a_pyproject_change_that_leaves_requirements_behind_is_rewritten_and_not_ready_until_committed`,
-  `fichero-builder/tests/test_ready_trailers.py::test_a_pyproject_change_with_requirements_in_step_is_ready_and_leaves_the_file_alone`.
+  `fichero-builder/tests/test_autofix.py::test_a_requirements_red_runs_the_guards_fix_and_may_change_only_requirements_txt`.
 - (moved) pipeline.test-red-on-base → `building-fichero-locally.md` (Phase 0, 2026-11-18)
 - `pipeline.quick-checks-per-item` [PARTIAL] (#6116) — each item, in order, stopping at the first red: the ready check,
   the test files the spec's Test matrix and the issue name (red on base, green on the branch), `scripts/gate part`
