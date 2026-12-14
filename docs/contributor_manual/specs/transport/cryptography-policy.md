@@ -168,17 +168,20 @@ Every open line names its test, and none of the test files exists yet unless the
 
 ### The cluster key
 
-- `crypto.ssh.key-type-by-capability` [GAP] (#5238) — a new cluster key's type is chosen from what the system
-  `ssh-keygen` can make and the cluster accepts, strongest first, and the key's file records its type: the name
-  `id_ed25519` stops being a constant. Today the choice is Ed25519 everywhere; this spec names no post-quantum SSH
-  key type, because neither the advisory nor the OpenSSH release notes were read. Test (to write):
+- `crypto.ssh.key-type-by-capability` [OK] (#5238) — a new cluster key's type is chosen from what the system
+  `ssh -Q key` and `ssh-keygen` can make, strongest first: the ML-DSA hybrid (named as `ssh -Q key` lists it),
+  ECDSA P-384, RSA 3072, Ed25519. An explicit type may be passed to the make route; the response names the type
+  made and says Ed25519 is the weakest accepted choice. The key's file records its type (`id_mldsa`, `id_ecdsa`,
+  `id_rsa`, `id_ed25519`); an existing `id_ed25519` is still found and never renamed. Test:
   `test_cluster_key_type.py` in `fichero-server/tests/unit/remote_read/`.
-- `crypto.ssh.replace-key` [GAP] (#5238) — the person replaces a cluster's key: Fichero makes the new pair, shows
-  the public half to add at the cluster, tests the connection with it, and only then removes the old pair. A failed
-  test leaves the old key in use and says so. Test (to write): the same `test_cluster_key_type.py`.
-- `crypto.ssh.test-connection-says-the-exchange` [GAP] (#5238) — Test Connection reports the key exchange the system
-  `ssh` negotiated with the cluster and whether it is a post-quantum hybrid, read from `ssh`'s own output. Test (to
-  write): the same `test_cluster_key_type.py`.
+- `crypto.ssh.replace-key` [OK] (#5238) — the person replaces a cluster's key: `POST .../key/replace` makes the
+  new pair beside the old and returns the public half to add at the cluster; `POST .../key/replace/confirm` logs in
+  with the new key on its own connection and only then removes the old pair. A failed login leaves the old key in
+  use and says why; each step is audited. Test: the same `test_cluster_key_type.py`. The app's button and the CLI
+  and MCP commands are the client half, not yet built.
+- `crypto.ssh.test-connection-says-the-exchange` [OK] (#5238) — the live cluster check reports the key exchange the
+  system `ssh` negotiated (read from one `ssh -v` run, nothing forced) and whether it is a post-quantum hybrid (name
+  contains mlkem or sntrup). Test: the same `test_cluster_key_type.py`.
 
 ### The update path
 

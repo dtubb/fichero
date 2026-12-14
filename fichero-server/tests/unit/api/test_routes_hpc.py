@@ -218,7 +218,7 @@ class TestMakeTheKey:
             pytest.skip("no ssh-keygen here")
         monkeypatch.setenv("FICHERO_BASE_PATH", str(tmp_path))
         cid = client.post("/api/hpc/clusters", json=_cluster_body()).json()["cluster_id"]
-        r = client.post(f"/api/hpc/clusters/{cid}/key/make")
+        r = client.post(f"/api/hpc/clusters/{cid}/key/make", json={"key_type": "ed25519"})
         assert r.status_code == 200, r.text
         public = r.json()["public_key"]
         assert public.startswith("ssh-ed25519 ") and "PRIVATE" not in r.text

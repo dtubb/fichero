@@ -423,11 +423,19 @@ async def delete_cluster_key(
 class HpcPublicKey(BaseModel):
     cluster_id: str
     public_key: str = Field(description="To add to the person's own cluster account (CCDB on the Alliance).")
+    key_type: str = Field(default="", description="The type made: `mldsa`, `ecdsa-p384`, `rsa-3072` or `ed25519`.")
+    note: str = Field(default="", description="Said when the type is the weakest accepted choice (Ed25519).")
+
+
+class HpcMakeKey(BaseModel):
+    key_type: Optional[str] = Field(default=None, description="Force a type for a cluster that refuses the default; "
+                                    "left out, the strongest type this machine's ssh can make.")
 
 
 @router.post("/clusters/{cluster_id}/key/make", response_model=HpcPublicKey)
 async def make_cluster_key(
     cluster_id: str,
+    body: HpcMakeKey | None = None,
     _owner: None = Depends(_require_owner_or_bootstrap),
     app_db: AppDatabase = Depends(get_app_database),
 ) -> HpcPublicKey:
@@ -439,12 +447,67 @@ async def make_cluster_key(
 
     _require_cluster(app_db, cluster_id)
     try:
-        public = await asyncio.to_thread(make, cluster_id)
+        made = await asyncio.to_thread(make, cluster_id, body.key_type if body else None)
     except KeyExists as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=500 if isinstance(exc, RuntimeError) else 400, detail=str(exc)) from exc
-    return HpcPublicKey(cluster_id=cluster_id, public_key=public)
+    return HpcPublicKey(cluster_id=cluster_id, public_key=made.public_key, key_type=made.key_type, note=made.note)
+
+
+def _audit_key(app_db: AppDatabase, cluster_id: str, action: str, **params: str) -> None:
+    from datetime import datetime, timezone
+
+    from fichero_server.models import ActionAudit
+
+    app_db.save_action_audit(ActionAudit(action_name=action, actor="owner", target_ids=[cluster_id],
+                                               params=params, created_at=datetime.now(timezone.utc)))
+
+
+@router.post("/clusters/{cluster_id}/key/replace", response_model=HpcPublicKey)
+async def start_replace_cluster_key(
+    cluster_id: str,
+    body: HpcMakeKey | None = None,
+    _owner: None = Depends(_require_owner_or_bootstrap),
+    app_db: AppDatabase = Depends(get_app_database),
+) -> HpcPublicKey:
+    """Replace Key, step 1 (`crypto.ssh.replace-key`): make a second pair beside the first and return its public
+    half to add at the cluster. The old key stays in use."""
+    import asyncio
+
+    from fichero_server.remote_read.ssh_prompts import ReplaceFailed, start_replace_key
+
+    _require_cluster(app_db, cluster_id)
+    try:
+        made = await asyncio.to_thread(start_replace_key, cluster_id, body.key_type if body else None)
+    except ReplaceFailed as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=500 if isinstance(exc, RuntimeError) else 400, detail=str(exc)) from exc
+    _audit_key(app_db, cluster_id, "hpc.key.replace.start", key_type=made.key_type)
+    return HpcPublicKey(cluster_id=cluster_id, public_key=made.public_key, key_type=made.key_type, note=made.note)
+
+
+@router.post("/clusters/{cluster_id}/key/replace/confirm", response_model=HpcPublicKey)
+async def finish_replace_cluster_key(
+    cluster_id: str,
+    _owner: None = Depends(_require_owner_or_bootstrap),
+    app_db: AppDatabase = Depends(get_app_database),
+) -> HpcPublicKey:
+    """Replace Key, step 2: log in with the new key; only if that works is the old pair deleted. A failed login
+    answers 409 with the reason and leaves the old key in use."""
+    import asyncio
+
+    from fichero_server.remote_read.ssh_prompts import ReplaceFailed, finish_replace_key, prompt_broker, public_key
+
+    cfg = _require_cluster(app_db, cluster_id)
+    try:
+        kind = await asyncio.to_thread(finish_replace_key, cluster_id, cfg, prompts=prompt_broker())
+    except ReplaceFailed as exc:
+        _audit_key(app_db, cluster_id, "hpc.key.replace.failed", reason=str(exc)[:300])
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    _audit_key(app_db, cluster_id, "hpc.key.replace.done", key_type=kind)
+    return HpcPublicKey(cluster_id=cluster_id, public_key=public_key(cluster_id) or "", key_type=kind)
 
 
 @router.get("/clusters/{cluster_id}/key/public", response_model=HpcPublicKey)
@@ -524,6 +587,8 @@ class HpcCheckResponse(BaseModel):
     cluster_id: str
     ok: bool = Field(description="True only if every step passed just now.")
     steps: list[HpcCheckStep]
+    kex: str = Field(default="", description="The key exchange `ssh` negotiated with the cluster, from `ssh -v`.")
+    post_quantum: bool = Field(default=False, description="True when that exchange is a post-quantum hybrid.")
 
 
 def _shell_for(cfg: HpcClusterConfig, cluster_id: str):
@@ -551,7 +616,10 @@ async def check_cluster_live(
 
     cfg = _require_cluster(app_db, cluster_id)
     result = await asyncio.to_thread(check_cluster, _shell_for(cfg, cluster_id))
-    return HpcCheckResponse(cluster_id=cluster_id, **result)
+    from fichero_server.remote_read.ssh_prompts import negotiated_exchange
+
+    kex, post_quantum = await asyncio.to_thread(negotiated_exchange, cfg)
+    return HpcCheckResponse(cluster_id=cluster_id, kex=kex, post_quantum=post_quantum, **result)
 
 
 # ---------------------------------------------------------------------------

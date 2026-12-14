@@ -9,6 +9,7 @@ The cluster's private key is the one the app pushes from its Keychain into the e
 """
 from __future__ import annotations
 
+import dataclasses
 import itertools
 import json
 import os
@@ -183,8 +184,68 @@ def _checked(cluster_id: str) -> str:
     return cluster_id
 
 
+#: The key types Fichero can make, strongest first: name, file name, what `ssh -Q key` must list, `ssh-keygen` options.
+#: The hybrid's `-t` is the name `ssh -Q key` lists (never a hard-coded version).
+_KINDS: dict[str, tuple[str, str, list[str]]] = {
+    "mldsa": ("id_mldsa", "mldsa", []),
+    "ecdsa-p384": ("id_ecdsa", "ecdsa-sha2-nistp384", ["-t", "ecdsa", "-b", "384"]),
+    "rsa-3072": ("id_rsa", "ssh-rsa", ["-t", "rsa", "-b", "3072"]),
+    "ed25519": ("id_ed25519", "ssh-ed25519", ["-t", "ed25519"]),
+}
+_DEFAULT_FILE = "id_ed25519"
+
+
+def _listed_key_types() -> list[str]:
+    import subprocess
+
+    done = subprocess.run(["ssh", "-Q", "key"], capture_output=True, text=True, timeout=30)
+    if done.returncode:
+        raise RuntimeError(f"ssh -Q key failed: {done.stderr.strip()[:200]}")
+    return done.stdout.split()
+
+
+def _keygen_args(kind: str, listed: list[str]) -> list[str] | None:
+    """The `ssh-keygen` options for `kind`, or None when the local tools cannot make it."""
+    _file, needle, args = _KINDS[kind]
+    if kind == "mldsa":
+        name = next((t for t in listed if "mldsa" in t and "ed25519" in t), None)
+        return ["-t", name] if name else None
+    return args if needle in listed else None
+
+
+def choose_key_type(wanted: str | None = None) -> tuple[str, list[str]]:
+    """The type of a new cluster key and its `ssh-keygen` options: `wanted` if given, else the strongest the local
+    tools can make (`crypto.ssh.key-type-by-capability`)."""
+    if wanted is not None and wanted not in _KINDS:
+        raise ValueError(f"{wanted!r} is not a key type: use one of {', '.join(_KINDS)}")
+    listed = _listed_key_types()
+    for kind in [wanted] if wanted else list(_KINDS):
+        args = _keygen_args(kind, listed)
+        if args:
+            return kind, args
+    if wanted:
+        raise RuntimeError(f"this machine's ssh cannot make a {wanted} key; it can make: "
+                           f"{', '.join(k for k in _KINDS if _keygen_args(k, listed)) or 'none'}")
+    raise RuntimeError("this machine's ssh cannot make any key type Fichero supports")
+
+
+def _folder(cluster_id: str) -> Path:
+    return _keys_dir() / _checked(cluster_id)
+
+
 def cluster_key_path(cluster_id: str) -> Path:
-    return _keys_dir() / _checked(cluster_id) / "id_ed25519"
+    """The cluster's private key file: the one that exists (the file name records the type; an old `id_ed25519` is
+    still found), else where a pushed key goes."""
+    folder = _folder(cluster_id)
+    for file_name, _n, _a in _KINDS.values():
+        if (folder / file_name).exists():
+            return folder / file_name
+    return folder / _DEFAULT_FILE
+
+
+def cluster_key_type(cluster_id: str) -> str | None:
+    path = cluster_key_path(cluster_id)
+    return next((k for k, v in _KINDS.items() if v[0] == path.name), None) if path.exists() else None
 
 
 def store_cluster_key(cluster_id: str, private_key: str) -> Path:
@@ -203,34 +264,133 @@ class KeyExists(RuntimeError):
     """A key is already made for this cluster; replacing it silently would orphan the one in CCDB."""
 
 
-def make_cluster_key(cluster_id: str) -> str:
-    """Make the cluster's Ed25519 pair with the system `ssh-keygen`; the private half stays in the engine's folder
-    (0600), the public half is returned to be added in CCDB (`compute.secret.fichero-makes-the-key`)."""
+@dataclasses.dataclass(frozen=True)
+class MadeKey:
+    public_key: str
+    key_type: str
+    note: str = ""
+
+
+def _generate(cluster_id: str, path: Path, key_type: str | None) -> MadeKey:
     import subprocess
 
-    path = cluster_key_path(cluster_id)
-    if path.exists():
-        raise KeyExists(f"{cluster_id} already has a key: show its public half, or remove it first")
+    kind, args = choose_key_type(key_type)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(path.parent, 0o700)
-    done = subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", f"fichero-{cluster_id}", "-f", str(path)],
+    done = subprocess.run(["ssh-keygen", "-q", *args, "-N", "", "-C", f"fichero-{cluster_id}", "-f", str(path)],
                           capture_output=True, text=True, timeout=30)
     if done.returncode:
         raise RuntimeError(f"ssh-keygen failed: {done.stderr.strip()[:200]}")
     os.chmod(path, 0o600)
-    return public_key(cluster_id) or ""
+    note = ("Ed25519 is the weakest key type this engine accepts; use a stronger one if the cluster allows it."
+            if kind == "ed25519" else "")
+    return MadeKey(path.with_name(path.name + ".pub").read_text().strip(), kind, note)
+
+
+def make_cluster_key(cluster_id: str, key_type: str | None = None) -> MadeKey:
+    """Make the cluster's pair with the system `ssh-keygen`; the private half stays in the engine's folder
+    (0600), the public half is returned to be added in CCDB (`compute.secret.fichero-makes-the-key`)."""
+    if cluster_key_path(cluster_id).exists():
+        raise KeyExists(f"{cluster_id} already has a key: show its public half, or remove it first")
+    kind, _args = choose_key_type(key_type)
+    return _generate(cluster_id, _folder(cluster_id) / _KINDS[kind][0], kind)
+
+
+class ReplaceFailed(RuntimeError):
+    """The new key did not replace the old one; the old pair is still in use."""
+
+
+def _next_dir(cluster_id: str) -> Path:
+    return _folder(cluster_id) / "next"
+
+
+def pending_replace_key(cluster_id: str) -> str | None:
+    """The public half of a replacement made but not yet confirmed, or None."""
+    for file_name, _n, _a in _KINDS.values():
+        pub = _next_dir(cluster_id) / (file_name + ".pub")
+        if pub.exists():
+            return pub.read_text().strip()
+    return None
+
+
+def start_replace_key(cluster_id: str, key_type: str | None = None) -> MadeKey:
+    """Make a second pair beside the first (`crypto.ssh.replace-key`); the old pair stays in use until
+    `finish_replace_key` sees the new key log in."""
+    if not cluster_key_path(cluster_id).exists():
+        raise ReplaceFailed(f"{cluster_id} has no key to replace: make one first")
+    nxt = _next_dir(cluster_id)
+    shutil.rmtree(nxt, ignore_errors=True)
+    kind, _args = choose_key_type(key_type)
+    return _generate(cluster_id, nxt / _KINDS[kind][0], kind)
+
+
+def finish_replace_key(cluster_id: str, cluster, *, prompts=None) -> str:
+    """Log in with the new key (the one live login check, on its own connection so an open master of the old key
+    cannot answer for it); only then delete the old pair and move the new one in. On any failure the old pair is
+    left as it was. Returns the new key's type."""
+    import subprocess
+
+    from fichero_server.remote_read.slurm_target import SlurmError, SshShell
+
+    nxt = _next_dir(cluster_id)
+    new = next((nxt / f for f, _n, _a in _KINDS.values() if (nxt / f).exists()), None)
+    if new is None:
+        raise ReplaceFailed("no new key is waiting: start the replacement first")
+    with tempfile.TemporaryDirectory(prefix="fk") as control:
+        try:
+            shell = SshShell(cluster, new, Path(control))
+            try:
+                shell.open_master(prompts=prompts)
+            finally:
+                subprocess.run(["ssh", "-o", f"ControlPath={control}/%C", "-O", "exit", "-p", str(cluster.ssh_port),
+                                "--", f"{cluster.username}@{cluster.host_alias}"], capture_output=True, timeout=30)
+        except SlurmError as exc:
+            raise ReplaceFailed(f"the new key could not log in, so the old key stays in use: {exc}") from exc
+    old = cluster_key_path(cluster_id)
+    folder = _folder(cluster_id)
+    old.unlink(missing_ok=True)
+    old.with_name(old.name + ".pub").unlink(missing_ok=True)
+    for f in (new, new.with_name(new.name + ".pub")):
+        os.replace(f, folder / f.name)
+    shutil.rmtree(nxt, ignore_errors=True)
+    return next(k for k, v in _KINDS.items() if v[0] == new.name)
+
+
+_KEX = re.compile(r"kex: algorithm: (\S+)")
+
+
+def parse_exchange(verbose_output: str) -> tuple[str, bool]:
+    """The key exchange named in `ssh -v` output and whether it is a post-quantum hybrid (names with mlkem or
+    sntrup); ("", False) when the output names none."""
+    m = _KEX.search(verbose_output)
+    name = m.group(1) if m else ""
+    return name, any(w in name for w in ("mlkem", "sntrup"))
+
+
+def negotiated_exchange(cluster, *, prompts=None) -> tuple[str, bool]:
+    """Run `ssh -v` once to the cluster, on its own connection, and read the exchange it negotiated
+    (`crypto.ssh.test-connection-says-the-exchange`). No `KexAlgorithms` is forced."""
+    import subprocess
+
+    from fichero_server.workflows.remote_jobs import build_ssh_command
+
+    done = subprocess.run(build_ssh_command(cluster, "true", key=cluster_key_path(cluster.cluster_id), verbose=True),
+                          capture_output=True, text=True, timeout=60)
+    return parse_exchange(done.stderr)
 
 
 def public_key(cluster_id: str) -> str | None:
     """The public half, to show again; None when no key is made."""
-    pub = cluster_key_path(cluster_id).with_name("id_ed25519.pub")
+    path = cluster_key_path(cluster_id)
+    pub = path.with_name(path.name + ".pub")
     return pub.read_text().strip() if pub.exists() else None
 
 
 def remove_cluster_key(cluster_id: str) -> None:
     path = cluster_key_path(cluster_id)
-    path.with_name("id_ed25519.pub").unlink(missing_ok=True)
+    path.with_name(path.name + ".pub").unlink(missing_ok=True)
     path.unlink(missing_ok=True)
+    shutil.rmtree(_next_dir(cluster_id), ignore_errors=True)
     try:
         path.parent.rmdir()
     except OSError:
