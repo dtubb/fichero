@@ -76,6 +76,14 @@ enum ModelsProviderRules {
         var homepage: String?
         var id: String { type }
 
+        /// This row after a change the window made itself (a key saved or removed, the provider removed), so the store
+        /// updates one row in place rather than reading every row again (#4824).
+        func with(state: State, isAdded: Bool? = nil) -> Row {
+            Row(type: type, name: name, summary: summary, isAdded: isAdded ?? self.isAdded, state: state, takesKey: takesKey,
+                keyURL: keyURL, readsPictures: readsPictures, isLocal: isLocal, logoAsset: logoAsset, symbol: symbol,
+                colorName: colorName, about: about, madeBy: madeBy, homepage: homepage)
+        }
+
         /// The logo the sidebar row, the add page and the provider page draw: the catalog entry's `logoAsset`, else its symbol.
         var logo: ProviderLogo { ProviderLogo(asset: logoAsset, symbol: symbol) }
     }
