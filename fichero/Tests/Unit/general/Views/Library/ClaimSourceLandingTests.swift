@@ -160,7 +160,9 @@ struct ClaimSourceLandingTests {
         // the function.
         let guardIndex = try #require(scope.range(of: "if !isKnowledgeSurface {"))
         let guardScope = String(scope[guardIndex.upperBound...].prefix(300))
-        #expect(guardScope.contains("sidebarMode = .library"))
+        // #6952 (032cae1a09) removed the reveal's `sidebarMode = .library` switch with the
+        // takeover mode it fed: the handler writes no sidebar mode at all, in either branch.
+        #expect(!scope.contains("sidebarMode"))
         #expect(guardScope.contains("showInspectorSidebar = true"))
         #expect(guardScope.contains("focusedPane = .inspector"))
     }
