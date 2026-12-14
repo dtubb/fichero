@@ -24,6 +24,8 @@ def _hits(client, **params):
 def test_a_name_typed_without_its_accent_finds_it(db, client):
     db.save(KnowledgeEntity(id="e-q", canonical_name="Quibdó", entity_type=EntityType.location))
     assert ("entity", "e-q") in _hits(client, q="quibdo")
+    hit = client.get("/api/kg/search", params={"q": "quibdo"}).json()["hits"][0]
+    assert hit["matched_by"] == "folded"
 
 
 def test_an_old_spelling_finds_the_modern_one(db, client):
@@ -42,6 +44,8 @@ def test_a_linked_authority_other_name_finds_the_entity(db, client):
                               aliases=["Byzantion"], source_url="https://www.wikidata.org/wiki/Q406"))
     link_entity(db, "e-a", "wikidata", "Q406", provenance_kind="human", created_by="test")
     assert ("entity", "e-a") in _hits(client, q="byzantion")
+    hit = client.get("/api/kg/search", params={"q": "byzantion"}).json()["hits"][0]
+    assert hit["matched_by"] == "authority"
     db.save(KnowledgeEntity(id="e-b", canonical_name="Unlinked", entity_type=EntityType.location))
     assert ("entity", "e-b") not in _hits(client, q="byzantion")
 
@@ -64,3 +68,11 @@ def test_min_confidence_and_years_narrow_statements(db, client):
     assert _hits(client, q="mosquera", types="claim", year_from=1700) == {("claim", "weak")}
     assert _hits(client, q="mosquera", types="claim", year_to=1692) == {("claim", "sure")}
     assert _hits(client, q="mosquera", types="claim", state="curated") == {("claim", "weak")}
+
+
+def test_a_historical_bc_year_is_read_on_the_astronomical_count(db, client):
+    # Historical numbering has no year 0: -330 is 330 BC, astronomical -329. A search from -329 holds it.
+    db.save(KnowledgeEntity(id="bc", canonical_name="Mosquera bc", date_values=[EvidentialDateRange(
+        start="-330", end="-330", numbering="historical", basis=EvidenceBasis.source_anchored)]))
+    assert ("entity", "bc") in _hits(client, q="mosquera", types="entity", year_from=-329, year_to=-329)
+    assert ("entity", "bc") not in _hits(client, q="mosquera", types="entity", year_from=-330, year_to=-330)

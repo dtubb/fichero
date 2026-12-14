@@ -16,7 +16,9 @@ from pydantic import BaseModel
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.main import claim_visible, document_reader, entity_visible, get_library_database
 from fichero_server.db import Database
+from fichero_server.knowledge.authorities import SAME_AS, authority_of_uri
 from fichero_server.knowledge.dedupe import normalize_name, spelling_key
+from fichero_server.knowledge.places import overlaps_years
 from fichero_server.models.knowledge import (
     Annotation,
     AuthoritySnapshot,
@@ -26,6 +28,7 @@ from fichero_server.models.knowledge import (
     Note,
 )
 from fichero_server.core.off_loop import off_loop
+from fichero_server.models.typed_links import TypedLink
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/kg/search")
@@ -215,15 +218,12 @@ def _matched_by(forms: tuple[str, str, str], lowered: str, original: str) -> str
 def _authority_names(db: Database) -> dict[str, list[str]]:
     """Entity id -> the label and other names of the authority records its `same_as` links point at (only the
     records cached in this library; nothing is fetched)."""
-    from fichero_server.knowledge.authorities import SAME_AS, authority_of_uri
-    from fichero_server.models.typed_links import TypedLink
-
     snapshots = {(s.authority, s.authority_id): [s.label, *s.aliases] for s in db.query(AuthoritySnapshot)}
     if not snapshots:
         return {}
     names: dict[str, list[str]] = {}
-    for link in db.query(TypedLink, link_type=SAME_AS):
-        if link.to_kind != "uri" or link.deleted_at is not None or link.from_kind != "entity":
+    for link in db.query(TypedLink, link_type=SAME_AS, from_kind="entity", to_kind="uri"):
+        if link.deleted_at is not None:
             continue
         found = authority_of_uri(link.to_id)
         if found and found in snapshots:
@@ -231,31 +231,14 @@ def _authority_names(db: Database) -> dict[str, list[str]]:
     return names
 
 
-def _year(value: str | None) -> int | None:
-    """The year a date string starts with (``1690``, ``-0330``, ``1690-05-02``), or None."""
-    import re
-
-    m = re.match(r"\s*(-?\d{1,4})", value or "")
-    return int(m.group(1)) if m else None
-
-
-def _overlaps(ranges, year_from: int | None, year_to: int | None, start: str | None = None, end: str | None = None) -> bool:
-    """True when any date range (or the plain start and end) overlaps the years asked for; a bound that is open
-    or unreadable does not exclude. With no dates at all it is False: a dated search leaves undated rows out."""
-    spans = [(_year(r.start), _year(r.end), r.open_start, r.open_end) for r in ranges or []]
+def _overlaps(ranges, year_from: int | None, year_to: int | None,
+              start: str | None = None, end: str | None = None) -> bool:
+    """True when any date range (or the plain start and end) overlaps the years asked for. A row with no dated
+    range is left out."""
+    spans = [(r.start, r.end, r.open_start, r.open_end, r.numbering) for r in ranges or []]
     if start or end:
-        spans.append((_year(start), _year(end), False, False))
-    for lo, hi, open_lo, open_hi in spans:
-        if lo is None and hi is None and not (open_lo or open_hi):
-            continue
-        hi = hi if hi is not None else (None if open_hi else lo)
-        lo = lo if lo is not None else (None if open_lo else hi)
-        if year_from is not None and hi is not None and hi < year_from:
-            continue
-        if year_to is not None and lo is not None and lo > year_to:
-            continue
-        return True
-    return False
+        spans.append((start, end, False, False, None))
+    return any(overlaps_years(*span, year_from, year_to) for span in spans)
 
 
 def _score(needle: str, haystack: str) -> float:
