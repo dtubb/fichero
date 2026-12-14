@@ -1,5 +1,415 @@
 # Changelog
 
+## 2026-12-14
+
+### What's new
+
+- Builder: 15 things finished.
+- No milestone: 10 things finished.
+- observable-data-layer: 5 things finished.
+- importer: 5 things finished.
+- audited-action-layer: 3 things finished.
+
+### observable-data-layer
+
+- [KG] DocumentKGWebPane should observe entity/claim mutations and re-inject via its JS API (reactive WebKit) (#1857), in progress
+- Store-wrap the remaining app-facing endpoints that check_endpoint_coverage_matrix.py reports as store=N (#3677), in progress
+- ARCHITECTURE: server-authoritative state and real-time change propagation to every client (#4427), closed
+- Store in-place updates: sidebar multi-delete still refreshes per item; change-stream apply still reloads wholesale (#4824), closed
+- Two windows on one library fight over ClaimStore's single scope: one window's entity claims can show in the other (#4913), in progress
+- ArtifactStore, AnnotationStore and NoteStore splice a created or updated change event (#7234), closed
+- ClaimStore, CitationStore, ReferenceStore and InterpretationStore splice a change event (#7235), closed
+- ActionStore and ResearchStore splice a change event; the allowlist holds no apply entry (#7236), in progress
+- The knowledge-graph stores' mutators splice the one row they changed (#7237), closed
+- The action, backup, audit, batch and workspace stores' mutators splice (#7238), in progress
+- The users, known-library, kept-export and models-window stores' mutators splice (#7239), in progress
+
+### transport-http-uds
+
+- Spawn supervisor keeps respawning after identityMismatch — six suicides against a foreign engine (#4561), closed
+
+### audited-action-layer
+
+- Contract tests: pin CLI auth/audit/authz semantics (part of #2888) (#2980), closed
+- HELD(perimeter): actor_from_request() silently falls back to 'system' actor — attribution forgery risk (#2023) (#3129), closed
+- SPEC: AppleScript as a door onto the audited action layer -- engine verbs from the registry/OpenAPI, gated like CLI and MCP; front-end hooks for app-only verbs (#5262), closed
+- Undo coverage: every baseline gap records a decided reason, not 'no undo registration' (#7231), in progress
+
+### engine-startup-lifecycle
+
+- Guardrail red: check_engine_embed_filelist is stale — 19 engine sources not in the embed manifest (#4909), closed
+
+### importer
+
+- fix(import): PDF import must work from link and drag/drop (#2386), in progress
+- Dock drop: dragging a folder onto the app icon needs to work reliably (#4182), in progress
+- Row-per-record spreadsheet import is engine + CLI only, unreachable from the app (#4210), in progress
+- Remote clients can only import one file at a time — no folder-upload endpoint exists (#4579), in progress
+- Kraken segmentation does not run automatically at import (ratified: no toggle, auto-provisioned) (#4822), closed
+- Folder import doesn't pair ALTO with its image when the stated filename differs in case (.JPG vs .jpg) (#5220), closed
+- Derivative stage: source not found for SM_NPQ_C01_* on the Sergio library (#5408), closed
+- Intake records a page only once it is copied or has a resolvable source (Copy, Leave in place, Move) (#5818), in progress
+- Missing originals: ask once per open and after a relink, not per folder; give up on a slow volume after 10 s (#6828), closed
+- Import: a nightly load leg (500 pages, kills mid-import and mid-thumbnails) against the 5,000-page budget (#6864), closed
+
+### undo-trash-rollback
+
+- Purge answers 503: 'no snapshot could be taken' because CHECKPOINT meets an open write transaction (test_purge_hard_deletes_document_and_kg_rows) (#5858), closed
+- undo-trash-rollback Step 1.5 — the Trash opens a custom pane, not the folder view: remove TrashPane (#7253), in progress
+- undo-trash-rollback Step 1.8 — a restore sets the current files aside where nothing can reach them: snapshot first instead (#7256), in progress
+- undo-trash-rollback Step 2.5 — every changing answer names its audit rows in the contract (#7259), closed
+- undo-trash-rollback Step 2.6 — the image editor has Redo (#7260), closed
+
+### code-organization
+
+- Simplify - drop the in-memory Python transport and commit the generated API client (faster Swift builds) (#7309), in progress
+
+### source-model
+
+- Kraken reading on handwriting: each line gets a second reading shifted across the break; ruled-paper lines read empty; no confidences (#5500), closed
+- One failed step ends the whole run, and every later step repeats the raw error (Kraken dlopen failure: about 12 KB of dyld text) (#5684), closed
+- Bug: the A/B (Compare) in Set Up does not work; reproduce it on a scratch project and pin it with a test (#5727), in progress
+- R1: an assembled recipe is saved only with --recipe; saving answers alone leaves recipe None (#5747), closed
+
+### recipes-run
+
+- Recipes: out of credit or a credit limit pauses the run and asks (dialogue), never carries on (#6675), closed
+
+### activity
+
+- Activity pane: the rest of Stage 1 after the pane lands (#6588), in progress
+- Runner solid: Kraken on 100 images fast, no embedder waits, steady progress, Activity shows the run (#7208), in progress
+- Activity Runs table: show what a run is working on and its progress file by file (Run > Step > File rows, live) (#7224), in progress
+
+### segment-representations
+
+- segment.read.list: no endpoint to list a document/page's segments (#4762), closed
+- segment.cli.get: no CLI command returns a segment with its representations (#4767), closed
+
+### readers-measured
+
+- Readers: Reader cards carry per-script corpus measurements (#6817), closed
+- Readers: PP-OCRv6 card lists `Latf` and `Aran` (#6818), closed
+- Readers: Reader memory: measured peaks on the cards, the page guard counts the reader, fat line shapes bounded (#6819), in progress
+- Readers: Bake-off measures seconds (load apart) and peak memory (#6820), in progress
+- Readers: Bake-off families for TrOCR, Kraken-on-Hub and trained readers (#6821), in progress
+
+### recipe-designer
+
+- [models+projects] Recipes as files beside the shipped default workflows (#4950), in progress
+- Correcting a line: no 'correct this line' verb (three ids, six flags), and person corrections don't count as bake-off ground truth (#5499), in progress
+- Teacher-line check: the run ends 'failed' with a self-contradicting memory message while its verdicts land; status counts stay 0; passing lines get no verdict (#5524), closed
+- Setup/MCP rough edges from onboarding: save_project_setup drops omitted answers; no list of installed OCR/vision models; assemble marked as a write; ingest status lacks the folder id (#5584), closed
+
+### automation
+
+- automation.audit-trail — a scheduled or triggered run is not an audited actor (HARD rule: one audited action layer) (#4739), in progress
+
+### workflows
+
+- refactor: extract WorkflowExecutionObserver.swift types and event handling (#178), closed
+- ui/workflows.md: 9 behaviors are implemented but unpinned — write the pinning tests (#4797), in progress
+
+### kg-confidence-and-provenance
+
+- KG: Graph search: fold accents and old spellings, authority names, one route, filters, a door in the app. (#6770), in progress
+
+### kg-enrichment
+
+- No way to find names with spaCy on a page: 'NER per-page (local)' is an LLM step, and a spaCy workflow 'completes' with 0 pages processed and no error (#5521), closed
+
+### Sharing & Pairing — Dead-Simple UX
+
+- A per-document access deny does not cover the document's artifacts fetched by id, and the ancestor lookup fails open (#4917), closed
+
+### search-correct-and-fast
+
+- Search: Saved search: rename overwrites the query (#6790), closed
+- Search: Embedding time estimate (6/s) is 4–10× the measured M1 rate (#6792), in progress
+- Search: Vector index and smaller vectors past ~500k rows (#6793), closed
+- Search: Keyword-first results (#6794), in progress
+- Source page overlays: turn off selection following, hide baselines, a readable selection, steady stroke width (#7200), in progress
+- Crash: closing the Inspector while a toolbar search is in use (#7202), in progress
+- Search: an opened result shows its matched segments in Source, Reader and the content view (#7203), in progress
+- Spec: search scope, search mode vs folder mode, remembered views, smart folders edited in the Inspector, hits shown in every view (#7206), in progress
+- Spec: the kinds of search (ask, keyword, segment, graph, metadata) and how they combine (#7207), in progress
+
+### modes-to-panes
+
+- EPIC: retire the sidebar modes into the pane system (one defect: the Library leaf mounts the old mode router) (#4705), in progress
+
+### reader-view
+
+- Reader transcript CLIPS on the left instead of wrapping when the pane is narrow (#3805), in progress
+- Reader shows the whole PDF transcript when a single page is selected (#4559), in progress
+
+### search
+
+- EPIC: Search done right — always-visible field, unified results as library nodes, bbox heat-map navigation (#4604), in progress
+
+### research
+
+- Research lives in the main window (#6952), closed
+- "Workspace" means a layout only (#6961), in progress
+- Chat's chrome to the new UX (#6963), in progress
+
+### release-and-versioning
+
+- release-all: publish the GitHub release immediately after the DMG staples, before the TestFlight leg (#4272), closed
+
+### Builder
+
+- Builder: the rest of the self-healing behaviours (#6589), in progress
+- Engine profiles: the nightly schedule entry behind the heavy lock, and a real run on the M4 (#6614), in progress
+- builder-console Step 1.1: one state per step with an age; `why` is about the current state; paused and held are flags (#6643), closed
+- Builder scale: each machine declares its sessions and builds; a rung goes to the least-busy runner (#6887), closed
+- Builder: history views show time by phase, time by runner and landings with no check row (#7167), closed
+- Builder: fix rounds are counted per step across sessions and capped (#7168), closed
+- Builder: a WAITING that repeats an unanswered question is parked, and a 'still running' turn is nudged (#7169), closed
+- Builder: a train that cannot load its rules follows the landed code and starts once more (#7170), closed
+- Builder experiments ledger: what we try to land more for less, and what each measured (#7174), in progress
+- Builder: recurring steps (a review or audit re-queues itself on a schedule) (#7179), in progress
+- Hosted CI: engine tests red on GitHub Actions for environment reasons (#7197), in progress
+- Builder: engine test rungs use every runner core (pytest-xdist), measured on the iMac and M4 Air (#7212), in progress
+- builder: a rung thread that crashes counts as green (fail closed) (#7271), closed
+- builder: the DONE prediction waits on the guards lock for at most 120 s, with a row (#7272), closed
+- builder: the train's Swift rung waits for the canary thread for a bounded time (#7273), closed
+- builder: a canary that only waited for a lock is unknown, never unfit (#7274), closed
+- Builder: a cancelled, timed-out or infra train writes no reason in detail (#7303), closed
+- Builder: a Swift-held train is its own result, its steps wait for a runner, and the probe keeps its timer (#7304), closed
+- Builder: no second train on a probe train, while Swift is down, or after trains with no verdict (#7305), closed
+- Builder: a running train's pinned copy is in use until its row is written (#7306), closed
+- builder: a red the base never judged sends a step back (compile reds, base not run) (#7307), in progress
+- builder: a per-tick helper that raises ends the loop (tick-helpers-are-guarded) (#7308), in progress
+- Builder: an automatic Fable review when a spec milestone is done (bugs filed, behaviour tags checked, issues updated) (#7311), closed
+- Builder: close a worker session while its step waits for a train (no tokens burnt waiting) (#7312), in progress
+- Builder: commit trailer order checked and fixed before review (no model round) (#7313), in progress
+- Builder: paste each cited issue's text and comments into its brief automatically (read-only; the workers jail stays without GitHub) (#7314), in progress
+
+### Security and dependencies
+
+- Builder: profile and security-scan every batch (perf + security review lenses, measured perf rung and security rung on committed baselines, sweep stream) (#6600), in progress
+- Security review findings (harness security-review spec, 2026-12-01) (#7192), in progress
+- Sharing: report the key exchange, then require hybrid; P-384 certificates and key rotation (crypto.tls.sharing-*, crypto.cert.*) (#7214), closed
+
+### No milestone
+
+- Recipe DISTIL step: a frontier model reads the first pages, a local model is trained and measured, the run switches within the noise band, with costs before and after (#6052), in progress
+- Reader pane has no way to choose which reading order it follows (e.g. the new Kraken order) (#6576), in progress
+- Reader content shows the neighbouring pages when one page is selected (#6579), in progress
+- Source pane: left/right swipe no longer changes page (2026.11.22) (#7037), in progress
+- Opening a project file: 'can't access original / thumbnails' because the engine has no access to the folder (2026.11.22) (#7038), in progress
+- Pane head: the right-hand selector is one hierarchical menu, pane kind then its view (Items > List) (#7041), in progress
+- Opening a project outside the container shows 'No access to live updates': the activity stream is asked before the folder grant lands, and its 403 is treated as final (#7092), closed
+- A project stores its own files by absolute path, so a copied or moved project loses every original (#7093), closed
+- Manage a page's layout orders and flows in one place: a Manage Orders… sheet, Artifacts grouped by kind, rename/duplicate/default/reorder and flow edit actions (#7109), in progress
+- Integration red: 4 Swift tests fail on the base (6e510ed820) (#7172), in progress
+- Status island: a long name is cut at the end; cut it in the middle like the item name (#7199), closed
+- Sidebar rename no longer works (regression; drag to move also broken) (#7204), closed
+- Foundations below the source model: audit and fix the basic operations in every layer, with tests (#7209), in progress
+- Release: Mac TestFlight exports locally, then uploads with altool (#7226), closed
+- builder: no probe train while the last Swift run was held before any build (#7269), closed
+- Builder: simplicity-lens findings over ~20 lines are filed as Simplify issues on the milestone, never only a note (#7310), closed
+- Builder: a canary crash from a stale Swift build triggers one clean rebuild before Swift-down (#7325), closed
+- Run Step on a folder lists the steps already set up; no sheet to rerun one (#7327), closed
+- Builder: every landing rewrites every step issue of each touched spec, holding up the loop (#7723), in progress
+- Builder: a missing milestone makes the step sync retry its failing issue creates every tick (#7724), in progress
+- Builder: the parked-step cursor rule can loop forever inside one tick (#7725), in progress
+- Builder: a merge train can hang past [train].max_run_min with no process running (#7726), in progress
+- harness: the merge train judges guards on the pinned guard data, ignoring a step's approved guard data (#7728), closed
+- harness: the train step search cancels when a failing builder test is named without its folder (#7729), in progress
+- harness: a merge train hangs after its security rung with no process running until the 75-minute timeout (#7730), in progress
+
+### Bugs - Testing - Lint - SwiftUI
+
+- 30 stale KNOWN_GAPS entries in the endpoint coverage matrix (#4212), closed
+- Debug app overflows the main stack building ContentView, so the Swift canary never runs a case (#7750), in progress
+
+### preview-image-editing
+
+- Split Images stores PNG halves 2.4x the JPEG source and leaves a second copy in $TMPDIR; Prepare Images output is only in $TMPDIR (#5386), in progress
+- Image enhancement: Rotate works once, then does nothing (#7210), in progress
+
+### affordances-and-commands
+
+- Affordances A1: The six silent `catch` blocks in views show an alert (#7121), closed
+- Affordances A2: Deleting a layout order that fails shows an alert (#7109) (#7122), closed
+
+### cand 16
+
+- Reader edits do not stick: a Reader edit across lines is not yet one step on the page and app (#6074), in progress
+
+### Bugs - Testing - Lint - Engine
+
+- PAGE XML export writes Baseline on words, fails its own schema, and a run cannot start (#7751), closed
+
+### Importer
+
+- Enhance the JSONL manager to better support step-based processing workflows, ensuring step-specific metadata and status is tracked better. (#9), closed
+
+### Inspector View - Knowledge
+
+- Port remove_background.py to CLI (#14), closed
+
+### Next release
+
+- [Fable 2] GET /api/activity/jobs blocks the event loop every 2 s (app-DB lock, DuckDB reads, pmset) (#5860), in progress
+
+### Reader View
+
+- Task 10: Implement Transcription Pipeline
+Port transcription scripts to CLI (#18), closed
+
+### Reader View - Page
+
+- Reader must wrap to available width and never scroll horizontally (#4385), closed
+
+### SwiftUI/Engine - OpenAPI
+
+- CLI generated from OpenAPI: help says only 'Request field: X'; lists need JSON; command names drop words; 'projects' is the KG, not the Project (#5501), closed
+
+### UX - Mac
+
+- Pane header: one … menu per pane (what it shows, pin, focus, split, close); drop the left X and kind icon; zoom in its own island (#6741), in progress
+
+### UX - Toolbars & Mini Toolbars
+
+- [Library UX] Type-to-select: jump to matching document by typing (#186), closed
+
+### capture
+
+- Add documents via HTTP / URL + share-in from other apps (Share extension / macOS Services) — cross-platform, no file picker (#2106), in progress
+
+### roadmap
+
+- Master plan: 2026-12-10 rulings, order not dates, entities earlier (#7493), in progress
+
+### version-and-contract-integrity
+
+- Lanes should verify their environment before working, deterministically and in one place (#5048), closed
+
+### Issues not read
+
+GitHub could not be read, so these are only numbers: #7413.
+
+### Other changes
+
+- fix: nightly: the release clone borrows objects from the Mac's own checkout when it has one
+
+### Specs
+
+- docs/contributor_manual/specs/ai/ai-settings.md
+- docs/contributor_manual/specs/build-order.md
+- docs/contributor_manual/specs/compute/training-and-evaluation.md
+- docs/contributor_manual/specs/export/citations-and-bibliography.md
+- docs/contributor_manual/specs/harness/audited-action-layer.md
+- docs/contributor_manual/specs/harness/base-reds-log.md
+- docs/contributor_manual/specs/harness/building-fichero-locally.md
+- docs/contributor_manual/specs/harness/deterministic-conductor.md
+- docs/contributor_manual/specs/harness/engine-startup-lifecycle.md
+- docs/contributor_manual/specs/harness/github-ci.md
+- docs/contributor_manual/specs/harness/observable-data-layer.md: now working: observable.kg-store-mutators-splice
+- docs/contributor_manual/specs/harness/release-and-versioning.md
+- docs/contributor_manual/specs/harness/security-review.md
+- docs/contributor_manual/specs/harness/surfaces-from-openapi.md
+- docs/contributor_manual/specs/harness/version-and-contract-integrity.md
+- docs/contributor_manual/specs/importer/importer.md
+- docs/contributor_manual/specs/kg/kg-confidence-and-provenance.md
+- docs/contributor_manual/specs/kg/kg-entities-and-statements.md
+- docs/contributor_manual/specs/kg/ontological-layer.md
+- docs/contributor_manual/specs/kg/things-and-their-lives.md
+- docs/contributor_manual/specs/safety/undo-trash-rollback.md: now working: safety.snapshot.restore-can-be-taken-back
+- docs/contributor_manual/specs/source/attributes-and-prototypes.md
+- docs/contributor_manual/specs/source/image-preparation.md
+- docs/contributor_manual/specs/source/languages-scripts-signs.md
+- docs/contributor_manual/specs/source/libraries-and-registry.md
+- docs/contributor_manual/specs/source/models-chains-and-projects.md
+- docs/contributor_manual/specs/source/moving-between-projects.md
+- docs/contributor_manual/specs/source/processing-model.md
+- docs/contributor_manual/specs/source/read-any-hand.md
+- docs/contributor_manual/specs/source/readers.md: now working: readers.memory.guard-knows-the-reader, readers.catalogue.card-memory-is-measured, readers.catalogue.measured-per-script, readers.catalogue.not-usable-is-said, readers.catalogue.fraktur-and-nastaliq-get-ppocr
+- docs/contributor_manual/specs/source/readings-and-apparatus.md
+- docs/contributor_manual/specs/source/recipe-designer.md
+- docs/contributor_manual/specs/source/recipe-tools.md
+- docs/contributor_manual/specs/source/recipes-run-by-themselves.md
+- docs/contributor_manual/specs/source/recipes-run.md
+- docs/contributor_manual/specs/source/segment-actions.md
+- docs/contributor_manual/specs/source/segment-editor-crud.md
+- docs/contributor_manual/specs/source/sharing-two-macs.md
+- docs/contributor_manual/specs/source/source-model.md
+- docs/contributor_manual/specs/source/wide-onboarding.md
+- docs/contributor_manual/specs/ui/activity-pane.md
+- docs/contributor_manual/specs/ui/affordances-and-commands.md
+- docs/contributor_manual/specs/ui/automation.md
+- docs/contributor_manual/specs/ui/layers-on-the-source.md
+- docs/contributor_manual/specs/ui/menus-and-commands.md
+- docs/contributor_manual/specs/ui/models-and-compute-window.md
+- docs/contributor_manual/specs/ui/panes-workspaces.md
+- docs/contributor_manual/specs/ui/preview-surface.md
+- docs/contributor_manual/specs/ui/reader-view.md
+- docs/contributor_manual/specs/ui/recipes-window.md
+- docs/contributor_manual/specs/ui/research-agent.md
+- docs/contributor_manual/specs/ui/research.md
+- docs/contributor_manual/specs/ui/search.md: now working: search.scale.vector-index-when-large
+- docs/contributor_manual/specs/ui/settings-window.md
+- docs/contributor_manual/specs/ui/training-window.md
+- docs/contributor_manual/specs/ui/windows-models-recipes-training.md
+- docs/contributor_manual/specs/ui/workflows.md
+- Spec change: models.apple-intelligence.is-a-provider-and-a-model, models.providers.add-page-local-and-cloud, models.providers.add-button-at-sidebar-foot and models.providers.detail were reworded by the owner's rulings of 2026-12-13 (Apple Intelligence always listed; one + / − at the sidebar's foot; the key saved on paste), ruled by the owner
+- Spec change: models.apple-intelligence.is-a-provider-and-a-model now lists Apple Intelligence where it cannot run and says why, in place of no row, ruled by the owner
+- Spec change: models.providers.add-button-at-sidebar-foot becomes one + and - pair at the sidebar's foot, and models.providers.add-page-local-and-cloud drops the toolbar + and empty-section buttons for that foot menu, ruled by the owner
+- Spec change: models.providers.detail hands the key's replace, remove and test to the new key-saves-on-paste behaviour (the key saved on paste), ruled by the owner
+- Spec change: new line segment-actions.run-step-lists-every-step-run, ruled by the manager (#7327)
+- Spec change: manager ruling 2026-12-04 for the owner: research views removed in research/1.1; acceptance text follows
+- Spec change: reader.page.transcript-wraps-not-clips BROKEN to OK on the #4385 CSS and its tests; page-only-by-default and selected-page-scope GAP to PARTIAL, ruled by the manager
+- Spec change: adds preview.image.original-refused-for-folder (folder named, one Grant Access button), ruled by the manager
+- Spec change: the pane head is one "Kind > View" menu with the pane actions, Font leaves the pane, ruled by the owner
+- Spec change: owner
+- Spec change: a step sent back by a train does not re-board at the same head, ruled by the manager 2026-12-13.
+- Spec change: a run holding a runner's heavy lock has a hard limit, ruled by the manager 2026-12-12
+- Spec change: building-fichero-locally.md local.train.time-limit: the deadline reaches inside rungs and the base's build-lock wait (#7730)
+- Spec change: preamble limit 650 -> 850 bytes to match the pinned-approval sentence integration added, ruled by the manager
+- Spec change: building-fichero-locally.md step-search rerun bullet: a file named relative to its whole-tests dir is placed (#7729)
+- Spec change: local.flow.idle-sessions-close now closes a train step with no flag and no handoff (#7312), ruled by the manager
+- Spec change: manager 2026-11-21 spec bullets name tests that exist
+- Spec change: local.train.keeps-approved-guard-data: the train's guards rung judges the candidate with each step's approved guard data
+- Spec change: the builder spec lines follow the stall fixes for #7723-#7726, ruled by the manager 2026-12-12
+- Spec change: findings carried as [GAP] lines with build steps, ruled by the manager 2026-11-30
+- Spec change: unwritten test citations reworded so the citation guard holds, ruled by the manager 2026-11-30
+- Spec change: new spec for the security surfaces and the scheduled security review, ruled by the manager 2026-11-30
+- Spec change: the freeze reads origin and never touches the root checkout, ruled by the manager
+- Spec change: the freeze resets its own release worktree to origin and never the root checkout, ruled by the manager
+- Spec change: the orphan reaper's pane rule and the lanes it spares, ruled by the manager
+- Spec change: the unattended-night behaviours (requeue of stranded train steps, parked-cursor visits, orphan reaping, gate-run sweep, release tree reset), ruled by the manager
+- Spec change: compile-before-train builds in its own derived dir and a symbol mismatch rebuilds clean once, ruled by the manager (velocity-fix brief compile-own-derived)
+- Spec change: a red daily build keeps its log and names the first real failure, ruled by the manager
+- Spec change: the window is Models & Providers, not Models & Cluster, ruled by the owner
+- Spec change: the route names on two behaviour lines and the ai-settings precedence sentence, ruled by the manager
+- Spec change: add the logos and Local/Cloud add-page bullets and the toolbar + opener, ruled by the owner
+- Spec change: owner (2026-11-27 audit)
+- Spec change: the iOS compile is not a train's build; it is a daily build, ruled by the manager
+- Spec change: the alert is raised once, on the first probe under the floor, ruled by the manager
+- Spec change: new line local.pool.runner-system-disk-floor, ruled by the manager
+- Spec change: a cleared step landed off the cursor never queues the verify-all, ruled by the manager
+- Spec change: the off-cursor landing skips part2/left steps and blocks a conflict, ruled by the manager
+- Spec change: new local.train.cleared-steps-land-off-cursor, ruled by the manager
+- Spec change: import no longer segments pages; the recipe chooses the segmenter, ruled by the owner
+- Spec change: the package-files-relative line now covers renditions and engine-written files, ruled by the owner
+- Spec change: a selection that matched no test is no longer NOT RUN naming the selection; the whole suite runs in the same call, ruled by the manager
+- Spec change: Hugging Face Jobs and clusters are runs_on cluster, named in the Where cell; Cloud is only a provider call, ruled by the owner
+- Spec change: pinned approval by blob and tests of deleted symbols and routes are excused, ruled by the manager
+- Spec change: review leaves out [land].review_generated paths whose drift guard is named, ruled by the manager
+- Spec change: the pattern lines name two windows in place of three, because there is no Training window, ruled by the owner on 2026-12-10
+- Spec change: the Recipes window lines are reworded and regrouped, and the training window's sections B and G, its line opening it from Models and decisions 1, 2, 9 and 10 are dropped, because training is part of a step and there is one Recipes window, ruled by the owner on 2026-12-10
+- Spec change: the deleted pane is named `TrashPane`, not by its file path, because the file no longer exists; ruled by the manager (step 1.5 answer: delete TrashPane in this step)
+
+### Test this
+
+- Kraken reading on handwriting: each line gets a second reading shifted across the break; ruled-paper lines read empty; no confidences (#5500)
+- CLI generated from OpenAPI: help says only 'Request field: X'; lists need JSON; command names drop words; 'projects' is the KG, not the Project (#5501)
+- Teacher-line check: the run ends 'failed' with a self-contradicting memory message while its verdicts land; status counts stay 0; passing lines get no verdict (#5524)
+- Setup/MCP rough edges from onboarding: save_project_setup drops omitted answers; no list of installed OCR/vision models; assemble marked as a write; ingest status lacks the folder id (#5584)
+
 ## 2026-11-12
 
 - iPad and iPhone: launch crash fixed, a view type too deep for the iOS stack (#6553); a device paired to a Mac opens that Mac's library and stops asking for its own (#6555); the iOS build compiles again.
