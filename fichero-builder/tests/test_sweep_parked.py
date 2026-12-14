@@ -196,7 +196,7 @@ def test_send_fix_skips_the_live_session_for_a_step_on_the_model_up(repo):
     step(repo, state="fixing", brief=str(repo / "brief"), head="abc", model_up="opus")
     lane = queue.load()[0]
     s, sent, moves = lane["steps"][0], [], []
-    procs = queue.Procs(start=None, alive=lambda h: True, send=lambda l, t: sent.append(t), rebase=None, row=None, chain=None, landed=None, end_of=None, stop=None)
+    procs = queue.Procs(start=None, alive=lambda h: True, send=lambda ln, t: sent.append(t), rebase=None, row=None, chain=None, landed=None, end_of=None, stop=None)
     queue.send_fix(lane, s, "fix it", "f", "red", procs, {"a": "live"}, lambda x, st, why: moves.append(st))
     assert sent == [] and moves == ["queued"] and s["resume_brief"], "a new session on the model up"
 
