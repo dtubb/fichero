@@ -9,7 +9,7 @@ mark itself.
 from __future__ import annotations
 
 import hashlib
-from typing import Any, Iterable, Literal, get_args
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -68,12 +68,3 @@ def checked_state(db: Any, document: Document, work: str) -> dict:
                 "cleared": f"the page's text changed after the mark ({by}, {at}); check it again"}
     return {"checked": True, "by": by, "at": at, "cleared": None}
 
-
-def checked_pages(db: Any, document_ids: Iterable[str], work: str) -> list[str]:
-    """The ids among `document_ids` whose mark for `work` stands, in the order given."""
-    out = []
-    for document_id in document_ids:
-        document = db.get(Document, document_id)
-        if document is not None and checked_state(db, document, work)["checked"]:
-            out.append(document_id)
-    return out

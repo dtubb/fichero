@@ -7,7 +7,7 @@ its undo through `POST /api/actions/audit/{id}/undo`; the state read with `knowl
 from __future__ import annotations
 
 import fichero_server.api.main  # noqa: F401  (registers every action)
-from fichero_server.knowledge.page_checked import WORKS, checked_pages, checked_state, stored_mark
+from fichero_server.knowledge.page_checked import WORKS, checked_state, stored_mark
 from fichero_server.models import DocType, Document, FileType
 
 
@@ -42,7 +42,8 @@ def test_kg_teach_page_is_checked_for_names__the_mark_names_who_and_when_per_kin
     names = _checked(db, doc_id)["names"]
     assert names["checked"] is True and names["by"] and names["at"] and names["cleared"] is None
     assert _checked(db, doc_id)["statements"]["checked"] is False, "names and statements are marked apart"
-    assert checked_pages(db, [doc_id, _page(db)], "names") == [doc_id]
+    assert checked_state(db, db.get(Document, doc_id), "names")["checked"] is True
+    assert checked_state(db, db.get(Document, _page(db)), "names")["checked"] is False
 
     _ok(client.post(f"/api/actions/audit/{marked['audit_id']}/undo"))
     assert _checked(db, doc_id)["names"]["checked"] is False, "the mark is an audited, undoable action"
@@ -60,7 +61,7 @@ def test_kg_teach_page_is_checked_for_names__a_correction_of_the_reading_clears_
     names = _checked(db, doc_id)["names"]
     assert names["checked"] is False
     assert names["cleared"].startswith("the page's text changed after the mark")
-    assert checked_pages(db, [doc_id], "names") == []
+    assert checked_state(db, db.get(Document, doc_id), "names")["checked"] is False
 
 
 def test_kg_teach_page_is_checked_for_names__an_unknown_page_or_work_is_refused(db, client):

@@ -610,7 +610,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   Built (engine): the audited, undoable action `page.mark_checked` (`work`: names or statements,
   `api/routes/document/page_checked.py`), which returns the page's state; the mark keeps who, when and a fingerprint
   of the page text a mention's offsets count in, and reads as cleared, in words, once that text differs
-  (`knowledge/page_checked.checked_state`); `checked_pages` lists the marked pages. The restore that undo calls takes only a mark an audit row of the page and work recorded. The
+  (`knowledge/page_checked.checked_state`). The restore that undo calls takes only a mark an audit row of the page and work recorded. The
   count of pages left out for want of the mark belongs to the builder (`kg.teach.names-set-from-corrections`), and
   the person's side of the mark to `kg.teach.page-is-marked-by-a-person`.
   *Test:* `fichero-server/tests/unit/knowledge/test_page_checked_for_names.py` (a marked page is in, per kind of work,
