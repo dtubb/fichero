@@ -621,7 +621,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   and its undo; the mark is read through a read route that this opener is the one caller of (a route no app code
   calls is a gap in the endpoint coverage matrix). *What the person sees:* the page menu entry, and on the page a
   line "Names checked by <who>, <when>" or the cleared words. Test: not yet written.
-- `kg.teach.names-set-from-corrections` — **[GAP]** (#5536) engine. One builder writes the names set from the
+- `kg.teach.names-set-from-corrections` — **[OK]** (#5536) engine. One builder writes the names set from the
   checked pages: for each page its standing text (`actions/page_text_cache.standing_text`) and its mentions as spans
   (start, end, kind, entity) from the one mention reader (`export_service.record_mentions`), leaving out names a
   person rejected and spans a person took away, and never including a name with no place on the page (an unanchored
@@ -632,7 +632,11 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   beside it: the pass each page's text came from, counts per kind and per split, and what was left out and why. The
   same pages and rulings give the same file. *Test (to write):* test_names_set_from_corrections.py (a fixture project
   with two folders: spans read back at their offsets; a rejected name and a refused span absent; an unanchored name
-  counted; no document on both sides of the split; a second build is byte-identical).
+  counted; no document on both sides of the split; a second build is byte-identical). Built: tested by
+  fichero-server/tests/unit/kg/test_names_set_from_corrections.py: `knowledge/names_set.build_names_set` and
+  `write_names_set` (`names.jsonl` and `manifest.json`); the split is by the page's folder; a page whose standing
+  text differs from its page text is left out and counted, because the spans count in the page text; one text class
+  (`page_text`) until Step 8.4's writers add the raw reading.
 - `kg.teach.one-set-three-writers` — **[GAP]** (#5536, #6385) engine. Every trainer reads that one file through a
   writer, and no trainer has a set of its own: spaCy's binary documents (a span that does not fall on token edges is
   dropped and counted on the manifest, never silently); chat lines for a language model (the page as the question, the
@@ -645,8 +649,10 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
 - `kg.teach.teacher-names-must-stand-on-the-page` — **[PARTIAL]** (#5488, #5337) engine. A teacher's name becomes a
   lesson only where its text is found on the page as written; one that is not is kept unanchored with its reason and
   never enters a set, and the share a teacher lost this way is on its run and its card, because a teacher that
-  rewrites spellings teaches nothing. Built: the anchoring and the reason (`write_mentions`, `NAME_NOT_WRITTEN`). Not
-  built: the share per run, and a teacher run for names as a step with a sample (`distill.loop.teacher-any-step`).
+  rewrites spellings teaches nothing. Built: the anchoring and the reason (`write_mentions`, `NAME_NOT_WRITTEN`), and the share per run
+  (`names_not_on_page_said` on Extract Entities' summary, tested by
+  fichero-server/tests/unit/workflows/test_teacher_names_grounded_share.py). Not built: the share on the step's card,
+  and a teacher run for names as a step with a sample (`distill.loop.teacher-any-step`).
   *Test (to write):* test_teacher_names_grounded_share.py (a fake teacher returns ten names, two respelled: eight
   mentions, two unanchored, "2 of 10 not on the page" on the run).
 - `kg.teach.names-scorer` — **[GAP]** (#5545) engine. One function scores names for every candidate, in the bake-off

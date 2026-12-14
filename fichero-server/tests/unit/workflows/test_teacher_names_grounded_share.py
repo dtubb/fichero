@@ -12,7 +12,7 @@ from tests.unit.workflows.test_names_as_mentions import _entities, page  # noqa:
 
 
 @pytest.mark.asyncio
-async def test_the_share_of_names_not_on_the_page_is_on_the_run(db, test_package, page, reader):
+async def test_the_share_of_names_not_on_the_page_is_on_the_run(db, test_package, page, reader):  # noqa: F811
     people = [_EntityOnly(name=n, aliases=[]) for n in ("Pedro Ruiz", "Juan de Mena", "Pedro Rruiz", "Joan de Mena")]
     places = [_EntityOnly(name="Quibdó", aliases=[])]
     result = await _entities(test_package, page, LLMConfig(provider="openai", model="gpt-4o-mini"),
