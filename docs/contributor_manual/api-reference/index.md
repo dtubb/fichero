@@ -606,6 +606,16 @@ All under `/api/auth/local-clients`. Off until the owner turns a switch on (`mul
   `GET /api/hpc/prompts` for the app to answer.
 - Response: `200` with `HpcKeyState`.
 
+`GET /api/hpc/clusters/{cluster_id}/models`,
+`POST /api/hpc/clusters/{cluster_id}/models` and
+`DELETE /api/hpc/clusters/{cluster_id}/models/{card_id}`
+
+- Purpose: the models a cluster offers, as the Models window's cluster page
+  lists them; + adds a model card to the list and − takes one off. The list is
+  a setting of the cluster, not project data.
+- Request body (POST): `HpcClusterModelAdd`, the finder card's `card_id`.
+- Response: `200` with `HpcClusterModels`; `404` when no cluster has the id.
+
 `GET /api/hpc/prompts` and `POST /api/hpc/prompts/{prompt_id}`
 
 - Purpose: what a cluster login is waiting on (a second factor, a
