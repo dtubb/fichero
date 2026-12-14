@@ -61,6 +61,9 @@ def test_each_python_tier_is_its_own_job_with_cached_uv_and_the_engine_job_keeps
     assert {"Spec guards", "Unit tests"} <= set(_steps(jobs["engine"])) and "scripts/ci_shard_tests.py tests/unit" in runs["engine"]
     assert "pytest tests/contracts" in runs["contracts"]
     assert "python -m pytest tests -q" in runs["builder"] and _steps(jobs["builder"])["Builder tests"]["working-directory"] == "fichero-builder"
+    import tomllib
+    history = tomllib.loads((ROOT / "fichero-builder" / "pyproject.toml").read_text())["project"]["optional-dependencies"]["history"]
+    assert all(f"--with '{req}'" in runs["builder"] for req in history), "the history index's tests need the builder's history extra"
     for name in ("engine", "engine-macos", "contracts", "builder"):
         uv = next(s for s in jobs[name]["steps"] if s.get("uses", "").startswith("astral-sh/setup-uv"))
         assert uv["with"]["enable-cache"] is True, name

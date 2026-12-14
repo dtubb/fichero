@@ -2,9 +2,15 @@
 fichero-server/.venv, then ../fichero-gate/venv (#7104)."""
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "start_dev_local_engine.sh"
+# The script is the Dev Local Xcode scheme's launcher: #!/bin/zsh, and its socket is in the sandboxed app's
+# ~/Library/Containers. Running it needs macOS; the builder job on ubuntu-latest has no /bin/zsh.
+MACOS_ONLY = pytest.mark.skipif(sys.platform != "darwin", reason="runs the Dev Local scheme's macOS-only zsh launcher")
 
 
 def _python(tmp_path, env_bin=None, venv=False, gate=False):
@@ -23,6 +29,7 @@ def _python(tmp_path, env_bin=None, venv=False, gate=False):
     return run, root
 
 
+@MACOS_ONLY
 def test_the_env_override_wins(tmp_path):
     override = tmp_path / "override-python"  # the lookup takes the first candidate that runs, so the override must exist
     override.write_text("#!/bin/sh\n")
@@ -31,16 +38,19 @@ def test_the_env_override_wins(tmp_path):
     assert run.stdout.strip() == str(override), run.stderr
 
 
+@MACOS_ONLY
 def test_the_checkout_venv_comes_before_the_gate_venv(tmp_path):
     run, root = _python(tmp_path, venv=True, gate=True)
     assert run.stdout.strip() == f"{root}/fichero-server/.venv/bin/python", run.stderr
 
 
+@MACOS_ONLY
 def test_the_gate_venv_is_the_last_resort(tmp_path):
     run, root = _python(tmp_path, gate=True)
     assert run.stdout.strip() == f"{root}/../fichero-gate/venv/bin/python", run.stderr
 
 
+@MACOS_ONLY
 def test_no_python_fails_loudly(tmp_path):
     run, _ = _python(tmp_path)
     assert run.returncode == 1 and "no working python" in run.stderr.lower()
@@ -73,6 +83,7 @@ def _stop(tmp_path, process_args):
     return process, pidfile
 
 
+@MACOS_ONLY
 def test_stop_ends_a_fichero_server_engine_and_removes_the_pid_file(tmp_path):
     process, pidfile = _stop(tmp_path, ["/bin/sh", "-c", "sleep 60; true", "x", "-m", "fichero_server"])
     try:
@@ -81,6 +92,7 @@ def test_stop_ends_a_fichero_server_engine_and_removes_the_pid_file(tmp_path):
         process.kill()
 
 
+@MACOS_ONLY
 def test_stop_leaves_an_unrelated_process_that_holds_a_stale_pid(tmp_path):
     process, pidfile = _stop(tmp_path, ["/bin/sleep", "60"])
     try:

@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from tests.unit.recipes.test_recipe_runs_to_spec import (  # noqa: F401  (fixtures)
-    RECIPE, _finished, _save, _start, pages, steps,
+    RECIPE, _finished, _save, _start, engine, pages, steps,
 )
 
 DLOPEN = ("dlopen(/Users/x/.venv/lib/python3.12/site-packages/scipy/linalg/_flapack.cpython-312-darwin.so, 0x0002): "
