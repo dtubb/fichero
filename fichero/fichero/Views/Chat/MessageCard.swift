@@ -7,6 +7,7 @@ import SwiftUI
 /// bubble layout).
 struct MessageBubble: View {
     let message: ChatMessage
+    @Environment(ClaimSourceNavigationState.self) private var claimSourceNavigationState: ClaimSourceNavigationState?
 
     var body: some View {
         VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 8) {
@@ -62,21 +63,25 @@ struct MessageBubble: View {
                 .foregroundColor(.secondary)
 
             ForEach(sources) { source in
-                HStack(spacing: 6) {
-                    Image(systemName: "doc.text")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
+                Button {
+                    if let request = ClaimSourceRequest.request(for: source) {
+                        claimSourceNavigationState?.request(request)
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc.text")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
 
-                    Text(source.documentName)
-                        .font(.caption)
-                        .foregroundColor(.accentColor)
+                        Text(source.documentName)
+                            .font(.caption)
+                            .foregroundColor(.accentColor)
 
-                    Spacer()
-
-                    Text("\(Int(source.relevanceScore * 100))%")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(Color(.controlBackgroundColor))
