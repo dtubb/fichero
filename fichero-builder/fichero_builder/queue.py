@@ -4489,7 +4489,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
     n, why = check_tool.runner_slots(RUNNERS, cfg, now if now is not None else time.time(), max(tick_s, measured_s))
     if SLOT_WHY[0] != (n, why):
         SLOT_WHY[0] = (n, why)
-        journal.append("slots", slots=n, runners=why, detail=f"{n} ladder slot(s): " + "; ".join(f"{k}: {v}" for k, v in why.items()))
+        journal.append("slots", slots=n, runners=why, tick_s=max(tick_s, measured_s), detail=f"{n} ladder slot(s): " + "; ".join(f"{k}: {v}" for k, v in why.items()))
     work.SLOTS[0] = n
     return n
 

@@ -67,7 +67,8 @@ def machines(rs: list[dict], cfg, now: float | None = None) -> dict:
     """Per host: up or down and since when, and per gate dir (a slot) its cores, load per core, free RAM, swap used, free disk, whether
     the loop counts it or why not (check_tool.runner_slots' reason), and what the ladder in it runs now. `cfg`: the pinned [check]."""
     now = now or time.time()
-    tick_s = 30.0 if cfg.slots_from_runners else 100.0
+    # the loop's measured tick, carried on its newest `slots` row (#7760), so the panel and the loop judge a row's age alike
+    tick_s = next((float(r["tick_s"]) for r in reversed(rs) if r.get("event") == "slots" and r.get("tick_s")), 30.0) if cfg.slots_from_runners else 100.0
     latest = _runner_streaks(rs)
     state = {n: {**v["row"], "at": _ts(v["row"]["ts"])} for n, v in latest.items()}
     n_slots, why = check_tool.runner_slots(state, cfg, now, tick_s)
