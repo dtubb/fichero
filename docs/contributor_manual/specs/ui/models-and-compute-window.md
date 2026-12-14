@@ -287,6 +287,22 @@ filters Activity by `model:`.
   `ModelsProviderRules.sidebarSplit`, `Item.huggingFaceJobs` with its page (`ModelsHuggingFaceJobsPage`), the Inspector's
   Runs on and Cost lines, tested there. **Not built:** a cloud model's price (the
   models answer carries none; ui-5 and cards-1), whether the project allows cloud use drawn on a cloud row, "what it does".
+- `models.window.sidebar-is-a-tree-of-places` — **[OK]** (#6588; owner 2026-12-13; app) the places are a tree in the
+  sidebar, a standard source list with disclosure triangles: **Local**, **Cloud**, **Clusters** and **Shared** are
+  headings, each selecting every model there in the table; Local's and Cloud's children are the providers added (by the
+  catalog's own local flag), Clusters' the clusters set up then Hugging Face Jobs, Shared's the Macs sharing with this one.
+  Each row says at its right what it needs ("Needs a key") or how many models it holds. A heading with nothing under it is
+  a plain row, and its table says so in one sentence ("No other Mac shares its projects with this one yet."). One + ▾ / −
+  pair sits at the sidebar's foot: + adds a model, a provider or a cluster; − (or Delete) removes the selected provider.
+  The toolbar's Add Provider and Add by ID or URL buttons, the "Every … model" rows, the "Add a Cluster…" row and each
+  section's empty "Add Provider…" button are gone. A provider's page and count find its models by the local-models routes'
+  runtime, else by its name without the catalog's bracketed note ("MLX (Local)" lists the answer's "MLX" rows; owner
+  2026-12-13: "MLX and Intelligence seem empty"). Owed: Found and Work leave the sidebar once the Add Model sheet and the
+  table's filters stand in for them (questions 4 to 6). *Built:* `ModelsSidebarTree`, `ModelsSidebar`,
+  `ModelsProvidersStore.remove`, `Item.allClusters`. *Tests:*
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsSidebarTreeTests.swift` (with
+  `aRuntimesPageAndCountFindItsModelsThoughTheCatalogNamesItDifferently`);
+  `ModelsWindowLayoutTests.swift::placesOrder`.
 - `models.search.over-every-model` — **[PARTIAL]** (#6588, owner 2026-11-24) the window's search field filters the list shown
   by name, provider, place or licence, every word needed, ignoring case and accents; the finder's Search Online reaches
   further (cards, Hugging Face, Zenodo and the cloud providers' lists: by name, job, script, language or period) through
@@ -298,9 +314,72 @@ filters Activity by `model:`.
 - `models.apple-intelligence.is-a-provider-and-a-model` — **[OK]** (#6588, owner 2026-11-24: "missing today") on a Mac where
   the engine can run Apple Intelligence (the fm-bridge present, macOS 26 with Apple Intelligence on:
   `local_model_choice.apple_intelligence_in_this_build`), the models answer lists a This Mac row "Foundation Models" under the
-  provider "Apple Intelligence"; where it cannot, no row. *Test:*
+  provider "Apple Intelligence"; where it cannot, the row is still listed, does not fit here and says why ("Not available
+  in this build of Fichero, or on this Mac."; owner 2026-12-13: "Apple Intelligence has no models listed"). *Test:*
   `fichero-server/tests/unit/api/test_activity_models_6588.py::test_apple_intelligence_is_a_provider_and_a_model_on_a_mac_that_has_it`.
   Offering it where its jobs fit, and a catalogue card for it, are `models.cards.richer-and-more` (cards-1).
+- `models.window.every-model-is-listed` — **[PARTIAL]** (#6588; owner 2026-12-13: "All Models should show cloud, local
+  etc."; "where are the embedding models?") the models answer lists every model a person has, not only what ran today:
+  each model chosen at a cloud provider is a Cloud row under it before its first call (the same row its calls count on),
+  and each search embedder downloaded here is a This Mac row under Embeddings with its size and the local-models routes'
+  address, loaded or not. Both are read by the route only (`chosen_cloud_models`, `installed_embedders`), so a test never
+  reads this Mac's stores. *Not built:* a trained model's card in the window (where it was trained, its held-out scores,
+  its ground truth: the answer's `trained`, which the app does not draw yet). *Test:*
+  `fichero-server/tests/unit/api/test_activity_models_6588.py::test_a_cloud_model_chosen_at_a_provider_is_listed_before_its_first_call`,
+  `::test_a_downloaded_search_embedder_is_a_this_mac_row_the_delete_route_can_address`,
+  `::test_the_route_lists_nothing_from_this_macs_stores_unless_asked`.
+- `models.cards.say-who-and-what` — **[PARTIAL]** (#6588; owner 2026-12-13: "the Inspector doesn't tell us much about them,
+  where it comes from, who made it") each candidate the finder answers carries its card's facts for the window's card: what
+  using it costs in words, who made or published it, the years it was trained on and the material it reads, beside the
+  link to its own page it already carried. Who made it comes only from what its pin states (a Hugging Face repository's
+  owner; the maker of its runtime or cloud provider, `llm/provider_about.py`), never a guess: a Zenodo record says none
+  until its kept listing carries the creators. *Not built:* the search results' cards that draw them
+  (`models.cards.one-card-view`).
+  *Test:* `fichero-server/tests/unit/recipes/test_cards_say_who_and_what_6588.py`.
+- `models.cards.one-card-view` — **[PARTIAL]** (#6588; owner 2026-12-13: "the green checkmark with the Delete beside it is
+  unclear"; "Kraken and Whisper have the cards then below the models, that makes no sense"; "for Anthropic, Hugging Face
+  and other cloud providers we also want cards"; "click an item on the provider page and see it in the Inspector") every
+  model on a provider's or runtime's page is one card in one grid: its name, who made it, Settings' capability chips, its
+  size or price, and one state (On this Mac, Built in, Added, Download <size>, or why it cannot run here), never a state
+  and a verb side by side. A local runtime's cards are its catalog's (downloaded and to download together; the separate
+  "On-Device Models" list is gone, MLX keeps its runtime and services above); a cloud provider's are the models chosen
+  there, with their price per million tokens; Apple Intelligence's, a local server's and the embedders' come from the
+  models answer. Clicking a card shows its full card in the Inspector: who made it, its facts, what it ran here today and
+  its newest failure, a link to its page, and its one action (Download). The Mac's + / − sit beneath the grid; − or
+  Delete removes the selected card, asking first when that deletes a model's files. *Not built:* the search results as
+  these cards (`models.sidebar.search-finds-local-and-online`). *Tests:*
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsCardRulesTests.swift`; `fichero/Tests/Unit/general/Views/Settings/ProviderDetailSplitLayoutTests.swift`.
+- `models.search.reaches-online-for-the-words` — **[PARTIAL]** (#6588; owner 2026-12-13: "search should search the
+  internet and show results based on whatever we search for") the words typed in the window's search reach Hugging Face:
+  `GET /api/recipes/candidates?online=true&q=<words>` queues a `find-models` job for those words (its own job, kept for a
+  day like the project's), which asks the Hub for the words first, then its usual terms; what it finds is added to the
+  kept list without dropping what the project's own search found, and the answer is filtered by the words. In the
+  window there is one search field (the toolbar's): while it holds words, the detail is Search Results, cards in three
+  groups (On This Mac, Your Providers, Online), and after a short pause the words narrow the finder and reach the online
+  search, whose progress line shows while it runs. A found card says what it reads, its years, its published accuracy
+  (characters wrong), what is measured on the project and why it is offered; the Inspector offers its download. The
+  toolbar's Search Online button and the sidebar's Found row are gone (owner 2026-12-13: "just the one search"). *Not
+  built:* a result's success here once it has run (today's pages and failures show on a model's card on its page).
+  *Tests:* `fichero-server/tests/unit/recipes/test_search_reaches_online_for_the_words_6588.py`;
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsCardRulesTests.swift` (`ModelsSearchCardTests`);
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift::modelsSection`.
+- `models.window.work-is-a-filter` — **[OK]** (#6588; owner 2026-12-13: "'Nothing here yet' under Running makes no sense";
+  "we don't need a separate folder for downloads") the sidebar has no Work section and no Downloads row: what is running
+  now and what failed today are a filter above the table (All · Running Now · Failed Today), each saying in one sentence
+  when nothing is ("Nothing is running.", "Nothing failed today."); the downloads page, which holds the search embedders,
+  is Local's own row, Search Embeddings, beside the runtimes (left out where the build tier's models-tab gate is off).
+  *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift::workFilter`, `::sections`;
+  `fichero/Tests/Unit/general/Views/Settings/AISettingsPlacementTests.swift::setupRows`, `::gateOff`.
+- `models.cluster.add-a-model` — **[OK]** (#6588; the owner's brief 2026-12-13: "there's no way to add a model to a
+  cluster: add one + at the bottom of the list, with − to remove, opening the same model search, scoped to models that can
+  run there") a cluster's page lists the models chosen for it as cards with the Mac's + / − beneath: + opens Add a Model to
+  <cluster>, the finder's cards the engine says can run there (each candidate's `places` option for that cluster with
+  `can`), one click adding it; − or Delete takes the selected one off. The engine keeps each cluster's list apart from its
+  connection: `GET /api/hpc/clusters/{cluster_id}/models`, `POST /api/hpc/clusters/{cluster_id}/models` (adding one
+  already there changes nothing) and `DELETE /api/hpc/clusters/{cluster_id}/models/{card_id}`; removing the cluster drops
+  its list. The sidebar's − (or Delete) removes the selected cluster through `DELETE /api/hpc/clusters/{cluster_id}`.
+  *Tests:* `fichero-server/tests/unit/api/test_cluster_models_6588.py`;
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsClusterRulesTests.swift`.
 - `models.settings.window-replaces-ai-panes` — **[PARTIAL]** (superseded 2026-12-08 by `models.providers.*` in windows-models-recipes-training.md: the window embeds no Settings form; Settings draws the AI tabs again until its rows exist) (#6588, #4307, owner 2026-11-24) Models & Providers folds in Settings'
   AI models and providers panes: every provider's key, switch, base URL and model list, the defaults per kind of work and
   the local models move into the window (a provider item's Inspector holds its key field and its switch; the model rows hold
@@ -463,13 +542,13 @@ toolbar's Search Online, Add Provider and Add by id or URL…; the Add a Cluster
 
 | What a person meets | Evidence |
 |---|---|
-| Six separate add controls and no way to remove a provider or a cluster from the window | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:75`, `:80`, `:85`, `:147`, `:196`; `fichero/fichero/Views/ModelsWindow/ModelsClusterSection.swift:20`; `fichero/fichero/Views/ModelsWindow/ModelsProviderPage.swift:39`; `fichero/fichero/Views/ModelsWindow/ModelsClusterPage.swift:17` |
+| Six separate add controls and no way to remove a provider or a cluster from the window | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:75`, `:80`, `:85`, `:147`, `:196`; `fichero/fichero/Views/ModelsWindow/ModelsSidebarTree.swift:20`; `fichero/fichero/Views/ModelsWindow/Providers/ModelsProviderPage.swift:39`; `fichero/fichero/Views/ModelsWindow/Clusters/ModelsClusterPage.swift:17` |
 | Another Mac can never be listed: the sidebar is always built with none | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:372` |
 | The search field matches names already on screen; what is typed never reaches the engine, a provider's list or Hugging Face | `fichero/fichero/Views/ModelsWindow/ModelCandidateRules.swift:74-77` |
 | Search Online starts the finder's job and never follows it, so the button stays dimmed and no result arrives until another view reloads | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:75-76`; the only follower is `fichero/fichero/Views/Models/ModelFinderView.swift:79` |
 | The window's finder is made once, for the first project open when the window opens; with none open, search and add stay dimmed | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:110`, `:322-330` |
 | The online search is asked by the project's languages only; typed words and the scripts are not sent | `fichero-server/src/fichero_server/recipes/discovery.py:2225`, `:2299`; `fichero-server/src/fichero_server/api/routes/system/recipes.py:1868-1870` |
-| A provider that refused is drawn as if it answered | `fichero/fichero/Views/ModelsWindow/ModelsProvidersStore.swift:93` |
+| A provider that refused is drawn as if it answered | `fichero/fichero/Views/ModelsWindow/Providers/ModelsProvidersStore.swift:93` |
 | Default Models is ten groups of two pop-ups, with no row for embeddings, and opening the page starts an online search | `fichero/fichero/Views/Settings/AI/AISettingsView+Tabs.swift:44-184`, `:187`, `:233`; `fichero/fichero/Views/Models/ModelFinderView.swift:74-77` |
 | The engine's reason for each default is never shown | `fichero-server/src/fichero_server/api/routes/system/settings.py:73-76` |
 | No row or card in the window shows an error rate, though the engine sends the published one, the one measured per script and the one measured on this project | `fichero-server/src/fichero_server/api/routes/system/recipes.py:1854-1865`; `fichero/fichero/Views/ModelsWindow/ModelCandidatesListView.swift:62-85`; `fichero/fichero/Views/ModelsWindow/ModelsWindowModel.swift:364-380` |

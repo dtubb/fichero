@@ -21,10 +21,15 @@ struct ModelsPaneView: View {
     /// Providers added from the add page this session: it stays up for their Test.
     @State private var addedHere: Set<String> = []
     @State private var selection: Set<ModelsTreeNode.ID> = []
+    /// The card selected on a provider's page; the Inspector shows it (`models.cards.one-card-view`).
+    @State private var selectedCard: ModelsCard?
+    @State private var workFilter = ModelsWindowModel.WorkFilter.all
     /// The groups the person closed, per sidebar row.
     @State private var expansion = ModelsProviderTree.Expansion()
     @State private var showsInspector = true
     @State private var addsModel = false
+    /// The cloud provider the sidebar's Add Model… adds to, while its sheet is up.
+    @State private var addsModelTo: ModelsProviderRules.Row?
     /// The clusters set up for this Mac: one sidebar row each (`models.providers.settings-links-here`).
     @State private var clusters: [HpcSignInService.Cluster] = []
     @State private var addsCluster = false
@@ -41,7 +46,9 @@ struct ModelsPaneView: View {
 
     var body: some View {
         NavigationSplitView {
-            sidebarList
+            ModelsSidebar(item: $item, groups: sidebarGroups, places: places, providers: providers,
+                          addModel: addModel, addCluster: { addsCluster = true }, removeCluster: removeCluster,
+                          header: { thisMacLine })
                 .alert("Delete this model?", isPresented: deleting, presenting: store?.pendingDelete) { row in
                     Button("Delete", role: .destructive) { Task { await store?.confirmDelete(row) } }
                     Button("Cancel", role: .cancel) { store?.pendingDelete = nil; store?.deleteWarning = nil }
@@ -72,21 +79,6 @@ struct ModelsPaneView: View {
         }
         .toolbar {
             ToolbarItem {
-                Button { Task { await store?.finder.searchOnline() } } label: { Label("Search Online", systemImage: "network") }
-                    .disabled(store == nil || store?.finder.isSearching == true)
-                    .accessibilityIdentifier("models.toolbar.searchOnline")
-            }
-            ToolbarItem {
-                Button { item = ModelsWindowModel.addButtonItem } label: { Label("Add Provider", systemImage: "plus.circle") }
-                    .help("Add Provider")
-                    .accessibilityIdentifier("models.toolbar.addProvider")
-            }
-            ToolbarItem {
-                Button { addsModel = true } label: { Label("Add by id or URL…", systemImage: "plus") }
-                    .disabled(store == nil)
-                    .accessibilityIdentifier("models.toolbar.add")
-            }
-            ToolbarItem {
                 Button { showsInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
                     .accessibilityIdentifier("models.toolbar.inspector")
             }
@@ -101,6 +93,11 @@ struct ModelsPaneView: View {
             }
         }
         .background {
+            Color.clear.sheet(item: $addsModelTo) { row in
+                if let providers { ModelsAddModelSheet(row: row, store: providers) { addsModelTo = nil } }
+            }
+        }
+        .background {
             Color.clear.sheet(isPresented: $addsCluster) {
                 AddClusterSheet(service: appState.hpcSignInService) { Task { await loadClusters() } }
             }
@@ -109,7 +106,10 @@ struct ModelsPaneView: View {
         .task { await ModelsAnswerStore.shared.watch(libraryManager) }
         .task { await openStore() }
         .onChange(of: ModelsAnswerStore.shared.answers, initial: true) { refresh() }
-        .onChange(of: item) { refresh() }
+        .onChange(of: item) {
+            selectedCard = nil
+            refresh()
+        }
         .onChange(of: clusters) { refresh() }
         .onChange(of: search) { refresh() }
         .accessibilityIdentifier("models.pane")
@@ -117,86 +117,29 @@ struct ModelsPaneView: View {
 
     // MARK: Sidebar
 
-    private var sidebarList: some View {
-        List(selection: $item) {
-            Section { thisMacLine }
-            ForEach(sidebarGroups, id: \.section) { group in
-                Section {
-                    ForEach(group.entries, id: \.item) { entry in
-                        if entry.item == .huggingFaceJobs { clusterRows }
-                        Label(entry.title, systemImage: entry.icon)
-                            .badge(entry.badge)
-                            .tag(entry.item)
-                            .accessibilityIdentifier("models.sidebar.\(entry.item.identifier)")
-                    }
-                    sectionTail(group.section, isEmpty: group.entries.count <= 1)
-                } header: {
-                    Text(group.section.title)
-                } footer: {
-                    if let hint = group.section.hint {
-                        Text(hint).font(.caption).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("models.sidebar.\(group.section.rawValue).hint")
-                    }
-                }
-            }
-        }
-        .navigationSplitViewColumnWidth(min: 190, ideal: 220)
-        // The macOS sidebar footer: Add Provider opens the find-and-add page in the detail pane
-        // (`models.providers.add-button-at-sidebar-foot`).
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button { item = ModelsWindowModel.addButtonItem } label: { Label(ModelsProviderRules.addButtonTitle, systemImage: "plus") }
-                .buttonStyle(.borderless)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .accessibilityIdentifier("models.sidebar.addProvider.button")
-        }
-    }
-
-    /// What a section adds after its fixed rows: Local and Cloud their catalog providers, Shared its empty words when no
-    /// other Mac shares with this one, Clusters the Add a Cluster… button.
-    @ViewBuilder private func sectionTail(_ section: ModelsWindowModel.Section, isEmpty: Bool) -> some View {
-        switch section {
-        case .local, .cloud: providerRows(section)
-        case .shared:
-            if isEmpty, let words = section.emptyWords {
-                Text(words).font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("models.sidebar.shared.empty")
-            }
-        case .clusters: ModelsClusterSection.addButton { addsCluster = true }
-        default: EmptyView()
-        }
-    }
-
-    /// One row per cluster set up for this Mac (ACENET's from the cluster list), before Hugging Face Jobs.
-    private var clusterRows: some View { ModelsClusterSection(clusters: clusters) }
-
-    /// The providers the engine's catalog names that the person has added, with their state, in Local or Cloud by the
-    /// catalog's local flag; the ones not added are found through search or the Add Provider page
-    /// (`models.providers.in-sidebar`, `models.providers.find`).
-    @ViewBuilder private func providerRows(_ section: ModelsWindowModel.Section) -> some View {
+    /// The places' tree: Local and Cloud with the providers added (every one while searching), Clusters, Shared.
+    private var places: [ModelsSidebarTree.Node] {
         let split = ModelsProviderRules.sidebarSplit(providers?.rows ?? [], query: search)
-        let rows = section == .local ? split.local : split.cloud
-        ForEach(rows) { row in
-            Label { Text(row.name) } icon: { ProviderLogoView(row: row, size: 18) }
-                .badge(row.state.needsYou ? Text(row.state.words) : Text?.none)
-                .tag(ModelsWindowModel.Item.providerPage(row.type))
-                .accessibilityIdentifier("models.sidebar.providerPage.\(row.type)")
+        return ModelsSidebarTree.places(providers: split.local + split.cloud, clusters: clusters.map { ($0.id, $0.name) },
+                                        otherMacs: [], models: answer.models,
+                                        embedders: FeatureManager.shared.isSettingsModelsTabEnabled)
+    }
+
+    /// The sidebar's Add Model…: to the selected cloud provider, through its model list; anywhere else, by ID or address.
+    private func addModel() {
+        if case .providerPage(let type) = item, let row = providers?.rows.first(where: { $0.type == type }),
+           row.takesKey, row.isAdded {
+            addsModelTo = row
+        } else {
+            addsModel = true
         }
-        if section == .cloud, let failure = providers?.failure {
-            Text("Providers could not be read: \(failure)")
-                .font(.caption).foregroundStyle(.red)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-                .help(failure)
-                .accessibilityIdentifier("models.sidebar.providers.failure")
-        } else if providers != nil, rows.isEmpty, search.isEmpty {
-            Text(section == .local ? "No local provider added yet" : "No cloud provider added yet")
-                .font(.caption).foregroundStyle(.secondary)
-            Button { item = ModelsWindowModel.addButtonItem } label: { Label("Add Provider…", systemImage: "plus") }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("models.sidebar.\(section.rawValue).addProvider")
-        }
+    }
+
+    /// The sidebar's − on a cluster: the engine forgets its connection and its models; the list is read again.
+    private func removeCluster(_ id: String) async -> Bool {
+        let removed = await appState.hpcSignInService.removeCluster(clusterId: id)
+        if removed { await loadClusters() }
+        return removed
     }
 
     private func loadClusters() async { clusters = await appState.hpcSignInService.listClusters() }
@@ -233,6 +176,17 @@ struct ModelsPaneView: View {
 
     /// The cards for a Models item, else the one table over the models answer.
     @ViewBuilder private var content: some View {
+        if !search.trimmingCharacters(in: .whitespaces).isEmpty {
+            // The one search (`models.search.reaches-online-for-the-words`): what is here, at the providers and online.
+            ModelsSearchResultsPage(search: search, rows: ModelsWindowModel.search(answer.models, query: search),
+                                finder: store?.finder, activity: libraryManager.openLibraries.first?.activityStore,
+                                selection: $selectedCard)
+        } else {
+            itemContent
+        }
+    }
+
+    @ViewBuilder private var itemContent: some View {
         switch ModelsWindowModel.detail(for: item) {
         case .findProvider: findProviderPage
         case .providerPage(let type): providerPage(type)
@@ -240,7 +194,8 @@ struct ModelsPaneView: View {
         case .downloads: LocalModelsSettingsView()
         case .cluster(let id):
             if let cluster = clusters.first(where: { $0.id == id }) {
-                ModelsClusterPage(cluster: cluster, service: appState.hpcSignInService)
+                ModelsClusterPage(cluster: cluster, service: appState.hpcSignInService, finder: store?.finder,
+                                  selection: $selectedCard)
             } else {
                 ContentUnavailableView("This cluster is not set up.", systemImage: "server.rack")
             }
@@ -300,8 +255,8 @@ extension ModelsPaneView {
     @ViewBuilder private func providerPage(_ type: String) -> some View {
         if let row = providers?.rows.first(where: { $0.type == type }), let providers {
             if row.isAdded, !addedHere.contains(type) {
-                ModelsProviderPage(row: row, store: providers, models: answer.models.filter { $0.provider == row.name }.map(\.name),
-                                   localInference: appState.localInferenceStore)
+                ModelsProviderPage(row: row, store: providers, rows: ModelsProviderRules.models(of: row, in: answer.models),
+                                   localInference: appState.localInferenceStore, selection: $selectedCard)
             } else {
                 ModelsProviderAddPage(row: row, store: providers) { addedHere.insert(type) }
             }
@@ -332,23 +287,59 @@ extension ModelsPaneView {
     // MARK: The one table
 
     private var table: some View {
-        ModelsTreeView(
-            item: item ?? .allModels, rows: rows, selection: $selection, expansion: $expansion,
+        let shown = workFilter.rows(rows)
+        return ModelsTreeView(
+            item: item ?? .allModels, rows: shown, selection: $selection, expansion: $expansion,
             openProvider: { name in
                 if let row = providers?.rows.first(where: { $0.name == name }) { item = .providerPage(row.type) }
             },
             press: { verb, rows in Task { await store?.press(verb, rows: rows) } }
         )
         .overlay {
-            if rows.isEmpty {
-                ContentUnavailableView(ModelsAnswerStore.shared.failure ?? "Nothing here", systemImage: "cpu")
+            if shown.isEmpty {
+                ContentUnavailableView(ModelsAnswerStore.shared.failure ?? workFilter.emptyWords
+                                       ?? ModelsSidebarTree.emptyWords(item ?? .allModels), systemImage: "cpu")
             }
+        }
+        // What is running now and what failed today filter the table; they are no sidebar rows (owner 2026-12-13).
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Picker("Show", selection: $workFilter) {
+                ForEach(ModelsWindowModel.WorkFilter.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(6)
+            .accessibilityIdentifier("models.table.filter")
         }
     }
 
     // MARK: Inspector
 
-    private var inspector: some View {
+    @ViewBuilder private var inspector: some View {
+        if let card = selectedCard {
+            ModelsCardInspector(card: card) { cardAction(card) }
+        } else {
+            rowInspector
+        }
+    }
+
+    /// The selected card's one action: a model not on this Mac yet offers its download, as Settings' button does; a search
+    /// result through the finder, which follows the download in Activity.
+    @ViewBuilder private func cardAction(_ card: ModelsCard) -> some View {
+        if case .download(let size) = card.state, let id = card.candidateId,
+           let candidate = store?.finder.candidates.first(where: { $0.id == id }) {
+            Button(size.isEmpty ? "Download" : "Download \(size)") { Task { await store?.finder.download(candidate) } }
+                .accessibilityIdentifier("models.inspector.card.download")
+        } else if case .download = card.state, let id = card.localModelId,
+           let entry = appState.localInferenceStore.catalog.first(where: { $0.modelId == id }) {
+            SettingsModelDownloadButton(key: ModelDownloads.key(entry), name: entry.displayName) {
+                Task { await appState.localInferenceStore.refreshCatalog() }
+            }
+        }
+    }
+
+    private var rowInspector: some View {
         Form {
             if selection.count == 1, let row = ModelsWindowModel.selectedRow(selection.first, in: rows) {
                 ForEach(ModelsWindowModel.inspectorLines(for: row), id: \.label) { line in

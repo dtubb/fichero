@@ -1471,6 +1471,12 @@ class ModelCandidate(BaseModel):
     bookmark_key: Optional[str] = Field(default=None, description=(
         "the key the bookmark routes take for a card a Hugging Face search found; null for any other card (#6588)"))
     bookmarked: bool = Field(default=False, description="the person kept this found card (`models.bookmark.kept-not-added`, #6588)")
+    # The card's own facts for the window's card (`models.cards.say-who-and-what`, #6588): what using it costs in words,
+    # who made or published it (only as its pin states it), the years and the material it was trained for.
+    cost: str = Field(default="", description="what using it costs, in words; empty where its card states none")
+    made_by: Optional[str] = Field(default=None, description="who made or published it, as its pin states; null: not stated")
+    period: Optional[str] = Field(default=None, description="the years it was trained on, in words; null: not stated")
+    material: list[str] = Field(default_factory=list, description="the material it reads: handwriting, print, typescript")
     other_period: bool = Field(default=False, description="made for another period than the project's "
                                "(`answers.period`): the app lists it under 'Other periods', not beside the fitting "
                                "ones (#5808)")
@@ -1528,11 +1534,11 @@ class ModelCandidateList(BaseModel):
         "at once with what is kept, and a later call, once the job is done, lists what it found (#5594)"))
 
 
-def _search_job(request: Request, library_path: str, languages: frozenset[str], job: str) -> dict[str, Any]:
+def _search_job(request: Request, library_path: str, languages: frozenset[str], job: str, words: str = "") -> dict[str, Any]:
     from fichero_server.api.main import _get_library_database_for_access
     from fichero_server.recipes.discovery import search
 
-    return search(_get_library_database_for_access(request, library_path, write=False), languages, job)
+    return search(_get_library_database_for_access(request, library_path, write=False), languages, job, words=words)
 
 
 def _step_for_job(request: Request, library_path: str, job: str) -> Optional[str]:
@@ -1731,7 +1737,9 @@ async def model_candidates(
         candidate_availability,
         reader_tier,
         short_name,
+        made_by,
         model_link,
+        period_words,
         step_candidates,
         candidate_download,
         candidate_installed,
@@ -1771,7 +1779,7 @@ async def model_candidates(
                 search_embedder=search_embedder(library_path or None), period=period or "")
     search = None
     if online and egress_allowed() and library_path:
-        search = await run_in_threadpool(_search_job, request, library_path, tags, job)
+        search = await run_in_threadpool(_search_job, request, library_path, tags, job, q or "")
     not_searched = None if library_path else NO_PROJECT
     cards, sources = await run_in_threadpool(
         discover, a, online=online, search=search, not_searched=not_searched, job=job)
@@ -1872,6 +1880,7 @@ async def model_candidates(
         availability_words=availability_words(c), chosen=c.id == pick, default_pick=chosen_id is None and c.id == pick, fit=fit(c),
         link=model_link(c), other_period=other_period(c, a), compared_by_default=c.id in compared,
         bookmark_key=keys[c.id], bookmarked=bool(keys[c.id] and (kept.get(keys[c.id]) or {}).get("bookmarked")),
+        cost=c.cost, made_by=made_by(c), period=period_words(c), material=sorted(c.material),
     ) for c in sorted(cards, key=lambda c: (c.id != pick, _offered_order(c)[0] != 0, rank.get(c.id, len(rank) + 1), _offered_order(c), c.id))]
     if worth_only:  # the finder's list (owner 2026-10-23); without it every candidate, as Compare and the tests read it
         items = worth_listing(items, languages=tags)

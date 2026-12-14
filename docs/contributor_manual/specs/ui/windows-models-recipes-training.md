@@ -159,18 +159,44 @@ find and add one.
   one `ProviderLogoView`; the logo is decorative and hidden from VoiceOver. *Tests:* ModelsProviderLogosTests.
 - `models.providers.add-page-local-and-cloud` — **[PARTIAL]** (#6588; owner 2026-12-11; app) the Add Provider page lists every
   catalog provider with its logo under "Local" and "Cloud" (by the catalog's local flag), filtered by the sidebar's search;
-  choosing one opens its key or address step in the detail pane and saves to the one key store (#5369). A + in the window's
-  toolbar and an "Add Provider…" button in an empty Local or Cloud section open the same page. *Tests:*
+  choosing one opens its key or address step in the detail pane and saves to the one key store (#5369). The sidebar foot's
+  + ▾ menu opens the same page with Add Provider… (`models.window.sidebar-is-a-tree-of-places`). *Tests:*
   ModelsProviderLogosTests (the sections).
-- `models.providers.add-button-at-sidebar-foot` — **[OK]** (#6588; owner 2026-12-08; app; superseded by the owner's ruling of 2026-12-13, `models.add.one-plus-menu` in `models-and-compute-window.md`: the foot holds one + pop-up and a −, and Provider… is its first entry, opening the same page) the sidebar has an "Add Provider"
-  button at its foot (a + with its label, the macOS sidebar footer). It opens the find-and-add page in the detail pane,
-  never a sheet; the toolbar + and the empty-section button open the same page (`models.providers.add-page-local-and-cloud`). *Built:* the button in the sidebar's bottom inset selects the find page; it opens the add page with step 2.3. The item-to-page rule is `ModelsWindowModel.detail(for:)`. *Test:* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift`.
+- `models.providers.add-button-at-sidebar-foot` — **[OK]** (#6588; owner 2026-12-08, made one + ▾ / − pair 2026-12-13; app) the
+  sidebar's foot holds one + ▾ / − pair (`models.window.sidebar-is-a-tree-of-places`); the + menu's Add Provider… opens the
+  find-and-add page in the detail pane, never a sheet (`models.providers.add-page-local-and-cloud`). *Built:* the foot's
+  menu in `ModelsSidebar` selects the find page. The item-to-page rule is `ModelsWindowModel.detail(for:)`. *Test:* ModelsProvidersSidebarTests, theFootButtonOpensTheAddPage. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift`.
 - `models.providers.add` — **[PARTIAL]** (#6588; app) picking an available provider, or the foot button, opens the add flow in the
   detail pane: what the provider is, what it costs, what it reads, then the key (paste, Save to Keychain, Test) on the same
   page. A provider that needs no key (a local runtime) shows Add only. *Built:* `ModelsProviderAddPage` in the detail pane (what it is, cost, what it reads, key field, Save to Keychain through `setAPIKey`, Test after saving) and `ModelsProviderRules.addWords`/`canSave`. *Not built:* a server URL for Ollama and LM Studio. *Tests:* ModelsProvidersAddTests (the words, when Save is offered).
 - `models.providers.detail` — **[PARTIAL]** (#6588, #7337; app) a provider's page is native SwiftUI laid out independently of its
-  content: the key (replace, remove, test; states: none saved, saved, error), its models, where it runs, spend. Content
-  of any length lays out in the window's `NSSplitView` without an exception (the #7337 crash). *Built:* `ModelsProviderPage` (state, where it runs, the key: save, replace, remove, test, and the provider's models), in a form of its own width. *Not built:* spend. *Tests:* ModelsProvidersDetailTests (the key actions by state, where it runs); ProviderDetailSplitLayoutTests (a long page lays out repeatedly in an `NSSplitView`).
+  content: the key (`models.providers.key-saves-on-paste`), its models, where it runs, spend. Content
+  of any length lays out in the window's `NSSplitView` without an exception (the #7337 crash). *Built:* `ModelsProviderPage` (state, where it runs, the key, and the provider's models), in a form of its own width. *Not built:* spend. *Tests:* ModelsProvidersDetailTests (the key's one action by state, where it runs); ProviderDetailSplitLayoutTests (a long page lays out repeatedly in an `NSSplitView`).
+- `models.providers.key-saves-on-paste` — **[OK]** (#6588; owner 2026-12-13; app + engine) the key behaves like System Settings ›
+  Passwords: a paste or an edit saves it after a short pause, with no Save, Replace or Test button; a saved key shows as four
+  dots and its last four characters (read back from the Keychain, so it survives the window reloading), and is tested by
+  itself, its result at the end of the row ("Works" in secondary text, or the provider's short reason in red); ⌫ on the
+  empty field or the field's Remove Key menu item removes it; a key that cannot be saved or removed is an alert, never a
+  note in the page. The engine's test reads the key the way a call does (the app's supplied key first), so a key just
+  saved never tests as "No API key configured". *Built:* `ModelsProvidersStore.keyChanged`, `saveKey`, `readSavedKey`,
+  `check`, `alert`; `ModelsProviderRules.masked`, `keyActions`; the test route's `llm.get_api_key`. *Tests:*
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProviderKeyTests.swift`;
+  `fichero-server/tests/unit/api/test_routes_providers.py::TestProviderKeysAndConnection::test_a_key_the_app_just_supplied_is_the_key_the_test_uses`.
+- `models.providers.add-a-model` — **[PARTIAL]** (#6588; owner 2026-12-13; app) a cloud provider's page lists the models
+  chosen there, with the Mac's + / − beneath: + opens "Add a Model to <Provider>", Settings' own model list for that
+  provider (search, sort, filters), where clicking a model adds it at once; Done or Esc closes; − or Delete removes the
+  selected models. The sidebar's + ▾ Add Model… opens the same sheet when a cloud provider is selected. *Built:*
+  `ModelsChosenModelsSection`, `ModelsAddModelSheet` (over `AIModelSelectionView`), `ModelsProvidersStore.providerId`,
+  `loadChosenModels`, `removeChosenModels`. *Not built:* the same sheet for a local runtime (Hugging Face's catalog,
+  `AIModelCatalog`) and for a cluster; until then Add Model… elsewhere opens Add by ID or URL. *Tests:*
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProviderChosenModelsTests.swift`.
+- `models.providers.about-and-link` — **[OK]** (#6588; owner 2026-12-13: "explain MLX, Apple, spaCy, Kraken, Whisper ... with
+  text about them from their sites, with links") every provider and runtime the window shows says, under its name on its
+  page, what it is, who makes it and a link to its own site. The words come from the engine's catalog
+  (`llm/provider_about.py`, paraphrased from each project's own site, read 2026-12-13) on the catalog route's `about`,
+  `made_by` and `homepage_url`; the app draws them as they come (`ModelsProviderAboutHeader`). *Tests:*
+  `fichero-server/tests/unit/api/test_provider_about_6588.py`;
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift::aRowCarriesWhatItIsWhoMakesItAndItsPage`.
 - `models.providers.key-entry-never-relayouts` — **[GAP]** (#7337, #6447, #5628; app) the key can be typed, pasted, saved and tested in a provider's page without the window relayouting forever (AppKit's "too many Update Constraints passes" abort). Every pane of a split view (`PlatformHSplitView`) is sized by a minimum, an ideal and a maximum width, never by its content, and long status, error and caption text wraps. *Test:* ProviderDetailSplitLayoutTests (the real `ProvidersView`, with a long-named provider selected, lays out repeatedly in its own split view).
 - `models.providers.settings-links-here` — **[PARTIAL]** (#6588; app) Settings › AI keeps one link, "Open Models window". The old
   `ProvidersView` and `AISettingsView` provider code is deleted once the window covers it: no two homes. *Built (models-providers-3):* Settings › AI draws the defaults, providers, downloads and Advanced itself (`AISettingsPlacement.settings`) and carries the "Open Models & Providers…" link. *Built (models-providers-4):* the window's sidebar has a Setup section with Defaults (the AI defaults, with Generation and Prompt) and Downloads, and a Clusters section with a row for each cluster and an Add a Cluster button; each opens its page in the detail pane from the view code moved out of Settings (`AISettingsView`, `LocalModelsSettingsView`, `ModelsClusterPage`); Settings › AI has no tabs and carries the "Open Models & Providers…" link (`SettingsAIView`). *Built (2026-12-09):* a managed local runtime's provider page carries its own controls through the same `LocalRuntimeModelsView` Settings used: Kraken, spaCy and Whisper their downloadable models, MLX also its runtime provisioning and its services' Start and Stop (`ModelsProviderRules.runtimeControls`; test ModelsProvidersDetailTests, aManagedRuntimesPageCarriesItsControls). *Not built (models-providers-5):* deleting the old `ProvidersView` list and `ProviderDetailView` under the link in Settings, now that the provider pages carry those controls. *Tests:* AISettingsPlacementTests (the rows, the cluster row, the link, the tier gate). The build tier's gate (`isSettingsModelsTabEnabled`) still hides the Downloads row and the Settings providers list.

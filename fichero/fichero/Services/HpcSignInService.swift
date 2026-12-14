@@ -114,6 +114,42 @@ final class HpcSignInService {
 
     enum AddError: Error, Equatable { case words(String) }
 
+    // MARK: A cluster's models (`models.cluster.add-a-model`, #6588)
+
+    /// The model cards chosen for a cluster, in the order they were added; none when it cannot be read.
+    func clusterModels(clusterId: String) async -> [String] {
+        guard let response = try? await client.api.listClusterModelsApiHpcClustersClusterIdModelsGet(
+            path: .init(clusterId: clusterId)), case .ok(let success) = response, let body = try? success.body.json
+        else { return [] }
+        return body.cardIds
+    }
+
+    /// Adds a model card to a cluster's list; the list as the engine keeps it now, or nil when it refused.
+    func addClusterModel(clusterId: String, cardId: String) async -> [String]? {
+        guard let response = try? await client.api.addClusterModelApiHpcClustersClusterIdModelsPost(
+            path: .init(clusterId: clusterId), body: .json(.init(cardId: cardId))),
+              case .ok(let success) = response, let body = try? success.body.json
+        else { return nil }
+        return body.cardIds
+    }
+
+    /// Takes a model card off a cluster's list; the list as the engine keeps it now, or nil when it refused.
+    func removeClusterModel(clusterId: String, cardId: String) async -> [String]? {
+        guard let response = try? await client.api.removeClusterModelApiHpcClustersClusterIdModelsCardIdDelete(
+            path: .init(clusterId: clusterId, cardId: cardId)), case .ok(let success) = response,
+              let body = try? success.body.json
+        else { return nil }
+        return body.cardIds
+    }
+
+    /// Removes a cluster's connection (the sidebar's − or Delete); whether the engine removed it.
+    func removeCluster(clusterId: String) async -> Bool {
+        guard let response = try? await client.api.deleteClusterApiHpcClustersClusterIdDelete(path: .init(clusterId: clusterId)),
+              case .ok = response
+        else { return false }
+        return true
+    }
+
     /// Makes the cluster's key in the engine and returns its public half, to add in the cluster account (CCDB).
     func makeKey(clusterId: String) async -> String? {
         guard let response = try? await client.api.makeClusterKeyApiHpcClustersClusterIdKeyMakePost(

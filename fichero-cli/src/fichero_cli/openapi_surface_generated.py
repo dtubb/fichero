@@ -8560,6 +8560,52 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("list-cluster-models")
+    def hpc_list_cluster_models_get(
+        ctx: typer.Context,
+        cluster_id: str = typer.Argument(..., help='Cluster Id'),
+    ) -> None:
+        """List Cluster Models (GET /api/hpc/clusters/{cluster_id}/models)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/hpc/clusters/{cluster_id}/models"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("add-cluster-model")
+    def hpc_add_cluster_model_post(
+        ctx: typer.Context,
+        cluster_id: str = typer.Argument(..., help='Cluster Id'),
+        card_id: str = typer.Option(..., '--card-id', help='Card Id.'),
+    ) -> None:
+        """Add Cluster Model (POST /api/hpc/clusters/{cluster_id}/models)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/hpc/clusters/{cluster_id}/models"
+            params = None
+            payload = _build_json_payload({
+                "card_id": card_id,
+            }, {
+                "card_id": {'type': 'string', 'maxLength': 512, 'minLength': 1, 'title': 'Card Id', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("remove-cluster-model")
+    def hpc_remove_cluster_model_delete(
+        ctx: typer.Context,
+        cluster_id: str = typer.Argument(..., help='Cluster Id'),
+        card_id: str = typer.Argument(..., help='Card Id'),
+        yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
+    ) -> None:
+        """Remove Cluster Model (DELETE /api/hpc/clusters/{cluster_id}/models/{card_id})."""
+        if not yes:
+            typer.confirm("Delete hpc?", abort=True)
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/hpc/clusters/{cluster_id}/models/{card_id}"
+            params = None
+            return client.request("DELETE", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("sign-in")
     def hpc_sign_in_post(
         ctx: typer.Context,

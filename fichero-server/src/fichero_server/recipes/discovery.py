@@ -1408,7 +1408,7 @@ def _gguf_only(model: dict[str, Any]) -> bool:
 
 async def search_hugging_face(languages: frozenset[str],
                               progress: Callable[[str], None] = lambda _: None,
-                              hand_tags: tuple[str, ...] | list[str] = ()) -> tuple[list[Card], int]:
+                              hand_tags: tuple[str, ...] | list[str] = (), words: str = "") -> tuple[list[Card], int]:
     """(reader candidates on the Hub for these languages, how many builds this Mac runs were left out as
     not readers). Only builds this Mac can run, only readers by their listing (`reads_text`), each saying
     why it fits. `progress` is told each query in words. Network: call only behind the egress check.
@@ -1513,7 +1513,9 @@ async def search_hugging_face(languages: frozenset[str],
         for m in await _fetch_hf_models(task=task, tags=tags, limit=HF_TAG_LIMIT):
             if m.get("pipeline_tag") in (None, *HF_READER_TASKS):
                 consider(m, htr(m))
-    terms = list(HTR_SEARCH_TERMS) + search_words(languages)  # the language's and the script's names, not only the nine
+    # The words a person typed come first (`models.search.reaches-online-for-the-words`, #6588), then the HTR terms and the
+    # language's and the script's names, not only the nine.
+    terms = list(dict.fromkeys([*([words.strip()] if words.strip() else []), *HTR_SEARCH_TERMS, *search_words(languages)]))
     asks = [(term, "image-to-text") for term in terms] + [(term, "image-text-to-text") for term in terms[:3]]
     for n, (term, task) in enumerate(asks, 1):
         progress(f"Searching Hugging Face for HTR models ({n} of {len(asks)})")
@@ -1604,17 +1606,18 @@ def hub_left_out(languages: frozenset[str]) -> int | None:
     return int(count) if isinstance(count, int) else None
 
 
-def keep_hub(cards: list[Card], languages: frozenset[str], left_out: int = 0) -> None:
+def keep_hub(cards: list[Card], languages: frozenset[str], left_out: int = 0, *, prune: bool = True) -> None:
     """Keep what a Hub search for these languages found, beside what earlier searches found (#5593), and how
     many it left out (#5594). A reader an earlier search found for these languages that this one did not find
-    is no longer kept for them (a chat build kept before the reader rule is gone after the next search)."""
+    is no longer kept for them (a chat build kept before the reader rule is gone after the next search). A search for a
+    person's words (`prune=False`) only adds: it does not drop what the project's own search found."""
     if not languages:
         return
     data = _hub_file()
     found = cached_hub()
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     found_now = {_hub_key(card) for card in cards}
-    for repo, row in list(found.items()):
+    for repo, row in list(found.items()) if prune else []:
         if repo not in found_now:
             row["found_for"] = sorted(set(row.get("found_for") or ()) - languages)
             if not row["found_for"] and not row.get("bookmarked"):  # a bookmarked card outlives the search (#5460)
@@ -2222,9 +2225,16 @@ def register_job_kinds() -> None:
                            name="Find reading models online")
 
 
-def _subject(languages: frozenset[str], job: str | None = None) -> str:
-    """The search's subject: the reader search's by languages; a step's own (`STEP_SEARCHES`) by job too."""
-    return (f"job:{job};" if job else "") + f"languages:{_languages_key(languages)}"
+def _subject(languages: frozenset[str], job: str | None = None, words: str = "") -> str:
+    """The search's subject: the reader search's by languages; a step's own (`STEP_SEARCHES`) by job too; a person's words
+    by those words too, so each search for words is its own job, kept for a day like the others."""
+    said = " ".join(words.lower().split())
+    return (f"job:{job};" if job else "") + (f"words:{said};" if said else "") + f"languages:{_languages_key(languages)}"
+
+
+def _words_of(subject: str) -> str:
+    part = next((p for p in subject.split(";") if p.startswith("words:")), "")
+    return part[len("words:"):]
 
 
 def _job_of(subject: str) -> str | None:
@@ -2236,7 +2246,8 @@ def _languages_of(subject: str) -> frozenset[str]:
     return frozenset() if key in ("", "any") else frozenset(key.split(","))
 
 
-def search(db: Any, languages: frozenset[str], job: str | None = None, *, by_itself: bool = False) -> dict[str, Any]:
+def search(db: Any, languages: frozenset[str], job: str | None = None, *, by_itself: bool = False,
+           words: str = "") -> dict[str, Any]:
     """The search job for these languages, and for a step's own job when given one with a search of its own
     (`STEP_SEARCHES`, #5668), else the reader search (its row: id, state, reason, detail, finished_at): the one
     waiting or running, or one done within a day; otherwise a new one, queued on the search lane with a person
@@ -2246,7 +2257,7 @@ def search(db: Any, languages: frozenset[str], job: str | None = None, *, by_its
     from fichero_server.execution import jobs
 
     register_job_kinds()
-    subject = _subject(languages, job if job in STEP_SEARCHES else None)
+    subject = _subject(languages, job if job in STEP_SEARCHES else None, words)
     latest = jobs.job_id_for(db, SEARCH_KIND, subject)
     row = jobs.find_jobs(db, kinds=[SEARCH_KIND], job_id=latest)[0] if latest else None
     if row is not None:
@@ -2288,7 +2299,8 @@ def _run_search(db: Any, subject: str) -> dict[str, Any]:
     if step:
         result = search_online_for_step(step, _languages_of(subject), progress=say)
     else:
-        result = search_online(_languages_of(subject), progress=say, hand_tags=_project_hand_tags(db))
+        result = search_online(_languages_of(subject), progress=say, hand_tags=_project_hand_tags(db),
+                               words=_words_of(subject))
     jobs.save_detail(db, job_id, json.dumps(result, ensure_ascii=False))
     failed = [s["detail"] for s in result["sources"].values() if s["state"] == "failed"]
     if len(failed) == len(result["sources"]):
@@ -2297,7 +2309,7 @@ def _run_search(db: Any, subject: str) -> dict[str, Any]:
 
 
 def search_online(languages: frozenset[str], progress: Callable[[str], None] = lambda _: None,
-                  hand_tags: tuple[str, ...] | list[str] = ()) -> dict[str, Any]:
+                  hand_tags: tuple[str, ...] | list[str] = (), words: str = "") -> dict[str, Any]:
     """Fetch Kraken's repository listing when the kept one is a day old, and search Hugging Face for these
     languages, keeping both in the model store's `discovery/` folder; return what each source did. Network:
     run only as the `find-models` job. Refused when this engine works offline."""
@@ -2331,8 +2343,8 @@ def search_online(languages: frozenset[str], progress: Callable[[str], None] = l
     else:
         sources["htr-united"] = {"state": "cached", "detail": "HTR-United: kept from before"}
     try:
-        found, left_out = asyncio.run(search_hugging_face(languages, progress, hand_tags))
-        keep_hub(found, languages, left_out)
+        found, left_out = asyncio.run(search_hugging_face(languages, progress, hand_tags, words))
+        keep_hub(found, languages, left_out, prune=not words)
         sources["hugging-face"] = {"state": "searched", "count": len(found), "left_out": left_out,
                                    "detail": f"{len(found)} found on Hugging Face"}
     except Exception as exc:  # HTTPException from the one Hub fetch, or the network
@@ -2401,6 +2413,32 @@ def model_link(card: Card) -> str | None:
         return record if record.startswith("http") else f"https://doi.org/{record}" if record.startswith("10.") \
             else f"https://zenodo.org/records/{record}"
     return None
+
+
+#: A card's runtime pin -> the catalog entry whose maker made it (`llm/provider_about.py`).
+_MAKER_OF_PIN = {"kraken": "kraken", "spacy": "spacy", "yolo": "yolo", "apple": "apple", "whisper": "whisper"}
+
+
+def made_by(card: Card) -> str | None:
+    """Who made or published a card's model, only as its pin states it (`models.cards.say-who-and-what`, #6588): a Hugging
+    Face repository's owner, the maker of the runtime or cloud provider it belongs to; None where nothing states it (a
+    Zenodo record, whose kept listing carries no creators), never a guess."""
+    from fichero_server.llm.provider_about import about
+
+    if card.pin.get("hf"):
+        owner = str(card.pin["hf"]).split("/", 1)[0]
+        return f"{owner} on Hugging Face" if owner else None
+    kind = card.pin.get("cloud") or next((_MAKER_OF_PIN[k] for k in card.pin if k in _MAKER_OF_PIN), None)
+    found = about(str(kind)) if kind else None
+    return found.made_by if found else None
+
+
+def period_words(card: Card) -> str | None:
+    """The years a card's model was trained on, in words ("1500–1700"); None where its card states none."""
+    if not card.period:
+        return None
+    start, end = card.period
+    return str(start) if start == end else f"{start}–{end}"
 
 
 def does_the_step(card: Card, job: str) -> bool:

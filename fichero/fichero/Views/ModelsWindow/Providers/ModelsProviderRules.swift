@@ -19,6 +19,10 @@ enum ModelsProviderRules {
         var logoAsset: String?
         var symbol = "puzzlepiece.extension"
         var colorName = ""
+        /// What it is, who makes it and its own page (`models.providers.about-and-link`).
+        var about: String?
+        var madeBy: String?
+        var homepage: String?
     }
 
     /// What the sidebar needs of one provider the person has added.
@@ -67,7 +71,18 @@ enum ModelsProviderRules {
         var logoAsset: String?
         var symbol = "puzzlepiece.extension"
         var colorName = ""
+        var about: String?
+        var madeBy: String?
+        var homepage: String?
         var id: String { type }
+
+        /// This row after a change the window made itself (a key saved or removed, the provider removed), so the store
+        /// updates one row in place rather than reading every row again (#4824).
+        func with(state: State, isAdded: Bool? = nil) -> Row {
+            Row(type: type, name: name, summary: summary, isAdded: isAdded ?? self.isAdded, state: state, takesKey: takesKey,
+                keyURL: keyURL, readsPictures: readsPictures, isLocal: isLocal, logoAsset: logoAsset, symbol: symbol,
+                colorName: colorName, about: about, madeBy: madeBy, homepage: homepage)
+        }
 
         /// The logo the sidebar row, the add page and the provider page draw: the catalog entry's `logoAsset`, else its symbol.
         var logo: ProviderLogo { ProviderLogo(asset: logoAsset, symbol: symbol) }
@@ -99,7 +114,8 @@ enum ModelsProviderRules {
     private static func row(_ line: CatalogLine, added: Bool, state: State) -> Row {
         Row(type: line.type, name: line.name, summary: line.summary, isAdded: added, state: state,
             takesKey: !line.isLocal && !line.isBuiltin, keyURL: line.keyURL, readsPictures: line.readsPictures, isLocal: line.isLocal,
-            logoAsset: line.logoAsset, symbol: line.symbol, colorName: line.colorName)
+            logoAsset: line.logoAsset, symbol: line.symbol, colorName: line.colorName, about: line.about, madeBy: line.madeBy,
+            homepage: line.homepage)
     }
 
     /// The words of the add page (`models.providers.add`): what the provider is, what it costs, what it reads.
@@ -151,11 +167,17 @@ enum ModelsProviderRules {
         return (all.filter(\.isLocal), all.filter { !$0.isLocal })
     }
 
-    /// What the provider page offers for the key, by the row's state: nothing for a provider that takes none, Replace and
-    /// Remove with a key saved, Save without one.
+    /// What the provider page's key field offers besides typing, by the row's state: Remove Key with a key saved, nothing
+    /// else. A paste saves and replaces the key, and a saved key is tested by itself (`models.providers.key-saves-on-paste`).
     static func keyActions(_ row: Row) -> [String] {
-        guard row.takesKey, row.isAdded else { return [] }
-        return row.state == .needsKey ? ["Save to Keychain"] : ["Replace Key", "Remove Key", "Test"]
+        guard row.takesKey, row.isAdded, row.state != .needsKey else { return [] }
+        return ["Remove Key"]
+    }
+
+    /// A saved key as the page shows it: four dots and its last four characters, or dots alone for a short key.
+    static func masked(_ key: String?) -> String? {
+        guard let key, !key.isEmpty else { return nil }
+        return key.count > 8 ? "••••" + key.suffix(4) : "••••"
     }
 
     /// The local runtime's own controls a provider page carries (`models.providers.settings-links-here`): the app's managed
@@ -166,6 +188,14 @@ enum ModelsProviderRules {
     static func runtimeControls(_ row: Row) -> RuntimeControls {
         guard row.isLocal, ManagedLocalRuntime.contains(row.type) else { return .none }
         return row.type == "omlx" ? .runtimeAndModels : .models
+    }
+
+    /// The models answer's rows that belong to a provider row (`models.window.sidebar-is-a-tree-of-places`): by the local-models
+    /// routes' runtime (`omlx`, `kraken`, …), else by the provider's name with the catalog's note in brackets left off
+    /// ("MLX (Local)" is the answer's "MLX").
+    static func models(of row: Row, in models: [ActivityModelEntry]) -> [ActivityModelEntry] {
+        let name = row.name.components(separatedBy: " (").first ?? row.name
+        return models.filter { $0.modelType == row.type || $0.provider == row.name || $0.provider == name }
     }
 
     /// Where the provider runs, in words.
