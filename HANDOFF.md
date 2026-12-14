@@ -25,3 +25,12 @@ Amend/squash after DONE; edit assertions in tests; push.
 - Still not run: py-check, ruff, scripts/check_test_assertions.py, tests/unit/workflows, test_pdf_batch_render.py, other migrated test files.
 - 2.3 (#5650): still WAITING (needs a sandboxed app run, a build-time extraction of Kreuzberg's own pdfium, and an in-process PDF path design). No change made.
 - Use /Users/Shared/fichero-worker/... paths; run one pytest at a time, each with its own --basetemp and GIT_CONFIG_GLOBAL=/Users/Shared/fichero-worker/importer-spec/gitcfg.
+
+## Session 4 update
+- origin/integration has no new commits (rebase not needed). Head before this note: 1445b18800.
+- ruff on every changed fichero-server .py file: all passed. scripts/check_test_assertions.py: no regression beyond the baseline (47 known vacuous).
+- Pass changed files to ruff with `xargs`; a newline-joined `$F` gives E902 "File name too long".
+- Still not run: the test_pdf_text_layer_segments.py 403 comparison against the base, tests/unit/workflows (including test_pdf_batch_render.py and test_pdf_text_layer_geometry.py), the other migrated test files, py-check.
+- The manager's before/after check for the rotation, AES and `_fitz_size` helpers (same values on the base fitz helper and the new helper) is not yet shown; the DONE message owes it.
+- 2.3 (#5650): unchanged, still WAITING (needs a sandboxed app run, a build-time extraction of Kreuzberg's own pdfium, and an in-process PDF path design).
+- Do not: amend or squash, edit assertions, push.
