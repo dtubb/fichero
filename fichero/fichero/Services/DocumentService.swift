@@ -919,3 +919,27 @@ extension DocumentService {
         }
     }
 }
+
+// MARK: - Checked for names
+
+extension DocumentService {
+    /// Mark a page's names checked, or take the mark away (`kg.teach.page-is-checked-for-names`, #5545). The
+    /// engine records who and when and answers the audit row, so the mark is one Edit > Undo step in the
+    /// window that made it. The page toolbar control that calls this is a later step of the stage.
+    @discardableResult
+    func markChecked(
+        _ documentId: String, checked: Bool = true, service: (any UndoSetEngine)?, steps: WindowSteps? = nil
+    ) async -> Bool {
+        guard case .ok(let done)? = try? await client.api.setPageCheckedApiDocumentsDocumentIdCheckedPost(
+                path: .init(documentId: documentId), body: .json(.init(checked: checked))),
+              let answer = try? done.body.json else { return false }
+        registerUndo(answer.auditId, checked: checked, service: service, steps: steps)
+        return true
+    }
+
+    private func registerUndo(_ auditId: String?, checked: Bool, service: (any UndoSetEngine)?, steps: WindowSteps?) {
+        UndoableChange.register(
+            [auditId].compactMap { $0 }, named: checked ? "Mark Page Checked" : "Clear Page Checked Mark",
+            service: service, steps: steps)
+    }
+}
