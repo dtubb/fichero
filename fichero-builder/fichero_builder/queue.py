@@ -4436,11 +4436,12 @@ PROBING: list = [None]
 SLOT_WHY: list = [None]
 
 
-def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
+def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: float = 0.0) -> int:
     """local.flow.check-slots-from-runners: with `[check].slots_from_runners`, the runners are probed in a thread each tick (one `runner`
     row each) and the ladder slots are their count, `[check].parallel` a ceiling; a change of the count or a reason is one `slots` row.
     Off: work.SLOTS stays 0 and the ladders use `[check].parallel`, as before. [check] is the pinned copy's, as the ladders read it;
-    a host with two gate dirs is probed once, its row standing for each dir."""
+    a host with two gate dirs is probed once, its row standing for each dir.
+    `measured_s`: the loop's measured interval between ticks (#7760); a row is fresh for three of them, or of `tick_s` when that is longer."""
     from fichero_builder import check_tool
     try:
         cfg = check_tool.load(check_tool.pinned_root(root))
@@ -4485,7 +4486,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None) -> int:
         PROBING[0].start()
         if fake:
             PROBING[0].join()  # a test's fake probe: the rows are there at once
-    n, why = check_tool.runner_slots(RUNNERS, cfg, now if now is not None else time.time(), tick_s)
+    n, why = check_tool.runner_slots(RUNNERS, cfg, now if now is not None else time.time(), max(tick_s, measured_s))
     if SLOT_WHY[0] != (n, why):
         SLOT_WHY[0] = (n, why)
         journal.append("slots", slots=n, runners=why, detail=f"{n} ladder slot(s): " + "; ".join(f"{k}: {v}" for k, v in why.items()))
@@ -4801,10 +4802,12 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
                     t.join(20)
             raise SystemExit(0)
         signal.signal(signal.SIGTERM, stop_loop)
+    tick_at = 0.0
     while True:
         if root:
             _safe(reload_rules, root)  # #6589
-            _safe(follow_capacity, root, workers_n, count_slots(root))
+            measured, tick_at = (time.time() - tick_at if tick_at else 0.0), time.time()  # #7760: the real gap between ticks, not the sleep
+            _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured))
             _safe(check_stall)  # after the probe: it reads the runners' rows
             _safe(machines_tick, root)
             _safe(publish_all, root, out)  # #6851

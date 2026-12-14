@@ -1516,7 +1516,7 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
 - `local.flow.check-slots-from-runners` [OK] (#6589; built 2026-11-26; on with [check].slots_from_runners (default off: [check].parallel, as before); the count reads the pinned copy's [check], as the ladders do; a host with two gate dirs is probed once) — the number of ladders that run at once is counted each tick from
   the runners, not read as a fixed number. Each runner in `[check].remote` writes one `runner` row a tick (reachable,
   cores, 1-minute load, free memory, free disk, free `/tmp`, swap in use). A runner gives `[check].slots_per_runner` slots (default 1) while its
-  row is under three ticks old, its load for each core is at most `[check].runner_max_load` (default 1.0), its free
+  row is under three ticks old (#7760: the loop's measured interval between ticks, 100-170 s in practice, never the nominal sleep; at most `ROUTE_ROW_S` / 3 a tick, so a runner that stopped answering stops counting), its load for each core is at most `[check].runner_max_load` (default 1.0), its free
   memory is at least `[check].runner_min_free_ram_gb` (default 4), its free disk at least `remote_min_free_gb`, its free `/tmp` at least 1 GiB (#7193; measured apart, so a small internal disk does not hide a big gate dir) and its
   swap in use (`vm.swapusage`) at most `budget.SWAP_MB_MAX`; else it gives none and a ladder already on it finishes. `[check].parallel`, when set, is a ceiling; with no runner counted
   one ladder runs on the loop's machine. A change of the count is one `slots` row naming each runner and why it counts

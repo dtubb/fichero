@@ -418,3 +418,24 @@ def test_remote_run_turns_a_killed_or_given_up_wrapper_into_a_not_run_infra_row(
         row = check_tool._remote_run("tests", ["pytest"], tmp_path, 100, check_tool.Config(remote="imac:~/g"), None, None, "imac:~/g")
         assert row["not_run"] and row["infra"] and not row["ok"]
         assert row["stdout_tail"] == f"NOT RUN: {text}"
+
+
+def test_a_runner_row_is_fresh_for_three_measured_ticks_not_three_nominal_ones(tmp_path, monkeypatch):
+    """#7760: ticks run 100-170 s; the loop passes its measured interval, and a row 120 s old after a 150 s tick counts."""
+    from fichero_builder import check_tool, queue, work
+    cfg = check_tool.Config(remotes=("air:~/g",), parallel=4, slots_per_runner=1)
+    rows = {"air:~/g": _fit("air:~/g")}  # at = 1000
+    assert check_tool.runner_slots(rows, cfg, 1120.0, 150)[0] == 1 and check_tool.runner_slots(rows, cfg, 1120.0, 150)[1]["air:~/g"] == "counts 1"
+    assert check_tool.runner_slots(rows, cfg, 1120.0, 30)[1]["air:~/g"] == "no row in three ticks", "the nominal tick alone is the old rule"
+    assert check_tool.runner_slots(rows, cfg, 1000.0 + 3 * 150, 150)[1]["air:~/g"] == "no row in three ticks", "several measured ticks old: stopped answering"
+    assert check_tool.runner_slots(rows, cfg, 1000.0 + check_tool.ROUTE_ROW_S, 5000)[1]["air:~/g"] == "no row in three ticks", "never past ROUTE_ROW_S"
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(queue, "RUNNERS", {})
+    monkeypatch.setattr(queue, "PROBING", [None])
+    monkeypatch.setattr(queue, "SLOT_WHY", [None])
+    monkeypatch.setattr(work, "SLOTS", [0])
+    (tmp_path / "harness.toml").write_text('[check]\nslots_from_runners = true\nparallel = 4\nremote = ["air:~/g"]\n')
+    import time
+    probe = {k: v for k, v in _fit("air:~/g").items() if k != "at"}
+    n = queue.count_slots(tmp_path, probe=lambda n: dict(probe), now=time.time() + 120, measured_s=150.0)
+    assert [r for r in journal.read() if r["event"] == "slots"][-1]["runners"]["air:~/g"] == "counts 1" and n == 1

@@ -790,14 +790,16 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
 
 
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
+    # `tick_s` is the loop's measured interval between ticks (#7760), at most ROUTE_ROW_S / 3: a row's age limit never passes ROUTE_ROW_S.
     """local.flow.check-slots-from-runners: the ladders that may run at once, from each runner's latest row (`rows`: runner -> row
-    with `at`), and why each counts or not. A runner gives `slots_per_runner` while its row is under three ticks old, reachable, its
+    with `at`), and why each counts or not. A runner gives `slots_per_runner` while its row is under three ticks old (the loop's measured interval, #7760), reachable, its
     load per core at most `runner_max_load`, free memory at least `runner_min_free_ram_gb` free disk at least `remote_min_free_gb` and free `/tmp` at least `TMP_MIN_FREE_GB`.
     `parallel` is a ceiling; no runner counted is one ladder on the loop's machine."""
     why = {}
+    limit = 3 * min(tick_s, ROUTE_ROW_S / 3)
     for name in _runners(cfg):
         r = rows.get(name)
-        if r is None or now - r.get("at", 0) >= 3 * tick_s:
+        if r is None or now - r.get("at", 0) >= limit:
             why[name] = "no row in three ticks"
         else:
             why[name] = runner_unfit(r, cfg) or f"counts {cfg.slots_per_runner}"
