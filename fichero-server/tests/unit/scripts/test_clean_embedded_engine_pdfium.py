@@ -146,3 +146,57 @@ def test_own_placement_places_kreuzberg_own_bytes_and_is_idempotent(tmp_path):
 
     second = subprocess.run(cmd, capture_output=True, text=True, check=False)
     assert second.returncode == 0 and "already matches" in second.stdout
+
+
+# ---- which python runs Kreuzberg's binding at staging (#5650) ----------------------------------------------------
+
+
+def _own_placer_module():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("place_kreuzberg_own_pdfium", OWN_PLACER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_a_binding_for_another_minor_refuses_with_the_reason(tmp_path):
+    other = 99
+    app_packages = tmp_path / "App.app" / "Contents" / "Resources" / "app_packages"
+    (app_packages / "kreuzberg").mkdir(parents=True)
+    (app_packages / "kreuzberg" / f"_internal_bindings.cpython-3{other}-darwin.so").write_bytes(b"")
+
+    result = subprocess.run([sys.executable, str(OWN_PLACER), str(app_packages)], capture_output=True, text=True, check=False)
+
+    assert result.returncode != 0
+    assert f"CPython 3.{other}" in result.stderr and "no bundle python was found" in result.stderr
+
+
+def test_the_bundles_own_python_is_used_when_the_bundle_has_one(tmp_path):
+    placer = _own_placer_module()
+    app = tmp_path / "App.app" / "Contents"
+    app_packages = app / "Resources" / "app_packages"
+    (app_packages / "kreuzberg").mkdir(parents=True)
+    bundle_python = app / "Frameworks" / "Python.framework" / "Versions" / "3.77" / "bin" / "python3.77"
+    bundle_python.parent.mkdir(parents=True)
+    bundle_python.write_text("#!/bin/sh\n")
+    bundle_python.chmod(0o755)
+
+    assert placer.choose_interpreter(app_packages) == (str(bundle_python), "the bundle's own python 3.77")
+
+
+def test_this_python_is_used_only_when_its_minor_matches_the_bundles(tmp_path):
+    placer = _own_placer_module()
+    here = sys.version_info[1]
+    app = tmp_path / "App.app" / "Contents"
+    app_packages = app / "Resources" / "app_packages"
+    (app_packages / "kreuzberg").mkdir(parents=True)
+    (app / "Frameworks" / "Python.framework" / "Versions" / f"3.{here}").mkdir(parents=True)  # a framework with no python in it
+    assert placer.choose_interpreter(app_packages)[0] == sys.executable
+
+    other = tmp_path / "Other.app" / "Contents"
+    other_packages = other / "Resources" / "app_packages"
+    (other_packages / "kreuzberg").mkdir(parents=True)
+    (other / "Frameworks" / "Python.framework" / "Versions" / f"3.{here + 1}").mkdir(parents=True)
+    interpreter, reason = placer.choose_interpreter(other_packages)
+    assert interpreter is None and f"CPython 3.{here + 1}" in reason

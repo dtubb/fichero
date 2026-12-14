@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import filecmp
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -41,8 +42,50 @@ _CHILD = (
 )
 
 
+def _binding_tag_minor(app_packages: Path) -> int | None:
+    """The CPython minor in the kreuzberg binding's file name (cpython-312-darwin); None for abi3."""
+    for so in (app_packages / "kreuzberg").glob("*.so"):
+        match = re.search(r"cpython-3(\d+)", so.name)
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def choose_interpreter(app_packages: Path) -> tuple[str | None, str]:
+    """The python that runs Kreuzberg's binding: the bundle's own, else this one when its minor fits.
+
+    The binding in app_packages is built for the bundle's CPython. The bundle's interpreter is looked for
+    where Briefcase puts it: Contents/Frameworks/Python.framework/Versions/3.N/bin/python3.N beside
+    Contents/Resources/app_packages. Without one, sys.executable is used only when its minor equals the
+    minor the bundle's framework or the binding's file name names. Returns (interpreter, reason); the
+    interpreter is None, with the reason, when none fits.
+    """
+    versions = app_packages.parent.parent / "Frameworks" / "Python.framework" / "Versions"
+    bundle_minor = None
+    for version_dir in sorted(versions.glob("3.[0-9]*")):
+        minor = int(version_dir.name.split(".")[1])
+        bundle_minor = bundle_minor or minor
+        candidate = version_dir / "bin" / f"python3.{minor}"
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate), f"the bundle's own python 3.{minor}"
+    wanted = bundle_minor if bundle_minor is not None else _binding_tag_minor(app_packages)
+    if wanted is None or sys.version_info[:2] == (3, wanted):
+        return sys.executable, f"this python {sys.version_info[0]}.{sys.version_info[1]}"
+    return None, (
+        f"the bundle's kreuzberg binding is for CPython 3.{wanted}, no bundle python was found under {versions}, "
+        f"and this python is {sys.version_info[0]}.{sys.version_info[1]}; run the staging with a python3.{wanted} "
+        "or stage an engine that carries its Python.framework"
+    )
+
+
 def extract_own_pdfium(scratch: Path, destination: Path, app_packages: Path | None = None) -> int:
     """Run Kreuzberg once with TMPDIR=scratch and copy the pdfium it extracts to destination."""
+    python = sys.executable
+    if app_packages is not None:
+        python, why = choose_interpreter(app_packages)
+        if python is None:
+            print(f"error: cannot run Kreuzberg to extract its pdfium: {why}", file=sys.stderr)
+            return 4
     scratch.mkdir(parents=True, exist_ok=True)
     probe = scratch / "probe.pdf"
     probe.write_bytes(_PROBE_PDF)
@@ -50,7 +93,7 @@ def extract_own_pdfium(scratch: Path, destination: Path, app_packages: Path | No
     if app_packages is not None:
         env["PYTHONPATH"] = str(app_packages)
     result = subprocess.run(
-        [sys.executable, "-c", _CHILD, str(probe)], env=env, capture_output=True, text=True, check=False, timeout=300
+        [python, "-c", _CHILD, str(probe)], env=env, capture_output=True, text=True, check=False, timeout=300
     )
     extracted = scratch / EXTRACTED
     if not extracted.is_file():
