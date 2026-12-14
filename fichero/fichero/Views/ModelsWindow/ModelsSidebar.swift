@@ -12,6 +12,8 @@ struct ModelsSidebar<Header: View>: View {
     let providers: ModelsProvidersStore?
     let addModel: () -> Void
     let addCluster: () -> Void
+    /// Removes a cluster set up for this Mac (the foot's − or Delete on it); whether it went.
+    var removeCluster: (String) async -> Bool = { _ in false }
     @ViewBuilder let header: () -> Header
     /// The headings the person closed; every heading starts open.
     @State private var closed: Set<ModelsWindowModel.Item> = []
@@ -105,9 +107,9 @@ struct ModelsSidebar<Header: View>: View {
             .accessibilityIdentifier("models.sidebar.add")
             Button(action: remove) { Image(systemName: "minus") }
                 .buttonStyle(.borderless)
-                .disabled(removable == nil)
-                .help("Remove the selected provider")
-                .accessibilityLabel("Remove the Selected Provider")
+                .disabled(removable == nil && selectedCluster == nil)
+                .help("Remove the selected provider or cluster")
+                .accessibilityLabel("Remove the Selected Provider or Cluster")
                 .accessibilityIdentifier("models.sidebar.remove")
             Spacer()
         }
@@ -124,7 +126,16 @@ struct ModelsSidebar<Header: View>: View {
         return providers?.rows.first { $0.type == type && $0.isAdded }
     }
 
+    /// The selected cluster's id when a cluster is selected.
+    private var selectedCluster: String? {
+        if case .cluster(let id) = item { id } else { nil }
+    }
+
     private func remove() {
+        if let id = selectedCluster {
+            Task { if await removeCluster(id) { item = .allClusters } }
+            return
+        }
         guard let row = removable, let providers else { return }
         Task {
             if await providers.remove(type: row.type) { item = .place(row.isLocal ? .thisMac : .cloud) }

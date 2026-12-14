@@ -38998,6 +38998,180 @@
         }
       }
     },
+    "/api/hpc/clusters/{cluster_id}/models": {
+      "get": {
+        "tags": [
+          "hpc"
+        ],
+        "summary": "List Cluster Models",
+        "description": "The model cards chosen for a cluster; none when nothing was added. 404 for a cluster not set up.",
+        "operationId": "list_cluster_models_api_hpc_clusters__cluster_id__models_get",
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cluster Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HpcClusterModels"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "hpc"
+        ],
+        "summary": "Add Cluster Model",
+        "description": "Add a model card to a cluster's list; adding one already there changes nothing.",
+        "operationId": "add_cluster_model_api_hpc_clusters__cluster_id__models_post",
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cluster Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HpcClusterModelAdd"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HpcClusterModels"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hpc/clusters/{cluster_id}/models/{card_id}": {
+      "delete": {
+        "tags": [
+          "hpc"
+        ],
+        "summary": "Remove Cluster Model",
+        "description": "Take a model card off a cluster's list; one not on it is a 404.",
+        "operationId": "remove_cluster_model_api_hpc_clusters__cluster_id__models__card_id__delete",
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cluster Id"
+            }
+          },
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Card Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HpcClusterModels"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ai/cloud-caps": {
       "get": {
         "tags": [
@@ -85019,6 +85193,43 @@
           "count"
         ],
         "title": "HpcClusterListResponse"
+      },
+      "HpcClusterModelAdd": {
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Card Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "card_id"
+        ],
+        "title": "HpcClusterModelAdd"
+      },
+      "HpcClusterModels": {
+        "properties": {
+          "cluster_id": {
+            "type": "string",
+            "title": "Cluster Id"
+          },
+          "card_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Card Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cluster_id",
+          "card_ids"
+        ],
+        "title": "HpcClusterModels",
+        "description": "The model cards chosen for one cluster, in the order they were added."
       },
       "HpcClusterResponse": {
         "properties": {

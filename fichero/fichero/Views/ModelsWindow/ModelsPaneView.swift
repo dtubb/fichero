@@ -47,7 +47,8 @@ struct ModelsPaneView: View {
     var body: some View {
         NavigationSplitView {
             ModelsSidebar(item: $item, groups: sidebarGroups, places: places, providers: providers,
-                          addModel: addModel, addCluster: { addsCluster = true }, header: { thisMacLine })
+                          addModel: addModel, addCluster: { addsCluster = true }, removeCluster: removeCluster,
+                          header: { thisMacLine })
                 .alert("Delete this model?", isPresented: deleting, presenting: store?.pendingDelete) { row in
                     Button("Delete", role: .destructive) { Task { await store?.confirmDelete(row) } }
                     Button("Cancel", role: .cancel) { store?.pendingDelete = nil; store?.deleteWarning = nil }
@@ -134,6 +135,13 @@ struct ModelsPaneView: View {
         }
     }
 
+    /// The sidebar's − on a cluster: the engine forgets its connection and its models; the list is read again.
+    private func removeCluster(_ id: String) async -> Bool {
+        let removed = await appState.hpcSignInService.removeCluster(clusterId: id)
+        if removed { await loadClusters() }
+        return removed
+    }
+
     private func loadClusters() async { clusters = await appState.hpcSignInService.listClusters() }
 
     /// The Mac's state as the first open project's engine last sent it (Activity's store); nil before any answer.
@@ -170,7 +178,7 @@ struct ModelsPaneView: View {
     @ViewBuilder private var content: some View {
         if !search.trimmingCharacters(in: .whitespaces).isEmpty {
             // The one search (`models.search.reaches-online-for-the-words`): what is here, at the providers and online.
-            ModelsSearchResults(search: search, rows: ModelsWindowModel.search(answer.models, query: search),
+            ModelsSearchResultsPage(search: search, rows: ModelsWindowModel.search(answer.models, query: search),
                                 finder: store?.finder, activity: libraryManager.openLibraries.first?.activityStore,
                                 selection: $selectedCard)
         } else {
@@ -186,7 +194,8 @@ struct ModelsPaneView: View {
         case .downloads: LocalModelsSettingsView()
         case .cluster(let id):
             if let cluster = clusters.first(where: { $0.id == id }) {
-                ModelsClusterPage(cluster: cluster, service: appState.hpcSignInService)
+                ModelsClusterPage(cluster: cluster, service: appState.hpcSignInService, finder: store?.finder,
+                                  selection: $selectedCard)
             } else {
                 ContentUnavailableView("This cluster is not set up.", systemImage: "server.rack")
             }

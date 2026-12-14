@@ -4034,6 +4034,32 @@ def fichero_hpc_get_cluster_public_key(
     return _rt.call("GET", f"/api/hpc/clusters/{cluster_id}/key/public")
 
 
+def fichero_hpc_list_cluster_models(
+    *,
+    cluster_id: Annotated[str, Field(description='Cluster Id')],
+) -> Any:
+    'List Cluster Models\n\nThe model cards chosen for a cluster; none when nothing was added. 404 for a cluster not set up.\n\nRoute: GET /api/hpc/clusters/{cluster_id}/models (toolset `hpc`; reads).'
+    return _rt.call("GET", f"/api/hpc/clusters/{cluster_id}/models")
+
+
+def fichero_hpc_add_cluster_model(
+    *,
+    cluster_id: Annotated[str, Field(description='Cluster Id')],
+    card_id: Annotated[str, Field(description='Card Id.')],
+) -> Any:
+    "Add Cluster Model\n\nAdd a model card to a cluster's list; adding one already there changes nothing.\n\nRoute: POST /api/hpc/clusters/{cluster_id}/models (toolset `hpc`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", f"/api/hpc/clusters/{cluster_id}/models", json=_rt.body({"card_id": card_id}))
+
+
+def fichero_hpc_remove_cluster_model(
+    *,
+    cluster_id: Annotated[str, Field(description='Cluster Id')],
+    card_id: Annotated[str, Field(description='Card Id')],
+) -> Any:
+    "Remove Cluster Model\n\nTake a model card off a cluster's list; one not on it is a 404.\n\nRoute: DELETE /api/hpc/clusters/{cluster_id}/models/{card_id} (toolset `hpc`; changes data, as the agent account when one exists)."
+    return _rt.call("DELETE", f"/api/hpc/clusters/{cluster_id}/models/{card_id}")
+
+
 def fichero_hpc_sign_in(
     *,
     cluster_id: Annotated[str, Field(description='Cluster Id')],
@@ -10357,6 +10383,9 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_hpc_put_cluster_key", "hpc", "PUT", "/api/hpc/clusters/{cluster_id}/key", fichero_hpc_put_cluster_key),
     GeneratedTool("fichero_hpc_make_cluster_key", "hpc", "POST", "/api/hpc/clusters/{cluster_id}/key/make", fichero_hpc_make_cluster_key),
     GeneratedTool("fichero_hpc_get_cluster_public_key", "hpc", "GET", "/api/hpc/clusters/{cluster_id}/key/public", fichero_hpc_get_cluster_public_key),
+    GeneratedTool("fichero_hpc_list_cluster_models", "hpc", "GET", "/api/hpc/clusters/{cluster_id}/models", fichero_hpc_list_cluster_models),
+    GeneratedTool("fichero_hpc_add_cluster_model", "hpc", "POST", "/api/hpc/clusters/{cluster_id}/models", fichero_hpc_add_cluster_model),
+    GeneratedTool("fichero_hpc_remove_cluster_model", "hpc", "DELETE", "/api/hpc/clusters/{cluster_id}/models/{card_id}", fichero_hpc_remove_cluster_model),
     GeneratedTool("fichero_hpc_sign_in", "hpc", "POST", "/api/hpc/clusters/{cluster_id}/sign-in", fichero_hpc_sign_in),
     GeneratedTool("fichero_hpc_test_cluster", "hpc", "POST", "/api/hpc/clusters/{cluster_id}/test", fichero_hpc_test_cluster),
     GeneratedTool("fichero_hpc_list_prompts", "hpc", "GET", "/api/hpc/prompts", fichero_hpc_list_prompts),
