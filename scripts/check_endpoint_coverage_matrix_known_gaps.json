@@ -75,6 +75,14 @@
     "action": "background.pause",
     "surface_home": "drafted"
   },
+  "POST /api/documents/{document_id}/checked": {
+    "class": "app-todo",
+    "area": "knowledge",
+    "why": "marking a page's names (or statements) checked, so it counts as ground truth",
+    "spec": "docs/contributor_manual/specs/kg/kg-confidence-and-provenance.md",
+    "surface": "Page toolbar",
+    "surface_home": "drafted"
+  },
   "POST /api/documents/{document_id}/readings/compare": {
     "class": "merge",
     "area": "readings",
