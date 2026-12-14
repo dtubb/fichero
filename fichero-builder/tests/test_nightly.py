@@ -503,3 +503,16 @@ def test_a_decided_night_reads_no_journal_on_later_ticks_and_the_first_tick_read
     nightly.when_due(CFG, n.runners, datetime(2026, 11, 18, 0, 1), n.alerts.append, None, [])  # sees the row: decided
     nightly.when_due(CFG, n.runners, datetime(2026, 11, 18, 12, 0), n.alerts.append, None, [])
     assert len(seen) == 2, "once decided, no tick reads again"
+
+
+def test_status_gives_each_nights_alerts_per_landing_without_those_a_rule_answered(state):
+    """#6893 gains-auto: the night's report line says alerts per landing (target 0.5) and the rules' auto rows per landing."""
+    rows = [{"ts": "2026-11-17T10:00:00", "event": "nightly", "night": "2026-11-17", "state": "check-green"}]
+    rows += [{"ts": "2026-11-17T11:00:0%d" % i, "event": "queue", "state": "landed"} for i in range(4)]
+    rows += [{"ts": "2026-11-17T12:00:00", "event": "alert", "id": 1}, {"ts": "2026-11-17T12:01:00", "event": "alert", "id": 2},
+             {"ts": "2026-11-17T12:02:00", "event": "alert-answer", "id": 2, "rule": "runner-down"},
+             {"ts": "2026-11-17T12:03:00", "event": "auto", "rule": "runner-down"},
+             {"ts": "2026-11-18T12:00:00", "event": "alert", "id": 3}]
+    assert "  alerts per landing 0.25 (1 alerts, 4 landings; 1 answered by a rule)" in nightly.status(rows)
+    rows = [r for r in rows if r["event"] != "queue"]
+    assert "  alerts per landing: none landed" in nightly.status(rows)
