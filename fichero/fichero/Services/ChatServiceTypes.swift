@@ -171,11 +171,11 @@ struct DocumentSourceAPI: Codable, Identifiable {
     let documentName: String
     let excerpt: String
     let relevanceScore: Double
-    var kind: String? = nil
-    var claimId: String? = nil
-    var pageLabel: String? = nil
-    var charStart: Int? = nil
-    var charEnd: Int? = nil
+    var kind: String?
+    var claimId: String?
+    var pageLabel: String?
+    var charStart: Int?
+    var charEnd: Int?
 
     var id: String { claimId ?? documentId }
 

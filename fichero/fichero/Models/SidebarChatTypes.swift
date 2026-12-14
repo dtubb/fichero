@@ -126,9 +126,9 @@ struct DocumentSource: Identifiable, Codable, Hashable {
     let excerpt: String
     let relevanceScore: Double
     /// Where the engine found the passage; absent when it recorded no span.
-    var kind: String? = nil
-    var claimId: String? = nil
-    var pageLabel: String? = nil
-    var charStart: Int? = nil
-    var charEnd: Int? = nil
+    var kind: String?
+    var claimId: String?
+    var pageLabel: String?
+    var charStart: Int?
+    var charEnd: Int?
 }
