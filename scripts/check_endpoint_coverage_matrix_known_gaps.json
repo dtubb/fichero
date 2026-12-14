@@ -2421,5 +2421,13 @@
     "surface": "Segment editor and Reader context menus; Inspector",
     "action": "reading.ground_truth",
     "surface_home": "drafted"
+  },
+  "GET /api/chat/providers": {
+    "class": "remove",
+    "area": "system",
+    "why": "no app caller since the chat names the AI default's model instead of picking one (research.models-come-from-the-models-system); the CLI still lists it",
+    "spec": "docs/contributor_manual/specs/ui/research.md",
+    "replaced_by": "the AI defaults (/api/settings/ai-defaults)",
+    "issue": "to-file"
   }
 }
