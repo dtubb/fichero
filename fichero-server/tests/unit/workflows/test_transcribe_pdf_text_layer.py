@@ -44,13 +44,9 @@ def _close_the_library(tmp_path):
 
 
 def _make_pdf_with_text(path: Path, pages: list[str]) -> None:
-    fitz = pytest.importorskip("fitz")
-    doc = fitz.open()
-    for body in pages:
-        page = doc.new_page()
-        page.insert_text((72, 72), body, fontsize=11)
-    doc.save(str(path))
-    doc.close()
+    from tests.pdf_builder import Page, Run, make_pdf
+
+    make_pdf(path, [Page(runs=[Run(72, 72, body, 11)]) for body in pages])
 
 
 def _llm_config() -> LLMConfig:
@@ -114,7 +110,7 @@ async def test_scanned_pdf_page_llm_mode_calls_llm_not_text_layer(tmp_path: Path
     the PDF scanner). Before the fix, a non-None layer set pdf_layer_used=True
     and silently returned empty text instead of calling the LLM."""
     pdf = tmp_path / "scan_with_thin_ocr.pdf"
-    # Simulate a scanned PDF that PyMuPDF finds has a thin OCR layer — just
+    # Simulate a scanned PDF that the reader finds has a thin OCR layer — just
     # enough text to pass the non-empty check in _try_pdf_text_layer but not
     # the actual handwritten content.
     pdf.write_bytes(b"%PDF-stub")

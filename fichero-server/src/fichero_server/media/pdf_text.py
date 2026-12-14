@@ -71,6 +71,8 @@ class PdfFile:
     def outline(self) -> list[tuple[int, str, int]]:
         """The bookmarks as ``(level, title, 1-based page)`` rows in document order, level 1 for a top-level
         entry. A bookmark whose destination is not a page of the file is left out."""
+        from pypdf.errors import PyPdfError
+
         rows: list[tuple[int, str, int]] = []
 
         def walk(items: list[Any], level: int) -> None:
@@ -80,7 +82,7 @@ class PdfFile:
                     continue
                 try:
                     page = int(self._reader.get_destination_page_number(item)) + 1
-                except Exception:  # noqa: BLE001 -- a bookmark pointing nowhere is not a row; the rest of the outline stands
+                except (PyPdfError, KeyError, ValueError, TypeError, IndexError):  # a bookmark pointing nowhere is not a row; the rest of the outline stands
                     continue
                 if page > 0:
                     rows.append((level, str(item.title or ""), page))

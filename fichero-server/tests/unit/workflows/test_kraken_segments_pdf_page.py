@@ -9,10 +9,8 @@ resolves to its PARENT PDF's file path, per `files_tool`/
 the lowest seam, matching `test_kraken_segmenter_node.py`'s own convention —
 so the real PDF render (`_render_pdf_page_to_temp_png` -> the shared Quartz
 batch render) and the real `process_vision`/`complete_run_documents` paths
-all run for real, on a real small PDF built with `fitz` (the same PDF-writing
-library `test_transcribe_pdf_text_layer.py::_make_pdf_with_text` already
-uses; note this is unrelated to the pypdfium2 RENDER-path migration — tests
-still WRITE test PDFs with fitz/PyMuPDF).
+all run for real, on a real small PDF built with `tests/pdf_builder.py` (the same PDF-writing
+helper `test_transcribe_pdf_text_layer.py::_make_pdf_with_text` uses).
 """
 
 from __future__ import annotations
@@ -33,13 +31,9 @@ pytestmark = [pytestmark, pytest.mark.macos_only]  # ci.python-tiers: the engine
 
 
 def _make_pdf_with_text(path: Path, pages: list[str]) -> None:
-    fitz = pytest.importorskip("fitz")
-    doc = fitz.open()
-    for body in pages:
-        page = doc.new_page()
-        page.insert_text((72, 72), body, fontsize=11)
-    doc.save(str(path))
-    doc.close()
+    from tests.pdf_builder import Page, Run, make_pdf
+
+    make_pdf(path, [Page(runs=[Run(72, 72, body, 11)]) for body in pages])
 
 
 def _kraken_geometry():

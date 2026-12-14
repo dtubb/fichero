@@ -9,32 +9,24 @@ scanned). Callers fall through to OCR when None is returned.
 
 from __future__ import annotations
 
-import pytest
 
 from fichero_server.workflows.tools.vision_base import _try_pdf_text_layer
 
 
 def _make_pdf_with_text(path, pages: list[str]) -> None:
     """Build a PDF where each entry in `pages` becomes one page of
-    body text. Uses PyMuPDF since it's how the production code path
-    reads as well — round-trip is meaningful.
+    body text. Written with the test PDF builder and read back by the
+    production reader, so the round-trip is meaningful.
     """
-    fitz = pytest.importorskip("fitz")
-    doc = fitz.open()
-    for body in pages:
-        page = doc.new_page()
-        page.insert_text((72, 72), body, fontsize=11)
-    doc.save(str(path))
-    doc.close()
+    from tests.pdf_builder import Page, Run, make_pdf
+
+    make_pdf(path, [Page(runs=[Run(72, 72, body, 11)]) for body in pages])
 
 
 def _make_blank_pdf(path, num_pages: int) -> None:
-    fitz = pytest.importorskip("fitz")
-    doc = fitz.open()
-    for _ in range(num_pages):
-        doc.new_page()
-    doc.save(str(path))
-    doc.close()
+    from tests.pdf_builder import make_pdf
+
+    make_pdf(path, num_pages)
 
 
 class TestPdfTextLayerShortCircuit:

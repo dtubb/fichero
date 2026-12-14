@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import sys
-import types
 
 from fichero_server.bibliography.extractor import extract_from_pdf_metadata
 from fichero_server.bibliography import importers
@@ -19,24 +17,19 @@ def test_extract_from_pdf_metadata_non_pdf_or_missing_path_returns_empty(tmp_pat
 
 
 def test_extract_from_pdf_metadata_parses_fitz_metadata_and_authors(tmp_path, monkeypatch):
-    path = tmp_path / "paper.pdf"
-    path.write_bytes(b"%PDF-1.4")
+    from tests.pdf_builder import make_pdf
 
-    fake_doc = types.SimpleNamespace(
+    path = make_pdf(
+        tmp_path / "paper.pdf",
+        1,
         metadata={
-            "title": "  Sample Title ",
-            "author": "Alice;Bob, Carl",
-            "subject": "A historical dataset",
-            "keywords": " history, archive ",
-            "creationDate": "D:2021-03-01",
-        }
+            "Title": "  Sample Title ",
+            "Author": "Alice;Bob, Carl",
+            "Subject": "A historical dataset",
+            "Keywords": " history, archive ",
+            "CreationDate": "D:2021-03-01",
+        },
     )
-
-    fake_fitz = types.ModuleType("fitz")
-    fake_fitz.open = lambda _path: fake_doc
-    fake_doc.close = lambda: None
-
-    monkeypatch.setitem(sys.modules, "fitz", fake_fitz)
 
     extracted = extract_from_pdf_metadata(path)
 

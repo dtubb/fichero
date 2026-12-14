@@ -225,13 +225,12 @@ async def test_llm_vision_pdf_zero_sequence_selection_does_not_process_whole_pdf
     pdf.write_bytes(b"%PDF-1.4 stub multipage")
 
     fake_doc = MagicMock()
-    fake_doc.__len__.return_value = 3
-    fitz_mock = MagicMock()
-    fitz_mock.open.return_value = fake_doc
+    fake_doc.__enter__.return_value = fake_doc
+    fake_doc.page_count = 3
     vision_mock = AsyncMock(return_value="first page only")
 
     with (
-        patch.dict("sys.modules", {"fitz": fitz_mock}),
+        patch("fichero_server.media.pdf_text.PdfFile", return_value=fake_doc),
         patch(
             "fichero_server.workflows.tools.vision_base.save_artifact",
             new=AsyncMock(return_value=None),

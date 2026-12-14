@@ -1,7 +1,7 @@
 """Hardening for the bibliography extractor (#908) — pure logic + stubbed I/O.
 
 No real PDF parsing or LLM calls:
-- ``fitz.open`` is monkeypatched to return a fake doc with a canned ``.metadata``.
+- ``PdfFile`` is monkeypatched to return a fake doc with a canned ``.metadata()``.
 - The LLM boundary (``fichero_server.llm.chat_structured_with_fallback``) and the layer
   functions on the extractor module are monkeypatched, so ``extract_full`` runs
   entirely offline.
@@ -12,8 +12,6 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
-
-import fitz
 
 import fichero_server.bibliography.extractor as ex
 from fichero_server.bibliography.extractor import (
@@ -73,14 +71,23 @@ def test_merge_does_not_mutate_base():
 
 class _FakeDoc:
     def __init__(self, metadata):
-        self.metadata = metadata
+        self._metadata = metadata
+
+    def metadata(self):
+        return self._metadata or {}
 
     def close(self):
         pass
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self.close()
+
 
 def _patch_fitz(monkeypatch, metadata):
-    monkeypatch.setattr(fitz, "open", lambda _p: _FakeDoc(metadata))
+    monkeypatch.setattr("fichero_server.media.pdf_text.PdfFile", lambda _p: _FakeDoc(metadata))
 
 
 def _pdf(tmp_path):
@@ -135,7 +142,7 @@ def test_pdf_metadata_open_failure_returns_empty(monkeypatch, tmp_path):
     def _boom(_p):
         raise RuntimeError("corrupt")
 
-    monkeypatch.setattr(fitz, "open", _boom)
+    monkeypatch.setattr("fichero_server.media.pdf_text.PdfFile", _boom)
     assert extract_from_pdf_metadata(_pdf(tmp_path)) == {}
 
 

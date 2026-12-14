@@ -183,25 +183,38 @@ def test_pdf_page_to_data_uri_reuses_one_batch_render_for_multiple_pages(tmp_pat
 
 def _write_pdf(path, *, rotation=0, encrypted=False, pages=2):
     """A test PDF: page 1 is 200x100 pt (landscape) with a filled box, later pages are 100x200 pt."""
-    fitz = pytest.importorskip("fitz")
-    doc = fitz.open()
+    from pypdf import PdfWriter
+    from pypdf.generic import DictionaryObject, NameObject, NumberObject, StreamObject
+
+    writer = PdfWriter()
     for index in range(pages):
-        page = doc.new_page(width=200 if index == 0 else 100, height=100 if index == 0 else 200)
-        page.draw_rect(fitz.Rect(10, 10, 60, 40), color=(1, 0, 0), fill=(1, 0, 0))
+        page = writer.add_blank_page(200 if index == 0 else 100, 100 if index == 0 else 200)
+        stream = StreamObject()
+        # a red box 50x30 at the top-left (PDF y runs up from the bottom)
+        stream.set_data(b"1 0 0 rg 10 %d 50 30 re f" % ((100 if index == 0 else 200) - 40))
+        page[NameObject("/Contents")] = writer._add_object(stream)
+        page[NameObject("/Resources")] = DictionaryObject()
         if rotation and index == 0:
-            page.set_rotation(rotation)
-    kwargs = {"encryption": fitz.PDF_ENCRYPT_AES_256, "owner_pw": "owner", "user_pw": ""} if encrypted else {}
-    doc.save(str(path), **kwargs)
-    doc.close()
+            page[NameObject("/Rotate")] = NumberObject(rotation)
+    if encrypted:
+        writer.encrypt("", "owner", algorithm="AES-256")
+    with open(path, "wb") as handle:
+        writer.write(handle)
     return path
 
 
 def _fitz_size(path, index, scale):
-    import fitz
+    """The page's size in pixels at `scale`: its /Rotate-d size in points times the scale, rounded as a renderer does."""
+    from pypdf import PdfReader
 
-    with fitz.open(str(path)) as doc:
-        pix = doc[index].get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-        return pix.width, pix.height
+    reader = PdfReader(str(path))
+    if reader.is_encrypted:
+        reader.decrypt("")
+    page = reader.pages[index]
+    width, height = float(page.mediabox.width), float(page.mediabox.height)
+    if int(page.get("/Rotate", 0) or 0) % 180:
+        width, height = height, width
+    return round(width * scale), round(height * scale)
 
 
 @pytest.mark.parametrize("rotation,encrypted", [(0, False), (90, False), (270, False), (0, True)])
@@ -230,14 +243,10 @@ def test_a_rotated_page_reports_its_rotated_size(tmp_path):
 
 
 def test_a_pdf_that_needs_a_password_fails_loudly(tmp_path):
-    fitz = pytest.importorskip("fitz")
     from fichero_server.media.pdf_render import PdfPages, PdfRenderError
+    from tests.pdf_builder import make_pdf
 
-    doc = fitz.open()
-    doc.new_page()
-    path = tmp_path / "locked.pdf"
-    doc.save(str(path), encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw="owner", user_pw="user")
-    doc.close()
+    path = make_pdf(tmp_path / "locked.pdf", 1, user_password="user")
     with pytest.raises(PdfRenderError):
         PdfPages(path)
 

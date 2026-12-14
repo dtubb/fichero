@@ -35,20 +35,12 @@ from fichero_server.workflows.tools.vision_base import (
 # ---------------------------------------------------------------------------
 
 def _make_pdf(path: Path, n_pages: int, *, with_text: bool = False) -> None:
-    import fitz
+    from tests.pdf_builder import Page, Run, make_pdf
 
-    doc = fitz.open()
-    try:
-        for i in range(n_pages):
-            page = doc.new_page()
-            if with_text:
-                page.insert_text(
-                    (72, 72),
-                    f"This is page {i + 1} with a proper embedded text layer.",
-                )
-        doc.save(str(path))
-    finally:
-        doc.close()
+    make_pdf(path, [
+        Page(runs=[Run(72, 72, f"This is page {i + 1} with a proper embedded text layer.")] if with_text else [])
+        for i in range(n_pages)
+    ])
 
 
 def _make_png(path: Path) -> None:

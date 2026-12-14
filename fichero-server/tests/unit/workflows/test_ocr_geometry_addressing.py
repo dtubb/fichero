@@ -381,36 +381,35 @@ def test_geometry_unavailable_refuses_to_describe_a_captured_result():
         )
 
 
-def test_pdf_page_with_no_text_layer_says_produced_nothing():
+def test_pdf_page_with_no_text_layer_says_produced_nothing(tmp_path):
     """A scan is not a blank page, and it is not an un-run workflow either."""
-    import fitz
+    from fichero_server.media.ocr_geometry import PDF_TEXT_LAYER_FLAG, from_pdf_page
+    from fichero_server.media.pdf_text import PdfFile
+    from tests.pdf_builder import make_pdf
 
-    from fichero_server.media.ocr_geometry import PDF_TEXT_LAYER_FLAG, from_pymupdf_page
-
-    doc = fitz.open()
-    try:
-        page = doc.new_page()
-        geometry = from_pymupdf_page(page, page_index=0)
-    finally:
-        doc.close()
+    with PdfFile(make_pdf(tmp_path / "scan.pdf", 1)) as doc:
+        page = doc.pdfium_page(0)
+        try:
+            geometry = from_pdf_page(page, page_index=0)
+        finally:
+            page.close()
     assert geometry.boxes == []
     assert geometry.metadata[PDF_TEXT_LAYER_FLAG] is False
     assert geometry_status(geometry) is OCRGeometryStatus.PRODUCED_NOTHING
     assert "no text layer" in geometry.metadata[GEOMETRY_REASON_KEY]
 
 
-def test_pdf_page_with_a_text_layer_says_captured():
-    import fitz
+def test_pdf_page_with_a_text_layer_says_captured(tmp_path):
+    from fichero_server.media.ocr_geometry import from_pdf_page
+    from fichero_server.media.pdf_text import PdfFile
+    from tests.pdf_builder import Page, Run, make_pdf
 
-    from fichero_server.media.ocr_geometry import from_pymupdf_page
-
-    doc = fitz.open()
-    try:
-        page = doc.new_page()
-        page.insert_text((72, 72), "alpha beta gamma")
-        geometry = from_pymupdf_page(page, page_index=0)
-    finally:
-        doc.close()
+    with PdfFile(make_pdf(tmp_path / "text.pdf", [Page(runs=[Run(72, 72, "alpha beta gamma")])])) as doc:
+        page = doc.pdfium_page(0)
+        try:
+            geometry = from_pdf_page(page, page_index=0)
+        finally:
+            page.close()
     assert geometry_status(geometry) is OCRGeometryStatus.CAPTURED
     region = region_for_span(geometry, 0, 5)
     assert region is not None and region.boxes[0].text == "alpha"

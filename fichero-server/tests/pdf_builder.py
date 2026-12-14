@@ -115,9 +115,9 @@ def make_pdf(
             page[NameObject("/Annots")] = annots
     parents: dict[int, object] = {}
     for level, title, number in outline or []:
-        parents[level] = writer.add_outline_item(title, number - 1, parent=parents.get(level - 1))
+        parents[level] = writer.add_outline_item(title=title, page_number=number - 1, parent=parents.get(level - 1))
     for first, style, prefix, start in labels or []:
-        writer.set_page_label(first, len(pages) - 1, style=style or None, prefix=prefix or None, start=start)
+        writer.set_page_label(first, len(pages) - 1, style=(style if style.startswith("/") else f"/{style}") if style else None, prefix=prefix or None, start=start)
     if metadata:
         writer.add_metadata({f"/{key}": value for key, value in metadata.items()})
     if user_password is not None:

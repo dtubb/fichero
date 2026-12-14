@@ -4,7 +4,7 @@ import asyncio
 import json
 from pathlib import Path
 
-import fitz
+from tests.pdf_builder import Page, Run, make_pdf
 import httpx
 import pytest
 
@@ -230,15 +230,11 @@ def _write_pdf(
     pages: list[tuple[str, str]],
     toc: list[list[object]] | None = None,
 ) -> None:
-    doc = fitz.open()
-    for heading, body in pages:
-        page = doc.new_page()
-        page.insert_text((72, 72), heading, fontsize=20)
-        page.insert_text((72, 110), body, fontsize=11)
-    if toc:
-        doc.set_toc(toc)
-    doc.save(path)
-    doc.close()
+    make_pdf(
+        path,
+        [Page(runs=[Run(72, 72, heading, 20), Run(72, 110, body, 11)]) for heading, body in pages],
+        outline=[(int(level), str(title), int(page)) for level, title, page in toc] if toc else None,
+    )
 
 
 def test_split_chapters_resolves_a_library_relative_path(tmp_path: Path):
@@ -276,7 +272,7 @@ def test_split_chapters_resolves_a_library_relative_path(tmp_path: Path):
 
 def test_split_chapters_raises_when_the_source_pdf_cannot_be_resolved(tmp_path: Path):
     """An unresolvable path fails loudly instead of falling back to the raw
-    stored string and surfacing as an opaque PyMuPDF error."""
+    stored string and surfacing as an opaque PDF-library error."""
     import pytest
 
     package_path = tmp_path / "book.fichero"

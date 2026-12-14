@@ -7,17 +7,14 @@ from tests.fixture_paths import sample_file
 
 
 def _make_pdf(tmp_path: Path, name: str, page_count: int, *, page_labels=None) -> Path:
-    fitz = pytest.importorskip("fitz")
+    from tests.pdf_builder import make_pdf
 
-    path = tmp_path / name
-    doc = fitz.open()
-    for _ in range(page_count):
-        doc.new_page()
-    if page_labels is not None:
-        doc.set_page_labels(page_labels)
-    doc.save(path)
-    doc.close()
-    return path
+    labels = (
+        [(label["startpage"], label["style"], label.get("prefix", ""), label["firstpagenum"]) for label in page_labels]
+        if page_labels is not None
+        else None
+    )
+    return make_pdf(tmp_path / name, page_count, labels=labels)
 
 
 class TestIngestMode:
@@ -1976,14 +1973,14 @@ class TestTextExtraction:
                 raise RuntimeError("bad label")
 
         class FakePDF:
-            def get_page_labels(self):
-                return [{"startpage": 0, "style": "r", "firstpagenum": 1}]
+            def has_page_labels(self):
+                return True
 
-            def __getitem__(self, index):
+            def page_label(self, index):
                 if index == 0:
-                    return _GoodPage()
+                    return _GoodPage().get_label()
                 if index == 1:
-                    return _BrokenPage()
+                    return _BrokenPage().get_label()
                 raise RuntimeError("missing page")
 
             def close(self):
@@ -2005,7 +2002,7 @@ class TestTextExtraction:
                  "fichero_server.loaders.kreuzberg_cache.kreuzberg_pdf_usable",
                  return_value=True,
              ), \
-             patch("fitz.open", return_value=FakePDF()):
+             patch("fichero_server.media.pdf_text.PdfFile", return_value=FakePDF()):
             pages = _create_pdf_page_children(parent, file_path, FakeDB())
 
         assert len(pages) == 3

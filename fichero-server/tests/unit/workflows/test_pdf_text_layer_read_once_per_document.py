@@ -4,7 +4,7 @@
 carried the parent PDF's path. Two of the things each task did with that path
 opened the whole document and walked EVERY page:
 
-* `_try_pdf_text_layer` — PyMuPDF open, `get_text()` on each page;
+* `_try_pdf_text_layer` — PDF open, the text of each page;
 * `_pdf_text_layer_geometry` — the same walk, collecting word boxes.
 
 Once per page, over an N-page document, that is N opens and N x N page
@@ -27,9 +27,6 @@ No engine, no model, no real PDF.
 
 from __future__ import annotations
 
-import sys
-from unittest.mock import MagicMock
-
 import pytest
 
 from fichero_server.workflows.tools import vision_base
@@ -37,23 +34,12 @@ from fichero_server.workflows.tools import vision_base
 PAGE_TEXT = "Mis padecimientos en la causa que se me ha seguido. " * 2
 
 
-class _FakePage:
-    def get_text(self, _mode="text"):
-        return PAGE_TEXT
-
-
 class _FakeDoc:
     def __init__(self, pages: int) -> None:
-        self._pages = [_FakePage() for _ in range(pages)]
+        self.page_count = pages
 
-    def __iter__(self):
-        return iter(self._pages)
-
-    def __len__(self):
-        return len(self._pages)
-
-    def __getitem__(self, index):
-        return self._pages[index]
+    def text(self, _index):
+        return PAGE_TEXT
 
     def close(self):
         pass
@@ -61,16 +47,14 @@ class _FakeDoc:
 
 @pytest.fixture
 def counting_fitz(monkeypatch):
-    """A fake PyMuPDF that counts how many times a document is opened."""
+    """A fake PdfFile that counts how many times a document is opened."""
     opens: list[str] = []
 
     def fake_open(path):
         opens.append(str(path))
         return _FakeDoc(7)
 
-    module = MagicMock()
-    module.open = fake_open
-    monkeypatch.setitem(sys.modules, "fitz", module)
+    monkeypatch.setattr("fichero_server.media.pdf_text.PdfFile", fake_open)
 
     # lru_cache is process-global: a previous test's entries would make this
     # one pass for the wrong reason.

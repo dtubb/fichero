@@ -4,28 +4,27 @@ node-frame anchors — the source's own annotation layer survives import."""
 
 from unittest.mock import MagicMock
 
-import fitz
 import pytest
 
 from fichero_server.importers.pdf_annotations import (
     extract_pdf_annotations,
     import_pdf_annotations,
 )
+from tests.pdf_builder import Annot, Page, Run, make_pdf
 
 
 @pytest.fixture()
 def annotated_pdf(tmp_path):
     path = tmp_path / "marked.pdf"
-    pdf = fitz.open()
-    page = pdf.new_page(width=500, height=1000)
-    page.insert_text((50, 100), "una linea de texto para resaltar")
-    highlight = page.add_highlight_annot(fitz.Rect(50, 90, 250, 110))
-    highlight.set_info(content="key passage", title="Daniel")
-    highlight.update()
-    note = page.add_text_annot(fitz.Point(400, 500), "check this date")
-    note.update()
-    pdf.save(path)
-    pdf.close()
+    make_pdf(path, [Page(
+        width=500,
+        height=1000,
+        runs=[Run(50, 100, "una linea de texto para resaltar")],
+        annots=[
+            Annot("Highlight", (50, 90, 250, 110), contents="key passage", author="Daniel"),
+            Annot("Text", (400, 500, 420, 520), contents="check this date"),
+        ],
+    )])
     return str(path)
 
 
@@ -70,10 +69,7 @@ def test_import_lands_on_the_page_child(annotated_pdf):
 
 def test_unannotated_pdf_is_a_cheap_empty(tmp_path):
     path = tmp_path / "plain.pdf"
-    pdf = fitz.open()
-    pdf.new_page()
-    pdf.save(path)
-    pdf.close()
+    make_pdf(path, 1)
     assert extract_pdf_annotations(str(path)) == []
     assert import_pdf_annotations(MagicMock(), MagicMock(id="p"), str(path)) == 0
 
@@ -83,16 +79,20 @@ def test_an_underline_and_a_strike_keep_their_own_kinds(tmp_path):
     tint. The import used to fold both into "highlight", so a struck-out word came back
     highlighted -- the opposite of what the reader meant."""
     path = tmp_path / "judged.pdf"
-    pdf = fitz.open()
-    page = pdf.new_page(width=500, height=1000)
-    page.insert_text((50, 100), "una linea subrayada")
-    page.insert_text((50, 200), "una linea tachada")
-    page.insert_text((50, 300), "una linea ondulada")
-    page.add_underline_annot(fitz.Rect(50, 90, 250, 110)).update()
-    page.add_strikeout_annot(fitz.Rect(50, 190, 250, 210)).update()
-    page.add_squiggly_annot(fitz.Rect(50, 290, 250, 310)).update()
-    pdf.save(path)
-    pdf.close()
+    make_pdf(path, [Page(
+        width=500,
+        height=1000,
+        runs=[
+            Run(50, 100, "una linea subrayada"),
+            Run(50, 200, "una linea tachada"),
+            Run(50, 300, "una linea ondulada"),
+        ],
+        annots=[
+            Annot("Underline", (50, 90, 250, 110)),
+            Annot("StrikeOut", (50, 190, 250, 210)),
+            Annot("Squiggly", (50, 290, 250, 310)),
+        ],
+    )])
 
     by_subtype = {a["subtype"]: a["kind"] for a in extract_pdf_annotations(str(path))}
     assert by_subtype == {"Underline": "underline", "StrikeOut": "strikethrough", "Squiggly": "underline"}
