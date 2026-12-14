@@ -709,6 +709,14 @@ def ensure_pinned(root: str, brief: str, base: str) -> str:
     return str(dest)
 
 
+def refusal_why(tail: str, limit: int = 300) -> str:
+    """The alert line of a red-on-base refusal: its START, which names the reason and the test file ("NOT RED ON BASE: <file> passes
+    at <base> ..."). The end is pytest's last lines (the KNOWN BROKEN banner), so a [-300:] cut showed the banner and hid the file
+    (manager 2026-12-14: research 1.4/2.1 and reader-views pane-menu read as passing runs)."""
+    t = tail.replace("needs-approval", "").strip()
+    return t if len(t) <= limit else t[: limit - 3].rstrip() + "..."
+
+
 def _tail(r: dict) -> str:
     """What a red rung said, for the worker's fix brief: every red rung of the ladder, each named when more than one is red."""
     keys = ("reason", "stdout_tail", "stderr_tail", "errors", "log")  # errors and the log path LAST: the 3000-character cut keeps the end
@@ -1048,7 +1056,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                 journal.append("activity", kind="review", key=f"review {head[:9]}", state="end", ok=False, failed="cancelled: a later rung red")
             if not step("check", bool(r.get("ok")), f"failed: {r.get('failed') or '-'}"):
                 if r.get("failed") == "red-on-base" and "needs-approval" in _tail(r):  # a refusal, not a red test: the manager's call
-                    return {**no("red-on-base", f"red-on-base at {head[:9]}: {_tail(r).replace('needs-approval', '').strip()[-300:]}", _tail(r), ladder),
+                    return {**no("red-on-base", f"red-on-base at {head[:9]}: {refusal_why(_tail(r))}", _tail(r), ladder),
                             "approvals": ["approve_red"], "judged": head}
                 if r.get("failed") == "pinned-checks" and "needs-maintainer" in _tail(r):
                     # ONE alert for every reason the refusal lists, and one approve carries them all (manager 2026-11-02: an approve
