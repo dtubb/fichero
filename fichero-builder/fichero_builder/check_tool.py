@@ -616,7 +616,7 @@ def _runners_for_base(cfg: Config) -> tuple:
     return r[1:] + r[:1]
 
 
-ROW_FRESH_S = 600  # a runner's latest row older than this says nothing about its load now
+ROW_FRESH_S = machines_.ROW_FRESH_S  # one freshness window for the placement rows and the load-ranking rows
 
 
 ROW_TAIL_BYTES = 1 << 20  # runner rows are written every 30-300 s per runner: the last ROW_FRESH_S of them are in the journal's last MiB
