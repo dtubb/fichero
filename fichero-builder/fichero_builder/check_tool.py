@@ -113,6 +113,7 @@ class Config:
     perf: dict = field(default_factory=dict)      # [check.perf] (#6600): the engine perf rung: enforce, tests, timeout_s, dirs, declared
     security: dict = field(default_factory=dict)  # [check.security] (#6600): the security rung: enforce, where, pins, timeout_s, dirs
     always_tests: tuple = ()            # test files the unit rung always runs (contract tests, smoke set); () = no unit rung (speed-tests-1)
+    tests_by_reach: bool = False        # local.check.tests-by-reach: the train's whole-tests dirs run only the tests the diff can reach; off = whole dirs
     ui_tests: tuple = ()                # -only-testing ids of the segment editor's UI tests; () = no ui rung
     ui_runner: str = ""                 # "host:dir" with a logged-in GUI session; "" = build_remote
     ui: dict = field(default_factory=dict)  # [check.ui]: enforce (report-only until three green runs)
@@ -187,7 +188,7 @@ def load(root) -> Config:
         bound_exclude=tuple(c.get("bound_exclude", d.bound_exclude)), max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)),
         build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
-        always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
+        always_tests=tuple(c.get("always_tests", ())), tests_by_reach=bool(c.get("tests_by_reach", False)), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
         swift_canary_max_age_min=int(c.get("swift_canary_max_age_min", d.swift_canary_max_age_min)),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
@@ -616,7 +617,7 @@ def _runners_for_base(cfg: Config) -> tuple:
     return r[1:] + r[:1]
 
 
-ROW_FRESH_S = 600  # a runner's latest row older than this says nothing about its load now
+ROW_FRESH_S = machines_.ROW_FRESH_S  # one freshness window for the placement rows and the load-ranking rows
 
 
 ROW_TAIL_BYTES = 1 << 20  # runner rows are written every 30-300 s per runner: the last ROW_FRESH_S of them are in the journal's last MiB
@@ -1512,7 +1513,7 @@ def _base_runs(base, files: list[str], cfg: Config, timeout_s: float) -> dict[st
 
 
 @_heavy("the full engine suite", local_only=True)
-def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: float, all_reds: bool = False) -> dict:
+def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: float, all_reds: bool = False, only: dict | None = None) -> dict:
     """The green run: the engine-shaped pytest over the changed test files, then each whole-tests dir as its own pytest.
     One row: the first red (or the last green) as the row's own fields, `runs` = every command and its tail. A red package or dir stops the
     ones after it (a ladder's speed) unless `all_reds` (verify-all, #7410): every package and dir runs to the end, without `-x`, and `runs` lists every red."""
@@ -1528,7 +1529,9 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
     for d in whole:
         if runs and not runs[-1]["ok"] and not all_reds:
             break
-        runs.append(_retry_flake(lambda d=d: whole_tests_rung(tree, d, cfg, timeout_s), whole_tests_rung(tree, d, cfg, timeout_s), "green-run"))
+        sel = tuple((only or {}).get(d, ()))  # tests-by-reach: only these package-relative files of the dir
+        extra = (sel,) if sel else ()  # key off / no selection: the call keeps its four-argument shape
+        runs.append(_retry_flake(lambda d=d, extra=extra: whole_tests_rung(tree, d, cfg, timeout_s, *extra), whole_tests_rung(tree, d, cfg, timeout_s, *extra), "green-run"))
     if not runs:  # 2026-11-30 train-20261130-094603: a bisect half with no test files and no whole dirs crashed on runs[-1]
         return {"argv": [], "exit_code": 0, "ok": True, "seconds": 0.0, "stdout_tail": "nothing to run", "stderr_tail": "", "runs": [], "complete": True}
     row = next((r for r in runs if not r["ok"]), runs[-1])
@@ -3295,6 +3298,37 @@ def _perf_swift(root, cfg: Config) -> dict:
     return _report_only("perf", cfg.perf, True, [line], {"results": [row]})
 
 
+def _py_blobs(root) -> dict[str, str]:
+    """{path: blob sha} of every Python file of the tree."""
+    return {row.partition("\t")[2]: row.split()[1] for row in _lines(root, "ls-files", "-s", "*.py") or []}  # "<mode> <blob> <stage>\t<path>"
+
+
+def reach_selection(root, changed: list[str], cfg: Config) -> tuple[dict, dict]:
+    """(`affected.select` of `changed`, the tree's {py path: blob sha})."""
+    from . import affected
+    _materialize(root)
+    blobs = _py_blobs(root)
+    return affected.select(root, changed, blobs, cfg.test_globs, cfg.python_path, cfg.always_tests, journal.STATE), blobs
+
+
+def reach_plan(root, changed: list[str], dirs: tuple, cfg: Config) -> dict:
+    """local.check.tests-by-reach: the train's whole-tests `dirs` narrowed to the tests `changed` can reach. {"whole": why the dirs run whole
+    or "", "dirs": the dirs still to run, "only": {dir: package-relative test files}, "ran": test files selected, "left_out": test files
+    of the dirs not selected}. A `.py` entry of `dirs` (a tree-reading test) always runs; a dir with no reached test is dropped."""
+    sel, blobs = reach_selection(root, changed, cfg)
+    if sel["whole"]:
+        return {"whole": sel["whole"], "dirs": tuple(dirs), "only": {}, "ran": 0, "left_out": 0}
+    chosen, only, left = set(sel["tests"]), {}, 0
+    for d in (x for x in dirs if not x.endswith(".py")):
+        every = [f for f in blobs if f.startswith(d.rstrip("/") + "/") and any(fnmatch.fnmatch(Path(f).name, g) for g in cfg.test_globs)]
+        hit = [f for f in every if f in chosen]
+        left += len(every) - len(hit)
+        if hit:
+            only[d] = tuple(str(Path(f).relative_to(Path(d).parent)) for f in hit)
+    return {"whole": "", "dirs": tuple(sorted({*only, *(x for x in dirs if x.endswith(".py"))})), "only": only,
+            "ran": sum(len(v) for v in only.values()), "left_out": left}
+
+
 def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True, everything: bool = False, base=None) -> dict:
     """The unit rung (speed-tests-1): the tests this batch can affect (`affected.select`: the importers of every changed source file, the
     changed tests, `[check].always_tests`), or the whole suite when a change cannot be placed. A changed test file already ran in
@@ -3305,7 +3339,7 @@ def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True
     if not cfg.always_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].always_tests", "results": []}
     _materialize(root)  # the selection reads the tree's files here
-    blobs = {row.partition("\t")[2]: row.split()[1] for row in _lines(root, "ls-files", "-s", "*.py") or []}  # "<mode> <blob> <stage>\t<path>"
+    blobs = _py_blobs(root)
     sel = ({"whole": "the merge train runs the full unit tier", "tests": [], "changed_tests": [], "always": []} if everything
            else affected.select(root, changed, blobs, cfg.test_globs, cfg.python_path, cfg.always_tests, journal.STATE))
     if sel["whole"]:

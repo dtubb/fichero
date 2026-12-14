@@ -5965,11 +5965,27 @@ Running at once:
 - `local.throughput.swift-tests-in-shards` [GAP] (#6356) — one build per candidate, and its Swift tests in shards on
   every fitting build runner at once. Built only if proofs or trains wait for a build tree more than 10 min at the
   median. Test: owed, in the builder's Swift rung tests (one build, two shards on two runners, one verdict). Serves: fast.
-- `local.check.tests-by-reach` [GAP] (#6589) — a step and a train run only the tests their diff can reach, and the tip
-  watch runs every test. Built only if the whole tests still measure over 3 min on a runner once they run on every
-  core (#7212), and not on before the tip watch is. This replaces the affected-tests part of the queued step
-  speed-tests-1. Test: owed, in the builder's check tests (a diff of one module runs that module's tests; a case out
-  of reach is run by the tip watch). Serves: fast.
+- `local.check.tests-by-reach` [PARTIAL] (#6589) — a train runs only the tests its diff can reach, and the tip
+  watch runs every test. Needed: the whole-tests rung measured a median of 277 s over 20 trains (2026-12-13 18:49 to
+  2026-12-14 08:52; min 44 s, max 578 s), over the 3 min bar. Built behind `[check].tests_by_reach` (off in the committed
+  harness.toml): the map is `fichero_builder/affected.py` (changed source file -> the test files that import it, directly or
+  through another module, cached by blob sha); a file that loads modules by a computed name (`importlib`, `__import__`, an entry
+  point) counts as importing every module under its own source root, so a change to a module it could load reaches the
+  loader's tests (the cache carries a version, so edges written before this tag are rebuilt); a diff that touches a conftest, a
+  pytest or pyproject config, a requirements file, a fixture, test data or a migration selects the whole suite. The train's whole-tests rung (`train.whole_on`,
+  `check_tool.reach_plan`) runs, for each owed dir, the reached test files and `[check].always_tests`; a `[check.whole_tests]`
+  file entry (a test that reads the tree) always runs; its row says `tests-by-reach: N test file(s) ran, M left out`, or
+  names why the whole suite ran; a diff that reaches no test of the owed dirs is green with nothing run, and only the tip watch (when built) would catch a miss. Key off: whole dirs as before. Replay before the key goes on:
+  `python -m fichero_builder.affected replay <rows.json> --repo <dir>` (rows `{step, parent, sha, red_alone}` of the last 100
+  landed steps; exits 1 on a step whose selection lacks a test that was red on it alone; the replay itself is tested with
+  fixture rows, the CLI has not been run on real rows). Tests: `fichero-builder/tests/test_tests_by_reach.py`. Serves: fast.
+- `local.check.tests-by-reach-step-proof` [GAP] (#6589) — the step proof (brief 4b) runs the same selection and its row names
+  how many test files ran and were left out. Waits for the step proof runner of brief 4b, which is not built.
+- `local.check.tests-by-reach-escapes` [GAP] (#6589) — every test the tip watch finds red that the selection left out is
+  written to an escapes file (changed file, test) and the pair joins the always map; a third escape in 7 days sets
+  `[check].tests_by_reach` off and alerts. Waits for the tip watch (`local.tip.watch-runs-everything`) to be on for 7 days.
+  Tests owed: an escape for (file, test) makes the next diff of that file select the test; a third escape in 7 days turns
+  the key off. Not on before this is built.
 
 The landed tip:
 

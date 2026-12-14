@@ -2,7 +2,8 @@
 another module, by a static import scan of the tree. Each file's imports are cached by its blob sha, so a batch parses only the files
 that changed since the last map.
 
-A change the map cannot place runs the whole suite: a conftest, a pytest/pyproject config, a fixture, a data file under a tests dir or
+A file that loads modules by a computed name (importlib, __import__, an entry point) counts as importing every module under its own
+source root, so a change to any module it could load reaches the loader's tests. A change the map cannot place runs the whole suite: a conftest, a pytest/pyproject config, a fixture, a data file under a tests dir or
 under a package source dir, or a Python file that does not parse. Everything else outside Python (Swift, docs) places to no test.
 
 ponytail: a test that reaches code only by path (a subprocess running scripts/x.py, a file read) is not seen by the import scan; those
@@ -16,6 +17,9 @@ from pathlib import Path
 
 WHOLE_NAMES = ("conftest.py", "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pyproject.toml", "tox.ini", "setup.cfg")
 FIXTURE_DIRS = {"fixtures", "test-fixtures"}
+CACHE_VERSION = 2  # 2: a file's edges carry DYNAMIC when it imports by a computed name
+DYNAMIC = "<dynamic-import>"  # an edge name a file gets when it imports by a computed name: the map cannot say who reaches it
+DYNAMIC_CALLS = {"__import__", "import_module", "entry_points", "iter_entry_points", "load_entry_point"}
 SKIP_DIRS = {".git", "node_modules", ".build", "derived", "venv", ".venv", "__pycache__"}
 
 
@@ -56,7 +60,9 @@ def _imports(src: str, path: str) -> set[str]:
         out.update(".".join(bits[:i]) for i in range(1, len(bits) + 1))
 
     for n in ast.walk(tree):
-        if isinstance(n, ast.Import):
+        if isinstance(n, ast.Call) and (getattr(n.func, "id", None) or getattr(n.func, "attr", None)) in DYNAMIC_CALLS:
+            out.add(DYNAMIC)
+        elif isinstance(n, ast.Import):
             for a in n.names:
                 add(a.name)
         elif isinstance(n, ast.ImportFrom):
@@ -73,7 +79,7 @@ def _imports(src: str, path: str) -> set[str]:
 
 def cached_map(root, blobs: dict[str, str], cache_dir: Path | None) -> dict:
     """{"edges": {file: [imported names]}, "bad": [files that do not parse]} for every file of `blobs` ({path: blob sha}). A file's
-    imports are kept in the cache dir's affected-edges.json under its path with the blob sha they were read from; only a file whose blob
+    imports are kept in the cache dir's affected-edges.json (its `_v` is the map's version: a cache from before the dynamic-import tag is never read) under its path with the blob sha they were read from; only a file whose blob
     differs (or is new) is parsed again, and a file no longer in the tree drops out of the cache."""
     f = cache_dir / "affected-edges.json" if cache_dir else None
     old: dict = {}
@@ -82,7 +88,9 @@ def cached_map(root, blobs: dict[str, str], cache_dir: Path | None) -> dict:
             old = json.loads(f.read_text())
         except ValueError:
             old = {}
-    kept: dict = {}
+    if old.get("_v") != CACHE_VERSION:
+        old = {}
+    kept: dict = {"_v": CACHE_VERSION}
     for path, sha in blobs.items():
         hit = old.get(path)
         if hit and hit[0] == sha:
@@ -95,15 +103,18 @@ def cached_map(root, blobs: dict[str, str], cache_dir: Path | None) -> dict:
     if f is not None and kept != old:
         cache_dir.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(kept))
-    return {"edges": {p: v[1] for p, v in kept.items() if v[1] is not None}, "bad": [p for p, v in kept.items() if v[1] is None]}
+    files = {p: v for p, v in kept.items() if p != "_v"}
+    return {"edges": {p: v[1] for p, v in files.items() if v[1] is not None}, "bad": [p for p, v in files.items() if v[1] is None]}
 
 
 def whole_reason(changed: list[str], python_path: tuple[str, ...]) -> str:
     """Why the whole suite must run, or '' when every changed path can be placed."""
     for c in changed:
         p = Path(c)
-        if p.name in WHOLE_NAMES:
+        if p.name in WHOLE_NAMES or (p.name.startswith("requirements") and p.suffix in (".txt", ".in")):
             return f"{c} configures every test"
+        if {"migrations", "migration"} & set(p.parts[:-1]):
+            return f"{c} is a migration"
         if FIXTURE_DIRS & set(p.parts[:-1]):
             return f"{c} is a fixture"
         if p.suffix not in (".py", ".md") and (_is_test_dir(p) or any(c.startswith(r.rstrip("/") + "/") for r in python_path)):
@@ -127,6 +138,12 @@ def select(root, changed: list[str], blobs: dict[str, str], cfg_test_globs: tupl
     for f, names in m["edges"].items():
         for n in names:
             importers.setdefault(n, []).append(f)
+        if DYNAMIC in names:  # it loads modules by a computed name: it counts as importing every module under its own source root
+            root_dir = next((r.rstrip("/") for r in python_path if f.startswith(r.rstrip("/") + "/")), Path(f).parts[0])
+            for g in m["edges"]:
+                if g != f and g.startswith(root_dir + "/"):
+                    for n in module_names(g, python_path):
+                        importers.setdefault(n, []).append(f)
     seen_files: set[str] = set()
     todo = [n for c in changed if c.endswith(".py") for n in module_names(c, python_path)]
     seen_names = set(todo)
@@ -141,3 +158,49 @@ def select(root, changed: list[str], blobs: dict[str, str], cfg_test_globs: tupl
     changed_tests = [c for c in changed if c.endswith(".py") and is_test(c) and c in m["edges"]]
     tests = sorted({*(f for f in seen_files if is_test(f)), *changed_tests, *(a for a in always if a in m["edges"])})
     return {"whole": "", "tests": tests, "changed_tests": changed_tests, "always": list(always)}
+
+
+def replay(rows: list[dict], select_for) -> dict:
+    """local.check.tests-by-reach, before the key goes on: for each landed step (`{"step", "red_alone": [test files red on that step alone]}`)
+    `select_for(row)` answers the selection (the `select` dict); a step is a miss when the selection is not whole and lacks one of its red
+    tests. {"steps": n, "misses": [{"step", "left_out": [tests]}]}."""
+    misses = []
+    for row in rows:
+        sel = select_for(row)
+        if sel["whole"]:
+            continue
+        if out := [t for t in row.get("red_alone", ()) if t not in sel["tests"]]:
+            misses.append({"step": row["step"], "left_out": out})
+    return {"steps": len(rows), "misses": misses}
+
+
+def main(argv: list[str] | None = None) -> int:
+    """`python -m fichero_builder.affected replay <rows.json> [--repo DIR]`: rows = [{"step", "parent", "sha", "red_alone"}] of the landed
+    steps; each is selected on a scratch checkout of its sha with its own diff against its parent. Prints the count and every miss; exits
+    1 on a miss."""
+    import subprocess
+    import sys
+    import tempfile
+    from . import check_tool
+    a = list(sys.argv[1:] if argv is None else argv)
+    repo = a[a.index("--repo") + 1] if "--repo" in a else "."
+    rows = json.loads(Path(a[1]).read_text())
+    cfg = check_tool.load(Path(repo))
+
+    def select_for(row: dict) -> dict:
+        changed = subprocess.run(["git", "-C", repo, "diff", "--name-only", row["parent"], row["sha"]], capture_output=True, text=True,
+                                 check=True).stdout.split()
+        with tempfile.TemporaryDirectory() as d:
+            tree = Path(d) / "t"
+            subprocess.run(["git", "-C", repo, "worktree", "add", "--detach", str(tree), row["sha"]], check=True, capture_output=True)
+            try:
+                return check_tool.reach_selection(tree, changed, cfg)[0]
+            finally:
+                subprocess.run(["git", "-C", repo, "worktree", "remove", "--force", str(tree)], check=False, capture_output=True)
+    res = replay(rows, select_for)
+    print(json.dumps(res, indent=1))
+    return 1 if res["misses"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

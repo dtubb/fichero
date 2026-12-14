@@ -369,6 +369,11 @@ def test_runner_rows_reads_only_the_journals_tail_and_only_fresh_rows(tmp_path, 
     assert set(rows) == {"a:~/g"} and rows["a:~/g"]["load"] == 2
 
 
+def test_one_row_freshness_window_for_placement_and_load_ranking():
+    from fichero_builder import machines
+    assert check_tool.ROW_FRESH_S == machines.ROW_FRESH_S
+
+
 def _alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
