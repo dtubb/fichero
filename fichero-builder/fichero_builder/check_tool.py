@@ -1530,7 +1530,8 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
         if runs and not runs[-1]["ok"] and not all_reds:
             break
         sel = tuple((only or {}).get(d, ()))  # tests-by-reach: only these package-relative files of the dir
-        runs.append(_retry_flake(lambda d=d, sel=sel: whole_tests_rung(tree, d, cfg, timeout_s, sel), whole_tests_rung(tree, d, cfg, timeout_s, sel), "green-run"))
+        extra = (sel,) if sel else ()  # key off / no selection: the call keeps its four-argument shape
+        runs.append(_retry_flake(lambda d=d, extra=extra: whole_tests_rung(tree, d, cfg, timeout_s, *extra), whole_tests_rung(tree, d, cfg, timeout_s, *extra), "green-run"))
     if not runs:  # 2026-11-30 train-20261130-094603: a bisect half with no test files and no whole dirs crashed on runs[-1]
         return {"argv": [], "exit_code": 0, "ok": True, "seconds": 0.0, "stdout_tail": "nothing to run", "stderr_tail": "", "runs": [], "complete": True}
     row = next((r for r in runs if not r["ok"]), runs[-1])
