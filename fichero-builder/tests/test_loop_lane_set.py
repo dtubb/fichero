@@ -291,3 +291,15 @@ def test_the_20_minute_hold_never_delays_the_swap_load_or_checks_downs(state, mo
     assert queue.follow_capacity(state, 3, now=5000.0, **kw) == 2, "pile: down one"
     assert queue.follow_capacity(state, 3, now=5100.0, swap_mb=queue.budget.SWAP_MB_MAX + 1, **kw) == 1, "swap: down at once"
     assert queue.PACE_LAST[0] == 5000.0, "only a pile or room change restarts the hold"
+
+
+def test_the_committed_rules_let_the_writers_follow_the_checks_inside_the_owners_cap(monkeypatch):
+    """gains-auto item 1 (#6589): harness.toml sets [loop].lanes_max and lanes_min, and the loop reads them."""
+    import tomllib
+    from pathlib import Path
+    loop = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())["loop"]
+    assert 1 <= loop["lanes_min"] <= loop["lanes"] <= loop["lanes_max"]
+    monkeypatch.setattr(queue, "LANES_MAX", [0])
+    monkeypatch.setattr(queue, "LANES_MIN", [1])
+    queue.apply_loop_cfg(loop)
+    assert (queue.LANES_MAX[0], queue.LANES_MIN[0]) == (loop["lanes_max"], loop["lanes_min"])

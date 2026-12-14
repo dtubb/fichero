@@ -5626,7 +5626,8 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `LOAD_PER_CORE_MAX` or the swap is over `SWAP_MB_MAX`. The count gates only new writer starts, so a lower one never
   stops a running writer. One `capacity` row per change, its `reason` one of checks behind, load, swap, room or bounds;
   a swap that cannot be read holds the writers, with one `swap-unread` row a spell. Unset, the writers are
-  `[queue] workers` as before. Tests:
+  `[queue] workers` as before. The committed harness.toml sets `lanes_max = 10`, `lanes_min = 2` (test
+  `fichero-builder/tests/test_loop_lane_set.py::test_the_committed_rules_let_the_writers_follow_the_checks_inside_the_owners_cap`). Tests:
   `fichero-builder/tests/test_loop_lane_set.py::test_writers_follow_the_checks_inside_lanes_max_and_the_day_cap_one_row_per_change`,
   `fichero-builder/tests/test_loop_lane_set.py::test_writers_go_down_on_swap_and_load_never_under_lanes_min_and_each_row_names_its_reason`.
   Built (#6589): steps waiting for a train count, against what the trains land. The pile (steps in state `train`, `done`,
