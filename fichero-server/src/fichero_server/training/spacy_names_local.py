@@ -89,7 +89,7 @@ def _base(request: TrainNamesHereRequest) -> tuple[Any, str]:
 
     stock = STOCK.get(request.language)
     if stock and is_package(stock):
-        return spacy.load(stock), stock
+        return spacy.util.load_model(stock), stock
     return spacy.blank(request.language), f"blank:{request.language}"
 
 
@@ -134,7 +134,7 @@ def train(directory: Path, out: Path, request: TrainNamesHereRequest, gentle: An
 def _held_out(folder: Path, directory: Path) -> dict[str, float] | None:
     import spacy
 
-    nlp = spacy.load(folder)
+    nlp = spacy.util.load_model_from_path(folder)
     examples = _load(directory, "held_out", nlp)
     if not any(e.reference.ents for e in examples):
         return None
