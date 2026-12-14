@@ -297,7 +297,7 @@ class WorkspaceNoteActionParams(BaseModel):
     text: str = Field(min_length=1)
 
 
-_AGENT_WORKSPACE_KIND = "agent"
+_AGENT_WORKSPACE_KIND = "research"
 
 
 def _workspace_metadata(document: Document) -> dict[str, Any]:
@@ -1127,6 +1127,7 @@ async def save_conversation_as_workspace(
             "name": request.title or conversation.title,
             "doc_type": DocType.folder.value,
             "node_kind": "workspace",
+            "prototype_key": "research_workspace",
             "metadata": {
                 "workspace_kind": _AGENT_WORKSPACE_KIND,
                 "message_history_ref": conversation.id,

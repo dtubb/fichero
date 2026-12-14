@@ -2639,31 +2639,6 @@ class TestLibraryLinkBackfill:
         finally:
             shutil.rmtree(tmpdir)
 
-    def test_reopen_backfills_research_workspace_document(self):
-        """Existing research-project rows are backfilled into workspace nodes on open."""
-        tmpdir = tempfile.mkdtemp()
-        db_path = Path(tmpdir) / "test.duckdb"
-        db = Database(db_path)
-        try:
-            project = ResearchProject(name="Reopen Workspace")
-            db.save(project)
-            db._execute("DELETE FROM documents WHERE id = $id", {"id": project.id})
-            assert db.get(Document, project.id) is None
-            db.close()
-
-            reopened = Database(db_path)
-            try:
-                mirrored = reopened.get(Document, project.id)
-                assert mirrored is not None
-                assert mirrored.node_kind == "workspace"
-                assert mirrored.prototype_key == "research_workspace"
-                assert mirrored.is_workspace is True
-                assert mirrored.attributes["description"] == ""
-            finally:
-                reopened.close()
-        finally:
-            shutil.rmtree(tmpdir)
-
     def test_reopen_backfills_spatial_room_document(self):
         """Existing SpatialRoom rows are backfilled into room document nodes on open."""
         tmpdir = tempfile.mkdtemp()

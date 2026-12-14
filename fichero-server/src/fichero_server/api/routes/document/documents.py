@@ -875,7 +875,7 @@ async def list_workspaces(
         document
         for document in _list_documents(db, is_workspace=True)
         if not isinstance(document.metadata, dict)
-        or document.metadata.get("workspace_kind") != "agent"
+        or document.metadata.get("workspace_kind") != "research"
     )
     items, withheld = readable(items)
     return DocumentListResponse(items=items, count=len(items), withheld=withheld)

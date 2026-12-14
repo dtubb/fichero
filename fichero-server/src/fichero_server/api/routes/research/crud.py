@@ -117,18 +117,31 @@ def update_project_impl(
     return project
 
 
-def delete_project_impl(db: Database, project_id: str) -> dict[str, Any]:
+def delete_project_impl(db: Database, project_id: str, *, actor: str = "user") -> dict[str, Any]:
+    """Put the research folder and what is in it in the Trash."""
+    from fichero_server.api.routes.document.documents import delete_document_impl
+
     project = db.get(ResearchProject, project_id)
     if not project:
         raise HTTPException(status_code=404, detail=f"Project not found: {project_id}")
     before = project.model_dump(mode="json")
-    db.delete(project)
+    delete_document_impl(db, project_id, actor=actor)
     return before
 
 
 def restore_project_impl(db: Database, snapshot: dict[str, Any]) -> ResearchProject:
-    project = ResearchProject(**snapshot)
-    db.save(project)
+    """Put a trashed research folder back; a folder that was purged is made again from the snapshot."""
+    from fichero_server.api.routes.document.documents import restore_document_subtree_impl
+    from fichero_server.models import Document
+
+    folder = db.get(Document, snapshot["id"])
+    if folder is not None and folder.deleted_at is not None:
+        restore_document_subtree_impl(db, folder.id)
+    else:
+        db.save(ResearchProject(**snapshot))
+    project = db.get(ResearchProject, snapshot["id"])
+    if project is None:
+        raise HTTPException(status_code=404, detail=f"Project not found: {snapshot['id']}")
     return project
 
 
@@ -887,7 +900,7 @@ def _invert_delete_project(before, after, ctx):
 
 @action("research.project.delete", ResearchProjectDeleteParams, domains=["research"], undoable=True, invert=_invert_delete_project)
 def _action_delete_project(db, params: ResearchProjectDeleteParams, ctx: ActionContext):
-    before = delete_project_impl(db, params.project_id)
+    before = delete_project_impl(db, params.project_id, actor=ctx.actor)
     return {"status": "deleted", "id": params.project_id}, _research_spec("project",
         "deleted",
         params.project_id,

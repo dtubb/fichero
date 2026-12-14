@@ -2460,6 +2460,11 @@ class Database(DatabaseEmbeddingMixin):
         sql_table = self._sql_table_name(obj)
         self._ensure_table(type(obj))
 
+        if type(obj).__name__ == "ResearchProject":
+            # The research folder is the one record (#6962): no row in the old table.
+            self._save_research_workspace_document(obj)
+            return
+
         data = self._dump_row(obj)
 
         # Build a native DuckDB UPSERT (#1120).
@@ -2521,8 +2526,6 @@ class Database(DatabaseEmbeddingMixin):
             self._save_filed_entity_document(obj)
         if type(obj).__name__ == "SpatialRoom":
             self._save_spatial_room_document(obj)
-        if type(obj).__name__ == "ResearchProject":
-            self._save_research_workspace_document(obj)
         if type(obj).__name__ == "ResearchPlan":
             self._save_research_plan_document(obj)
         if type(obj).__name__ == "ResearchTask":
@@ -3387,7 +3390,9 @@ class Database(DatabaseEmbeddingMixin):
         from fichero_server.models import Document
 
         docs = self.query(Document, prototype_key=_RESEARCH_WORKSPACE_PROTOTYPE_KEY)
-        return [self._research_project_from_document(self, doc) for doc in docs]
+        return [
+            self._research_project_from_document(self, doc) for doc in docs if doc.deleted_at is None
+        ]
 
     @staticmethod
     def _research_plan_from_document(doc: Any) -> BaseModel:
@@ -3595,7 +3600,11 @@ class Database(DatabaseEmbeddingMixin):
             from fichero_server.models import Document
 
             doc = self.get(Document, id)
-            if doc is None or doc.prototype_key != _RESEARCH_WORKSPACE_PROTOTYPE_KEY:
+            if (
+                doc is None
+                or doc.deleted_at is not None
+                or doc.prototype_key != _RESEARCH_WORKSPACE_PROTOTYPE_KEY
+            ):
                 return None
             return cast(T, self._research_project_from_document(self, doc))
         if model.__name__ == "ResearchPlan":
@@ -5730,8 +5739,21 @@ class Database(DatabaseEmbeddingMixin):
         if not table_exists or int(table_exists[0] or 0) == 0:
             return
 
+        table = self._sql_table_name(ResearchProject)
         for project in self._legacy_all_research_project_rows():
             self._save_research_workspace_document(project)
+        self._execute(f"DELETE FROM {table}")
+
+        # A folder made by saving a chat was marked `agent`: it is a research folder too.
+        from fichero_server.models import Document
+
+        for doc in self.query(Document, node_kind=_RESEARCH_WORKSPACE_NODE_KIND, is_workspace=True):
+            metadata = doc.metadata if isinstance(doc.metadata, dict) else {}
+            if metadata.get("workspace_kind") != "agent":
+                continue
+            doc.metadata = {**metadata, "workspace_kind": "research"}
+            doc.prototype_key = _RESEARCH_WORKSPACE_PROTOTYPE_KEY
+            self.save(doc)
 
     def _backfill_spatial_room_documents(self) -> None:
         """Backfill legacy mind-palace rooms into room document nodes."""
