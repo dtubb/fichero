@@ -1283,7 +1283,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             btree = None
             try:
                 btree = check_tool._scratch_tree(repo, base, pinned, cfg, overlay=False)
-                b = check_tool.green_runs(btree, [], dirs, cfg, 1800, only=only)
+                bonly = {d: tuple(x for x in fs if (Path(btree) / Path(d).parent / x).exists()) for d, fs in (only or {}).items()}  # a test the diff adds is not on the base
+                bdirs = tuple(d for d in dirs if not only or d.endswith(".py") or bonly.get(d))
+                b = check_tool.green_runs(btree, [], bdirs, cfg, 1800, only=bonly or None)
                 bfail = ci.failing("\n".join((x.get("stdout_tail") or "") for x in b.get("runs") or [b]))
                 if not b.get("ok") and b.get("complete") is False:  # a red package stopped the later ones: the base did not run them all
                     # ids of a whole dir are package-relative (`tests/test_x.py::t`); a whole FILE runs engine-shaped, root-relative

@@ -43,21 +43,32 @@ def test_a_change_to_one_engine_module_selects_the_tests_that_import_it_and_not_
 
 def test_a_conftest_a_fixture_a_migration_or_an_unplaced_file_selects_everything(tmp_path, monkeypatch):
     root = _repo(tmp_path, monkeypatch)
-    for changed in ("eng/tests/conftest.py", "eng/tests/fixtures/a.json", "requirements.txt", "eng/migrations/0001.py", "eng/src/eng/plugins.py"):
+    for changed in ("eng/tests/conftest.py", "eng/tests/fixtures/a.json", "requirements.txt", "eng/migrations/0001.py"):
         plan = check_tool.reach_plan(root, [changed], DIRS, CFG)
         assert plan["whole"] and plan["dirs"] == DIRS and plan["only"] == {}, changed
 
 
-def test_a_module_with_a_dynamic_import_is_unplaced(tmp_path):
-    files = {"p/a.py": "import importlib\nm = importlib.import_module('x')\n", "p/b.py": "m = __import__('x')\n",
-             "p/c.py": "from importlib.metadata import entry_points\nentry_points(group='g')\n", "p/d.py": "import os\n"}
+def test_a_change_to_a_module_a_loader_imports_by_name_selects_the_loaders_tests(tmp_path):
+    files = {"eng/src/eng/__init__.py": "", "eng/src/eng/loader.py": "import importlib\n\ndef load(n):\n    return importlib.import_module('eng.tools.' + n)\n",
+             "eng/src/eng/tools/__init__.py": "", "eng/src/eng/tools/draw.py": "z = 1\n", "web/src/web/page.py": "y = 2\n",
+             "eng/tests/test_loader.py": "from eng.loader import load\n", "eng/tests/test_other.py": "def test_o(): pass\n",
+             "web/tests/test_page.py": "from web.page import y\n"}
     for n, t in files.items():
-        (tmp_path / n).parent.mkdir(exist_ok=True)
+        (tmp_path / n).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / n).write_text(t)
     blobs = {n: n for n in files}
-    for n in ("p/a.py", "p/b.py", "p/c.py"):
-        assert affected.select(tmp_path, [n], blobs, ("test_*.py",), (), (), tmp_path / "c")["whole"], n
-    assert affected.select(tmp_path, ["p/d.py"], blobs, ("test_*.py",), (), (), tmp_path / "c2")["whole"] == ""
+    sel = lambda ch, c: affected.select(tmp_path, ch, blobs, ("test_*.py",), ("eng/src", "web/src"), (), tmp_path / c)  # noqa: E731
+    got = sel(["eng/src/eng/tools/draw.py"], "c1")
+    assert got["whole"] == "" and got["tests"] == ["eng/tests/test_loader.py"], "the loaded module reaches the loader's tests, not the others"
+    assert sel(["eng/src/eng/loader.py"], "c2")["tests"] == ["eng/tests/test_loader.py"], "the loader itself is placed: no whole suite"
+    assert sel(["web/src/web/page.py"], "c3")["tests"] == ["web/tests/test_page.py"], "another root is not reached through the loader"
+
+
+def test_an_edge_cache_from_before_the_dynamic_tag_is_not_read(tmp_path):
+    (tmp_path / "a.py").write_text("import importlib\nimportlib.import_module('x')\n")
+    (tmp_path / "c").mkdir()
+    (tmp_path / "c" / "affected-edges.json").write_text('{"a.py": ["a.py", []]}')
+    assert affected.DYNAMIC in affected.cached_map(tmp_path, {"a.py": "a.py"}, tmp_path / "c")["edges"]["a.py"]
 
 
 def test_with_the_key_off_the_whole_dirs_run_as_before(monkeypatch):
