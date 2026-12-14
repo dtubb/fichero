@@ -20158,6 +20158,7 @@ def register_generated_openapi_commands(
         doc_id: str = typer.Argument(..., help='Doc Id'),
         artifact_id: Optional[str] = typer.Option(None, '--artifact-id', help='Artifact Id.'),
         compare_types: Optional[str] = typer.Option(None, '--compare-types', help='Compare Types.'),
+        order: Optional[str] = typer.Option(None, '--order', help='Order.'),
         pages: Optional[str] = typer.Option(None, '--pages', help='Pages.'),
         representation: Optional[str] = typer.Option(None, '--representation', help='Representation.'),
     ) -> None:
@@ -20167,6 +20168,7 @@ def register_generated_openapi_commands(
             params = {
                 "artifact_id": artifact_id,
                 "compare_types": compare_types,
+                "order": order,
                 "pages": pages,
                 "representation": representation,
             }
