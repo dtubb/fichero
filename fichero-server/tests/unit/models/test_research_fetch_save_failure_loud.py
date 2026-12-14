@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
 
-import fitz
+from tests.pdf_builder import Page, Run, make_pdf
 import pytest
 
 from fichero_server.models import DocType, Document
@@ -35,13 +35,11 @@ class _FakeResp:
 
 
 def _pdf_bytes(pages: list[str]) -> bytes:
-    pdf = fitz.open()
-    for text in pages:
-        page = pdf.new_page()
-        page.insert_text((72, 72), text)
-    data = pdf.tobytes()
-    pdf.close()
-    return data
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as tmp:
+        return make_pdf(Path(tmp) / "f.pdf", [Page(runs=[Run(72, 72, text)]) for text in pages]).read_bytes()
 
 
 def _patch_fetch_ok():

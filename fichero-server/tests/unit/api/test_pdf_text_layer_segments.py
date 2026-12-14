@@ -7,7 +7,7 @@ re-running never duplicates). Engine half: `POST /api/segments/document/{doc_id}
 
 from __future__ import annotations
 
-import fitz
+from tests.pdf_builder import Page, Run, make_pdf
 import pytest
 
 from fichero_server.models import Artifact, DocType, Document, FileType, Segment
@@ -19,13 +19,7 @@ WORDS = "Marshall surveyed the Choco river in 1842"
 
 def _pdf(tmp_path, text: str | None):
     path = tmp_path / ("letter.pdf" if text else "scan.pdf")
-    pdf = fitz.open()
-    page = pdf.new_page()
-    if text:
-        page.insert_text((72, 144), text, fontsize=12)
-    pdf.save(str(path))
-    pdf.close()
-    return path
+    return make_pdf(path, [Page(runs=[Run(72, 144, text, 12)] if text else [])])
 
 
 def _page_of(db, path):

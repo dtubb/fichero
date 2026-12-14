@@ -16,6 +16,7 @@ import pytest
 from fichero_server.llm import LLMConfig
 from fichero_server.workflows.tools.prepare_images import prepare_images
 from fichero_server.workflows.tools.zoom import zoom
+from tests.pdf_builder import Page, Run, make_pdf
 
 LLM = LLMConfig(provider="test", model="test")
 
@@ -23,16 +24,9 @@ LLM = LLMConfig(provider="test", model="test")
 @pytest.fixture()
 def three_page_pdf(tmp_path):
     """A tiny 3-page PDF written on the spot."""
-    import fitz
-
-    path = tmp_path / "three_pages.pdf"
-    doc = fitz.open()
-    for index in range(3):
-        page = doc.new_page(width=120, height=160)
-        page.insert_text((20, 40), f"page {index + 1}")
-    doc.save(path)
-    doc.close()
-    return path
+    return make_pdf(tmp_path / "three_pages.pdf", [
+        Page(runs=[Run(20, 40, f"page {index + 1}")], width=120, height=160) for index in range(3)
+    ])
 
 
 def _page_doc(sequence: int) -> dict:

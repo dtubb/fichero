@@ -12,18 +12,13 @@ from pathlib import Path
 
 import fichero_server.api.main  # noqa: F401  (registers every action)
 from fichero_server.models import Document
+from tests.pdf_builder import Page, Run, make_pdf
 
 WORDS = ["vendió Juan una casa en Andagoya", "la mina de platino del río Condoto"]
 
 
 def _pdf(path: Path) -> Path:
-    import fitz
-
-    pdf = fitz.open()
-    for words in WORDS:
-        pdf.new_page().insert_text((72, 144), words, fontsize=12)
-    pdf.save(str(path))
-    return path
+    return make_pdf(path, [Page(runs=[Run(72, 144, words, 12)]) for words in WORDS])
 
 
 def _text_of(db, document: dict) -> str:

@@ -9,7 +9,7 @@ the real filesystem or storage layer.
 from unittest.mock import MagicMock, patch
 from pathlib import Path
 
-import fitz
+from tests.pdf_builder import Page, Run, make_pdf
 
 from fichero_server.models import ActionAudit, DocType, Document
 from fichero_server.api.routes import ingest
@@ -36,12 +36,7 @@ def _make_document(doc_id: str = "doc-1", name: str = "test.pdf") -> Document:
 
 
 def _write_pdf(path, pages: list[str]) -> None:
-    pdf = fitz.open()
-    for text in pages:
-        page = pdf.new_page()
-        page.insert_text((72, 72), text)
-    pdf.save(str(path))
-    pdf.close()
+    make_pdf(path, [Page(runs=[Run(72, 72, text)]) for text in pages])
 
 
 # ---------------------------------------------------------------------------
