@@ -686,6 +686,8 @@ def end_session(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
         why = "[queue].session = step"
     elif h is None or not procs.alive(h):
         why = "the session is gone"
+    elif s.get("model_up"):  # local.queue.nothing-stays-parked: the model up is that one step's; the lane's next step is on the lane's model
+        why = f"the landed step ran its one round on {s['model_up']}: the next step starts on the lane's model"
     elif want and have and want not in have and have not in want:
         why = f"the lane's model changed: the session runs {have}, the lane now runs {want}"
     elif moved := procs.builder_moved(lane):  # owner 2026-11-27: a step never runs on the builder code of an old pin
@@ -970,7 +972,7 @@ def send_fix(lane: dict, s: dict, text: str, findings: str, why: str, procs: Pro
     s["fix_rounds"] = s.get("fix_rounds", 0) + 1
     s.setdefault("fix_findings", []).append(findings[-1500:])
     live = handles.get(lane["id"])
-    if live is not None and procs.alive(live):  # the findings into the running session (dev-workflows.run.loop-tell)
+    if live is not None and procs.alive(live) and not s.get("model_up"):  # the findings into the running session (never when the step runs on the model up: a session of its own) (dev-workflows.run.loop-tell)
         lane["seq"] += 1
         procs.send(lane, text)
         move(s, "sent", f"fix brief, round {s['rounds']}: {why}")
@@ -1383,9 +1385,16 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                         journal.append("queue", lane=lane["id"], step=s["step"], state="brief-issues", detail="the milestone's issues appended to the brief")
                 except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
                     return block(s, f"the milestone's issues could not be fetched for the brief: {e}"[:300], actions=("retry", "park"))
+            if h is not None and (s.get("model_up") or lane.get("session_model_up")):  # a model-up round is a session of its own: never the lane's live one, and never left running for the next step
+                procs.stop(lane)
+                del handles[lane["id"]]
+                lane["feed"], h = "", None
+                journal.append("queue", lane=lane["id"], step=s["step"], state="session-fresh", detail=(f"this step runs one round on {s['model_up']}: a session of its own" if s.get("model_up")
+                               else f"the live session was started for another step's round on {lane['session_model_up']}: this step runs on the lane's model"))
             if h is None:
                 lane["seq"] += 1
                 handles[lane["id"]] = procs.start(lane, s)
+                lane["session_model_up"] = s.get("model_up", "")
                 lane["session_pid"] = getattr(handles[lane["id"]], "pid", 0)  # #6589: a restarted loop adopts a session whose window was renamed by this pid
                 s["session"], lane["session_steps"] = "fresh", 0
             else:
@@ -2115,7 +2124,7 @@ def done(lane_id: str, sha: str = "") -> str:
     return why
 
 
-def landed(lane_id: str, step: str, sha: str) -> str:
+def landed(lane_id: str, step: str, sha: str, only: tuple = ()) -> str:
     """`builder queue landed --lane --step --sha`: a landing made by hand (throughput review 2026-11-24, item 7). The lane's cursor step
     is marked landed at `sha`, the cursor moves on and the step's open alerts are answered. '' or why it is refused."""
     if not re.fullmatch(r"[0-9a-f]{7,40}", sha or ""):
@@ -2128,6 +2137,8 @@ def landed(lane_id: str, step: str, sha: str) -> str:
                 why = f"no lane {lane_id!r}"
             elif lane["cursor"] >= len(lane["steps"]) or lane["steps"][lane["cursor"]]["step"] != step:
                 why = f"{step!r} is not {lane_id}'s cursor step"
+            elif only and lane["steps"][lane["cursor"]]["state"] not in only:  # the sweeper (sweep_parked): only a step still parked or blocked, judged under the lock
+                why = f"{lane_id} {step} is {lane['steps'][lane['cursor']]['state']}, not one of {list(only)}"
             elif lane["steps"][lane["cursor"]]["state"] in IN_LADDER:
                 why = f"{lane_id} {step} is in the ladder ({lane['steps'][lane['cursor']]['state']}): let it finish, or stop the lane"
             else:
@@ -2334,9 +2345,10 @@ def resumed(lane_id: str, unasked: list[int], gh: str = "gh", cwd=None) -> None:
             journal.append("queue", lane=lane_id, step="-", state="ask-failed", detail=f"#{n} unlabel: {err}"[-300:])
 
 
-def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "") -> tuple[int, str]:
+def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "", only: tuple = ()) -> tuple[int, str]:
     """The manager's one verb: retry or approve re-run the step, send-back gives it to a new session with the finding,
-    park leaves it, ask-owner puts it on GitHub for the owner. An action the alert does not offer is refused, with a row."""
+    park leaves it, ask-owner puts it on GitHub for the owner. An action the alert does not offer is refused, with a row.
+    `only` (local.queue.nothing-stays-parked): the step states the caller may act on, judged under the lock; any other is refused."""
     rows = journal.read()
     if alert_id == "all" and action == "dismiss":  # owner 2026-11-08: Dismiss All answers every open alert at once
         answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
@@ -2377,6 +2389,9 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "")
         if s is None:
             journal.append("alert-answer", id=alert_id, action=action, ok=False, detail="the lane or step is gone")
             return 1, "REFUSED: the lane or step is gone"
+        if only and s["state"] not in only:  # the sweeper never touches a step that moved on while it looked
+            journal.append("alert-answer", id=alert_id, action=action, ok=False, detail=f"the step is {s['state']}, not one of {list(only)}")
+            return 1, f"REFUSED: the step is {s['state']}"
         if action == "send-back" and s.get("waiting") and a["what"].startswith("WAITING:") and not text.strip():  # #6855: a question's send-back is its answer; with none the session is asked the same thing
             why = f"{a['lane']} {a['step']} asked: {s['waiting'][:200]}: send-back needs the answer (--text)"
             journal.append("alert-answer", id=alert_id, action=action, ok=False, detail=why)
@@ -4810,6 +4825,9 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
                 from fichero_builder import answer_session
                 ANSWERING[0] = threading.Thread(target=_safe, args=(answer_session.sweep, root), daemon=True)
                 ANSWERING[0].start()
+        if root and heartbeat:  # local.queue.nothing-stays-parked: hourly, on its own thread, never inside a tick
+            from fichero_builder import sweep_parked
+            _safe(sweep_parked.when_due, root)
         took = feed(procs, lanes_n, out) if feed_milestones else False  # the verb: only when [loop].feed_milestones (manager 2026-11-04)
         busy = tick(procs, handles, workers_n=workers_n, push=push, out=out, chains=chains) or took
         if heartbeat:  # dev-workflows.run.loop: a watchdog reads the gap between these
@@ -5633,6 +5651,7 @@ def real_procs(root) -> Procs:
 
     def start(lane, step):
         model, live = model_for(lane)
+        model = step.get("model_up") or model  # local.queue.nothing-stays-parked: fix rounds spent, one round on the next model up
         kind = worker_kind(live, lane.get("role", ""))  # a role on a Pi provider (openrouter) runs Pi under the same caps; refused before any tree is made
         a = ns(lane, step)
         a.pinned = work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))  # #6466: the worker imports fichero_builder from here
