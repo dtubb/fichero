@@ -55,41 +55,18 @@ def _chapter_title_from_line(line: str) -> str | None:
     return None
 
 
-def _outline_with_pypdf(path: Path) -> list[tuple[str, int]]:
-    """Read outline rows with pypdf (bundled with the app, 2026-10-09)."""
-    from pypdf import PdfReader
-
+def _outline_rows(doc: Any) -> list[tuple[str, int]]:
+    """Outline rows ``(normalised title, 1-based page)`` from an open ``PdfFile``, every level flattened."""
     try:
-        reader = PdfReader(str(path))
-        outline = getattr(reader, "outline", None)
-        if outline is None:
-            outline = getattr(reader, "outlines", [])
+        raw = doc.outline()
     except Exception as exc:
-        logger.debug("pypdf outline read failed for %s: %s", path, exc)
+        logger.debug("pypdf outline read failed for %s: %s", doc.path, exc)
         return []
-
     rows: list[tuple[str, int]] = []
-
-    def walk(items: Any) -> None:
-        for item in list(items or []):
-            if isinstance(item, list):
-                walk(item)
-                continue
-            title = _normalise_title(str(getattr(item, "title", "") or ""))
-            if not title:
-                continue
-            try:
-                page_number = int(reader.get_destination_page_number(item)) + 1
-            except Exception:
-                continue
-            if page_number > 0:
-                rows.append((title, page_number))
-
-    try:
-        walk(outline)
-    except Exception as exc:
-        logger.debug("pypdf outline flatten failed for %s: %s", path, exc)
-        return []
+    for _level, title, page in raw:
+        title = _normalise_title(title)
+        if title:
+            rows.append((title, page))
     return rows
 
 
@@ -206,7 +183,7 @@ def detect_chapter_ranges(pdf_path: str | Path) -> list[ChapterRange]:
 
     with PdfFile(path) as doc:
         page_count = doc.page_count
-    outline_rows = _outline_with_pypdf(path)
+        outline_rows = _outline_rows(doc)
     if outline_rows:
         ranges = _ranges_from_starts(
             [(title, page, "outline") for title, page in outline_rows],
