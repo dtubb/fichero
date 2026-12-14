@@ -58,19 +58,46 @@ func sidebarDropOutcomeMessage(
 
 private func nothingAppliedMessage(_ verb: SidebarDropVerb, total: Int, detail: String) -> String {
     switch (verb, total == 1) {
-    case (.drop, true): String(localized: "Nothing was dropped (\(total) item: \(detail)).")
-    case (.drop, false): String(localized: "Nothing was dropped (\(total) items: \(detail)).")
-    case (.move, true): String(localized: "Nothing was moved (\(total) item: \(detail)).")
-    case (.move, false): String(localized: "Nothing was moved (\(total) items: \(detail)).")
-    case (.copy, true): String(localized: "Nothing was copied (\(total) item: \(detail)).")
-    case (.copy, false): String(localized: "Nothing was copied (\(total) items: \(detail)).")
+    case (.drop, true): String(
+        localized: "Nothing was dropped (\(total) item: \(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did nothing: item count, then why."
+    )
+    case (.drop, false): String(
+        localized: "Nothing was dropped (\(total) items: \(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did nothing: item count, then why."
+    )
+    case (.move, true): String(
+        localized: "Nothing was moved (\(total) item: \(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did nothing: item count, then why."
+    )
+    case (.move, false): String(
+        localized: "Nothing was moved (\(total) items: \(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did nothing: item count, then why."
+    )
+    case (.copy, true): String(
+        localized: "Nothing was copied (\(total) item: \(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did nothing: item count, then why."
+    )
+    case (.copy, false): String(
+        localized: "Nothing was copied (\(total) items: \(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did nothing: item count, then why."
+    )
     }
 }
 
 private func partialMessage(_ verb: SidebarDropVerb, applied: Int, total: Int, detail: String) -> String {
     switch verb {
-    case .drop: String(localized: "Dropped \(applied) of \(total) items (\(detail)).")
-    case .move: String(localized: "Moved \(applied) of \(total) items (\(detail)).")
-    case .copy: String(localized: "Copied \(applied) of \(total) items (\(detail)).")
+    case .drop: String(
+        localized: "Dropped \(applied) of \(total) items (\(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did part: done of total, then why."
+    )
+    case .move: String(
+        localized: "Moved \(applied) of \(total) items (\(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did part: done of total, then why."
+    )
+    case .copy: String(
+        localized: "Copied \(applied) of \(total) items (\(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did part: done of total, then why."
+    )
     }
 }

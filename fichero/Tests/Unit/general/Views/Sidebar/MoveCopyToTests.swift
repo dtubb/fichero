@@ -45,6 +45,16 @@ struct MoveCopyToTests {
         #expect(moveCopyOutcomeMessage(.move, result: result) == "Nothing was moved (1 item: 1 can’t be moved into itself).")
     }
 
+    @Test("a refused batch landed nothing, so a New Folder… made for it is taken away again")
+    func appliedCount() {
+        let documents = [doc("a", folder: true)]
+        let plan = libraryMovePlan(draggedIds: ["a"], intoFolderId: "a", documents: documents)
+        #expect(moveCopyAppliedCount(LibraryDropResult(ids: plan.ids, skips: plan.skips)) == 0)
+        #expect(moveCopyAppliedCount(LibraryDropResult(ids: ["a", "b"])) == 2)
+        #expect(moveCopyAppliedCount(LibraryDropResult(ids: ["a", "b"], failures: ["Locked."])) == 0)
+        #expect(moveCopyAppliedCount(LibraryDropResult(ids: ["a", "b", "c"], failures: ["Locked."], copied: 1)) == 1)
+    }
+
     @Test("the pane drop of a folder onto its own child names the refusal and the true counts")
     func paneDropMessage() {
         let documents = [doc("a", folder: true), doc("b", parent: "a", folder: true)]

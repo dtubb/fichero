@@ -26,22 +26,34 @@ struct MoveCopyVerbs: Equatable {
         return MoveCopyVerbs(ids: ids, folders: folders) { operation, destination in
             Task { @MainActor in
                 let folderId: String
+                var createdFolder: Document?
                 switch destination {
                 case .folder(let id):
                     folderId = id
                 case .newFolder:
                     do {
-                        folderId = try await library.documentStore.createFolder(name: "New Folder", parentId: nil).id
+                        let name = String(
+                            localized: "New Folder",
+                            comment: "Name of the folder that Move To or Copy To creates when the person picks New Folder…"
+                        )
+                        let folder = try await library.documentStore.createFolder(name: name, parentId: nil)
+                        createdFolder = folder
+                        folderId = folder.id
                     } catch {
                         report(error.localizedDescription)
                         return
                     }
                 }
-                if let message = await moveCopyItems(
+                let outcome = await moveCopyItems(
                     operation, ids: ids, intoFolderId: folderId, library: library, steps: steps
-                ) {
-                    report(message)
-                } else {
+                )
+                if let message = outcome.message { report(message) }
+                if let createdFolder, outcome.appliedCount == 0 {
+                    // A refused batch leaves nothing in the folder this action made: take it away again.
+                    sidebarRemoveRowsBeforeDelete([createdFolder], from: library.documentStore)
+                    try? await library.documentStore.documentService.deleteDocument(createdFolder.id)
+                    await library.documentStore.refresh()
+                } else if outcome.appliedCount > 0 {
                     RecentMoveFolders.record(folderId, libraryId: libraryId)
                 }
             }
@@ -75,15 +87,29 @@ func libraryDropOutcomeMessage(_ operation: SidebarDropOperation, result: Librar
     return [summary, result.failures.first].compactMap { $0 }.joined(separator: " ")
 }
 
+/// What a Move To or Copy To did: the words for a refusal or failure (nil when all went) and how many items landed.
+struct MoveCopyOutcome {
+    var message: String?
+    var appliedCount: Int
+}
+
 /// Move or copy `ids` into one folder as ONE undo step; the store is read again after, as a drop does.
 @MainActor
 func moveCopyItems(
     _ operation: MoveCopyOperation, ids: [String], intoFolderId: String,
     library: LibraryManager.LibraryReference, steps: WindowSteps?
-) async -> String? {
+) async -> MoveCopyOutcome {
     let result = await applyLibraryDrop(
         operation.dropOperation, draggedIds: ids, intoFolderId: intoFolderId, library: library, steps: steps
     )
     await library.documentStore.refresh()
-    return moveCopyOutcomeMessage(operation, result: result)
+    return MoveCopyOutcome(
+        message: moveCopyOutcomeMessage(operation, result: result), appliedCount: moveCopyAppliedCount(result)
+    )
+}
+
+/// Items that landed: a copy counts what it made, a move that failed is whole-batch (nothing landed).
+func moveCopyAppliedCount(_ result: LibraryDropResult) -> Int {
+    if let copied = result.copied { return copied }
+    return result.failures.isEmpty ? result.ids.count : 0
 }
