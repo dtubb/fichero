@@ -128,7 +128,7 @@ extension ContentView {
         switch sidebarMode {
         case .library, .workflows:
             return true
-        case .chat, .automation, .activity, .research:
+        case .chat, .automation, .activity:
             return false
         }
     }

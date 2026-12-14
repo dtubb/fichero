@@ -75,7 +75,6 @@ KNOWN_VIOLATIONS: dict[str, str] = {
     # not a new pattern. Same reason applies: List chrome misbehaves in
     # popovers, and the concrete-row perf fix that shape depends on assumes
     # this structure.
-    "Chat/ChatViewToolbar.swift#2a472b0532": "2026-09-20: same fixed-height SharedModelRow popover shape as ModelChipToolbarItem.swift — List misbehaves in popovers; same reason, different toolbar",
     # 2026-09-20: a 2D coverage MATRIX (model rows × language columns),
     # scrolling BOTH axes with a frozen header row — not a selectable row
     # list at all (no tap target, no selection state on a cell). `Table`

@@ -156,12 +156,6 @@ extension SidebarView {
         case .comparison:
             sidebarMode = .chat
             viewMode = .comparison(nil)
-        case .research:
-            // BOTH axes, always (views audit 1d): setting only sidebarMode
-            // was the exact stale-pane bug — the center flips to Research
-            // while preview/reader/inspector keep switching on viewMode.
-            sidebarMode = .research
-            viewMode = .library(nil)
         }
     }
 }

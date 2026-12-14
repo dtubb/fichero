@@ -23,7 +23,7 @@ final class ItemTypeRegistryTests: XCTestCase {
         XCTAssertNotNil(folder?.keyboardShortcut)
     }
 
-    // #4705 "5a": workspace-registry and ResearchProjectListView-cleanup
+    // #4705 "5a": workspace-registry cleanup
     // coverage MOVED to `SidebarWorkspaceNodeTests.swift`, the dedicated
     // (and more complete) workspace-node test file — this file already had
     // `testRegistryOffersWorkspaceWhenHandlerInjected` covering the same
