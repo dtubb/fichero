@@ -47333,6 +47333,16 @@
               "nullable": true,
               "title": "Compare Types"
             }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "Order"
+            }
           }
         ],
         "responses": {

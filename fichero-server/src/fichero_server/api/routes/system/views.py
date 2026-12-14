@@ -735,6 +735,27 @@ def page_line_map(db: Database, page_id: str, content: str) -> list[dict[str, ob
     return _with_directions(db, page_id, content, lines)
 
 
+def _follow_order(db: Database, pages: list[dict[str, object]], order_id: str) -> bool:
+    """Re-derive the page that owns ``order_id`` so its text and line map follow that order
+    (`reader.order.switchable`, #6576). The page's stored text is the working order's and is not
+    touched. True when a page was changed; an order of no page in view changes nothing."""
+    from fichero_server.actions.page_text_cache import line_map
+    from fichero_server.api.routes.document.reading_orders import order_for_text
+    from fichero_server.api.routes.document.segment_readings import document_text
+
+    order = order_for_text(db, order_id)
+    changed = False
+    for page in pages:
+        if page.get("id") != order.document_id:
+            continue
+        derived = document_text(db, order.document_id, order=order_id)
+        page["content"] = derived.text
+        page["has_content"] = bool(derived.text.strip())
+        page["lines"] = _with_directions(db, order.document_id, derived.text, line_map(db, derived))
+        changed = True
+    return changed
+
+
 def _with_directions(
     db: Database, page_id: str, content: str, lines: list[dict[str, object]]
 ) -> list[dict[str, object]]:
@@ -907,6 +928,7 @@ def document_view(
     representation: str | None = Query(default=None),
     artifact_id: str | None = Query(default=None),
     compare_types: str | None = Query(default=None),
+    order_id: str | None = Query(default=None, alias="order"),
     db: Database = Depends(get_library_database),
 ) -> HTMLResponse:
     requested = db.get(Document, doc_id)
@@ -1028,10 +1050,13 @@ def document_view(
         # reading. Latest artifact of that type per section (2026-08-29).
         artifacts = db.query_in(Artifact, "document_id", [str(p["id"]) for p in pages])
         pages = represented_pages(pages, artifacts, representation)
+    order_followed = False
+    if order_id and not artifact_id and representation in (None, "", "content"):
+        order_followed = _follow_order(db, pages, order_id)
     if not artifact_id and representation in (None, "", "content"):
         # The line map (3c part c): a sidecar, never a change to the text or its markup.
         for page in pages:
-            if page.get("has_content") and page.get("id") and "reading_level" not in page:
+            if page.get("has_content") and page.get("id") and "reading_level" not in page and "lines" not in page:
                 page["lines"] = page_line_map(db, str(page["id"]), str(page["content"]))
     # Two sources, and which one applied decides whether the transcript has to
     # travel at all. When it comes from the page children it is `transcript_text`
@@ -1046,6 +1071,7 @@ def document_view(
         document.page_content
         and selected_page_ids is None
         and not region_scoped
+        and not order_followed
         and not (representation and representation != "content")
     ):
         transcript = _strip_document_rtf(document.page_content)

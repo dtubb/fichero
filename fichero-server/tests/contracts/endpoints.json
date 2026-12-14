@@ -13776,6 +13776,11 @@
             "type": "string"
           },
           {
+            "name": "order",
+            "required": false,
+            "type": "string"
+          },
+          {
             "name": "pages",
             "required": false,
             "type": "string"

@@ -9969,11 +9969,12 @@ def fichero_views_document(
     doc_id: Annotated[str, Field(description='Doc Id')],
     artifact_id: Annotated[Optional[str], Field(description='Artifact Id')] = None,
     compare_types: Annotated[Optional[str], Field(description='Compare Types')] = None,
+    order: Annotated[Optional[str], Field(description='Order')] = None,
     pages: Annotated[Optional[str], Field(description='Pages')] = None,
     representation: Annotated[Optional[str], Field(description='Representation')] = None,
 ) -> Any:
     'Document View\n\nRoute: GET /view/document/{doc_id} (toolset `views`; reads).'
-    return _rt.call("GET", f"/view/document/{doc_id}", params={"artifact_id": artifact_id, "compare_types": compare_types, "pages": pages, "representation": representation})
+    return _rt.call("GET", f"/view/document/{doc_id}", params={"artifact_id": artifact_id, "compare_types": compare_types, "order": order, "pages": pages, "representation": representation})
 
 
 def fichero_views_global_kg(
