@@ -16,7 +16,7 @@ struct SidebarModeRestoreTests {
 
     /// #4705 increment 3 pinned `.knowledgeGraph`'s deletion (6 cases, not 7);
     /// #6952 deleted `.research` too (`research.lives-in-the-main-window`,
-    /// `specs/ui/research.md`; landing 032cae1a09), leaving 5.
+    /// `docs/contributor_manual/specs/ui/research.md`; landing 032cae1a09), leaving 5.
     /// A future case addition/removal fails this FIRST, before any behaviour
     /// test, naming exactly what changed.
     @Test("SidebarMode has exactly 5 cases — .knowledgeGraph and .research retired")
