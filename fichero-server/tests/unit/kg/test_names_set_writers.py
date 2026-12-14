@@ -37,8 +37,8 @@ def test_the_three_forms_agree_on_every_surviving_span_and_the_rest_are_counted(
         docs = DocBin().from_bytes((tmp_path / "spacy" / f"{split}.spacy").read_bytes()).get_docs(nlp.vocab)
         for doc in docs:
             from_spacy[doc.text, split] = [(e.text, e.label_) for e in doc.ents]
-    chat = {json.loads(l)["id"]: json.loads(l) for l in (tmp_path / "chat.jsonl").read_text().splitlines()}
-    bio = {json.loads(l)["id"]: json.loads(l) for l in (tmp_path / "bio.jsonl").read_text().splitlines()}
+    chat = {json.loads(ln)["id"]: json.loads(ln) for ln in (tmp_path / "chat.jsonl").read_text().splitlines()}
+    bio = {json.loads(ln)["id"]: json.loads(ln) for ln in (tmp_path / "bio.jsonl").read_text().splitlines()}
 
     expected = {"a": [("Pedro Ruiz", "person"), ("Quibdó", "location"), ("Ruiz", "person")],
                 "b": [("Pedro Ruiz", "person")], "c": []}
