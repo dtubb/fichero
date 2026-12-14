@@ -353,7 +353,7 @@ def test_a_ladder_keeps_its_own_runner_first_and_tries_the_idlest_next(monkeypat
 
 def test_runner_rows_reads_only_the_journals_tail_and_only_fresh_rows(tmp_path, monkeypatch):
     """The journal is 100+ MB and every ladder process asks for the rows: only the last ROW_TAIL_BYTES are read (a cut first line is
-    dropped), the last row per runner wins, and a row older than ROW_FRESH_S is not used."""
+    dropped), the last row per runner wins, and a row older than ROUTE_ROW_S is not used."""
     import json
     monkeypatch.setattr(journal, "STATE", tmp_path)
     monkeypatch.setattr(check_tool, "ROW_TAIL_BYTES", 400)
@@ -369,9 +369,22 @@ def test_runner_rows_reads_only_the_journals_tail_and_only_fresh_rows(tmp_path, 
     assert set(rows) == {"a:~/g"} and rows["a:~/g"]["load"] == 2
 
 
-def test_one_row_freshness_window_for_placement_and_load_ranking():
+def test_one_row_freshness_window_for_placement_and_load_ranking(tmp_path, monkeypatch):
+    """Both the load-ranking rows and the machines' placement rows go stale at ROUTE_ROW_S; there is no third constant."""
+    import json
     from fichero_builder import machines
-    assert check_tool.ROW_FRESH_S == machines.ROW_FRESH_S
+    assert not hasattr(machines, "ROW_FRESH_S") and not hasattr(check_tool, "ROW_FRESH_S")
+    m = machines.Machine.__new__(machines.Machine)
+    object.__setattr__(m, "ssh", "a") if hasattr(type(m), "__dataclass_fields__") and type(m).__dataclass_params__.frozen else setattr(m, "ssh", "a")
+    s = check_tool.ROUTE_ROW_S
+    assert machines._row(m, {"a:~/g": {"at": 1000.0}}, 1000.0 + s - 1) is not None
+    assert machines._row(m, {"a:~/g": {"at": 1000.0}}, 1000.0 + s) is None
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    now = time.time()
+    f = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t))  # noqa: E731
+    journal.path().write_text("".join(json.dumps({"event": "runner", "runner": r, "ts": f(now - age), "load": 1, "cores": 4}) + "\n"
+                                      for r, age in (("fresh:~/g", s - 60), ("stale:~/g", s + 60))))
+    assert set(check_tool._runner_rows()) == {"fresh:~/g"}
 
 
 def _alive(pid: int) -> bool:
