@@ -643,11 +643,10 @@ def text_layer_segments(doc_id: str, db: Database = Depends(get_library_database
     says so. 404 for an unknown page, 422 for a provisional id or a page not split from a PDF, 409 when the PDF is not on this Mac."""
     from pathlib import Path
 
-    import fitz
-
     from fichero_server.db.storage import resolve_source
     from fichero_server.importers.ingest import PDF_TEXT_GEOMETRY_ARTIFACT, pdf_text_layer_artifact
     from fichero_server.maintenance.project_conversion import convert_new_results
+    from fichero_server.media.pdf_text import PdfFile
 
     _assert_not_provisional_http(doc_id, what="doc_id")
     page = db.get(Document, doc_id)
@@ -663,7 +662,7 @@ def text_layer_segments(doc_id: str, db: Database = Depends(get_library_database
         path = resolve_source(parent, library_root=Path(db.path).parent)
         if path is None or not path.is_file():
             raise HTTPException(status_code=409, detail=f"the PDF of {doc_id} is not on this Mac, so its text layer cannot be read")
-        with fitz.open(str(path)) as pdf:
+        with PdfFile(path) as pdf:
             layer = pdf_text_layer_artifact(doc_id, pdf, meta["page_number"] - 1)
         db.save(layer)
     if layer.ocr_geometry is None or not layer.ocr_geometry.boxes:

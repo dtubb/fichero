@@ -32,7 +32,7 @@ def _kind_for_level(level: int) -> str:
 
 
 def _normalise_toc_entry(entry: Any) -> tuple[int, str, int] | None:
-    """Return (level, title, page) for a PyMuPDF TOC row."""
+    """Return (level, title, page) for an outline row."""
     if not isinstance(entry, (list, tuple)) or len(entry) < 3:
         return None
     try:
@@ -108,24 +108,14 @@ def extract_book_structure_from_pdf(
     source_document_id: str,
 ) -> list[BookStructureNode]:
     """Read a PDF's outline/headings and convert them to structure rows."""
-    try:
-        import fitz  # PyMuPDF
-    except ImportError as exc:  # pragma: no cover - dependency guard
-        raise RuntimeError("Book structure extraction requires PyMuPDF") from exc
+    from fichero_server.media.pdf_text import PdfFile
 
     path = Path(pdf_path)
-    doc = fitz.open(str(path))
+    doc = PdfFile(path)
     try:
-        toc: list[Any] = []
-        try:
-            toc = list(doc.get_toc(simple=False))
-        except TypeError:
-            toc = list(doc.get_toc())
-        page_count = doc.page_count if hasattr(doc, "page_count") else len(doc)
-        page_labels = [
-            (doc[i].get_label() or str(i + 1))
-            for i in range(page_count)
-        ]
+        toc: list[Any] = doc.outline()
+        page_count = doc.page_count
+        page_labels = [doc.page_label(i) or str(i + 1) for i in range(page_count)]
         nodes = build_book_structure_from_toc(
             toc,
             source_document_id=source_document_id,

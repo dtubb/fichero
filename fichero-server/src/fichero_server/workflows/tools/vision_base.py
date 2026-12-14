@@ -1353,23 +1353,19 @@ def _try_pdf_text_layer(
     unnecessarily, costing ~1.5s/page and producing noisier output
     than the embedded text would.)
     """
-    try:
-        import fitz  # PyMuPDF
-    except ImportError:
-        logger.warning("PyMuPDF not installed; cannot check PDF text layer")
-        return None
+    from fichero_server.media.pdf_text import PdfFile  # noqa: PLC0415
 
     try:
-        doc = fitz.open(pdf_path)
+        doc = PdfFile(pdf_path)
     except Exception as exc:
-        logger.warning("PyMuPDF could not open %s: %s", pdf_path, exc)
+        logger.warning("could not open %s to read its text layer: %s", pdf_path, exc)
         return None
 
     try:
         per_page: list[str] = []
-        for page in doc:
+        for index in range(doc.page_count):
             try:
-                text = page.get_text("text") or ""
+                text = doc.text(index)
             except Exception:
                 text = ""
             per_page.append(text)
@@ -1403,7 +1399,7 @@ def _try_pdf_text_layer_cached(pdf_path: str) -> tuple[str, ...] | None:
 
     That reasoning was written, and then applied to the geometry variant only.
     The TEXT variant kept being called straight from `_process_file` — once per
-    page child — and each call opens the document with PyMuPDF and extracts
+    page child — and each call opens the document and extracts
     text from EVERY page. Seven pages meant seven opens and forty-nine page
     extractions, on the one path a loose image never touches, before a single
     character reached the caller.
@@ -1430,17 +1426,15 @@ def _pdf_text_layer_geometry_cached(
 def _pdf_text_layer_geometry(pdf_path: str) -> list[OCRGeometryResult | None] | None:
     """Per-page word geometry from a born-digital PDF's text layer (#4309).
 
-    PyMuPDF localizes every word it extracts, so the boxes are captured on the
-    SAME pass that supplies the text — never re-derived later. Returns one
-    entry per page (``None`` for pages without extractable words), or ``None``
-    when PyMuPDF/geometry is unavailable; callers degrade to text-only.
+    The word boxes are captured on the SAME pass that supplies the text — never
+    re-derived later. Returns one entry per page (``None`` for pages without
+    extractable words), or ``None`` when the file cannot be opened; callers
+    degrade to text-only.
     """
+    from fichero_server.media.pdf_text import PdfFile, page_words  # noqa: PLC0415
+
     try:
-        import fitz  # PyMuPDF  # noqa: PLC0415
-    except ImportError:
-        return None
-    try:
-        doc = fitz.open(pdf_path)
+        doc = PdfFile(pdf_path)
     except Exception as exc:
         logger.warning("PDF text-layer geometry: cannot open %s: %s", pdf_path, exc)
         return None
@@ -1456,16 +1450,17 @@ def _pdf_text_layer_geometry(pdf_path: str) -> list[OCRGeometryResult | None] | 
 
     results: list[OCRGeometryResult | None] = []
     try:
-        for page_index, page in enumerate(doc):
+        for page_index in range(doc.page_count):
             try:
-                rect = page.rect
-                width, height = float(rect.width), float(rect.height)
-                # ``page.rect`` and every pixmap are the ROTATED view; the word
-                # rects below are UNROTATED page space. Mixing them puts every
-                # box ninety degrees out on a /Rotate page.
-                rotation = int(getattr(page, "rotation", 0) or 0)
-                page_text = page.get_text("text") or ""
-                words = page.get_text("words") or []
+                # The page size is the ROTATED view; the word rects are
+                # UNROTATED page space. Mixing them puts every box ninety
+                # degrees out on a /Rotate page.
+                pdfium_page = doc.pdfium_page(page_index)
+                try:
+                    width, height, rotation, words = page_words(pdfium_page)
+                finally:
+                    pdfium_page.close()
+                page_text = doc.text(page_index)
             except Exception as page_exc:
                 logger.warning(
                     "PDF text-layer geometry: page %d of %s failed: %s",
@@ -4606,7 +4601,7 @@ async def process_vision(
                 )
                 # #4309: even the passthrough must not drop geometry the
                 # engine can provide — for a PDF, the text layer's word boxes
-                # come from PyMuPDF on the same pass. Best-effort: text-only
+                # come from the text layer on the same pass. Best-effort: text-only
                 # (None) when the layer has no usable boxes.
                 _passthrough_geometry: OCRGeometryResult | None = None
                 if file_path.lower().endswith(".pdf"):
@@ -4756,7 +4751,7 @@ async def process_vision(
                         per_page_texts = list(layer)
                     pdf_layer_used = True
                     # #4309: the text layer's word boxes ride along with the
-                    # text — PyMuPDF localizes every word it extracts, so
+                    # text — the text layer localizes every word it extracts, so
                     # geometry is captured on this first pass too. Degrades to
                     # text-only (None) when the layer has no usable boxes.
                     _layer_geoms = _pdf_text_layer_geometry_cached(file_path)
@@ -5214,10 +5209,9 @@ async def process_vision(
                 if file_path.lower().endswith(".pdf") and requested_page_index is None:
                     _llm_multipage = True
                     try:
-                        import fitz as _fitz
-                        _fd = _fitz.open(file_path)
-                        _llm_num_pages = len(_fd)
-                        _fd.close()
+                        from fichero_server.media.pdf_text import PdfFile as _PdfFile
+                        with _PdfFile(file_path) as _fd:
+                            _llm_num_pages = _fd.page_count
                     except Exception:
                         try:
                             _, _llm_num_pages = _render_pdf_page_to_cgimage(file_path, 0)

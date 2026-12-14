@@ -9,7 +9,7 @@ over user-marked regions instead of full pages.
 Three crop modes:
 
 - ``crop_image`` — PIL crop of an image file to a bbox
-- ``crop_pdf_page`` — PyMuPDF pixmap of a PDF page bounded by bbox
+- ``crop_pdf_page`` — pixmap of a PDF page bounded by bbox
 - ``crop_text`` — char_start/char_end substring of a document's
   page_content
 

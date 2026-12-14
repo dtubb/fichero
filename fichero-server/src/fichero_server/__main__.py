@@ -436,7 +436,7 @@ def _main(argv: list[str] | None = None):
     # 2026-08-27, the hard way). The list itself must be emptied.
     _seed_mimetypes_from_builtins()
 
-    # Faulthandler ON by default (2026-08-09): a native fault in fitz /
+    # Faulthandler ON by default (2026-08-09): a native fault in
     # pdfium / ONNX / the ObjC bridge previously left NOTHING in engine.log —
     # a whole day of 'the backend crashed' with no traceback. A C-level stack
     # on SIGSEGV is worth infinitely more than clean logs; opt OUT with

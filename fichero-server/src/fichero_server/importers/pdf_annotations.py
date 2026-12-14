@@ -7,8 +7,8 @@ of a marked-up PDF silently vanished on import. Archival rule: what the
 source carries, the record keeps.
 
 Pure extraction is separated from persistence so the mapping is testable
-without a database. Coordinates: PyMuPDF rects are top-left-origin points in
-the page's own frame; normalizing by the page rect yields exactly the
+without a database. Coordinates: PDF rects are bottom-left-origin points; they are flipped to
+top-left, rotated into the displayed page, and normalized by its size, which yields exactly the
 fractions ``SourceAnchor`` stores, with ``rendition_id=None`` — the PDF
 page's own frame IS the node frame for its rendered page child.
 """
@@ -20,17 +20,16 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-#: PyMuPDF annot type codes → Fichero AnnotationKind values.
+#: PDF annotation subtypes → Fichero AnnotationKind values.
 #: Text markup keeps its OWN kind (Q6, applied 2026-09-27): an underline and a strike are
 #: judgements, not tints, and the engine has had `underline` and `strikethrough` since 2026-08-30 --
 #: folding them into "highlight" lost what the mark said. Squiggly has no kind of its own and is
 #: an underline. Sticky notes and free text become notes. Square, Circle and Ink still become
 #: highlights over their rect until kinds exist for them. Everything else -- links, form widgets,
 #: stamps -- is chrome, not scholarship, and is skipped.
-_MARKUP_TYPES = {8: "Highlight", 9: "Underline", 10: "Squiggly", 11: "StrikeOut"}
-_MARKUP_KINDS = {8: "highlight", 9: "underline", 10: "underline", 11: "strikethrough"}
-_NOTE_TYPES = {0: "Text", 2: "FreeText"}
-_REGION_TYPES = {4: "Square", 5: "Circle", 15: "Ink"}
+_MARKUP_KINDS = {"Highlight": "highlight", "Underline": "underline", "Squiggly": "underline", "StrikeOut": "strikethrough"}
+_NOTE_TYPES = {"Text", "FreeText"}
+_REGION_TYPES = {"Square", "Circle", "Ink"}
 
 
 def extract_pdf_annotations(pdf_path: str) -> list[dict[str, Any]]:
@@ -45,63 +44,60 @@ def extract_pdf_annotations(pdf_path: str) -> list[dict[str, Any]]:
     A PDF with no annotation layer returns [] — cheaply, so ingest can call
     this unconditionally.
     """
-    import fitz  # lazy: keep PyMuPDF off the engine boot path
+    from fichero_server.media.ocr_geometry import pdf_rect_to_display
+    from fichero_server.media.pdf_text import PdfFile
 
     results: list[dict[str, Any]] = []
-    with fitz.open(pdf_path) as pdf:
-        for page_index, page in enumerate(pdf):
-            page_rect = page.rect
-            if page_rect.width <= 0 or page_rect.height <= 0:
+    with PdfFile(pdf_path) as pdf:
+        for page_index, page in enumerate(pdf.pages()):
+            box = page.cropbox
+            rotation = int(page.rotation or 0) % 360
+            crop_w, crop_h = float(box.width), float(box.height)
+            page_w, page_h = (crop_h, crop_w) if rotation in (90, 270) else (crop_w, crop_h)
+            if page_w <= 0 or page_h <= 0:
                 continue
 
-            def normalized(rect: "fitz.Rect") -> list[float]:
-                return [
-                    rect.x0 / page_rect.width,
-                    rect.y0 / page_rect.height,
-                    max(rect.width, 0.0) / page_rect.width,
-                    max(rect.height, 0.0) / page_rect.height,
-                ]
+            def display_rect(xs: list[float], ys: list[float]) -> list[float]:
+                """[x, y, w, h] fractions of the displayed page from PDF-space (bottom-left origin) coordinates."""
+                x0, y1 = min(xs) - float(box.left), float(box.top) - min(ys)
+                x1, y0 = max(xs) - float(box.left), float(box.top) - max(ys)
+                x0, y0, x1, y1 = pdf_rect_to_display(rotation, page_w, page_h, x0, y0, x1, y1)
+                return [x0 / page_w, y0 / page_h, max(x1 - x0, 0.0) / page_w, max(y1 - y0, 0.0) / page_h]
 
-            for annot in page.annots() or []:
-                type_code = annot.type[0]
-                subtype = annot.type[1]
-                if type_code in _MARKUP_TYPES:
-                    kind = _MARKUP_KINDS[type_code]
-                elif type_code in _REGION_TYPES:
+            for annot in pdf.annotations(page):
+                subtype = str(annot.get("/Subtype", "")).lstrip("/")
+                if subtype in _MARKUP_KINDS:
+                    kind = _MARKUP_KINDS[subtype]
+                elif subtype in _REGION_TYPES:
                     kind = "highlight"
-                elif type_code in _NOTE_TYPES:
+                elif subtype in _NOTE_TYPES:
                     kind = "note"
                 else:
                     continue
 
+                rect = [float(v) for v in annot.get("/Rect", [])]
+                if len(rect) != 4:
+                    continue
                 quads: list[list[float]] = []
-                if type_code in _MARKUP_TYPES and annot.vertices:
+                if subtype in _MARKUP_KINDS:
                     # QuadPoints arrive as 4 points per quad; each quad is one
                     # line fragment of a multi-line highlight.
-                    points = annot.vertices
-                    for i in range(0, len(points) - 3, 4):
-                        xs = [p[0] for p in points[i:i + 4]]
-                        ys = [p[1] for p in points[i:i + 4]]
-                        quad = fitz.Rect(min(xs), min(ys), max(xs), max(ys))
-                        quads.append(normalized(quad))
+                    points = [float(v) for v in annot.get("/QuadPoints", [])]
+                    for i in range(0, len(points) - 7, 8):
+                        quads.append(display_rect(points[i:i + 8:2], points[i + 1:i + 8:2]))
 
-                stroke = (annot.colors or {}).get("stroke")
-                color = (
-                    "#%02x%02x%02x" % tuple(int(c * 255) for c in stroke)
-                    if stroke and len(stroke) == 3
-                    else None
-                )
-                info = annot.info or {}
+                stroke = [float(c) for c in annot.get("/C", [])]
+                color = "#%02x%02x%02x" % tuple(int(c * 255) for c in stroke) if len(stroke) == 3 else None
                 results.append({
                     "page_index": page_index,
                     "kind": kind,
                     "subtype": subtype,
-                    "rect": normalized(annot.rect),
+                    "rect": display_rect([rect[0], rect[2]], [rect[1], rect[3]]),
                     "quads": quads,
-                    "text": (info.get("content") or "").strip(),
-                    "author": (info.get("title") or "").strip() or None,
+                    "text": str(annot.get("/Contents") or "").strip(),
+                    "author": str(annot.get("/T") or "").strip() or None,
                     "color": color,
-                    "created": info.get("creationDate") or None,
+                    "created": str(annot.get("/CreationDate") or "") or None,
                 })
     return results
 

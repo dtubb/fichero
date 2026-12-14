@@ -3007,7 +3007,7 @@ def _write_kg_rows(
         # Sub-page anchor (#913): when source_text appears verbatim
         # inside the page chunk, record the character offset so the
         # inspector can navigate to the exact span instead of just
-        # the page. Cheap substring search — bbox lookup (PyMuPDF)
+        # the page. Cheap substring search — bbox lookup
         # is deferred to a follow-up since it requires the PDF file
         # on disk + page number.
         char_start: int | None = None

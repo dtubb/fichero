@@ -1,10 +1,10 @@
 """
-PDF loader using PyMuPDF.
+PDF loader using pypdfium2 (pages) and pypdf (text, metadata).
 
 Primary use: Convert PDF pages to images for VLM processing.
 Secondary use: Extract text from digital PDFs (selectable text).
 
-PyMuPDF is fast and has no system dependencies (unlike pdf2image which needs poppler).
+pypdfium2 and pypdf have no system dependencies (unlike pdf2image, which needs poppler).
 """
 
 import logging
@@ -26,7 +26,7 @@ PDF_FORMATS = {".pdf"}
 
 class PDFLoader(MediaLoader):
     """
-    Loader for PDF files using PyMuPDF.
+    Loader for PDF files using pypdfium2 and pypdf.
 
     Renders PDF pages to images at configurable DPI.
     Also extracts text if the PDF has selectable text.
@@ -49,13 +49,6 @@ class PDFLoader(MediaLoader):
 
     async def load(self, source: str | Path) -> MediaContent:
         """Load PDF and convert pages to images."""
-        try:
-            import fitz  # PyMuPDF
-        except ImportError:
-            raise RuntimeError(
-                "PyMuPDF is missing from this build: it ships with the app, so this is a packaging problem"
-            )
-
         path = Path(source)
         images = []
         text_parts = []
@@ -67,20 +60,20 @@ class PDFLoader(MediaLoader):
         }
 
         try:
-            doc = fitz.open(str(path))
-            metadata["page_count"] = len(doc)
-            pdf_metadata = getattr(doc, "metadata", None)
-            metadata["pdf_metadata"] = dict(pdf_metadata) if pdf_metadata else {}
-
             from fichero_server.media.pdf_render import PdfPages
+            from fichero_server.media.pdf_text import PdfFile
+
+            doc = PdfFile(path)
+            metadata["page_count"] = doc.page_count
+            metadata["pdf_metadata"] = doc.metadata()
 
             with PdfPages(path) as pdf:
                 images.extend(pdf.render(index, self.dpi / 72.0) for index in range(pdf.count))
 
-            for page_num, page in enumerate(doc):
+            for page_num in range(doc.page_count):
                 # Extract text if enabled
                 if self.extract_text:
-                    page_text = page.get_text()
+                    page_text = doc.text(page_num)
                     if page_text.strip():
                         text_parts.append(f"--- Page {page_num + 1} ---\n{page_text}")
 
@@ -119,7 +112,7 @@ class PDFTextLoader(MediaLoader):
 
     Use this when you want high-quality text extraction from digital PDFs
     without needing images. Kreuzberg handles complex layouts better than
-    simple PyMuPDF text extraction.
+    simple pypdf text extraction.
     """
 
     def can_handle(self, source: str | Path) -> bool:

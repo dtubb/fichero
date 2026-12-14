@@ -1849,7 +1849,7 @@ class KnowledgeClaim(BaseModel):
     # was normalized fractions. Two fields spelled the same way in two
     # different coordinate spaces, neither of them declaring which: the same
     # defect as the unnamed frame, one level down. `SourceAnchor.space` states
-    # it, so a PyMuPDF search result records `space=pixel` honestly instead of
+    # it, so a PDF text search result records `space=pixel` honestly instead of
     # being silently read as a fraction.
     # --- multi-source ---
     source_type: SourceType = SourceType.document

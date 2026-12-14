@@ -2,7 +2,7 @@
 
 Three layers of progressively richer info:
 
-1. ``extract_from_pdf_metadata(path)`` — instant, free. PyMuPDF reads
+1. ``extract_from_pdf_metadata(path)`` — instant, free. pypdf reads
    author / title / keywords from the PDF info dictionary the
    publisher embedded.
 2. ``extract_from_first_page(text, llm_config)`` — LLM-driven. Reads
@@ -34,30 +34,24 @@ def extract_from_pdf_metadata(path: str | Path) -> dict[str, Any]:
     """Pull author / title / keywords from a PDF's info dictionary.
 
     Returns a dict shaped like ``SourceMetadata`` fields — keys that
-    PyMuPDF doesn't supply are absent. Empty dict on non-PDF input
+    pypdf doesn't supply are absent. Empty dict on non-PDF input
     or read failure.
     """
     if not path:
-        return {}
-
-    try:
-        import fitz  # PyMuPDF
-    except ImportError:
-        logger.warning("PyMuPDF not available; PDF metadata extraction skipped")
         return {}
 
     path = Path(path)
     if not path.exists() or path.suffix.lower() != ".pdf":
         return {}
 
-    try:
-        doc = fitz.open(str(path))
-    except Exception as exc:
-        logger.warning("PyMuPDF open failed for %s: %s", path, exc)
-        return {}
+    from fichero_server.media.pdf_text import PdfFile
 
-    info = doc.metadata or {}
-    doc.close()
+    try:
+        with PdfFile(path) as doc:
+            info = doc.metadata()
+    except Exception as exc:
+        logger.warning("PDF open failed for %s: %s", path, exc)
+        return {}
 
     out: dict[str, Any] = {}
     title = (info.get("title") or "").strip()

@@ -678,7 +678,7 @@ def _page_records_have_text(records: list[dict[str, Any]]) -> int:
 
 def _choose_pdf_page_records(
     kreuzberg_records: list[dict[str, Any]],
-    fitz_records: list[dict[str, Any]],
+    pypdf_records: list[dict[str, Any]],
     kreuzberg_reason: str = "returned no pages",
 ) -> tuple[list[dict[str, Any]], str | None]:
     """Pick the usable split, and say when the first extractor failed (#4555).
@@ -687,13 +687,13 @@ def _choose_pdf_page_records(
     its bundled pdfium to ``Data/tmp/kreuzberg-pdfium/`` and dlopens it, which
     Gatekeeper blocks; extraction then returns the right NUMBER of page records
     with EMPTY content. The old gate was ``not page_records``, false in that
-    case, so the fitz fallback never ran: every page was stamped
+    case, so the pypdf fallback never ran: every page was stamped
     ``is_blank: true``, the PDF had no searchable text, and per-page
     transcription had nothing to work from.
 
     The distinction that must be preserved is a genuine SCAN, which also has no
     text layer and for which ``is_blank: true`` is the correct answer. The two
-    are told apart by asking fitz. Text where Kreuzberg found none means
+    are told apart by asking pypdf. Text where Kreuzberg found none means
     Kreuzberg failed; no text from either means the page really is imagery and
     NOTHING should be reported as broken — a warning on every scan trains
     everyone to ignore the warning that matters.
@@ -702,26 +702,26 @@ def _choose_pdf_page_records(
     the caller must log.
     """
     kreuzberg_text = _page_records_have_text(kreuzberg_records)
-    fitz_text = _page_records_have_text(fitz_records)
+    pypdf_text = _page_records_have_text(pypdf_records)
 
     if not kreuzberg_records:
-        if fitz_records:
-            return fitz_records, f"Kreuzberg {kreuzberg_reason}"
+        if pypdf_records:
+            return pypdf_records, f"Kreuzberg {kreuzberg_reason}"
         return [], None
 
     if kreuzberg_text > 0:
         return kreuzberg_records, None
 
     # Kreuzberg returned pages but no text on any of them.
-    if fitz_text > 0:
-        return fitz_records, (
+    if pypdf_text > 0:
+        return pypdf_records, (
             f"Kreuzberg returned {len(kreuzberg_records)} page(s) with NO text "
-            f"on any of them; fitz recovered text on {fitz_text}/"
-            f"{len(fitz_records)} page(s)"
+            f"on any of them; pypdf recovered text on {pypdf_text}/"
+            f"{len(pypdf_records)} page(s)"
         )
 
     # Both agree: no text layer. That is a fact about the pages, not a defect.
-    # Keep Kreuzberg's records — they may carry per-page artifacts fitz never
+    # Keep Kreuzberg's records — they may carry per-page artifacts pypdf never
     # produced.
     return kreuzberg_records, None
 
@@ -749,26 +749,26 @@ def _create_pdf_page_children(
     rather than at ingest time (avoids ~200 pages × ~500ms × large disk use
     for archival PDFs).
     """
-    # Open the PDF once with fitz (PyMuPDF) up front: it provides page labels,
+    # Open the PDF once up front (pypdf, with pypdfium2 for word boxes): it provides page labels,
     # the authoritative page count, AND a second splitter to fall back on when
     # Kreuzberg fails. A PDF is a CONTAINER of pages — a multi-page PDF left
     # unsplit would later be transcribed whole-doc onto the parent (#2430), so
     # the split must never fail silently. (no-silent-fallback)
     pdf_doc = None
     pdf_has_named_labels = False
-    fitz_page_count = 0
+    pypdf_page_count = 0
     try:
-        import fitz  # PyMuPDF
+        from fichero_server.media.pdf_text import PdfFile
 
-        pdf_doc = fitz.open(str(path))
-        pdf_has_named_labels = bool(pdf_doc.get_page_labels())
+        pdf_doc = PdfFile(path)
+        pdf_has_named_labels = pdf_doc.has_page_labels()
     except Exception as exc:
-        logger.debug("fitz unavailable for %s: %s", path, exc)
+        logger.debug("pypdf unavailable for %s: %s", path, exc)
     if pdf_doc is not None:
         try:
-            fitz_page_count = pdf_doc.page_count
+            pypdf_page_count = pdf_doc.page_count
         except Exception as exc:
-            logger.debug("fitz page_count unavailable for %s: %s", path, exc)
+            logger.debug("pypdf page_count unavailable for %s: %s", path, exc)
 
     kreuzberg_reason = "returned no pages"
     try:
@@ -780,31 +780,31 @@ def _create_pdf_page_children(
         kreuzberg_reason = f"extraction failed ({exc})"
         page_records = []
 
-    # #4555: build the fitz split whenever Kreuzberg gave us nothing usable —
+    # #4555: build the pypdf split whenever Kreuzberg gave us nothing usable —
     # no pages at all, or pages with no text on any of them — then let
     # `_choose_pdf_page_records` decide which to keep and whether anything
     # actually failed. The all-blank case is the shipped-app pdfium block:
     # Gatekeeper refuses the copy kreuzberg extracts to Data/tmp/, and
     # extraction returns the right page COUNT with empty content.
     _kreuzberg_records = page_records
-    _fitz_records: list[dict[str, Any]] = []
+    _pypdf_records: list[dict[str, Any]] = []
     if (
         _page_records_have_text(_kreuzberg_records) == 0
         and pdf_doc is not None
-        and fitz_page_count >= 1
+        and pypdf_page_count >= 1
     ):
-        for _i in range(fitz_page_count):
+        for _i in range(pypdf_page_count):
             try:
-                _content = pdf_doc[_i].get_text() or ""
+                _content = pdf_doc.text(_i)
             except Exception as _pexc:
                 logger.debug(
-                    "fitz text extract failed for %s p%d: %s",
+                    "pypdf text extract failed for %s p%d: %s",
                     path.name,
                     _i + 1,
                     _pexc,
                 )
                 _content = ""
-            _fitz_records.append(
+            _pypdf_records.append(
                 {
                     "page_number": _i + 1,
                     "content": _content,
@@ -813,11 +813,11 @@ def _create_pdf_page_children(
             )
 
     page_records, _fallback_reason = _choose_pdf_page_records(
-        _kreuzberg_records, _fitz_records, kreuzberg_reason
+        _kreuzberg_records, _pypdf_records, kreuzberg_reason
     )
     if _fallback_reason:
         logger.warning(
-            "%s for %s — using the fitz split instead "
+            "%s for %s — using the pypdf split instead "
             "(no-silent-fallback, #2430/#4555)",
             _fallback_reason,
             path.name,
@@ -828,7 +828,7 @@ def _create_pdf_page_children(
         # failure is diagnosable; downstream per-page tools refuse to transcribe
         # an unsplit multi-page PDF onto the parent (#2430).
         logger.error(
-            "PDF page-splitting FAILED for %s (Kreuzberg + fitz both produced "
+            "PDF page-splitting FAILED for %s (Kreuzberg + pypdf both produced "
             "no pages); leaving unsplit. Per-page tools will refuse whole-doc "
             "transcription onto the parent (#2430).",
             path.name,
@@ -975,10 +975,14 @@ PDF_TEXT_GEOMETRY_ARTIFACT = "text_geometry"
 
 def pdf_text_layer_artifact(page_id: str, pdf_doc: Any, page_index: int) -> Artifact:
     """The page's text-layer geometry as an unsaved artifact (#4418): every word and its rectangle in page fractions,
-    zero boxes for a page with no text layer. Raises when PyMuPDF cannot read the page."""
-    from fichero_server.media.ocr_geometry import from_pymupdf_page
+    zero boxes for a page with no text layer. Raises when the page cannot be read."""
+    from fichero_server.media.ocr_geometry import from_pdf_page
 
-    geometry = from_pymupdf_page(pdf_doc[page_index], page_index=page_index)
+    page = pdf_doc.pdfium_page(page_index)
+    try:
+        geometry = from_pdf_page(page, page_index=page_index)
+    finally:
+        page.close()
     return Artifact(
         document_id=page_id,
         artifact_type=PDF_TEXT_GEOMETRY_ARTIFACT,
@@ -1039,7 +1043,7 @@ def _save_pdf_text_layer_geometry(
 def _page_label_for(pdf_doc: Any, page_index: int) -> str | None:
     """Return the PDF-defined label for a page, or ``None`` when unavailable."""
     try:
-        label = pdf_doc[page_index].get_label()
+        label = pdf_doc.page_label(page_index)
     except Exception as exc:
         logger.debug("Failed to read PDF page label for index %d: %s", page_index, exc)
         return None
