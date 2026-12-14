@@ -7,7 +7,6 @@ in words beside the empty slot until the page is marked again.
 from __future__ import annotations
 
 import hashlib
-from typing import Any
 
 from fichero_server.core.timeutil import utc_now
 
