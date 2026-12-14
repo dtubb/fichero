@@ -85,3 +85,18 @@ def test_a_page_that_is_not_from_a_pdf_is_refused(db, client):
 
     assert response.status_code == 422
     assert "not a page of a PDF" in response.json()["detail"]
+
+
+def test_no_engine_module_imports_pymupdf_and_the_lock_does_not_carry_it():
+    """#4609: PyMuPDF (AGPL) is not read by any engine module and is not locked."""
+    import re
+    from pathlib import Path
+
+    server = Path(__file__).resolve().parents[3]
+    imports = re.compile(r"^\s*(?:import|from)\s+(?:fitz|pymupdf)\b", re.MULTILINE)
+    offenders = [str(path.relative_to(server)) for path in (server / "src").rglob("*.py")
+                 if imports.search(path.read_text(encoding="utf-8"))]
+    assert offenders == []
+    lock = (server / "uv.lock").read_text(encoding="utf-8")
+    assert 'name = "pymupdf"' not in lock.lower()
+    assert "pymupdf" not in (server / "pyproject.toml").read_text(encoding="utf-8").lower()

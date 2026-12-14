@@ -97,3 +97,30 @@ def test_partial_fitz_recovery_is_reported_with_real_counts():
     assert len(records) == 5
     assert reason is not None
     assert "1/5" in reason, f"expected honest counts in: {reason!r}"
+
+
+def test_a_real_pdf_split_without_kreuzberg_has_the_page_count_and_each_pages_own_text(tmp_path, monkeypatch):
+    """#4609: with Kreuzberg yielding nothing, the page children come from pypdf alone: one per page, each with the
+    text written on that page."""
+    import fichero_server.importers.ingest as ingest
+    from fichero_server.db.manager import db_manager
+    from fichero_server.models import DocType, Document
+    from tests.pdf_builder import Page, Run, make_pdf
+
+    monkeypatch.setenv("FICHERO_SKIP_DEFAULT_WORKFLOWS", "1")
+    monkeypatch.setattr(ingest, "_kreuzberg_pdf_pages", lambda _path: [])
+    texts = ["Marshall surveyed the river", "The second page names Quibdo", "A third page ends it"]
+    pdf = make_pdf(tmp_path / "book.pdf", [Page(runs=[Run(72, 100, text, 12)]) for text in texts])
+    library = tmp_path / "Split.fichero"
+    library.mkdir()
+    try:
+        db = db_manager.get_database(str(library))
+        parent = Document(name="book.pdf", doc_type=DocType.file, path=str(pdf))
+        db.save(parent)
+
+        children = ingest._create_pdf_page_children(parent, pdf, db)
+
+        assert [child.sequence for child in children] == [1, 2, 3]
+        assert [(child.page_content or "").strip() for child in children] == texts
+    finally:
+        db_manager.close_all()
