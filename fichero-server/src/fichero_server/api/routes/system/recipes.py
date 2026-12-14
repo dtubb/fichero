@@ -2075,9 +2075,16 @@ def _project_setup_view(db: Database) -> ProjectSetupView:
     library = _library(db)
     setup = read_project_setup(library)
     redo = []
-    if read_start(library) and setup["recipe"]:  # the started recipe's workflow runs, planned without the pages (cheap)
+    started = read_start(library)
+    if started and setup["recipe"]:  # the steps run so far, most recent first, then the recipe's own, planned without the pages (cheap)
         planned = plan_start(setup["recipe"], stays_local=not places.may_leave_to(setup["answers"], "cloud"))
-        redo = [RedoStep(steps=w["steps"], name=w.get("workflow") or ", ".join(w["steps"])) for w in planned["workflows"]]
+        every = [*(started.get("ran") or []),
+                 *({"steps": w["steps"], "name": w.get("workflow") or ", ".join(w["steps"])} for w in planned["workflows"])]
+        seen: set[tuple[str, ...]] = set()
+        for item in every:
+            if (key := tuple(item["steps"])) not in seen:
+                seen.add(key)
+                redo.append(RedoStep(**item))
     return ProjectSetupView(**_whole_setup(setup).model_dump(), cloud_inherited=bool(setup.get("cloud_inherited")),
                             redo_steps=redo)
 
@@ -3124,6 +3131,19 @@ async def reread_edited_segments(
     return RereadEditedResponse(**await asyncio.to_thread(reread_edited, db, request.segment_ids, started_by=started_by_for(ctx)))
 
 
+def _ran_steps(before: dict | None, plan: dict) -> list[dict]:
+    """Every workflow a Start ran, most recent first, each once: what the folder, selection and segment menus offer to
+    run again in one choice, whether Start, the Run Step sheet or a folder ran it (#7327)."""
+    now = [{"steps": list(w["steps"]), "name": w.get("workflow") or ", ".join(w["steps"])} for w in plan["workflows"]]
+    seen: set[tuple[str, ...]] = set()
+    out = []
+    for item in [*now, *((before or {}).get("ran") or [])]:
+        if (key := tuple(item["steps"])) not in seen:
+            seen.add(key)
+            out.append(item)
+    return out
+
+
 @action("project.start", StartParams, domains=["project"], undoable=True, invert=_invert_start)
 def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     from fichero_server.core.timeutil import utc_now_iso
@@ -3189,6 +3209,7 @@ def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tupl
                                      skipped_segments=params.skipped_segments, model=params.model,
                                      allow_cloud_once=params.allow_cloud_once, over_cap_once=params.over_cap_once),
             "folder_id": params.folder_id,
+            "ran": _ran_steps(before, plan),
         }
         # Start runs what an added layer proposed (source.onboard.add-layer): the proposal is done with.
         from fichero_server.recipes.project import write_proposed
