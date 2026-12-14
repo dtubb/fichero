@@ -719,7 +719,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   test_statements_set_and_scorer.py (five curated and two rejected claims on a fixture page: a candidate repeating a
   rejected claim loses precision; a page not marked gives precision only). *Built:* `knowledge/statements_scorer.score_statements` over statements given as spans, verb and
   optional entity ids, with the curated, rejected and marked pages passed in; tested by
-  fichero-server/tests/unit/kg/test_statements_set_and_scorer.py. *Not built:* reading the set from the claims table,
+  fichero-server/tests/unit/kg/test_statements_set_and_scorer.py. `statements_set(db)` reads the curated and rejected claims by page, matched by entity ids and verb (a claim stores no subject or object span). *Not built:*
   the "checked for statements" mark on a page, the `repeats_rejected` row's examples, and the callers
   (`kg.statements.measured`, `kg.compare.relations-candidates-on-the-check-set`).
 - `kg.teach.linking-set-and-scorer` — **[GAP]** (#6386, #6280) engine. The linking set is read from decisions that

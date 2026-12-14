@@ -52,3 +52,25 @@ def test_the_same_entity_matches_without_the_same_span():
     truth = {"q": [{**st("compro", (0, 5), (12, 20)), "subject_entity": 7}]}
     pred = {"q": [{**st("compro", (50, 55), (12, 20)), "subject_entity": 7}]}
     assert score_statements(truth, {}, pred, marked={"q"})["precision"] == 1.0
+
+
+def _claim(db, state, verb, subj, obj, doc="d1"):
+    from fichero_server.models.knowledge import ClaimCurationState, KnowledgeClaim
+    db.save(KnowledgeClaim(text="t", source_document_id=doc, predicate_verb=verb, subject_entity_id=subj,
+                           object_entity_id=obj, curation_state=ClaimCurationState(state)))
+
+
+def test_the_set_reads_curated_and_rejected_claims_by_page(db):
+    from fichero_server.knowledge.statements_scorer import statements_set
+
+    _claim(db, "curated", "compro", "e1", "e2")
+    _claim(db, "rejected", "robo", "e3", "e2")
+    _claim(db, "unreviewed", "vio", "e1", "e3")
+    _claim(db, "curated", "pago", "e1", "e2", doc="d2")
+    curated, rejected = statements_set(db)
+    assert curated == {"d1": [{"verb": "compro", "subject_entity": "e1", "object_entity": "e2"}],
+                       "d2": [{"verb": "pago", "subject_entity": "e1", "object_entity": "e2"}]}
+    assert rejected == {"d1": [{"verb": "robo", "subject_entity": "e3", "object_entity": "e2"}]}
+    r = score_statements(curated, rejected, {"d1": [{"verb": "robo", "subject_entity": "e3", "object_entity": "e2"}]},
+                         marked=set())
+    assert r["precision"] == 0.0 and r["reading"] == PRECISION_ONLY

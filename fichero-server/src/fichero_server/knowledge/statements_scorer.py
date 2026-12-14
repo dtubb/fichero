@@ -93,3 +93,18 @@ def score_statements(curated: dict[str, list[dict[str, Any]]], rejected: dict[st
     return {"precision": precision, "judged": right + wrong, "not_judged": unjudged, "recall": recall,
             "checked": chk, "reading": None if recall is not None else PRECISION_ONLY,
             "errors": {"table": table}}
+
+
+def statements_set(db: Any) -> tuple[dict[str, list[dict[str, Any]]], dict[str, list[dict[str, Any]]]]:
+    """The curated and the rejected claims, by the page (document) they stand on. A claim has no subject or object
+    span of its own, so each statement is matched by its entity ids and verb. Which pages are marked checked for
+    statements is not stored yet; the caller passes `marked`."""
+    from fichero_server.models.knowledge import ClaimCurationState, KnowledgeClaim
+
+    out: dict[ClaimCurationState, dict[str, list[dict[str, Any]]]] = {
+        ClaimCurationState.curated: {}, ClaimCurationState.rejected: {}}
+    for c in db.query(KnowledgeClaim):
+        if c.curation_state in out and c.source_document_id and c.predicate_verb:
+            out[c.curation_state].setdefault(c.source_document_id, []).append(
+                {"verb": c.predicate_verb, "subject_entity": c.subject_entity_id, "object_entity": c.object_entity_id})
+    return out[ClaimCurationState.curated], out[ClaimCurationState.rejected]
