@@ -1,4 +1,5 @@
 """#6589: check_requirements_matches_pyproject.py --fix rewrites requirements.txt from pyproject and leaves a match alone."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -6,7 +7,11 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "check_requirements_matches_pyproject.py"
+SCRIPT = (
+    Path(__file__).resolve().parents[2]
+    / "scripts"
+    / "check_requirements_matches_pyproject.py"
+)
 
 PYPROJECT = """[project]
 dependencies = ["fastapi", "ultralytics>=8.4.175", "lxml"]
@@ -34,13 +39,20 @@ def _run(m, monkeypatch, *args):
     return m.main()
 
 
-def test_a_mismatch_is_fixed_keeping_header_and_comments_and_a_match_is_left_byte_for_byte(mod, monkeypatch, capsys):
+def test_a_mismatch_is_fixed_keeping_header_and_comments_and_a_match_is_left_byte_for_byte(
+    mod, monkeypatch, capsys
+):
     req = mod.REQUIREMENTS
-    req.write_text("# header\n\nfastapi\nultralytics>=8.0  # the floor\nstale-dep\n# --- section ---\nlxml\n")
+    req.write_text(
+        "# header\n\nfastapi\nultralytics>=8.0  # the floor\nstale-dep\n# --- section ---\nlxml\n"
+    )
     assert _run(mod, monkeypatch) == 1  # the plain check still fails
     assert _run(mod, monkeypatch, "--fix") == 0
     fixed = req.read_text()
-    assert fixed == "# header\n\nfastapi\nultralytics>=8.4.175  # the floor\n# --- section ---\nlxml\npylance\n"
+    assert (
+        fixed
+        == "# header\n\nfastapi\nultralytics>=8.4.175  # the floor\n# --- section ---\nlxml\npylance\n"
+    )
     assert _run(mod, monkeypatch) == 0
     # a match: no write at all, even for a file that is not newline-terminated or has odd spacing
     odd = "# header\nFastAPI  # any case\nultralytics>=8.4.175\n\nlxml\npylance"

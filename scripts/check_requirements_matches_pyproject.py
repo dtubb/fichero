@@ -33,6 +33,7 @@ does not declare is dropped, a missing dependency is appended. The header and
 every comment line stay. A file that already matches is not written.
     scripts/check_requirements_matches_pyproject.py --help
 """
+
 from __future__ import annotations
 
 import re
@@ -75,7 +76,7 @@ def _parse_requirement(spec: str) -> tuple[str, str] | None:
         return None
     match = _NAME_END.search(text)
     raw_name = text[: match.start()] if match else text
-    remainder = text[len(raw_name):].strip()
+    remainder = text[len(raw_name) :].strip()
     canonical = _canonical_name(raw_name)
     normalized = f"{canonical} {remainder}".strip()
     # Squeeze internal whitespace so `es_core_news_sm @ https://...` compares
@@ -137,7 +138,9 @@ def _load_requirements() -> dict[str, str]:
     return result
 
 
-def _fixed_requirements(text: str, expected: dict[str, str], raw: dict[str, str]) -> str:
+def _fixed_requirements(
+    text: str, expected: dict[str, str], raw: dict[str, str]
+) -> str:
     """requirements.txt text with its requirement lines made to match the union; comments and blank lines are kept."""
     out: list[str] = []
     seen: set[str] = set()
@@ -184,7 +187,9 @@ def main() -> int:
             print("requirements.txt already matches pyproject; left alone.")
             return 0
         REQUIREMENTS.write_text(after, encoding="utf-8")
-        print(f"requirements.txt rewritten to match pyproject ({len(expected)} dep(s)); commit it.")
+        print(
+            f"requirements.txt rewritten to match pyproject ({len(expected)} dep(s)); commit it."
+        )
         return 0
     actual = _load_requirements()
 
@@ -197,9 +202,7 @@ def main() -> int:
     missing = sorted(name for name in expected if name not in actual)
     extra = sorted(name for name in actual if name not in expected)
     mismatched = sorted(
-        name
-        for name in expected
-        if name in actual and expected[name] != actual[name]
+        name for name in expected if name in actual and expected[name] != actual[name]
     )
 
     print("requirements.txt / pyproject sync guardrail:")
