@@ -369,6 +369,8 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/implied_gaps.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/jsonld_context.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/linked_places.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/merge_history.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/names_checked.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/names_set.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/namespaces.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/ner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/page_checked.py
