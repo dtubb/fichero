@@ -177,12 +177,6 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
   missing library is a PDF with no text and no reason.
-  *Built:* the staging script places Kreuzberg's own pdfium in the bundle (`scripts/place_kreuzberg_own_pdfium.py`);
-  in the sandboxed app the engine links Kreuzberg's bind path to it and runs the extraction on a thread of the
-  engine process, with no worker; a bundle without the file turns Kreuzberg off for PDFs and logs the missing path
-  (`fichero-server/tests/unit/importers/test_kreuzberg_cache.py`,
-  `fichero-server/tests/unit/scripts/test_clean_embedded_engine_pdfium.py`). *Not built:* the proof in the
-  launched sandboxed app; outside the sandbox the dev and fork() worker paths are unchanged.
 - `importer.pdf-import-from-link-and-drop` — **[PARTIAL]** (#2386) a PDF imports by link and by drop, each page a
   page. *Built:* PDFs import through the same file and folder paths as every other file; a dropped PDF is a `pdf`
   document holding the text of every page, as a copy and as a link

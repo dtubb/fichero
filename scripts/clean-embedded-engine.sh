@@ -103,15 +103,6 @@ echo "  Embedded engine cleanup: no reserved com.apple.* bundle identifiers foun
     exit 1
   }
 
-# Kreuzberg's OWN pdfium, byte for byte (#5650): the sandboxed engine links Kreuzberg's bind path to it, so
-# Kreuzberg's size check passes and it loads the copy signed here. Also before the signing section.
-"$ROOT_DIR/scripts/place_kreuzberg_own_pdfium.py" \
-  "$ENGINE_APP/Contents/Resources/app_packages" || {
-    echo "error: could not place Kreuzberg's own pdfium in the bundle." >&2
-    echo "       Kreuzberg's PDF extraction would fail in the sandboxed app. Refusing to stage that." >&2
-    exit 1
-  }
-
 # Bytecode magic is per MINOR version: a .pyc compiled by the wrong minor is
 # silently ignored by the runtime, which recompiles on first launch — the #3940
 # slow start. So detect the BUNDLE's own CPython minor and compile with EXACTLY

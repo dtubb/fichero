@@ -137,49 +137,6 @@ def _sandboxed() -> bool:
     return _engine_is_sandboxed()
 
 
-BUNDLED_OWN_PDFIUM_NAME = "kreuzberg_own_pdfium.dylib"
-
-
-class PdfiumNotBundled(RuntimeError):
-    """The app bundle carries no Kreuzberg pdfium at the path the engine looks in."""
-
-
-def bundled_own_pdfium_path() -> Path:
-    """Where the bundle keeps Kreuzberg's own pdfium (placed by `scripts/place_kreuzberg_own_pdfium.py`):
-    beside the kreuzberg package, found without importing it (an import binds the FFI)."""
-    import importlib.util
-
-    spec = importlib.util.find_spec("kreuzberg")
-    if spec is None or not spec.submodule_search_locations:
-        raise PdfiumNotBundled("the kreuzberg package is not installed, so there is no bundled pdfium to use")
-    return Path(next(iter(spec.submodule_search_locations))) / BUNDLED_OWN_PDFIUM_NAME
-
-
-def bind_bundled_pdfium(logger=None) -> Path:
-    """Make Kreuzberg's bind path a symlink to the bundle's own pdfium; return the bundled file.
-
-    Kreuzberg keeps an existing file at the bind path when its size is within 1% of its own pdfium's and
-    loads it instead of extracting (and quarantining) a copy. The bundled file is that pdfium, byte for byte,
-    signed with the app. Raises PdfiumNotBundled, naming the path, when the bundle does not have it.
-    """
-    bundled = bundled_own_pdfium_path()
-    if not bundled.is_file():
-        raise PdfiumNotBundled(
-            f"the app bundle has no Kreuzberg pdfium at {bundled}; "
-            "scripts/place_kreuzberg_own_pdfium.py places it when the engine is staged"
-        )
-    bind = _bind_path()
-    bind.parent.mkdir(parents=True, exist_ok=True)
-    if bind.is_symlink() and bind.resolve() == bundled.resolve():
-        return bundled
-    if bind.exists() or bind.is_symlink():
-        bind.unlink()
-    bind.symlink_to(bundled)
-    if logger:
-        logger.info("pdfium: %s links to the bundled %s", bind, bundled)
-    return bundled
-
-
 def _remove_quarantined_bind(logger=None) -> None:
     """Delete a quarantined pdfium a sandboxed engine left at the bind path (it wrote it, so it may
     delete it). Left there, anything that loads it raises macOS's "libpdfium.dylib Not Opened" dialog
@@ -214,11 +171,6 @@ def prepare_pdfium(logger=None) -> None:
     """
     if _sandboxed():
         _remove_quarantined_bind(logger)
-        try:
-            bind_bundled_pdfium(logger)
-        except (PdfiumNotBundled, OSError) as exc:
-            if logger:
-                logger.warning("pdfium: %s", exc)
         return
     try:
         import kreuzberg  # noqa: PLC0415 — resolve the wheel's location
@@ -312,17 +264,14 @@ def kreuzberg_pdf_usable(logger=None) -> bool:
     import tempfile
 
     if _sandboxed():
-        # Kreuzberg always extracts its own pdfium to $TMPDIR, which the sandbox quarantines (macOS then shows
-        # "libpdfium.dylib Not Opened"). The bundle ships that pdfium, signed, and the bind path links to it,
-        # so Kreuzberg loads it and extracts nothing. No probe and no worker: the sandboxed stub cannot start
-        # one (it hung 60 s, 2026-10-10 00:10); the extraction runs in process on a thread.
-        try:
-            bind_bundled_pdfium(logger)
-            _KREUZBERG_PDF_USABLE = True
-        except (PdfiumNotBundled, OSError) as exc:
-            _KREUZBERG_PDF_USABLE = False
-            if logger:
-                logger.warning("kreuzberg PDF extraction off in the sandboxed app: %s", exc)
+        # A sandboxed engine cannot give kreuzberg a loadable pdfium: kreuzberg always extracts its own
+        # copy to $TMPDIR, which the sandbox quarantines (macOS then shows "libpdfium.dylib Not
+        # Opened"), the hard link to the signed bundle copy is refused, and the probe's worker cannot
+        # start (it hung 60 s, 2026-10-10 00:10). PDFs go to pypdf/pypdfium2, whose pdfium is the
+        # signed one inside the bundle. No probe, so nothing ever extracts.
+        _KREUZBERG_PDF_USABLE = False
+        if logger:
+            logger.info("kreuzberg PDF extraction off in the sandboxed app: PDFs extract with the bundled pdfium")
         return _KREUZBERG_PDF_USABLE
     bind = _bind_path()
     if _is_quarantined(bind):
@@ -557,34 +506,6 @@ class KreuzbergSubprocessError(RuntimeError):
     """The out-of-process kreuzberg extraction failed (rc, timeout, bad JSON)."""
 
 
-def _extract_pdf_pages_in_process(path, timeout: int) -> list:
-    """Per-page kreuzberg extraction on a thread of this process (the sandboxed app starts no worker).
-
-    `prewarm_for_extraction` has already cached the modules Kreuzberg's FFI callbacks import. The bind path
-    links to the bundled pdfium, so the FFI loads the signed copy.
-    """
-    from concurrent.futures import ThreadPoolExecutor
-    from concurrent.futures import TimeoutError as FutureTimeout
-
-    prewarm_for_extraction()
-
-    def _run() -> list:
-        import kreuzberg
-
-        cfg = kreuzberg.ExtractionConfig(pages=kreuzberg.PageConfig(extract_pages=True))
-        return kreuzberg.extract_file_sync(str(path), None, cfg).pages or []
-
-    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="kreuzberg-pdf")
-    try:
-        return pool.submit(_run).result(timeout=timeout)
-    except FutureTimeout as exc:
-        raise KreuzbergSubprocessError(f"kreuzberg extraction did not finish in {timeout}s") from exc
-    except Exception as exc:
-        raise KreuzbergSubprocessError(f"kreuzberg extraction failed: {exc}") from exc
-    finally:
-        pool.shutdown(wait=False)
-
-
 def extract_pdf_pages_subprocess(path, timeout: int = 300) -> list:
     """Per-page kreuzberg extraction, OUT OF PROCESS (#4555).
 
@@ -597,9 +518,6 @@ def extract_pdf_pages_subprocess(path, timeout: int = 300) -> list:
     import json
     import subprocess
     import tempfile
-
-    if _sandboxed():
-        return _extract_pdf_pages_in_process(path, timeout)
 
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as out:
         out_path = out.name
