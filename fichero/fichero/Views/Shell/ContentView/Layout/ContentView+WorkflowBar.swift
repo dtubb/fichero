@@ -127,12 +127,8 @@ extension ContentView {
                 // (the same lesson the library's run menu learned on
                 // 2026-08-24). The pin list is every configured model now,
                 // so this fetch is what makes it more than the tiers.
-                let chatService = libraryManager
-                    .getLibrary(id: windowState.libraryId)?
-                    .chatService
-                    ?? libraryManager.globalLibrary?.chatService
                 await WorkflowRunProviderCache.shared.ensureLoaded(
-                    chatService: chatService
+                    providerService: appState.providerService
                 )
             }
             .task(id: appState.isBackendRunning) {

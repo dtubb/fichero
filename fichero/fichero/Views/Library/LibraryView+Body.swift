@@ -102,11 +102,7 @@ extension LibraryView {
             // stale (Ann, 2026-08-24: newly added provider missing on first
             // right-click).
             .task {
-                let chatService = libraryManager
-                    .getLibrary(id: windowState.libraryId)?
-                    .chatService
-                    ?? libraryManager.globalLibrary?.chatService
-                await workflowRunProviderCache.ensureLoaded(chatService: chatService)
+                await workflowRunProviderCache.ensureLoaded(providerService: appState.providerService)
             }
         // No toolbar .searchable here — ContentView owns the single GLOBAL
         // toolbar search (files), which already routes to runToolbarSearch. A

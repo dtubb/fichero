@@ -63,18 +63,6 @@ final class WorkflowRunProviderCacheTests: XCTestCase {
         XCTAssertEqual(cache.providers.map(\.id), ["openai"])
     }
 
-    func testNilChatServiceIsANoOpAndDoesNotLatch() async {
-        let cache = WorkflowRunProviderCache()
-
-        await cache.ensureLoaded(chatService: nil)
-        XCTAssertTrue(cache.providers.isEmpty)
-        XCTAssertEqual(cache.loadCount, 0)
-
-        // A library that had no chat service yet must still load later.
-        await cache.ensureLoaded { [Self.provider("mlx", models: ["qwen"])] }
-        XCTAssertEqual(cache.providers.map(\.id), ["mlx"])
-    }
-
     // MARK: - Regression: every mutation path invalidates
 
     func testEveryProviderMutationEndpointInvalidatesTheRunMenus() throws {
@@ -93,35 +81,29 @@ final class WorkflowRunProviderCacheTests: XCTestCase {
         XCTAssertTrue(source.contains("WorkflowRunProviderCache.shared.invalidate()"))
     }
 
-    // MARK: - The toolbar chip must reach a ChatService it can actually get
+    // MARK: - The provider list comes from ProviderAPIService
 
-    /// The model chip is a toolbar item, hosted by the WINDOW outside the
-    /// `LibraryWorkspaceRoot` tree that injects `library.chatService` (the
-    /// #4448 boundary). `@Environment(ChatService.self)` there was always
-    /// nil, `ensureLoaded(chatService: nil)` is a silent no-op, and the
-    /// popover sat on "Loading models…" forever while Settings listed every
-    /// model. The chip must resolve the service through `LibraryManager`,
-    /// which IS injected at the Scene — the same way the workflow bar does.
-    func testModelChipResolvesChatServiceThroughLibraryManagerNotTheToolbarEnvironment() throws {
-        let url = try AppSource.root()
-            .appendingPathComponent("Views/Shell/Toolbar/ModelChipToolbarItem.swift")
-        let source = try String(contentsOf: url, encoding: .utf8)
-
-        XCTAssertFalse(
-            source.contains("@Environment(ChatService.self)"),
-            "ChatService is never in the toolbar environment; reading it there is a permanent nil"
+    /// Providers are app-wide, so the chip (a window toolbar item outside the
+    /// library tree) and every other warmer load through `AppState.providerService`,
+    /// not through a library's ChatService.
+    func testWarmersLoadThroughTheProviderServiceNotAChatService() throws {
+        let chip = try String(
+            contentsOf: AppSource.root()
+                .appendingPathComponent("Views/Shell/Toolbar/ModelChipToolbarItem.swift"),
+            encoding: .utf8
         )
-        XCTAssertTrue(
-            source.contains("@Environment(LibraryManager.self)"),
-            "the chip must reach a library's chatService via the app-level LibraryManager"
-        )
-        // And it must WARM the cache itself: the workflow bar (the other
-        // warmer) is off by default, so a chip that only read the cache
-        // showed rows only when the bar happened to be on.
-        let warms = source.components(
-            separatedBy: "WorkflowRunProviderCache.shared.ensureLoaded(chatService: chatService)"
+        XCTAssertFalse(chip.contains("chatService"))
+        let warms = chip.components(
+            separatedBy: "WorkflowRunProviderCache.shared.ensureLoaded(providerService: appState.providerService)"
         ).count - 1
         XCTAssertEqual(warms, 2, "chip lifecycle + popover open must both warm the shared cache")
+
+        let cache = try String(
+            contentsOf: AppSource.root()
+                .appendingPathComponent("Views/Workflow/Execution/WorkflowRunProviderCache.swift"),
+            encoding: .utf8
+        )
+        XCTAssertFalse(cache.contains("ChatService"))
     }
 
     // MARK: - #4276: out-of-app provider changes arrive via the change stream

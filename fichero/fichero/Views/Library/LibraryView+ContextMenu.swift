@@ -368,11 +368,7 @@ extension LibraryView {
             }
             .onAppear {
                 Task { @MainActor in
-                    let chatService = libraryManager
-                        .getLibrary(id: windowState.libraryId)?
-                        .chatService
-                        ?? libraryManager.globalLibrary?.chatService
-                    await workflowRunProviderCache.ensureLoaded(chatService: chatService)
+                    await workflowRunProviderCache.ensureLoaded(providerService: appState.providerService)
                 }
             }
         }

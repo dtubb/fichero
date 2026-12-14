@@ -151,7 +151,7 @@ extension SidebarItemRow {
                 }
                 .onAppear {
                     Task { @MainActor in
-                        await workflowRunProviderCache.ensureLoaded(chatService: library?.chatService)
+                        await workflowRunProviderCache.ensureLoaded(providerService: appState.providerService)
                     }
                 }
             }

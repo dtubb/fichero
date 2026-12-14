@@ -94,6 +94,36 @@ class ProviderAPIService {
         }
     }
 
+    /// The enabled providers with their configured models, as the Run Workflow
+    /// menus and the model chip list them. Vision comes from the configured
+    /// row's capabilities, with the family-floor fallback for rows saved
+    /// without capabilities (the same rule the node popover uses).
+    func listConfiguredLLMProviders() async throws -> [LLMProvider] {
+        var result: [LLMProvider] = []
+        for provider in try await listProviders() where provider.enabled {
+            let rows = try await listProviderModels(providerId: provider.id)
+            let details = rows.map { row in
+                LLMProviderModelDetail(
+                    modelId: row.modelId,
+                    supportsVision: row.capabilities.contains("vision")
+                        || (row.capabilities.isEmpty
+                            && AISettingsView.TierCapability.idLooksVisionCapable(row.modelId))
+                )
+            }
+            result.append(
+                LLMProvider(
+                    id: provider.id,
+                    name: provider.name,
+                    models: rows.map(\.modelId),
+                    available: true,
+                    supportsVision: details.contains { $0.supportsVision },
+                    modelDetails: details
+                )
+            )
+        }
+        return result
+    }
+
     /// Create a new provider configuration
     func createProvider(
         providerType: String,
