@@ -310,6 +310,21 @@ def test_the_steps_to_run_again_come_with_the_project_not_a_plan(client, pages, 
     assert _finished(client, r.json()["started"]["job_id"])["state"] == "done"
 
 
+def test_a_step_run_by_itself_heads_the_steps_to_run_again_7327(client, pages, tmp_path):
+    """#7327: a step run from the Run Step sheet (Start with `steps`) is listed first, once, with no change to the rest."""
+    _save(client, _recipe(tmp_path, *STEPS))
+    first = client.post("/api/recipes/project/start", json={}).json()["started"]["job_id"]
+    assert _finished(client, first)["state"] == "done"
+    before = client.get("/api/recipes/project").json()["redo_steps"]
+    r = client.post("/api/recipes/project/start", json={"steps": ["read"], "redo": ["read"]})
+    assert r.status_code == 200, r.text
+    assert _finished(client, r.json()["started"]["job_id"])["state"] == "done"
+    after = client.get("/api/recipes/project").json()["redo_steps"]
+    assert after[0]["steps"] == ["read"], after
+    assert len({tuple(s["steps"]) for s in after}) == len(after), "each step once"
+    assert {tuple(s["steps"]) for s in before} <= {tuple(s["steps"]) for s in after}
+
+
 def test_a_run_on_fewer_pages_than_the_project_says_why(client, db, pages, tmp_path, engine):
     """#6091 (dogfood B12: Start said 95 pages, the run took 58, nothing said why): each stage of the run carries Start's
     own count of what was already done, so the row can say it."""
