@@ -317,6 +317,20 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   loaded between pages and the one bulk embed follows the run (`fichero-server/tests/unit/llm/test_kraken_and_embedder_never_resident_together_perf1.py::test_a_recipe_run_between_pages_keeps_kraken_and_the_embedder_waits_7187`).
   Owed: the Activity row's "waits for" reason for the held embed; the Swift rows for `degraded`; `installed` only after a load check in
   Settings (#6591).
+- `runner.local.embedder-yields-to-the-run` — **[PARTIAL]** (#7187, #7208; extends `runner.local.embedder`; answers the
+  question of 2026-12-14 from the runner-solid step) "embedding in the background, at a lower priority" while a recipe
+  reads means the embed YIELDS to the run, never that it runs beside it: the owner ruling of 2026-11-30 (#7187, above),
+  Ruling 5 of `recipes-run.order.search-entities-once-at-the-end` and `runner.memory.one-heavy-model` all keep the search
+  model from loading while a recipe run is going, on every Mac. The lowest priority is the embed lane waiting for the run
+  and its one bulk embed after it. Kraken and the embedder never take turns: the reader is never released for an embed
+  while a run is going, and an embed in flight when a run's page wants Kraken (a hand-started embed with no run going, which
+  runs at once) holds that page for at most 5 s, after which the page is deferred as before. A page waits on the embedder
+  only in that case. Built: the run predicate on the release (`jobs.py` `_kraken_pages_in_flight`) and the 5 s wait in the
+  Kraken load (`kraken_runtime.py`). Owed: the #7208 speed figure for real Kraken, `fichero-server/scripts/bench_runner_kraken.py`
+  over a 100-image fixture before and after, on the real Mac (the figure of 2026-12-05 used a stub reader). *Tests:*
+  `fichero-server/tests/unit/llm/test_kraken_and_embedder_never_resident_together_perf1.py::test_a_recipe_run_between_pages_keeps_kraken_and_the_embedder_waits_7187`,
+  `::test_a_hand_started_embed_with_no_run_going_runs_at_once_7187`, `::test_kraken_loads_the_moment_an_embed_lets_go_of_the_embedder_7208`,
+  `fichero-server/tests/unit/scripts/test_bench_runner_kraken_7208.py`.
 - `runner.local.mlx` — **[PARTIAL]** (#5267, #4973, #5221; `ai/local-runtimes.md` §C, `settings.local-model-refused-before-it-loads`)
   a served MLX or oMLX model is refused BEFORE it loads when this Mac cannot hold it (`memory`, with smaller models that fit
   named), is `runtime-unavailable` in a build that cannot install it, is loaded once per engine and released before Kraken;
