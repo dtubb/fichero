@@ -709,12 +709,12 @@ def ensure_pinned(root: str, brief: str, base: str) -> str:
     return str(dest)
 
 
-def refusal_why(tail: str, limit: int = 300) -> str:
+def refusal_why(tail: str) -> str:
     """The alert line of a red-on-base refusal: its START, which names the reason and the test file ("NOT RED ON BASE: <file> passes
     at <base> ..."). The end is pytest's last lines (the KNOWN BROKEN banner), so a [-300:] cut showed the banner and hid the file
     (manager 2026-12-14: research 1.4/2.1 and reader-views pane-menu read as passing runs)."""
     t = tail.replace("needs-approval", "").strip()
-    return t if len(t) <= limit else t[: limit - 3].rstrip() + "..."
+    return t if len(t) <= 300 else t[:297].rstrip() + "..."
 
 
 def _tail(r: dict) -> str:
