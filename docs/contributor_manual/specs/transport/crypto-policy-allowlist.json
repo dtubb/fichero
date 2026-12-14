@@ -48,6 +48,12 @@
     "reason": "a cache key or name disambiguator, marked usedforsecurity=False"
   },
   {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
+    "pattern": "ed25519",
+    "count": 2,
+    "reason": "the cluster key route names Ed25519 as the weakest key type it accepts, limited by what the cluster's ssh makes"
+  },
+  {
     "file": "fichero-server/src/fichero_server/core/failure_ledger.py",
     "pattern": "hashlib.sha1",
     "count": 1,
@@ -80,7 +86,7 @@
   {
     "file": "fichero-server/src/fichero_server/remote_read/ssh_prompts.py",
     "pattern": "ed25519",
-    "count": 5,
+    "count": 6,
     "reason": "ssh-keygen key types offered for a cluster key, limited by what the cluster's ssh makes"
   },
   {
@@ -92,7 +98,7 @@
   {
     "file": "fichero-server/tests/unit/api/test_routes_hpc.py",
     "pattern": "ed25519",
-    "count": 2,
+    "count": 3,
     "reason": "a test fixture or a digest the test compares against, not a shipped signature"
   },
   {
@@ -105,6 +111,12 @@
     "file": "fichero-server/tests/unit/core/test_weak_hashes_marked.py",
     "pattern": "hashlib.sha1",
     "count": 4,
+    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
+  },
+  {
+    "file": "fichero-server/tests/unit/remote_read/test_cluster_key_type.py",
+    "pattern": "ed25519",
+    "count": 23,
     "reason": "a test fixture or a digest the test compares against, not a shipped signature"
   },
   {
