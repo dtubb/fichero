@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from tests.pdf_builder import Page, Run, make_pdf
+from tests.pdf_builder import make_pdf
 
 from fichero_server.db import db_manager
 from fichero_server.models.knowledge import BookStructureNode
