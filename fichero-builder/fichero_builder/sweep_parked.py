@@ -258,7 +258,10 @@ def sweep(root, ask=None) -> list[str]:
                 # a question the answer session already found no ruling for, or a second time round: straight to the spec writer
                 verb, said = ("none", "") if "spec" in facts["tried"] or s.get("why", "").startswith("no ruling covers") else answer_from_specs(root, asked, s, ask)
                 if verb != "none":
-                    row(*key, "spec", _retry(lane["id"], s, a, said, verb), f"answered from the specs ({verb}): {said}")
+                    ok = _retry(lane["id"], s, a, said, verb)
+                    row(*key, "spec", ok, f"answered from the specs ({verb}): {said}")
+                    if not ok:  # the answer is recorded whatever the retry did, so the next sweep does not ask the reviewer the same question
+                        journal.append("sweep-parked", lane=lane["id"], step=s["step"], action="spec", ok=True, detail=f"answered ({verb}) but the step moved meanwhile: {said}"[:500])
                 else:
                     ref = queue_spec_step(root, lane["id"], s, question, n=facts["tried"].count("spec-step") + 1)
                     listed = not queue.ONLY[0] or SPEC_LANE in queue.ONLY[0]

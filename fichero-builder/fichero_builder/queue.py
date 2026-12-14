@@ -1385,14 +1385,16 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                         journal.append("queue", lane=lane["id"], step=s["step"], state="brief-issues", detail="the milestone's issues appended to the brief")
                 except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
                     return block(s, f"the milestone's issues could not be fetched for the brief: {e}"[:300], actions=("retry", "park"))
-            if h is not None and s.get("model_up"):  # its one round on the model up is a session of its own, never the lane's live one
+            if h is not None and (s.get("model_up") or lane.get("session_model_up")):  # a model-up round is a session of its own: never the lane's live one, and never left running for the next step
                 procs.stop(lane)
                 del handles[lane["id"]]
                 lane["feed"], h = "", None
-                journal.append("queue", lane=lane["id"], step=s["step"], state="session-fresh", detail=f"this step runs one round on {s['model_up']}: a session of its own")
+                journal.append("queue", lane=lane["id"], step=s["step"], state="session-fresh", detail=(f"this step runs one round on {s['model_up']}: a session of its own" if s.get("model_up")
+                               else f"the live session was started for another step's round on {lane['session_model_up']}: this step runs on the lane's model"))
             if h is None:
                 lane["seq"] += 1
                 handles[lane["id"]] = procs.start(lane, s)
+                lane["session_model_up"] = s.get("model_up", "")
                 lane["session_pid"] = getattr(handles[lane["id"]], "pid", 0)  # #6589: a restarted loop adopts a session whose window was renamed by this pid
                 s["session"], lane["session_steps"] = "fresh", 0
             else:
