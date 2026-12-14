@@ -1,3 +1,4 @@
+import FicheroAPIClient
 import SwiftUI
 
 /// A cloud provider's models on its page (`models.providers.add-a-model`, `models.cards.one-card-view`, #6588): the models
@@ -25,4 +26,17 @@ struct ModelsChosenModelsSection: View {
         guard case .chosen(let id) = removal else { return }
         Task { await store.removeChosenModels(type: row.type, ids: [id]) }
     }
+}
+
+#Preview("A cloud provider's models") {
+    let row = ModelsProviderRules.rows(
+        catalog: [.init(type: "anthropic", name: "Anthropic", summary: "", isLocal: false, isBuiltin: false, hasKey: true)],
+        added: [.init(type: "anthropic", enabled: true, hasKey: true, error: nil)])[0]
+    return Form {
+        ModelsChosenModelsSection(
+            row: row, store: ModelsProvidersStore(service: ProviderAPIService(ficheroClient: FicheroClient(libraryPath: nil))),
+            today: [], selection: .constant(nil))
+    }
+    .formStyle(.grouped)
+    .frame(width: 520, height: 240)
 }

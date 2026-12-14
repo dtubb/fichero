@@ -27,3 +27,13 @@ struct ModelsCardInspector<Action: View>: View {
         .accessibilityIdentifier("models.inspector.card")
     }
 }
+
+#Preview("A card in the Inspector") {
+    ModelsCardInspector(card: ModelsCard(
+        id: "a", title: "Claude Sonnet", madeBy: "Anthropic", note: "claude-sonnet", capabilities: ["vision"], size: nil,
+        price: "$3.00 in · $15.00 out per million tokens", licence: nil, link: URL(string: "https://www.anthropic.com"),
+        state: .added, removal: .chosen("m1"), today: "12 pages · 12 calls")) {
+        EmptyView()
+    }
+    .frame(width: 300, height: 420)
+}

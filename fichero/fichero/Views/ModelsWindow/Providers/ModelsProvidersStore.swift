@@ -100,10 +100,14 @@ final class ModelsProvidersStore {
     /// Removes chosen models from a provider (its − or Delete); a model a provider offers can be added again.
     func removeChosenModels(type: String, ids: Set<String>) async {
         guard let providerId = await providerId(type: type) else { return }
+        var removed: Set<String> = []
         _ = await change("The model could not be removed") {
-            for id in ids { try await self.service.removeModel(providerId: providerId, modelId: id) }
+            for id in ids {
+                try await self.service.removeModel(providerId: providerId, modelId: id)
+                removed.insert(id)
+            }
         }
-        await loadChosenModels(type: type)
+        chosenModels[type]?.removeAll { removed.contains($0.id) }
     }
 
     /// Removes an added provider (the sidebar's − or Delete): the engine forgets it and its model list; a key it had stays
@@ -117,7 +121,7 @@ final class ModelsProvidersStore {
         if removed {
             providerIds[type] = nil
             chosenModels[type] = nil
-            await load()
+            update(type) { $0.with(state: .notAdded, isAdded: false) }
         }
         return removed
     }
@@ -141,7 +145,7 @@ final class ModelsProvidersStore {
         }
         guard saved else { return false }
         savedKeys[type] = ModelsProviderRules.masked(key.trimmingCharacters(in: .whitespacesAndNewlines))
-        await load()
+        update(type) { $0.state == .needsKey ? $0.with(state: .keySaved) : $0 }
         await check(type: type)
         return true
     }
@@ -158,7 +162,7 @@ final class ModelsProvidersStore {
         guard removed else { return false }
         savedKeys[type] = nil
         keyChecks[type] = nil
-        await load()
+        update(type) { $0.state == .keySaved ? $0.with(state: .needsKey) : $0 }
         return true
     }
 
@@ -175,6 +179,11 @@ final class ModelsProvidersStore {
         } catch {
             keyChecks[type] = .failed(error.inWords)
         }
+    }
+
+    /// One row changed in place (#4824): the list is never read again for a change the window made itself.
+    private func update(_ type: String, _ change: (ModelsProviderRules.Row) -> ModelsProviderRules.Row) {
+        if let index = rows.firstIndex(where: { $0.type == type }) { rows[index] = change(rows[index]) }
     }
 
     private func change(_ title: String, _ work: () async throws -> Void) async -> Bool {

@@ -67,3 +67,11 @@ struct ModelsSearchResults: View {
         }
     }
 }
+
+#Preview("Search results with no project open") {
+    ModelsSearchResults(
+        search: "qwen",
+        rows: [ActivityModelEntry(id: "this-mac|MLX|qwen", name: "qwen2.5-vl-7b", place: .thisMac, provider: "MLX")],
+        finder: nil, activity: nil, selection: .constant(nil))
+    .frame(width: 640, height: 420)
+}

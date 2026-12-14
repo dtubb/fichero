@@ -44,13 +44,17 @@ struct ModelsSidebar<Header: View>: View {
                 fixed($0)
             }
         }
+        #if os(macOS)
         .onDeleteCommand { remove() }
+        #endif
         .navigationSplitViewColumnWidth(min: 190, ideal: 220)
-        .safeAreaInset(edge: .bottom, spacing: 0) { foot }
-        .alert(providers?.alert?.title ?? "", isPresented: alerting) {
-            Button("OK") {}
-        } message: {
-            Text(providers?.alert?.why ?? "")
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // The window's one alert for a provider change that failed, on its own node (one presentation per node).
+            foot.alert(providers?.alert?.title ?? "", isPresented: alerting) {
+                Button("OK") {}
+            } message: {
+                Text(providers?.alert?.why ?? "")
+            }
         }
     }
 
@@ -97,11 +101,13 @@ struct ModelsSidebar<Header: View>: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .help("Add a model, a provider or a cluster")
+            .accessibilityLabel("Add")
             .accessibilityIdentifier("models.sidebar.add")
             Button(action: remove) { Image(systemName: "minus") }
                 .buttonStyle(.borderless)
                 .disabled(removable == nil)
                 .help("Remove the selected provider")
+                .accessibilityLabel("Remove the Selected Provider")
                 .accessibilityIdentifier("models.sidebar.remove")
             Spacer()
         }
