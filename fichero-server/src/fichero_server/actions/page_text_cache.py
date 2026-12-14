@@ -320,8 +320,8 @@ def _store(db: Any, doc: Any, text: str, now: Any, standing: str | None = None) 
         from fichero_server.knowledge.names_checked import clear_changed
 
         marks = dict(doc.metadata or {})
-        clear_changed(marks, text)  # a mark of names checked was made against the old text
-        doc.metadata = marks
+        if clear_changed(marks, text):  # a mark of names checked was made against the old text
+            doc.metadata = marks
         from fichero_server.maintenance.page_text_repair import clear_needs_rereading
 
         clear_needs_rereading(doc)  # the text now comes from the page's lines or corrections (#6002)
