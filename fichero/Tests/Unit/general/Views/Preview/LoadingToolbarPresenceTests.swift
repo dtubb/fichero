@@ -11,7 +11,7 @@ import Testing
 /// mounts the real bar (#7101, `SourceThumbnailFallbackTests`).
 struct LoadingToolbarPresenceTests {
     @Test func loadingFramesKeepAnInertReaderToolbar() throws {
-        let source = try AppSource.text("Views/Preview/DocumentCanvas.swift")
+        let source = try AppSource.text("Views/Preview/StorageCanvas/StorageDisplayImageCanvas.swift")
         // The pin is structural, not stylistic: an interim ReaderToolbar,
         // gated on the not-yet-loaded state, disabled so it cannot act.
         #expect(source.contains("if mounted.showsStandInBar {"))
