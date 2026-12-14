@@ -70,7 +70,7 @@ struct Acknowledgement: Identifiable, Hashable {
     let url: URL
     let layer: AckLayer
     /// The pip/SPM distribution name used to look up a LIVE version, when it
-    /// differs from the display `name` (e.g. "PyMuPDF" ships as "pymupdf").
+    /// differs from the display `name` (e.g. "Model Context Protocol (MCP)" ships as "mcp").
     /// nil means "look up by the lowercased display name".
     let distribution: String?
     /// The version the app bundles, from the build's generated list (#5639); nil for a curated entry.
@@ -153,7 +153,7 @@ enum AboutAcknowledgements {
               url: URL(string: "https://modelcontextprotocol.io")!, layer: .engine, distribution: "mcp"),
         .init(name: "spaCy", license: "MIT License", url: URL(string: "https://spacy.io")!, layer: .engine),
         .init(name: "Kreuzberg", license: "MIT License", url: URL(string: "https://github.com/Goldziher/kreuzberg")!, layer: .engine),
-        .init(name: "PyMuPDF", license: "AGPL-3.0 License", url: URL(string: "https://pymupdf.readthedocs.io")!, layer: .engine),
+        .init(name: "pypdf", license: "BSD-3-Clause", url: URL(string: "https://github.com/py-pdf/pypdf")!, layer: .engine),
         .init(name: "pypdfium2", license: "Apache-2.0 / BSD-3-Clause",
               url: URL(string: "https://github.com/pypdfium2-team/pypdfium2")!, layer: .engine),
         .init(name: "Pillow", license: "HPND License", url: URL(string: "https://python-pillow.org")!, layer: .engine),

@@ -2258,7 +2258,7 @@ async def connected_clients():
 # pip distribution names; the UI looks up by that.
 _NOTABLE_DISTRIBUTIONS = (
     "fastapi", "starlette", "uvicorn", "pydantic", "duckdb", "lancedb",
-    "langchain", "langgraph", "mcp", "spacy", "kreuzberg", "pymupdf",
+    "langchain", "langgraph", "mcp", "spacy", "kreuzberg", "pypdf",
     "pypdfium2", "pillow", "opencv-python-headless", "fastembed", "numpy",
     "httpx", "jinja2", "rdflib",
 )
