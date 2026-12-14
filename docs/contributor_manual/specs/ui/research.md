@@ -660,7 +660,7 @@ Strings, the item type's name, Keep in Research Folder… in the File menu and t
 
 #### Step 1.4 — The model is the Models system's
 - Behaviours: `research.models-come-from-the-models-system`
-- Tests: ChatHasNoModelPickerTests.swift, fichero-server/tests/unit/api/test_provider_model_details.py
+- Tests: ChatHasNoModelPickerTests.swift, fichero-server/tests/unit/api/test_chat_provider_model_details.py
 - Depends on: 1.2
 - Size: M
 
