@@ -66,6 +66,7 @@ from pathlib import Path  # noqa: E402 — must follow the mimetypes.init() hack
 from typing import TYPE_CHECKING, Any, Callable, Coroutine, Iterator  # noqa: E402 — must follow the mimetypes.init() hack above
 from uuid import uuid4  # noqa: E402 — must follow the mimetypes.init() hack above
 
+from fichero_server.db.document_paths import stored_path_in_package  # noqa: E402
 from fichero_server.importers.dataless import dataless_reason, require_local_bytes  # noqa: E402 — must follow the mimetypes.init() hack above
 from fichero_server.models import Artifact, Document, DocType, FileType, Status  # noqa: E402 — must follow the mimetypes.init() hack above
 
@@ -2028,7 +2029,7 @@ def _adopt_openings(
             stored_path = original_path
             if mode in ("copy", "move"):
                 try:
-                    stored_path = str(_copy_to_library(Path(original_path), package_path))
+                    stored_path = stored_path_in_package(_copy_to_library(Path(original_path), package_path), package_path)
                 except Exception as exc:
                     # Fall back to referencing in place rather than failing the
                     # import — and say so, because a silently linked file in a

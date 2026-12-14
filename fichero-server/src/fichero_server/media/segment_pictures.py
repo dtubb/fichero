@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from fichero_server.db.document_paths import package_file, stored_path_in_package
 from fichero_server.db.storage import resolve_source
 from fichero_server.media.region_crops import RegionCropUnavailable
 from fichero_server.media.upright import open_in_frame, pass_frame
@@ -171,7 +172,7 @@ def _source_image(db: Any, segment: Segment) -> Path:
                 "no image here. Cutting the page instead would give a picture of "
                 "the wrong place."
             )
-        path = Path(rendition.path)
+        path = package_file(db.path.parent, rendition.path)
         if not path.is_file():
             raise RegionCropUnavailable(f"rendition image missing on disk: {path}")
         return path
@@ -333,7 +334,7 @@ def segment_picture(
     rendition = Rendition(
         document_id=segment.document_id,
         role=SEGMENT_PICTURE_ROLE,
-        path=str(stored),
+        path=stored_path_in_package(stored, package),
         produced_from=str(source),
         # The frame this picture IS, recorded rather than implied — the same
         # rule `materialize_region_crop` follows, and the reason anything

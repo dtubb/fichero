@@ -124,15 +124,21 @@ enum ActivityPane {
         return filterIsEmpty ? "Nothing running" : "No activity matches"
     }
 
-    /// The Where cell's words for the engine's place.
+    /// The Where cell's words for the engine's place. A cluster row names its place: "Hugging Face Jobs" or the cluster's name.
     static func whereLine(_ row: ActivityMonitorRow) -> String {
         switch row.runsOn {
         case "this-mac": "This Mac"
         case "other-mac": "Other Mac"
         case "cloud": "Cloud"
-        case "cluster": "Cluster"
+        case "cluster": clusterName(row.remoteTarget)
         default: ""
         }
+    }
+
+    /// The place a step was sent to: Hugging Face Jobs (the engine's target "huggingface-jobs") or the cluster by its own name.
+    static func clusterName(_ target: String?) -> String {
+        guard let target, !target.isEmpty else { return "Cluster" }
+        return target == "huggingface-jobs" ? "Hugging Face Jobs" : target
     }
 
     /// The To Finish cell: the estimate of what is left to spend while it runs; nothing once it ended or for local work.

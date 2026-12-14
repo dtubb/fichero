@@ -39,6 +39,7 @@
   "research_ids": [
     "research_ids-fixture"
   ],
+  "row_kind": null,
   "run_id": null,
   "actor": "system",
   "document_parents": {},

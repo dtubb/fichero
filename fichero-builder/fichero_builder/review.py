@@ -365,8 +365,20 @@ def _git(cwd, *args) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-c", "safe.directory=*", "-C", str(cwd), *args], capture_output=True, text=True)
 
 
-def start(repo_dir, area: str, base: str = "", scope: str = "", written_by: str = "", milestone: str = "", spec: str = "", gh: str = "gh") -> tuple[int, str]:
-    """local.review.start-queues-a-session: the review worktree and branch from the base, the brief, one queued step."""
+MILESTONE_COMMON = Path(__file__).resolve().parents[1] / "prompts" / "review-milestone.md"
+MILESTONE_ROLE = "reviewer-fable"
+
+
+def written_by_of(root, role: str) -> str:
+    """The text a `Written-By:` trailer carries for the model a [models] role runs (profiles.trailer, the harness named as workers name it)."""
+    from fichero_builder import models, profiles
+
+    return profiles.trailer(models.for_role(models.load(root), role).model, "Claude Code", root).removeprefix("Written-By: ")
+
+
+def start(repo_dir, area: str, base: str = "", scope: str = "", written_by: str = "", milestone: str = "", spec: str = "", gh: str = "gh", role: str = "") -> tuple[int, str]:
+    """local.review.start-queues-a-session: the review worktree and branch from the base, the brief, one queued step. With `milestone`
+    the brief is the milestone review's rules (review-milestone.md) and the lane belongs to that milestone; `role` is the [models] role."""
     import tomllib
 
     from fichero_builder import issue_actions, journal, queue
@@ -394,11 +406,11 @@ def start(repo_dir, area: str, base: str = "", scope: str = "", written_by: str 
     brief.parent.mkdir(parents=True, exist_ok=True)
     text = (f"# Review: {area}\n\nArea: {area}\nScope: {scope or 'the area named, its code, its specs and its issues'}\n"
             f"Worktree: {wt} (branch {branch}, base {sha[:10]})\nReport: review-{area}.md in the worktree root (not committed)\n"
-            f"Trailers: `Written-By: {written_by}` and `{SPEC_CHANGE}`\n\n" + COMMON.read_text())
+            f"Trailers: `Written-By: {written_by}` and `{SPEC_CHANGE}`\n\n" + (MILESTONE_COMMON if milestone else COMMON).read_text())
     if milestone or spec:  # the worker has no gh: the milestone's issues are fetched here and ride in the brief
         text += issue_actions.brief_block(f"--milestone {shlex.quote(milestone)}" if milestone else f"--spec {spec}", wt, gh=gh)
     brief.write_text(text)
-    queue.add(f"review-{area}", str(wt), "review", str(brief), [])
+    queue.add(f"review-{area}", str(wt), "review", str(brief), [], role=role, milestone=milestone)
     return 0, f"review {area}: worktree {wt}, branch {branch} at {sha[:10]}, step `review` queued on lane review-{area} (brief {brief})"
 
 

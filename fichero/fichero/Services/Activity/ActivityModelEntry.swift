@@ -34,7 +34,7 @@ struct ActivityModelEntry: Equatable, Identifiable, Sendable {
     var running = 0
     var pagesToday = 0
     var callsToday = 0
-    /// The columns of the Models and Cluster window (`models.window.one-list`): nil where nothing measures them.
+    /// The columns of the Models and Providers window (`models.window.one-list`): nil where nothing measures them.
     var sizeBytes: Int?
     var licence: String?
     var fitsHere: FitsHere?

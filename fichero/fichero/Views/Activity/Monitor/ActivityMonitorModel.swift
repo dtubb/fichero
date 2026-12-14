@@ -85,6 +85,8 @@ struct ActivityMonitorRow: Identifiable, Equatable {
     var costEstimateUsd: Double?
     /// Where it runs and its lane, the engine's words for the Where tab (#6588).
     var runsOn: String?
+    /// The place a cluster row was sent to, as the engine names its target ("huggingface-jobs" or a cluster's name).
+    var remoteTarget: String?
     var lane: String?
     /// What it ran over, in words ("14 pages"), from the engine's `ran_on` (`activity.pane.row-says-what-ran-on-what`).
     var ranOnText: String?

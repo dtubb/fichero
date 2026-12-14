@@ -520,15 +520,17 @@ def restore_snapshot(snapshot_id: str) -> dict:
     """Restore a library from a snapshot.
 
     Restores the captured DuckDB file and LanceDB vectors into the original
-    library package. Current files are first moved aside with a
-    .pre-restore-{timestamp} suffix so restore never deletes the user's
-    pre-restore data.
+    library package. A snapshot of the current state ("before restoring") is
+    taken first, so going back is one more restore of that snapshot. The
+    current files are held under temporary names only while the swap runs, to
+    undo a failed swap, and are deleted when it succeeds.
 
     Args:
         snapshot_id: ID of the snapshot to restore
 
     Returns:
-        Dict with paths to restored db and lance directories
+        Dict with paths to restored db and lance directories and the id of
+        the "before restoring" snapshot
 
     Raises:
         FileNotFoundError: If snapshot_id not found
@@ -542,6 +544,16 @@ def restore_snapshot(snapshot_id: str) -> dict:
     lib_path = Path(snapshot.library_path)
     if not lib_path.exists():
         raise FileNotFoundError(f"Library not found: {lib_path}")
+
+    # The snapshot of now is taken before anything is changed; a failure here stops the restore.
+    # max_snapshots=0 keeps retention from deleting the snapshot being restored.
+    before = snapshot_library(
+        str(lib_path),
+        reason="before restoring",
+        initiator="system",
+        include_files=snapshot.includes_files,
+        max_snapshots=0,
+    )
 
     # Drain/checkpoint and drop cached connections before swapping files.
     # Existing open OS handles may still read the old inode, but new
@@ -570,7 +582,7 @@ def restore_snapshot(snapshot_id: str) -> dict:
     tmp_db_path = None
     if db_src.exists():
         tmp_db_path = lib_path / f".fichero.duckdb.restore-{ts}.tmp"
-        db_backup_candidate = lib_path / f"fichero.duckdb.pre-restore-{ts}"
+        db_backup_candidate = lib_path / f"fichero.duckdb.swap-aside-{ts}"
         shutil.copy2(db_src, tmp_db_path)
 
     restored_lance_path = None
@@ -580,7 +592,7 @@ def restore_snapshot(snapshot_id: str) -> dict:
     current_lance_path = lib_path / "vectors"
     if lance_src.exists():
         tmp_lance_path = lib_path / f".vectors.restore-{ts}.tmp"
-        lance_backup_candidate = lib_path / f"vectors.pre-restore-{ts}"
+        lance_backup_candidate = lib_path / f"vectors.swap-aside-{ts}"
         if tmp_lance_path.exists():
             shutil.rmtree(tmp_lance_path)
         shutil.copytree(lance_src, tmp_lance_path)
@@ -606,7 +618,7 @@ def restore_snapshot(snapshot_id: str) -> dict:
                 f"Snapshot {snapshot_id} is missing files/ data at {files_src}"
             )
         tmp_files_path = lib_path / f".files.restore-{ts}.tmp"
-        files_backup_candidate = lib_path / f"files.pre-restore-{ts}"
+        files_backup_candidate = lib_path / f"files.swap-aside-{ts}"
         if tmp_files_path.exists():
             shutil.rmtree(tmp_files_path)
         shutil.copytree(files_src, tmp_files_path)
@@ -673,6 +685,14 @@ def restore_snapshot(snapshot_id: str) -> dict:
             os.replace(files_backup_path, current_files_path)
         raise
 
+    for aside in (db_backup_path, lance_backup_path, files_backup_path):
+        if aside is None:
+            continue
+        if aside.is_dir():
+            shutil.rmtree(aside)
+        else:
+            aside.unlink()
+
     models_restored = _restore_models(Path(snapshot.snapshot_path) / "models_copy", lib_path)
 
     return {
@@ -682,12 +702,10 @@ def restore_snapshot(snapshot_id: str) -> dict:
         "lance_restored_path": str(restored_lance_path)
         if restored_lance_path
         else None,
-        "duckdb_backup_path": str(db_backup_path) if db_backup_path else None,
-        "lance_backup_path": str(lance_backup_path) if lance_backup_path else None,
+        "before_restore_snapshot_id": before.id,
         "files_restored_path": str(restored_files_path) if restored_files_path else None,
-        "files_backup_path": str(files_backup_path) if files_backup_path else None,
         "models_restored": models_restored,
-        "note": "Restored snapshot into the library package. Pre-restore files were kept with .pre-restore suffixes.",
+        "note": "Restored snapshot into the library package. The state before it was kept as a snapshot (before restoring).",
     }
 
 

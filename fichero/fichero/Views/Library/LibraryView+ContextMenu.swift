@@ -45,6 +45,20 @@ extension LibraryView {
 
     @ViewBuilder
     func documentContextMenu(for document: Document) -> some View {
+        if let trash = libraryTrash {
+            // A Trash is read-only: its verbs are Put Back and Empty Trash….
+            PutBackButton(target: TrashActionsTarget.target(
+                rightClicked: document.id, selection: selection, store: trash, steps: windowState.steps
+            ))
+            Divider()
+            EmptyTrashButton(store: trash)
+        } else {
+            writableDocumentContextMenu(for: document)
+        }
+    }
+
+    @ViewBuilder
+    private func writableDocumentContextMenu(for document: Document) -> some View {
         let excludeTargets = excludeToggleTargets(for: document)
 
         // Parity with the sidebar row menu (#4121): the same document gets

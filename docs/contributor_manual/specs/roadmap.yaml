@@ -33,7 +33,7 @@ phases:
   - id: things
     title: Structured data and entity cards
     exit: "Cut a run of inventory pages into entries, see each entry as a row of the kind's columns with its lines cited, export the table as a spreadsheet, and open an entity card for a person, a thing or a place whose fields the project's attributes define, every value one click from its segment."
-    planned: [structured-data, attributes-and-prototypes, kg-entities-and-statements]
+    planned: [entity-taxonomy, structured-data, attributes-and-prototypes, kg-entities-and-statements]  # entity-taxonomy: build-order.md's tier 1 plans it directly after source-model (owner 2026-12-10, #7493); not on GitHub yet
   - id: phase-2
     title: One vocabulary, one loop
     ends: 2027-01-24
@@ -41,7 +41,7 @@ phases:
     lanes: 6
     lane_ids: [sharing-pairing-dead-simple-ux]
     exit: "Open the Recipes window, see this project's recipe as Steps, open a Step and see its Tool, change the Tool's model, run that one Step on a selection and see it in Activity under the same names; no screen says workflow or chain."
-    milestones: [engine-startup-lifecycle, image-enhancement, workflow-node-config, recipes-window, workflows, preview-surface, reader-view, ai-settings]  # recipes-window: placed 2026-12-10 (build-order.md line 18), no longer planned
+    milestones: [engine-startup-lifecycle, image-enhancement, workflow-node-config, recipes-window, automation, workflows, preview-surface, reader-view, ai-settings]  # recipes-window: placed 2026-12-10 (build-order.md line 18), no longer planned; automation: placed 2026-12-11 (line 19), with its tier 5 neighbours
     planned: [platform-floor-and-ci]
     document: ["manual: recipes-steps-and-tools", "manual: activity", "article: what-fichero-is", "video: core-loop"]
   - id: phase-3
@@ -62,6 +62,7 @@ phases:
     exit: "Correct 100 lines, click Teach on Read, a Kraken reader trains on this Mac and comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; the same training runs on Hugging Face Jobs, and on a cluster on the Alpha channel, and lands as the same card; two Macs share a library on the Beta channel; search finds what it says; an export re-imports unchanged."
     milestones: [remote-compute, "Sharing & Pairing — Dead-Simple UX", export-roundtrip, settings-window, search-correct-and-fast, panes-workspaces, modes-to-panes, library-view-modes, sidebar-crud, menus-and-commands, search, export-pipeline, historical-text-normalization]
     # training-window is no longer planned as a milestone (owner 2026-12-10): training is part of a step, drawn by recipes-window; its spec rides on remote-compute
+    planned: [citations-and-bibliography]  # 2026-12-11: build-order.md's tier 7 plans it after export-roundtrip; spec export/citations-and-bibliography.md; not on GitHub yet
     document: ["manual: teaching-a-reader", "manual: finding", "manual: exporting", "video: teach"]
   - id: phase-5
     title: A whole app
@@ -157,6 +158,7 @@ targets:
       source/image-enhancement.md: image-enhancement
       source/image-preparation.md: null
       source/models-chains-and-projects.md: null
+      source/processing-model.md: recipe-designer
       source/recipe-designer.md: recipe-designer
       source/wide-onboarding.md: recipe-designer
       ui/recipes-window.md: null
@@ -323,6 +325,7 @@ targets:
       source/source-survey.md: null
       source/structured-data.md: null
       source/undeciphered-scripts.md: null
+      source/recipes-run-by-themselves.md: automation
       ui/automation.md: automation
       ui/canvas-organize.md: null
       ui/catalogue-table.md: null

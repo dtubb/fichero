@@ -116,3 +116,39 @@ def test_repeated_bake_offs_keep_one_reader_in_memory(client, db, tmp_path, proj
         tracemalloc.stop()
     assert readers.most_alive == 1
     assert after[-1] - after[0] < StubReader.BYTES // 2, after
+
+
+def test_each_candidate_keeps_the_peak_memory_of_its_reading_and_the_table_row_carries_it(
+        client, db, tmp_path, project, readers, monkeypatch):  # noqa: F811 (pytest fixture)
+    """`readers.bakeoff.time-and-memory-beside-error`: the engine's highest sampled resident size while a
+    candidate's pages were read is kept on its speed entry (and on the job, for a resume), and the bake-off's
+    scored row carries it as `peak_memory_gb`."""
+    from fichero_server.recipes import bakeoff
+
+    import time
+
+    size = {"now": 1 * 2**30}
+    monkeypatch.setattr(evaluation, "engine_bytes", lambda: size["now"])
+    monkeypatch.setattr(evaluation, "PEAK_SAMPLE_SECONDS", 0.005)
+    _base_installed(tmp_path)
+    trained = _trained(client, tmp_path, project, held_out=[d.id for d in project["held"]])
+    trained_path = kraken_runtime.recognition_model_path(trained)
+
+    def reading(photo, model_path, lines, frame=None):
+        if model_path == trained_path:  # the trained reader's pages take 3 GiB for a moment
+            size["now"] = 3 * 2**30
+            time.sleep(0.05)
+            size["now"] = 1 * 2**30
+        return readers(photo, model_path, lines, frame=frame)
+
+    monkeypatch.setattr(kraken_runtime, "read_given_lines", reading)
+    job_id, kind, subject = _start(client, db, trained)
+
+    result = jobs._scheduler._work(db, job_id, kind, subject, None)
+
+    peaks = {m["model"]: m["speed"]["peak_memory_gb"] for m in result["models"]}
+    assert peaks[trained] == 3.0 and peaks[BASE] == 1.0
+    kept = json.loads(jobs.read_job(db, job_id)["detail"])["measured_so_far"]
+    assert kept[f"{trained}|kraken"]["peak_bytes"] == 3 * 2**30
+    entry = next(m for m in result["models"] if m["model"] == trained)
+    assert bakeoff._scored_row(entry)["peak_memory_gb"] == 3.0

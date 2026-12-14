@@ -53,7 +53,7 @@ def test_a_remote_run_asks_for_the_runners_cores_minus_spare(tmp_path, monkeypat
     seen = {}
     monkeypatch.setattr(check_tool, "_ship", lambda root, cfg, remote="": str(tmp_path))
     monkeypatch.setattr(check_tool, "_gate_python", lambda cfg, gate: sys.executable)
-    monkeypatch.setattr(check_tool, "_remote_heavy", lambda py, lock, script: script)
+    monkeypatch.setattr(check_tool, "_remote_heavy", lambda py, lock, script, **k: script)
     monkeypatch.setattr(check_tool, "_remote_back", lambda remote: None)
     monkeypatch.setattr(check_tool, "run_command", lambda name, argv, *a, **k: seen.setdefault("script", argv[-1]) and {"exit_code": 0, "stderr_tail": ""})
     check_tool._remote_run("t", [sys.executable, "-c", "import os; print(os.environ.get('FICHERO_CHECK_PYTEST_WORKERS'))"], tmp_path, 60,

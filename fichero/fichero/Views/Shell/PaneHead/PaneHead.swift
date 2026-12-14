@@ -144,6 +144,7 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
             .contextMenu {
                 PaneMenuEntries(
                     viewAs: viewAsMenu,
+                    currentViewTitle: (selector() as? PaneViewChooser)?.currentViewTitle,
                     splitActions: menuContext.splitActions,
                     isPinned: menuContext.isPinned,
                     closeTitle: menuContext.closeTitle,

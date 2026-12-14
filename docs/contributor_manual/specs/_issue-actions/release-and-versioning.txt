@@ -1,0 +1,1 @@
+close #7226 done : e4e237bb6e exports the Mac TestFlight build locally, then uploads with xcrun altool; test fichero-server/tests/unit/scripts/test_release_scripts.py; release.lane.mac-testflight-exports-then-altool is [OK].

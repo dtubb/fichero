@@ -75,12 +75,50 @@ def test_a_host_that_could_not_launch_and_ran_no_case_is_not_run_never_red(state
     assert "Could not launch" in out["stdout_tail"]
 
 
+def _fake_seq(monkeypatch, tails: list, runs: list):
+    """Each test-without-building answers with the next tail (green); `runs` gets its -only-testing selectors, [] for a whole run."""
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
+        if cmd[-1] == "build-for-testing":
+            return BUILT
+        runs.append([c for c in cmd if str(c).startswith("-only-testing:")])
+        return {"ok": True, "skipped": False, "results": [{"name": "test", "ok": True, "exit_code": 0, "stdout_tail": tails.pop(0), "stderr_tail": ""}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    monkeypatch.setattr(check_tool, "_swift_here", lambda *a: pytest.fail("never on this Mac"))
+
+
+INVOCATION = "Command line invocation:\n  /usr/bin/x -only-testing:FicheroTests/NoSuch -only-testing:FicheroTests/AlsoGone -only-testing:FicheroTests/KnownTests test\n"
+ZERO = INVOCATION + "Executed 0 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"
+SOME = INVOCATION + "Test Suite 'KnownTests' started\nExecuted 3 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"
+
+
+def test_a_selection_that_runs_no_test_runs_the_whole_suite_in_the_same_call_naming_the_names_that_matched_nothing(state, monkeypatch):
+    runs = []
+    _fake_seq(monkeypatch, [ZERO, SOME], runs)
+    out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",), swift_test_target="FicheroTests"), only=["FicheroTests/NoSuch", "FicheroTests/AlsoGone"])
+    assert out["ok"] and not out.get("not_run"), "the builder's bad selection never cancels the train"
+    assert runs == [["-only-testing:FicheroTests/AlsoGone", "-only-testing:FicheroTests/NoSuch"], []], "the second run is the whole suite"
+    assert out["selection_missed"] == ["FicheroTests/AlsoGone", "FicheroTests/NoSuch"]
+    row = next(x for x in journal.read() if x.get("state") == "swift-selection-empty")
+    assert "FicheroTests/NoSuch" in row["detail"] and "renamed or moved" in row["detail"] and "whole suite" in row["detail"]
+
+
+def test_a_selection_with_one_unknown_name_and_one_known_one_runs_once_and_names_the_unknown(state, monkeypatch):
+    runs = []
+    _fake_seq(monkeypatch, [SOME], runs)
+    out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",), swift_test_target="FicheroTests"), only=["FicheroTests/KnownTests", "FicheroTests/NoSuch"])
+    assert out["ok"] and len(runs) == 1, "the known suite ran; no second run"
+    assert out["selection_missed"] == ["FicheroTests/NoSuch"]
+    row = next(x for x in journal.read() if x.get("state") == "swift-selection-empty")
+    assert row["detail"].startswith("FicheroTests/NoSuch matched no test")
+
+
 @pytest.mark.parametrize("tail", ["** TEST SUCCEEDED **\n", "Executed 0 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"])
 def test_a_green_run_with_no_test_executed_is_not_run_naming_the_selection(state, monkeypatch, tail):
     runs = []
-    _fake(monkeypatch, tail, True, runs)
+    _fake_seq(monkeypatch, [tail, tail], runs)
     out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",), swift_test_target="FicheroTests"), only=["FicheroTests/NoSuch"])
-    assert out["not_run"] and not out["ok"] and "FicheroTests/NoSuch" in out["stdout_tail"] and "matched no test" in out["stdout_tail"]
+    assert out["not_run"] and not out["ok"] and check_tool.ZERO_TESTS in out["stdout_tail"] and runs[-1] == []
+    assert any("FicheroTests/NoSuch" in x.get("detail", "") and "matched no test" in x["detail"] for x in journal.read()), "the selection is still named"
 
 
 @pytest.mark.parametrize("tail", ["** TEST SUCCEEDED **\n", "Executed 0 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **"])
@@ -599,6 +637,12 @@ def test_a_base_red_in_the_same_package_the_candidate_is_red_in_is_a_known_red_t
     assert ok is not None and "did not run" not in said, "the same case red on the base in a package it ran is a known base red"
 
 
+def test_a_base_red_named_bare_in_a_package_it_ran_is_a_known_red_not_held(tmp_path, monkeypatch):
+    """#7729: a suite run from its package names `test_x.py::t`; the base's stopped-run check places it as rerun_files does."""
+    ok, said = _stopped_base_world(tmp_path, monkeypatch, "FAILED test_x.py::t - assert\n1 failed in 0.1s", base_fail="FAILED test_x.py::t - assert")
+    assert ok is not None and "did not run" not in said, said
+
+
 def test_a_base_red_in_a_whole_file_group_that_ran_is_a_known_red_and_one_in_a_group_it_never_reached_is_held(tmp_path, monkeypatch):
     """Whole FILES run engine-shaped (root-relative ids), one pytest per top-level package, before the whole dirs."""
     files = ("a/tests/test_g.py", "b/tests/test_h.py")
@@ -634,6 +678,14 @@ def test_a_whole_file_rerun_runs_the_files_in_their_package_and_a_run_of_no_case
     assert ok is None and "NOT RUN" in said
     ok, said = run(["tests/test_gone.py::t"])
     assert ok is None and "test_gone.py" in said, "a file no dir holds is not run, never read as passing"
+
+
+def test_a_case_named_bare_by_a_suite_run_from_its_package_is_placed_and_rerun_never_unplaced(tmp_path, monkeypatch):
+    """#7729: the builder suite runs from fichero-builder/, so its ids lack the tests/ prefix (`test_a.py::t`); trains
+    20261213-021712 and -052427 cancelled on "no whole-tests dir or tree path holds test_security_rung.py"."""
+    run, asked = _rerun_world(tmp_path, monkeypatch, {"ok": False, "stdout_tail": "FAILED test_a.py::t - assert\n1 failed in 0.1s"})
+    ok, said = run(["test_a.py::t"])
+    assert asked == [("p/tests", ("tests/test_a.py",))] and ok is False, said
 
 
 def test_a_whole_file_rerun_judges_the_selected_cases_only_and_proves_them_passing(tmp_path, monkeypatch):

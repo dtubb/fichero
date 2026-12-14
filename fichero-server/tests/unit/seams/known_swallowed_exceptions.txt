@@ -60,6 +60,8 @@ core/fast_exit.py::leave 2
 # #5315: the index failing leaves search case- and accent-sensitive, logged at ERROR only;
 # surfacing it is the search owner's (#5307).
 db/__init__.py::Database._ensure_text_search_index 1
+# #6793: the vector index failing leaves search exact and slower, logged at ERROR only.
+db/__init__.py::Database._ensure_vector_index 1
 db/__init__.py::Database._reconnect_after_invalidated 2
 db/__init__.py::Database.search 1
 db/__init__.py::Database.workflow_rows_for_list 1

@@ -287,6 +287,10 @@ any other: several can exist, one is chosen, none is overwritten.
 
 ## Behaviors (every one is **[GAP]**: designed, not built; each cites its issue on milestone `source-model`, 322)
 
+Which step of a recipe makes which reading (its kind, level, language and script) and what it is called on screen is
+one table, in `processing-model.md`, section C. The meaning of a level for a script other than Latin comes from that
+script's normalisation profile (`processing-model.md`, section G).
+
 Readings
 - `source.reading.set` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_three_readings_of_one_line_coexist_and_adding_one_changes_no_other`) a segment can have many readings; adding one never changes another.
 - `source.reading.kinds` — **[OK]** (#4934; pinned by `tests/unit/models/test_reading_kinds_and_choices.py::TestTheKindsListIsOpen::test_an_unknown_kind_is_refused_and_the_list_is_named`) a reading has a kind from an extendable list whose shipped defaults
@@ -371,7 +375,7 @@ Readings
   empty (a ruled line on the paper) keeps its shape and has no reading and no place in the page's text
   (an empty line in the text shifted every slice after it by one line break). Each reading carries
   Kraken's confidence for the line (the mean of its characters'). `llm/kraken_runtime.recognize_to_geometry`.
-  *Test:* `fichero-server/tests/unit/llm/test_kraken_line_reading_5500.py`.
+  *Test:* `fichero-server/tests/unit/llm/test_kraken_line_reading_5500.py::test_each_line_is_its_own_slice_and_an_empty_line_has_no_place_in_the_text`, `fichero-server/tests/unit/llm/test_kraken_line_reading_5500.py::test_the_confidence_is_the_mean_of_the_lines_characters`.
 - `source.reading.correct-a-line` — **[OK]** (#5499) correcting a line takes the segment and its new
   text, nothing more: `POST /api/segments/{segment_id}/correct` `{text}` (CLI `segments correct-line
   <segment_id> --text ...`, MCP `fichero_segments_correct_line`). It is one `representation.create`, the
@@ -381,7 +385,7 @@ Readings
   (`expected_counting_id`), it is refused with 409 and nothing is written. Who corrects is the caller,
   so a person's correction counts over a machine's reading. The `kind` defaults to `transcription`.
   Left: the bake-off counting a person's readings on a model's pass as ground truth (#4951).
-  Pinned by `fichero-server/tests/unit/api/test_correct_a_line.py`. **App:** **Correct This Line…** on a
+  Pinned by `fichero-server/tests/unit/api/test_correct_a_line.py` (`test_source_reading_correct_a_line__segment_and_text_only`, `…__a_second_correction_corrects_the_first`, `…__undo_brings_the_reading_back`, `…__stale_is_refused_and_nothing_written`, `…__unknown_and_provisional_segments_refused`, `…__empty_text_refused`, `…__the_answer_is_the_reading_not_the_lines_outline`). **App:** **Correct This Line…** on a
   line's menu in the Reader's Lines mode and the Segments and Order lists asks for the words (the reading
   that counts, filled in) and sends the line, the words and the reading shown as `expected_counting_id`
   (`SegmentService.correctLine`, `CorrectThisLine.swift`; `CorrectThisLineTests`); a refusal is said, never

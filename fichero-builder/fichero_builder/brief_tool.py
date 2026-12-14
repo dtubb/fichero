@@ -167,7 +167,8 @@ def _CODE_PREAMBLE(numbers: str) -> list[str]:  # noqa: N802 (the default words,
              "proving test with the line `Already built: #N <test path>::<test name>` in the message (that test passes on "
              "the base by design, so the check owes it no red; the landing comments the issue with the test).",
              "When all are committed print on its own line: DONE <short sha of branch head>, then the list of commits and "
-             "which tests you ran.", ""]
+             "which tests you ran. If the only thing left is the manager's approval of a pinned-file change or of tests deleted with the "
+             "code they test, that is not a reason to wait: the approval is the manager's, so print DONE.", ""]
 
 
 OWNER_PATH = re.compile(r"(?<![\w/])(?:~/[\w./-]+|/Users/(?!Shared/)[\w./-]+)")  # what a jail user cannot read (queue.brief_preflight refuses it)

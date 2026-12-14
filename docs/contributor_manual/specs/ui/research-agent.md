@@ -361,7 +361,7 @@ Much is built and little of it is reached. Each row is cited where its behaviour
 | The embedded browser | `fichero/fichero/Views/Chat/Research/ResearchBrowserPane.swift:17` | works for the person: one page, one save; no agent drives it |
 | The chat's tool loop, read parity and four writes, audited | `fichero-server/src/fichero_server/api/routes/system/chat.py:609-686`, `fichero-server/src/fichero_server/actions/chat_tools.py:70-93` | works; four rounds inside one request, no stream, no stop |
 | Tool-call cards | `fichero/fichero/Views/Chat/ToolCallCard.swift:78-94` | works; shows no result, no reason and no Undo |
-| `ChatViewToolbar` | `fichero/fichero/Views/Chat/ChatViewToolbar.swift:10` | dead: nothing constructs it |
+| `ChatViewToolbar` | `ChatViewToolbar.swift (deleted):10` | dead: nothing constructs it |
 | The app's web search call | `fichero/fichero/Services/ResearchService+Search.swift:7` | dead: no caller |
 | A sheet that asks the person to approve an agent or MCP client | `fichero/fichero/Views/Sharing/AgentConsent/AgentConsentSheet.swift:10` | dead outside its preview; the place to start the grant's sheet from. No screen makes a token or an agent account |
 | The polite fetcher | `fichero-server/src/fichero_server/media/iiif_fetch.py:63-131` | works, for the IIIF reader only |

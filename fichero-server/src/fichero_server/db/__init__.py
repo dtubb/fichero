@@ -89,6 +89,11 @@ from fichero_server.core.duckdb_session import fetch_one
 
 logger = logging.getLogger(__name__)
 
+#: Past this many rows a vector table gets an approximate index (`_ensure_vector_index`); it is built again when more than
+#: this fraction of the rows are not in it.
+VECTOR_INDEX_MIN_ROWS = 500_000
+VECTOR_INDEX_REBUILD_FRACTION = 0.1
+
 T = TypeVar("T", bound=BaseModel)
 
 # Minimum content length to create embedding
@@ -557,6 +562,9 @@ class SearchResult:
     transcript_excerpts: list[SearchExcerpt] = field(default_factory=list)
     kg_claim_ids: list[str] = field(default_factory=list)
     kg_entity_ids: list[str] = field(default_factory=list)
+    #: The segments (lines, words) whose live reading holds the match, in the order they were read; empty when
+    #: the page has no readings or none holds a match term (#7203).
+    segment_ids: list[str] = field(default_factory=list)
 
     def __repr__(self) -> str:
         preview = (
@@ -6095,6 +6103,25 @@ class Database(DatabaseEmbeddingMixin):
             )
         ]
 
+    def live_reading_segments(self, document_ids: list[str]) -> list[tuple[str, str, str]]:
+        """`(document_id, segment_id, content)` of every live reading of these documents that reads one segment,
+        oldest first. A line's reading joined from its words is left out, as in `live_readings_containing`."""
+        from fichero_server.models import ContentRepresentation
+
+        if not document_ids:
+            return []
+        self._ensure_table(ContentRepresentation)
+        marks = ", ".join("?" for _ in document_ids)
+        return [
+            (row[0], row[1], row[2])
+            for row in self.execute_fetchall(
+                f"SELECT document_id, segment_id, content FROM {self._sql_table_name(ContentRepresentation)} "
+                f"WHERE retracted_at IS NULL AND segment_id IS NOT NULL AND document_id IN ({marks}) "
+                "AND COALESCE(producer_tool, '') <> 'line-from-its-words' ORDER BY created_at, id",
+                list(document_ids),
+            )
+        ]
+
     #: Every page, and every file that has no pages. Live material only: a deleted document, a workflow stored as a
     #: node, or a diary entry split from a page (#5581) is not a page to read, and a page's entries do not make it
     #: a file with pages.
@@ -6630,10 +6657,68 @@ class Database(DatabaseEmbeddingMixin):
 
         table = self.lance.open_table(table_name)
         self.assert_vector_table_model_compatible(table_name)
+        self._start_vector_index_build(table_name, table)
         query = table.search(query_vector)
         if where:
             query = query.where(where, prefilter=True)
         return query.limit(limit).to_list()
+
+    @staticmethod
+    def _vector_index_due(table: Any) -> bool:
+        """True when the table is past `VECTOR_INDEX_MIN_ROWS` and has no vector index, or more than
+        `VECTOR_INDEX_REBUILD_FRACTION` of its rows are not in the one it has. Reads the table's metadata."""
+        rows = table.count_rows()
+        if rows < VECTOR_INDEX_MIN_ROWS:
+            return False
+        existing = [i for i in table.list_indices() if list(i.columns) == ["vector"]]
+        return not existing or existing[0].num_unindexed_rows > rows * VECTOR_INDEX_REBUILD_FRACTION
+
+    def _start_vector_index_build(self, table_name: str, table: Any) -> None:
+        """Start `_ensure_vector_index` on a daemon thread when a build is due and none is running, so the search that
+        finds it due goes on with the exact scan. The thread is `self._vector_index_thread`."""
+        thread = getattr(self, "_vector_index_thread", None)
+        if thread is not None and thread.is_alive():
+            return
+        try:
+            due = self._vector_index_due(table)
+        except Exception as exc:  # noqa: BLE001 -- search still runs, exact and slower
+            logger.error("could not check whether the vector index is due (search stays exact): %s", exc)
+            return
+        if due:
+            self._vector_index_thread = threading.Thread(
+                target=lambda: self._ensure_vector_index(self.lance.open_table(table_name)),
+                name=f"vector-index-{table_name}",
+                daemon=True,
+            )
+            self._vector_index_thread.start()
+
+    def _ensure_vector_index(self, table: Any) -> None:
+        """Past `VECTOR_INDEX_MIN_ROWS` rows, keep the `vector` column as half-precision floats and build an approximate
+        IVF_PQ index on it (the vectors kept as one-byte codes, 16 dimensions to a code), built again when more than
+        `VECTOR_INDEX_REBUILD_FRACTION` of the rows are not in it. Below the threshold the search scans every vector and
+        is exact. Runs on the thread `_start_vector_index_build` starts."""
+        try:
+            if not self._vector_index_due(table):
+                return
+            import pyarrow as pa
+            from lancedb.index import IvfPq
+
+            rows = table.count_rows()
+            vector_type = table.schema.field("vector").type
+            dim = vector_type.list_size
+            started = time.perf_counter()
+            with self._lance_lock:
+                if vector_type.value_type == pa.float32():
+                    table.alter_columns({"path": "vector", "data_type": pa.list_(pa.float16(), dim)})
+                table.create_index(
+                    "vector",
+                    config=IvfPq(num_partitions=max(2, int(rows**0.5)), num_sub_vectors=max(1, dim // 16),
+                                 distance_type="l2"),
+                    replace=True,
+                )
+            logger.info("built the vector index over %d rows in %.1fs", rows, time.perf_counter() - started)
+        except Exception as exc:  # noqa: BLE001 -- search still runs, exact and slower
+            logger.error("could not build the vector index (search stays exact): %s", exc)
 
     # =========================================================================
     # Embedding Convenience Methods
@@ -8757,6 +8842,15 @@ class Database(DatabaseEmbeddingMixin):
         self._ensure_table(Document)
         rows, _ = self._execute_fetch_with_columns(
             f"SELECT id FROM {table} WHERE path LIKE '/%.fichero/%' OR CAST(metadata AS VARCHAR) LIKE '%.fichero/%'")
+        return [r[0] for r in rows]
+
+    def rendition_ids_mentioning_package_folder(self) -> list[str]:
+        """Ids of renditions whose path is absolute through a `.fichero/` folder (#7093)."""
+        from fichero_server.models import Rendition
+
+        table = self._sql_table_name(Rendition)
+        self._ensure_table(Rendition)
+        rows, _ = self._execute_fetch_with_columns(f"SELECT id FROM {table} WHERE path LIKE '/%.fichero/%'")
         return [r[0] for r in rows]
 
     def _sql_table_name(self, obj_or_model) -> str:

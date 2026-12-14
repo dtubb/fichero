@@ -150,6 +150,8 @@ class ChangeSpec:
     annotation_ids: list[str] = field(default_factory=list)
     action_ids: list[str] = field(default_factory=list)
     research_ids: list[str] = field(default_factory=list)
+    #: See `ChangeEvent.row_kind`.
+    row_kind: str | None = None
     # #4205: document id -> parent id, for ids in ``document_ids``. Absent
     # means "parent unknown, fetch it" and NEVER "root", so bulk actions
     # that only have ids may leave it empty without misleading a client.
@@ -434,6 +436,7 @@ class ActionRegistry:
             emit_change(
                 ctx.library_path,
                 type=spec.emit_type,
+                row_kind=spec.row_kind,
                 document_parents=spec.document_parents,
                 run_id=ctx.run_id,
                 actor=ctx.actor,

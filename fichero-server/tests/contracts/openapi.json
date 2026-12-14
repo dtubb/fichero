@@ -3,7 +3,7 @@
   "info": {
     "title": "Fichero API",
     "description": "Document processing and search API",
-    "version": "2026.12.10"
+    "version": "2026.12.14"
   },
   "paths": {
     "/api/clients": {
@@ -24516,6 +24516,21 @@
               "type": "string",
               "title": "Document Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these citation ids (a change event's citation_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these citation ids (a change event's citation_ids)"
           }
         ],
         "responses": {
@@ -24558,6 +24573,21 @@
               "type": "string",
               "title": "Document Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these citation ids (a change event's citation_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these citation ids (a change event's citation_ids)"
           }
         ],
         "responses": {
@@ -26076,6 +26106,21 @@
               "nullable": true,
               "title": "Source Type"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these claim ids (a change event's claim_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these claim ids (a change event's claim_ids)"
           },
           {
             "name": "limit",
@@ -29775,7 +29820,7 @@
           "documents"
         ],
         "summary": "Import Files Together",
-        "description": "Import files dropped together (multipart, one `files` part each): images and their\nPAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent\nalone cannot pair -- its layout file is not in the request -- so a drop of several files\ncomes here, one file or many.",
+        "description": "Import files dropped together (multipart, one `files` part each): images and their\nPAGE/ALTO/hOCR/TEI/.box/.txt pair exactly as when their folder is dropped. One file sent\nalone cannot pair -- its layout file is not in the request -- so a drop of several files\ncomes here, one file or many. When every part's filename is a path inside one folder\n(`Top/sub/a.jpg`) the folder is rebuilt and imported as a local folder drop is (#4579).",
         "operationId": "import_files_together_api_documents_import_batch_post",
         "parameters": [
           {
@@ -30982,6 +31027,21 @@
               "type": "string",
               "title": "Document Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these reference ids (a change event's reference_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these reference ids (a change event's reference_ids)"
           }
         ],
         "responses": {
@@ -31260,6 +31320,68 @@
               "default": 50,
               "title": "Limit"
             }
+          },
+          {
+            "name": "entity_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/fichero_server__models__knowledge__EntityType",
+              "nullable": true,
+              "description": "Entities of this type only.",
+              "title": "Entity Type"
+            },
+            "description": "Entities of this type only."
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "description": "Entities or statements in this curation state only (entities: unreviewed, verified, rejected, merged; statements: unreviewed, shortlisted, curated, rejected).",
+              "title": "State"
+            },
+            "description": "Entities or statements in this curation state only (entities: unreviewed, verified, rejected, merged; statements: unreviewed, shortlisted, curated, rejected)."
+          },
+          {
+            "name": "min_confidence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "nullable": true,
+              "description": "Statements at or above this confidence; one with no figure is left out.",
+              "title": "Min Confidence"
+            },
+            "description": "Statements at or above this confidence; one with no figure is left out."
+          },
+          {
+            "name": "year_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "nullable": true,
+              "description": "Statements and entities whose dates end in or after this year (a range with no end counts).",
+              "title": "Year From"
+            },
+            "description": "Statements and entities whose dates end in or after this year (a range with no end counts)."
+          },
+          {
+            "name": "year_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "nullable": true,
+              "description": "Statements and entities whose dates begin in or before this year (a range with no start counts).",
+              "title": "Year To"
+            },
+            "description": "Statements and entities whose dates begin in or before this year (a range with no start counts)."
           },
           {
             "name": "types",
@@ -34092,6 +34214,16 @@
                 "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Owner access required for server-path ingest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -38368,6 +38500,16 @@
               }
             }
           },
+          "404": {
+            "description": "No cluster with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -38911,6 +39053,210 @@
                 "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hpc/clusters/{cluster_id}/models": {
+      "get": {
+        "tags": [
+          "hpc"
+        ],
+        "summary": "List Cluster Models",
+        "description": "The model cards chosen for a cluster; none when nothing was added. 404 for a cluster not set up.",
+        "operationId": "list_cluster_models_api_hpc_clusters__cluster_id__models_get",
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cluster Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HpcClusterModels"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No cluster with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "hpc"
+        ],
+        "summary": "Add Cluster Model",
+        "description": "Add a model card to a cluster's list; adding one already there changes nothing.",
+        "operationId": "add_cluster_model_api_hpc_clusters__cluster_id__models_post",
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cluster Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HpcClusterModelAdd"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HpcClusterModels"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No cluster with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hpc/clusters/{cluster_id}/models/{card_id}": {
+      "delete": {
+        "tags": [
+          "hpc"
+        ],
+        "summary": "Remove Cluster Model",
+        "description": "Take a model card off a cluster's list; one not on it is a 404.",
+        "operationId": "remove_cluster_model_api_hpc_clusters__cluster_id__models__card_id__delete",
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cluster Id"
+            }
+          },
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Card Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HpcClusterModels"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No cluster with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -43459,7 +43805,7 @@
           "snapshots"
         ],
         "summary": "Restore Library Snapshot",
-        "description": "Restore a library from a snapshot.\n\nRestoration swaps the captured database and vector files back into the\noriginal library package. The pre-restore files are retained with a\n.pre-restore suffix.",
+        "description": "Restore a library from a snapshot.\n\nRestoration swaps the captured database and vector files back into the\noriginal library package. A snapshot of the state before it is taken\nfirst and listed as \"before restoring\"; restoring that snapshot goes back.",
         "operationId": "restore_library_snapshot_api_storage_snapshots__snapshot_id__restore_post",
         "parameters": [
           {
@@ -51871,6 +52217,21 @@
               "nullable": true,
               "title": "Act"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these interpretation ids (a change event's interpretation_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these interpretation ids (a change event's interpretation_ids)"
           }
         ],
         "responses": {
@@ -53510,6 +53871,21 @@
               "nullable": true,
               "title": "Stance"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these citation ids (a change event's citation_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these citation ids (a change event's citation_ids)"
           }
         ],
         "responses": {
@@ -54531,6 +54907,21 @@
               "type": "string",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these row ids (a change event's research_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these row ids (a change event's research_ids)"
           }
         ],
         "responses": {
@@ -54776,6 +55167,21 @@
               "type": "string",
               "title": "Plan Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these row ids (a change event's research_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these row ids (a change event's research_ids)"
           }
         ],
         "responses": {
@@ -54819,6 +55225,21 @@
               "type": "string",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these row ids (a change event's research_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these row ids (a change event's research_ids)"
           }
         ],
         "responses": {
@@ -55269,6 +55690,21 @@
               "type": "string",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these row ids (a change event's research_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these row ids (a change event's research_ids)"
           }
         ],
         "responses": {
@@ -55398,6 +55834,21 @@
               "nullable": true,
               "title": "Task Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these row ids (a change event's research_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these row ids (a change event's research_ids)"
           }
         ],
         "responses": {
@@ -55643,6 +56094,21 @@
               "type": "string",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these row ids (a change event's research_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these row ids (a change event's research_ids)"
           }
         ],
         "responses": {
@@ -56447,6 +56913,23 @@
         "summary": "List Actions",
         "description": "List all actions.",
         "operationId": "list_actions_api_actions_get",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these action ids (a change event's action_ids)",
+              "title": "Ids"
+            },
+            "description": "Only these action ids (a change event's action_ids)"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -56454,6 +56937,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ActionListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -81227,10 +81720,11 @@
             "type": "string",
             "enum": [
               "kraken",
+              "trocr",
               "vision"
             ],
             "title": "Reader",
-            "description": "How it reads: a Kraken reader on each line's own baseline and outline, or a vision model on each line's picture.",
+            "description": "How it reads: a Kraken reader on each line's own baseline and outline, a TrOCR reader on each line cut by its outline, or a vision model on each line's picture.",
             "default": "kraken"
           },
           "provider": {
@@ -84803,6 +85297,43 @@
         ],
         "title": "HpcClusterListResponse"
       },
+      "HpcClusterModelAdd": {
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Card Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "card_id"
+        ],
+        "title": "HpcClusterModelAdd"
+      },
+      "HpcClusterModels": {
+        "properties": {
+          "cluster_id": {
+            "type": "string",
+            "title": "Cluster Id"
+          },
+          "card_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Card Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cluster_id",
+          "card_ids"
+        ],
+        "title": "HpcClusterModels",
+        "description": "The model cards chosen for one cluster, in the order they were added."
+      },
       "HpcClusterResponse": {
         "properties": {
           "cluster_id": {
@@ -85735,6 +86266,11 @@
             "type": "object",
             "title": "Failed",
             "default": {}
+          },
+          "folder_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Folder Id"
           }
         },
         "type": "object",
@@ -88210,6 +88746,11 @@
             "type": "string",
             "nullable": true,
             "title": "Entity Id"
+          },
+          "matched_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Matched By"
           }
         },
         "type": "object",
@@ -91148,7 +91689,7 @@
             "type": "string",
             "nullable": true,
             "title": "Where",
-            "description": "where it runs in words: 'on this Mac', 'on your own machine' or 'in the cloud'; null when unknown (`activity.summary.where-and-model`, #5960)"
+            "description": "where it runs in words: 'on this Mac', 'on your own machine', 'on a cluster' or 'in the cloud'; null when unknown (`activity.summary.where-and-model`, #5960)"
           },
           "stages": {
             "items": {
@@ -93638,6 +94179,32 @@
             "title": "Bookmarked",
             "description": "the person kept this found card (`models.bookmark.kept-not-added`, #6588)",
             "default": false
+          },
+          "cost": {
+            "type": "string",
+            "title": "Cost",
+            "description": "what using it costs, in words; empty where its card states none",
+            "default": ""
+          },
+          "made_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Made By",
+            "description": "who made or published it, as its pin states; null: not stated"
+          },
+          "period": {
+            "type": "string",
+            "nullable": true,
+            "title": "Period",
+            "description": "the years it was trained on, in words; null: not stated"
+          },
+          "material": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Material",
+            "description": "the material it reads: handwriting, print, typescript"
           },
           "other_period": {
             "type": "boolean",
@@ -99781,6 +100348,21 @@
           "sort_order": {
             "type": "integer",
             "title": "Sort Order"
+          },
+          "about": {
+            "type": "string",
+            "nullable": true,
+            "title": "About"
+          },
+          "made_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Made By"
+          },
+          "homepage_url": {
+            "type": "string",
+            "nullable": true,
+            "title": "Homepage Url"
           }
         },
         "type": "object",
@@ -102986,6 +103568,12 @@
             },
             "type": "array",
             "title": "Reasons"
+          },
+          "train_first": {
+            "type": "string",
+            "nullable": true,
+            "title": "Train First",
+            "description": "set where the chosen reader's measured error on the project's script is over 30%: the sentence offering to correct pages and train first"
           },
           "gap": {
             "type": "string",
@@ -108989,6 +109577,13 @@
             },
             "type": "array",
             "title": "Kg Entity Ids"
+          },
+          "segment_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Segment Ids"
           }
         },
         "type": "object",
@@ -112316,15 +112911,9 @@
             "nullable": true,
             "title": "Lance Restored Path"
           },
-          "duckdb_backup_path": {
+          "before_restore_snapshot_id": {
             "type": "string",
-            "nullable": true,
-            "title": "Duckdb Backup Path"
-          },
-          "lance_backup_path": {
-            "type": "string",
-            "nullable": true,
-            "title": "Lance Backup Path"
+            "title": "Before Restore Snapshot Id"
           },
           "note": {
             "type": "string",
@@ -112337,6 +112926,7 @@
           "library_path",
           "duckdb_restored_path",
           "lance_restored_path",
+          "before_restore_snapshot_id",
           "note"
         ],
         "title": "SnapshotRestoreResponse"

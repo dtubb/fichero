@@ -439,11 +439,18 @@ async def delete_reference(
 @router.get("/documents/{document_id}/citations")
 async def get_document_citations(
     document_id: str,
+    ids: list[str] | None = Query(default=None, description="Only these reference ids (a change event's reference_ids)"),
     db: Database = Depends(get_library_database),
 ) -> DocumentCitationsResponse:
     """Return the document's own citation and the references it cites."""
 
     self_reference, references, links = _document_citations(db, document_id)
+    if ids is not None:
+        wanted = set(ids)
+        references = [r for r in references if r.id in wanted]
+        links = [link for link in links if link.reference_id in wanted]
+        if self_reference is not None and self_reference.id not in wanted:
+            self_reference = None
     return DocumentCitationsResponse(
         self=self_reference, references=references, links=links
     )

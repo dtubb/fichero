@@ -61,6 +61,9 @@ class SidebarState {
     var dropErrorMessage: String?
     /// File › Import of a TEI, PAGE or ALTO file on its own: the pages that came in without an image (#5143).
     var importReportMessage: String?
+    /// A spreadsheet chosen in File › Import, read but not yet made into records: the person picks a document per row,
+    /// one document for the file, or neither (#4210).
+    var spreadsheetOffer: SpreadsheetImportOffer?
     /// Rename failures were log-only; surface them like drop failures do.
     var renameErrorMessage: String?
     /// A selected alias whose target no longer exists (dangling, #2591).
@@ -210,4 +213,12 @@ struct FolderShareTarget: Identifiable, Equatable {
     let folderId: String
     let name: String
     var id: String { folderId }
+}
+
+/// A spreadsheet read by a dry run, waiting for the person's answer (#4210).
+struct SpreadsheetImportOffer: Equatable {
+    let url: URL
+    let parentId: String?
+    let mode: IngestMode
+    let records: SpreadsheetRecords
 }

@@ -7,7 +7,7 @@
 
 Tier 1 in `docs/contributor_manual/specs/build-order.md`. This is the one spec for getting files into a
 project: a dropped file, a set of files, a folder, a spreadsheet, and what the engine does to each page once it
-has landed (thumbnail, text, embedding, draft entities), how an import survives a quit, and how a linked
+has landed (thumbnail and text; the embedding and the draft entities are in the audit of `importer.nothing-automatic-audit`), how an import survives a quit, and how a linked
 original is found again. Capture and clipping (camera, share sheet, a page by its address) is its own feature
 with its own milestone and spec, `docs/contributor_manual/specs/importer/capture-and-clip.md`.
 
@@ -21,8 +21,9 @@ on that date.
 
 A person drops a folder of scans on a project and gets, at once, a folder in the sidebar that fills in. Each
 file becomes a page exactly once. The original is copied, moved or linked, as the person chose. Text that the
-file already carries is taken; a thumbnail and an embedding follow in the background without slowing the
-machine. Nothing fails silently: a file that cannot be read says why, on the page and in Activity. A quit in
+file already carries is taken; a thumbnail follows in the background without slowing the machine. Any other job
+the engine starts by itself is a step of the chosen recipe or is listed, with its verdict, in the audit table below
+(the embedding waits for the owner's ruling on search embedding). Nothing fails silently: a file that cannot be read says why, on the page and in Activity. A quit in
 the middle loses nothing and is offered again at the next open. A linked original that has moved is found
 again, or the page says in words that it is missing.
 
@@ -76,7 +77,10 @@ the other deleted; Stage 1 does that before anything else is built on the import
   upload route (`POST /api/documents/import-batch`) stages its files, same-named ones kept apart, and calls it
   with the staged files and the count of uploads that share each image's name; `import_dropped_set` is deleted.
   Tests: `fichero-server/tests/unit/importers/test_same_named_uploads_import.py`,
-  `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`.
+  `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`,
+  `fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py`.
+  *Built:* an uploaded file that is empty or over the upload limit is named in the answer's `failed` with its
+  reason and the rest of the set is imported (#5220); a request with no file left is refused, 422 or 413.
 - `importer.one-path.local-client-sends-paths` — **[OK]** (#5220) the Mac client sends paths in every mode and
   uses the set route for files and the folder route for folders. `importFiles` in
   `fichero/fichero/Services/ImportService.swift` sends two or more loose files as one `POST /api/ingest/files`
@@ -147,7 +151,9 @@ the other deleted; Stage 1 does that before anything else is built on the import
   *Not built:* the Inspector's click-to-seek, and the subtitle file still also imports as a document of its own.
 - `importer.spreadsheet-import-reachable-from-app` — **[PARTIAL]** (#4210) a spreadsheet of records imports from
   Data ▸ Import…. *Built:* the engine's reader and its action `import.xlsx`
-  (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`). *Not built:* nothing in the Mac client calls it.
+  (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`); File ▸ Import… on a spreadsheet reads it first and
+  the person picks a document per record or one for the file (`ImportService+Spreadsheet.swift`). *Not built:* a
+  column-mapping panel; only that per-record / one-document choice exists.
 
 ### PDFs
 
@@ -165,8 +171,11 @@ the other deleted; Stage 1 does that before anything else is built on the import
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
   missing library is a PDF with no text and no reason.
 - `importer.pdf-import-from-link-and-drop` — **[PARTIAL]** (#2386) a PDF imports by link and by drop, each page a
-  page. *Built:* PDFs import through the same file and folder paths as every other file. *Not built:* no test
-  pins a PDF by link and a PDF by drop, and the path on iPad is unchecked.
+  page. *Built:* PDFs import through the same file and folder paths as every other file; a dropped PDF is a `pdf`
+  document holding the text of every page, as a copy and as a link
+  (`fichero-server/tests/unit/importers/test_a_dropped_pdf_imports.py`). *Not built:* import from a web address
+  (#2106, owned by `capture-and-clip.md`); the drop in the running app is untested, and the path on iPad
+  is unchecked.
 
 ### Dropping onto the app
 
@@ -180,11 +189,16 @@ the other deleted; Stage 1 does that before anything else is built on the import
   error mark, reveal) is untested, and a corpus import answers no folder id. Tracked with the Dock drop, the
   same step.
 - `import.dock-drop-folder-reliable` — **[PARTIAL]** (#4182) a folder dropped on the Dock icon imports like one
-  dropped on the window and the sidebar updates live. *Built:* the app takes the URL. *Not built:* no test, and
-  it does not go through the same call as a window drop.
-- `importer.remote-folder-upload` — **[GAP]** (#4579) a client on another machine sends a whole folder and gets
+  dropped on the window and the sidebar updates live. *Built:* the app takes the URL and imports it through the same batches as a window drop
+  (`DroppedURLs.appOpenImportBatches`; `ExternalFileDropLoaderBehaviorTests`). *Not built:* the row's live
+  update on a Dock drop is not exercised by a UI test.
+- `importer.remote-folder-upload` — **[PARTIAL]** (#4579) a client on another machine sends a whole folder and gets
   the same folder of pages a local drop gives. Still wanted: it is the only way a phone or a second Mac imports
   more than loose files. Built as an entry to the one set importer, not a new importer.
+  *Built:* `POST /api/documents/import-batch`, when every part's filename is a path inside one folder, rebuilds the
+  tree under a temp folder from the parts' relative paths and runs `import.folder` on it
+  (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`). *Not built:* no client (app, CLI)
+  calls it yet.
 
 ### After a page lands
 
@@ -201,10 +215,38 @@ the other deleted; Stage 1 does that before anything else is built on the import
   drops the oldest first (`fichero-server/tests/unit/api/test_edited_image_cache_is_bounded.py`).
 - `importer.scale.thumbnail-alias-costs-no-space` — **[OK]** a page's thumbnail is one file with two names, so the
   second name costs nothing (`fichero-server/tests/unit/db/test_thumbnail_alias_sync.py`).
-- `importer.segmentation-automatic-no-toggle` — **[OK]** (#4822) a page image that can be segmented gets its
-  line segmentation queued at import, with no setting to turn on. *Built:* a page image with no regions artifact and no line segment gets a `segment-lines` job at import that runs
-  Kraken's segmenter; a page with lines gets none; an engine where Kraken is not installed or does not load queues
-  none (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
+- `importer.no-model-work-at-import` — **[OK]** (#4822) import queues only what import itself needs (thumbnails,
+  text, embed) and never a segment-lines job; which segmenter runs on a page (Kraken, YOLO or none) is a step of the
+  project's recipe, set in the recipe designer, run through the runner and shown in Activity like every step
+  (`prep.regions.open-default`, `prep.yolo.regions-card` in `source/image-preparation.md`, `recipes-run.steps.find-lines`
+  in `source/recipes-run.md`). *Built:* a page image gets a thumbnail job and no segment job, with Kraken installed
+  or not; a recipe's find-regions step with the Kraken provider runs Kraken's segmenter on an imported page
+  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). Kraken is still provisioned when a recipe picks it.
+- `importer.nothing-automatic-audit` — **[PARTIAL]** (#4822, owner 2026-12-10: nothing runs automatically unless it is a step of the
+  chosen recipe; `recipes.nothing-automatic-outside-the-recipe` in `source/recipe-designer.md`) every job the engine starts
+  without a person asking or a recipe step running it, read from the queueing paths on 2026-12-11. Verdicts: *import-itself*
+  (thumbnails, page pictures, text already in the file), *recipe-step* (belongs in the recipe, a `[GAP]` line there), *owner to
+  decide*, *person-asked* (a person's action started it), *upkeep* (the library's own data, no model).
+
+  | Job | Where it starts | File | Verdict |
+  |---|---|---|---|
+  | `thumbnail` | at import | `importers/derivatives.py` `queue_derivatives` | import-itself |
+  | `segment-lines` | at import: removed (#4822) | `importers/derivatives.py` | recipe-step (find-regions) |
+  | `embed` | at import | `importers/derivatives.py` `queue_derivatives` | owner to decide (search embedding) |
+  | `nlp-draft` (names) | at import, only when the ingestion setting is on (default off) | `importers/derivatives.py`, `importers/nlp_draft.py` | recipe-step (`find-names-tag-words`): `recipes.auto-names-draft-is-a-step` |
+  | `embed` after a correction | a person's edit, after a quiet period | `actions/page_text_cache.py` `queue_reembed` | owner to decide (search embedding) |
+  | `read-names-again` | a person's correction, same setting as `nlp-draft` | `actions/page_text_cache.py` | recipe-step, with `nlp-draft` |
+  | `embed-knowledge` backfill | a claims or entity search finds vectors missing | `api/routes/kg/claim_search.py`, `db/embeddings.py` | owner to decide (search embedding) |
+  | tie of a reading to lines | a page reading is saved, or lines arrive | `checking/tie_text.py` | recipe-step: `recipes.auto-tie-text-is-a-step` |
+  | knowledge-graph retrain | every tenth review label | `api/routes/kg/review.py` | recipe-step: `recipes.auto-retrain-is-a-step` |
+  | reader search | Set Up's save | `recipes/discovery.py` | owner to decide: `recipes.auto-set-up-search-is-a-step` |
+  | image-marker repair, run-log tidy | library open, once | `maintenance/image_marker_repair.py`, `workflows/run_log_tidy.py` | upkeep |
+  | edited picture | a person edits a page picture | `importers/derivatives.py` `enqueue_edited_picture` | person-asked |
+  | synced-folder reads, kept export, downloads, training, schedules, file watchers | a person set them up or pressed the button | `sync_folder.py`, `kept_export.py`, `llm/local_models.py`, `training/`, `workflows/scheduler.py` | person-asked |
+
+  *Not changed in code:* the names draft is off by default and its queueing is entangled with the run's "stages the run takes"
+  (`recipes/runner.py`), so removing it needs the owner's ruling on `importer.nlp-auto-at-import`; embeddings wait for the
+  owner's ruling on search embedding.
 - `importer.nlp-auto-at-import` — **[PARTIAL]** (#4830) draft entities are made from a page's text at import.
   *Built:* the draft pass and its rules, below. *Not built:* it is off (`_DEFAULT_ENABLED` is false in
   `fichero-server/src/fichero_server/importers/nlp_draft.py`) and stays off until a person can purge the drafts
@@ -325,7 +367,8 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.originals.missing-check-is-bounded` — **[OK]** (#6828) asking which originals are missing costs
   one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it. *Built:* the engine's half
   (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`); the app asks once per open of the
-  project and again only after a relink, and looks each page up in a set
+  project and again only after a relink, and looks each page up in a set of the project's answer, which a
+  folder's answer in Locate Originals does not replace
   (`fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`).
 - `importer.missing-original-fails-in-words` — **[PARTIAL]** (#5818) a step that needs an original that is not
   there stops with a sentence that names the file and where it was last, and is never a blank page or a silent
@@ -334,7 +377,9 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `fichero-server/tests/unit/jobs/test_a_waiting_run_says_what_it_waits_for_5818.py`); a copy intake whose copy
   fails and a leave-in-place intake of a file that is not there record no page, and a copied page resumed after a
   restart has its thumbnail made from the copy in the project (the three tests at the end of
-  `test_missing_original_fails_in_words_5818.py`). *Not built:* a page whose original is reached only through a
+  `test_missing_original_fails_in_words_5818.py`); a page resumed at open whose original is gone ends its
+  thumbnail job `failed` naming the file and is not queued again at the next open (#5408;
+  `fichero-server/tests/unit/importers/test_resumed_page_without_its_original_says_why_5408.py`). *Not built:* a page whose original is reached only through a
   sandbox bookmark has no test showing it resolves after a restart.
 
 ### Corpora
@@ -467,9 +512,9 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 
 ### Stage 4 — After a page lands
 
-#### Step 4.1 — segmentation is queued at import (#4822)
-- Behaviours: `importer.segmentation-automatic-no-toggle`
-- Tests: new: a page image gets a segmentation job at import with no setting, and a page that already has lines gets none; the new tests are cases in `fichero-server/tests/unit/api/test_post_ingest_derivatives.py`
+#### Step 4.1 — import queues no model work (#4822)
+- Behaviours: `importer.no-model-work-at-import`, `importer.nothing-automatic-audit`
+- Tests: new: a page image gets no segmentation job at import, and a recipe's find-regions step runs Kraken on an imported page; the new tests are cases in `fichero-server/tests/unit/api/test_post_ingest_derivatives.py`
 - Size: M
 
 #### Step 4.2 — the draft purge in the app, then the draft pass on (#4830)

@@ -4,11 +4,19 @@ import fcntl
 import shlex
 import threading
 
+import pytest
+
 from fichero_builder import check_tool, journal
 
 LOGICAL = "/Users/Shared/gate-link"
 REAL = "/Volumes/Ext Disk/fichero gate"  # the symlink's target: a space in a volume name and in a folder name
 BUILD = ("xcodebuild", "-scheme", "S", "-derivedDataPath", "x", "build")
+
+
+@pytest.fixture(autouse=True)
+def _lane_key(monkeypatch):
+    """A train's key skips `build_ios`; another test file may have left one in this thread, so each test here starts as a lane."""
+    monkeypatch.setattr(check_tool, "_KEY", check_tool._PerThread("lane x"))
 
 
 def _cfg():
@@ -209,7 +217,8 @@ def test_a_module_defined_in_both_gate_paths_is_a_stale_cache_and_the_verb_names
 def test_a_jailed_rung_past_its_deadline_is_stopped_by_the_jail_user_when_the_managers_killpg_is_refused(monkeypatch):
     """2026-11-28 11:13: train-20261128-102821 ended "PermissionError: [Errno 1] Operation not permitted", with no path. A jailed
     rung runs under root's sudo, which leads its process group, so the manager's killpg at the deadline was refused. Now the jailed
-    user kills the group's processes it owns; with no jail the refusal is raised, as before."""
+    user kills the group's processes it owns. With no jail (2026-12-13, train-20261213-091544: macOS refuses killpg on a group of
+    zombies) the manager's own child is killed directly, never raised."""
     import subprocess
     import types
     killed = []
@@ -219,11 +228,27 @@ def test_a_jailed_rung_past_its_deadline_is_stopped_by_the_jail_user_when_the_ma
     p = types.SimpleNamespace(pid=4321)
     check_tool._kill_group(p, jail)
     assert killed == [["sudo", "-n", "-u", "fichero-worker", "/bin/kill", "-KILL", "--", "-4321"]]
-    with __import__("pytest").raises(PermissionError):
-        check_tool._kill_group(p, None)
+    own = types.SimpleNamespace(pid=4322, poll=lambda: None, kill=lambda: killed.append("kill"))
+    check_tool._kill_group(own, None)
+    assert killed[-1] == "kill", "no jail: our own child, killed directly"
 
 
 def test_run_command_stops_a_group_past_its_deadline(tmp_path):
     import sys
     r = check_tool.run_command("sleepy", [sys.executable, "-c", "import time; time.sleep(30)"], tmp_path, 0.5, as_jail=False)
     assert r["timed_out"] and not r["ok"] and r["seconds"] < 20
+
+
+def test_a_train_builds_the_mac_only_and_the_daily_builds_carry_the_ios_compile(tmp_path, monkeypatch):
+    """#7183, moved off the train: `build_ios` runs in a lane's build rung, never in a train's; the daily builds run it as `ios`."""
+    ios = ("xcodebuild", "-scheme", "I", "-derivedDataPath", "y", "build")
+    cfg = check_tool.Config(build=BUILD, build_ios=ios, build_paths=("fichero/",), build_remote=f"imac:{LOGICAL}")
+    fake = Fake(monkeypatch, tmp_path)
+    monkeypatch.setattr(check_tool, "_KEY", check_tool._PerThread("train abc"))
+    assert check_tool.build(tmp_path, ["fichero/a.swift"], cfg)["ok"]
+    assert "build-ios" not in [n for n, _ in fake.argvs]
+    monkeypatch.setattr(check_tool, "_KEY", check_tool._PerThread("lane x"))
+    seen = []
+    monkeypatch.setattr(check_tool, "_remote_build", lambda root, c, argv, name: seen.append((name, argv)) or {"ok": True})
+    out = check_tool.daily_builds(tmp_path, cfg)
+    assert [n for n, _ in out] == ["ios"] and seen == [("ios", ios)]

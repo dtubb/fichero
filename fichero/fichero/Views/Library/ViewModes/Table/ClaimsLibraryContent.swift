@@ -52,18 +52,9 @@ struct ClaimsLibraryContent: View {
     /// #4886: when an entity is focused, this pane reads/acts THROUGH the
     /// EXISTING per-library `ClaimStore.loadClaims(forEntity:)`/`.delete` —
     /// never a second loader (the maintainer's standing objection to duplicate
-    /// code paths). Safe today: traced every reader of `claimStore.claims` —
-    /// the ONLY live consumer is the entity digest's `.entity` scope
-    /// (`EntityDigestContent+Provenance.swift`), which is always the SAME
-    /// entity `kgFocusState` names, so sharing the store's one scope is "one
-    /// fetch, two renderers," not a fight. `ClaimStore.loadClaims(forDocument:)`
-    /// has ZERO production callers today — the document Inspector's Knowledge
-    /// tab uses a separate endpoint (`documentKnowledgeGraph`) and its own
-    /// local state, not this store — so there is no `.document`-scope reader
-    /// to collide with. KNOWN CAVEAT (#4913, pre-existing, not introduced
-    /// here): `ClaimStore` is per-LIBRARY but `kgFocusState` is per-WINDOW, so
-    /// two windows on the same library focused on different entities race the
-    /// same shared scope — already true for two Inspectors today.
+    /// code paths). The entity digest reads `claims(for: .entity(id))`, the rows of its own entity, so a
+    /// second window focused on another entity of the same library does not replace them (#4913).
+    /// `ClaimStore.loadClaims(forDocument:)` has no production caller.
     @Environment(ClaimStore.self) private var claimStore: ClaimStore?
     /// Pane-local dismissal of the entity narrowing ("Show All") — deliberately
     /// NOT `kgFocusState.focusedEntityId = nil`, which would blank the

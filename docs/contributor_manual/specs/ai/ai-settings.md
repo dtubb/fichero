@@ -363,7 +363,7 @@ was closed or moved beyond this list).
 
 Every body read fresh at HEAD (2026-09-19), including areas that moved this week: provider
 keys live in section K now; Kraken's runtime is verified working with
-the gap being import-time wiring (`importer.md`'s `importer.segmentation-automatic-no-toggle`,
+the segmenter being a recipe step, not import-time wiring (`importer.md`'s `importer.no-model-work-at-import`,
 #4822); pytz is declared. **No issue among these 24 mentions Kraken, HPC, or remote compute** —
 a negative result stated plainly, not assumed.
 
@@ -778,7 +778,7 @@ There is no shared picker. At least seven implementations render "choose a model
 | **Document island (REFERENCE)** | `Shell/Toolbar/ModelChipToolbarItem.swift` (`ModelChipToolbarItem` + `ModelFamilyMark` + `ModelPickerRow`) | compact chip → popover | selection-aware (vision vs text tier); loads its own provider cache on menu-open |
 | Workflow bar (per step) | `Shell/Toolbar/WorkflowBarModelPicker.swift` (+ `WorkflowBarModelTier`) | Menu | configured tiers first, then provider-grouped, deduped on **provider+model**, vision flag + cost |
 | Settings | `Settings/AI/AIProviders/AIModelSelectionView.swift` (+ `AIModelCatalog`, `ModelRowView`) | full filtered list | filter (capabilities/mode) + sort (cost/…) + search + add-model — a MANAGEMENT view |
-| Chat toolbar | `Chat/ChatViewToolbar.swift` (`ChatModelPicker`) | Menu | its own |
+| Chat toolbar | `Chat/ChatModelPicker.swift` (`ChatModelPicker`) | Menu | its own |
 | Comparison | `Chat/ModelComparison/ModelPickerSheet.swift` | sheet | its own |
 | Workflow node | `Workflow/Nodes/ModelPicker.swift`, `NodeProviderModelSelector.swift` | inline | its own |
 

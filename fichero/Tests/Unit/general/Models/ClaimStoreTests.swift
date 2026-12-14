@@ -212,7 +212,7 @@ final class ClaimStoreTests: XCTestCase {
         XCTAssertEqual(store.claims.first { $0.id == "c2" }?.curationState, .curated)
     }
 
-    func testSetCurationFallsBackToReloadWhenCountIsAmbiguous() async throws {
+    func testSetCurationFetchesTheRequestedRowsByIdWhenCountIsAmbiguous() async throws {
         let store = await Self.storeWithThreeClaims()
         MockTransportURLProtocol.reset([
             Stub(
@@ -222,25 +222,21 @@ final class ClaimStoreTests: XCTestCase {
                 // ambiguous which one id succeeded. Must not guess.
             ),
             Stub(
-                pathContains: "/api/claims", method: "GET", status: 200,
-                body: try! JSONSerialization.data(withJSONObject: [
-                    "items": [
-                        Self.claimJSON(id: "c1", curationState: "curated"),
-                        Self.claimJSON(id: "c2"),
-                        Self.claimJSON(id: "c3")
-                    ],
-                    "count": 3
-                ] as [String: Any])
+                pathContains: "/api/claims/c1", method: "GET", status: 200,
+                body: try JSONSerialization.data(withJSONObject: Self.claimJSON(id: "c1", curationState: "curated"))
+            ),
+            Stub(
+                pathContains: "/api/claims/c2", method: "GET", status: 200,
+                body: try JSONSerialization.data(withJSONObject: Self.claimJSON(id: "c2"))
             )
         ])
 
         try await store.setCuration(claimIds: ["c1", "c2"], to: .curated)
 
-        // The fallback reload's own server response is what decides state
-        // here — not a client-side guess.
         XCTAssertEqual(store.claims.first { $0.id == "c1" }?.curationState, .curated)
         let requests = MockTransportURLProtocol.recorded()
-        XCTAssertEqual(requests.count, 2, "the PATCH plus the fallback reload's GET")
+        XCTAssertEqual(requests.count, 3, "the PATCH plus one GET per requested row, no list GET")
+        XCTAssertFalse(requests.contains { $0.url?.path == "/api/claims" })
     }
 
     // MARK: - merge: not one-item — remove absorbed, splice the fresh survivor
@@ -259,7 +255,7 @@ final class ClaimStoreTests: XCTestCase {
             Stub(pathContains: "/api/kg/claims/merge", method: "POST", status: 200,
                  body: Self.auditJSON(sourceIds: ["c2"], targetId: "c1")),
             Stub(pathContains: "/api/claims/c1", method: "GET", status: 200,
-                 body: try! JSONSerialization.data(withJSONObject: Self.claimJSON(id: "c1", text: "merged text")))
+                 body: try JSONSerialization.data(withJSONObject: Self.claimJSON(id: "c1", text: "merged text")))
         ])
 
         _ = try await store.merge(absorbedIds: ["c2"], into: "c1")
@@ -361,5 +357,21 @@ final class ClaimStoreTests: XCTestCase {
         XCTAssertEqual(store.claims.count, 3, "a patch splices one row, never adds or removes")
         let requests = MockTransportURLProtocol.recorded()
         XCTAssertEqual(requests.count, 1, "only the PATCH — no list re-fetch")
+    }
+
+    func testPatchOfAClaimOutsideTheScopeLeavesTheListAndStartsNoFetch() async throws {
+        let store = await Self.storeWithThreeClaims()
+        MockTransportURLProtocol.reset([
+            Stub(
+                pathContains: "/api/claims/elsewhere", method: "PATCH", status: 200,
+                body: try JSONSerialization.data(withJSONObject: ["id": "elsewhere", "text": "edited"] as [String: Any])
+            )
+        ])
+
+        let updated = try await store.patch(claimId: "elsewhere", text: "edited")
+
+        XCTAssertEqual(updated.id, "elsewhere")
+        XCTAssertEqual(store.claims.map(\.id), ["c1", "c2", "c3"])
+        XCTAssertEqual(MockTransportURLProtocol.recorded().count, 1, "only the PATCH")
     }
 }

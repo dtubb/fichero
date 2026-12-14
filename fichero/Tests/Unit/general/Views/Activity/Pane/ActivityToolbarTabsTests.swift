@@ -50,6 +50,14 @@ struct ActivityToolbarTabsTests {
         #expect(ActivityPane.whereLine(row).isEmpty)
         row.runsOn = "cluster"
         #expect(ActivityPane.whereLine(row) == "Cluster")
+        row.remoteTarget = "huggingface-jobs"
+        #expect(ActivityPane.whereLine(row) == "Hugging Face Jobs")
+        row.remoteTarget = "narval"
+        #expect(ActivityPane.whereLine(row) == "narval")
+        row.remoteTarget = nil
+        row.runsOn = "cloud"
+        #expect(ActivityPane.whereLine(row) == "Cloud")
+        row.runsOn = "cluster"
         row.costEstimateUsd = 1.2
         #expect(ActivityPane.toFinishLine(row) == "~$1.20")
         row.phase = .done

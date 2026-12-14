@@ -114,13 +114,14 @@ final class EntityService {
     /// Body-pass citation usages for a document. These rows join an extracted
     /// citation marker to the KG claim it supports.
     func citationUsages(
-        sourceDocumentId: String
+        sourceDocumentId: String,
+        ids: [String]? = nil
     ) async throws -> [EntityCitationUsage] {
         // Through the generated op (centralized transport) — dates decode via the
         // client's `LenientISO8601DateTranscoder`, the same one every other
         // generated call already uses for `DocumentCitation` / `KnowledgeClaim`.
         let response = try await client.api.listCitationUsagesApiCitationUsagesGet(
-            query: .init(sourceDocumentId: sourceDocumentId)
+            query: .init(sourceDocumentId: sourceDocumentId, ids: ids)
         )
         switch response {
         case .ok(let okResponse):

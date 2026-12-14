@@ -141,25 +141,39 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `fichero/Tests/Unit/general/Models/AnnotationStoreTests.swift::testACreatedEventFetchesTheNamedAnnotationByIdAndSplicesIt`.
 - `observable.kg-stores-splice-events` — **[PARTIAL]** (#7235) `ClaimStore`, `CitationStore`, `ReferenceStore` and
   `InterpretationStore` apply a `created`, `updated`, `merged` or `linked` event to the named rows alone. *Built:*
-  `ClaimStore.apply` removes the claims a `deleted` event names. *Not built:* the other verbs reload the scope.
+  an event carries `row_kind`; the claim, citation, reference, interpretation and action lists take repeated `ids`;
+  each store's `apply` fetches the named ids in one request and splices them, and removes the ids a `deleted` event
+  names (a `merged` event also drops the named ids the server no longer returns). `CitationStore` has one `row_kind`
+  ("citation") for inbound, outbound and usage rows. *Not built:* `kg/curation_rules.py` emits `claim.updated`
+  without `claim_ids`, so `ClaimStore` only bumps `changeToken` for it. *Not tested:* Swift tests exist for
+  `CitationStore` only (`fichero/Tests/Unit/general/Models/CitationStoreSpliceTests.swift`); the claim, reference and
+  interpretation splices have none.
 - `observable.change-stream-applies-granularly` — **[PARTIAL]** (#7236) no store's `apply(_:)` reloads its scope for
   an event that names its rows. The last two, `ActionStore.apply` and `ResearchStore.apply`, splice, and the
-  allowlist holds no `apply` entry.
+  allowlist holds no `apply` entry. *Built:* research events splice by `row_kind` (project, plan, task, step, source,
+  note, checklist); `fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py::test_real_allowlist_holds_no_apply_entry`
+  holds the allowlist. *Not built:* no Swift test covers the action or research splice.
 
 ### A mutator splices
 
-- `observable.kg-store-mutators-splice` — **[PARTIAL]** (#7237) the knowledge-graph stores' own mutators splice the
-  one row they changed. *Built:* `ClaimStore.delete`, `.link`, `.merge` and `InterpretationStore.create`. *Not
-  built:* `ClaimStore.setCuration` and `.patch`, `CitationStore.associate`, `ReferenceStore.runExtractor`,
-  `.patchReference` and `.resolveReference`, `InterpretationStore.update`.
+- `observable.kg-store-mutators-splice` — **[OK]** (#7237) the knowledge-graph stores' own mutators splice the
+  one row they changed. *Built:* `ClaimStore.delete`, `.link`, `.merge`, `.setCuration` and `.patch`,
+  `CitationStore.associate`, `ReferenceStore.runExtractor`, `.patchReference` and `.resolveReference`,
+  `InterpretationStore.create` and `.update`. None calls `reload()`; a row absent from the list is left absent, and
+  `setCuration` with an ambiguous server count fetches each requested row in the list by id. *Tests:*
+  `fichero/Tests/Unit/general/Models/ClaimStoreTests.swift`,
+  `fichero/Tests/Unit/general/Models/KGStoreMutatorSpliceTests.swift`,
+  `fichero/Tests/Unit/general/Models/InterpretationStoreTests.swift`.
 - `observable.action-and-backup-store-mutators-splice` — **[PARTIAL]** (#7238) `ActionStore.createAction`,
   `.deleteAction` and `.importAction`, `BackupStore.create` and `.delete`, `AuditStore.undo`,
-  `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed. *Not built:* all eight
-  reload or reassign today.
+  `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed. *Built:* all but
+  `AuditStore.undo`. *Not built:* `AuditStore.undo` reloads: the undo writes a new audit row whose id only the
+  `X-Fichero-Audit-Ids` header names, and no route returns one audit row by id.
 - `observable.people-and-library-store-mutators-splice` — **[PARTIAL]** (#7239) `UsersStore.createUser`,
   `.createInvite`, `.setActive` and `.revokeInvite`, `KnownLibraryRegistryStore.remove` and `.noteOpenedLibrary`,
-  `KeptExportStore.preview` and `ModelsWindowStore.addByAddress` splice the one row they changed. *Not built:* all
-  eight reload or reassign today.
+  `KeptExportStore.preview` and `ModelsWindowStore.addByAddress` splice the one row they changed. *Built:* all but
+  `ModelsWindowStore.addByAddress`. *Not built:* `addByAddress` reloads the finder: the engine answers with the new
+  card's key only and no route returns one candidate by key.
 - `observable.store-mutator-updates-in-place` — **[PARTIAL]** (#7261) every non-private method of a store, other
   than its load, reload and refresh family, updates the item it changed in place: it never calls its own reload and
   never reassigns the whole collection. The rule is structural (every method is scanned whatever its name) and new
@@ -174,19 +188,34 @@ Each of these is two live paths doing one job. The first stage keeps one and del
 
 - `data.store-wraps-app-endpoints` — **[PARTIAL]** (#3677) every operation the app's views reach has a store
   accessor, and an operation no view reaches says so. *Built:* `scripts/check_endpoint_coverage_matrix.py` holds the
-  store-missing count to a baseline that only shrinks (324 of 1,035 operations at this review). *Not built:* the 324
-  are not sorted into engine-only (allowlisted with a reason) and reached-by-a-view (wrapped).
+  operations no Swift code names to a ledger (`scripts/check_endpoint_coverage_matrix_known_gaps.json`) in which every
+  entry has a class (`app-todo`, `not-for-app`, `merge`, `remove`) and the fields that class needs
+  (`TestEveryLedgerEntryHasAClassAndItsFields`); the guard exits 0. *Not built:* the 113 `app-todo` entries have no
+  store accessor yet, so no view reaches them; wrapping them is open under #3677.
 
 ### Knowledge-graph panes (tier 6 work in this milestone)
 
 - `observable.claim-store-scope-is-per-window` — **[GAP]** (#4913) two windows on one library each hold their
   own claim scope and claims, so one window's entity focus never replaces the other's rows. Today `ClaimStore` is
   one instance per library (`LibraryManager`) with one `scope`. Still wanted: it is a wrong-data fault, not a
-  refactor.
-- `observable.kg-web-pane-refreshes-on-mutation` — **[GAP]** (#1857) `DocumentKGWebPane` observes the claim and
+  refactor. *Built:* `ClaimStore` is still one instance per library, but it keeps the rows of every scope it loaded
+  (`claims(for:)`); the entity digest reads its own entity's scope, the mutators and the `deleted` event splice every
+  loaded scope, and `reload()` re-reads every loaded scope. `claims` and `scope` still name the scope loaded last,
+  also when a load is served from the cache. At most `ClaimStore.maxLoadedScopes` (8) scopes are kept; the least
+  recently used is dropped. *Tests:* `ClaimStoreGraphTests.testTwoScopesLoadedAtOnceEachReadTheirOwnClaims`,
+  `ClaimStoreGraphTests.testACachedLoadMakesItsScopeCurrent`,
+  `ClaimStoreGraphTests.testTheLeastRecentlyUsedScopeIsEvictedBeyondTheCap`,
+  `ClaimStoreRoutingTests.testEntityDigestReadsItsOwnScopeNotTheLastLoadedOne`. The Swift tests were not built or run.
+- `observable.kg-web-pane-refreshes-on-mutation` — **[PARTIAL]** (#1857) `DocumentKGWebPane` observes the claim and
   entity stores' change token and, when a merge, split, edit or delete lands from any window, re-injects through its
   JS API with no page reload. Today the pane reacts to selection, route and theme only. Still wanted: the pane is
-  the one knowledge-graph surface that goes stale after a merge.
+  the one knowledge-graph surface that goes stale after a merge. *Built:* the Reader page swaps its entities and
+  claims in place on `window.fichero.refreshKnowledge` (`document_view.html`, proved by
+  `tests/unit/api/test_reader_refresh_knowledge.py`); `DocumentKGWebPaneCoordinatorMacOS.followKnowledgeStores`
+  observes `claimStore.changeToken` and `entityStore.rowsRevision` and, 300 ms after the last change, evaluates
+  `DocumentKGPaneRoute.refreshKnowledgeScript` once, never `webView.reload()`
+  (`DocumentKGPaneRouteTests.testKnowledgeMutationRefreshesThePageInPlace`, a source check; the Swift tests were not
+  built or run). *Not built:* the "single click selects, double click opens" comment on #1857.
 
 ### Acceptance (end to end, on a scratch library)
 

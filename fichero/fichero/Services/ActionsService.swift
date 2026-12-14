@@ -16,23 +16,15 @@ import OSLog
 /// inherited unchanged, so there is no duplicate URLSession glue.
 @MainActor
 final class ActionsService: ActionLibraryService {
-    /// Create an action, then refresh the published `actions` list so list views
-    /// pick up the new entry (matches the former `ActionsService` behaviour).
-    override func createAction(_ request: CreateActionRequest) async throws -> ActionItem {
-        let action = try await super.createAction(request)
-        await loadActions()
-        return action
-    }
-
     /// Record use — `actionId:`-labelled variant for existing call sites.
     func recordUse(actionId: String) async {
         await recordUse(actionId)
     }
 
-    /// Delete by `id:` then refresh the published `actions` list.
+    /// Delete by `id:`. The published `actions` list is not re-fetched; `ActionStore`
+    /// removes the row from its own list.
     func deleteAction(id: String) async throws {
         try await deleteAction(id)
-        await loadActions()
     }
 
     /// Get by `id:`, throwing instead of returning `nil`.
@@ -48,11 +40,9 @@ final class ActionsService: ActionLibraryService {
         try await exportAction(id)
     }
 
-    /// Import from JSON (always with a fresh id), then refresh `actions`.
+    /// Import from JSON (always with a fresh id).
     func importAction(json: String) async throws -> ActionItem {
-        let action = try await importAction(json, newId: true)
-        await loadActions()
-        return action
+        try await importAction(json, newId: true)
     }
 }
 

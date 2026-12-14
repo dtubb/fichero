@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import subprocess
+import time
 import types
 
 import pytest
@@ -272,6 +273,10 @@ def test_the_trains_swift_tests_are_red_only_for_cases_that_pass_on_the_base_whi
     assert not ok and "failing: SegmentToolTests.drawsABox()" in out and "2 known base reds left out" in out
     assert runs == [1], "the base ran once for its sha"
     ok, out = train.against_base(known, "RED as it was", "c" * 40, lambda: {"ok": False, "not_run": True})
+    assert ok is None, "entries recorded on the base b are stale on the base c: the base runs (here it could not)"
+    ok, out = train.against_base(known, "RED as it was", "b" * 40, lambda: {"ok": False, "not_run": True}, ["FicheroTests/Other"])
+    assert ok and "known reds" in out, "cases already on base-reds.json are base reds: no base run"
+    ok, out = train.against_base(["NewTests.fresh()"], "RED as it was", "c" * 40, lambda: {"ok": False, "not_run": True})
     assert ok is None and "did not run" in out, "a base that could not run judges nothing: the rung is held"
 
 
@@ -774,8 +779,9 @@ def test_base_reds_are_named_kept_with_their_first_seen_time_alerted_once_after_
     assert len(alerts) == 1 and "NavTests.testBack()" in _json.dumps(alerts[0]), "ONE alert"
     brief = (journal.STATE / "base-reds-brief.md").read_text()
     assert "`NavTests.testBack()` in `fichero/FicheroTests/NavTests.swift`: " in brief and "XCTAssertEqual failed" in brief
-    train.against_base(["PaneTests.testClose()"], out, "b3", lambda: {"ok": False, "failing": ["PaneTests.testClose()"]}, ["FicheroTests/NavTests", "FicheroTests/PaneTests"])
-    assert set(_json.loads((journal.STATE / "base-reds.json").read_text())) == {"PaneTests.testClose()", "_alerted"}, "NavTests passed on b3: cleared"
+    train.against_base(["PaneTests.testClose()", "OtherTests.x()"], out, "b3", lambda: {"ok": False, "failing": ["PaneTests.testClose()", "OtherTests.x()"]},
+                       ["FicheroTests/NavTests", "FicheroTests/PaneTests", "FicheroTests/OtherTests"])
+    assert set(_json.loads((journal.STATE / "base-reds.json").read_text())) == {"PaneTests.testClose()", "OtherTests.x()", "_alerted"}, "NavTests passed on b3: cleared"
     train.against_base(["X.y()"], out, "b4", lambda: {"ok": False, "failing": ["X.y()"]}, ["FicheroTests/X"])
     assert "PaneTests.testClose()" in _json.loads((journal.STATE / "base-reds.json").read_text()), "a base that did not run its suite clears nothing"
 
@@ -949,6 +955,33 @@ def test_the_guards_rung_keeps_the_known_gap_rows_a_step_adds_for_its_own_new_en
         assert ok and (set(seen[-1]) - {"GET /old"} == set(rows)) is kept, (rows, seen[-1])
 
 
+def test_the_guards_rung_judges_a_step_with_the_guard_data_its_approve_keeps_and_without_one_the_pinned_copy(tmp_path, monkeypatch):
+    """#7728: a step green at guards on its approved guard data went red in the train, which laid the pinned copy over the candidate."""
+    import json
+    from pathlib import Path
+    from fichero_builder import check_tool, journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r = tmp_path / "r"
+    (r / "scripts").mkdir(parents=True)
+    g = lambda *a: subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    data = "scripts/check_x_known_gaps.json"
+    (r / "harness.toml").write_text('[check]\ncheck_paths = ["scripts/", "harness.toml"]\nguard_glob = "scripts/check_*.py"\n')
+    (r / "scripts/check_x.py").write_text("")
+    (r / data).write_text(json.dumps({"GET /old": "#1"}))
+    g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    subprocess.run(["git", "clone", "-q", str(r), str(tmp_path / "pinned")], check=True)
+    (r / data).write_text(json.dumps({"GET /old": "#1", "GET /seeded": "#2"}))
+    g("commit", "-qam", "step")
+    h = g("rev-parse", "HEAD")
+    seen = []
+    monkeypatch.setattr(check_tool, "guards", lambda tree, cfg, files: seen.append(json.loads((Path(tree) / data).read_text())) or {"ok": True, "results": []})
+    for approved, want in (({}, {"GET /old"}), ({h: (data,)}, {"GET /old", "GET /seeded"})):
+        merge, rung, _for = train.real_runners(r, "integration", str(tmp_path / "pinned"), "t-1", base=base, guard_data=approved)
+        cand, _bad = merge([h])
+        assert rung("guards", cand)[0] and set(seen[-1]) == want, (approved, seen[-1])
+
+
 def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, **cfg_kw):
     """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
     import subprocess as sp
@@ -1087,6 +1120,7 @@ def test_a_wide_swift_red_with_no_suite_read_runs_the_same_selection_once_on_the
     ran.clear()
     ok, said, facts = train.swift_judge(r, "tail", "b1", "FicheroTests", base({"ok": True}), selection=sel, time_left=1000)
     assert ok is None and ran == [] and facts["base_red"], "the base's kept run is read back: a later train on that base runs no base"
+    (tmp_path / train.BASE_REDS).unlink()  # the listed cases are base reds without a base run: this one is judged by a base that ran
     ok, said, facts = train.swift_judge(r, "tail", "b5", "FicheroTests", base({"ok": False, "failing": ["case 1 works"], "failures": 1}),
                                         selection=sel, time_left=1000)
     assert ok is False and ran == [sel] and not facts.get("base_red"), "one base red never hides the candidate's 59 new reds"
@@ -1610,3 +1644,66 @@ def test_the_train_prune_keeps_a_red_the_tip_run_wrote_for_another_plan_and_clea
         "NavTests.testC()": {"first_seen": 1.0, "line": "l", "base": "b"}}))
     train.base_reds_seen([], None, "", "b2", now=2.0)  # a base run that ran everything and saw no red
     assert set(_json.loads((tmp_path / "base-reds.json").read_text())) == {"UITests.testA()", "_alerted"}
+
+
+def test_a_rung_thread_stuck_past_the_deadline_ends_the_train_timeout_not_a_silent_wait(monkeypatch):
+    """#7730 (trains 20261213-054927 and -071119): reds_of joined its rung threads with no limit, so one stuck rung hung the train
+    until the loop's 75-min kill. Past the deadline the train ends `timeout` while the stuck thread is still out."""
+    import threading
+    release = threading.Event()
+
+    def rung(name, cand, only=(), retry=False):
+        if name == "unit":
+            release.wait(30)
+        return True, f"{name} ok"
+    t0 = time.time()
+    try:
+        res = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda heads: ("c", {}), rung=rung, rungs_for=lambda hs: ["guards", "unit"],
+                              tid="t", deadline=time.time() + 1.5, python_at_once=True)
+    finally:
+        release.set()
+    assert res.result == "timeout" and res.again == ["l/a"] and time.time() - t0 < 10, (res.result, time.time() - t0)
+
+
+def test_a_base_swift_run_that_cannot_get_the_build_lock_by_the_deadline_is_held_with_the_reason_never_red(monkeypatch, tmp_path):
+    """#7730: train-20261213-071119's swift-tests red at 07:39 was judged on the base, whose run waited on the build lock with no
+    deadline (lane checks kept taking it) until 08:15. A lock held by another holder now ends the base run at the train's deadline:
+    the base did not run, the rung is held (no step sent back), and the row says why."""
+    import fcntl
+    from fichero_builder import check_tool
+    lock = tmp_path / "build.lock"
+    red = {"ok": False, "failing": ["FicheroTests/SegmentToolTests/draw()"], "failures": 1, "results": [{}], "stdout_tail": "1 failed"}
+    rung, head, _ = _real_rung(monkeypatch, tmp_path, [], real_kw={"deadline": time.time() + 1.5, "python_at_once": True},
+                               build_lock=str(lock), swift_test_target="FicheroTests")
+    calls = []
+
+    def swift_tests(tree, c, sel, left, **_k):
+        calls.append(sel)
+        if len(calls) == 1:
+            return red
+        with check_tool.build_lock(c):  # the base run's build: as _remote_build takes it
+            return {"ok": True, "results": [{}]}
+    monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
+    with open(lock, "a") as other:
+        fcntl.flock(other, fcntl.LOCK_EX)  # a lane's build holds it throughout
+        t0 = time.time()
+        ok, out = rung("swift-tests", head)
+    assert ok is None and "build lock" in out and "did not run" in out and len(calls) == 2, out
+    assert time.time() - t0 < 6, "ends at the deadline, not when the lock frees"
+    assert getattr(check_tool.TRAIN_LIMIT, "at", None) is None
+
+
+def test_the_committed_swift_smoke_names_existing_suites_and_runs_for_a_diff_with_no_affected_suite(monkeypatch, tmp_path):
+    """#6589: the committed [check].swift_smoke is 2-4 suites that exist under swift_test_dir, and a compiled Swift diff with no affected suite runs them, not a hold."""
+    from pathlib import Path
+
+    from fichero_builder import check_tool
+    root = Path(__file__).resolve().parents[2]
+    cfg = check_tool.load(root)
+    assert 2 <= len(cfg.swift_smoke) <= 4
+    for ident in cfg.swift_smoke:
+        target, _, suite = ident.partition("/")
+        assert target == cfg.swift_test_target
+        assert any(f"class {suite}:" in p.read_text() for p in (root / cfg.swift_test_dir).rglob("*.swift")), ident
+    ok, _out, row, ran = _empty_selection_rung(monkeypatch, tmp_path, "fichero/client/ContractIdentity.generated.swift", swift_smoke=cfg.swift_smoke)
+    assert ran == [list(cfg.swift_smoke)] and ok is True and row["selection"].startswith("no suite affected: the smoke set")

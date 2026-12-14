@@ -1,0 +1,2 @@
+close #7121 done : 5853a682cc makes the six silent view catches show an alert and empties the guard's per-file allowance; test fichero-server/tests/unit/scripts/test_check_no_silent_catch_in_views_7109.py; affordances.failure.no-silent-catch is [OK].
+close #7122 done : 5853a682cc routes a failed layout-order delete (picker and Inspector Delete Pass) through OrderDeletion.run to an alert; test fichero/Tests/Unit/general/Models/ReadingOrder/DeleteOrderFailureTests.swift; affordances.failure.delete-order-alerts is [OK] (040552a674).

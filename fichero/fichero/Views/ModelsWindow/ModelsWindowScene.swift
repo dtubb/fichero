@@ -1,7 +1,7 @@
 #if os(macOS)
 import SwiftUI
 
-/// The Models and Cluster window's scene (`models.window.is-activitys-shape`, #6588): one `Window`, so there is one copy.
+/// The Models and Providers window's scene (`models.window.is-activitys-shape`, #6588): one `Window`, so there is one copy.
 /// Its commands are removed (#4331); the main scene's Window
 /// menu opens it, and only three scenes replace `.newItem`.
 struct ModelsWindowScene: Scene {
@@ -10,7 +10,7 @@ struct ModelsWindowScene: Scene {
     let observer: WorkflowExecutionObserver
 
     var body: some Scene {
-        Window("Models & Cluster", id: ModelsWindowModel.windowID) {
+        Window("Models & Providers", id: ModelsWindowModel.windowID) {
             ModelsWindow()
                 .environment(appState)
                 .environment(libraryManager)

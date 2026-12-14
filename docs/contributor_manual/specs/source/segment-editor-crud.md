@@ -698,7 +698,7 @@ The window test last, on the engine harness, its three cases in the order a pers
 - Size: M
 
 Design review 2026-12-10; DRAFT until the owner rules. Engine first (the names table served with the readings), then
-the labels. After `recipe-designer.md` Step 20.1 for the step names and Step 20.2 for the translation's language;
+the labels. What that table holds for the readings a recipe makes is `processing-model.md`, section C. After `processing-model.md` Step 1.1 for the step names and `recipe-designer.md` Step 20.2 for the translation's language;
 showing a translation beside its lines stays Steps 1.17, 1.24 and 1.27.
 
 ## Open questions

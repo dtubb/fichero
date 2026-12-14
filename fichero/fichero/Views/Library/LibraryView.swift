@@ -44,6 +44,8 @@ struct LibraryView: View {
     /// …), published by `ContentView.paneNodeView`; nil outside a workspace. Preferred over the
     /// window's global mode, but a per-pane override the user set still wins.
     @Environment(\.paneLibraryLayout) var paneLibraryLayout
+    /// The Trash this pane is listing, or nil for a folder. Non-nil is read-only (`safety.trash.opens-like-any-folder`).
+    @Environment(\.libraryTrash) var libraryTrash
     /// What THIS pane shows: its own user override, else the workspace's requested layout, else the
     /// window's mode.
     var displayMode: ViewDisplayMode { paneDisplayModeOverride ?? paneLibraryLayout ?? defaultDisplayMode }

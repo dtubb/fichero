@@ -1610,6 +1610,34 @@ function pagePayloadFromView(html, pageId) {
     return pages.find((page) => page.id === pageId) || null;
 }
 
+// A curation change made anywhere (merge, split, edit, delete of an entity or a claim, #1857): the app tells the
+// page, which reads its own view again and swaps the entities and claims in place, then redraws the panels
+// that show them. No page reload: the scroll, the caret and the tab stay. Resolves false when the view could
+// not be read; the page then keeps what it shows.
+function arrayFromView(html, name) {
+    const match = new RegExp(`const ${name} = (\\[.*\\]);\\n`).exec(html);
+    return match ? JSON.parse(match[1]) : null;
+}
+
+async function refreshKnowledge() {
+    const response = await fetch(location.pathname + location.search, { headers: sourceHeaders() });
+    if (!response.ok) return false;
+    const html = await response.text();
+    const freshEntities = arrayFromView(html, "entities");
+    const freshClaims = arrayFromView(html, "claims");
+    if (!freshEntities || !freshClaims) return false;
+    entities.splice(0, entities.length, ...freshEntities);
+    claims.splice(0, claims.length, ...freshClaims);
+    if (!claims.some((claim) => claim.id === state.activeClaimId)) state.activeClaimId = null;
+    if (!entities.some((entity) => entity.id === state.activeEntityId)) state.activeEntityId = null;
+    renderDigest();
+    renderGraph();
+    renderTimeline();
+    renderMap();
+    updateTranscriptHighlight();
+    return true;
+}
+
 // Where the caret goes: the same distance into the same line, in the page's NEW offsets. Null
 // when the line is gone from the map (a move that removed it is not a move).
 function caretAfterMove(oldLines, newLines, segmentId, oldOffset) {
@@ -2961,6 +2989,12 @@ window.fichero = {
     // the caller reloads then.
     refreshPage(pageId) {
         return refreshPage(pageId);
+    },
+
+    // After a merge, split, edit or delete of an entity or a claim (#1857): re-read the entities and claims
+    // and redraw the panels in place. Resolves false when the view could not be read.
+    refreshKnowledge() {
+        return refreshKnowledge();
     },
 
     // Each region's block of lines, ruled in its hue down its leading edge (#5426): [{segmentIds, hue}],

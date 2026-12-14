@@ -145,7 +145,7 @@ extension EntityDigestContent {
         // environment (the digest also renders in panes that don't carry it).
         if let claimStore {
             await claimStore.loadClaims(forEntity: entityId, force: true)
-            claims = claimStore.claims
+            claims = claimStore.claims(for: .entity(entityId))
         } else {
             do {
                 claims = try await entityService.listClaims(entityId: entityId, limit: 500)

@@ -11,8 +11,8 @@ from fichero_builder import console, eta, journal
 TODAY = "2026-11-28"
 
 
-def issues(open_n, closed_a_day, opened_a_day=0, milestone="m", days=14):
-    back = eta._days_back(TODAY, days)
+def issues(open_n, closed_a_day, opened_a_day=0, milestone="m", days=14, today=TODAY):
+    back = eta._days_back(today, days)
     out = [{"milestone": milestone, "created": "2026-09-01", "closed": ""} for _ in range(open_n)]
     out += [{"milestone": milestone, "created": "2026-09-01", "closed": d} for d in back for _ in range(closed_a_day)]
     out += [{"milestone": milestone, "created": d, "closed": d} for d in back for _ in range(opened_a_day)]  # opened and closed the same day: net 0
@@ -81,7 +81,8 @@ def test_the_console_works_it_out_in_the_background_and_writes_the_days_estimate
 
 def test_builder_eta_line_reads_github_when_no_console_answers(tmp_path, monkeypatch, capsys):
     from fichero_builder import __main__ as cli
-    monkeypatch.setattr(eta, "fetch", lambda root, gh="gh": issues(30, 3))
+    # the CLI estimates against the real date, so the closes sit in the 14 days before it, not before TODAY
+    monkeypatch.setattr(eta, "fetch", lambda root, gh="gh": issues(30, 3, today=time.strftime("%Y-%m-%d")))
     monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(OSError("no console")))
     monkeypatch.setattr("sys.argv", ["builder", "eta", "--line", "--state", str(tmp_path), "--root", str(tmp_path)])
     assert cli.main() == 0

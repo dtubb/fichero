@@ -339,7 +339,7 @@ def repository_listing() -> dict[str, dict[str, object]]:
 
 #: A Kraken reader hosted on Hugging Face (`library_name: kraken`): `kraken-hf-<owner>--<repo>`
 #: (`source.onboard.model-search-kraken-on-hub`).
-_HUB_READER = re.compile(r"^kraken-hf-([A-Za-z0-9_.-]+?)--([A-Za-z0-9_.-]+)$")
+_HUB_READER = re.compile(r"^kraken-hf-([A-Za-z0-9_.-]{1,96}?)--([A-Za-z0-9_.-]{1,96})$")
 
 
 def reader_id_for_hub(repo: str) -> str:
@@ -608,6 +608,21 @@ def kraken_need_bytes() -> int:
     resident (`kraken_models_resident`), the cold-load figure (`_kraken_memory_need_bytes`, 2.5 GB) otherwise. For work
     that IS the next Kraken page only: the page guard, the page fan-out, the reader's batch and `model_need` for a
     loaded Kraken. NOT the shared floor other heavy work asks (`throttle.heavy_work_need_bytes` stays cold)."""
+    return max(_page_need_bytes(), _reader_peak_bytes())
+
+
+def _reader_peak_bytes() -> int:
+    """The measured peak of the reader the next call reads with (`readers.memory.guard-knows-the-reader`): its card's
+    `memory_gb`; 0 when the call names no reader or no shipped card names it, or the environment sets the figure."""
+    path = _WANTED.get().get("read")
+    if not path or os.environ.get(_MEMORY_NEED_ENV_VAR):
+        return 0
+    from fichero_server.recipes.cards import reader_peak_bytes
+
+    return reader_peak_bytes(path) or 0
+
+
+def _page_need_bytes() -> int:
     cold = _kraken_memory_need_bytes()
     megapixels = _PAGE_MEGAPIXELS.get()
     if megapixels is not None and not os.environ.get(_MEMORY_NEED_ENV_VAR):  # the page's own size, not the flat figure

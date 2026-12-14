@@ -137,12 +137,18 @@ import Testing
         )[0]
     }
 
-    @Test func aProviderWithoutAKeyOffersSaveOnly() {
-        #expect(ModelsProviderRules.keyActions(row(hasKey: false)) == ["Save to Keychain"])
+    /// `models.providers.key-saves-on-paste`: pasting saves, so a provider without a key offers no button at all.
+    @Test func aProviderWithoutAKeyOffersNoButtonBecausePastingSaves() {
+        #expect(ModelsProviderRules.keyActions(row(hasKey: false)).isEmpty)
     }
 
-    @Test func aProviderWithAKeyOffersReplaceRemoveAndTest() {
-        #expect(ModelsProviderRules.keyActions(row(hasKey: true)) == ["Replace Key", "Remove Key", "Test"])
+    /// Editing the field replaces the key and a saved key is tested by itself, so Remove Key is the one action left.
+    @Test func aProviderWithAKeyOffersRemoveKeyOnly() {
+        #expect(ModelsProviderRules.keyActions(row(hasKey: true)) == ["Remove Key"])
+    }
+
+    @Test func aProviderNotAddedOffersNone() {
+        #expect(ModelsProviderRules.keyActions(row(added: false, hasKey: true)).isEmpty)
     }
 
     @Test func aProviderThatTakesNoKeyOffersNone() {
@@ -163,6 +169,19 @@ import Testing
         #expect(ModelsProviderRules.runtimeControls(local("whisper")) == .models)
         #expect(ModelsProviderRules.runtimeControls(local("ollama")) == ModelsProviderRules.RuntimeControls.none)
         #expect(ModelsProviderRules.runtimeControls(local("openai", local: false)) == ModelsProviderRules.RuntimeControls.none)
+    }
+
+    /// `models.providers.about-and-link`: the catalog's about, maker and homepage reach the row the page draws.
+    @Test func aRowCarriesWhatItIsWhoMakesItAndItsPage() {
+        var line = ModelsProviderRules.CatalogLine(type: "kraken", name: "Kraken", summary: "", isLocal: true, isBuiltin: false,
+                                                   hasKey: false)
+        line.about = "Reads historical handwriting."
+        line.madeBy = "Benjamin Kiessling and contributors"
+        line.homepage = "https://kraken.re"
+        let row = ModelsProviderRules.rows(catalog: [line], added: [])[0]
+        #expect(row.about == "Reads historical handwriting.")
+        #expect(row.madeBy == "Benjamin Kiessling and contributors")
+        #expect(row.homepage == "https://kraken.re")
     }
 
     @Test func whereItRunsIsInWords() {

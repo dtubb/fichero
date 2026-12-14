@@ -91,7 +91,7 @@ final class UsersStore {
         }
     }
 
-    /// Create an account (owner-only on the engine). Reloads the list on success.
+    /// Create an account (owner-only on the engine). Splices the returned row.
     /// Throws `UsersStoreError` with the engine's message on 4xx so the caller
     /// can surface it (e.g. 409 "username already exists").
     func createUser(
@@ -108,14 +108,16 @@ final class UsersStore {
                 isOwner: isOwner
             ))
         )
-        guard case .ok = response else {
+        guard case .ok(let okResponse) = response else {
             throw Self.error(from: response)
         }
-        await reload()
+        let created = try okResponse.body.json
+        users.removeAll { $0.id == created.id }
+        users.append(created)
     }
 
     /// Enable/disable an account (owner-only). Disabling also revokes the
-    /// account's sessions server-side. Reloads the list on success.
+    /// account's sessions server-side. Splices the returned row.
     func setActive(userId: String, active: Bool) async throws {
         let response = try await client.api.updateUserApiUsersUserIdPatch(
             .init(
@@ -123,10 +125,14 @@ final class UsersStore {
                 body: .json(.init(active: active))
             )
         )
-        guard case .ok = response else {
+        guard case .ok(let okResponse) = response else {
             throw Self.error(from: response)
         }
-        await reload()
+        let updated = try okResponse.body.json
+        if let index = users.firstIndex(where: { $0.id == updated.id }) {
+            users[index] = updated
+        }
+        if currentUser?.id == updated.id { currentUser = updated }
     }
 
     /// The owner of this Mac chooses their password (`sharing.multiuser-off-says-so`: before Multi-user can be turned on),
@@ -163,7 +169,7 @@ final class UsersStore {
 
     /// Mint an invite (owner-only). Returns the mint payload (invite + token +
     /// `fichero://invite?token=…` redemption URL) so the caller can present the
-    /// link/QR to hand over. Reloads the pending list on success.
+    /// link/QR to hand over. Appends the minted invite to the pending list.
     func createInvite(username: String, displayName: String?) async throws
         -> Components.Schemas.InviteMintResponse {
         let response = try await client.api.createInviteApiAuthInvitesPost(
@@ -173,11 +179,12 @@ final class UsersStore {
             throw Self.error(from: response)
         }
         let mint = try okResponse.body.json
-        await loadInvites()
+        invites.removeAll { $0.id == mint.invite.id }
+        invites.append(mint.invite)
         return mint
     }
 
-    /// Revoke a pending invite by id (owner-only). Reloads the list on success.
+    /// Revoke a pending invite by id (owner-only). Splices the returned row.
     func revokeInvite(id: String) async throws {
         let response = try await client.api.revokeInviteApiAuthInvitesInviteIdRevokePost(
             .init(path: .init(inviteId: id))
@@ -185,7 +192,7 @@ final class UsersStore {
         guard case .ok = response else {
             throw Self.error(from: response)
         }
-        await loadInvites()
+        invites.removeAll { $0.id == id }
     }
 
     /// Force a reload even while a prior load is settling (mutations bypass the

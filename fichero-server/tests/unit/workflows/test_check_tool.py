@@ -579,6 +579,73 @@ def test_the_deleted_module_rule_matches_the_full_module_path_never_a_same_named
     assert ct.weakened_by_a_deleted_module(tmp_path, base, "HEAD", "test_a.py", gone), "its tests called pkg_a.models"
     assert not ct.weakened_by_a_deleted_module(tmp_path, base, "HEAD", "test_b.py", gone), "pkg_b.models is still there"
 
+def test_a_test_of_a_deleted_symbol_or_route_is_excused_only_when_everything_it_calls_is_deleted(tmp_path):  # fewer-hand-approvals
+    views_old = '@router.get("/api/old/{id}")\ndef old_handler():\n    return 1\n\n@router.get("/api/keep")\ndef keep_handler():\n    return 2\n'
+    views_new = '@router.get("/api/keep")\ndef keep_handler():\n    return 2\n'
+    head_tests = "from api.views import keep_handler\ndef test_kept():\n    assert keep_handler()\n"
+    cases = {
+        "gone": ("def test_old():\n    assert old_handler()\ndef test_route(client):\n    assert client.get('/api/old/3')\n", True),
+        "both": ("def test_both():\n    assert old_handler() and keep_handler()\n", False),
+        "mixed_routes": ("def test_mixed(client):\n    assert client.get('/api/old/3') and client.get('/api/keep')\n", False),
+        "nothing_called": ("def test_plain():\n    assert 1\n", False),
+    }
+    for name, (removed, want) in cases.items():
+        root = tmp_path / name
+        root.mkdir()
+        g, _ = _git_repo(root)
+        (root / "api").mkdir()
+        (root / "api" / "__init__.py").write_text("")
+        (root / "api" / "views.py").write_text(views_old)
+        (root / "test_views.py").write_text("from api.views import old_handler, keep_handler\n" + removed + "def test_kept():\n    assert keep_handler()\n")
+        g("add", "."), g("commit", "-qm", "t")
+        base = _sha(root)
+        (root / "api" / "views.py").write_text(views_new)
+        (root / "test_views.py").write_text(head_tests)
+        g("commit", "-qam", "the old code and its tests go")
+        cfg = ct.Config()
+        syms, routes = ct.deleted_code(root, base, "HEAD", cfg)
+        assert syms == {"api.views.old_handler"} and len(routes) == 1, name
+        judge = ct.code_judge(root, base, cfg, syms, routes)
+        assert ct.weakened_by_a_deleted_module(root, base, "HEAD", "test_views.py", syms, judge) is want, name
+
+
+def test_a_pinned_change_a_maintainer_batch_approved_is_not_asked_again_for_the_same_blob_and_a_new_blob_is(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    work, g, base, pinned = _project(tmp_path)
+    cfg = ct.load(work)
+    (work / "ci" / "lint_ok.py").write_text("print(1)\n")
+    g("commit", "-qam", "the guard changes")
+    bad, _, _ = ct.pinned_checks(work, base, "HEAD", cfg, pinned)
+    assert bad == ["ci/lint_ok.py: a pinned check file was changed"]
+    bad, noted, _ = ct.pinned_checks(work, base, "HEAD", cfg, pinned, maintainer=True)  # approved: the row records (file, blob)
+    assert not bad and "maintainer batch" in noted
+    bad, noted, _ = ct.pinned_checks(work, base, "HEAD", cfg, pinned)  # a later step of the lane carries the same commit
+    assert not bad and "already approved" in noted
+    (work / "ci" / "lint_ok.py").write_text("print(2)\n")
+    g("commit", "-qam", "the guard changes again")
+    bad, _, _ = ct.pinned_checks(work, base, "HEAD", cfg, pinned)
+    assert bad == ["ci/lint_ok.py: a pinned check file was changed"], "another content is a new ask"
+
+
+def test_an_approved_pyproject_bump_stays_head_s_copy_for_the_guards_on_a_later_run_of_the_same_blob(tmp_path, monkeypatch):
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    work, g, base, pinned = _project(tmp_path)
+    (work / "harness.toml").write_text((work / "harness.toml").read_text().replace('"harness.toml"]', '"harness.toml", "pyproject.toml"]'))
+    g("commit", "-qam", "pin pyproject")
+    base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=work, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "-C", str(pinned), "pull", "-q"], check=True, capture_output=True)
+    (work / "pyproject.toml").write_text("[tool.pytest.ini_options]\naddopts = '-q'\n")
+    (work / "requirements.txt").write_text("a==2\n")
+    g("add", "."), g("commit", "-qm", "a dependency bump")
+    cfg = ct.load(work)
+    bad, _, stricter = ct.pinned_checks(work, base, "HEAD", cfg, pinned, maintainer=True)
+    assert not bad and "pyproject.toml" in stricter
+    bad, noted, stricter = ct.pinned_checks(work, base, "HEAD", cfg, pinned)  # a retry or a later step: same blob
+    assert not bad and "already approved" in noted and "pyproject.toml" in stricter
+
+
 def test_the_ladder_excuses_a_deleted_modules_tests_only_when_the_rule_is_named_and_says_so_in_a_row(tmp_path, monkeypatch):  # review -70
     from fichero_builder import journal
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
@@ -1145,7 +1212,7 @@ def test_a_whole_tests_list_runs_its_test_files_engine_shaped_beside_the_changed
     assert ct._whole_tests(["docs/a.md"], cfg) == ()
     ran = []
     ok = {"ok": True, "argv": [], "exit_code": 0, "timed_out": False, "seconds": 1, "stdout_tail": "", "stderr_tail": ""}
-    monkeypatch.setattr(ct, "pytest_rung", lambda tree, fs, cfg, t: (ran.append(("engine", tuple(fs))), {**ok, "name": "pytest"})[1])
+    monkeypatch.setattr(ct, "pytest_rung", lambda tree, fs, cfg, t, all_reds=False: (ran.append(("engine", tuple(fs))), {**ok, "name": "pytest"})[1])
     monkeypatch.setattr(ct, "whole_tests_rung", lambda tree, d, cfg, t: (ran.append(("whole", d)), {**ok, "name": "pytest"})[1])
     r = ct.green_runs("/t", ["tests/test_new.py"], ("builder/tests", "tests/scripts/test_db_guardrail.py"), cfg, 60)
     assert r["ok"] and ran == [("engine", ("tests/test_new.py", "tests/scripts/test_db_guardrail.py")), ("whole", "builder/tests")]
@@ -1265,7 +1332,7 @@ def test_the_ready_check_skips_its_guard_copy_with_no_guards_because_the_guards_
 def test_the_green_run_is_one_pytest_per_package_so_two_tests_dirs_never_shadow_each_other(monkeypatch):
     """Real check 2026-11-02: fichero-server/tests and fichero-builder/tests in one pytest: `tests.test_queue_verb` not found."""
     seen = []
-    monkeypatch.setattr(ct, "pytest_rung", lambda tree, fs, cfg, t: seen.append(fs) or {"argv": fs, "exit_code": 0, "ok": True, "seconds": 0,
+    monkeypatch.setattr(ct, "pytest_rung", lambda tree, fs, cfg, t, all_reds=False: seen.append(fs) or {"argv": fs, "exit_code": 0, "ok": True, "seconds": 0,
                                                                                          "stdout_tail": "", "stderr_tail": ""})
     r = ct.green_runs(".", ["fichero-server/tests/a/test_x.py", "fichero-builder/tests/test_y.py", "fichero-server/tests/test_z.py"], (), ct.Config(), 5)
     assert seen == [["fichero-server/tests/a/test_x.py", "fichero-server/tests/test_z.py"], ["fichero-builder/tests/test_y.py"]]

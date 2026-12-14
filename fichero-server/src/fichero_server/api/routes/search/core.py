@@ -577,6 +577,29 @@ def _enrich_page_results_with_parent_info(
     return enriched
 
 
+def _attach_segment_ids(db: Database, results: list[SearchResult], query: str) -> None:
+    """Name on each hit the segments whose reading holds a match term (#7203). A hit that already carries
+    `metadata["segment_ids"]` (an entity-scope hit) keeps those."""
+    terms = _search_match_terms(query)
+    for result in results:
+        carried = (result.metadata or {}).get("segment_ids")
+        if carried:
+            result.segment_ids = list(carried)
+    todo = [r for r in results if not r.segment_ids]
+    if not todo or not terms:
+        return
+    by_doc: dict[str, list[SearchResult]] = {}
+    for result in todo:
+        by_doc.setdefault(result.document_id, []).append(result)
+    for doc_id, segment_id, content in db.live_reading_segments(list(by_doc)):
+        folded = _fold_for_search(content or "")
+        if not any(term in folded for term in terms):
+            continue
+        for result in by_doc[doc_id]:
+            if segment_id not in result.segment_ids:
+                result.segment_ids.append(segment_id)
+
+
 def _run_content_search_sync(
     db: Database,
     request: Any,
@@ -597,6 +620,7 @@ def _run_content_search_sync(
     )
     results = _project_pdf_file_hits_to_pages(db, results, retrieval_query)
     results = _enrich_page_results_with_parent_info(db, results)
+    _attach_segment_ids(db, results, retrieval_query)
     # Return the db's REAL pre-pagination match count (#4113): `len(results)`
     # was just the page size, so total_results lied and has_more had nothing
     # honest to compare against.

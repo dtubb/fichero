@@ -777,13 +777,17 @@ the browse→read flow down the centre.
   their own beside the menu's island. *Built 2026-11-27:* (#7103) the button at the far left with icon, name and chevron; the
   left view chooser removed (what is shown, #6458, is the button's tooltip and VoiceOver value); Pin Pane and Close Pane with
   icons; a Focus button on every head (`PaneFocusButton`). #7103 also took Pane Options ▸ out and put Font ▸ in the bars;
-  the owner's later ruling (2026-11-28) keeps Pane Options ▸, holding Font ▸ (`TranscriptionFontMenu`) and Order ▸ only:
+  the owner's later ruling (2026-11-28) keeps Pane Options ▸, holding Font ▸ and Order ▸ only (Font left it, #7041):
   what a page shows is Metadata, so Source's overlays are the bottom bar's Metadata (`SourceShowMenuContent` there, with its
-  own tooltip). *Built (#6741, 2026-11-28):* Pane Options ▸ Order ▸ holds the
+  own tooltip). *Superseded for Font (owner 2026-12-13):* a pane chooses no font; the font is set in Set Up, in the
+  recipe or on the source, and Pane Options ▸ keeps Order ▸ only (`source.fonts.pane-keeps-size-only` in
+  `source/languages-scripts-signs.md`, which is where the font's rule lives). *Built (#6741, 2026-11-28):* Pane Options ▸ Order ▸ holds the
   Layout Order (Segments) pane's order picker: its orders, New Order…, New Flow…, Continue a Flow Here ▸, Delete This
   Order… (`ReadingOrderMenuContent`), sharing one state with the list's picker (`ReadingOrderPickerModel`), which keeps the
   dialogs and Previous / Next; the Inspector's Order list keeps its own menu. *Owner ruling 2026-11-28, later:* the layout order is chosen at the list's own head as well, its name the menu as before; both menus are the one list, one state.
-  Not seen in the running app. *Not built:* a visible name of what is shown on the head
+  Not seen in the running app. [GAP] (#6741, 2026-11-27 audit) choosing an order in `ReadingOrderMenuContent` calls
+  `store.choose` with `try?`, so a refused choice shows nothing; a test that a failed choose shows its error is owed.
+  *Not built:* a visible name of what is shown on the head
   (#6458). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneFocusButtonTests.swift`,
@@ -1343,6 +1347,14 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   the page reader as ⌃⌘R does (it shows the pane alone). *Spec-change:* manager (the menu as built). *Tests:*
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuTests.swift`, `fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift`,
   `fichero/Tests/Unit/general/Views/Shell/PaneMenuAtTheLeftTests.swift`.
+  *Spec-change (#7041, owner):* the head's LEFT is the pane's icon and name, read "Kind > View" with its down arrow
+  (the same control as before); clicking it opens the one menu: Pane ▸ (each kind a submenu of its views, from one list per
+  kind, `PaneSpec.Kind.viewChoices`; the current kind and the current view are checked) and the pane actions (Close Pane,
+  Split Right, Split Below and the rest). Choosing a view switches kind and view at once. The head's RIGHT holds only this
+  pane's own tools, laid out from the right edge inward, and is empty when the pane has none. No kind or view picker sits
+  on the left beside the button. Font is not in the menu: the display font belongs to the material and cascades through
+  project, folder, page, region and line (by script and language); a personal default moves to Settings at the top of the
+  cascade. Until the cascade lookup exists the library's current font stays the default, with no pane control.
 - `panes.chrome.head-keeps-only-what-moves` — **[GAP]** (#5435; ruled by the owner 2026-11-13) with the pane menu on
   the right, the head's LEFT is for moving through what the pane shows and nothing else: ‹ › previous and next,
   ↑ up to the parent, the path, and the content's own controls where it has them (a page's rendition choice and page
@@ -2163,7 +2175,7 @@ workspaces store a `PaneList`, the window is *always* a `PaneList`, the Bool-vis
 
 - **Ruled** (manager 2026-11-30; the owner may change it): no name is needed: the Reader is always editable and has no edit mode (`source/editable-reader.md`, question 9), so nothing on screen names one. **Naming.** What do we call editing directly inline within a pane, where each pane may
   carry different settings? ("inline edit mode" / "live edit" / something else?)
-- **Ruled** (manager 2026-11-30; the owner may change it): the tables and pickers offer the model's whole enum (person, place, organization, event, concept, citation, other). No type is added to the enum until someone asks for one. **Richer subject types.** Claims today anchor people / places / organizations (and the
+- **Ruled** (manager 2026-11-30; the owner may change it): the tables and pickers offer the model's whole enum (person, place, organization, event, concept, citation, other). No type is added to the enum until someone asks for one. (Changed by the owner on 2026-12-13: concept, citation and other are folded together and not offered; the list is `../kg/ontological-layer.md`'s, "The entity taxonomy, in one place".) **Richer subject types.** Claims today anchor people / places / organizations (and the
   model already has event / concept / citation / other). Should the claims tables and
   subject pickers surface the full set — and are there types beyond the current enum the
   creative director wants (objects, works, dates-as-subjects)? (Ties `kg-interactions`

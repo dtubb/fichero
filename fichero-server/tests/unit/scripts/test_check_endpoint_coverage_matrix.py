@@ -239,7 +239,7 @@ class TestTheBaselineSaysSomething:
         An unauditable baseline is how 261 false gaps stayed seeded for weeks: nobody could
         tell a deliberate deferral from a measurement artefact by reading it.
         """
-        reasons = check_endpoint_coverage_matrix.KNOWN_GAPS.values()
+        reasons = [entry["why"] for entry in check_endpoint_coverage_matrix.KNOWN_GAPS.values()]
         assert "store missing" not in {reason.strip() for reason in reasons}
 
     def test_the_baseline_is_smaller_than_the_defective_one_it_replaced(self):
@@ -248,8 +248,259 @@ class TestTheBaselineSaysSomething:
 
 class TestTheCatalogueWorkbookRouteHasAnHonestGap:
     def test_the_route_with_no_app_door_is_a_named_known_gap(self):
-        reason = check_endpoint_coverage_matrix.KNOWN_GAPS["POST /api/export/catalogue-workbook"]
+        reason = check_endpoint_coverage_matrix.KNOWN_GAPS["POST /api/export/catalogue-workbook"]["why"]
         assert "catalogue.export.app-doors" in reason
         assert "POST /api/export/catalogue-workbook" not in {
             endpoint for endpoint, row in _rows().items() if row.gap and endpoint not in check_endpoint_coverage_matrix.KNOWN_GAPS
         }
+
+
+def _entry(cls: str, **fields) -> dict:
+    """A complete ledger entry of class `cls`; pass a field as None to leave it out."""
+    base = {"class": cls, "area": "models", "why": "a reason"}
+    base.update({
+        "app-todo": {"spec": "no spec", "surface": "Models window"},
+        "not-for-app": {"user": "the CLI and MCP"},
+        "remove": {"replaced_by": "nothing", "issue": 7300},
+        "merge": {"target": "GET /api/models", "issue": "to-file"},
+    }.get(cls, {}))
+    base.update(fields)
+    return {key: value for key, value in base.items() if value is not None}
+
+
+class TestEveryLedgerEntryHasAClassAndItsFields:
+    """Each operation the app does not call says WHY, in one of four classes (the ledger, #4212)."""
+
+    def _failures(self, ledger: dict) -> list[str]:
+        no_spec = sum(1 for entry in ledger.values() if isinstance(entry, dict) and entry.get("spec") == "no spec"
+                      and entry.get("class") == "app-todo")
+        return check_endpoint_coverage_matrix.ledger_failures(ledger, Path("/nonexistent"), no_spec_max=no_spec)
+
+    def test_the_real_ledger_has_no_failures(self):
+        guard = check_endpoint_coverage_matrix
+        assert guard.ledger_failures(guard.KNOWN_GAPS, guard.ROOT, guard.NO_SPEC_MAX) == []
+
+    def test_a_complete_entry_of_each_class_passes(self):
+        ledger = {f"GET /api/{cls}": _entry(cls) for cls in ("app-todo", "not-for-app", "remove", "merge")}
+        assert self._failures(ledger) == []
+
+    def test_a_free_text_entry_fails(self):
+        assert self._failures({"GET /api/x": "engine first, app later"}) == [
+            "GET /api/x: the entry is not an object with a class"
+        ]
+
+    def test_an_entry_with_no_class_fails(self):
+        assert self._failures({"GET /api/x": _entry("app-todo", **{"class": None})}) == [
+            "GET /api/x: no class (one of app-todo, merge, not-for-app, remove)"
+        ]
+
+    def test_an_unknown_class_fails(self):
+        assert self._failures({"GET /api/x": _entry("later")}) == [
+            "GET /api/x: unknown class 'later' (one of app-todo, merge, not-for-app, remove)"
+        ]
+
+    def test_a_missing_or_empty_field_fails_for_every_class(self):
+        cases = {
+            "app-todo": ("area", "why", "spec", "surface"),
+            "not-for-app": ("area", "why", "user"),
+            "merge": ("area", "why", "target", "issue"),
+            "remove": ("area", "why", "replaced_by", "issue"),
+        }
+        for cls, fields in cases.items():
+            for field in fields:
+                for missing in (None, ""):
+                    assert self._failures({"GET /api/x": _entry(cls, **{field: missing})}) == [
+                        f"GET /api/x: {cls} entry has no {field}"
+                    ], (cls, field, missing)
+
+    def test_an_app_reach_of_another_shape_fails(self):
+        assert self._failures({"GET /api/x": _entry("not-for-app", app_reach="the app, somehow")}) == [
+            "GET /api/x: app_reach 'the app, somehow' is neither action:<name> nor webview"
+        ]
+
+    def test_the_meta_entry_is_not_an_operation(self):
+        assert "_meta" not in check_endpoint_coverage_matrix.KNOWN_GAPS
+
+    def test_an_issue_is_a_number_or_the_pending_to_file(self):
+        ledger = {
+            "GET /api/a": _entry("remove", issue=7300),
+            "GET /api/b": _entry("merge", issue="to-file"),
+            "GET /api/c": _entry("remove", issue="#7300"),
+            "GET /api/d": _entry("merge", issue=True),
+        }
+        assert self._failures(ledger) == [
+            "GET /api/c: issue '#7300' is neither an issue number nor 'to-file'",
+            "GET /api/d: issue True is neither an issue number nor 'to-file'",
+        ]
+
+    def test_an_app_todo_spec_must_be_a_file_under_the_root(self, tmp_path):
+        (tmp_path / "docs").mkdir()
+        (tmp_path / "docs" / "models.md").write_text("x", encoding="utf-8")
+        ledger = {
+            "GET /api/a": _entry("app-todo", spec="docs/models.md"),
+            "GET /api/b": _entry("app-todo", spec="docs/gone.md"),
+            "GET /api/c": _entry("not-for-app", spec="docs/gone.md"),
+        }
+        assert check_endpoint_coverage_matrix.ledger_failures(ledger, tmp_path, no_spec_max=0) == [
+            "GET /api/b: app-todo spec docs/gone.md is not a file"
+        ]
+
+    def test_more_no_spec_app_todos_than_the_meta_bound_fail(self):
+        ledger = {f"GET /api/{n}": _entry("app-todo") for n in range(3)}
+        assert check_endpoint_coverage_matrix.ledger_failures(ledger, Path("/nonexistent"), no_spec_max=2) == [
+            "3 app-todo entries say 'no spec'; _meta.no_spec_max allows 2 (name a spec)"
+        ]
+
+    def test_fewer_no_spec_app_todos_than_the_bound_ask_to_lower_it(self):
+        ledger = {"GET /api/a": _entry("app-todo"), "GET /api/b": _entry("not-for-app", spec="no spec")}
+        assert check_endpoint_coverage_matrix.ledger_failures(ledger, Path("/nonexistent"), no_spec_max=2) == [
+            "1 app-todo entries say 'no spec'; lower _meta.no_spec_max from 2 to 1 (it may only fall)"
+        ]
+
+
+class TestAnActionTheAppInvokesReachesItsTypedRoute:
+    """The second reach axis: a handler that invokes a registered action the app names is reached (#4212).
+
+    The guard could not see `POST /api/actions/invoke`, so a typed route onto an action the app uses
+    (segment merge, rights, Find the Documents accept) read as a gap.
+    """
+
+    def test_action_names_are_read_from_swift_code_and_not_from_comments_or_the_verb_tables(self, tmp_path):
+        code = tmp_path / "SegmentStore.swift"
+        code.write_text('// "hand.create" is next\nCall(action: "segment.merge", name: "Merge")\n', encoding="utf-8")
+        table = tmp_path / "ActionVerbRows1.swift"
+        table.write_text(
+            "// Generated by scripts/check_sdef_current.py from the action registry (#5262). Do not edit.\n"
+            'static let rows = ["grant rights": "rights.set"]\n',
+            encoding="utf-8",
+        )
+        assert check_endpoint_coverage_matrix.swift_action_names([code, table]) == {"segment.merge"}
+
+    def test_a_handler_maps_to_the_actions_it_invokes_through_the_registry(self, tmp_path):
+        route = tmp_path / "members.py"
+        route.write_text(
+            "@router.put('/members')\n"
+            "async def put_member(body, db=Depends(get_db)):\n"
+            "    return registry.invoke(db, 'acl.set', body.model_dump(), ctx)\n"
+            "def helper(db):\n"
+            "    return other.invoke(db, 'not.this', {})\n",
+            encoding="utf-8",
+        )
+        assert check_endpoint_coverage_matrix.handler_actions([route]) == {"put_member": {"acl.set"}}
+
+    def test_an_operation_is_reached_when_its_handler_invokes_an_action_the_app_names(self):
+        openapi = {"paths": {
+            "/api/authz/members": {
+                "put": {"operationId": "put_member_api_authz_members_put"},
+                "delete": {"operationId": "delete_member_api_authz_members_delete"},
+            },
+            "/api/custom": {"post": {"operationId": "a_custom_operation_id"}},
+        }}
+        handlers = {"put_member": {"acl.set"}, "delete_member": {"acl.remove"}, "a_custom_operation_id": {"acl.set"}}
+        assert check_endpoint_coverage_matrix.action_reached(openapi, handlers, {"acl.set"}) == {
+            "PUT /api/authz/members"
+        }
+
+    def test_the_segment_merge_route_is_reached_through_its_action(self):
+        assert "POST /api/segments/merge" in check_endpoint_coverage_matrix.action_reached_now()
+
+
+class TestAnAppReachClaimIsChecked:
+    """`app_reach: action:<name>` fails when the app stops naming the action (#4212)."""
+
+    LEDGER = {
+        "POST /api/hands": {"class": "not-for-app", "app_reach": "action:hand.*"},
+        "POST /api/rights": {"class": "not-for-app", "app_reach": "action:rights.set|rights.withdraw"},
+        "GET /api/view": {"class": "not-for-app", "app_reach": "webview"},
+        "GET /api/cli": {"class": "not-for-app"},
+    }
+
+    def test_a_claim_whose_every_name_the_app_uses_is_confirmed(self):
+        in_app = {"hand.attribute", "rights.set", "rights.withdraw"}
+        assert check_endpoint_coverage_matrix.app_reach_failures(self.LEDGER, in_app) == []
+
+    def test_a_claim_with_a_name_the_app_no_longer_uses_fails(self):
+        assert check_endpoint_coverage_matrix.app_reach_failures(self.LEDGER, {"hand.attribute", "rights.set"}) == [
+            "POST /api/rights: app_reach names rights.withdraw, which no Swift code invokes"
+        ]
+
+    def test_the_real_ledger_claims_are_all_confirmed(self):
+        guard = check_endpoint_coverage_matrix
+        assert guard.app_reach_failures(guard.KNOWN_GAPS, guard.actions_in_app()) == []
+
+
+def _run_main(monkeypatch, capsys, ledger: dict, gaps: list[str], *args: str) -> tuple[int, str]:
+    """main() over a fake scan whose store gaps are `gaps`, with `ledger` as the ledger."""
+    guard = check_endpoint_coverage_matrix
+    import report_engine_ux_coverage
+
+    rows = [guard.Row(endpoint, store=False, cli=True, handwritten_cli=False) for endpoint in gaps]
+    rows.append(guard.Row("GET /api/reached", store=True, cli=True, handwritten_cli=False))
+    monkeypatch.setattr(guard, "scan", lambda: rows)
+    monkeypatch.setattr(guard, "require_scan_floor", lambda *a, **k: None)
+    monkeypatch.setattr(guard, "action_reached_now", lambda: set())
+    monkeypatch.setattr(guard, "actions_in_app", lambda: set())
+    monkeypatch.setattr(guard, "load_openapi", lambda: (None, {}))
+    monkeypatch.setattr(report_engine_ux_coverage, "unnamed_operations", lambda root, openapi: [])
+    monkeypatch.setattr(guard, "SPEC_UNNAMED_BASELINE", set())
+    monkeypatch.setattr(guard, "KNOWN_GAPS", ledger)
+    monkeypatch.setattr(guard, "NO_SPEC_MAX", 0)
+    monkeypatch.setattr(sys, "argv", ["check_endpoint_coverage_matrix.py", *args])
+    code = guard.main()
+    return code, capsys.readouterr().out
+
+
+class TestAStaleEntryFails:
+    """An entry whose operation the app reaches now, or that is gone, fails until it is removed (#4212)."""
+
+    def test_a_ledger_that_matches_the_gaps_passes(self, monkeypatch, capsys):
+        ledger = {"GET /api/a": _entry("not-for-app")}
+        assert _run_main(monkeypatch, capsys, ledger, ["GET /api/a"])[0] == 0
+
+    def test_an_entry_for_a_reached_operation_fails(self, monkeypatch, capsys):
+        ledger = {"GET /api/a": _entry("not-for-app"), "GET /api/reached": _entry("not-for-app")}
+        code, out = _run_main(monkeypatch, capsys, ledger, ["GET /api/a"])
+        assert code == 1
+        assert "1 KNOWN_GAPS entries are now clean; remove them:\n      GET /api/reached" in out
+
+    def test_an_entry_for_a_gone_operation_fails(self, monkeypatch, capsys):
+        ledger = {"GET /api/a": _entry("not-for-app"), "DELETE /api/gone": _entry("remove")}
+        assert _run_main(monkeypatch, capsys, ledger, ["GET /api/a"])[0] == 1
+
+
+class TestTheOutputSaysWhyByClassAndArea:
+    """The default output counts the classes and tabulates them by area; --todo lists the app's work (#4212)."""
+
+    LEDGER = {
+        "GET /api/a": _entry("app-todo", area="models", spec="docs/x.md", surface="Models window"),
+        "GET /api/b": _entry("app-todo", area="sources", surface="Sources sidebar"),
+        "GET /api/c": _entry("remove", area="models"),
+        "GET /api/d": _entry("not-for-app", area="sources"),
+    }
+
+    def test_the_class_table_counts_each_class_and_each_area(self):
+        assert check_endpoint_coverage_matrix.class_table(self.LEDGER) == [
+            "  app-todo: 2, merge: 0, not-for-app: 1, remove: 1",
+            "  area        app-todo        merge  not-for-app       remove",
+            "  models             1            0            0            1",
+            "  sources            1            0            1            0",
+        ]
+
+    def test_the_default_output_prints_the_table(self, monkeypatch, capsys):
+        code, out = _run_main(monkeypatch, capsys, self.LEDGER, list(self.LEDGER))
+        assert "why the app does not call them (4 shown):\n  app-todo: 2, merge: 0, not-for-app: 1, remove: 1" in out
+
+    def test_class_and_area_filter_the_table(self, monkeypatch, capsys):
+        out = _run_main(monkeypatch, capsys, self.LEDGER, list(self.LEDGER), "--area", "sources")[1]
+        assert "(2 shown):\n  app-todo: 1, merge: 0, not-for-app: 1, remove: 0" in out
+        out = _run_main(monkeypatch, capsys, self.LEDGER, list(self.LEDGER), "--class", "remove")[1]
+        assert "(1 shown):\n  app-todo: 0, merge: 0, not-for-app: 0, remove: 1" in out
+
+    def test_todo_lists_the_app_todos_by_surface_with_their_spec(self, monkeypatch, capsys):
+        code, out = _run_main(monkeypatch, capsys, self.LEDGER, list(self.LEDGER), "--todo")
+        assert code == 0
+        assert out == (
+            "App-todo endpoints by surface (2):\n\n"
+            "  Models window\n    GET /api/a  (docs/x.md)\n"
+            "  Sources sidebar\n    GET /api/b  (no spec)\n"
+        )

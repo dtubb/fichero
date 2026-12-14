@@ -136,8 +136,8 @@ class EvaluationCandidate(BaseModel):
 
     model: str = Field(description="A Kraken reader id (a catalogue reader or `kraken-trained-<job>`), or a vision "
                        "model (an MLX catalogue model or `fichero-trained/<name>`).")
-    reader: Literal["kraken", "vision"] = Field("kraken", description="How it reads: a Kraken reader on each line's "
-                                                "own baseline and outline, or a vision model on each line's picture.")
+    reader: Literal["kraken", "trocr", "vision"] = Field("kraken", description="How it reads: a Kraken reader on each line's "
+                                                "own baseline and outline, a TrOCR reader on each line cut by its outline, or a vision model on each line's picture.")
     provider: str = Field("omlx", description="vision: the provider: this Mac's models (`omlx`), Apple Vision "
                           "(`apple`, model `apple-vision`), or a cloud provider set up in Settings › AI, which reads "
                           "only when the request allows pages to leave this Mac (`remote_allowed`, #5660 item 7).")

@@ -82,8 +82,10 @@ def _reader_of(card: Card) -> tuple[str | None, str | None, str]:
         from fichero_server.training.evaluation import APPLE_VISION
 
         return "vision", APPLE_VISION, "apple"
-    if "zenodo" in pin:
+    if pin.keys() & {"zenodo", "kraken_hf", "trained"}:
         return "kraken", kraken_reader_for(pin), "omlx"
+    if "trocr" in pin:
+        return "trocr", kraken_reader_for(pin), "omlx"
     if mlx_model_for(pin):
         return "vision", mlx_model_for(pin), "omlx"
     if set(pin) == {"cloud", "model"}:
@@ -103,7 +105,7 @@ def _not_scored_because(card: Card, reader: str | None, model: str | None, provi
     if not card.open_licence:
         # Reading pages with it is using it: a licence not yet accepted is accepted first (#5683).
         return f"its licence ({card.licence or 'not open'}) is not accepted yet: accept it to compare it"
-    if reader not in ("kraken", "vision") or model is None:
+    if reader not in ("kraken", "trocr", "vision") or model is None:
         return "the evaluation job cannot read with this kind of model yet"
     if reader == "vision" and provider == "apple" and not on_this_mac(model, reader, provider):
         from fichero_server.training.evaluation import apple_vision_warming_up
@@ -174,15 +176,17 @@ def _tesseract_has_the_language(card: Card, a: Answers) -> bool:
 
 #: The kinds of reader a bake-off always tries, at most `PER_KIND` of each (#5660 item 7): Kraken's readers, Apple
 #: Vision, an MLX vision model, and a cloud reader where a provider is set up and the project lets pages leave.
-FAMILIES = ("kraken", "apple", "mlx", "cloud")
+FAMILIES = ("kraken", "trocr", "apple", "mlx", "cloud")
 
 
 def _family(card: Card) -> str | None:
     from fichero_server.recipes.cards import mlx_model_for
 
     pin = card.pin
-    if "zenodo" in pin:
+    if pin.keys() & {"zenodo", "kraken_hf", "trained"}:
         return "kraken"
+    if "trocr" in pin:
+        return "trocr"
     if pin.get("builtin") == "apple-vision":
         return "apple"
     if mlx_model_for(pin):
@@ -209,8 +213,8 @@ def candidates(a: Answers, cards: list[Card], *, volume: int, sample_pages: int 
                named: list[str] | None = None) -> list[dict[str, Any]]:
     """The readers that take part (ruled 2026-10-11: no fixed ranking decides; the bake-off does): from everything the
     finder found (the shipped cards, the models here, Kraken's repository, Hugging Face, and the remote endpoints the
-    person has set up), at most `PER_KIND` of each kind (`FAMILIES`: Kraken, Apple Vision, an MLX vision model, a
-    cloud reader), then the Tesseract baseline where it belongs. Within a kind the rules' order only chooses which
+    person has set up), every Kraken reader that runs here and at most `PER_KIND` of each other kind (`FAMILIES`:
+    Apple Vision, an MLX vision model, a cloud reader), then the Tesseract baseline where it belongs. Within a kind the rules' order only chooses which
     take part; the winner is the one measured best. A kind with no model that reads here is listed once, with why
     (not available yet, not on this Mac, the pages stay here). A language with no Kraken reader still has its
     Hugging Face and remote readers. `sample_pages`: each candidate's `run_cost_usd` is what it costs to read the
@@ -237,7 +241,9 @@ def candidates(a: Answers, cards: list[Card], *, volume: int, sample_pages: int 
                                         not c.open_licence, _rank_key(c, material, a)))
         chosen_by_name = [c for c in options if c.id in wanted]
         rest = [c for c in options if c.id not in wanted]
-        taking = chosen_by_name + ([c for c in rest if c.runs_here][:PER_KIND] or rest[:1])
+        here = [c for c in rest if c.runs_here]
+        # Kraken's readers read a page in seconds: every one that fits takes part. The slow kinds keep the cap.
+        taking = chosen_by_name + ((here if family == "kraken" else here[:PER_KIND]) or rest[:1])
         for card in taking:
             out.append(_candidate(card, rule_rank=None, role="contender", volume=volume, remote_allowed=remote,
                                   sample_pages=sample_pages, a=a))
@@ -473,6 +479,7 @@ def _scored_row(entry: dict[str, Any]) -> dict[str, Any]:
                          for p in j["per_page"]],
             "measured": j["measured"], "pages_read": j["pages_read"], "pages_total": j["pages_total"],
             "why": j["why"], "pages_per_hour": speed.get("pages_per_hour"), "seconds": speed.get("seconds"),
+            "peak_memory_gb": speed.get("peak_memory_gb"),
             "wer": wer_over(j["per_page"]) if j["measured"] else None}
 
 
@@ -503,12 +510,19 @@ def _rank(rows: list[dict[str, Any]], material: str, volume: int) -> list[dict[s
     return ranked
 
 
-def recommend(rows: list[dict[str, Any]], *, volume: int, noise_band: float) -> dict[str, Any] | None:
+def recommend(rows: list[dict[str, Any]], *, volume: int, noise_band: float,
+              mac_memory_gb: float | None = None) -> dict[str, Any] | None:
     """What Set Up recommends from the measured rows (`source.recipe.reader-tiers.frontier-on-the-try-pages`, #5922):
     the reader that reads best by more than the project's noise band; when a local or cheaper reader is within the
     band of the best, that one, and the reason is said in words. Cost is shown per page and for the whole set. Only
-    measured rows are weighed; none measured, no recommendation."""
-    measured = [r for r in rows if r.get("measured") and r.get("cer") is not None]
+    measured rows are weighed; none measured, no recommendation. A local reader whose measured peak memory
+    (`peak_memory_gb`) leaves less than `assemble.MEMORY_HEADROOM_GB` free on this Mac is not weighed."""
+    from fichero_server.recipes.assemble import MEMORY_HEADROOM_GB
+    from fichero_server.recipes.train_offers import this_mac_memory_gb
+
+    room = (this_mac_memory_gb() if mac_memory_gb is None else mac_memory_gb) - MEMORY_HEADROOM_GB
+    measured = [r for r in rows if r.get("measured") and r.get("cer") is not None
+                and not (r.get("local") and (r.get("peak_memory_gb") or 0.0) > room)]
     if not measured:
         return None
     best = min(measured, key=lambda r: r["cer"])
@@ -519,8 +533,9 @@ def recommend(rows: list[dict[str, Any]], *, volume: int, noise_band: float) -> 
         return math.inf if value is None else value
 
     # Within the band the cheapest for the whole set wins, an unpriced reader after every priced one (never as $0), and
-    # at an equal cost the one on this Mac, then the better reading.
-    chosen = min(within, key=lambda r: (price(r), not r.get("local"), r["cer"]))
+    # at an equal cost the one on this Mac, then the faster, the one needing less memory, the better reading.
+    chosen = min(within, key=lambda r: (price(r), not r.get("local"), -(r.get("pages_per_hour") or 0.0),
+                                        math.inf if r.get("peak_memory_gb") is None else r["peak_memory_gb"], r["cer"]))
     set_cost = (chosen.get("cost_usd") or {}).get("value")
     per_page = None if set_cost is None or not volume else round(set_cost / volume, 4)
     name = chosen.get("name") or "this reader"
@@ -601,7 +616,7 @@ def result(db: Any, library: Path, bakeoff_id: str) -> dict[str, Any]:
                                  "cost_usd", "carbon_g_per_page", "trainable", "size_gb", "material")}
         # A record kept before rows carried a name reads it from the card now (one source: the card).
         row["name"] = c.get("name") or _name_of(c["card"])
-        row.update(cer=None, policy=None, scores={}, per_page=[], pages_per_hour=None, seconds=None,
+        row.update(cer=None, policy=None, scores={}, per_page=[], pages_per_hour=None, seconds=None, peak_memory_gb=None,
                    measured=False, pages_read=None, pages_total=None, why=c["not_scored"], wer=None,
                    granularity=None, lines_per_request=c.get("lines_per_request"))
         if c["not_scored"] is not None:

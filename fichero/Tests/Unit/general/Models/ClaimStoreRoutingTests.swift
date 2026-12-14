@@ -48,6 +48,15 @@ final class ClaimStoreRoutingTests: XCTestCase {
         XCTAssertFalse(source.contains("kgCurationService.batchCreateClaimRules("))
     }
 
+    /// #4913: the entity digest reads its own entity's scope, so another window's load of a different entity
+    /// cannot replace what it shows.
+    func testEntityDigestReadsItsOwnScopeNotTheLastLoadedOne() throws {
+        let source = try Self.appSource("Views/Inspector/Knowledge/EntityDigestContent+Provenance.swift")
+
+        XCTAssertTrue(source.contains("claimStore.claims(for: .entity(entityId))"))
+        XCTAssertFalse(source.contains("claims = claimStore.claims\n"))
+    }
+
     func testInspectorMergeRoutesThroughTheStore() throws {
         let source = try Self.appSource(
             "Views/Inspector/Knowledge/KnowledgeGraph/KnowledgeGraphInspectorSection+Actions.swift"

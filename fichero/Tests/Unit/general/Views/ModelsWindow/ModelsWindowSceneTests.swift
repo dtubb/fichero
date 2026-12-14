@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// `models.window.is-activitys-shape` (#6588): the Models & Cluster window is a `Window` scene the owner opens by id from the
+/// `models.window.is-activitys-shape` (#6588): the Models & Providers window is a `Window` scene the owner opens by id from the
 /// Window menu, its sidebar sections and badges come from `ModelsWindowModel`, and a row needing you is listed first.
 struct ModelsWindowSceneTests {
     private let broken = ActivityModelEntry(id: "this-mac|MLX|chandra", name: "chandra", place: .thisMac, provider: "MLX",
@@ -11,16 +11,22 @@ struct ModelsWindowSceneTests {
     private let keyless = ActivityModelEntry(id: "cloud|Anthropic|claude", name: "claude", place: .cloud,
                                              provider: "Anthropic", account: .needsKey)
 
-    @Test("the window opens by a stable id and is titled Models & Cluster, the name the Window menu lists")
+    @Test("the window opens by a stable id and is titled Models & Providers, the name the Window menu lists")
     func opensByID() {
         #expect(ModelsWindowModel.windowID == "models-cluster")
-        #expect(ModelsWindowModel.windowTitle == "Models & Cluster")
+        #expect(ModelsWindowModel.windowTitle == "Models & Providers")
+    }
+
+    @Test("the Window menu item has its own chord, not Activity's ⌥⌘0 nor a workspace's ⌥⌘1–5")
+    func menuChord() {
+        #expect(ModelsWindowModel.menuShortcutKey.character == "9")
+        #expect(ModelsWindowModel.menuShortcutModifiers == [.option, .command])
     }
 
     @Test("the window is a pane kind a main window can hold, kept by its own name")
     func paneKind() throws {
         #expect(PaneSpec.Kind.selectableKinds.contains(.models))
-        #expect(PaneSpec.Kind.models.title == "Models & Cluster")
+        #expect(PaneSpec.Kind.models.title == "Models & Providers")
         let data = try JSONEncoder().encode([PaneKind.models])
         #expect(String(bytes: data, encoding: .utf8) == "[\"models\"]")
         #expect(PaneFocus.models.paneKind == .models)
@@ -29,12 +35,12 @@ struct ModelsWindowSceneTests {
     @Test("the sidebar's sections and items, each badged with its rows needing you, come from the model")
     func sidebarFromTheModel() {
         let sidebar = ModelsWindowModel.sidebar([broken, idle, keyless])
-        #expect(sidebar.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup, .work])
+        #expect(sidebar.map(\.section) == [.models, .local, .shared, .cloud, .clusters, .setup])
         let entries = sidebar.flatMap(\.entries)
         #expect(entries.map(\.item) == ModelsWindowModel.items.flatMap(\.items))
         #expect(entries.first { $0.item == .place(.thisMac) }?.badge == 1)
         #expect(entries.first { $0.item == .place(.cloud) }?.badge == 1)
-        #expect(entries.first { $0.item == .runningNow }?.badge == 0)
+        #expect(!entries.contains { $0.item == .runningNow || $0.item == .failedToday })  // a filter now, not a row
         #expect(entries.allSatisfy { !$0.title.isEmpty && !$0.icon.isEmpty })
     }
 

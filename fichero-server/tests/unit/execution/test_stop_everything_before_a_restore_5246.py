@@ -24,7 +24,7 @@ def test_the_restore_route_stops_the_open_jobs_first(monkeypatch):
     calls: list[str] = []
     monkeypatch.setattr(storage, "_stop_the_workers", lambda path: calls.append("stop") or 3)
     monkeypatch.setattr(storage, "restore_snapshot", lambda sid: calls.append("restore") or {
-        "snapshot_id": sid, "library_path": "/x", "duckdb_restored_path": None, "lance_restored_path": None, "note": "ok"})
+        "snapshot_id": sid, "library_path": "/x", "duckdb_restored_path": None, "lance_restored_path": None, "before_restore_snapshot_id": "b1", "note": "ok"})
     snap = type("S", (), {"id": "s1", "library_path": "/x", "initiator": type("I", (), {"value": "user"})()})()
     monkeypatch.setattr(storage, "list_snapshots", lambda include_expired=True: [snap])
     monkeypatch.setattr(storage, "_record_snapshot_audit", lambda **kw: None)

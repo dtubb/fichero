@@ -206,6 +206,9 @@ extension DocumentKGPaneRoute {
         """
     }
 
+    /// Asks the open Reader page to re-read its entities and claims and redraw in place (#1857).
+    static let refreshKnowledgeScript = "window.fichero?.refreshKnowledge?.();"
+
     static func shouldRefreshBootstrapScript(
         hasCachedScript: Bool,
         cachedLibraryPath: String?,

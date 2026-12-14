@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The one list of the Models and Cluster window as a tree (`models.window.list-is-a-tree`,
+/// The one list of the Models and Providers window as a tree (`models.window.list-is-a-tree`,
 /// `models.window.columns-and-verbs-are-activitys`, #6588): a disclosure row per provider or runtime with its models under
 /// it, in Activity's kind of table: the header's column menu shows and hides the Where, Size, Memory and Fits columns, the
 /// widths are kept, and the context menu acts on every selected row by the Mail rule (`ModelsWindowModel.targets`). Picking

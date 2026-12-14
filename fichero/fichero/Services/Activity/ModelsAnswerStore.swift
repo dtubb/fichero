@@ -1,7 +1,7 @@
 import Foundation
 
 /// The one reader of the engine's models answer (`GET /api/activity/models`), shared by the Activity pane's Models tree and the
-/// Models & Cluster window (#6588): one ten-second poll of each library however many panes show it, and a new answer is
+/// Models & Providers window (#6588): one ten-second poll of each library however many panes show it, and a new answer is
 /// kept only when it differs from the last, so an unchanged answer redraws nothing.
 @MainActor @Observable
 final class ModelsAnswerStore {

@@ -210,7 +210,6 @@ extension ContentView {
         #if !os(macOS)
         if sidebarPairHome == nil,
            Self.showsPaneToggles(
-            sidebarMode: sidebarMode,
             compactFlow: Self.shouldUseCompactNavigationFlow(horizontalSizeClass: horizontalSizeClass)
            ) {
             ToolbarItemGroup(placement: .automatic) {

@@ -16,6 +16,7 @@ SETTING_KEY = "models.run_settings"
 KNOBS: dict[str, dict[str, tuple[Any, ...]]] = {
     "kraken": {"pages_at_once": ("int", 1, 16), "threads": ("int", 1, 64), "batch_size": ("int", 1, 64),
                "device": ("choice", ("auto", "cpu", "gpu"))},
+    "trocr": {"batch_size": ("int", 1, 64)},
 }
 
 
@@ -83,6 +84,8 @@ def cost(runtime: str, values: dict[str, Any]) -> dict[str, Any]:
     """What `values` ask of this Mac: `memory_bytes` is the model's own need plus each page read at once beyond it (the
     engine's per-page figure, the pages_at_once set or the engine's own number now); `seconds_per_page` is None, not
     measured here."""
+    if runtime == "trocr":
+        return {"memory_bytes": None, "seconds_per_page": None}
     if runtime != "kraken":
         raise KeyError(runtime)
     from fichero_server.llm import kraken_runtime
@@ -95,6 +98,8 @@ def cost(runtime: str, values: dict[str, Any]) -> dict[str, Any]:
 def defaults(runtime: str) -> dict[str, dict[str, Any]]:
     """What Auto means for each knob on this Mac now, and why: {knob: {"value", "reason"}}. The engine's own rule, never a
     saved value."""
+    if runtime == "trocr":
+        return {"batch_size": {"value": 1, "reason": "one line at a time: a batch pads every line to the widest in it"}}
     if runtime != "kraken":
         raise KeyError(runtime)
     from fichero_server.core.compute_preferences import DEFAULTS

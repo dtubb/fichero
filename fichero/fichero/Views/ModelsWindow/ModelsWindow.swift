@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Models and Cluster window (`models.window.is-activitys-shape`, #6588): one `Window` scene, opened from the Window menu.
+/// The Models and Providers window (`models.window.is-activitys-shape`, #6588): one `Window` scene, opened from the Window menu.
 struct ModelsWindow: View {
     var body: some View {
         ModelsPaneView(ownWindow: true)
@@ -10,7 +10,7 @@ struct ModelsWindow: View {
     }
 }
 
-#Preview("The Models and Cluster window") {
+#Preview("The Models and Providers window") {
     ModelsWindow()
         .environment(LibraryManager.shared)
         .frame(width: 1100, height: 600)

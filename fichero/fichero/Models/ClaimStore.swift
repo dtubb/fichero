@@ -19,11 +19,12 @@ import OSLog
 /// surface that keeps its own differently-scoped read resyncs. `ClaimStoreRoutingTests`
 /// sweeps all of `Views/` for direct claim writes.
 ///
-/// Claims are loaded against one of two scopes (whichever the view set last):
-///   • a *document* scope (`loadClaims(forDocument:)`) — the inspector claims
-///     list, backed by `/api/claims?source_document_id=…`;
-///   • an *entity* scope (`loadClaims(forEntity:)`) — the entity-detail / related
-///     claims panel, backed by `/api/claims?entity_id=…`.
+/// The store keeps the rows of every scope it loaded (`claims(for:)`), so two windows on one library
+/// showing different entities each read their own rows (#4913):
+///   • a *document* scope (`loadClaims(forDocument:)`), `/api/claims?source_document_id=…` (no view
+///     calls it today; the document Inspector's Knowledge tab reads `documentKnowledgeGraph`);
+///   • an *entity* scope (`loadClaims(forEntity:)`), `/api/claims?entity_id=…`.
+/// `claims` and `scope` name the scope loaded last; other readers use `claims(for:)`.
 ///
 /// Mirrors `WorkflowExecutionObserver`: typed event in → mutate observable state
 /// → SwiftUI re-renders every bound view. One instance per library (registered on
@@ -31,18 +32,17 @@ import OSLog
 @MainActor
 @Observable
 final class ClaimStore: ObservableDomainStore {
-    /// The scope the store is currently loaded against. Determines which query
-    /// `reload()` re-issues and which change events the store reacts to.
-    enum Scope: Equatable {
-        case none
-        case document(String)
-        case entity(String)
-    }
-
-    // ─── Published domain state (views read these directly) ───
-    private(set) var claims: [Components.Schemas.KnowledgeClaim] = [] {
+    private var claimsByScope: [Scope: [Components.Schemas.KnowledgeClaim]] = [:] {
         didSet { claimsRevision &+= 1 }
     }
+    /// Loaded scopes, least recently used first (at most `maxLoadedScopes`).
+    @ObservationIgnored private var scopeOrder: [Scope] = []
+    static let maxLoadedScopes = 8
+
+    var claims: [Components.Schemas.KnowledgeClaim] { claimsByScope[scope] ?? [] }
+
+    func claims(for scope: Scope) -> [Components.Schemas.KnowledgeClaim] { claimsByScope[scope] ?? [] }
+
     /// Bumped on every change to `claims`, so a table rebuilds its rows only when they changed, not
     /// on every render (the rainbow cursor on a library with tens of thousands of claims).
     private(set) var claimsRevision = 0
@@ -51,16 +51,10 @@ final class ClaimStore: ObservableDomainStore {
     private(set) var scope: Scope = .none
 
     /// The Inspector's and the Reader's grouped document reads, one per document and scope (#3186).
-    /// Separate from `claims`: that list is the flat `/api/claims` scope.
     let graphs = ClaimGraphs()
 
-    /// Monotonic counter bumped on every applied `claim.*` change event,
-    /// regardless of scope. Views that keep their own (differently-scoped) claim
-    /// load — e.g. the OntologyBrowser entity-detail panel's cross-document merge
-    /// or the inspector's grouped KG read — observe this token and resync their
-    /// own list when it changes. This is how those not-yet-store-backed surfaces
-    /// retire their `.ficheroClaim*` NotificationCenter receivers (#1862) while
-    /// keeping their bespoke load logic (iterate, never replace).
+    /// Monotonic counter bumped on every applied `claim.*` change event, regardless of scope. Views that keep
+    /// their own differently-scoped claim load observe it and resync their own list (#1862; iterate, never replace).
     private(set) var changeToken: Int = 0
 
     // ─── Transport: the EXISTING generated wrappers, unchanged ───
@@ -88,7 +82,10 @@ final class ClaimStore: ObservableDomainStore {
         includeDescendants: Bool = false,
         force: Bool = false
     ) async {
-        if !force, scope == .document(documentId), !claims.isEmpty { return }
+        if !force, !claims(for: .document(documentId)).isEmpty {
+            makeCurrent(.document(documentId))
+            return
+        }
         await load(.document(documentId)) {
             try await self.entityService.listClaims(
                 sourceDocumentId: documentId,
@@ -104,7 +101,10 @@ final class ClaimStore: ObservableDomainStore {
         forEntity entityId: String,
         force: Bool = false
     ) async {
-        if !force, scope == .entity(entityId), !claims.isEmpty { return }
+        if !force, !claims(for: .entity(entityId)).isEmpty {
+            makeCurrent(.entity(entityId))
+            return
+        }
         await load(.entity(entityId)) {
             try await self.entityService.listClaims(
                 entityId: entityId,
@@ -113,54 +113,12 @@ final class ClaimStore: ObservableDomainStore {
         }
     }
 
-    private func load(
-        _ newScope: Scope,
-        _ fetch: @escaping () async throws -> [Components.Schemas.KnowledgeClaim]
-    ) async {
-        isLoading = true
-        loadError = nil
-        defer { isLoading = false }
-        do {
-            let loaded = try await fetch()
-            claims = loaded
-            scope = newScope
-            log.debug("Loaded \(loaded.count, privacy: .public) claims for scope")
-        } catch {
-            if error.isCancellationError {
-                // Superseded by a newer selection — keep current state.
-                return
-            }
-            loadError = "Couldn't load claims: \(error.localizedDescription)"
-            claims = []
-            scope = newScope
-            log.error("Failed to load claims: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    /// Re-fetch the current scope (post-mutation / reconnect resync).
-    func reload() async {
-        switch scope {
-        case .none:
-            return
-        case .document(let documentId):
-            await loadClaims(forDocument: documentId, force: true)
-        case .entity(let entityId):
-            await loadClaims(forEntity: entityId, force: true)
-        }
-    }
-
     // MARK: - Named actions (map 1:1 to the audited action layer, #1848)
 
-    /// Set the curation state of `claimIds` and optionally write library-wide
-    /// suppress rules. Splices `curationState` onto the rows the SERVER
-    /// confirms it actually touched (#4824) — `BatchClaimCurationResponse`
-    /// carries an optional `claim_ids` list of exactly which ids succeeded
-    /// (not merely an echo of the request; some could be rejected). When
-    /// `claim_ids` is nil (an older/partial server) the response's `updated`
-    /// count still lets us trust the FULL request ONLY IF it exactly matches
-    /// — a partial count with no id list is genuinely ambiguous, and painting
-    /// a state the server never confirmed is worse than a reload, so that
-    /// case falls back to one.
+    /// Set the curation state of `claimIds` and optionally write library-wide suppress rules.
+    /// Splices `curationState` onto the rows the server confirms it touched (#4824): its `claim_ids`
+    /// list, or the whole request when `updated` equals the request size. A partial count with no id
+    /// list is ambiguous, so each requested row in a loaded list is fetched by id and spliced.
     func setCuration(
         claimIds: [String],
         to state: Components.Schemas.ClaimCurationState,
@@ -178,12 +136,18 @@ final class ClaimStore: ObservableDomainStore {
                 confirmedIds = Set(claimIds)
             } else {
                 confirmedIds = []
-                await reload()
+                for claimId in claimIds where isLoaded(claimId) {
+                    let fresh = try await entityService.getClaim(claimId)
+                    graphs.splice(fresh)
+                    replaceRow(fresh)
+                }
             }
             if !confirmedIds.isEmpty {
-                for index in claims.indices {
-                    guard let id = claims[index].id, confirmedIds.contains(id) else { continue }
-                    claims[index].curationState = state
+                updateRows { rows in
+                    for index in rows.indices {
+                        guard let id = rows[index].id, confirmedIds.contains(id) else { continue }
+                        rows[index].curationState = state
+                    }
                 }
                 graphs.setCuration(ids: confirmedIds, to: state)
             }
@@ -201,19 +165,9 @@ final class ClaimStore: ObservableDomainStore {
     /// Edit a claim in place (`InlineClaimEditor`, #1135). Returns the updated
     /// claim so callers can update not-yet-migrated surfaces.
     ///
-    /// **Updates the one row, never the list** (#4393, #4389). This used to end
-    /// in `await reload()` like every other action here, and for a patch that is
-    /// wrong twice over. The server has just handed back the authoritative
-    /// updated claim, so re-fetching 500 rows asks a question already answered;
-    /// and replacing the whole array re-renders every row, which loses scroll
-    /// position and selection at the exact moment the user is mid-edit. An edit
-    /// that makes the list jump reads as an edit that failed.
-    ///
-    /// A patch cannot move a claim out of the current scope — neither
-    /// `source_document_id` nor `entity_ids` is patchable — so the row that was
-    /// there is still there. When the id is genuinely absent (the claim was
-    /// edited from a surface holding a different scope) this falls back to a
-    /// reload rather than silently dropping the result on the floor.
+    /// **Updates the one row, never the list** (#4393, #4389): the server returned the updated claim,
+    /// and replacing the array would lose scroll position and selection mid-edit. A patch cannot move
+    /// a claim out of a scope; when the id is in no loaded list the lists are left as they are.
     @discardableResult
     func patch(
         claimId: String,
@@ -259,29 +213,16 @@ final class ClaimStore: ObservableDomainStore {
             timePrecision: timePrecision
         )
         graphs.splice(updated)
-        if let index = claims.firstIndex(where: { $0.id == claimId }) {
-            claims[index] = updated
-        } else {
-            await reload()
-        }
+        replaceRow(updated)
         return updated
     }
 
-    /// Merge `absorbedIds` into `survivorId` — NOT a one-item change (#4824):
-    /// two-plus rows become one. `ClaimAuditResponse` carries no updated claim
-    /// body, only which ids were absorbed (`sourceClaimIds`) and which id
-    /// survived (`targetClaimId`), so this removes the absorbed rows
-    /// outright, then — only if the survivor is still present in the CURRENT
-    /// scope — fetches its fresh copy (aggregate fields like corroboration/
-    /// mention counts plausibly changed) and splices it in by index. If that
-    /// follow-up fetch fails, the merge itself already succeeded: the
-    /// absorbed rows stay removed and the survivor's row is left as it was
-    /// pre-merge — nothing is resurrected, nothing is thrown.
+    /// Merge `absorbedIds` into `survivorId` (#4824). The response names the absorbed ids and the
+    /// survivor, not a claim body, so this removes the absorbed rows, then — when the survivor is in
+    /// a loaded list — fetches its fresh copy and splices it in. If that fetch fails the merge still
+    /// stands: nothing is resurrected and nothing is thrown.
     ///
-    /// Returns the audit response, which carries the audit id an unmerge needs.
-    /// The one caller discards it today — the unmerge UI is #1689, unbuilt — so this
-    /// is a return value kept for a caller that does not exist yet, deliberately:
-    /// the id is not recoverable from anywhere else once the response is dropped.
+    /// Returns the audit response, whose audit id an unmerge needs (the unmerge UI, #1689, is unbuilt).
     @discardableResult
     func merge(
         absorbedIds: [String],
@@ -292,33 +233,19 @@ final class ClaimStore: ObservableDomainStore {
             absorbedIds: absorbedIds
         )
         let absorbed = Set(response.sourceClaimIds)
-        claims.removeAll { claim in
-            guard let id = claim.id else { return false }
-            return absorbed.contains(id)
-        }
-        graphs.remove(ids: absorbed)
-        let inScope = claims.contains { $0.id == response.targetClaimId }
+        removeRows(absorbed)
+        let inScope = isLoaded(response.targetClaimId)
         let inGraph = graphs.contains(claimId: response.targetClaimId)
         if inScope || inGraph, let fresh = try? await entityService.getClaim(response.targetClaimId) {
-            if let index = claims.firstIndex(where: { $0.id == response.targetClaimId }) {
-                claims[index] = fresh
-            }
+            replaceRow(fresh)
             graphs.splice(fresh)
         }
         return response
     }
 
-    /// Link two claims (contradicts / supports / …). `KnowledgeClaim` carries
-    /// no link-count/link-list field at all (checked the full generated
-    /// schema, #4824) — creating a link changes neither claim's OWN visible
-    /// fields, so there is nothing in `claims` to splice or reload. The
-    /// cross-surface notification `HeuristicReviewSheet.accept`'s doc comment
-    /// relies on ("shows up wherever claims are displayed") is `changeToken`,
-    /// not the `claims` array — `EntityDigestView`/`KnowledgeGraphInspectorSection`
-    /// both observe `changeToken` and re-run their OWN bespoke claim loads on
-    /// change, independent of this store's `claims`. Bumping it here keeps
-    /// that promise immediate instead of waiting ~300ms for the change-stream
-    /// echo's own `apply(_:)` bump.
+    /// Link two claims (contradicts / supports / …). `KnowledgeClaim` carries no link field (#4824),
+    /// so there is no row to splice; the surfaces that keep their own claim loads observe
+    /// `changeToken`, which this bumps now instead of waiting for the change-stream echo.
     @discardableResult
     func link(
         claimId: String,
@@ -338,19 +265,12 @@ final class ClaimStore: ObservableDomainStore {
         return linkResult
     }
 
-    /// Delete the given claims. Removes each id from `claims` INSIDE the
-    /// loop, immediately after its own successful delete (#4824) — not just
-    /// a wholesale-reload fix: the OLD code threw on the first failure
-    /// without catching, so `await reload()` at the end was never reached,
-    /// and any claims already deleted before that failure stayed visibly
-    /// present until some unrelated later reload. Splicing per-success fixes
-    /// that latent bug too — a failed id further down the list still throws
-    /// (unchanged contract), but everything deleted before it is gone.
+    /// Delete the given claims. Each id leaves the rows right after its own successful delete (#4824),
+    /// so a failure further down the list still throws but everything deleted before it is gone.
     func delete(claimIds: [String]) async throws {
         for claimId in claimIds {
             try await entityService.deleteClaim(claimId)
-            claims.removeAll { $0.id == claimId }
-            graphs.remove(ids: [claimId])
+            removeRows([claimId])
         }
     }
 
@@ -372,23 +292,36 @@ final class ClaimStore: ObservableDomainStore {
 
     nonisolated var changeDomain: String { "claim" }
 
+    /// Created, updated, linked and merged events fetch the named claim ids in one request and splice them;
+    /// a deleted event removes the ids. A `claim.updated` without `claim_ids` (curation rules) bumps `changeToken` only.
     func apply(_ event: ChangeEvent) {
+        let ids = event.claimIds
         switch event.verb {
         case "updated", "merged", "linked", "created":
-            // Reconstructing the grouped/scoped list from ids alone isn't cheap;
-            // reload the current scope (a single document/entity-scoped query).
             changeToken &+= 1
-            scheduleReload()
+            if !ids.isEmpty { fetchAndSplice(ids, dropsMissing: event.verb == "merged") }
         case "deleted":
             changeToken &+= 1
-            let deleted = Set(event.claimIds)
-            claims.removeAll { claim in
-                guard let id = claim.id else { return false }
-                return deleted.contains(id)
-            }
-            graphs.remove(ids: deleted)
+            removeRows(Set(ids))
         default:
             break
+        }
+    }
+
+    private func fetchAndSplice(_ ids: [String], dropsMissing: Bool) {
+        guard scope != .none else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let rows = try await self.entityService.listClaims(limit: max(ids.count, 1), ids: ids)
+                for key in self.claimsByScope.keys {
+                    ClaimSplice.apply(
+                        rows, dropsMissingOf: dropsMissing ? ids : nil, scope: key,
+                        into: &self.claimsByScope[key]!, graphs: self.graphs)
+                }
+            } catch {
+                self.log.error("Failed to fetch the claims a change event named: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 
@@ -396,4 +329,71 @@ final class ClaimStore: ObservableDomainStore {
     /// (called above for non-delete verbs) and `resync()` are provided by the
     /// `ObservableDomainStore` extension — no per-store copies.
     let reloadDebouncer = ReloadDebouncer()
+}
+
+extension ClaimStore {
+    private func load(
+        _ newScope: Scope,
+        _ fetch: @escaping () async throws -> [Components.Schemas.KnowledgeClaim]
+    ) async {
+        isLoading = true
+        loadError = nil
+        defer { isLoading = false }
+        do {
+            let loaded = try await fetch()
+            claimsByScope[newScope] = loaded
+            makeCurrent(newScope)
+            log.debug("Loaded \(loaded.count, privacy: .public) claims for scope")
+        } catch {
+            if error.isCancellationError { return }  // superseded by a newer selection
+            loadError = "Couldn't load claims: \(error.localizedDescription)"
+            claimsByScope[newScope] = []
+            makeCurrent(newScope)
+            log.error("Failed to load claims: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Apply `change` to the rows of every loaded scope.
+    private func updateRows(_ change: (inout [Components.Schemas.KnowledgeClaim]) -> Void) {
+        for key in claimsByScope.keys { change(&claimsByScope[key]!) }
+    }
+
+    private func replaceRow(_ claim: Components.Schemas.KnowledgeClaim) {
+        updateRows { rows in
+            if let index = rows.firstIndex(where: { $0.id == claim.id }) { rows[index] = claim }
+        }
+    }
+
+    private func removeRows(_ ids: Set<String>) {
+        for key in claimsByScope.keys { ClaimSplice.remove(ids, from: &claimsByScope[key]!, graphs: graphs) }
+        if claimsByScope.isEmpty { graphs.remove(ids: ids) }
+    }
+
+    private func isLoaded(_ claimId: String) -> Bool {
+        claimsByScope.values.contains { $0.contains { $0.id == claimId } }
+    }
+
+    private func reloadScope(_ target: Scope) async {
+        switch target {
+        case .none: return
+        case .document(let documentId): await loadClaims(forDocument: documentId, force: true)
+        case .entity(let entityId): await loadClaims(forEntity: entityId, force: true)
+        }
+    }
+
+    /// Make `target` the scope loaded last and evict the least recently used scopes beyond the cap,
+    /// so `reload()` re-reads a bounded number of scopes however many entities a session visits.
+    fileprivate func makeCurrent(_ target: Scope) {
+        scope = target
+        scopeOrder.removeAll { $0 == target }
+        scopeOrder.append(target)
+        while scopeOrder.count > Self.maxLoadedScopes { claimsByScope[scopeOrder.removeFirst()] = nil }
+    }
+
+    /// Re-fetch every loaded scope (post-mutation / reconnect resync), the one loaded last last.
+    func reload() async {
+        let last = scope
+        for loaded in claimsByScope.keys where loaded != last { await reloadScope(loaded) }
+        await reloadScope(last)
+    }
 }

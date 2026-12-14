@@ -26,6 +26,7 @@ from fastapi.responses import FileResponse
 
 from fichero_server.api.main import get_library_database
 from fichero_server.db import Database
+from fichero_server.db.document_paths import package_file
 from fichero_server.media.region_crops import RegionCropUnavailable
 from fichero_server.media.segment_pictures import (
     SIZE_LIMIT,
@@ -90,4 +91,4 @@ async def get_segment_picture(
         # "a picture of the wrong page" are the two outcomes here and the
         # caller is entitled to know it got the first one.
         raise HTTPException(422, str(exc)) from exc
-    return FileResponse(rendition.path, media_type="image/png")
+    return FileResponse(package_file(db.path.parent, rendition.path), media_type="image/png")

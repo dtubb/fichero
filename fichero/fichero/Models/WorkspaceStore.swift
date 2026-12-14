@@ -43,8 +43,8 @@ final class WorkspaceStore {
         }
     }
 
-    /// Save a conversation as a workspace (on-demand), then refresh the list so
-    /// the sidebar shows it. Returns the saved node, or nil on failure.
+    /// Save a conversation as a workspace (on-demand); the saved node goes at the top of
+    /// the list (the server lists newest-updated first). Returns the saved node, or nil on failure.
     @discardableResult
     func save(conversationId: String, title: String?) async -> Components.Schemas.AgentWorkspace? {
         do {
@@ -52,7 +52,8 @@ final class WorkspaceStore {
                 conversationId: conversationId,
                 title: title
             )
-            await load(force: true)
+            workspaces.removeAll { $0.id == saved.id }
+            workspaces.insert(saved, at: 0)
             return saved
         } catch {
             if error.isCancellationError { return nil }   // superseded — not a failure

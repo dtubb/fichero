@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Models and Cluster window's list as a tree (`models.window.list-is-a-tree`, #6588): one group per provider or
+/// The Models and Providers window's list as a tree (`models.window.list-is-a-tree`, #6588): one group per provider or
 /// runtime, its models under it, like Finder's list view. The rules are apart from any view.
 enum ModelsProviderTree {
     /// One provider's group: its models in the order given, and the totals its own row shows.

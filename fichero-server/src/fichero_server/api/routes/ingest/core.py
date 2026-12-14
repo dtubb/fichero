@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.api.auth import actor_from_request
+from fichero_server.api.errors import ErrorDetail
 from fichero_server.api.library_header import require_library_path
 from fichero_server.api.main import (
     LibraryAccessDeniedError, _is_allowed_local_path, db_manager, get_library_database_for_write,
@@ -1321,7 +1322,10 @@ def import_xlsx_impl(db: Database, request: XlsxIngestRequest) -> XlsxIngestResp
     )
 
 
-@router.post("/xlsx")
+@router.post(
+    "/xlsx",
+    responses={403: {"model": ErrorDetail, "description": "Owner access required for server-path ingest."}},
+)
 async def ingest_xlsx(
     request: XlsxIngestRequest,
     http_request: Request,

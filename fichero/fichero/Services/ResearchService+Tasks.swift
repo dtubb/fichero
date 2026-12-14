@@ -4,10 +4,11 @@ import Foundation
 extension ResearchService {
     // MARK: - Tasks
 
-    func loadTasks(projectId: String) async throws -> [ResearchTask] {
+    func loadTasks(projectId: String, ids: [String]? = nil) async throws -> [ResearchTask] {
         let response = try await client.api.listProjectTasksApiResearchProjectsProjectIdTasksGet(
             .init(
                 path: .init(projectId: projectId),
+                query: .init(ids: ids),
             )
         )
         switch response {
@@ -18,10 +19,11 @@ extension ResearchService {
         }
     }
 
-    func loadTasks(planId: String) async throws -> [ResearchTask] {
+    func loadTasks(planId: String, ids: [String]? = nil) async throws -> [ResearchTask] {
         let response = try await client.api.listTasksApiResearchPlansPlanIdTasksGet(
             .init(
                 path: .init(planId: planId),
+                query: .init(ids: ids),
             )
         )
         switch response {

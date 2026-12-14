@@ -34,18 +34,38 @@ def astronomical_year(value, numbering: str | None = None) -> int | None:
 
 
 def is_dated(span) -> bool:
-    return span is not None and (astronomical_year(span.start, span.numbering) is not None
-                                 or astronomical_year(span.end, span.numbering) is not None)
+    return span is not None and is_dated_pair(span.start, span.end, span.numbering)
+
+
+def year_bounds(start, end, open_start: bool = False, open_end: bool = False,
+                numbering: str | None = None) -> tuple[int | None, int | None]:
+    """(low, high) years of a span. A bound left out is open only when the span says so (`open_start` /
+    `open_end`); otherwise the other bound stands for it -- a point in time. None is an open bound."""
+    first = astronomical_year(start, numbering)
+    last = astronomical_year(end, numbering)
+    return (first if first is not None else (None if open_start else last),
+            last if last is not None else (None if open_end else first))
 
 
 def valid_at(span, year: int) -> bool:
-    """Whether `span` holds in `year`. A bound left out is open only when the span says so
-    (`open_start` / `open_end`); otherwise the other bound stands for it -- a point in time."""
-    start = astronomical_year(span.start, span.numbering)
-    end = astronomical_year(span.end, span.numbering)
-    low = start if start is not None else (None if span.open_start else end)
-    high = end if end is not None else (None if span.open_end else start)
+    """Whether `span` holds in `year`."""
+    low, high = year_bounds(span.start, span.end, span.open_start, span.open_end, span.numbering)
     return (low is None or low <= year) and (high is None or year <= high)
+
+
+def overlaps_years(start, end, open_start: bool, open_end: bool, numbering: str | None,
+                   year_from: int | None, year_to: int | None) -> bool:
+    """Whether a span overlaps the years `year_from`..`year_to` (either may be None). A span that states
+    no year and is open on no side is undated: False."""
+    if not (open_start or open_end or is_dated_pair(start, end, numbering)):
+        return False
+    low, high = year_bounds(start, end, open_start, open_end, numbering)
+    return (year_from is None or high is None or high >= year_from) and (
+        year_to is None or low is None or low <= year_to)
+
+
+def is_dated_pair(start, end, numbering: str | None = None) -> bool:
+    return astronomical_year(start, numbering) is not None or astronomical_year(end, numbering) is not None
 
 
 def geometries_as_of(entity, as_of: str) -> dict:

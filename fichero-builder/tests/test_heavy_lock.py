@@ -188,6 +188,7 @@ def test_a_runner_over_its_load_or_with_a_stale_row_gives_no_slot_and_one_slots_
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     monkeypatch.setattr(queue, "RUNNERS", {})
     monkeypatch.setattr(queue, "PROBING", [None])
+    monkeypatch.setattr(queue, "PROBED_AT", [0.0])  # the off-path call below stamps it; a later test's probe must not be throttled
     monkeypatch.setattr(queue, "SLOT_WHY", [None])
     monkeypatch.setattr(work, "SLOTS", [0])
     (tmp_path / "harness.toml").write_text('[check]\nslots_from_runners = true\nparallel = 4\nremote = ["air:~/g", "imac:~/g"]\n')
@@ -305,7 +306,8 @@ def test_a_green_run_with_nothing_to_run_is_green_not_a_crash(state, tmp_path):
 
 def test_a_runner_with_under_one_gib_of_tmp_gives_no_slot_and_the_probe_prints_five_values(monkeypatch):
     """#7193: the gate dir's disk and the runner's /tmp are measured apart; /tmp under 1 GiB gives no slot, and probe_runner reads the
-    five lines the real PROBE prints (cores, load, memory, gate dir, /tmp)."""
+    six values the real PROBE prints (cores, load, memory, gate dir, /tmp, and the `sysfree` line for the system disk that #7325 added:
+    a third `df -g`, on /System/Volumes/Data)."""
     import subprocess
     from fichero_builder import check_tool
     cfg = check_tool.Config(remotes=("air:~/g",), parallel=4)
@@ -313,10 +315,10 @@ def test_a_runner_with_under_one_gib_of_tmp_gives_no_slot_and_the_probe_prints_f
     assert n == 1 and "free in /tmp, under 1" in why["air:~/g"]
     n, why = check_tool.runner_slots({"air:~/g": _fit("air:~/g", free_tmp_gb=2.0)}, cfg, 1010.0, 30)
     assert n == 1 and why["air:~/g"] == "counts 1"
-    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, **_: subprocess.CompletedProcess([], 0, b"8\n0.5\n9.0\n60\n2\n", b""))
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, **_: subprocess.CompletedProcess([], 0, b"8\n0.5\n9.0\n60\n2\nsysfree 40\n", b""))
     r = check_tool.probe_runner("air:~/g")
-    assert r["free_gb"] == 60.0 and r["free_tmp_gb"] == 2.0
-    assert check_tool.PROBE.count("df -g") == 2
+    assert r["free_gb"] == 60.0 and r["free_tmp_gb"] == 2.0 and r["free_sys_gb"] == 40.0
+    assert check_tool.PROBE.count("df -g") == 3 and "df -g /System/Volumes/Data" in check_tool.PROBE
 
 
 def _row_of(load, cores=8, ram=8.0, up=True):
@@ -365,3 +367,49 @@ def test_runner_rows_reads_only_the_journals_tail_and_only_fresh_rows(tmp_path, 
     journal.path().write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in lines))
     rows = check_tool._runner_rows()
     assert set(rows) == {"a:~/g"} and rows["a:~/g"]["load"] == 2
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_a_run_past_the_limit_is_killed_with_its_group_and_the_lock_frees(tmp_path):
+    """A fake child (and a grandchild) that sleeps past the limit: both die, the wrapper exits LOCK_HELD_TOO_LONG, and the next run takes the lock."""
+    import shlex
+    lock, pids = str(tmp_path / "heavy.lock"), tmp_path / "pids"
+    script = f"sleep 300 & echo $! > {shlex.quote(str(pids))}; echo $$ >> {shlex.quote(str(pids))}; sleep 300"
+    r = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, lock, script, limit_s=2)], capture_output=True, text=True, timeout=30)
+    assert r.returncode == check_tool.LOCK_HELD_TOO_LONG
+    assert "passed 2 s and was killed" in r.stderr
+    time.sleep(0.3)
+    assert not any(_alive(int(x)) for x in pids.read_text().split()), "the whole process group died"
+    nxt = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, lock, "echo ran", wait_s=2)], capture_output=True, text=True, timeout=30)
+    assert (nxt.returncode, nxt.stdout.strip()) == (0, "ran"), "the lock was freed"
+
+
+def test_a_waiter_past_its_deadline_gives_up_and_a_run_inside_the_limit_is_untouched(tmp_path):
+    lock = str(tmp_path / "heavy.lock")
+    holder = subprocess.Popen(["sh", "-c", check_tool._remote_heavy(sys.executable, lock, "sleep 6")])
+    time.sleep(1)
+    r = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, lock, "echo ran", limit_s=2)], capture_output=True, text=True, timeout=30)
+    assert r.returncode == check_tool.LOCK_BUSY and r.stdout == "", "the waiter gave up at its limit without running"
+    holder.kill()
+    holder.wait()
+    ok = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, lock, "echo ran; exit 3", limit_s=20)], capture_output=True, text=True, timeout=30)
+    assert (ok.returncode, ok.stdout.strip()) == (3, "ran")
+
+
+def test_remote_run_turns_a_killed_or_given_up_wrapper_into_a_not_run_infra_row(tmp_path, monkeypatch):
+    monkeypatch.setattr(check_tool, "_ship", lambda *a, **k: str(tmp_path / "gate" / "tree"))
+    monkeypatch.setattr(check_tool, "_remote_back", lambda r: None)
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    for code, text in ((check_tool.LOCK_HELD_TOO_LONG, "the run holding the heavy lock passed 100 s and was killed"),
+                       (check_tool.LOCK_BUSY, "waited 100 s for the heavy lock on imac and gave up")):
+        monkeypatch.setattr(check_tool, "run_command", lambda *a, _c=code, **k: {"exit_code": _c, "stderr_tail": "x", "ok": False, "seconds": 1})
+        row = check_tool._remote_run("tests", ["pytest"], tmp_path, 100, check_tool.Config(remote="imac:~/g"), None, None, "imac:~/g")
+        assert row["not_run"] and row["infra"] and not row["ok"]
+        assert row["stdout_tail"] == f"NOT RUN: {text}"

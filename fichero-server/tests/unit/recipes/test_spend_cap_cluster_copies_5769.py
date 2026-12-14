@@ -193,14 +193,11 @@ def test_cluster_names_reach_only_the_owner(client, monkeypatch, owner):
 
     from fichero_server.api.routes.ai import hpc
     from fichero_server.api.routes.auth import accounts
-    from fichero_server.db import app as app_db
-
     def check(request):
         if not owner:
             raise HTTPException(status_code=403, detail="owner access required")
 
     monkeypatch.setattr(accounts, "_require_owner_or_bootstrap", check)
-    monkeypatch.setattr(app_db, "get_app_db", lambda: None)
     monkeypatch.setattr(hpc, "_load_clusters", lambda db: {"r": {"name": "Rorqual", "cluster_id": "r"}})
     r = client.put("/api/recipes/project", json={"answers": {"purposes": ["transcribe"]}, "recipe": None})
     assert r.status_code == 200, r.text

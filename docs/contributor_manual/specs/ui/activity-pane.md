@@ -7,7 +7,7 @@
 > automatic work), the pane and the window (the table, the Inspector, the verbs, the sidebar, the Models tree, the log, the graphs),
 > and what every row says. It does NOT own: how work fails, pauses and goes on, the failure kinds, the one alert and the bug report
 > (`compute/runner-reliability.md`); a recipe run's journey from Start to the summary (`source/recipes-run.md`); designing a recipe and
-> the Set Up screens (`source/recipe-designer.md`); the Models and Cluster window, every model and place with its account
+> the Set Up screens (`source/recipe-designer.md`); the Models and Providers window, every model and place with its account
 > (`ui/models-and-compute-window.md`); the workflow editor and the workflow bar (`ui/workflows.md`).
 >
 > Design-led (Testing Constitution). **Status: DRAFT** (2026-11-08, Fable). THE Activity spec; the former Activity spec (APPROVED 2026-10-27: the one job model, the window, lanes, durability, automatic work) was merged into it on 2026-11-18 (the carried section below). Also a companion and of `panes-workspaces.md` (the pane and workspace system). This file holds only the DELTA the owner asked for on 2026-11-08: Activity becomes a PANE KIND; the generic Activity window is that pane plus the existing Inspector; one hierarchical table with disclosure triangles, grouped by run or by file over the same data; several versions of one step as siblings; history kept and filterable; Run Automatically a setting. Everything the big spec already pins (the job model, the one-bar row, the groups, the details view's content, lanes, retries) stays as written there and is cited, not restated. Menu items and chords go through the one command table of `menus-and-commands.md` (#6435).
@@ -846,6 +846,8 @@ view's per-step rates (decision 37); no second model.
 
 ### Proposed 2026-12-10 (design review; DRAFT until the owner rules): a row says its step, a Tool row its tool, a workflow's name only in the details
 
+The rule for what each row is named is one table, `source/processing-model.md`, section H; a run's row is
+`processing.activity.run-row-is-the-recipes-name` there. The lines below are
 Activity's half of `source/recipe-designer.md`'s "The names a person sees" (asked for by the owner on 2026-12-10,
 paraphrased: Activity and run titles name a step after the workflow that runs it). It keeps the 2026-11-28 tree (Run →
 Step → File → Tool) and changes what each row is called. Read from the code at a6114b99b2. Nothing below is built.
@@ -1049,7 +1051,7 @@ Owner, 2026-12-08, adds (bug #7330, through the manager): every row has Restart.
   Where** and no search field (the filter is the bottom bar's, `activity.pane.bottom-bar-like-every-pane`); each tab is a grouping plus a
   column set over the same rows: **Runs** by run (Name, State, Steps, Time, Cost); **Files** by file (File, State, Steps it
   went through as its trail, Last run); **Cost** by run (Name, Model, Tokens, Time, Spent, To finish); **Where** by run (Name,
-  Runs on: This Mac / Other Mac / Cloud / Cluster, Lane, State). The tab is per pane and remembered; a main window's Activity
+  Runs on: This Mac / Other Mac / Cloud / the cluster's name, Lane, State; a step sent to Hugging Face Jobs or a cluster is a cluster and the cell names the place, "Hugging Face Jobs" or the cluster's name; Cloud is only a priced call to a cloud model provider). The tab is per pane and remembered; a main window's Activity
   pane offers the same four in its head's lens menu. Acceptance: each tab shows its columns; switching keeps a selected row
   selected when it is listed in both. *Built 2026-11-14 night:* `ActivityPane.Tab` (a grouping and a column set each; a
   person's column toggles kept per tab, `ActivityPanePrefs.columns(for:)`; prefs stored before the tabs load, their grouping

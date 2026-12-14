@@ -958,3 +958,20 @@ def test_status_reports_the_pile_the_landing_rate_and_the_writers_with_the_last_
     assert st["pace"]["writers"] == 3 and st["pace"]["writers_why"] == cap["detail"]
     st = console.status([], lanes, today=DAY)
     assert st["pace"] == {"pile": 2, "landing_per_h": None, "writers": None, "writers_why": ""}
+
+
+def test_a_download_sha_with_header_characters_is_refused_not_echoed(tmp_path, monkeypatch):
+    """CodeQL py/http-response-splitting: /download/<sha> puts the sha in Content-Disposition, so only hex is accepted."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    dmg = tmp_path / "Fichero-dev.dmg"
+    dmg.write_bytes(b"x")
+    journal.append("build", sha="b" * 40, dmg=str(dmg), ok=True, dirty=False)
+    monkeypatch.setattr(console, "ROOT", tmp_path)
+    srv = console.server("127.0.0.1", 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/download/" + "b" * 9 + "%0d%0aX-Injected:%20y", timeout=5)
+        assert e.value.code == 404
+    finally:
+        srv.shutdown()

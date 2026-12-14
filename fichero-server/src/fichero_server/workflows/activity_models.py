@@ -52,6 +52,41 @@ _installed_cache: tuple[float, list[tuple]] | None = None
 _installed_lock = threading.Lock()
 
 
+#: What the Apple Intelligence row says when this engine cannot run it (the fm-bridge is missing, or the Mac cannot run it).
+APPLE_INTELLIGENCE_UNAVAILABLE = "Not available in this build of Fichero, or on this Mac."
+
+
+def installed_embedders() -> list[tuple[str, int | None]]:
+    """(model id, size on disk) of every search embedder downloaded on this Mac: the models the search index is made with,
+    listed beside the runtimes' (#6588). An unreadable model store lists none."""
+    from fichero_server.llm.local_models import LocalModelManager
+
+    try:
+        return [(m.model_id, m.size_bytes or None) for m in LocalModelManager().list_embeddings_models() if m.is_downloaded]
+    except Exception:  # noqa: BLE001 -- an unreadable store lists no embedder rather than failing the whole answer
+        return []
+
+
+def chosen_cloud_models() -> list[tuple[str, str]]:
+    """(provider shown, model id) of every model the person chose at an enabled cloud provider (`models.providers.add-a-model`),
+    so the tree lists a cloud model before its first call today. An unreadable app database lists none."""
+    try:
+        from fichero_server.db.app import get_app_db
+        from fichero_server.llm.providers import get_provider_info
+
+        app_db = get_app_db()
+        found: list[tuple[str, str]] = []
+        for provider in app_db.list_providers():
+            kind = getattr(provider.provider_type, "value", str(provider.provider_type))
+            info = get_provider_info(kind)
+            if not provider.enabled or info is None or info.is_local or info.is_builtin:
+                continue
+            found.extend((_provider_word(kind), m.model_id) for m in app_db.list_models(provider.id) if m.enabled)
+        return found
+    except Exception:  # noqa: BLE001 -- the providers' list is best-effort here; calls made today still list their models
+        return []
+
+
 def installed_on_this_mac() -> list[tuple]:
     """(provider shown, model id, catalogue entry) of every model installed on this Mac, from the one local catalogue Settings lists;
     a runtime whose probe fails lists none (the catalogue says so in the log)."""
@@ -110,7 +145,7 @@ def _child_pids(pid: int) -> list[int]:
         got = ctypes.CDLL("libproc.dylib").proc_listchildpids(pid, buf, ctypes.sizeof(buf))
     except (OSError, AttributeError):
         return []
-    return [buf[i] for i in range(max(got, 0) // ctypes.sizeof(ctypes.c_int)) if buf[i] > 0]
+    return [buf[i] for i in range(min(max(got, 0), len(buf))) if buf[i] > 0]  # libproc answers a count of pids, not bytes
 
 
 def fichero_resident_bytes(pid: int | None = None) -> int | None:
@@ -403,13 +438,17 @@ def provider_hosts() -> dict[str, str]:
 def models(db: "Database", *, held: list[dict[str, Any]] | None = None,
            installed: list[tuple] | None = None, now: datetime | None = None,
            physical_memory: int | None = None, accounts: dict[tuple[str, str], str | None] | None = None,
-           apple_intelligence: bool | None = None) -> list[dict[str, Any]]:
+           apple_intelligence: bool | None = None, chosen: list[tuple[str, str]] | None = None,
+           embedders: list[tuple[str, int | None]] | None = None) -> list[dict[str, Any]]:
     """Every model used today, held now or installed on this Mac, with where it runs, whether it is loaded and active, its
     memory, and today's pages, calls and seconds; an installed model's size on disk, licence and whether it fits this Mac
     (`physical_memory`, read when not given), a cloud or remote model's `accounts[(place, provider)]`, the kinds of job
     running on each (`using_now`) and its newest failure today (`last_failed`). `apple_intelligence`: whether this Mac's
-    on-device model can run (read when not given); when it can, it is a This Mac row under its own provider. `installed`: (provider, id[, catalogue
-    entry]). Sorted by place (this Mac, remote, cloud), then provider, then name."""
+    on-device model can run (read when not given); it is always a This Mac row under its own provider, and one that cannot run
+    here says why in `fits_note` (#6588, owner 2026-12-13). `installed`: (provider, id[, catalogue entry]). `chosen`: (provider
+    shown, model id) of every model the person chose at a cloud provider, listed whether or not it was called today (the
+    route passes `chosen_cloud_models()`). `embedders`: (model id, size) of each search embedder downloaded here (the route
+    passes `installed_embedders()`); both list nothing when not given, so a test never reads this Mac's stores. Sorted by place (this Mac, remote, cloud), then provider, then name."""
     from fichero_server.execution import jobs as job_queue
     from fichero_server.remote_read import job as read_job
 
@@ -499,12 +538,19 @@ def models(db: "Database", *, held: list[dict[str, Any]] | None = None,
             facts[one["id"]] = entry[0]
             one["size_bytes"] = entry[0].disk_usage_bytes or None
             one["licence"] = entry[0].license_label
+    for embedder, size in embedders or []:
+        one = row(THIS_MAC, "Embeddings", embedder)
+        one["model_type"], one["model_id"], one["size_bytes"] = "embeddings", embedder, size or None
+    for provider, name in chosen or []:
+        row(CLOUD, provider, name)
     if apple_intelligence is None:
         from fichero_server.llm.local_model_choice import apple_intelligence_in_this_build
 
         apple_intelligence = apple_intelligence_in_this_build()
-    if apple_intelligence:
-        row(THIS_MAC, "Apple Intelligence", "Foundation Models")["licence"] = "Apple"
+    apple = row(THIS_MAC, "Apple Intelligence", "Foundation Models")
+    apple["licence"] = "Apple"
+    if not apple_intelligence:
+        apple["fits_here"], apple["fits_note"] = "no", APPLE_INTELLIGENCE_UNAVAILABLE
     _fits_here(list(rows.values()), facts, physical_memory)
     for one in rows.values():
         if one["place"] != THIS_MAC:

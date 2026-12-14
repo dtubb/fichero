@@ -141,3 +141,37 @@ def test_a_run_that_stops_moving_ends_stalled():
     got = im.run(eng, Path("/x"), 500, kill_import_at=200, kill_thumbs_at=200, every=60.0, hours=5.0,
                  clock=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s))
     assert got["stalled"]
+
+
+def test_every_command_the_leg_sends_is_one_the_cli_has(tmp_path):
+    """WHY: the fake engine above answers any call, so a command the CLI does not have would end a real run "could not run"."""
+    sys.path.insert(0, str(_SCRIPT.parents[2] / "fichero-cli" / "src"))
+    import typer
+    from fichero_cli.__main__ import app
+
+    groups = typer.main.get_command(app).commands
+
+    def cli_command_exists(args):
+        return args[0] in groups and args[1] in getattr(groups[args[0]], "commands", {})
+
+    calls: list[tuple[str, ...]] = []
+    answers = {"folder": {"task_id": "t1"}, "get-status": {"status": "running"}, "stats": {"count": 0}, "list-documents": []}
+    engine = im.ImportEngine.__new__(im.ImportEngine)
+    engine.cli = lambda *args: calls.append(args) or answers.get(args[1])
+    engine.import_status(engine.drop(tmp_path))
+    engine.thumbnails()
+    engine.rows()
+    engine.resume_held()
+    assert [c[:2] for c in calls] == [("ingest", "folder"), ("ingest", "get-status"), ("storage", "stats"), ("docs", "list-documents"),
+                                      ("activity-api", "continue-after-quit")]
+    missing = [" ".join(args[:2]) for args in calls if not cli_command_exists(args)]
+    assert missing == [], f"the fichero CLI has no such command: {missing}"
+
+
+def test_the_scratch_engine_runs_at_a_tier_that_has_the_activity_routes(tmp_path, monkeypatch):
+    """WHY: Resume after a kill is `POST /api/activity/stopped-at-quit/continue`, and `/api/activity` is registered from the
+    beta tier up. Started with no tier the engine ran at release and the Resume answered 404."""
+    monkeypatch.delenv("FICHERO_FEATURE_TIER", raising=False)
+    assert im.ImportEngine(tmp_path).env["FICHERO_FEATURE_TIER"] == "beta"
+    monkeypatch.setenv("FICHERO_FEATURE_TIER", "dev")
+    assert im.ImportEngine(tmp_path).env["FICHERO_FEATURE_TIER"] == "dev", "a tier the caller set is kept"

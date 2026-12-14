@@ -4,7 +4,7 @@ A path that points inside an earlier location of this package (an absolute path 
 `files` or `storage` folder) bakes that location in: copied to another Mac or renamed, the project lost every original.
 On open, such a path whose tail exists in THIS package becomes `files/<tail>` (or `storage/<tail>`), resolved against
 wherever the package is opened (`db.storage.resolve_source`). Run on every open over only the documents whose path or metadata mention a `.fichero/` folder (a SQL pre-filter; the rest are never read): a rewritten path is relative and no
-longer matches, so a second run changes nothing. A tail with a `..` segment, or one that resolves outside the package, is never rewritten. Only a document's `path` and its path-valued metadata change; ids never
+longer matches, so a second run changes nothing. A tail with a `..` segment, or one that resolves outside the package, is never rewritten. Only a document's or rendition's `path` and a document's path-valued metadata change; ids never
 do. A path outside any package (a linked original) or whose tail is not in this package is left alone. What it did is
 one audited action.
 """
@@ -42,7 +42,7 @@ def _relative(value: Any, package: Path) -> str | None:
 
 def relativize_package_paths(db: Any) -> dict[str, Any]:
     """Rewrite the documents' absolute package paths to relative ones; returns `rewritten` (document ids)."""
-    from fichero_server.models import Document
+    from fichero_server.models import Document, Rendition
 
     package = Path(db.path).parent
     changes: list[tuple[Any, str | None, dict[str, str]]] = []
@@ -62,7 +62,15 @@ def relativize_package_paths(db: Any) -> dict[str, Any]:
         if moved:
             doc.metadata = {**doc.metadata, **moved}
         db.save(doc)
-    return {"rewritten": [doc.id for doc, _, _ in changes]}
+    rewritten = [doc.id for doc, _, _ in changes]
+    for rendition_id in db.rendition_ids_mentioning_package_folder():
+        rendition = db.get(Rendition, rendition_id)
+        path = _relative(rendition.path, package) if rendition is not None else None
+        if path is not None:
+            rendition.path = path
+            db.save(rendition)
+            rewritten.append(rendition.id)
+    return {"rewritten": rewritten}
 
 
 def relativize_on_open(db: Any) -> dict[str, Any]:

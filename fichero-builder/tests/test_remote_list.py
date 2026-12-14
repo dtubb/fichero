@@ -232,9 +232,10 @@ def test_a_red_on_the_first_runner_that_names_no_test_and_no_source_error_reruns
 
 def test_the_committed_harness_gives_the_imac_two_python_slots_and_the_other_runners_theirs():
     """2026-12-07: the iMac, the only Swift runner, reached load 108 with swap full while the M4 sat under 30% busy; its gate3..gate6
-    slots are out of [check].remote. The router (`where`) takes the least loaded runner that fits, not the first one listed."""
+    slots left [check].remote. Owner 2026-12-09 (harness.toml, 90c0108cb3): the M4 Air is off the runner list and its slots go to the
+    iMac as gate3, one more Python slot. The router (`where`) takes the least loaded runner that fits, not the first one listed."""
     import tomllib
     from pathlib import Path
     remote = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())["check"]["remote"]
-    assert [r for r in remote if r.startswith("imac:")] == ["imac:~/fichero-gate", "imac:~/fichero-gate2"]
-    assert sorted(r for r in remote if not r.startswith("imac:")) == ["m4:~/fichero-gate", "m4:~/fichero-gate2", "pro-tester:~/fichero-gate"]
+    assert [r for r in remote if r.startswith("imac:")] == ["imac:~/fichero-gate", "imac:~/fichero-gate2", "imac:~/fichero-gate3"]
+    assert sorted(r for r in remote if not r.startswith("imac:")) == ["pro-tester:~/fichero-gate"]

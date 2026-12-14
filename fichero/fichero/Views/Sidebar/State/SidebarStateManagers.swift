@@ -9,7 +9,6 @@ enum SidebarBrowserDestination: String, Hashable {
     /// The library-wide claims table (P4) — the peer of `.entities`.
     case claims
     case comparison
-    case research
 }
 
 /// A knowledge-graph collection shown at LIBRARY level — the two peer node kinds
@@ -98,8 +97,7 @@ enum SidebarDestination: Hashable {
         "batches-browser": .batches,
         "entities-browser": .entities,
         "claims-browser": .claims,
-        "comparison-browser": .comparison,
-        "research-browser": .research
+        "comparison-browser": .comparison
     ]
 
     init?(serializedID: String) {
@@ -136,7 +134,6 @@ enum SidebarDestination: Hashable {
         case .browser(.entities): return "entities-browser"
         case .browser(.claims): return "claims-browser"
         case .browser(.comparison): return "comparison-browser"
-        case .browser(.research): return "research-browser"
         case .library(let id): return "library:\(id.uuidString)"
         case .knowledgeCollection(.entities, let libraryId): return "kg-entities:\(libraryId.uuidString)"
         case .knowledgeCollection(.claims, let libraryId): return "kg-claims:\(libraryId.uuidString)"

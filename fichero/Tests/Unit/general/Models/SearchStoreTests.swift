@@ -33,6 +33,36 @@ struct SearchStoreTests {
         )
     }
 
+    @Test("a hybrid search shows its keyword results before the meaning results arrive")
+    func keywordResultsShowBeforeHybrid() async {
+        let store = makeStore()
+        var seenWhileWaiting: [String] = []
+        var types: [String] = []
+        await store.performSearch(query: "cat") { type in
+            types.append(type)
+            if type == "hybrid" { seenWhileWaiting = store.results.map(\.documentId) }
+            return SearchResponse(
+                results: [SearchResult(documentId: type, score: 1, contentPreview: nil, metadata: [:], highlights: nil)],
+                count: 1, totalResults: 1, query: "cat", searchType: type, executionTimeMs: 0,
+                hasMore: false, filtersApplied: nil, suggestions: nil)
+        }
+        #expect(types == ["fulltext", "hybrid"])
+        #expect(seenWhileWaiting == ["fulltext"])
+        #expect(store.results.map(\.documentId) == ["hybrid"])
+    }
+
+    @Test("a failed keyword leg does not fail the search")
+    func failedKeywordLegIsNotAFailure() async {
+        struct Boom: Error {}
+        let store = makeStore()
+        await store.performSearch(query: "cat") { type in
+            if type == "fulltext" { throw Boom() }
+            return self.response(query: "cat")
+        }
+        #expect(store.searchFailure == nil)
+        #expect(store.results.count == 1)
+    }
+
     @Test("blank searches clear state without reaching the search service")
     func blankSearchIsLocalNoOp() async {
         let store = makeStore()

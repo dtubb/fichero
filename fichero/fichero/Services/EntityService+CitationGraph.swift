@@ -35,10 +35,12 @@ extension EntityService {
     /// cite this one. Backed by
     /// `/api/citations/graph/document/{document_id}/inbound`.
     func inboundCitations(
-        forDocumentId documentId: String
+        forDocumentId documentId: String,
+        ids: [String]? = nil
     ) async throws -> [Components.Schemas.DocumentCitation] {
         let response = try await client.api.inboundApiCitationsGraphDocumentDocumentIdInboundGet(
             path: .init(documentId: documentId),
+            query: .init(ids: ids),
         )
         switch response {
         case .ok(let okResponse):
@@ -55,10 +57,12 @@ extension EntityService {
     /// document cites. Backed by
     /// `/api/citations/graph/document/{document_id}/outbound`.
     func outboundCitations(
-        forDocumentId documentId: String
+        forDocumentId documentId: String,
+        ids: [String]? = nil
     ) async throws -> [Components.Schemas.DocumentCitation] {
         let response = try await client.api.outboundApiCitationsGraphDocumentDocumentIdOutboundGet(
             path: .init(documentId: documentId),
+            query: .init(ids: ids),
         )
         switch response {
         case .ok(let okResponse):
@@ -74,10 +78,12 @@ extension EntityService {
     // MARK: - Document citations (extracted bibliography) (#1434)
 
     func listDocumentCitations(
-        documentId: String
+        documentId: String,
+        ids: [String]? = nil
     ) async throws -> Components.Schemas.DocumentCitationsResponse {
         let response = try await client.api.getDocumentCitationsApiDocumentsDocumentIdCitationsGet(
             path: .init(documentId: documentId),
+            query: .init(ids: ids),
         )
         switch response {
         case .ok(let okResponse):

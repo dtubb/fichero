@@ -44,13 +44,13 @@ Counts recounted 2026-12-03 (milestone audit; eleven lines changed); the lines w
 
 ## Tiers
 
-- tier 1 · the source model and the engine under it: documents, pages, the segment store, attributes and kinds; launch, the transport, audited writes, live updates, undo and trash, getting pages in; how the code is laid out, with the Swift core module that lets unit tests run without the app · planned: none
+- tier 1 · the source model and the engine under it: documents, pages, the segment store, attributes and kinds; launch, the transport, audited writes, live updates, undo and trash, getting pages in; how the code is laid out, with the Swift core module that lets unit tests run without the app · planned: entity-taxonomy (directly after source-model, beside tiers 2 to 5; owner 2026-12-10)
 - tier 2 · the runner and Activity: the job queue, recipe runs, pause and resume, the Activity pane · planned: none
 - tier 3 · segments: geometry, readings and the segment editor · planned: segments-and-geometry, segment-editor (their issues sit on source-model meanwhile)
 - tier 4 · reading and learning: read any hand, the readers, ground truth scored on the marked pages; the learning loop (correct, measure, train, keep only if better) and the places it trains · planned: none
-- tier 5 · recipes: the Recipe Designer, the Recipes window and recipe runs, in the words recipe, step, tool, instructions and ingredients · planned: none
+- tier 5 · recipes: the processing model first (one vocabulary, what each step makes, names generated from Set Up's answers, the finished source: source/processing-model.md), then the Recipe Designer, the Recipes window, recipe runs and recipes that run by themselves, in the words recipe, step, tool, instructions and ingredients · planned: none
 - tier 6 · structured data and the knowledge graph: entries, entity cards on the attributes system, the graph · planned: structured-data, attributes-and-prototypes, kg-entities-and-statements
-- tier 7 · the rest: sharing, search, export, explore, the shell, engine and providers, testing and release · planned: capture (#373, question 32)
+- tier 7 · the rest: sharing, search, export, explore, the shell, engine and providers, testing and release · planned: capture (#373, question 32), citations-and-bibliography (after export-roundtrip; spec export/citations-and-bibliography.md, written 2026-12-11)
 
 ## Standing tracks
 
@@ -103,7 +103,84 @@ BROKEN 5 to 6). The audio and video sources spec was written on 2026-12-11 and i
 line 14's Also (GAP 71 to 75, BROKEN 0 to 4). The notes spec was written on 2026-12-11 and is line 21's Also (GAP 11 to 15,
 BROKEN 0 to 2); it takes over the three note lines of ui/write-layer.md, one of them a gap (write-layer GAP 6 to 5). The two extensions of the review's item 6 were written on 2026-12-11: the job kinds in ui/activity-pane.md (line 10, GAP 30 to 32,
 BROKEN 0 to 1) and the SPARQL query surface in kg/kg-store-and-query.md (line 21, GAP 15 to 18, BROKEN 2 to 3). The server code layout was written on 2026-12-11 as section J of
-harness/code-organization.md (line 7, GAP 34 to 44), after the Swift core module in its order.
+harness/code-organization.md (line 7, GAP 34 to 44), after the Swift core module in its order. The Recipes window was written on
+2026-12-11 (line 18, GAP 12 to 47): the training spec's lines moved into it (line 15, GAP 71 to 43), and the bar's three
+lines for tools, ingredients and Edit Instructions joined ui/workflows.md (line 19, GAP 20 to 23).
+
+Placed 2026-12-13 (from the owner's direction of that day, paraphrased: one canonical spec and system for recipes, steps, tools and naming, the taxonomy of
+what steps make, the entity taxonomy and the node system, tied into the source model): source/processing-model.md, as line 16's
+Also (GAP 9 to 50, BROKEN 0 to 6), worked before wide onboarding because every later tier 5 line shows its names. It took over
+five naming lines of source/recipe-designer.md with their ids and the words section of ui/windows-models-recipes-training.md; the
+other specs keep a pointer. The owner ruled on its seven questions the same day: the rename table approved and made exhaustive,
+Activity says what is done and on what, saved graphs' and tools' names in details only with the recipe editor showing all, the
+recipe's name generated and renamable, the run's row the recipe's name alone, a level with no profile dimmed with its reason, and
+transliteration built by a standard. No step waits on a question. Its build order, in the order the builder takes it:
+
+1. Step 2.1: a neutral carrier for Normalise and Translate, level prompts from a profile per language and script, the levels offered (one with no profile dimmed, with the reason), one default. Fichero Server.
+2. Step 2.2: the helpers say which languages they know (detection, document cues, the catalogue's dates and markers). Fichero Server.
+3. Step 1.1: one name per step and per target run, from the rename table, written into the recipe; words while running for every step. Fichero Server.
+4. Step 1.2: the recipe's name in words; every step lists its tools; the tools' names table; a review named by what it reviews. Fichero Server. After 1.1.
+5. Step 1.3: the table made exhaustive: the levels with their specialist terms, a project's own level, reading by line, word and character as three steps offered by the script, every step and target named. Fichero Server. After 1.1.
+6. Step 3.1: the table of what each step makes, served; every reading says its language and script; stored types map to rows. Fichero Server. After 1.1.
+7. Step 3.2: finished worked out from the recipe; the kinds of names are the project's entity types; a mention says its reading. Fichero Server. After 3.1.
+8. Step 3.3: transliteration as its own step, a standard chosen per language and script, by rule where the standard is a table, the reading says its script and standard. Fichero Server. After 2.1 and 3.1.
+9. Step 4.1: the recipe designer works end to end, four projects from answers to finished pages. Fichero Server. After 1.2, 2.1 and 3.2.
+10. Step 5.1: the words on every screen, saved graphs' names only as details, the run's row and the running row, finished on the source. App. After 1.2 and 3.2.
+11. Step 5.2: Set Up shows steps and the recipe editor shows all; Set Up to a finished source, seen in the app. App. After 4.1 and 5.1.
+12. Step 6.1: optional steps, off until asked: Propose Tags (a person accepts each tag), Describe Images, the optional text steps, the optional organise steps. Fichero Server. After 3.1. Ruled 2026-12-13.
+13. Step 7.1: the map of every shipped saved graph to its step as data, with old ids still opening; one reading step for many readers; segmenters and image operations as a step's settings. Fichero Server. After 1.2 and 2.1. Ruled 2026-12-13.
+14. Step 7.2: the text and knowledge saved graphs fold into their steps; the five pipelines become built-in recipes. Fichero Server. After 6.1 and 7.1.
+
+Steps 12 to 14 are engine work and may run beside the app steps 10 and 11. One question of the spec is open and gates none of
+them: which of the 16 tool definitions with no implementation are wanted (its section K has a recommendation for each).
+
+Translate as a step of its own stays source/recipe-designer.md Steps 20.2 and 20.3 and source/recipes-run.md Step 7.2, after
+step 6 above. The surfaces that show the names follow step 3 in their own specs (recipes-run 7.1, activity-pane 12.1,
+segment-actions 1.7, segment-editor-crud 1.41); the specs that waited on the designer's old Steps 20.1 and 20.4 now wait on the
+processing model's Steps 1.1 and 1.2. Line 16's Spec stays the wide-onboarding spec; the manager points it at the
+processing model while its steps are worked, if the builder needs the one Spec path to place them.
+
+Placed 2026-12-11 (from the owner's rulings of 2026-12-10 and the review of schedules and triggers): automation, in tier 5 at
+line 19 after recipes-window, no longer MISSING; the in-order numbers from 19 on moved down one with it, in the table below
+too. Its spec is source/recipes-run-by-themselves.md, written that day (GAP 38); ui/automation.md, which it supersedes, is the
+line's Also until the older schedules and file triggers are removed (GAP 3, BROKEN 2). Placed after recipes-window as the
+review asks, not by its counts.
+
+Planned 2026-12-11 (from the owner's ruling of 2026-12-10 that bibliography and its extraction need a review and a spec, and
+the review of that day): citations-and-bibliography, a new milestone of tier 7, after export-roundtrip. Its spec is
+export/citations-and-bibliography.md, written that day (GAP 37, its four questions not ruled yet). The milestone is not on
+GitHub yet, so by this file's format it is named in tier 7's planned list and has no In order line and no row in the table
+below; once it exists it takes the line after export-roundtrip, and the in-order numbers after it move down one. Its Stage 1
+(Copy Citation from attributes that exist) needs no import, no network and no model and can land ahead of the tier.
+
+Planned 2026-12-11 (from the owner's instruction of 2026-12-10, late, paraphrased: the entity work is wanted in use, so it
+moves earlier where that is safe; #7493): entity-taxonomy, a new milestone of tier 1, directly after source-model and beside
+the runner and recipes lanes of tiers 2 to 5. It is not on GitHub yet, so by this file's format it is named in tier 1's
+planned list and has no In order line and no row in the table below; once it exists it takes line 9, after source-model, and
+the in-order numbers after it move down one. Safe here means no change to the segment store or to the runner's contracts,
+tests first, nothing turned off.
+What it reads from tier 1: a node's kind and attributes (source/attributes-and-prototypes.md Steps 1.1 to 1.3), whose lines
+that spec tags built except the one resolver with language, which is partial. Nothing else of the source model is read.
+What it holds, all Fichero Server work on that resolver: source/structured-data.md Steps 2.1 (an entity carries a kind and
+fields; things and works are kinds), 2.2 (the taxonomy is a tree of kinds; a person is never under a thing), 2.5 (books: the
+copy and the work; parts as links) and 2.6 (several categories, trees about people, memberships as training rows, starter
+trees). Those steps carry the card and taxonomy lines of attributes-and-prototypes.md (its Steps 4.1 to 4.3, less the
+questions answered from evidence), four lines of kg/kg-entities-and-statements.md section L and one of
+kg/ontological-layer.md; 13 of their lines are gaps and one is partial.
+Its write set, in fichero-server/src/fichero_server unless said: models/node_prototypes.py, the entity and classification
+models in models/knowledge.py, api/routes/document/classifications.py, api/routes/entity, resources/prototypes, and their
+tests; the records are the prototypes (classification values of the prototype dimension) and, on the entity record, a kind,
+its attributes and their sources. The table names were not traced. It must not overlap the source-model lane on
+models/node_prototypes.py and the document record, nor the knowledge graph lanes on the entity record (kg-store-and-query,
+kg-confidence-and-provenance, people-and-lives, reconstruct-the-record, kg-rendering, kg-readable-representation); it
+touches nothing of the recipes-run and activity lanes. The lanes are the table's, read from branch names; the live queue
+was not read.
+Kept later, each for one reason: structured-data.md Stage 1 and Steps 2.3, 2.4 and 2.7 need entries cut from lines of the
+segment store by a model run as a recipe step; its Stages 3 and 4 (the table, the workbook, the card in the Inspector, the
+taxonomy browser with counts) need those entries and Step 2.4; attributes-and-prototypes.md Step 2.1 changes what a recipe run
+reads, a runner contract, so it follows recipes-run; the rest of kg/kg-entities-and-statements.md makes names by extraction
+runs and stays in tier 6; kg/kg-entity-inspector.md shows the card of Step 4.1 and keeps its line. Tier 6's planned
+milestones stay for those parts.
 
 Audited so far: observable-data-layer and transport-http-uds (verdicts file 1), audited-action-layer,
 engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). The rest are listed, not yet audited.
@@ -113,11 +190,11 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | about | MISSING | ui/about.md | no | 9 | 0 | 4 | - | no | no | no lane |
 | activity | in order 10 | ui/activity-pane.md | yes | 32 | 1 | 54 | - | no | no | lane-activity |
 | affordances-and-commands | MISSING | ui/affordances-and-commands.md | yes | 47 | 1 | 41 | - | no | no | no lane |
-| ai-settings | in order 50 | ai/ai-settings.md | no | 19 | 8 | 46 | - | no | no | no lane |
+| ai-settings | in order 51 | ai/ai-settings.md | no | 19 | 8 | 46 | - | no | no | no lane |
 | App - Release & Distribution | parked | - | no spec | - | - | 3 | - | no | no | no lane |
 | applescript | MISSING | - | no spec | - | - | 2 | - | no | no | no lane |
 | audited-action-layer | in order 3 | harness/audited-action-layer.md | converted | 3 | 5 | 14 | 0 (1 reopened, 1 moved) | no | no | lane-burn-audited-action-layer |
-| automation | MISSING | ui/automation.md | no | 3 | 2 | 3 | - | no | no | no lane |
+| automation | in order 19 | source/recipes-run-by-themselves.md | yes | 41 | 2 | 3 | - | no | no | no lane |
 | Bugs - Crashes | parked | - | no spec | - | - | 2 | - | no | no | no lane |
 | Bugs - Log Errors | track | - | no spec | - | - | 11 | - | no | no | no lane |
 | Bugs - Testing - Lint - Engine | track | - | no spec | - | - | 12 | - | no | no | no lane |
@@ -125,15 +202,15 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | Bugs - Tests - API Surface & Test Harness | parked | - | no spec | - | - | 1 | - | no | no | no lane |
 | Bugs - Tests - Engine | parked | - | no spec | - | - | 6 | - | no | no | no lane |
 | build-notes-inspector | MISSING | source/build-notes-inspector.md | no | 0 | 2 | 0 | - | no | no | no lane |
-| Builder | in order 57 | harness/building-fichero-locally.md | yes | 172 | 41 | 94 | - | no | no | no lane |
+| Builder | in order 58 | harness/building-fichero-locally.md | yes | 172 | 41 | 94 | - | no | no | no lane |
 | cand 14 | parked | - | no spec | - | - | 10 | - | no | no | no lane |
 | cand 16 | parked | - | no spec | - | - | 12 | - | no | no | no lane |
 | canvas-organize | MISSING | ui/canvas-organize.md | yes | 51 | 0 | 0 | - | no | no | lane-canvas-organize (parked; resumes once its build steps are filed, a later landing of this audit) |
 | capture | MISSING | - | no spec | - | - | 6 | - | no | no | lane-burn-capture |
 | checking | MISSING | source/checking.md | no | 0 | 0 | 0 | - | no | yes | no lane |
-| cloud-permission-and-spend | in order 32 | ai/cloud-permission-and-spend.md | yes | 1 | 0 | 7 | - | no | no | no lane |
+| cloud-permission-and-spend | in order 33 | ai/cloud-permission-and-spend.md | yes | 1 | 0 | 7 | - | no | no | no lane |
 | code-organization | in order 7 | harness/code-organization.md | yes | 44 | 0 | 2 | - | no | no | no lane |
-| concepts-and-terms | in order 37 | explore/concepts-and-terms.md | yes | 44 | 0 | 17 | - | no | no | lane-concepts-and-terms |
+| concepts-and-terms | in order 38 | explore/concepts-and-terms.md | yes | 44 | 0 | 17 | - | no | no | lane-concepts-and-terms |
 | Developer - Dev Experience | parked | - | no spec | - | - | 3 | - | no | no | no lane |
 | docs-citations-bibliography | MISSING | docs/docs-citations-bibliography.md | no | 1 | 0 | 6 | - | no | no | no lane |
 | editable-reader | MISSING | source/editable-reader.md | no | 0 | 0 | 1 | - | no | no | no lane |
@@ -141,12 +218,12 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | Engine - Onboarding, Connection & Pairing | parked | - | no spec | - | - | 2 | - | no | no | no lane |
 | Engine - Sharing - Multi-Library | parked | - | no spec | - | - | 1 | - | no | no | no lane |
 | engine-startup-lifecycle | in order 4 | harness/engine-startup-lifecycle.md | converted | 17 | 6 | 23 | 8 (5 placed here, 2 moved out, 5 filed) | no | no | lane-burn-engine-startup-lifecycle |
-| explore | in order 48 | explore/explore.md | yes | 23 | 0 | 15 | - | no | no | no lane |
-| export-pipeline | in order 51 | - | no spec | - | - | 15 | - | no | no | no lane |
-| export-roundtrip | in order 34 | export/exporter.md | yes | 10 | 1 | 3 | - | no | no | lane-export-roundtrip |
+| explore | in order 49 | explore/explore.md | yes | 23 | 0 | 15 | - | no | no | no lane |
+| export-pipeline | in order 52 | - | no spec | - | - | 15 | - | no | no | no lane |
+| export-roundtrip | in order 35 | export/exporter.md | yes | 10 | 1 | 3 | - | no | no | lane-export-roundtrip |
 | github-hygiene | MISSING | - | no spec | - | - | 0 | - | no | yes | no lane |
-| hermeneutic-layer | in order 38 | kg/hermeneutic-layer.md | yes | 12 | 2 | 7 | - | no | no | no lane |
-| historical-text-normalization | in order 52 | source/historical-text-normalization.md | no | 13 | 0 | 19 | - | no | no | no lane |
+| hermeneutic-layer | in order 39 | kg/hermeneutic-layer.md | yes | 12 | 2 | 7 | - | no | no | no lane |
+| historical-text-normalization | in order 53 | source/historical-text-normalization.md | no | 13 | 0 | 19 | - | no | no | no lane |
 | Hygiene & Structure - Engine and Python | parked | - | no spec | - | - | 1 | - | no | no | no lane |
 | iiif | MISSING | source/iiif.md | yes | 28 | 4 | 18 | - | no | no | lane-iiif |
 | image-enhancement | in order 12 | source/image-enhancement.md | yes | 4 | 0 | 8 | - | no | no | no lane |
@@ -154,75 +231,75 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | Inspector View | parked | - | no spec | - | - | 1 | - | no | no | no lane |
 | iPhone | parked | - | no spec | - | - | 9 | - | no | no | no lane |
 | Keyboard Navigation | parked | - | no spec | - | - | 1 | - | no | no | no lane |
-| kg-confidence-and-provenance | in order 24 | kg/kg-confidence-and-provenance.md | yes | 27 | 4 | 7 | - | no | no | lane-kg-confidence-and-provenance |
-| kg-enrichment | in order 30 | kg/kg-enrichment.md | yes | 9 | 0 | 15 | - | no | no | no lane |
-| kg-predictions | in order 31 | kg/kg-predictions.md | yes | 43 | 3 | 16 | - | no | no | no lane |
-| kg-entity-inspector | in order 29 | kg/kg-entity-inspector.md | no | 16 | 3 | 16 | - | no | no | no lane |
+| kg-confidence-and-provenance | in order 25 | kg/kg-confidence-and-provenance.md | yes | 27 | 4 | 7 | - | no | no | lane-kg-confidence-and-provenance |
+| kg-enrichment | in order 31 | kg/kg-enrichment.md | yes | 9 | 0 | 15 | - | no | no | no lane |
+| kg-predictions | in order 32 | kg/kg-predictions.md | yes | 43 | 3 | 16 | - | no | no | no lane |
+| kg-entity-inspector | in order 30 | kg/kg-entity-inspector.md | no | 16 | 3 | 16 | - | no | no | no lane |
 | kg-interactions | MISSING | kg/kg-interactions.md | no | 7 | 0 | 0 | - | no | no | no lane |
 | kg-lenses-and-the-inspector | MISSING | - | no spec | - | - | 3 | - | no | no | no lane |
-| kg-readable-representation | in order 20 | kg/kg-paragraph-realisation.md | yes | 3 | 0 | 25 | - | no | no | lane-kg-readable-representation |
-| kg-rendering | in order 23 | kg/kg-rendering.md | yes | 16 | 4 | 7 | - | no | no | lane-kg-rendering |
-| kg-store-and-query | in order 21 | kg/kg-store-and-query.md | yes | 18 | 3 | 4 | - | no | no | lane-kg-store-and-query |
-| kg-tables | in order 28 | kg/kg-tables.md | no | 27 | 2 | 42 | - | no | no | no lane |
+| kg-readable-representation | in order 21 | kg/kg-paragraph-realisation.md | yes | 3 | 0 | 25 | - | no | no | lane-kg-readable-representation |
+| kg-rendering | in order 24 | kg/kg-rendering.md | yes | 16 | 4 | 7 | - | no | no | lane-kg-rendering |
+| kg-store-and-query | in order 22 | kg/kg-store-and-query.md | yes | 18 | 3 | 4 | - | no | no | lane-kg-store-and-query |
+| kg-tables | in order 29 | kg/kg-tables.md | no | 27 | 2 | 42 | - | no | no | no lane |
 | Later (post-release) | parked | - | no spec | - | - | 8 | - | no | no | no lane |
 | layers-on-the-source | MISSING | ui/layers-on-the-source.md | no | 23 | 0 | 0 | - | no | no | no lane |
 | Library View | parked | - | no spec | - | - | 2 | - | no | no | no lane |
-| library-view-modes | in order 42 | ui/library-view-modes.md | yes | 43 | 8 | 79 | - | no | no | no lane |
+| library-view-modes | in order 43 | ui/library-view-modes.md | yes | 43 | 8 | 79 | - | no | no | no lane |
 | Lint - Structural Debt - SwiftUI | parked | - | no spec | - | - | 0 | - | no | yes | no lane |
 | Mac App Store — Sandbox & Distribution | parked | - | no spec | - | - | 3 | - | no | no | no lane |
-| menus-and-commands | in order 44 | ui/menus-and-commands.md | yes | 19 | 3 | 15 | - | no | no | no lane |
+| menus-and-commands | in order 45 | ui/menus-and-commands.md | yes | 19 | 3 | 15 | - | no | no | no lane |
 | model-selector-consistency | MISSING | - | no spec | - | - | 0 | - | no | yes | no lane |
-| modes-to-panes | in order 41 | ui/modes-to-panes.md | no | 11 | 2 | 22 | - | no | no | no lane |
+| modes-to-panes | in order 42 | ui/modes-to-panes.md | no | 11 | 2 | 22 | - | no | no | no lane |
 | Next release | parked | - | no spec | - | - | 64 | - | no | no | no lane |
 | observable-data-layer | in order 1 | harness/observable-data-layer.md | converted | 2 | 4 | 8 | 0 | no | no | lane-burn-observable-data-layer |
-| ontological-layer | in order 26 | kg/ontological-layer.md | yes | 19 | 0 | 5 | - | no | no | no lane |
+| ontological-layer | in order 27 | kg/ontological-layer.md | yes | 19 | 0 | 5 | - | no | no | no lane |
 | panes | MISSING | source/panes.md | yes | 10 | 2 | 8 | - | no | no | no lane |
-| panes-workspaces | in order 40 | ui/panes-workspaces.md | yes | 81 | 11 | 109 | - | no | no | no lane |
-| people-and-lives | in order 25 | kg/people-and-lives.md | yes | 48 | 0 | 18 | - | no | no | lane-people-and-lives |
+| panes-workspaces | in order 41 | ui/panes-workspaces.md | yes | 81 | 11 | 109 | - | no | no | no lane |
+| people-and-lives | in order 26 | kg/people-and-lives.md | yes | 48 | 0 | 18 | - | no | no | lane-people-and-lives |
 | Performance - Engine | track | - | no spec | - | - | 18 | - | no | no | no lane |
 | Performance - SwiftUI | parked | - | no spec | - | - | 13 | - | no | no | no lane |
 | preview-image-editing | MISSING | ui/preview-image-editing.md | no | 12 | 1 | 8 | - | no | no | no lane |
 | preview-magnifier | MISSING | ui/preview-magnifier.md | no | 3 | 0 | 5 | - | no | no | no lane |
-| preview-surface | in order 45 | ui/preview-surface.md | no | 15 | 2 | 24 | - | no | no | no lane |
+| preview-surface | in order 46 | ui/preview-surface.md | no | 15 | 2 | 24 | - | no | no | no lane |
 | read-any-hand | in order 14 | source/read-any-hand.md | yes | 75 | 4 | 33 | - | no | no | lane-read-any-hand |
 | reader-overlay-frame-identity | MISSING | ui/reader-overlay-frame-identity.md | no | 3 | 0 | 3 | - | no | no | no lane |
-| reader-view | in order 46 | ui/reader-view.md | no | 34 | 3 | 27 | - | no | no | no lane |
+| reader-view | in order 47 | ui/reader-view.md | no | 34 | 3 | 27 | - | no | no | no lane |
 | readers-measured | in order 13 | source/readers.md | yes | 17 | 3 | 11 | - | no | no | lane-readers-measured |
 | reading-markup-annotations | MISSING | ui/reading-markup-annotations.md | no | 10 | 0 | 11 | - | no | no | no lane |
-| recipes-window | in order 18 | ui/recipes-window.md | yes | 12 | 0 | - | - | no | no | no lane |
+| recipes-window | in order 18 | ui/recipes-window.md | yes | 47 | 0 | - | - | no | no | no lane |
 | recipe-designer | in order 16 | source/wide-onboarding.md | yes | 9 | 0 | 93 | - | no | no | no lane |
 | recipes-run | in order 9 | source/recipes-run.md | yes | 17 | 0 | 65 | - | no | no | lane-recipes-run |
-| reconstruct-the-record | in order 22 | kg/reconstruct-the-record.md | yes | 20 | 0 | 10 | - | no | no | lane-reconstruct-the-record |
-| release-and-versioning | in order 55 | harness/release-and-versioning.md | no | 15 | 0 | 12 | - | no | no | no lane |
+| reconstruct-the-record | in order 23 | kg/reconstruct-the-record.md | yes | 20 | 0 | 10 | - | no | no | lane-reconstruct-the-record |
+| release-and-versioning | in order 56 | harness/release-and-versioning.md | no | 15 | 0 | 12 | - | no | no | no lane |
 | release-channels | MISSING | - | no spec | - | - | 6 | - | no | no | no lane |
-| remote-compute | in order 15 | compute/distillation.md | yes | 71 | 0 | 47 | - | no | no | lane-remote-compute |
-| research | in order 49 | ui/research.md | yes | 27 | 8 | 43 | - | no | no | lane-research |
-| research-operations | in order 36 | ui/research-operations.md | yes | 35 | 0 | 14 | - | no | no | lane-research-operations |
+| remote-compute | in order 15 | compute/distillation.md | yes | 43 | 0 | 47 | - | no | no | lane-remote-compute |
+| research | in order 50 | ui/research.md | yes | 27 | 8 | 43 | - | no | no | lane-research |
+| research-operations | in order 37 | ui/research-operations.md | yes | 35 | 0 | 14 | - | no | no | lane-research-operations |
 | responsiveness | MISSING | - | no spec | - | - | 5 | - | no | no | no lane |
-| search | in order 47 | ui/search.md | yes | 50 | 21 | 15 | - | no | no | no lane |
+| search | in order 48 | ui/search.md | yes | 50 | 21 | 15 | - | no | no | no lane |
 | Search View - Saved Searches | parked | - | no spec | - | - | 1 | - | no | no | no lane |
-| search-correct-and-fast | in order 39 | ui/search.md | yes | 50 | 21 | 10 | - | no | no | lane-search-correct-and-fast |
+| search-correct-and-fast | in order 40 | ui/search.md | yes | 50 | 21 | 10 | - | no | no | lane-search-correct-and-fast |
 | segment-representations | in order 11 | source/segment-representations.md | yes | 8 | 1 | 13 | - | no | no | lane-burn-segment-representations |
-| settings-window | in order 35 | ui/settings-window.md | yes | 8 | 12 | 13 | - | no | no | no lane |
-| Sharing & Pairing — Dead-Simple UX | in order 33 | source/sharing-two-macs.md | yes | 5 | 1 | 40 | - | no | no | no lane |
+| settings-window | in order 36 | ui/settings-window.md | yes | 8 | 12 | 13 | - | no | no | no lane |
+| Sharing & Pairing — Dead-Simple UX | in order 34 | source/sharing-two-macs.md | yes | 5 | 1 | 40 | - | no | no | no lane |
 | sharing-people-and-machines | MISSING | - | no spec | - | - | 2 | - | no | no | no lane |
 | Sidebar & Launch Performance | parked | - | no spec | - | - | 8 | - | no | no | no lane |
-| sidebar-crud | in order 43 | ui/sidebar-crud.md | no | 51 | 4 | 39 | - | no | no | no lane |
+| sidebar-crud | in order 44 | ui/sidebar-crud.md | no | 51 | 4 | 39 | - | no | no | no lane |
 | source-model | in order 8 | source/source-model.md | yes | 152 | 3 | 201 | - | no | no | lane-burn-source-model |
 | SwiftUI/Engine - OpenAPI | parked | - | no spec | - | - | 3 | - | no | no | no lane |
-| test-environment-contract | in order 56 | testing/test-environment-contract.md | no | 11 | 5 | 27 | - | no | no | no lane |
+| test-environment-contract | in order 57 | testing/test-environment-contract.md | no | 11 | 5 | 27 | - | no | no | no lane |
 | Testing Overhaul — Never Again | parked | - | no spec | - | - | 2 | - | no | no | no lane |
-| things-and-their-lives | in order 27 | kg/things-and-their-lives.md | yes | 10 | 0 | 5 | - | no | no | no lane |
-| training-window | in order 15 (Also) | ui/training-window.md | yes | 30 | 0 | 0 | - | no | no | no lane (superseded as a window 2026-12-10: training is part of a step, drawn by recipes-window) |
+| things-and-their-lives | in order 28 | kg/things-and-their-lives.md | yes | 10 | 0 | 5 | - | no | no | no lane |
+| training-window | in order 15 (Also) | ui/training-window.md | yes | 2 | 0 | 0 | - | no | no | no lane (superseded as a window 2026-12-10: training is part of a step, drawn by recipes-window) |
 | transport-http-uds | in order 2 | transport/transport-http-uds.md | converted | 30 | 0 | 9 | 2 | no | no | lane-burn-transport-http-uds |
-| ui-test-harness | in order 54 | testing/ui-test-harness.md | no | 8 | 1 | 16 | - | no | no | no lane |
-| ui-testing-strategy | in order 53 | testing/ui-testing-strategy.md | no | 9 | 0 | 22 | - | no | no | no lane |
+| ui-test-harness | in order 55 | testing/ui-test-harness.md | no | 8 | 1 | 16 | - | no | no | no lane |
+| ui-testing-strategy | in order 54 | testing/ui-testing-strategy.md | no | 9 | 0 | 22 | - | no | no | no lane |
 | undo-trash-rollback | in order 6 | safety/undo-trash-rollback.md | converted | 12 | 7 | 14 | 2 (1 placed here) | no | no | lane-burn-undo-trash-rollback |
 | UX - Library & Reading Surface | parked | - | no spec | - | - | 2 | - | no | no | no lane |
 | UX - Mac | parked | - | no spec | - | - | 7 | - | no | no | no lane |
 | version-and-contract-integrity | MISSING | harness/version-and-contract-integrity.md | no | 9 | 0 | 3 | - | no | no | no lane |
 | workflow-node-config | in order 17 | ui/workflow-node-config.md | no | 13 | 5 | 12 | - | no | no | no lane |
-| workflows | in order 19 | ui/workflows.md | yes | 20 | 9 | 53 | - | no | no | no lane |
+| workflows | in order 20 | ui/workflows.md | yes | 23 | 9 | 53 | - | no | no | no lane |
 | write-layer | MISSING | ui/write-layer.md | no | 5 | 0 | 7 | - | no | no | no lane |
 | xcode-build-configs | MISSING | testing/xcode-build-configs.md | no | 6 | 0 | 4 | - | no | no | no lane |
 
@@ -235,57 +312,58 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 5. `importer` — tier 1 · GAP 10 · BROKEN 5 · Spec: importer/importer.md — getting pages in, which the source model holds. Stage 1 keeps one import path for each job and deletes the duplicates (#7240, #7241, #5220, #3288, #7242); #4609 is an early step (question 33). Capture and clip have their own milestone and spec; #5544 is split (question 50), its storage half is #7248.
 6. `undo-trash-rollback` — tier 1 · GAP 12 · BROKEN 7 · Spec: safety/undo-trash-rollback.md — taking things back, so a wrong edit to the source model is never final: undo, the Trash as a folder, daily snapshots; the safety specs are folded into this one spec (question 31), and what is broken comes first (#5858, #7250 to #7256)
 7. `code-organization` — tier 1 · GAP 44 · BROKEN 0 · Spec: harness/code-organization.md — how the code is laid out and kept tidy, foundational (owner 2026-12-06): first the Swift core module, a package the shared types move into out of view code so unit tests run with no app host and the check needs no runner with a screen (Stages 0, 4 and 5); the guards and the tree in small steps beside the feature lanes (#6608, #6606). Added 2026-12-10: the server code layout moves, after the Swift core module and after the removal batches (so dead code is not moved): one logic package per area, routers thin, nothing outside api importing from it; three counts that only fall (470 audited actions defined in routers, 53 modules outside api that import a router, 56 private names imported across routers) and nine pure moves, the two unwritten guards first. Written 2026-12-11 as section J and Stage 6 of the spec, a draft the owner approves (GAP 10 of this line's counts); recounted on the tree, where the last two counts read 57 and 86 by a scan of every import statement, so each baseline is what its guard counts the day it lands
-8. `source-model` — tier 1 · GAP 152 · BROKEN 3 · Spec: source/source-model.md · Also: source/segment-metadata.md, source/segment-actions.md, source/ground-truth.md, source/segments-and-geometry.md, source/readings-and-apparatus.md, source/languages-scripts-signs.md, source/formats-and-training.md, ui/layers-on-the-source.md — the source model: documents, pages, the segment store, attributes and kinds, which every other part reads and writes; #5906 first (question 34). The segment issues (tier 3) sit here until the segment milestones exist on GitHub
+8. `source-model` — tier 1 · GAP 154 · BROKEN 5 · Spec: source/source-model.md · Also: source/segment-metadata.md, source/segment-actions.md, source/ground-truth.md, source/segments-and-geometry.md, source/readings-and-apparatus.md, source/languages-scripts-signs.md, source/formats-and-training.md, ui/layers-on-the-source.md — the source model: documents, pages, the segment store, attributes and kinds, which every other part reads and writes; #5906 first (question 34). The segment issues (tier 3) sit here until the segment milestones exist on GitHub. First inside it (owner 2026-12-10), because the entity taxonomy reads them: a node's kind and its attributes, which are source/attributes-and-prototypes.md Steps 1.1 to 1.3 (the declarations, the kind walk and the value walk in one resolver, templates from prototypes and the shipped prototypes). Read in that spec on 2026-12-11, seven of their eight lines are tagged built; the eighth, the one resolver with language, is partial, and its per-segment half stays in Step 5.1 here because it needs the segment store. So the planned milestone entity-taxonomy can start directly after this line with nothing ahead of it Added 2026-12-13 (owner): the reading font is chosen on the source, the recipe and the project, nearest first, and the pane keeps only its size (source/languages-scripts-signs.md, Fonts; Steps 5.3 and 5.4).
 9. `recipes-run` — tier 2 · GAP 17 · BROKEN 0 · Spec: source/recipes-run.md · Also: compute/runner-reliability.md — the runner: a recipe run from Start to the summary; how any run fails, pauses and goes on; the job queue, lanes and throttle; speed first in its lane (pages flow, Kraken in batches on one model, cloud calls in flight; #7335, #7336, #7329, #7334); Run Step's list of steps (#7327) after audited-action-layer; steps at scale. Worked beside tier 1 from 2026-12-08, for Alpha 1 (owner ruling 2026-12-08)
 10. `activity` — tier 2 · GAP 32 · BROKEN 1 · Spec: ui/activity-pane.md — the Activity pane and window, the one job model; a recipe run is one top row with its steps and jobs beneath it; the tree of any depth, the Inspector, the verbs (#7330, #7328), after observable-data-layer. Worked beside tier 1 from 2026-12-08, for Alpha 1 (owner ruling 2026-12-08). Added 2026-12-10: the main window hides the Activity pane and the Models pane, each in its own window only, with no windowing redesign (owner 2026-12-10); the table of the job kinds, written 2026-12-11 from the registry (52 kinds; the review counted 47), each with its name on screen, its lane and what stops it, with three draft lines the owner approves (GAP 2 and BROKEN 1 of this line's counts: one kind shows its id for a name, seven names are proposed); and the 15 task routes fold into activity jobs, each start an action that reports as a job
-11. `segment-representations` — tier 3 · GAP 8 · BROKEN 1 · Spec: source/segment-representations.md — tier 3, not tier 1: none of its 17 issues adds to the segment store; seven read what the store holds (#4762 to #4767) and the rest are the editor and the overlays (#6734 to #6739, #6725, #4890, #4418). Slice 0 is approved and the milestone may merge into source-model (question 31)
+11. `segment-representations` — tier 3 · GAP 8 · BROKEN 1 · Spec: source/segment-representations.md — tier 3, not tier 1: none of its 17 issues adds to the segment store; seven read what the store holds (#4762 to #4767, closed 2026-12-02 by 0a0ced4ddc) and the rest are the editor and the overlays (#6734 to #6739, #6725, #4890, #4418). Slice 0 is approved and the milestone may merge into source-model (question 31)
 12. `image-enhancement` — tier 4 · GAP 4 · BROKEN 0 · Spec: source/image-enhancement.md — the pages made fit to read (Step 1.1 landed first)
-13. `readers-measured` — tier 4 · GAP 17 · BROKEN 3 · Spec: source/readers.md — each reader measured per script, the default chosen from the measures (2026-11-20 review)
-14. `read-any-hand` — tier 4 · GAP 75 · BROKEN 4 · Spec: source/read-any-hand.md · Also: compute/correct-measure-distil.md, source/audio-and-video-sources.md — flagship: any historian teaches Fichero a hand on their own Mac with no setup, and sees, measured blind on their own held-out pages and said in plain words, how well it is read, which lines to trust and how it compares with the readers they could use (the journey, Steps 2.7 to 2.11; automatic means teaching, measuring and switching are recipe steps: in the recipe they run by themselves wherever the recipe puts them, out of it the person runs them later on a selection). Stage 0 (Steps 0.1 to 0.5) is measurement with no product code and comes first; the shared contract correct, measure, distil (Steps 1.1 to 4.2) is built before this spec's Step 1.5, Step 2.6 and Step 2.7; Stage 3 (the same scribe, the hand's part of a date) sits beside the journey; Stage 4 is the builder's internal bar of five parts on 24 blind hands, not published (#7362). After it (2026-12-10), source/audio-and-video-sources.md, a draft the owner approves (GAP 4 and BROKEN 4 of this line's counts): sources with a time line, import, the transcribe tool (Whisper, Apple Speech or a cloud provider), segments coded by time and a player with its transcript (2 tools and 2 feature flags exist, the source view does not); the transcript the tool makes has no times today, and a video that could not be read has its failure saved as its text
-15. `remote-compute` — tier 4 · GAP 71 · BROKEN 0 · Spec: compute/distillation.md · Also: compute/remote-compute.md, ui/training-window.md — teach: train or distil from corrections on this Mac, Hugging Face Jobs or a cluster, keep a model only if it measures better (question 25). Training is part of a step (owner 2026-12-10): a person fine-tunes a step in the Recipes window, so ui/training-window.md is superseded as a window; its server half (the tree, the one held-out set, the end score, the trend, the actions and the switch) stays here and is drawn by recipes-window in tier 5, and Models and Providers keeps the models, a trained one with where it came from
-16. `recipe-designer` — tier 5 · GAP 9 · BROKEN 0 · Spec: source/wide-onboarding.md — wide onboarding; the recipe phases R1 to R5 go into its build order first
+13. `readers-measured` — tier 4 · GAP 14 · BROKEN 3 · Spec: source/readers.md — each reader measured per script, the default chosen from the measures (2026-11-20 review) Added 2026-12-13 (owner): Stage 0 comes first and makes the comparison of readers work from its button to a changed step, with the measures by name (Steps 0.1 to 0.6; the lines are compute/training-and-evaluation.md's, which also holds the table of why it fails today); Steps 1.4 and 1.5 make the readers offered follow the chosen languages and scripts by one rule, with no case written for a named language or script.
+14. `read-any-hand` — tier 4 · GAP 78 · BROKEN 7 · Spec: source/read-any-hand.md · Also: compute/correct-measure-distil.md, source/audio-and-video-sources.md — flagship: any historian teaches Fichero a hand on their own Mac with no setup, and sees, measured blind on their own held-out pages and said in plain words, how well it is read, which lines to trust and how it compares with the readers they could use (the journey, Steps 2.7 to 2.11; automatic means teaching, measuring and switching are recipe steps: in the recipe they run by themselves wherever the recipe puts them, out of it the person runs them later on a selection). Stage 0 (Steps 0.1 to 0.5) is measurement with no product code and comes first; the shared contract correct, measure, distil (Steps 1.1 to 4.2) is built before this spec's Step 1.5, Step 2.6 and Step 2.7; Stage 3 (the same scribe, the hand's part of a date) sits beside the journey; Stage 4 is the builder's internal bar of five parts on 24 blind hands, not published (#7362). After it (2026-12-10), source/audio-and-video-sources.md, a draft the owner approves (GAP 4 and BROKEN 4 of this line's counts): sources with a time line, import, the transcribe tool (Whisper, Apple Speech or a cloud provider), segments coded by time and a player with its transcript (2 tools and 2 feature flags exist, the source view does not); the transcript the tool makes has no times today, and a video that could not be read has its failure saved as its text Added 2026-12-13 (owner): Stage 5 is built first and is not held by the measurement: it repairs the built path from a correction to a taught, measured, switched reader (Steps 5.1 to 5.4; the table of where the path stops today is in the spec).
+15. `remote-compute` — tier 4 · GAP 43 · BROKEN 0 · Spec: compute/distillation.md · Also: compute/remote-compute.md, ui/training-window.md — teach: train or distil from corrections on this Mac, Hugging Face Jobs or a cluster, keep a model only if it measures better (question 25). Training is part of a step (owner 2026-12-10): a person fine-tunes a step in the Recipes window, so ui/training-window.md is superseded as a window. On 2026-12-11 its lines for the tree, the one held-out set, the end score, the trend, the actions and the switch moved to ui/recipes-window.md with their ids (line 18, 28 of this line's GAP count with the eight lines dropped with the window); two lines stay there, for small screens and for MCP and the command line. The loop those lines draw stays here, and Models and Providers keeps the models, a trained one with where it came from
+16. `recipe-designer` — tier 5 · GAP 50 · BROKEN 6 · Spec: source/wide-onboarding.md · Also: source/processing-model.md — the processing model first, then wide onboarding. The processing model (written 2026-12-13; the owner ruled on its seven questions the same day, so no step waits on a question) is the one place that defines recipe, step, tool, instructions, ingredients and makes, what each step makes by kind, level, language and script, how that meets names and statements, the finished source, transliteration by a standard, and how a recipe, a step and a run are named from Set Up's answers. Its first eleven steps, engine before app: 1.1 names written into the recipe; 1.2 the recipe's name, every step lists its tools, the tools' names, a review named by what it reviews; 1.3 the table made exhaustive, with levels, a project's own level and reading by line, word and character; 2.1 Normalise from a profile per language and script, a neutral carrier, one default; 2.2 the helpers say which languages they know; 3.1 the table of what each step makes; 3.2 finished worked out from the recipe, name kinds from the project's types; 3.3 transliteration; 4.1 the designer end to end on four projects; 5.1 the app shows the generated names and the running row; 5.2 Set Up shows steps, the editor shows all, and Set Up to a finished source in the app. Then, ruled the same day, three more engine steps: 6.1 optional steps, with a step that proposes tags and one that describes images; 7.1 and 7.2 the shipped saved graphs collapsed into their steps, a reader or a setting standing for each, nothing dropped. Then wide onboarding; the recipe phases R1 to R5 go into its build order first
 17. `workflow-node-config` — tier 5 · GAP 13 · BROKEN 5 · Spec: ui/workflow-node-config.md · Also: source/recipe-tools.md — a step's tool and its settings. Before it (2026-12-10), source/recipe-tools.md, a draft the owner approves (GAP 5 and BROKEN 1 of this line's counts): the catalogue of the tools a step can use (154 registered, 138 that run), the 27 named in no other spec, each with its name, what it takes and makes, the kind of model it needs and its release state, which the app applies for two of ten groups today
-18. `recipes-window` — tier 5 · GAP 12 · BROKEN 0 · Spec: ui/recipes-window.md — one Recipes window (owner 2026-12-10; the spec is a draft the owner approves): the main window's Workflows mode moves there, hidden in the main window first and mounted in the window from the views that exist; the words are recipe, step, tool, instructions and ingredients; training is part of a step, fine-tuned there with its runs and results (the server half is remote-compute's, tier 4); Models and Providers keeps the models; tools also run from the run bar and the context menu. The step's Language group and Translate as a step of its own wait on the approval of source/languages-scripts-signs.md, which stays with source-model for its built lines
-19. `workflows` — tier 5 · GAP 20 · BROKEN 9 · Spec: ui/workflows.md — the recipe editor and bar (the old word is workflow)
-20. `kg-readable-representation` — tier 6 · GAP 3 · BROKEN 0 · Spec: kg/kg-paragraph-realisation.md — the buildable steps sit in the realisation spec; the rulings stay in kg/kg-readable-representation.md
-21. `kg-store-and-query` — tier 6 · GAP 18 · BROKEN 3 · Spec: kg/kg-store-and-query.md · Also: source/notes.md — one link table of names, statement ends as ids, counts in SQL, bounded walks (2026-11-20 review). Added 2026-12-11, section G of the spec, a draft the owner approves (GAP 3 and BROKEN 1 of this line's counts): the SPARQL query surface, its console kept as a window of its own, with results as a table that opens entities, saved queries and examples; the console drops the server's sentence on an error today. The list of outside endpoints stays with kg-enrichment. Beside it, source/notes.md, a draft the owner approves (GAP 4 and BROKEN 2 of this line's counts): a person's notes, their links through the one typed link, backlinks and notes on a document (9 operations, most called by the app, and the note actions); linking two notes is not audited today, the app can make no link, and a document's note is a second record that merges into the one note
-22. `reconstruct-the-record` — tier 6 · GAP 20 · BROKEN 0 · Spec: kg/reconstruct-the-record.md — flagship: the cross-archive check set first, then the graph of people, places and events measured on it (correct, measure, distil: Step 0.4 and Step 2.4)
-23. `kg-rendering` — tier 6 · GAP 16 · BROKEN 4 · Spec: kg/kg-rendering.md — the graph drawn, inspected and read (2026-11-20 review)
-24. `kg-confidence-and-provenance` — tier 6 · GAP 27 · BROKEN 4 · Spec: kg/kg-confidence-and-provenance.md — what a confidence means, where it came from, the extractor taught on this Mac (2026-11-20 review)
-25. `people-and-lives` — tier 6 · GAP 48 · BROKEN 0 · Spec: kg/people-and-lives.md — exploring an archive from a person: the person record, the biography from fragments, the stitch bench, the life band; kinds of thing and relation in kg/ontological-layer.md (correct, measure, distil: Step 3.4 and Step 5.2)
-26. `ontological-layer` — tier 6 · GAP 19 · BROKEN 0 · Spec: kg/ontological-layer.md — kinds of thing as a set, hybrids, the sources' own word standing alone, one model of a life for every kind, and the screens that show and edit kinds; its lines of November are built in people-and-lives (2026-12-09 review)
-27. `things-and-their-lives` — tier 6 · GAP 10 · BROKEN 0 · Spec: kg/things-and-their-lives.md — exploring an archive from a thing: the object record, transactions, the provenance chain with its gaps; after people-and-lives and ontological-layer (owner 2026-12-03)
-28. `kg-tables` — tier 6 · GAP - · BROKEN - — knowledge and finding
-29. `kg-entity-inspector` — tier 6 · GAP - · BROKEN - — knowledge and finding
-30. `kg-enrichment` — tier 6 · GAP 9 · BROKEN 0 · Spec: kg/kg-enrichment.md — authorities one name at a time and in bulk, the sources by kind, RDF and JSON-LD out and in (2026-12-09 review; predictions moved to kg-predictions)
-31. `kg-predictions` — tier 6 · GAP 43 · BROKEN 3 · Spec: kg/kg-predictions.md — what the graph suggests, as suggestions with reasons a person decides: suggested links, the lost record, dating the undated, read this next, the silences; the journey for anyone, by itself, as recipe steps (Stage 4); Stage 1 makes the built predictor honest first (2026-12-09 review)
-32. `cloud-permission-and-spend` — tier 7 · GAP 1 · BROKEN 0 · Spec: ai/cloud-permission-and-spend.md — caps in Settings, images to the cloud, a refusal with a way through
-33. `Sharing & Pairing — Dead-Simple UX` — tier 7 · GAP 5 · BROKEN 1 · Spec: source/sharing-two-macs.md — spec APPROVED with 27 steps; rename the milestone to sharing-two-macs when triage runs
-34. `export-roundtrip` — tier 7 · GAP 10 · BROKEN 1 · Spec: export/exporter.md — what is exported comes back on import (2026-11-20 review). After it (2026-12-10), spec queued, export/citations-and-bibliography.md: references, citations between documents, bibliography import and attach (19 operations); it waits on the owner's answer to the surface review's question 5
-35. `settings-window` — tier 7 · GAP 8 · BROKEN 12 · Spec: ui/settings-window.md — the Mac Settings window as a standard one that holds only preferences: the dead controls and the words first (Stage 1, no ruling needed), then the sidebar made native and deep links, then History, Snapshots and the MCP servers out to their own places. Beside it (2026-12-10), spec queued, ui/integrations.md: other apps (DEVONthink, Bookends, Tinderbox) and MCP servers, the list, import and export, adding a server and loading its tools into recipes (23 operations with no spec today)
-36. `research-operations` — tier 7 · GAP 35 · BROKEN 0 · Spec: ui/research-operations.md — the research pilot: the builder drives it through the Fichero MCP now (Stage 0); then leads, steps, the brief, catalogue adapters and the Pi and Claude Code hook-up
-37. `concepts-and-terms` — tier 7 · GAP 44 · BROKEN 0 · Spec: explore/concepts-and-terms.md — exploring an archive from a word or an idea; the historian's layer in kg/hermeneutic-layer.md (correct, measure, distil: Step 1.6 and Step 3.7)
-38. `hermeneutic-layer` — tier 7 · GAP 12 · BROKEN 2 · Spec: kg/hermeneutic-layer.md — the historian's own readings: sections A to C here, section D in concepts-and-terms (2026-12-09 review)
-39. `search-correct-and-fast` — tier 7 · GAP 50 · BROKEN 21 · Spec: ui/search.md — search that finds what it says and answers in time (2026-11-20 review)
-40. `panes-workspaces` — tier 7 · GAP - · BROKEN - — the shell. Added 2026-12-10: the UX review of the 27 capabilities the server has and whose home in the app is unclear (the surface review's draft placement), the homes that decide windows first
-41. `modes-to-panes` — tier 7 · GAP - · BROKEN - — the shell
-42. `library-view-modes` — tier 7 · GAP - · BROKEN - — the shell
-43. `sidebar-crud` — tier 7 · GAP - · BROKEN - — the shell
-44. `menus-and-commands` — tier 7 · GAP - · BROKEN - — the shell
-45. `preview-surface` — tier 7 · GAP - · BROKEN - — the shell
-46. `reader-view` — tier 7 · GAP - · BROKEN - — the shell
-47. `search` — tier 7 · GAP - · BROKEN - — knowledge and finding
-48. `explore` — tier 7 · GAP - · BROKEN - — knowledge and finding
-49. `research` — tier 7 · GAP - · BROKEN - — knowledge and finding
-50. `ai-settings` — tier 7 · GAP - · BROKEN - — engine and providers. Added 2026-12-10, engine work of this tier: spec queued, harness/maintenance-and-repair.md (what repairs a library and when: the six task kinds, orphan cleanup, the one migration mechanism that stays), built with the fold of tasks into activity jobs; and the API renamed by area (workflows to recipes, claims to statements, content-representations to readings, hermeneutics to interpretations), one family per step after the removals and after the owner's answer to the surface review's question 6
-51. `export-pipeline` — tier 7 · GAP - · BROKEN - — output
-52. `historical-text-normalization` — tier 7 · GAP - · BROKEN - — output
-53. `ui-testing-strategy` — tier 7 · GAP - · BROKEN - — testing and release
-54. `ui-test-harness` — tier 7 · GAP - · BROKEN - — testing and release
-55. `release-and-versioning` — tier 7 · GAP - · BROKEN - — testing and release
-56. `test-environment-contract` — track builder-speed · GAP 11 · BROKEN 5 · Spec: testing/test-environment-contract.md — tests never touch the person's real engine registry, libraries or keys (#5266 registers temp libraries in the real registry); the builder's checks rest on it, so the builder's lane works it
-57. `Builder` — track builder-speed · GAP 172 · BROKEN 41 · Spec: harness/building-fichero-locally.md — the harness itself (the milestone was dev-workflows in this file and dev-orchestration-harness on GitHub until the Phase 0 batch); worked beside every tier, with the one-path removals (architecture/one-path.md)
-58. `Security and dependencies` — track security-deps · GAP 29 · BROKEN 0 · Spec: transport/cryptography-policy.md · Also: harness/dependencies.md — security and dependency work from specs and issues: the open security issues by risk class first, then the embedded OpenSSL floor and the hybrid key exchange, keys that can be replaced, a weekly read of every package, pin and toolchain, and a known vulnerability worked the day it is found
+18. `recipes-window` — tier 5 · GAP 47 · BROKEN 0 · Spec: ui/recipes-window.md — one Recipes window (owner 2026-12-10; the spec is a draft the owner approves): the main window's Workflows mode moves there, hidden in the main window first and mounted in the window from the views that exist; the words are recipe, step, tool, instructions and ingredients; training is part of a step, fine-tuned there with its runs and results (the training spec's lines moved in on 2026-12-11, 20 GAP and one PARTIAL, their server half included; the loop is remote-compute's, tier 4); Models and Providers keeps the models; tools also run from the run bar and the context menu, which waits on Fichero Server running one tool alone (checked 2026-12-11: it cannot; a run names a saved step). Written 2026-12-11: six stages, the first three with no server change; the review's six open questions are written as positions pending the owner. The step's Language group and Translate as a step of its own wait on the approval of source/languages-scripts-signs.md, which stays with source-model for its built lines
+19. `automation` — tier 5 · GAP 41 · BROKEN 2 · Spec: source/recipes-run-by-themselves.md · Also: ui/automation.md — recipes that run by themselves (owner 2026-12-10: schedules and triggers stay as a capability with a UX and a spec; batches retire). The spec is a draft the owner approves, written 2026-12-11 (GAP 38 of this line's 41, its four questions not ruled yet): Fichero Server keeps one runs-by-itself record per recipe, with five audited actions on the one action route and a set time as one waiting job of the queue, armed when the project opens; the app sets it in a group of the Recipes window's Inspector and one sheet, and Activity lists it. Its server stages 1 and 2 need only tier 2's queue and can land in a tier 2 lane if one is free; its app steps follow the Recipes window. Stage 5 removes the older schedules and file triggers (17 operations, the second scheduler and watcher, the app's Automation views), which with stages 1 and 2 unblocks retiring batches. ui/automation.md is superseded and describes the older surface until that stage (GAP 3 and BROKEN 2 of this line's counts)
+20. `workflows` — tier 5 · GAP 23 · BROKEN 9 · Spec: ui/workflows.md — the recipe editor and bar (the old word is workflow)
+21. `kg-readable-representation` — tier 6 · GAP 3 · BROKEN 0 · Spec: kg/kg-paragraph-realisation.md — the buildable steps sit in the realisation spec; the rulings stay in kg/kg-readable-representation.md
+22. `kg-store-and-query` — tier 6 · GAP 18 · BROKEN 3 · Spec: kg/kg-store-and-query.md · Also: source/notes.md — one link table of names, statement ends as ids, counts in SQL, bounded walks (2026-11-20 review). Added 2026-12-11, section G of the spec, a draft the owner approves (GAP 3 and BROKEN 1 of this line's counts): the SPARQL query surface, its console kept as a window of its own, with results as a table that opens entities, saved queries and examples; the console drops the server's sentence on an error today. The list of outside endpoints stays with kg-enrichment. Beside it, source/notes.md, a draft the owner approves (GAP 4 and BROKEN 2 of this line's counts): a person's notes, their links through the one typed link, backlinks and notes on a document (9 operations, most called by the app, and the note actions); linking two notes is not audited today, the app can make no link, and a document's note is a second record that merges into the one note
+23. `reconstruct-the-record` — tier 6 · GAP 20 · BROKEN 0 · Spec: kg/reconstruct-the-record.md — flagship: the cross-archive check set first, then the graph of people, places and events measured on it (correct, measure, distil: Step 0.4 and Step 2.4)
+24. `kg-rendering` — tier 6 · GAP 16 · BROKEN 4 · Spec: kg/kg-rendering.md — the graph drawn, inspected and read (2026-11-20 review)
+25. `kg-confidence-and-provenance` — tier 6 · GAP 27 · BROKEN 4 · Spec: kg/kg-confidence-and-provenance.md — what a confidence means, where it came from, the extractor taught on this Mac (2026-11-20 review)
+26. `people-and-lives` — tier 6 · GAP 48 · BROKEN 0 · Spec: kg/people-and-lives.md — exploring an archive from a person: the person record, the biography from fragments, the stitch bench, the life band; kinds of thing and relation in kg/ontological-layer.md (correct, measure, distil: Step 3.4 and Step 5.2)
+27. `ontological-layer` — tier 6 · GAP 20 · BROKEN 0 · Spec: kg/ontological-layer.md — kinds of thing as a set, hybrids, the sources' own word standing alone, one model of a life for every kind, and the screens that show and edit kinds; its lines of November are built in people-and-lives (2026-12-09 review)
+28. `things-and-their-lives` — tier 6 · GAP 10 · BROKEN 0 · Spec: kg/things-and-their-lives.md — exploring an archive from a thing: the object record, transactions, the provenance chain with its gaps; after people-and-lives and ontological-layer (owner 2026-12-03)
+29. `kg-tables` — tier 6 · GAP - · BROKEN - — knowledge and finding
+30. `kg-entity-inspector` — tier 6 · GAP - · BROKEN - — knowledge and finding
+31. `kg-enrichment` — tier 6 · GAP 9 · BROKEN 0 · Spec: kg/kg-enrichment.md — authorities one name at a time and in bulk, the sources by kind, RDF and JSON-LD out and in (2026-12-09 review; predictions moved to kg-predictions)
+32. `kg-predictions` — tier 6 · GAP 43 · BROKEN 3 · Spec: kg/kg-predictions.md — what the graph suggests, as suggestions with reasons a person decides: suggested links, the lost record, dating the undated, read this next, the silences; the journey for anyone, by itself, as recipe steps (Stage 4); Stage 1 makes the built predictor honest first (2026-12-09 review)
+33. `cloud-permission-and-spend` — tier 7 · GAP 1 · BROKEN 0 · Spec: ai/cloud-permission-and-spend.md — caps in Settings, images to the cloud, a refusal with a way through
+34. `Sharing & Pairing — Dead-Simple UX` — tier 7 · GAP 5 · BROKEN 1 · Spec: source/sharing-two-macs.md — spec APPROVED with 27 steps; rename the milestone to sharing-two-macs when triage runs
+35. `export-roundtrip` — tier 7 · GAP 10 · BROKEN 1 · Spec: export/exporter.md — what is exported comes back on import (2026-11-20 review). After it (2026-12-10), export/citations-and-bibliography.md, a draft the owner approves, written 2026-12-11 for the planned milestone citations-and-bibliography (GAP 37, not counted on this line; its four questions not ruled yet): one citation record per document read from its attributes, with an archival form first; one import and one export; look-up by DOI or ISBN off until allowed per project; the step Find References on the job queue; the Inspector's Citation section with Cite As and Copy Citation. Of the 23 operations counted in the tree (the surface review counted 19), ten stay, seven go and six move to links
+36. `settings-window` — tier 7 · GAP 8 · BROKEN 12 · Spec: ui/settings-window.md — the Mac Settings window as a standard one that holds only preferences: the dead controls and the words first (Stage 1, no ruling needed), then the sidebar made native and deep links, then History, Snapshots and the MCP servers out to their own places. Beside it (2026-12-10), spec queued, ui/integrations.md: other apps (DEVONthink, Bookends, Tinderbox) and MCP servers, the list, import and export, adding a server and loading its tools into recipes (23 operations with no spec today)
+37. `research-operations` — tier 7 · GAP 35 · BROKEN 0 · Spec: ui/research-operations.md — the research pilot: the builder drives it through the Fichero MCP now (Stage 0); then leads, steps, the brief, catalogue adapters and the Pi and Claude Code hook-up
+38. `concepts-and-terms` — tier 7 · GAP 44 · BROKEN 0 · Spec: explore/concepts-and-terms.md — exploring an archive from a word or an idea; the historian's layer in kg/hermeneutic-layer.md (correct, measure, distil: Step 1.6 and Step 3.7)
+39. `hermeneutic-layer` — tier 7 · GAP 12 · BROKEN 2 · Spec: kg/hermeneutic-layer.md — the historian's own readings: sections A to C here, section D in concepts-and-terms (2026-12-09 review)
+40. `search-correct-and-fast` — tier 7 · GAP 50 · BROKEN 21 · Spec: ui/search.md — search that finds what it says and answers in time (2026-11-20 review)
+41. `panes-workspaces` — tier 7 · GAP - · BROKEN - — the shell. Added 2026-12-10: the UX review of the 27 capabilities the server has and whose home in the app is unclear (the surface review's draft placement), the homes that decide windows first
+42. `modes-to-panes` — tier 7 · GAP - · BROKEN - — the shell
+43. `library-view-modes` — tier 7 · GAP - · BROKEN - — the shell
+44. `sidebar-crud` — tier 7 · GAP - · BROKEN - — the shell
+45. `menus-and-commands` — tier 7 · GAP - · BROKEN - — the shell
+46. `preview-surface` — tier 7 · GAP - · BROKEN - — the shell
+47. `reader-view` — tier 7 · GAP - · BROKEN - — the shell
+48. `search` — tier 7 · GAP - · BROKEN - — knowledge and finding
+49. `explore` — tier 7 · GAP - · BROKEN - — knowledge and finding
+50. `research` — tier 7 · GAP - · BROKEN - — knowledge and finding
+51. `ai-settings` — tier 7 · GAP 30 · BROKEN 2 · Spec: ui/models-and-compute-window.md — engine and providers. Added 2026-12-10, engine work of this tier: spec queued, harness/maintenance-and-repair.md (what repairs a library and when: the six task kinds, orphan cleanup, the one migration mechanism that stays), built with the fold of tasks into activity jobs; and the API renamed by area (workflows to recipes, claims to statements, content-representations to readings, hermeneutics to interpretations), one family per step after the removals and after the owner's answer to the surface review's question 6 Added 2026-12-13 (owner): the Models and Providers window is this milestone's spec, so its steps can be placed; Stage 7 holds the owner's two rulings of that day (one add control with a remove, one search field with a scope bar, the two filters, Default Models as one table) and makes search, the measured figures and Compare work (Steps 7.1 to 7.5).
+52. `export-pipeline` — tier 7 · GAP - · BROKEN - — output
+53. `historical-text-normalization` — tier 7 · GAP - · BROKEN - — output
+54. `ui-testing-strategy` — tier 7 · GAP - · BROKEN - — testing and release
+55. `ui-test-harness` — tier 7 · GAP - · BROKEN - — testing and release
+56. `release-and-versioning` — tier 7 · GAP - · BROKEN - — testing and release
+57. `test-environment-contract` — track builder-speed · GAP 11 · BROKEN 5 · Spec: testing/test-environment-contract.md — tests never touch the person's real engine registry, libraries or keys (#5266 registers temp libraries in the real registry); the builder's checks rest on it, so the builder's lane works it
+58. `Builder` — track builder-speed · GAP 172 · BROKEN 41 · Spec: harness/building-fichero-locally.md — the harness itself (the milestone was dev-workflows in this file and dev-orchestration-harness on GitHub until the Phase 0 batch); worked beside every tier, with the one-path removals (architecture/one-path.md)
+59. `Security and dependencies` — track security-deps · GAP 29 · BROKEN 0 · Spec: transport/cryptography-policy.md · Also: harness/dependencies.md — security and dependency work from specs and issues: the open security issues by risk class first, then the embedded OpenSSL floor and the hybrid key exchange, keys that can be replaced, a weekly read of every package, pin and toolchain, and a known vulnerability worked the day it is found
 
 ## Parked
 

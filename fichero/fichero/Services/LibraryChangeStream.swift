@@ -55,6 +55,9 @@ struct ChangeEvent: Decodable, Sendable {
     let actionIds: [String]
     /// Research rows touched (`research.*`, and a research note's `note.*` events).
     let researchIds: [String]
+    /// The row kind the ids belong to when one domain keeps several lists (`citation`; `project`, `plan`, `task`, `step`,
+    /// `source`, `note`, `checklist` for research). nil when the domain has one kind.
+    let rowKind: String?
     let runId: String?
     let actor: String
     let originWindow: String?
@@ -89,6 +92,7 @@ struct ChangeEvent: Decodable, Sendable {
         case annotationIds = "annotation_ids"
         case actionIds = "action_ids"
         case researchIds = "research_ids"
+        case rowKind = "row_kind"
         case runId = "run_id"
         case actor
         case originWindow = "origin_window"
@@ -113,6 +117,7 @@ struct ChangeEvent: Decodable, Sendable {
         annotationIds = try container.decodeIfPresent([String].self, forKey: .annotationIds) ?? []
         actionIds = try container.decodeIfPresent([String].self, forKey: .actionIds) ?? []
         researchIds = try container.decodeIfPresent([String].self, forKey: .researchIds) ?? []
+        rowKind = try container.decodeIfPresent(String.self, forKey: .rowKind)
         runId = try container.decodeIfPresent(String.self, forKey: .runId)
         actor = try container.decodeIfPresent(String.self, forKey: .actor) ?? "system"
         originWindow = try container.decodeIfPresent(String.self, forKey: .originWindow)
@@ -150,6 +155,7 @@ struct ChangeEvent: Decodable, Sendable {
         annotationIds = ids("annotation_ids")
         actionIds = ids("action_ids")
         researchIds = ids("research_ids")
+        rowKind = metadata["row_kind"]
         runId = nil
         actor = metadata["actor"] ?? "system"
         // The folded activity frame carries no origin-window tag, so window-level

@@ -14,6 +14,38 @@ enum ReaderLines {
         store.workingSegments(documentId: documentId).filter { $0.kind.lowercased() == "line" }
     }
 
+    /// `lines` in the order a reading order names them (`reader.order.switchable`, #6576): the lines the order
+    /// holds, in its sequence, then any line it does not hold, in the working pass's order. No order, no change.
+    static func ordered(_ lines: [Segment], by sequence: [String]) -> [Segment] {
+        guard !sequence.isEmpty else { return lines }
+        let place = Dictionary(sequence.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        let held = lines.filter { place[$0.id] != nil }.sorted { place[$0.id] ?? 0 < place[$1.id] ?? 0 }
+        return held + lines.filter { place[$0.id] == nil }
+    }
+
+    /// The order the Reader follows for a page is remembered per item: the order's id, by document id.
+    struct OrderMemory {
+        var defaults: UserDefaults = .standard
+        private func key(_ documentId: String) -> String { "reader.readingOrder.\(documentId)" }
+        func chosen(for documentId: String) -> String? { defaults.string(forKey: key(documentId)) }
+        func remember(_ orderId: String?, for documentId: String) {
+            if let orderId { defaults.set(orderId, forKey: key(documentId)) } else { defaults.removeObject(forKey: key(documentId)) }
+        }
+    }
+
+    /// The order the Reader loaded for an item (the remembered one, else the default), after which a change is the person's.
+    struct SettledOrder: Equatable {
+        var documentId: String
+        var orderId: String?
+    }
+
+    /// The order id to remember when the store's order becomes `newId`: only a change the person made after the item's
+    /// load settled. A load's own steps (the default, then the remembered one) and the loaded order itself return nil.
+    static func orderToRemember(newId: String?, settled: SettledOrder?, documentId: String) -> String? {
+        guard let newId, let settled, settled.documentId == documentId, settled.orderId != newId else { return nil }
+        return newId
+    }
+
     /// What a click on a line's picture makes the selection, Finder style: a plain click is that line alone; ⌘ adds
     /// it or takes it out; ⇧ takes the run from the last picked line to it, down the page's order (the whole run is
     /// added to what is held with ⌘⇧, replaces it with ⇧ alone). An id off the page changes nothing.

@@ -137,6 +137,76 @@ struct TrashStoreTests {
         #expect(!store.isEmpty && store.errorMessage == nil)
     }
 
+    @Test("safety.trash.opens-like-any-folder: the listing also feeds the folder view's documents, in the engine's order")
+    func theListingFeedsTheFolderViewsDocuments() async {
+        // WHY: the folder list view draws `Document`s; the Trash opens in it only if the same rows reach it as
+        // documents, one per entry, under the entry's own id.
+        let store = makeStore { TrashJSON.list([TrashJSON.folder, TrashJSON.moved]) }
+        await store.load()
+
+        #expect(store.documents.map(\.id) == ["folder", "page"])
+        #expect(store.documents.map(\.name) == ["Letters", "page-12.jpg"])
+        #expect(store.documents[0].docType == .folder)
+        #expect(store.documents.map(\.id) == store.entries.map(\.id))
+        // A reload that drops an item drops its document with it.
+        TrashMockURLProtocol.requestHandler = { request in Self.reply(request, 200, TrashJSON.list([TrashJSON.moved])) }
+        await store.load()
+        #expect(store.documents.map(\.id) == ["page"])
+    }
+
+    @Test("safety.trash.opens-like-any-folder: a Trash selection lists the Trash's documents, any other selection its folder")
+    func aTrashSelectionListsTheTrashsDocuments() async {
+        // WHY: the Library pane, Reader and Inspector read one list of documents; opening the Trash is that list
+        // being the Trash's rows, with nothing else drawn.
+        let store = makeStore { TrashJSON.list([TrashJSON.folder, TrashJSON.moved]) }
+        await store.load()
+        let folderRows = [store.documents[1]]
+
+        #expect(TrashActionsTarget.browsed(trash: store, folder: folderRows).map(\.id) == ["folder", "page"])
+        #expect(TrashActionsTarget.browsed(trash: nil, folder: folderRows).map(\.id) == ["page"])
+    }
+
+    @Test("safety.trash.opens-like-any-folder: Put Back acts on the selection when the clicked row is in it, else on the row")
+    func putBackFollowsTheFinderRule() async {
+        // WHY: right-click on one of several selected rows acts on all of them; right-click on another row acts on
+        // that row alone, as in any folder.
+        let store = makeStore { TrashJSON.list([TrashJSON.folder, TrashJSON.moved]) }
+        await store.load()
+
+        let inside = TrashActionsTarget.target(rightClicked: "folder", selection: ["folder", "page"], store: store, steps: nil)
+        #expect(inside.selectedIds == ["folder", "page"])
+        let outside = TrashActionsTarget.target(rightClicked: "page", selection: ["folder"], store: store, steps: nil)
+        #expect(outside.selectedIds == ["page"])
+        #expect(PutBackButton.isEnabled(outside))
+    }
+
+    @Test("safety.trash.opens-like-any-folder: Put Back from the folder view's target calls the store and the row leaves")
+    func putBackFromTheTargetCallsTheStore() async {
+        // WHY: the folder view has no Trash code of its own; its Put Back is the store's.
+        let store = makeStore { TrashJSON.list([TrashJSON.folder, TrashJSON.moved]) }
+        await store.load()
+        let target = TrashActionsTarget.target(rightClicked: "page", selection: [], store: store, steps: nil)
+
+        await store.putBack(target.selectedIds)
+
+        #expect(TrashMockURLProtocol.requests.contains("POST /api/actions/invoke"))
+        #expect(store.documents.map(\.id) == ["folder"])
+    }
+
+    @Test("safety.trash.opens-like-any-folder: Empty Trash… from the folder view asks through the store and removes nothing")
+    func emptyTrashFromTheFolderViewAsksFirst() async {
+        // WHY: the folder view's Empty Trash… is the store's two-step ask-then-confirm, so nothing goes before the
+        // person says yes.
+        let store = makeStore { TrashJSON.list([TrashJSON.folder, TrashJSON.moved]) }
+        await store.load()
+
+        await store.askToEmpty()
+
+        #expect(store.emptyQuestion != nil)
+        #expect(store.documents.count == 2)
+        #expect(!TrashMockURLProtocol.requests.contains("POST /api/documents/trash/empty"))
+    }
+
     @Test("a reload merges by id: the unchanged entry stays, a gone one leaves, a new one arrives in place")
     func reloadMergesOneEntryAtATime() async {
         // WHY: a delete elsewhere reloads the Trash; a wholesale replace would reset the person's

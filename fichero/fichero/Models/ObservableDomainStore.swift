@@ -238,3 +238,15 @@ extension ObservableDomainStore {
         await reload()
     }
 }
+
+/// Put fetched rows into `list` in place: a held row is replaced at its index, a new row is appended. The one splice
+/// every store uses for the rows a change event named (#7235); it never reassigns the list.
+func spliceRows<Row>(_ rows: [Row], into list: inout [Row], id: (Row) -> String?) {
+    for row in rows {
+        if let index = list.firstIndex(where: { id($0) != nil && id($0) == id(row) }) {
+            list[index] = row
+        } else {
+            list.append(row)
+        }
+    }
+}

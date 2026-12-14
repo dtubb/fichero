@@ -291,7 +291,9 @@ final class ArtifactStoreTests: XCTestCase {
         XCTAssertEqual(store.items.map(\.id), ["art-1", "art-2"], "the row keeps its place")
         XCTAssertEqual(store.items.last?.content, "edited elsewhere")
         let requests = MockTransportURLProtocol.recorded()
-        XCTAssertEqual(requests.map { $0.url?.path }, ["/api/artifacts/"], "one by-ids request, no scope re-fetch")
+        // URLComponents keeps the trailing slash; URL.path drops it on some Foundation versions.
+        let paths = requests.compactMap { $0.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.path } }
+        XCTAssertEqual(paths, ["/api/artifacts/"], "one by-ids request, no scope re-fetch")
         XCTAssertTrue(requests.first?.url?.query?.contains("ids=art-2") == true, "query: \(requests.first?.url?.query ?? "none")")
     }
 

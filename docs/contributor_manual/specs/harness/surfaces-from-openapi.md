@@ -112,7 +112,8 @@ a person would see. This is the only way to drive iPhone and iPad from outside.
   route's `openapi_extra`), and its tool says it reads rather than "changes data". Built: the
   shared parse reads the mark into `Operation.reads` (`openapi_operations.py`) and
   `generate_openapi_mcp.py` words the tool from it. Pinned, the contract's mark and the tool's words,
-  by `fichero-mcp/tests/test_mcp_reads_say_so.py`.
+  by `fichero-mcp/tests/test_mcp_reads_say_so.py::test_openapi_mcp_reads_say_so__assemble_is_a_read`,
+  `…__a_write_still_says_it_changes_data`, `…__the_generator_reads_the_mark`.
 - `openapi.mcp.errors-reach-the-agent` **[OK]** (#5453) a refused or failed call returns the
   engine's typed error (status and detail) as an MCP tool error. It is never an empty result.
   The error text is `{"status", "detail", "route"}` as JSON. Pinned through the MCP protocol by
@@ -194,20 +195,23 @@ a person would see. This is the only way to drive iPhone and iPad from outside.
   inside a segment (`/api/citations/document/{document_id}.bib`, the IIIF image request's
   `{quality}.{format}`), whose commands and tools sent the braces literally. Built: the shared parse
   takes every `{name}` in the path (`openapi_operations.py`). Pinned on every generated command by
-  `fichero-cli/tests/test_cli_path_ids_positional.py`.
+  `fichero-cli/tests/test_cli_path_ids_positional.py::test_openapi_cli_path_ids_positional__get_children_takes_the_id_as_get_does`,
+  `…__every_path_parameter_is_an_argument`.
 - `openapi.cli.flags-say-what-they-take` **[OK]** (#5501) a generated flag's `--help` is the field's
   description from the contract (its choices and default after), never only `Request field: X`, as the
   MCP tool's parameter doc says it (one `field_doc` in `openapi_operations.py`). A list of plain values
   (`languages`, `scripts`, `document_ids`) is given by repeating the flag, as one comma-separated value,
   or as a JSON list, and its help says so; a structured field (an object, a list of objects) says it
   takes JSON. The request models of recipes, documents, segments and workflow runs describe every field.
-  Pinned by `fichero-cli/tests/test_cli_flags_and_names.py`.
+  Pinned by `fichero-cli/tests/test_cli_flags_and_names.py::test_openapi_cli_flags_say_what_they_take__help_is_the_fields_description`,
+  `…__no_generated_flag_says_only_request_field`, `…__a_list_three_ways`, `…__a_bad_json_list_is_refused`,
+  `…__a_list_query_parameter_splits_too`.
 - `openapi.cli.names-from-the-handler` **[OK]** (#5501) a generated command is named, as its MCP tool is,
   by the route handler's name less the words its group already says (`evaluation start`,
   `sync-folders tie`), never by cutting the group's words out of the summary sentence
   (`sync-folders tie-the-project-to-a-on-the-engine-s-disk`). The name it had before runs still, hidden,
   so a command written down keeps working. A generated command never takes the name of a hand-written
-  one in the same group (typer keeps one of two). Pinned by `fichero-cli/tests/test_cli_flags_and_names.py`.
+  one in the same group (typer keeps one of two). Pinned by `fichero-cli/tests/test_cli_flags_and_names.py::test_openapi_cli_names_from_the_handler__readable_name_old_name_hidden`, `…__no_group_registers_a_name_twice`, `…__hand_written_command_still_answers`.
 
 ### C. Driving the app: AppleScript and App Intents
 

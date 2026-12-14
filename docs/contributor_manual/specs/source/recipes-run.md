@@ -1064,7 +1064,9 @@ but not faster, is not done.
 
 ### 16. A run says the step's name, and Translate runs as its own step (design review 2026-12-10; DRAFT until the owner rules)
 
-The run's half of `recipe-designer.md`'s "The names a person sees" and section 6b (asked for by the owner on
+The names are generated when the recipe is assembled and written into it (`processing-model.md`, section F); when a
+page is done is its section E. This section is
+the run's half of `recipe-designer.md`'s "The names a person sees" and section 6b (asked for by the owner on
 2026-12-10, paraphrased: the same step has different names from one screen to the next, and no translation
 workflow was designed). Read from the code at a6114b99b2. Nothing below is built.
 
@@ -1327,7 +1329,7 @@ the paused word are engine work. The word waits on the pause lane's proposal (`r
 
 ### Stage 7 — The step's name on every answer; Translate in a run (design review 2026-12-10; DRAFT until the owner rules)
 
-After `recipe-designer.md` Step 20.1 (the names) for 7.1, and Step 20.2 (Translate's own step) for 7.2.
+After `processing-model.md` Step 1.1 (the names) for 7.1, and `recipe-designer.md` Step 20.2 (Translate's own step) for 7.2.
 
 #### Step 7.1 — Every run answer carries the step's name; no sentence holds a step id
 - Behaviours: `recipes-run.names.every-run-answer-carries-the-step-name`, `recipes-run.names.sentences-say-the-step-in-words`

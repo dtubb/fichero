@@ -79,7 +79,7 @@ extension SidebarItemRow {
         if case .document(let doc) = item.itemType {
             badge = ingestBadge(for: doc)
         }
-        if importingFolder?.error != nil { badge = ("exclamationmark.triangle.fill", Color.orange) }
+        if case .errorMark = folderRowMark { badge = ("exclamationmark.triangle.fill", Color.orange) }
         let activity = containerActivity
         var iiif: IIIFFolderSource?
         if case .document(let doc) = item.itemType { iiif = IIIFFolderSource.of(doc) }

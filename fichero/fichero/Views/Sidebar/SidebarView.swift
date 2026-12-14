@@ -186,7 +186,9 @@ struct SidebarView: View {
                 sidebarState: sidebarState,
                 createFolder: createFolder
             )
-            .sidebarDropAlerts(sidebarState: sidebarState)
+            .sidebarDropAlerts(sidebarState: sidebarState) { offer, perRecord in
+                await answerSpreadsheetOffer(offer, perRecord: perRecord)
+            }
             .sidebarFileImporter(
                 isPresented: $sidebarState.showingFileImporter,
                 importFiles: handleImportedFiles

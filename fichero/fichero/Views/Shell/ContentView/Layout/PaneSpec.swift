@@ -38,7 +38,7 @@ struct PaneSpec: Identifiable, Equatable {
         case activity
         /// The Activity graphs pane (decisions 40-41).
         case activityGraphs
-        /// The Models and Cluster window as a pane (#6588).
+        /// The Models and Providers window as a pane (#6588).
         case models
 
         var title: String {

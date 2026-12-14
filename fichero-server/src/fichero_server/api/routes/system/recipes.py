@@ -277,6 +277,8 @@ class RecipeStep(BaseModel):
     uses_cloud: bool = False
     runs_on: Optional[str] = None
     reasons: list[str] = Field(default_factory=list)
+    train_first: Optional[str] = Field(default=None, description="set where the chosen reader's measured error on the "
+                                       "project's script is over 30%: the sentence offering to correct pages and train first")
     gap: Optional[str] = Field(default=None, description="the rules' raw reason; setup shows `problem` instead")
     problem: Optional[StepProblem] = None
     material: Optional[str] = Field(default=None, description="with several materials: the kind the step's own "
@@ -1469,6 +1471,12 @@ class ModelCandidate(BaseModel):
     bookmark_key: Optional[str] = Field(default=None, description=(
         "the key the bookmark routes take for a card a Hugging Face search found; null for any other card (#6588)"))
     bookmarked: bool = Field(default=False, description="the person kept this found card (`models.bookmark.kept-not-added`, #6588)")
+    # The card's own facts for the window's card (`models.cards.say-who-and-what`, #6588): what using it costs in words,
+    # who made or published it (only as its pin states it), the years and the material it was trained for.
+    cost: str = Field(default="", description="what using it costs, in words; empty where its card states none")
+    made_by: Optional[str] = Field(default=None, description="who made or published it, as its pin states; null: not stated")
+    period: Optional[str] = Field(default=None, description="the years it was trained on, in words; null: not stated")
+    material: list[str] = Field(default_factory=list, description="the material it reads: handwriting, print, typescript")
     other_period: bool = Field(default=False, description="made for another period than the project's "
                                "(`answers.period`): the app lists it under 'Other periods', not beside the fitting "
                                "ones (#5808)")
@@ -1526,11 +1534,11 @@ class ModelCandidateList(BaseModel):
         "at once with what is kept, and a later call, once the job is done, lists what it found (#5594)"))
 
 
-def _search_job(request: Request, library_path: str, languages: frozenset[str], job: str) -> dict[str, Any]:
+def _search_job(request: Request, library_path: str, languages: frozenset[str], job: str, words: str = "") -> dict[str, Any]:
     from fichero_server.api.main import _get_library_database_for_access
     from fichero_server.recipes.discovery import search
 
-    return search(_get_library_database_for_access(request, library_path, write=False), languages, job)
+    return search(_get_library_database_for_access(request, library_path, write=False), languages, job, words=words)
 
 
 def _step_for_job(request: Request, library_path: str, job: str) -> Optional[str]:
@@ -1729,7 +1737,9 @@ async def model_candidates(
         candidate_availability,
         reader_tier,
         short_name,
+        made_by,
         model_link,
+        period_words,
         step_candidates,
         candidate_download,
         candidate_installed,
@@ -1769,7 +1779,7 @@ async def model_candidates(
                 search_embedder=search_embedder(library_path or None), period=period or "")
     search = None
     if online and egress_allowed() and library_path:
-        search = await run_in_threadpool(_search_job, request, library_path, tags, job)
+        search = await run_in_threadpool(_search_job, request, library_path, tags, job, q or "")
     not_searched = None if library_path else NO_PROJECT
     cards, sources = await run_in_threadpool(
         discover, a, online=online, search=search, not_searched=not_searched, job=job)
@@ -1870,6 +1880,7 @@ async def model_candidates(
         availability_words=availability_words(c), chosen=c.id == pick, default_pick=chosen_id is None and c.id == pick, fit=fit(c),
         link=model_link(c), other_period=other_period(c, a), compared_by_default=c.id in compared,
         bookmark_key=keys[c.id], bookmarked=bool(keys[c.id] and (kept.get(keys[c.id]) or {}).get("bookmarked")),
+        cost=c.cost, made_by=made_by(c), period=period_words(c), material=sorted(c.material),
     ) for c in sorted(cards, key=lambda c: (c.id != pick, _offered_order(c)[0] != 0, rank.get(c.id, len(rank) + 1), _offered_order(c), c.id))]
     if worth_only:  # the finder's list (owner 2026-10-23); without it every candidate, as Compare and the tests read it
         items = worth_listing(items, languages=tags)
@@ -2073,9 +2084,16 @@ def _project_setup_view(db: Database) -> ProjectSetupView:
     library = _library(db)
     setup = read_project_setup(library)
     redo = []
-    if read_start(library) and setup["recipe"]:  # the started recipe's workflow runs, planned without the pages (cheap)
+    started = read_start(library)
+    if started and setup["recipe"]:  # the steps run so far, most recent first, then the recipe's own, planned without the pages (cheap)
         planned = plan_start(setup["recipe"], stays_local=not places.may_leave_to(setup["answers"], "cloud"))
-        redo = [RedoStep(steps=w["steps"], name=w.get("workflow") or ", ".join(w["steps"])) for w in planned["workflows"]]
+        every = [*(started.get("ran") or []),
+                 *({"steps": w["steps"], "name": w.get("workflow") or ", ".join(w["steps"])} for w in planned["workflows"])]
+        seen: set[tuple[str, ...]] = set()
+        for item in every:
+            if (key := tuple(item["steps"])) not in seen:
+                seen.add(key)
+                redo.append(RedoStep(**item))
     return ProjectSetupView(**_whole_setup(setup).model_dump(), cloud_inherited=bool(setup.get("cloud_inherited")),
                             redo_steps=redo)
 
@@ -3122,6 +3140,19 @@ async def reread_edited_segments(
     return RereadEditedResponse(**await asyncio.to_thread(reread_edited, db, request.segment_ids, started_by=started_by_for(ctx)))
 
 
+def _ran_steps(before: dict | None, plan: dict) -> list[dict]:
+    """Every workflow a Start ran, most recent first, each once: what the folder, selection and segment menus offer to
+    run again in one choice, whether Start, the Run Step sheet or a folder ran it (#7327)."""
+    now = [{"steps": list(w["steps"]), "name": w.get("workflow") or ", ".join(w["steps"])} for w in plan["workflows"]]
+    seen: set[tuple[str, ...]] = set()
+    out = []
+    for item in [*now, *((before or {}).get("ran") or [])]:
+        if (key := tuple(item["steps"])) not in seen:
+            seen.add(key)
+            out.append(item)
+    return out
+
+
 @action("project.start", StartParams, domains=["project"], undoable=True, invert=_invert_start)
 def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     from fichero_server.core.timeutil import utc_now_iso
@@ -3187,6 +3218,7 @@ def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tupl
                                      skipped_segments=params.skipped_segments, model=params.model,
                                      allow_cloud_once=params.allow_cloud_once, over_cap_once=params.over_cap_once),
             "folder_id": params.folder_id,
+            "ran": _ran_steps(before, plan),
         }
         # Start runs what an added layer proposed (source.onboard.add-layer): the proposal is done with.
         from fichero_server.recipes.project import write_proposed

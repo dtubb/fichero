@@ -208,14 +208,13 @@ struct SidebarItemRow: View {
     /// The per-item spinner, now only for a document that is itself the
     /// subject of work. A container with busy children shows the aggregate.
     var documentIsProcessing: Bool {
-        containerActivity.showsLeafSpinner || importingFolder?.isImporting == true
+        containerActivity.showsLeafSpinner || folderRowMark == .spinner
     }
 
     /// What the import filling this folder row says (#7066): importing, or failed with its reason.
-    var importingFolder: (isImporting: Bool, error: String?)? {
+    var folderRowMark: FolderImportTracker.RowMark? {
         guard case .document(let doc) = item.itemType, let tracker = importService?.folderImports else { return nil }
-        let error = tracker.error(for: doc.id)
-        return tracker.isImporting(doc.id) || error != nil ? (tracker.isImporting(doc.id), error) : nil
+        return tracker.rowMark(for: doc.id)
     }
 
     var isExpanded: Binding<Bool> {

@@ -224,13 +224,72 @@ final class ResearchStore: ObservableDomainStore {
 
     nonisolated var changeDomain: String { "research" }
 
+    /// A created/updated event fetches the rows it names from the list its `rowKind` selects and splices them
+    /// in; a deleted event removes the named ids. A project or step event (or one without a kind) only bumps
+    /// `changeToken`. Rows of another project come back empty from the project-scoped list, so they never enter.
     func apply(_ event: ChangeEvent) {
         changeToken &+= 1
+        guard let projectId = loadedProjectId, !event.researchIds.isEmpty else { return }
+        let ids = event.researchIds
         switch event.verb {
-        case "created", "updated", "deleted":
-            scheduleReload()
+        case "deleted":
+            let gone = Set(ids)
+            plans.removeAll { gone.contains($0.id) }
+            tasks.removeAll { gone.contains($0.id) }
+            checklists.removeAll { gone.contains($0.id) }
+            sources.removeAll { gone.contains($0.id) }
+            notes.removeAll { gone.contains($0.id) }
+            for key in stepsByTask.keys { stepsByTask[key]?.removeAll { gone.contains($0.id) } }
+        case "created", "updated":
+            spliceNamedRows(ids, rowKind: event.rowKind, projectId: projectId)
         default:
             break
+        }
+    }
+
+    /// Fetch the named rows in one request and put each into its list in place: a held row is replaced at its
+    /// index, a new row is appended. Never reassigns a list wholesale.
+    private func spliceNamedRows(_ ids: [String], rowKind: String?, projectId: String) {
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await self.fetchAndSplice(ids, rowKind: rowKind, projectId: projectId)
+            } catch {
+                self.log.error("Failed to fetch the research rows a change event named: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    private func fetchAndSplice(_ ids: [String], rowKind: String?, projectId: String) async throws {
+        let service = researchService
+        switch rowKind {
+        case "plan": splice(try await service.loadPlans(projectId: projectId, ids: ids), into: \.plans, projectId: projectId)
+        case "task": splice(try await loadNamedTasks(ids, projectId: projectId), into: \.tasks, projectId: projectId)
+        case "checklist":
+            splice(try await service.loadChecklists(projectId: projectId, ids: ids), into: \.checklists, projectId: projectId)
+        case "source": splice(try await service.loadSources(projectId: projectId, ids: ids), into: \.sources, projectId: projectId)
+        case "note": splice(try await service.loadNotes(projectId: projectId, ids: ids), into: \.notes, projectId: projectId)
+        default: break  // project, step or no kind: the token bump is the whole update
+        }
+    }
+
+    /// Splices only while the store still shows the project the fetch was made for.
+    private func splice<Row: Identifiable>(_ rows: [Row], into list: ReferenceWritableKeyPath<ResearchStore, [Row]>, projectId: String) {
+        guard loadedProjectId == projectId else { return }
+        Self.splice(rows, into: &self[keyPath: list])
+    }
+
+    private func loadNamedTasks(_ ids: [String], projectId: String) async throws -> [ResearchTask] {
+        return try await researchService.loadTasks(projectId: projectId, ids: ids)
+    }
+
+    private static func splice<Row: Identifiable>(_ rows: [Row], into list: inout [Row]) {
+        for row in rows {
+            if let index = list.firstIndex(where: { $0.id == row.id }) {
+                list[index] = row
+            } else {
+                list.append(row)
+            }
         }
     }
 

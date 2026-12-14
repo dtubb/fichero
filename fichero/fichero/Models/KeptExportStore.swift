@@ -51,17 +51,19 @@ final class KeptExportStore {
     /// A preview's store reads no engine: its exports are given (`preview(_:)`).
     private var readsEngine = true
 
-    init(client: FicheroClient) {
+    /// `previewExports` makes a preview's store: it holds those exports and reads no engine.
+    init(client: FicheroClient, previewExports: [Components.Schemas.KeptExport]? = nil) {
         self.client = client
+        if let previewExports {
+            exports = previewExports
+            hasLoaded = true
+            readsEngine = false
+        }
     }
 
     /// A store holding fixed exports, for a #Preview: it never reads the engine, so the preview shows its rows, not a refusal.
     static func preview(_ exports: [Components.Schemas.KeptExport], client: FicheroClient) -> KeptExportStore {
-        let store = KeptExportStore(client: client)
-        store.exports = exports
-        store.hasLoaded = true
-        store.readsEngine = false
-        return store
+        KeptExportStore(client: client, previewExports: exports)
     }
 
     // MARK: Formats

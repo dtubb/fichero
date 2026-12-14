@@ -11,7 +11,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from fichero_server.recipes.assemble import Card
+from fichero_server.recipes.assemble import Card, Measurement
 
 SEED = Path(__file__).parent / "seed" / "cards.yaml"
 CARD_ID = re.compile(r"^[a-z]+:[^@\s]+@[^@\s]+$")
@@ -84,6 +84,18 @@ def kraken_reader_for(pin: dict) -> str | None:
                  if row.get("doi") == pin["zenodo"]), None) or reader_id_for_doi(pin["zenodo"])
 
 
+def reader_peak_bytes(model_path: str) -> int | None:
+    """The measured peak memory of the shipped Kraken reader installed at `model_path` (its card's `memory_gb`), or
+    None when no shipped card names that file."""
+    from fichero_server.llm.kraken_runtime import recognition_model_path
+
+    for card in all_seed_cards():
+        reader_id = kraken_reader_for(card.pin) if card.pin.get("zenodo") else None
+        if reader_id and recognition_model_path(reader_id) == model_path:
+            return int(card.memory_gb * 1024**3)
+    return None
+
+
 def seed_cards() -> tuple[Card, ...]:
     """The cards the rules choose from: only those whose runtime is in this build."""
     return tuple(c for c in all_seed_cards() if c.runs_here)
@@ -114,6 +126,8 @@ def all_seed_cards() -> tuple[Card, ...]:
             memory_gb=float(row.get("memory_gb") or 0),
             trainable=bool(row.get("trainable")),
             cer_published=row.get("cer_published"),
+            measured=tuple(Measurement(m["script"], m.get("material"), float(m["cer"]), str(m["date"]), int(m["pages"]))
+                           for m in row.get("measured") or ()),
             licence=str(row.get("licence") or ""),
             note=str(row.get("note") or ""),
             short_name=str(row.get("short_name") or ""),

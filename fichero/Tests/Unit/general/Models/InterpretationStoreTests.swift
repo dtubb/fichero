@@ -166,7 +166,7 @@ final class InterpretationStoreTests: XCTestCase {
         XCTAssertTrue(store.items.isEmpty, "an out-of-scope interpretation must not appear in the current list")
     }
 
-    // MARK: - update: splices by index, mirrors ClaimStore.patch's fallback
+    // MARK: - update: splices by index, mirrors ClaimStore.patch
 
     func testUpdateSplicesInPlaceByIndex() async throws {
         let store = await Self.storeScopedToDocument("doc-1")
@@ -188,24 +188,18 @@ final class InterpretationStoreTests: XCTestCase {
         XCTAssertEqual(requests.count, 1, "only the PATCH — no list re-fetch")
     }
 
-    func testUpdateFallsBackToReloadWhenTheIdIsAbsent() async throws {
+    func testUpdateLeavesTheListAloneWhenTheIdIsAbsent() async throws {
         let store = await Self.storeScopedToDocument("doc-1")
         // Nothing created — "i1" is not in the list at all.
         MockTransportURLProtocol.reset([
             Stub(pathContains: "/api/hermeneutics/interpretations/i1", method: "PATCH", status: 200,
-                 body: try! JSONSerialization.data(withJSONObject: Self.interpretationJSON(id: "i1", documentId: "doc-1", text: "edited"))),
-            Stub(pathContains: "/api/hermeneutics/interpretations", method: "GET", status: 200,
-                 body: try! JSONSerialization.data(withJSONObject: [
-                     "items": [Self.interpretationJSON(id: "i1", documentId: "doc-1", text: "edited")],
-                     "count": 1
-                 ] as [String: Any]))
+                 body: try! JSONSerialization.data(withJSONObject: Self.interpretationJSON(id: "i1", documentId: "doc-1", text: "edited")))
         ])
 
-        _ = try await store.update(interpretationId: "i1", text: "edited", confidence: 0.9)
+        let updated = try await store.update(interpretationId: "i1", text: "edited", confidence: 0.9)
 
-        // The fallback reload is what actually populates the list here.
-        XCTAssertEqual(store.items.count, 1)
-        let requests = MockTransportURLProtocol.recorded()
-        XCTAssertEqual(requests.count, 2, "the PATCH plus the fallback reload's GET")
+        XCTAssertEqual(updated.id, "i1")
+        XCTAssertTrue(store.items.isEmpty)
+        XCTAssertEqual(MockTransportURLProtocol.recorded().count, 1, "only the PATCH — no list re-fetch")
     }
 }

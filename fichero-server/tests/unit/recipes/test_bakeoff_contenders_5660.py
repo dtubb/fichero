@@ -60,7 +60,7 @@ def test_each_kind_takes_part_two_at_most_and_no_fixed_ranking(app_db, apple_her
     """Ruled 2026-10-11: the bake-off decides, not the rules' top three; at most two of each kind take part."""
     named = _named()
     assert all(c["role"] == "contender" and c["rule_rank"] is None for c in named.values())
-    assert [c for c in named if c.startswith("kraken:")] == [PPOCR, MEDIEVAL]  # not McCATMuS: two of a kind
+    assert {PPOCR, MEDIEVAL, MCCATMUS} <= {c for c in named if c.startswith("kraken:")}  # no cap of two on Kraken
     contenders = named
     assert {APPLE, SEVEN, "anthropic:claude@settings"} <= set(contenders)
     assert len([c for c in named if c.startswith("mlx:")]) <= 2
@@ -90,7 +90,7 @@ def test_claude_reads_only_where_pages_may_leave(app_db, apple_here, claude_row)
         evaluation.plan(None, EvaluationRunRequest(candidates=[cand], add_out_of_the_box=False))
 
 
-def test_apple_vision_reads_the_same_pages_scored_by_cer_and_wer(client, db, tmp_path, folder, readers, apple_here,
+def test_apple_vision_reads_the_same_pages_scored_by_cer_and_wer(client, db, tmp_path, folder, readers, apple_here,  # noqa: F811
                                                                   monkeypatch, with_material):
     """Apple Vision's recognised text is the reading (not a JSON array); every reader gets a WER beside its CER."""
     _set_up(client)
@@ -122,7 +122,7 @@ def test_apple_vision_reads_the_same_pages_scored_by_cer_and_wer(client, db, tmp
 # --- the line finders --------------------------------------------------------------------------------------------
 
 
-def test_the_line_finders_are_scored_by_the_checked_lines_they_find(client, db, tmp_path, folder, apple_here,
+def test_the_line_finders_are_scored_by_the_checked_lines_they_find(client, db, tmp_path, folder, apple_here,  # noqa: F811
                                                                      monkeypatch, with_material):
     from fichero_server.execution import jobs
 
@@ -171,3 +171,71 @@ def test_score_lines_counts_found_checked_and_extra():
     checked = [[0.1, 0.10, 0.8, 0.03], [0.1, 0.20, 0.8, 0.03]]
     found = [[0.09, 0.095, 0.82, 0.04], [0.0, 0.5, 1.0, 0.4]]  # the first line, and a box round a whole block
     assert bakeoff.score_lines(found, checked) == {"found": 1, "checked": 2, "extra": 1}
+
+
+def test_every_kraken_reader_that_runs_here_and_fits_the_project_takes_part(app_db, apple_here):
+    a = Answers(purposes=("transcribe",), languages=frozenset({"es"}), scripts=frozenset({"Latn"}),
+                materials=("handwriting",), mac_memory_gb=32)
+    cards = list(all_seed_cards())
+    taking = {c["card"] for c in bakeoff.candidates(a, cards, volume=100)}
+    fitting = [c.id for c in cards if bakeoff._family(c) == "kraken" and c.runs_here
+               and bakeoff._refusal(bakeoff.STEP, bakeoff.replace(c, jobs=frozenset({bakeoff.STEP})), a, a.material) is None]
+    assert len(fitting) > bakeoff.PER_KIND
+    assert set(fitting) <= taking
+
+
+# --- every kind the recipe can run (#6821) ------------------------------------------------------------------------
+
+TROCR_REPO = "someone/trocr-latin-hands"
+TROCR_READER = "trocr-hf-someone--trocr-latin-hands"
+
+
+def _hub_cards():
+    from fichero_server.recipes import discovery
+
+    model = {"id": TROCR_REPO, "modelId": TROCR_REPO}
+    from dataclasses import replace
+
+    trocr = replace(discovery._trocr_hub_card(model, "handwriting", frozenset({"es"})), open_licence=True,
+                    licence="apache-2.0")
+    kraken = discovery._kraken_hub_card({"id": "someone/kraken-latin", "modelId": "someone/kraken-latin",
+                                         "pipeline_tag": "image-to-text", "tags": ["kraken", "ocr"]}, "handwriting",
+                                        frozenset({"es"}))
+    return trocr, kraken
+
+
+def test_a_trocr_a_hub_kraken_and_a_trained_pin_each_have_a_family_and_a_reader():
+    from dataclasses import replace
+
+    trocr, kraken = _hub_cards()
+    trained = replace(trocr, id="trained:x", pin={"trained": "kraken-trained-abc"})
+    assert (bakeoff._family(trocr), bakeoff._reader_of(trocr)) == ("trocr", ("trocr", TROCR_READER, "omlx"))
+    assert kraken is not None and bakeoff._family(kraken) == "kraken" and bakeoff._reader_of(kraken)[0] == "kraken"
+    assert bakeoff._family(trained) == "kraken" and bakeoff._reader_of(trained) == ("kraken", "kraken-trained-abc", "omlx")
+
+
+def test_a_trocr_reader_takes_part_and_is_read_through_trocr_runtime(app_db, apple_here, monkeypatch):
+    from fichero_server.llm import trocr_runtime
+
+    trocr, _ = _hub_cards()
+    a = Answers(purposes=("transcribe",), languages=frozenset({"es"}), scripts=frozenset({"Latn"}),
+                materials=("handwriting",), mac_memory_gb=32)
+    monkeypatch.setattr(trocr_runtime, "is_installed", lambda repo: False)
+    row = {c["card"]: c for c in bakeoff.candidates(a, [trocr], volume=100)}[trocr.id]
+    assert row["reader"] == "trocr" and row["model"] == TROCR_READER
+    assert row["not_scored"] == "not on this Mac: download it to score it"
+    monkeypatch.setattr(trocr_runtime, "is_installed", lambda repo: repo == TROCR_REPO)
+    row = {c["card"]: c for c in bakeoff.candidates(a, [trocr], volume=100)}[trocr.id]
+    assert row["not_scored"] is None
+
+    seen = {}
+
+    def read_lines(photo, repo, lines, *, frame=None):
+        seen.update(photo=photo, repo=repo, frame=frame)
+        return [ln["text"] for ln in lines]
+
+    monkeypatch.setattr(trocr_runtime, "read_lines", read_lines)
+    lines = [{"text": "uno", "polygon": [[0, 0], [9, 0], [9, 5]]}, {"text": "dos"}]
+    assert evaluation.read_with_trocr("p.png", TROCR_READER, lines, "upright") == (
+        ["uno", "dos"], None)
+    assert seen == {"photo": "p.png", "repo": TROCR_REPO, "frame": "upright"}

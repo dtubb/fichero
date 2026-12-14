@@ -27,7 +27,7 @@ def test_a_trocr_reader_has_an_id_that_names_its_repository():
 
 
 def test_each_line_is_cut_from_the_page_by_its_outline_and_read_in_order(tmp_path, monkeypatch):
-    page = tmp_path / "p.png"
+    page = tmp_path / "p.png"  # noqa: F811
     Image.new("RGB", (400, 300), "white").save(page)
     seen = []
 
@@ -44,7 +44,7 @@ def test_each_line_is_cut_from_the_page_by_its_outline_and_read_in_order(tmp_pat
 
 
 def test_a_line_with_no_outline_reads_as_empty_and_is_not_sent(tmp_path, monkeypatch):
-    page = tmp_path / "p.png"
+    page = tmp_path / "p.png"  # noqa: F811
     Image.new("RGB", (400, 300), "white").save(page)
     monkeypatch.setattr("fichero_server.workflows.tools.economy_htr.trocr_transcribe_lines",
                         lambda paths, model_id, batch_size=8: [f"t{i}" for i in range(len(paths))])
@@ -86,7 +86,7 @@ def test_where_it_runs_says_this_mac_only_with_the_reason_for_the_rest():
 
 
 @pytest.mark.asyncio
-async def test_the_transcribe_tool_reads_the_pages_working_lines_with_it(page, monkeypatch):
+async def test_the_transcribe_tool_reads_the_pages_working_lines_with_it(page, monkeypatch):  # noqa: F811
     """Through the real Transcribe tool on the 5654 page (Kraken found and read three lines): the TrOCR reader's texts become
     the lines' readings; Kraken's recogniser is not asked."""
     from fichero_server.llm import LLMConfig
@@ -243,3 +243,46 @@ def test_economy_htr_reads_on_the_cpu_by_default(monkeypatch):
     economy_htr._TROCR_CACHE.clear()
     economy_htr._load_trocr(REPO)
     assert seen["device"] == "cpu"
+
+
+def test_the_batch_is_the_trocr_run_setting_and_one_line_unless_set(app_db, tmp_path, monkeypatch):
+    """`readers.kinds.trocr-is-measured-and-bounded`: the lines a TrOCR model reads at once is a run setting, one by default."""
+    import types
+
+    from fichero_server.llm import model_run_settings as mrs
+    from fichero_server.workflows.tools import economy_htr
+
+    sizes = []
+
+    class Processor:
+        def __call__(self, images, return_tensors):
+            sizes.append(len(images))
+            return types.SimpleNamespace(pixel_values=types.SimpleNamespace(to=lambda device: None))
+
+        def batch_decode(self, generated, skip_special_tokens):
+            return ["x"] * sizes[-1]
+
+    model = types.SimpleNamespace(generate=lambda pixels, max_new_tokens: None)
+    monkeypatch.setattr(economy_htr, "_load_trocr", lambda model_id: (Processor(), model, "cpu"))
+    crops = []
+    for i in range(5):
+        path = tmp_path / f"c{i}.png"
+        Image.new("RGB", (8, 4)).save(path)
+        crops.append(str(path))
+
+    assert economy_htr.trocr_transcribe_lines(crops, REPO) == ["x"] * 5 and sizes == [1] * 5
+    assert mrs.save_run_settings("trocr", {"batch_size": 2}) == {"batch_size": 2}
+    sizes.clear()
+    economy_htr.trocr_transcribe_lines(crops, REPO)
+    assert sizes == [2, 2, 1]
+    with pytest.raises(ValueError):
+        mrs.save_run_settings("trocr", {"batch_size": 0})
+
+
+def test_the_models_window_route_reads_and_saves_the_trocr_batch(client, app_db):
+    got = client.get("/api/activity/models/run-settings/trocr")
+    assert got.status_code == 200, got.text
+    assert got.json()["settings"] == {"batch_size": None} and got.json()["defaults"]["batch_size"]["value"] == 1
+    saved = client.put("/api/activity/models/run-settings/trocr", json={"batch_size": 4})
+    assert saved.status_code == 200 and saved.json()["settings"] == {"batch_size": 4}
+    assert client.put("/api/activity/models/run-settings/trocr", json={"batch_size": 65}).status_code == 422

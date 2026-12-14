@@ -12,8 +12,9 @@
 >
 > **Owns / Does not own.** This spec OWNS the catalogue of tools a step can use: the one list of tools, what each tool
 > says about itself (its name in the designer, what it takes and makes, the kind of model it needs, its release state),
-> the 27 tools no other spec names, and where a person meets a tool by itself. It does NOT own: the names of steps and
-> the designer's screens (`source/recipe-designer.md`); the fields of a tool's settings (`ui/workflow-node-config.md`);
+> the 27 tools no other spec names, and where a person meets a tool by itself. It does NOT own: the words Tool, Ingredients and
+> Makes, how a tool relates to a step, and the names of steps and tools (`source/processing-model.md`, sections A, B,
+> C and F); the designer's screens (`source/recipe-designer.md`); the fields of a tool's settings (`ui/workflow-node-config.md`);
 > the canvas a step's tools are wired on (`ui/workflows.md`); the Recipes window (`ui/recipes-window.md`); how a run
 > goes (`source/recipes-run.md`); the image tools one by one (`source/image-enhancement.md`); the readers
 > (`source/readers.md`); sources with a time line, where the audio and video tools get their source view
@@ -302,7 +303,8 @@ source view for audio and video (`source/audio-and-video-sources.md`).
    To JSON), the two sinks (Save to Library, Export), the five logic tools (IF, Switch, Loop, Filter, Merge), Custom
    LLM, and the four old image tools (Enhance, Crop, Rotate, Segment), which the newer image tools replace?
    Recommended: delete the four old image tools now; keep the others only where a step of a shipped recipe needs one,
-   and delete the rest.
+   and delete the rest. The owner asked on 2026-12-13 what each is and whether any should be built: each is listed
+   with its purpose, the step it would serve and a recommendation in `processing-model.md`, section K. Still open.
 2. **Tool names in a person's words.** The designer has a table of names for steps and none for tools, and several
    tools and two groups are in the builder's words (LLM, Utility, Write KG, KG Persist / Finalize, ReAct Agent).
    Recommended: one table of tool names in `source/recipe-designer.md` beside the steps' table, ruled with it.

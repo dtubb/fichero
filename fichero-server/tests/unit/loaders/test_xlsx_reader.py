@@ -313,3 +313,42 @@ class TestReadXlsxRecords:
         assert records[0]["A"] == "x"
         assert "B" not in records[0]  # None cells are skipped
         assert records[0]["C"] == "z"
+
+
+# ---------------------------------------------------------------------------
+# The request the Mac client sends from File > Import (#4210): path, parent_id, dry_run
+# ---------------------------------------------------------------------------
+
+
+class TestImportPanelRequest:
+    ROWS = [["Nombre", "Fecha"], ["Carta 1", "1901"], ["Carta 2", "1902"]]
+
+    def test_the_dry_run_returns_the_records_and_writes_nothing(self, db, client, tmp_path):
+        from fichero_server.models import Document
+
+        sheet = _xlsx_fixture(tmp_path, self.ROWS)
+        before = len(db.all(Document))
+
+        response = client.post("/api/ingest/xlsx", json={"path": str(sheet), "dry_run": True})
+
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["dry_run"] is True and body["count"] == 2
+        assert [r["Nombre"] for r in body["records"]] == ["Carta 1", "Carta 2"]
+        assert len(db.all(Document)) == before
+
+    def test_the_answer_makes_one_document_per_record_under_the_parent(self, db, client, tmp_path):
+        from fichero_server.models import DocType, Document
+
+        folder = Document(name="Cartas", doc_type=DocType.folder)
+        db.save(folder)
+        sheet = _xlsx_fixture(tmp_path, self.ROWS)
+
+        response = client.post(
+            "/api/ingest/xlsx", json={"path": str(sheet), "parent_id": folder.id, "dry_run": False}
+        )
+
+        assert response.status_code == 200, response.text
+        made = [db.get(Document, i) for i in response.json()["document_ids"]]
+        assert sorted(d.name for d in made) == ["Carta 1", "Carta 2"]
+        assert {d.parent_id for d in made} == {folder.id}

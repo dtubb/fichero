@@ -16,9 +16,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from fichero_server.api.routes.auth.accounts import _require_owner_or_bootstrap
+# The connection test reads the key the way a call does (#6588): the app's supplied key first, then the keychain,
+# then the environment. The keychain's own reader cannot see a key the app has just supplied.
+from fichero_server.llm import get_api_key
 from fichero_server.llm.providers import get_provider_info
 from fichero_server.security.keychain import (
-    get_api_key,
     set_api_key,
     delete_api_key,
     ProviderKeyState,

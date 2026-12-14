@@ -146,11 +146,14 @@ def register_generated_openapi_commands(
     @target_app.command("list")
     def actions_list_get(
         ctx: typer.Context,
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these action ids (a change event's action_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
     ) -> None:
         """List Actions (GET /api/actions)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = "/api/actions"
-            params = None
+            params = {
+                "ids": _list_values(ids),
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
@@ -3783,6 +3786,7 @@ def register_generated_openapi_commands(
     @target_app.command("list")
     def citation_usages_list_get(
         ctx: typer.Context,
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these citation ids (a change event's citation_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
         reference_id: Optional[str] = typer.Option(None, '--reference-id', help='Reference Id.'),
         source_document_id: Optional[str] = typer.Option(None, '--source-document-id', help='Source Document Id.'),
         stance: Optional[str] = typer.Option(None, '--stance', help='Stance.'),
@@ -3792,6 +3796,7 @@ def register_generated_openapi_commands(
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = "/api/citation-usages"
             params = {
+                "ids": _list_values(ids),
                 "reference_id": reference_id,
                 "source_document_id": source_document_id,
                 "stance": stance,
@@ -3918,11 +3923,14 @@ def register_generated_openapi_commands(
     def citations_inbound_get(
         ctx: typer.Context,
         document_id: str = typer.Argument(..., help='Document Id'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these citation ids (a change event's citation_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
     ) -> None:
         """Citations TO this document — what cites it (GET /api/citations/graph/document/{document_id}/inbound)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/citations/graph/document/{document_id}/inbound"
-            params = None
+            params = {
+                "ids": _list_values(ids),
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
@@ -3931,11 +3939,14 @@ def register_generated_openapi_commands(
     def citations_outbound_get(
         ctx: typer.Context,
         document_id: str = typer.Argument(..., help='Document Id'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these citation ids (a change event's citation_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
     ) -> None:
         """Citations FROM this document — what it cites (GET /api/citations/graph/document/{document_id}/outbound)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/citations/graph/document/{document_id}/outbound"
-            params = None
+            params = {
+                "ids": _list_values(ids),
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
@@ -4061,6 +4072,7 @@ def register_generated_openapi_commands(
         curation_state: Optional[str] = typer.Option(None, '--curation-state', help='Curation State.'),
         entity_id: Optional[str] = typer.Option(None, '--entity-id', help='Entity Id.'),
         epistemic_status: Optional[str] = typer.Option(None, '--epistemic-status', help='Epistemic Status.'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these claim ids (a change event's claim_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
         include_descendants: Optional[bool] = typer.Option(None, '--include-descendants/--no-include-descendants', help='Include Descendants.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
         offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
@@ -4078,6 +4090,7 @@ def register_generated_openapi_commands(
                 "curation_state": curation_state,
                 "entity_id": entity_id,
                 "epistemic_status": epistemic_status,
+                "ids": _list_values(ids),
                 "include_descendants": include_descendants,
                 "limit": limit,
                 "offset": offset,
@@ -6198,11 +6211,14 @@ def register_generated_openapi_commands(
     def documents_get_citations_get(
         ctx: typer.Context,
         document_id: str = typer.Argument(..., help='Document Id'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these reference ids (a change event's reference_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
     ) -> None:
         """Get Document Citations (GET /api/documents/{document_id}/citations)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/documents/{document_id}/citations"
-            params = None
+            params = {
+                "ids": _list_values(ids),
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
@@ -8091,6 +8107,7 @@ def register_generated_openapi_commands(
         claim_id: Optional[str] = typer.Option(None, '--claim-id', help='Claim Id.'),
         document_id: Optional[str] = typer.Option(None, '--document-id', help='Document Id.'),
         framework_id: Optional[str] = typer.Option(None, '--framework-id', help='Framework Id.'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these interpretation ids (a change event's interpretation_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
     ) -> None:
         """List Interpretations (GET /api/hermeneutics/interpretations)."""
         def op_call(client: FicheroClient) -> Any:
@@ -8100,6 +8117,7 @@ def register_generated_openapi_commands(
                 "claim_id": claim_id,
                 "document_id": document_id,
                 "framework_id": framework_id,
+                "ids": _list_values(ids),
             }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
@@ -8540,6 +8558,52 @@ def register_generated_openapi_commands(
             endpoint_path = f"/api/hpc/clusters/{cluster_id}/key/public"
             params = None
             return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("list-cluster-models")
+    def hpc_list_cluster_models_get(
+        ctx: typer.Context,
+        cluster_id: str = typer.Argument(..., help='Cluster Id'),
+    ) -> None:
+        """List Cluster Models (GET /api/hpc/clusters/{cluster_id}/models)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/hpc/clusters/{cluster_id}/models"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("add-cluster-model")
+    def hpc_add_cluster_model_post(
+        ctx: typer.Context,
+        cluster_id: str = typer.Argument(..., help='Cluster Id'),
+        card_id: str = typer.Option(..., '--card-id', help='Card Id.'),
+    ) -> None:
+        """Add Cluster Model (POST /api/hpc/clusters/{cluster_id}/models)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/hpc/clusters/{cluster_id}/models"
+            params = None
+            payload = _build_json_payload({
+                "card_id": card_id,
+            }, {
+                "card_id": {'type': 'string', 'maxLength': 512, 'minLength': 1, 'title': 'Card Id', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("remove-cluster-model")
+    def hpc_remove_cluster_model_delete(
+        ctx: typer.Context,
+        cluster_id: str = typer.Argument(..., help='Cluster Id'),
+        card_id: str = typer.Argument(..., help='Card Id'),
+        yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
+    ) -> None:
+        """Remove Cluster Model (DELETE /api/hpc/clusters/{cluster_id}/models/{card_id})."""
+        if not yes:
+            typer.confirm("Delete hpc?", abort=True)
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/hpc/clusters/{cluster_id}/models/{card_id}"
+            params = None
+            return client.request("DELETE", endpoint_path, params=params)
         invoke(ctx, op_call)
 
     @target_app.command("sign-in")
@@ -11000,17 +11064,27 @@ def register_generated_openapi_commands(
     @target_app.command("search-kg-search")
     def kg_search_kg_search_get(
         ctx: typer.Context,
+        entity_type: Optional[str] = typer.Option(None, '--entity-type', help='Entities of this type only.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        min_confidence: Optional[float] = typer.Option(None, '--min-confidence', help='Statements at or above this confidence; one with no figure is left out.'),
         q: str = typer.Option(..., '--q', help='Q.'),
+        state: Optional[str] = typer.Option(None, '--state', help='Entities or statements in this curation state only (entities: unreviewed, verified, rejected, merged; statements: unreviewed, shortlisted, curated, rejected).'),
         types: Optional[list[str]] = typer.Option(None, '--types', help="Filter to specific row types — pass repeated 'types' params. Defaults to all four when omitted. A list: repeat the flag, or give the values comma-separated, or as JSON."),
+        year_from: Optional[int] = typer.Option(None, '--year-from', help='Statements and entities whose dates end in or after this year (a range with no end counts).'),
+        year_to: Optional[int] = typer.Option(None, '--year-to', help='Statements and entities whose dates begin in or before this year (a range with no start counts).'),
     ) -> None:
         """Mixed-type KG search — one call, hits across entities + claims + notes + annotations (GET /api/kg/search)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = "/api/kg/search"
             params = {
+                "entity_type": entity_type,
                 "limit": limit,
+                "min_confidence": min_confidence,
                 "q": q,
+                "state": state,
                 "types": _list_values(types),
+                "year_from": year_from,
+                "year_to": year_to,
             }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
@@ -16078,11 +16152,14 @@ def register_generated_openapi_commands(
     def research_list_tasks_get(
         ctx: typer.Context,
         plan_id: str = typer.Argument(..., help='Plan Id'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these row ids (a change event's research_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
     ) -> None:
         """List Tasks (GET /api/research/plans/{plan_id}/tasks)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/research/plans/{plan_id}/tasks"
-            params = None
+            params = {
+                "ids": _list_values(ids),
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
@@ -16190,11 +16267,14 @@ def register_generated_openapi_commands(
     def research_list_checklists_get(
         ctx: typer.Context,
         project_id: str = typer.Argument(..., help='Project Id'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these row ids (a change event's research_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
     ) -> None:
         """List Checklists (GET /api/research/projects/{project_id}/checklists)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/research/projects/{project_id}/checklists"
-            params = None
+            params = {
+                "ids": _list_values(ids),
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
@@ -16202,12 +16282,14 @@ def register_generated_openapi_commands(
     def research_list_notes_get(
         ctx: typer.Context,
         project_id: str = typer.Argument(..., help='Project Id'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these row ids (a change event's research_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
         task_id: Optional[str] = typer.Option(None, '--task-id', help='Task Id.'),
     ) -> None:
         """List Notes (GET /api/research/projects/{project_id}/notes)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/research/projects/{project_id}/notes"
             params = {
+                "ids": _list_values(ids),
                 "task_id": task_id,
             }
             return client.request("GET", endpoint_path, params=params)
@@ -16217,11 +16299,14 @@ def register_generated_openapi_commands(
     def research_list_plans_get(
         ctx: typer.Context,
         project_id: str = typer.Argument(..., help='Project Id'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these row ids (a change event's research_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
     ) -> None:
         """List Plans (GET /api/research/projects/{project_id}/plans)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/research/projects/{project_id}/plans"
-            params = None
+            params = {
+                "ids": _list_values(ids),
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
@@ -16229,11 +16314,14 @@ def register_generated_openapi_commands(
     def research_list_search_sources_get(
         ctx: typer.Context,
         project_id: str = typer.Argument(..., help='Project Id'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these row ids (a change event's research_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
     ) -> None:
         """List Search Sources (GET /api/research/projects/{project_id}/sources)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/research/projects/{project_id}/sources"
-            params = None
+            params = {
+                "ids": _list_values(ids),
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
@@ -16241,11 +16329,14 @@ def register_generated_openapi_commands(
     def research_list_project_tasks_get(
         ctx: typer.Context,
         project_id: str = typer.Argument(..., help='Project Id'),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these row ids (a change event's research_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
     ) -> None:
         """List Project Tasks (GET /api/research/projects/{project_id}/tasks)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/research/projects/{project_id}/tasks"
-            params = None
+            params = {
+                "ids": _list_values(ids),
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 

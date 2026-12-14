@@ -79,7 +79,12 @@ final class BatchStore {
         do {
             let batch = try await batchService.createBatch(workflowId: workflowId, items: items)
             try await batchService.executeBatch(batchId: batch.batchId)
-            await load()
+            let current = try await batchService.getBatch(batchId: batch.batchId, includeItems: false)
+            if let index = batches.firstIndex(where: { $0.batchId == current.batchId }) {
+                batches[index] = current
+            } else {
+                batches.insert(current, at: 0)
+            }
             lastError = nil
             return batch
         } catch {

@@ -13,6 +13,7 @@ extension LibraryView {
     /// The old silent no-op for a child-only selection looked like the
     /// delete worked; that is the worst option.
     func promptDeleteSelected() {
+        guard libraryTrash == nil else { return }  // a Trash is read-only
         let selectedDocs = filteredDocuments.filter { selection.contains($0.id) }
         deleteSkippedNote = Self.skippedChildRowNote(
             for: selection.subtracting(selectedDocs.map(\.id))

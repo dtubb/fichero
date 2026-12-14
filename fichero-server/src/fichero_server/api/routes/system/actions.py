@@ -192,9 +192,15 @@ def delete_action_impl(store: ActionStore, action_id: str) -> bool:
 
 
 @router.get("", response_model=ActionListResponse)
-async def list_actions(store: ActionStore = Depends(get_action_store)):
+async def list_actions(
+    ids: list[str] | None = Query(default=None, description="Only these action ids (a change event's action_ids)"),
+    store: ActionStore = Depends(get_action_store),
+):
     """List all actions."""
     actions = store.list_all()
+    if ids is not None:
+        wanted = set(ids)
+        actions = [a for a in actions if a.id in wanted]
     return ActionListResponse(
         items=[action_to_response(a) for a in actions], count=len(actions)
     )

@@ -4,10 +4,11 @@ import Foundation
 extension ResearchService {
     // MARK: - Checklists
 
-    func loadChecklists(projectId: String) async throws -> [ResearchChecklist] {
+    func loadChecklists(projectId: String, ids: [String]? = nil) async throws -> [ResearchChecklist] {
         let response = try await client.api.listChecklistsApiResearchProjectsProjectIdChecklistsGet(
             .init(
                 path: .init(projectId: projectId),
+                query: .init(ids: ids),
             )
         )
         switch response {

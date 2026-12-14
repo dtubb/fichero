@@ -69,7 +69,7 @@ struct EntityInspectorPinningTests {
     ///
     /// The entity's claims are the STORE's responsibility: `loadClaims(forEntity:)`
     /// moves the store onto that entity's scope, which is the observable list the
-    /// digest then reads (`claims = claimStore.claims`). A view fetching claims
+    /// digest then reads (`claimStore.claims(for: .entity(entityId))`). A view fetching claims
     /// itself could never join the change-stream that resync depends on.
     @Test("loadClaims(forEntity:) puts the store on that entity's scope")
     func entityLoadRoutesThroughStoreScope() async {
@@ -98,7 +98,7 @@ struct EntityInspectorPinningTests {
 
         #expect(digest.contains("if let claimStore {"))
         #expect(digest.contains("await claimStore.loadClaims(forEntity: entityId, force: true)"))
-        #expect(digest.contains("claims = claimStore.claims"))
+        #expect(digest.contains("claims = claimStore.claims(for: .entity(entityId))"))
         // The direct service call survives only as the no-store fallback, inside
         // the else branch — never as the primary path.
         let storeBranch = try #require(

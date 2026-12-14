@@ -32,6 +32,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "RECENT", [])
     monkeypatch.setattr(queue, "MEMORY_READ", [False])
     monkeypatch.setattr(queue, "CYCLES_SEEN", set())
+    monkeypatch.setattr(queue, "GATE", {})  # a train's gate list outlives the test that set it
+    monkeypatch.setattr(train, "CANCEL", {})  # a timed-out train's cancel flag is keyed by an id the fake clock repeats
     for name, empty in (("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
@@ -53,7 +55,10 @@ class Trained:
 
     def chain(self, lane, step, stage):
         stage("checking"), stage("reviewing")
-        return {"ok": True, "head": "h" + step["step"], "why": "", "findings": ""}
+        head = "h" + step["step"]
+        if head in self.bad and any("merge train" in m for m in self.fake.sent):  # a sent-back step is fixed at a NEW head (local.train.sent-back-keeps-its-finding)
+            head += "x"
+        return {"ok": True, "head": head, "why": "", "findings": ""}
 
     def merge(self, heads):
         return "+".join(h for h in heads if h not in self.conflict), {h: f"conflict in {h}" for h in heads if h in self.conflict}
@@ -102,7 +107,7 @@ def test_a_red_train_of_four_lands_three_and_sends_the_culprit_back(world):
     told = [m for m in t.fake.sent if "swift-tests failed" in m]
     assert told and "DONE <short sha" in told[0], "the culprit's lane got the failing output as its fix brief"
     assert queue.load()[2]["steps"][0]["rounds"] == 1
-    assert t.fake.landed_calls[-1][0] == "h3", "fixed, it waited for the next train (max_wait) and landed"
+    assert t.fake.landed_calls[-1][0] == "h3x", "fixed, it waited for the next train (max_wait) and landed"
     assert len([r for r in journal.read() if r["event"] == "train"]) == 2
 
 
@@ -112,7 +117,8 @@ def test_a_merge_conflict_drops_one_step_and_the_train_goes_on(world):
     first = [r for r in journal.read() if r["event"] == "train"][0]
     assert first["landed"] == ["l1/1", "l3/3", "l4/4"] and list(first["back"]) == ["l2/2"] and first["candidate"] == "h1+h3+h4"
     assert [h for h, _p in t.fake.landed_calls[:3]] == ["h1", "h3", "h4"]
-    assert any("conflict in h2" in m for m in t.fake.sent), "the lane got the conflict"
+    brief = (journal.STATE / "fix-l2-2-conflict.txt").read_text()  # its train session was closed: the conflict is in the new session's brief
+    assert "conflict in h2" in brief and "branch head is h2" in brief, "the lane got the conflict and the head"
 
 
 def test_max_wait_triggers_a_train_of_two(world):
@@ -271,6 +277,11 @@ def test_size_halves_after_a_red_train_and_doubles_after_a_green_one_up_to_max_s
 def test_a_red_train_halves_the_next_ones_size(world):
     """A red that landed nothing (its one step was the culprit) halves the size."""
     t = Trained(*world, ["1"], bad={"h1"}, cfg=train.Cfg(max_steps=4))
+    t.go(4)
+    t.fake.sent.append("merge train")  # the worker is told and fixes the culprit at a new head, which boards again
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="queued", rounds=0)
+    queue.save(lanes)
     t.go(4)
     rows = [r for r in journal.read() if r["event"] == "train"]
     assert rows[0]["size"] == 4 and rows[0]["result"] == "red" and rows[1]["size"] == 2
@@ -985,7 +996,7 @@ AREAS_ON = dict(by_area=True, min_steps=3)
 
 
 def by_area(t, areas: dict):
-    t.fake.procs.area_of = lambda head: areas[head]
+    t.fake.procs.area_of = lambda head: areas[head[:2]]  # a fixed step has a new head "hNx" (local.train.sent-back-keeps-its-finding)
 
 
 def test_two_app_two_other_and_one_docs_step_make_three_trains_docs_first_none_mixed(world):
@@ -1541,3 +1552,210 @@ def test_a_stacked_step_whose_base_is_not_its_lanes_earliest_train_step_does_not
     queue.TRAIN_SIZE[0] = 3
     queue.train_when_due(fake.procs, None)
     assert taken == [["la/1"]], "3 rides with 2, and 2 waits for 1"
+
+
+def _cleared_behind_the_cursor(t, upstream, handles=None, chains=None, extra=False):
+    """One lane, steps 1 and 2: step 1 cleared by a train, the cursor already on step 2 (queued). A second lane's step waits behind it."""
+    lanes = queue.load()
+    lanes[0]["cursor"] = 1
+    lanes[0]["steps"][0].update(state="done", head="h1", train_cleared="train-X", train_pos=0)
+    lanes[0]["steps"].append(dict(lanes[0]["steps"][0], step="2", state="blocked", head="h2", why="x"))
+    lanes[0]["steps"][1].pop("train_cleared")
+    if extra:
+        lanes[0]["steps"].append(dict(lanes[0]["steps"][1], step="4", state="queued", head="", why=""))
+    lanes[1]["steps"][0].update(state="done", head="h3", train_cleared="train-X", train_pos=1)
+    queue.save(lanes)
+    t.fake.procs.on_branch = lambda lane, head: upstream and head == "h1"
+    lands = []
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: lands.append(key) or (0, f"landed {head}")
+    for _ in range(3):
+        queue.tick(t.fake.procs, {} if handles is None else handles, workers_n=2, push=True, out=lambda s: None, chains=chains)
+    return lands
+
+
+def test_a_cleared_step_behind_its_lanes_cursor_whose_head_is_upstream_lands_and_holds_no_later_step(world):
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lands = _cleared_behind_the_cursor(t, upstream=True)
+    lanes = {x["id"]: x for x in queue.load()}
+    assert lanes["l1"]["steps"][0]["state"] == "landed" and "train-X" in lanes["l1"]["steps"][0]["why"]
+    assert lanes["l1"]["cursor"] == 1 and lanes["l1"]["steps"][1]["state"] == "blocked", "the cursor stays on its step"
+    assert lands == ["l3/3"], "the upstream one needs no landing; the one behind it was not held"
+    assert lanes["l3"]["steps"][0]["state"] == "landed"
+
+
+def test_a_cleared_step_behind_its_lanes_cursor_whose_head_is_not_upstream_is_landed_at_once(world):
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lands = _cleared_behind_the_cursor(t, upstream=False)
+    lanes = {x["id"]: x for x in queue.load()}
+    assert sorted(lands) == ["l1/1", "l3/3"]
+    assert lanes["l1"]["steps"][0]["state"] == "landed" and lanes["l1"]["cursor"] == 1
+    assert lanes["l3"]["steps"][0]["state"] == "landed"
+
+
+def test_landing_a_cleared_step_off_the_cursor_keeps_the_session_of_the_worker_on_the_cursor_step(world):
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    lanes[0].update(feed="feed-dir", session_steps=3, sent_misses=1)
+    queue.save(lanes)
+    handle, stopped = object(), []
+    t.fake.procs.alive = lambda h: True
+    t.fake.procs.stop = lambda ln: stopped.append(ln["id"])
+    handles, chains = {"l1": handle}, {}
+    lands = _cleared_behind_the_cursor(t, upstream=True, handles=handles, chains=chains, extra=True)
+    lane = {x["id"]: x for x in queue.load()}["l1"]
+    assert lane["steps"][0]["state"] == "landed" and lane["cursor"] == 1
+    assert (lane["feed"], lane["session_steps"], lane.get("sent_misses")) == ("feed-dir", 3, 1), "the cursor step's worker session is not ended"
+    assert handles == {"l1": handle} and not stopped and chains == {}
+    assert not any(r.get("state") == "session-fresh" for r in journal.read())
+    assert lands == ["l3/3"]
+
+
+def test_a_cleared_step_behind_the_cursor_that_split_or_left_parts_waits_for_the_cursor(world):
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    lanes[0]["steps"][0]["part2"] = "l1-part2"
+    queue.save(lanes)
+    lands = _cleared_behind_the_cursor(t, upstream=False)
+    lane = {x["id"]: x for x in queue.load()}["l1"]
+    assert lane["steps"][0]["state"] == "done" and len(lane["steps"]) == 2 and "l1/1" not in lands, "no part2 step is inserted behind the cursor"
+
+
+def test_a_cleared_step_behind_the_cursor_that_conflicts_is_blocked_not_queued(world):
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    _cleared_behind_the_cursor(t, upstream=False)
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="done", train_cleared="train-X")
+    queue.save(lanes)
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: (1, queue.TRAIN_CONFLICT + "x.py")
+    queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None, chains=None)
+    s = {x["id"]: x for x in queue.load()}["l1"]["steps"][0]
+    assert s["state"] == "blocked" and "train_cleared" not in s
+
+
+def test_a_cleared_last_step_landed_ahead_of_the_cursor_does_not_queue_the_verify_all(world, monkeypatch):
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="blocked", head="h0", why="x")
+    lanes[0]["steps"][0].pop("train_cleared", None)
+    lanes[0]["steps"].append(dict(lanes[0]["steps"][0], step="2", state="done", head="h2", train_cleared="train-X", train_pos=0, product=True))
+    lanes[0]["cursor"] = 0
+    queue.save(lanes)
+    t.fake.procs.on_branch = lambda lane, head: True
+    monkeypatch.setattr(queue, "_merge_outside", lambda lane, fresh: None)  # the pass's temporary cursor survives the stores, as it does when no store comes first
+    verifies = []
+    t.fake.procs.verify_all = lambda: verifies.append(1) or (0, "")
+    for _ in range(3):
+        queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None, chains=None)
+    lane = {x["id"]: x for x in queue.load()}["l1"]
+    assert lane["steps"][1]["state"] == "landed" and lane["cursor"] == 0
+    assert not verifies and not (journal.STATE / queue.VERIFY_PENDING).exists()
+
+
+def test_a_hung_train_thread_is_timed_out_by_the_tick_and_a_late_result_changes_nothing(world, monkeypatch):
+    """#7726: a train whose rung blocks forever (its inner deadline never runs) is timed out by the loop past [train].max_run_min + grace:
+    one timeout row with the thread's stack, one alert, its steps wait again and board a new train; the old thread's late result is ignored."""
+    import threading
+    tmp, clock = world
+    monkeypatch.setattr(queue, "FIRST_TID", [""])
+    monkeypatch.setattr(queue, "TRAIN_THREAD", [None])
+    monkeypatch.setattr(queue, "SECOND", {})
+    monkeypatch.setattr(queue, "TRAIN_DONE", {})
+    monkeypatch.setattr(queue, "TRAIN_STARTED", {})
+    monkeypatch.setattr(queue, "ABANDONED", set())
+    alerts = []
+    monkeypatch.setattr(queue, "alert", lambda *a, **k: alerts.append(a[2]) or "")
+    queue.TRAIN[0] = train.Cfg(min_steps=2, max_run_min=75)
+    for n in ("1", "2"):
+        (tmp / f"b{n}").write_text("b")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=1.0)
+    queue.save(lanes)
+    release, calls = threading.Event(), []
+
+    def train_run(spec, tid, base=""):
+        keys = [x["key"] for x in spec]
+        calls.append(tid)
+        if len(calls) == 1:
+            release.wait(30)  # the rung that never returns
+        return train.Result(id=tid, steps=keys, landed=keys, result="green")
+    fake = Fake()
+    fake.procs.train_run = train_run
+    fake.procs.touches_app = lambda lane, step: False
+    queue.train_when_due(fake.procs, {})
+    old, hung = queue.FIRST_TID[0], queue.TRAIN_THREAD[0]
+    assert queue.train_overdue() == [], "inside its limit the train runs on"
+    clock.t += 75 * 60 + queue.TRAIN_GRACE_S + 1
+    assert queue.train_overdue() == [old] and queue.train_overdue() == [], "timed out once"
+    row = next(r for r in journal.read() if r["event"] == "train" and r.get("result") == "timeout")
+    assert row["id"] == old and "release.wait" in row["stack"] and len(alerts) == 1
+    assert old not in queue._live_train_ids()
+    st = {x["id"]: x["steps"][0] for x in queue.load()}
+    assert all(s["state"] == "train" and "train_id" not in s and s["train_since"] == 1.0 for s in st.values()), st
+    queue.train_when_due(fake.procs, {})  # a new train boards the same steps while the old thread still hangs
+    new = queue.FIRST_TID[0]
+    assert new != old and hung.is_alive()
+    queue.TRAIN_THREAD[0].join(10)
+    landed = {x["id"]: x["steps"][0]["state"] for x in queue.load()}
+    release.set()
+    hung.join(10)
+    assert {x["id"]: x["steps"][0]["state"] for x in queue.load()} == landed, "the late result changed nothing"
+    assert any(r.get("state") == "train-late-result" and r["id"] == old for r in journal.read())
+    assert len(alerts) == 1
+
+
+def test_a_step_a_train_sent_back_does_not_board_again_at_the_same_head_but_does_at_a_new_one(world):
+    """local.train.sent-back-keeps-its-finding (2026-12-08: github-ci-reds went back three times at one head, each time green on the
+    cheap rungs): the same head waits for a retry; a new head boards."""
+    t = Trained(*world, ["1"], bad={"h1"}, cfg=train.Cfg(max_steps=1, min_steps=1))
+    sent_back_head = {"h": "h1"}
+    t.fake.chain = t.fake.procs.chain = lambda lane, step, stage: (stage("checking"), stage("reviewing"), {"ok": True, "head": sent_back_head["h"], "why": "", "findings": ""})[-1]
+    hs: dict = {}
+    for _ in range(12):
+        queue.tick(t.fake.procs, hs, workers_n=1, push=True, out=lambda s: None)
+    s = queue.load()[0]["steps"][0]
+    assert len(t.trains) == 1, f"one train only: {t.trains}"
+    assert s["state"] == "blocked", s["state"]
+    assert s["train_red_head"] == "h1" and "swift-tests" in s["train_finding"]
+    sent_back_head["h"] = "h1y"  # a new head: the fix round's
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="queued", rounds=0)
+    queue.save(lanes)
+    for _ in range(12):
+        queue.tick(t.fake.procs, hs, workers_n=1, push=True, out=lambda s: None)
+    assert len(t.trains) == 2 and queue.load()[0]["steps"][0]["state"] == "landed", f"a new head boards: {t.trains}"
+
+
+def test_a_train_red_at_a_guard_names_it_to_the_lane_check(world):
+    """The guards a train was red at (named in its finding) are the lane check's `train_guards`."""
+    st: dict = {}
+    queue._keep_finding(st, {"findings": "red at guards\nfailing: check_requirements_matches_pyproject\nx"})
+    assert st["train_finding_guards"] == ["check_requirements_matches_pyproject"] and "failing" in st["train_finding"]
+
+
+def test_a_named_guard_runs_though_the_diff_touches_none_of_its_inputs(tmp_path):
+    from fichero_builder import check_tool
+    root = tmp_path
+    (root / "scripts").mkdir()
+    g = root / "scripts" / "check_x.py"
+    g.write_text("")
+    cfg = check_tool.Config(guard_inputs={"check_x": ["fichero-server/pyproject.toml"]})
+    assert check_tool.untouched_guards([g], root, cfg, ["docs/a.md"]) == {g}
+    assert check_tool.untouched_guards([g], root, cfg, ["docs/a.md"], force=("check_x",)) == set()
+
+
+def test_the_forced_run_on_the_merged_base_keeps_the_projects_skipped_guards_skipped(tmp_path, monkeypatch):
+    """A guard the project hands to the nightly (`guard_skip`) does not run on the merged tree; only the named one does."""
+    from fichero_builder import check_tool
+    (tmp_path / "scripts").mkdir()
+    for n in ("check_named", "check_other", "check_nightly"):
+        (tmp_path / "scripts" / f"{n}.py").write_text("")
+    cfg = check_tool.Config(guard_glob="scripts/check_*.py", guard_skip=frozenset({"check_nightly"}))
+    seen = {}
+    monkeypatch.setattr(check_tool, "_merged_with_base", lambda *a: ("m", "tip0000000"))
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tmp_path))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a: None)
+    monkeypatch.setattr(check_tool, "guards", lambda tree, c, *a, **k: seen.update(skip=c.guard_skip) or {"ok": True, "results": []})
+    assert check_tool._forced_on_base(tmp_path, "h", tmp_path, cfg, ("check_named",)) is None
+    assert seen["skip"] == {"check_other", "check_nightly"}

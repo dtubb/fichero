@@ -109,7 +109,7 @@ struct WorkspaceLayoutPreview: View {
         }
     }
 
-    /// The labels of the panes that are a window's pane (Activity, its graphs, Models & Cluster).
+    /// The labels of the panes that are a window's pane (Activity, its graphs, Models & Providers).
     private static func windowPaneLabel(_ kind: PaneKind) -> String {
         switch kind {
         case .activityGraphs: "Activity Graphs"
