@@ -4808,3 +4808,60 @@ async def ungroup_document(
         registry.invoke, db, "document.ungroup", {"group_id": group_id}, ctx
     )
     return [Document.model_validate(child) for child in result.result["restored"]]
+
+
+class PageCheckedParams(BaseModel):
+    document_id: str
+    kind: Literal["names", "statements"] = Field(default="names", description="the kind of work the page is checked for")
+    checked: bool = Field(default=True, description="false takes the mark away")
+
+
+class PageCheckedBody(BaseModel):
+    kind: Literal["names", "statements"] = "names"
+    checked: bool = True
+
+
+class PageCheckedAnswer(BaseModel):
+    document_id: str
+    kind: str
+    checked: bool
+    by: Optional[str] = None
+    at: Optional[str] = None
+
+
+def _invert_page_checked(before: dict | None, after: dict | None, ctx: "ActionContext"):
+    if not after:
+        return None
+    return ("document.set_checked", {"document_id": after["document_id"], "kind": after["kind"],
+                                     "checked": bool((before or {}).get("checked"))})
+
+
+@action("document.set_checked", PageCheckedParams, domains=["document"], undoable=True, invert=_invert_page_checked)
+def _action_set_page_checked(db: Database, params: PageCheckedParams, ctx: "ActionContext"):
+    """A person marks a page's names (or statements) checked, or takes the mark away (`kg.teach.page-is-checked-for-names`,
+    #5545): every name on it is confirmed or placed and what is left is not a name. The action's audit row says who and when."""
+    from fichero_server.knowledge.names_checked import mark_of, set_mark
+
+    doc = db.get(Document, params.document_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail=f"Document not found: {params.document_id}")
+    metadata = dict(doc.metadata or {})
+    was = mark_of(metadata, params.kind)
+    set_mark(metadata, params.kind, checked=params.checked, actor=ctx.actor, page_text=doc.page_content)
+    doc.metadata = metadata
+    db.save(doc)
+    now = mark_of(metadata, params.kind) or {}
+    answer = {"document_id": doc.id, "kind": params.kind, "checked": params.checked, "by": now.get("by"), "at": now.get("at")}
+    spec = ChangeSpec(domains=["document"], target_ids=[doc.id], before={"document_id": doc.id, "kind": params.kind, "checked": was is not None},
+                      after=answer, emit_type="document.updated", document_ids=[doc.id], emit_fn=_emit_document_change_spec)
+    return answer, spec
+
+
+@router.post("/{document_id}/checked", response_model=PageCheckedAnswer)
+async def set_page_checked(document_id: str, body: PageCheckedBody,
+                           db: Database = Depends(get_library_database_for_write),
+                           ctx: "ActionContext" = Depends(action_context)) -> PageCheckedAnswer:
+    """Mark this page's names (or statements) checked, or take the mark away (#5545). A later change of the page text clears it."""
+    invoked = await asyncio.to_thread(registry.invoke, db, "document.set_checked",
+                                      {"document_id": document_id, **body.model_dump()}, ctx)
+    return PageCheckedAnswer(**invoked.result)

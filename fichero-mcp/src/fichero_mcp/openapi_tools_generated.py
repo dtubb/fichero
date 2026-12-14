@@ -2899,6 +2899,16 @@ def fichero_documents_get_workspace_items(
     return _rt.call("GET", f"/api/documents/{doc_id}/workspace/items")
 
 
+def fichero_documents_set_page_checked(
+    *,
+    document_id: Annotated[str, Field(description='Document Id')],
+    checked: Annotated[Optional[bool], Field(description='Checked. Default: true.')] = None,
+    kind: Annotated[Optional[str], Field(description='Kind. One of: names, statements. Default: "names".')] = None,
+) -> Any:
+    "Set Page Checked\n\nMark this page's names (or statements) checked, or take the mark away (#5545). A later change of the page text clears it.\n\nRoute: POST /api/documents/{document_id}/checked (toolset `documents`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", f"/api/documents/{document_id}/checked", json=_rt.body({"checked": checked, "kind": kind}))
+
+
 def fichero_references_get_document_citations(
     *,
     document_id: Annotated[str, Field(description='Document Id')],
@@ -10330,6 +10340,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_documents_get_workflow_runs", "documents", "GET", "/api/documents/{doc_id}/workflow-runs", fichero_documents_get_workflow_runs),
     GeneratedTool("fichero_documents_patch_workspace_items", "documents", "PATCH", "/api/documents/{doc_id}/workspace", fichero_documents_patch_workspace_items),
     GeneratedTool("fichero_documents_get_workspace_items", "documents", "GET", "/api/documents/{doc_id}/workspace/items", fichero_documents_get_workspace_items),
+    GeneratedTool("fichero_documents_set_page_checked", "documents", "POST", "/api/documents/{document_id}/checked", fichero_documents_set_page_checked),
     GeneratedTool("fichero_references_get_document_citations", "references", "GET", "/api/documents/{document_id}/citations", fichero_references_get_document_citations),
     GeneratedTool("fichero_documents_inspector", "documents", "GET", "/api/documents/{document_id}/inspector", fichero_documents_inspector),
     GeneratedTool("fichero_documents_knowledge_graph", "documents", "GET", "/api/documents/{document_id}/knowledge-graph", fichero_documents_knowledge_graph),

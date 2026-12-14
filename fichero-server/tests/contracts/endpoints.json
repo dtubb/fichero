@@ -4250,6 +4250,18 @@
         "response_model": "WorkspaceItemsResponse"
       },
       {
+        "method": "POST",
+        "path": "/documents/{document_id}/checked",
+        "operation_id": "set_page_checked_api_documents__document_id__checked_post",
+        "summary": "Set Page Checked",
+        "path_params": [
+          "document_id"
+        ],
+        "query_params": [],
+        "request_model": "PageCheckedBody",
+        "response_model": "PageCheckedAnswer"
+      },
+      {
         "method": "GET",
         "path": "/documents/{document_id}/citations",
         "operation_id": "get_document_citations_api_documents__document_id__citations_get",
