@@ -87,12 +87,6 @@ func libraryDropOutcomeMessage(_ operation: SidebarDropOperation, result: Librar
     return [summary, result.failures.first].compactMap { $0 }.joined(separator: " ")
 }
 
-/// What a Move To or Copy To did: the words for a refusal or failure (nil when all went) and how many items landed.
-struct MoveCopyOutcome {
-    var message: String?
-    var appliedCount: Int
-}
-
 /// Move or copy `ids` into one folder as ONE undo step; the store is read again after, as a drop does.
 @MainActor
 func moveCopyItems(
