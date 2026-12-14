@@ -103,3 +103,46 @@ def test_placement_fails_loudly_without_kreuzberg(tmp_path):
     result = _run_placer(tmp_path / "app_packages")
     assert result.returncode != 0
     assert "kreuzberg" in result.stderr
+
+
+# ---- Kreuzberg's own pdfium is placed in the bundle too (#5650) ---------------------------------------------------
+
+OWN_PLACER = REPO_ROOT / "scripts" / "place_kreuzberg_own_pdfium.py"
+KREUZBERG_OWN_PDFIUM = "kreuzberg_own_pdfium.dylib"
+
+
+def test_staging_script_places_kreuzberg_own_pdfium_before_signing():
+    text = STAGING.read_text()
+    assert text.index("place_kreuzberg_own_pdfium.py") < text.index('if [ -n "$SIGN_IDENTITY" ]')
+
+
+def test_release_keeps_its_own_call_for_kreuzberg_own_pdfium():
+    assert "place_kreuzberg_own_pdfium.py" in RELEASE.read_text()
+
+
+def test_own_placement_fails_loudly_without_kreuzberg(tmp_path):
+    (tmp_path / "app_packages").mkdir()
+    result = subprocess.run(
+        [sys.executable, str(OWN_PLACER), str(tmp_path / "app_packages")], capture_output=True, text=True, check=False
+    )
+    assert result.returncode != 0
+    assert "kreuzberg" in result.stderr
+
+
+def test_own_placement_places_kreuzberg_own_bytes_and_is_idempotent(tmp_path):
+    """Runs the installed kreuzberg once and copies the pdfium it extracts; the bytes are Kreuzberg's own,
+    not pypdfium2's, so Kreuzberg's size check accepts a link to the copy."""
+    import kreuzberg
+
+    site_packages = Path(kreuzberg.__file__).resolve().parent.parent
+    out = tmp_path / "out" / KREUZBERG_OWN_PDFIUM
+    out.parent.mkdir()
+    cmd = [sys.executable, str(OWN_PLACER), str(site_packages), "--out", str(out)]
+    first = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert first.returncode == 0, first.stderr
+    assert out.stat().st_size > 1_000_000
+    pypdfium2_copy = next(site_packages.glob("pypdfium2*/**/libpdfium.dylib"))
+    assert out.stat().st_size != pypdfium2_copy.stat().st_size
+
+    second = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert second.returncode == 0 and "already matches" in second.stdout
