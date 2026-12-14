@@ -98196,6 +98196,12 @@
             "type": "string",
             "nullable": true,
             "title": "At"
+          },
+          "audit_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Audit Id",
+            "description": "The audited action: undoing it restores the earlier mark."
           }
         },
         "type": "object",
