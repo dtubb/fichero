@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel
-
 from fichero_server.media.enhance import rotate
+from fichero_server.media.enhance.params import DeskewParams
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -14,8 +13,7 @@ if TYPE_CHECKING:
 STEP = "deskew"
 
 
-class Params(BaseModel):
-    """No tunables yet: the threshold is `image_ops.STRAIGHTEN_MIN_DEGREES`."""
+Params = DeskewParams
 
 
 def measure(image: Image.Image, params: Params) -> float:

@@ -2,9 +2,9 @@
 The old `adaptive_binarize` operation (a global mean threshold) stays as it was for the chain rows that carry it."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel, Field
+from fichero_server.media.enhance.params import BinariseParams
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -12,10 +12,7 @@ if TYPE_CHECKING:
 STEP = "binarise"
 
 
-class Params(BaseModel):
-    method: Literal["otsu", "adaptive"] = "adaptive"
-    block: int = Field(31, ge=11, le=101, description="Adaptive neighbourhood in pixels; an even value is used as the next odd one.")
-    c: int = Field(2, ge=-10, le=10, description="Subtracted from the adaptive local mean; larger keeps less ink.")
+Params = BinariseParams
 
 
 def run(image: Image.Image, params: Params) -> tuple[Image.Image, dict[str, Any]]:
