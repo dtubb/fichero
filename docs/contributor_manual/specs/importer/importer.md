@@ -162,11 +162,16 @@ the other deleted; Stage 1 does that before anything else is built on the import
   PyMuPDF's licence is the one hard block on any build that is not AGPL, and the owner ruled it replaced now
   (`roadmap/questions.yaml`, question 33).
   Built: the page renders go through `PdfPages` in `fichero-server/src/fichero_server/media/pdf_render.py`
-  (`fichero-server/tests/unit/workflows/test_pdf_batch_render.py`); PDF text and metadata still read through
-  PyMuPDF until #4609.
+  (`fichero-server/tests/unit/workflows/test_pdf_batch_render.py`); PDF text and metadata read through pypdf
+  (`importer.no-agpl-pdf-dependency`).
 - `importer.no-agpl-pdf-dependency` — **[GAP]** (#4609) no module reads a PDF through PyMuPDF: text and metadata
   come through pypdf, pictures through pypdfium2, the dependency is gone from the lock, and a guard fails the
-  build if `fitz` or `pymupdf` is imported again.
+  build if `fitz` or `pymupdf` is imported again. Tests:
+  `test_no_engine_module_imports_pymupdf_and_the_lock_does_not_carry_it` in
+  `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`;
+  `test_a_real_pdf_split_without_kreuzberg_has_the_page_count_and_each_pages_own_text` in
+  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`;
+  `fichero-server/tests/unit/media/test_pdf_text.py` for the reader (`media/pdf_text.py`).
 - `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
   missing library is a PDF with no text and no reason.
