@@ -198,7 +198,7 @@ def main(argv: list[str]) -> int:
         print(f"{len(page.segments)} shapes -> {argv[2]}")
         return 0
     if len(argv) == 5 and argv[0] == "library":
-        # ponytail: the corpus pins the generator's parameters (the rows are made by tests/perf/test_scale_support.py from them), not 75 MB of text
+        # ponytail: the corpus pins the generator's parameters (the rows are made by tests/perf/_scale_support.py from them), not 75 MB of text
         spec = {"pages": int(argv[1]), "folders": int(argv[2]), "text_bytes": int(argv[3]), "seed": 1}
         Path(argv[4]).write_text(json.dumps(spec, sort_keys=True) + "\n", encoding="utf-8")
         print(f"library of {spec['pages']} pages -> {argv[4]}")
