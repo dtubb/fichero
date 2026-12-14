@@ -1,3 +1,4 @@
+import FicheroAPIClient
 import SwiftUI
 
 /// Add a Model to a cloud provider (`models.providers.add-a-model`, #6588): Settings' own model list for that provider
@@ -28,8 +29,18 @@ struct ModelsAddModelSheet: View {
             .padding(16)
         }
         .frame(width: 640, height: 520)
+        #if os(macOS)
         .onExitCommand(perform: onDone)
+        #endif
         .task { providerId = await store.providerId(type: row.type) }
         .accessibilityIdentifier("models.addModel.sheet")
     }
+}
+
+#Preview("Add a model to a cloud provider") {
+    let row = ModelsProviderRules.rows(
+        catalog: [.init(type: "openrouter", name: "OpenRouter", summary: "", isLocal: false, isBuiltin: false, hasKey: true)],
+        added: [.init(type: "openrouter", enabled: true, hasKey: true, error: nil)])[0]
+    return ModelsAddModelSheet(
+        row: row, store: ModelsProvidersStore(service: ProviderAPIService(ficheroClient: FicheroClient(libraryPath: nil)))) {}
 }

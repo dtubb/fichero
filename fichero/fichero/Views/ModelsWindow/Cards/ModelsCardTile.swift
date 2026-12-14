@@ -38,3 +38,17 @@ struct ModelsCardTile: View {
         }
     }
 }
+
+#Preview("A card, on this Mac and to download") {
+    HStack {
+        ModelsCardTile(card: ModelsCard(
+            id: "a", title: "CATMuS Medieval", madeBy: "Benjamin Kiessling and contributors", note: nil,
+            capabilities: ["segmentation"], size: "16 MB", price: nil, licence: "CC-BY 4.0", link: nil, state: .onThisMac,
+            removal: nil), isSelected: true)
+        ModelsCardTile(card: ModelsCard(
+            id: "b", title: "TRIDIS v2", madeBy: nil, note: nil, capabilities: [], size: "64 MB", price: nil, licence: nil,
+            link: nil, state: .download("64 MB"), removal: nil), isSelected: false)
+    }
+    .padding()
+    .frame(width: 420)
+}

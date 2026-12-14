@@ -78,9 +78,13 @@ struct ModelsProviderChosenModelsTests {
         #expect(await store.providerId(type: "anthropic") == nil)
     }
 
-    @Test func removingTheSelectedModelsTakesThemOffAndReadsTheListAgain() async {
+    /// The list changes in place (#4824, `check_store_wholesale_reload`): the removed model goes, nothing is read again.
+    @Test func removingTheSelectedModelsTakesThemOffInPlace() async {
         let store = store()
+        await store.loadChosenModels(type: "openrouter")
+        let reads = ChosenModelsEngine.recorded().filter { $0 == "GET /api/providers/p1/models" }.count
         await store.removeChosenModels(type: "openrouter", ids: ["m1"])
+        #expect(ChosenModelsEngine.recorded().filter { $0 == "GET /api/providers/p1/models" }.count == reads)
         #expect(ChosenModelsEngine.recorded().contains("DELETE /api/providers/p1/models/m1"))
         #expect(store.chosenModels["openrouter"]?.map(\.name) == ["gpt-mini"])
         #expect(store.alert == nil)

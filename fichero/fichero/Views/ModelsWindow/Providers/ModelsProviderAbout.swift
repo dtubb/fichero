@@ -21,3 +21,14 @@ struct ModelsProviderAbout: View {
         }
     }
 }
+
+#Preview("What a runtime is") {
+    var line = ModelsProviderRules.CatalogLine(type: "kraken", name: "Kraken", summary: "", isLocal: true, isBuiltin: false,
+                                               hasKey: false)
+    line.about = "An open-source engine for reading historical handwriting and print."
+    line.madeBy = "Benjamin Kiessling and contributors"
+    line.homepage = "https://kraken.re"
+    return Form { ModelsProviderAbout(row: ModelsProviderRules.rows(catalog: [line], added: [])[0]) }
+        .formStyle(.grouped)
+        .frame(width: 480, height: 160)
+}

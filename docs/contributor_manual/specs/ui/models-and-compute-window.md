@@ -348,7 +348,7 @@ filters Activity by `model:`.
   its newest failure, a link to its page, and its one action (Download). The Mac's + / − sit beneath the grid; − or
   Delete removes the selected card, asking first when that deletes a model's files. *Not built:* the search results as
   these cards (`models.sidebar.search-finds-local-and-online`). *Tests:*
-  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsCardRulesTests.swift`; `ProviderDetailSplitLayoutTests.swift`.
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsCardRulesTests.swift`; `fichero/Tests/Unit/general/Views/Settings/ProviderDetailSplitLayoutTests.swift`.
 - `models.search.reaches-online-for-the-words` — **[PARTIAL]** (#6588; owner 2026-12-13: "search should search the
   internet and show results based on whatever we search for") the words typed in the window's search reach Hugging Face:
   `GET /api/recipes/candidates?online=true&q=<words>` queues a `find-models` job for those words (its own job, kept for a
@@ -361,13 +361,15 @@ filters Activity by `model:`.
   toolbar's Search Online button and the sidebar's Found row are gone (owner 2026-12-13: "just the one search"). *Not
   built:* a result's success here once it has run (today's pages and failures show on a model's card on its page).
   *Tests:* `fichero-server/tests/unit/recipes/test_search_reaches_online_for_the_words_6588.py`;
-  `ModelsCardRulesTests.swift` (`ModelsSearchCardTests`); `ModelsWindowLayoutTests.swift::modelsSection`.
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsCardRulesTests.swift` (`ModelsSearchCardTests`);
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift::modelsSection`.
 - `models.window.work-is-a-filter` — **[OK]** (#6588; owner 2026-12-13: "'Nothing here yet' under Running makes no sense";
   "we don't need a separate folder for downloads") the sidebar has no Work section and no Downloads row: what is running
   now and what failed today are a filter above the table (All · Running Now · Failed Today), each saying in one sentence
   when nothing is ("Nothing is running.", "Nothing failed today."); the downloads page, which holds the search embedders,
   is Local's own row, Search Embeddings, beside the runtimes (left out where the build tier's models-tab gate is off).
-  *Tests:* `ModelsWindowLayoutTests.swift::workFilter`, `::sections`; `AISettingsPlacementTests.swift::setupRows`, `::gateOff`.
+  *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowLayoutTests.swift::workFilter`, `::sections`;
+  `fichero/Tests/Unit/general/Views/Settings/AISettingsPlacementTests.swift::setupRows`, `::gateOff`.
 - `models.settings.window-replaces-ai-panes` — **[PARTIAL]** (superseded 2026-12-08 by `models.providers.*` in windows-models-recipes-training.md: the window embeds no Settings form; Settings draws the AI tabs again until its rows exist) (#6588, #4307, owner 2026-11-24) Models & Providers folds in Settings'
   AI models and providers panes: every provider's key, switch, base URL and model list, the defaults per kind of work and
   the local models move into the window (a provider item's Inspector holds its key field and its switch; the model rows hold
@@ -530,13 +532,13 @@ toolbar's Search Online, Add Provider and Add by id or URL…; the Add a Cluster
 
 | What a person meets | Evidence |
 |---|---|
-| Six separate add controls and no way to remove a provider or a cluster from the window | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:75`, `:80`, `:85`, `:147`, `:196`; `fichero/fichero/Views/ModelsWindow/ModelsClusterSection.swift:20`; `fichero/fichero/Views/ModelsWindow/ModelsProviderPage.swift:39`; `fichero/fichero/Views/ModelsWindow/ModelsClusterPage.swift:17` |
+| Six separate add controls and no way to remove a provider or a cluster from the window | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:75`, `:80`, `:85`, `:147`, `:196`; `fichero/fichero/Views/ModelsWindow/ModelsSidebarTree.swift:20`; `fichero/fichero/Views/ModelsWindow/Providers/ModelsProviderPage.swift:39`; `fichero/fichero/Views/ModelsWindow/ModelsClusterPage.swift:17` |
 | Another Mac can never be listed: the sidebar is always built with none | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:372` |
 | The search field matches names already on screen; what is typed never reaches the engine, a provider's list or Hugging Face | `fichero/fichero/Views/ModelsWindow/ModelCandidateRules.swift:74-77` |
 | Search Online starts the finder's job and never follows it, so the button stays dimmed and no result arrives until another view reloads | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:75-76`; the only follower is `fichero/fichero/Views/Models/ModelFinderView.swift:79` |
 | The window's finder is made once, for the first project open when the window opens; with none open, search and add stay dimmed | `fichero/fichero/Views/ModelsWindow/ModelsPaneView.swift:110`, `:322-330` |
 | The online search is asked by the project's languages only; typed words and the scripts are not sent | `fichero-server/src/fichero_server/recipes/discovery.py:2225`, `:2299`; `fichero-server/src/fichero_server/api/routes/system/recipes.py:1868-1870` |
-| A provider that refused is drawn as if it answered | `fichero/fichero/Views/ModelsWindow/ModelsProvidersStore.swift:93` |
+| A provider that refused is drawn as if it answered | `fichero/fichero/Views/ModelsWindow/Providers/ModelsProvidersStore.swift:93` |
 | Default Models is ten groups of two pop-ups, with no row for embeddings, and opening the page starts an online search | `fichero/fichero/Views/Settings/AI/AISettingsView+Tabs.swift:44-184`, `:187`, `:233`; `fichero/fichero/Views/Models/ModelFinderView.swift:74-77` |
 | The engine's reason for each default is never shown | `fichero-server/src/fichero_server/api/routes/system/settings.py:73-76` |
 | No row or card in the window shows an error rate, though the engine sends the published one, the one measured per script and the one measured on this project | `fichero-server/src/fichero_server/api/routes/system/recipes.py:1854-1865`; `fichero/fichero/Views/ModelsWindow/ModelCandidatesListView.swift:62-85`; `fichero/fichero/Views/ModelsWindow/ModelsWindowModel.swift:364-380` |
