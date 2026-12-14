@@ -10,7 +10,7 @@ from pathlib import Path as _Path
 import pytest
 
 _sys.path.insert(0, str(_Path(__file__).resolve().parent))
-from test_scale_support import BIG, PAGES, measure, peak_rss_mb, seed_folder  # noqa: E402
+from _scale_support import BIG, PAGES, measure, peak_rss_mb, seed_folder  # noqa: E402
 
 pytestmark = [pytest.mark.timing, pytest.mark.slow]
 
