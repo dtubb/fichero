@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel, Field
+from fichero_server.media.enhance.params import StainFlattenParams
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -16,9 +16,7 @@ STEP = "stain-flatten"
 _WORK_LONG_SIDE = 1000
 
 
-class Params(BaseModel):
-    kernel_divisor: int = Field(40, ge=20, le=80, description="The closing kernel is the page's long side divided by this.")
-    strength: float = Field(1.0, ge=0.0, le=1.0, description="Blend of the flattened lightness with the original (1 is all flattened).")
+Params = StainFlattenParams
 
 
 def _paper(light: Any) -> float:

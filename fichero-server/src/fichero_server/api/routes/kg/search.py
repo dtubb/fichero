@@ -16,9 +16,6 @@ from pydantic import BaseModel
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.main import claim_visible, document_reader, entity_visible, get_library_database
 from fichero_server.db import Database
-from fichero_server.knowledge.authorities import SAME_AS, authority_of_uri
-from fichero_server.knowledge.dedupe import normalize_name, spelling_key
-from fichero_server.knowledge.places import overlaps_years
 from fichero_server.models.knowledge import (
     Annotation,
     AuthoritySnapshot,
@@ -197,12 +194,16 @@ def search_kg(
 
 def _query_forms(q: str) -> tuple[str, str, str]:
     """The query as typed (lower-cased), with case, accents and punctuation set aside, and with old spellings set aside too."""
+    from fichero_server.knowledge.dedupe import normalize_name, spelling_key  # lazy: the knowledge helpers load on first search (#3950)
+
     return q.lower(), normalize_name(q), spelling_key(q)
 
 
 def _matched_by(forms: tuple[str, str, str], lowered: str, original: str) -> str | None:
     """How the query is found in a text: "exact" (a substring of the lower-cased text), "folded" or "spelling"
     (the same after `normalize_name` / `spelling_key` of whole words), or None."""
+    from fichero_server.knowledge.dedupe import normalize_name, spelling_key  # lazy (#3950)
+
     exact, folded, spelling = forms
     if exact in lowered:
         return "exact"
@@ -218,6 +219,8 @@ def _matched_by(forms: tuple[str, str, str], lowered: str, original: str) -> str
 def _authority_names(db: Database) -> dict[str, list[str]]:
     """Entity id -> the label and other names of the authority records its `same_as` links point at (only the
     records cached in this library; nothing is fetched)."""
+    from fichero_server.knowledge.authorities import SAME_AS, authority_of_uri  # lazy (#3950)
+
     snapshots = {(s.authority, s.authority_id): [s.label, *s.aliases] for s in db.query(AuthoritySnapshot)}
     if not snapshots:
         return {}
@@ -235,6 +238,8 @@ def _overlaps(ranges, year_from: int | None, year_to: int | None,
               start: str | None = None, end: str | None = None) -> bool:
     """True when any date range (or the plain start and end) overlaps the years asked for. A row with no dated
     range is left out."""
+    from fichero_server.knowledge.places import overlaps_years  # lazy (#3950)
+
     spans = [(r.start, r.end, r.open_start, r.open_end, r.numbering) for r in ranges or []]
     if start or end:
         spans.append((start, end, False, False, None))

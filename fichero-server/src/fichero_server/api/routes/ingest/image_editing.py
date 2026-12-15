@@ -28,10 +28,7 @@ from fichero_server.api.main import get_library_database, get_library_database_f
 from fichero_server.api.routes.workflow.batch import BatchResponse, get_batch_manager
 from fichero_server.api.routes.document.documents import _descendant_document_ids
 from fichero_server.db import Database
-from fichero_server.media.enhance import deskew as deskew_step, rotate as rotate_step
-from fichero_server.media.enhance import bleed_through as bleed_through_step, ruled_lines as ruled_lines_step
-from fichero_server.media.enhance import stain_flatten as stain_flatten_step
-from fichero_server.media.enhance import binarise as binarise_step, denoise as denoise_step
+from fichero_server.media.enhance import params as enhance_params  # the request-side params only; each step loads where it runs (#3950)
 from fichero_server.models import DocType, Document, FileType, ImageEditChain
 from fichero_server.models.anchors import NodeRegion, RegionConfidence
 from fichero_server.split_carry import carry_readings_over
@@ -66,11 +63,11 @@ class CropOperationRequest(BaseModel):
     page: int = Field(1, ge=1)
 
 
-class RotateOperationRequest(rotate_step.Params):
+class RotateOperationRequest(enhance_params.RotateParams):
     page: int = Field(1, ge=1)
 
 
-class StraightenOperationRequest(deskew_step.Params):
+class StraightenOperationRequest(enhance_params.DeskewParams):
     page: int = Field(1, ge=1)
     angle: Optional[float] = Field(
         None, ge=-45.0, le=45.0,
@@ -117,23 +114,23 @@ class FuzzyCleanOperationRequest(BaseModel):
     page: int = Field(1, ge=1)
 
 
-class StainFlattenOperationRequest(stain_flatten_step.Params):
+class StainFlattenOperationRequest(enhance_params.StainFlattenParams):
     page: int = Field(1, ge=1)
 
 
-class RuledLinesOperationRequest(ruled_lines_step.Params):
+class RuledLinesOperationRequest(enhance_params.RuledLinesParams):
     page: int = Field(1, ge=1)
 
 
-class BleedThroughOperationRequest(bleed_through_step.Params):
+class BleedThroughOperationRequest(enhance_params.BleedThroughParams):
     page: int = Field(1, ge=1)
 
 
-class DenoiseOperationRequest(denoise_step.Params):
+class DenoiseOperationRequest(enhance_params.DenoiseParams):
     page: int = Field(1, ge=1)
 
 
-class BinariseOperationRequest(binarise_step.Params):
+class BinariseOperationRequest(enhance_params.BinariseParams):
     page: int = Field(1, ge=1)
 
 
@@ -972,6 +969,8 @@ def straighten_image_impl(
         angle, method = float(request.angle), "person"
         derived = _apply_operation(base, {"op": "straighten", "params": {"angle": angle, "expand": True}})
     else:
+        from fichero_server.media.enhance import deskew as deskew_step  # lazy (#3950)
+
         derived, account = deskew_step.run(base, deskew_step.Params())  # the one deskew: the angle it found and the page turned by it
         angle, method = account["angle"], "auto"
     op = {

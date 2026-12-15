@@ -2,9 +2,9 @@
 the old `factor` as PIL's global contrast (`image.enhance.contrast-clahe`)."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel, Field
+from fichero_server.media.enhance.params import ContrastParams
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -14,15 +14,7 @@ STEP = "contrast"
 CLAHE_FIELDS = ("clip", "tile", "gain", "lift", "profile")
 
 
-class Params(BaseModel):
-    """`factor` is the old PIL contrast; any of the rest makes it the CLAHE step (`image.enhance.contrast-clahe`)."""
-
-    factor: float = Field(1.0, ge=0.0, le=10.0)
-    clip: float | None = Field(None, ge=1.0, le=4.0)
-    tile: int | None = Field(None, ge=4, le=16)
-    gain: float | None = Field(None, ge=0.8, le=1.4)
-    lift: float | None = Field(None, ge=-20.0, le=20.0)
-    profile: Literal["handwritten", "typescript"] | None = None
+Params = ContrastParams
 
 
 def run(image: Image.Image, params: Params) -> tuple[Image.Image, dict[str, Any]]:

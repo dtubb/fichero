@@ -27,7 +27,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from fichero_server.api.routes.document.trash_storage import plan_trash_storage, remove_planned_files
 from fichero_server.models import ActionAudit, Document, DocumentListResponse
 
 FromFolderState = Literal["top", "live", "in-trash", "gone"]
@@ -383,6 +382,8 @@ def empty_preview(db: Any) -> EmptyTrashPreview:
         if n == 0
         else f"Delete {n} {'item' if n == 1 else 'items'} for good? This cannot be undone."
     )
+    from fichero_server.api.routes.document.trash_storage import plan_trash_storage  # lazy (#3950)
+
     plan = plan_trash_storage(db)
     return EmptyTrashPreview(
         items=n, documents=len(all_ids), statements=statements, moved=moved, sentence=sentence,
@@ -416,6 +417,8 @@ def empty_trash(db: Any) -> EmptyTrashResult:
 
     preview = empty_preview(db)
     tops, _all = _all_trashed_ids(db)
+    from fichero_server.api.routes.document.trash_storage import plan_trash_storage, remove_planned_files  # lazy (#3950)
+
     plan = plan_trash_storage(db)  # read before the rows go: the files are named by them
     deleted: list[str] = []
     pruned = 0

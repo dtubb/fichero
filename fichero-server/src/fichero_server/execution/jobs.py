@@ -61,7 +61,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterator, NoReturn
 
 from fichero_server.core.background_compute import set_background_qos, set_utility_qos
-from fichero_server.core.failure_text import MissingInWords
 from fichero_server.core.timeutil import ensure_utc, utc_now
 
 if TYPE_CHECKING:
@@ -333,7 +332,7 @@ def failed_reason(kind: str, exc: BaseException) -> str:
     bracket), never exception text (#6597, `activity.failure.no-raw-text-ever`). The full text is the row's detail
     (`_with_error_detail`), for Copy Details. An exception that already carries the row's words (`in_words`, or
     `MissingInWords`: "No local runtime installs model: X", b23, #6240) keeps them."""
-    from fichero_server.core.failure_text import failure_text
+    from fichero_server.core.failure_text import MissingInWords, failure_text
 
     if isinstance(exc, MissingInWords) or getattr(exc, "in_words", False) or type(exc).__name__ in _IN_WORDS_BY_NAME:
         return failure_text(exc)
@@ -3258,6 +3257,8 @@ def _job_row(db: "Database", job_id: str) -> tuple[str, str]:
     _ensure(db)
     row = db.execute_fetchone("SELECT kind, state FROM jobs WHERE id = ?", [job_id])
     if row is None:
+        from fichero_server.core.failure_text import MissingInWords  # lazy (#3950)
+
         raise MissingInWords(f"no job {job_id!r} in this project")
     return row[0], row[1]
 
@@ -3771,6 +3772,8 @@ def _retry_kind(db: "Database", kind: str) -> str:
     if kind not in KINDS:
         load_kinds()
     if kind not in KINDS:
+        from fichero_server.core.failure_text import MissingInWords  # lazy (#3950)
+
         raise MissingInWords(f"no work of kind {kind!r} in this project")
     _ensure(db)
     live = _scheduler.running_ids()

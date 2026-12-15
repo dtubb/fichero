@@ -10,9 +10,9 @@ downsampled pair), and its darkness, times a gain fitted on the pixels under its
 is not ink. Where the registration does not converge the page is returned unchanged and the account says why."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel, Field
+from fichero_server.media.enhance.params import BleedThroughParams
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -22,12 +22,7 @@ _WORK_LONG_SIDE = 1000
 _ECC_LONG_SIDE = 500
 
 
-class Params(BaseModel):
-    method: Literal["a", "b"] = Field("a", description="a: the page alone. b: the page and its verso (mirrored, registered, subtracted).")
-    k: float = Field(0.25, ge=0.0, le=0.5, description="A mark lighter than this fraction of the page's ink darkness is show-through.")
-    window_divisor: int = Field(60, ge=20, le=120, description="The paper estimate's closing kernel is the long side divided by this.")
-    gain: float | None = Field(None, ge=0.0, le=1.0, description="Method b: the verso's share seen through; empty fits it.")
-    verso_path: str | None = Field(None, description="Method b: the verso image file, when it is not handed to `run`.")
+Params = BleedThroughParams
 
 
 def _paper(rgb: Any, divisor: int) -> Any:
