@@ -52,6 +52,7 @@ from matrix_guardrail_common import (
     normalize_path,
     read_swift_code_blob,
     source_identifiers,
+    strip_swift_comments,
     swift_operation_name,
 )
 from _scan_files import scan_rglob
@@ -68,7 +69,36 @@ def undo_sources(paths) -> list[Path]:
     )
 
 
-UNDO_SOURCES = undo_sources(scan_rglob(ROOT.joinpath("fichero", "fichero"), "*.swift"))
+SWIFT_SOURCES = list(scan_rglob(ROOT.joinpath("fichero", "fichero"), "*.swift"))
+UNDO_SOURCES = undo_sources(SWIFT_SOURCES)
+
+# `undo.one-path` (#5109): a step reaches an UndoManager through one file. `UndoableChange` and
+# `WindowSteps` register through it, and what it files is audit rows for the engine's undo route.
+UNDO_HELPER = "fichero/fichero/Models/ActionUndo.swift"
+LOCAL_REGISTRATIONS = (".registerUndo(withTarget", ".prepare(withInvocationTarget")
+KNOWN_LOCAL_CLOSURES = {
+    "fichero/fichero/Views/Workflow/Canvas/WorkflowCanvasView.swift": (
+        "the workflow canvas writes the whole earlier workflow back: its save (PUT /api/workflows/{id}) "
+        "writes no audit row to reverse (#7254)"),
+}
+
+
+def _registers_locally(path: Path) -> bool:
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    # The raw text first: stripping comments from every Swift file in the app takes minutes.
+    if not any(call in text for call in LOCAL_REGISTRATIONS):
+        return False
+    code = strip_swift_comments(text)
+    return any(call in code for call in LOCAL_REGISTRATIONS)
+
+
+def local_undo_closures(paths) -> list[str]:
+    """The Swift files other than the helper that file a step of their own on an UndoManager."""
+    return sorted(
+        label
+        for label, path in ((_label(path), path) for path in paths)
+        if label != UNDO_HELPER and _registers_locally(path)
+    )
 KNOWN_GAPS = load_known_gaps(Path(__file__).with_name("check_undo_coverage_known_gaps.json"))
 REVERSE_MARKERS = ("undo", "rollback", "restore")
 NON_UNDO_MUTATIONS = {
@@ -237,6 +267,17 @@ def main() -> int:
         print(f"\n  {len(new)} new undo gap(s):")
         for endpoint in new:
             print(f"      {endpoint}")
+        return 1
+
+    closures = local_undo_closures(SWIFT_SOURCES)
+    new_closures = sorted(set(closures) - set(KNOWN_LOCAL_CLOSURES))
+    print(f"  files registering undo outside {UNDO_HELPER}: {len(closures)}; known: {len(KNOWN_LOCAL_CLOSURES)}")
+    for path in sorted(set(KNOWN_LOCAL_CLOSURES) - set(closures)):
+        print(f"  KNOWN_LOCAL_CLOSURES entry is now clean; remove it: {path}")
+    if new_closures:
+        print(f"\n  {len(new_closures)} file(s) register undo on an UndoManager themselves; use UndoableChange:")
+        for path in new_closures:
+            print(f"      {path}")
         return 1
 
     if stale:
