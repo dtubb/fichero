@@ -174,6 +174,13 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.no-agpl-pdf-dependency` — **[GAP]** (#4609) no module reads a PDF through PyMuPDF: text and metadata
   come through pypdf, pictures through pypdfium2, the dependency is gone from the lock, and a guard fails the
   build if `fitz` or `pymupdf` is imported again.
+  *Built:* a PDF's info dictionary (title, author, subject, keywords, creation date) is read through pypdfium2
+  (`PdfPages.info`; `fichero-server/tests/unit/bibliography/test_bibliography_extractor.py`); the eight modules
+  that still import PyMuPDF are a written list a test holds to, which fails for a module added or a listed module
+  that stops (`test_no_other_engine_module_imports_pymupdf` in
+  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`). *Not built:* those eight
+  modules, and the dependency's removal. pypdf is in neither the engine's dependencies nor its lock (only the app
+  bundle lists it), so a read moved to pypdf needs it added there first; tests also build their PDFs with PyMuPDF.
 - `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
   missing library is a PDF with no text and no reason.
