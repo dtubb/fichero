@@ -61,13 +61,12 @@ final class NoEngineCallBeforeReadyTests: XCTestCase {
         )
     }
 
-    func testALibraryLoadAsksForNoWorkflowsAndNoComparisons() async {
+    func testALibraryLoadAsksForNoWorkflows() async {
         let library = stubbedLibrary()
         await LibraryManager.shared.loadLibraryData(for: library)
         let asked = LaunchLoadEngine.seen()
         XCTAssertFalse(asked.isEmpty, "the load still reads what the first window shows")
         XCTAssertFalse(asked.contains { $0.contains("workflow") }, "no workflows request at launch: \(asked)")
-        XCTAssertFalse(asked.contains { $0.contains("model-comparison") }, "no comparisons request at launch: \(asked)")
     }
 
     func testOpeningTheWorkflowPaneSendsAWorkflowsRequest() async {

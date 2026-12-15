@@ -51,11 +51,10 @@ final class ModelComparisonStore {
     /// Recent comparison history — the sidebar's comparisons bucket (#4335)
     /// loads through the store like every other sidebar data source.
     func loadHistory(limit: Int = 10) async {
-        await service.loadHistory(limit: limit)
-        historyLoaded = true
+        if await service.loadHistory(limit: limit) { historyLoaded = true }
     }
 
-    /// True once `loadHistory` has run. A launch does not load it (#5228); the comparisons pane does.
+    /// True once `loadHistory` has read the history; a failed or cancelled load leaves it false so the next ask retries.
     private(set) var historyLoaded = false
 
     func loadHistoryIfNeeded() async {

@@ -637,7 +637,7 @@ extension LibraryManager {
     }
 
     /// Load all data for a library (documents, searches, conversations).
-    /// Workflows and comparisons load when a pane that shows them appears (#5228).
+    /// Workflows load when a pane that shows them appears; comparisons load here for the current project only (#5228).
     func loadLibraryData(for library: LibraryReference) async {
         libraryManagerLogger.info("⏱ loadLibraryData entry — library: \(library.displayName)")
         guard !Task.isCancelled else { return }
@@ -668,6 +668,9 @@ extension LibraryManager {
         // synchronous check it is; capturing the already-resolved Bool avoids
         // that hop entirely.
         let showChat = FeatureManager.shared.isVisible(.chat)
+        // The sidebar's comparison rows (#4335) read this history, so the current project loads it at launch;
+        // the other open projects load it when a comparison surface first appears (#5228).
+        let showComparisons = FeatureManager.shared.isVisible(.modelComparison) && library.id == currentLibraryId
         let libraryName = library.displayName
         async let conversationsLoaded: Void = await {
             if showChat {
@@ -677,6 +680,12 @@ extension LibraryManager {
             }
         }()
         // The Models node's models (#5439): shown only when the engine has some.
+        async let comparisonsLoaded: Void = await {
+            if showComparisons {
+                await library.modelComparisonStore.loadHistoryIfNeeded()
+                LaunchProfile.milestone("library comparisons loaded", detail: libraryName)
+            }
+        }()
         async let trainedModelsLoaded: Void = await {
             await library.trainedModelsStore.loadModels()
             LaunchProfile.milestone("library trained models loaded", detail: libraryName)
@@ -695,7 +704,7 @@ extension LibraryManager {
             await library.trashStore.load()
         }()
         _ = await (
-            conversationsLoaded, savedSearchesLoaded, trainedModelsLoaded,
+            conversationsLoaded, comparisonsLoaded, savedSearchesLoaded, trainedModelsLoaded,
             knowledgeCountsLoaded, trashLoaded
         )
         libraryManagerLogger.info("⏱ loadLibraryData exit — library: \(library.displayName)")

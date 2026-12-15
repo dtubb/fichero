@@ -263,9 +263,9 @@ extension ContentView {
                     ModelComparisonView()
                 }
             }
-            // #5228: the sidebar's comparison rows come from the library's history, loaded
-            // here the first time a comparison surface appears, not at every launch.
-            .task { await libraryManager.loadComparisonHistoryForCurrentLibrary() }
+            // #5228: a project that was not current at launch loads its comparison history
+            // here, the first time a comparison surface appears for it.
+            .task(id: libraryManager.currentLibraryId) { await libraryManager.loadComparisonHistoryForCurrentLibrary() }
 
         case .workflow(let workflow):
             if Self.shouldUseCompactNavigationFlow(horizontalSizeClass: horizontalSizeClass) {
