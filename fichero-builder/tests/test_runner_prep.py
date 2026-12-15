@@ -210,3 +210,29 @@ def test_a_test_run_drops_pyc_prefixes_left_over_2_h_by_killed_runs_and_keeps_fr
     assert "rc = 0" in code, "the run is cut before pytest"
     subprocess.run([sys.executable, "-I", "-c", code], cwd=tmp_path, env={"TMPDIR": str(tmp_path), "PATH": "/usr/bin:/bin"}, check=True)
     assert not old.exists() and fresh.exists()
+
+
+def test_a_prepare_that_raises_leaves_no_run_dir_on_the_runner(world, monkeypatch):
+    root, pinned, gate, base, head, cfg, sent = world
+    tree = check_tool._scratch_tree(root, head, pinned, cfg, overlay=False, lazy=True, since=base)
+
+    def boom(*a, **k):
+        raise KeyboardInterrupt("killed mid-prepare")
+    monkeypatch.setattr(check_tool.runner_prep, "prepare", boom)
+    with pytest.raises(KeyboardInterrupt):
+        check_tool._ship(tree, cfg)
+    assert not list(gate.glob("run-*")), "the run dir made before the prepare is removed"
+    check_tool._drop_remote(cfg)
+
+
+def test_the_start_sweep_removes_an_old_orphan_run_dir_and_keeps_a_fresh_one(world):
+    import os
+    import time
+    root, pinned, gate, base, head, cfg, sent = world
+    old, fresh = gate / "run-OLD111", gate / "run-NEW222"
+    old.mkdir(), fresh.mkdir()
+    (old / "f").write_text("x")
+    t = time.time() - 3 * 3600
+    os.utime(old, (t, t))
+    check_tool.sweep_orphan_runs(cfg)
+    assert not old.exists() and fresh.is_dir()

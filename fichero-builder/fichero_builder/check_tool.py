@@ -1069,6 +1069,19 @@ def sweep_gate_runs(remote: str, keep_h: float, ssh=None) -> float:
     return freed
 
 
+def sweep_orphan_runs(cfg: Config, ssh=None) -> float:
+    """At loop start: every runner's gate dir loses its `run-*` dirs older than the longest rung timeout that no live process names
+    (a killed ladder's copy). One `gate-runs-swept` row per dir; an unreachable runner is one `gate-runs-sweep-failed` row. Returns the GB freed."""
+    keep_h = max(cfg.build_timeout_s, cfg.swift_core_timeout_s, cfg.actions_timeout_s, 3600) / 3600
+    freed = 0.0
+    for remote in dict.fromkeys(_runners(cfg)):
+        try:
+            freed += sweep_gate_runs(remote, keep_h, ssh=ssh)
+        except OSError as e:
+            journal.append("runner", runner=remote, state="gate-runs-sweep-failed", detail=str(e)[:200])
+    return freed
+
+
 def _ssh(host: str, script: str, timeout_s: float, stdin=None, probe: bool = False) -> subprocess.CompletedProcess:
     """One ssh. A host marked down answers 255 at once without connecting; a connect failure marks it. `probe`: goes through the mark,
     and a connect clears it. A command that outruns `timeout_s` answers SSH_TIMEOUT, never 255, and marks nothing."""
@@ -1118,7 +1131,7 @@ def _ship(root, cfg: Config, remote: str = "") -> str:
         raise OSError(f"{host}: {(mk.stderr.decode().strip() or 'no run dir')[-200:]}")
     try:
         _PREP[(root, remote)] = {**runner_prep.prepare(_ssh, host, rdir, spec), "prep_where": host}
-    except OSError:
+    except BaseException:  # any failure or kill mid-prepare: the run-XXXXXX dir is removed, never left for the sweep
         runner_prep.drop(_ssh, host, rdir)
         raise
     _SHIPPED[(root, remote)] = rdir

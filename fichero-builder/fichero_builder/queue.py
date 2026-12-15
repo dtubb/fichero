@@ -5014,6 +5014,9 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
                 r = tomllib.loads((Path(procs.root) / "harness.toml").read_text())
                 for w in check_tool.live_vs_pinned(procs.root, land_tool.resolve_branch(r["check"]["engine_repo"], r["land"]["branch"])):
                     journal.append("rules", state="live-differs", detail=w)
+        if getattr(procs, "root", ""):  # a killed ladder's run-XXXXXX dir on a runner: swept at start (local.check.gate-run-sweep)
+            with contextlib.suppress(OSError, ValueError, KeyError, tomllib.TOMLDecodeError):
+                check_tool.sweep_orphan_runs(check_tool.load(check_tool.pinned_root(procs.root)))
     # the loop always chains in a thread: a one-lane check inside the tick would starve the heartbeat for its whole ladder
     chains: dict | None = {"pool": ThreadPoolExecutor(max_workers=lanes_n)} if lanes_n > 1 or heartbeat else None
     if heartbeat:  # this process is the current code: a step the old code blocked on newer rules goes again
