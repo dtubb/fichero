@@ -51,7 +51,7 @@ jobs:
         run: |
           # no `a && b || c` in the expression language: an empty owed list would fall through to paths
           if [[ "$MODE" == base ]]; then f="$OWED"; else f="$PATHS"; fi
-          echo "FILES=$(echo $f)" >> "$GITHUB_ENV"  # unquoted echo: one line, spaces only
+          echo "FILES=$(printf '%s' "$f" | tr -s '[:space:]' ' ')" >> "$GITHUB_ENV"  # one line, spaces only, no glob expansion
       - name: Check the inputs
         run: |
           for v in "$SHA" "$BASE"; do

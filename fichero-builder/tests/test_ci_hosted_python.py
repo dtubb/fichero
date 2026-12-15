@@ -29,10 +29,10 @@ class Clock:
 
 
 class FakeGh:
-    """The `argv -> (rc, out)` of ci.Hosted: records every call; `runs` is what the run list answers, `jobs` the run's jobs."""
+    """The `argv -> (rc, out)` of ci.Hosted: records every call; `runs` is what the run list answers."""
 
-    def __init__(self, runs=None, jobs=None, logs=None, push_rc=0):
-        self.calls, self.runs, self.jobs, self.logs, self.push_rc = [], runs or [], jobs or [], logs or {}, push_rc
+    def __init__(self, runs=None, push_rc=0):
+        self.calls, self.runs, self.push_rc = [], runs or [], push_rc
 
     def __call__(self, argv):
         self.calls.append(argv)
@@ -40,22 +40,13 @@ class FakeGh:
             return self.push_rc, "denied" if self.push_rc else ""
         if argv[:3] == ["gh", "workflow", "run"]:
             return 0, ""
-        if argv[:2] == ["gh", "api"] and "/jobs" in argv[2]:
-            return 0, json.dumps({"jobs": self.jobs})
         if argv[:2] == ["gh", "api"]:
             return 0, json.dumps({"workflow_runs": self.runs})
-        if argv[:3] == ["gh", "run", "view"]:
-            return 0, self.logs.get(argv[argv.index("--job") + 1], "")
         raise AssertionError(argv)
 
 
 def run_row(key_of, status="completed", conclusion="failure", rid=77):
     return {"id": rid, "display_title": f"python {key_of}", "status": status, "conclusion": conclusion}
-
-
-def job(jid, name, conclusion, steps=(("Check the inputs", "success"), ("Run pytest", "failure"))):
-    return {"id": jid, "name": name, "conclusion": conclusion, "status": "completed", "labels": ["ubuntu-latest"],
-            "steps": [{"name": n, "conclusion": c} for n, c in steps]}
 
 
 def fetch(gh, clock=None, **kw):
@@ -105,7 +96,6 @@ def test_a_failed_run_is_a_red_with_its_run_id_and_no_log_is_fetched():
     gh = FakeGh(runs=[run_row(key())])
     res = fetch(gh)
     assert res["state"] == "red" and res["run"] == 77
-    assert not [c for c in gh.calls if c[:3] == ["gh", "run", "view"] or "/jobs" in str(c)]
 
 
 def test_the_switch_is_off_by_default_and_a_bad_value_refuses():
@@ -128,7 +118,8 @@ def ladder(state, monkeypatch):
         monkeypatch.setattr(actions, "lane_branch", lambda *a: "lane-x")
         monkeypatch.setattr(check_tool, "push_blocker", lambda *a: "")
         monkeypatch.setattr(check_tool, "load", lambda p: check_tool.Config(actions_timeout_s=1500))
-        monkeypatch.setattr(check_tool, "_lines", lambda *a: [PINNED])
+        real_lines = check_tool._lines
+        monkeypatch.setattr(check_tool, "_lines", lambda root, *a: [PINNED] if a[:1] == ("rev-parse",) and a[1:] == ("HEAD",) else real_lines(root, *a))
 
         def local():
             calls["local"] += 1
@@ -186,18 +177,45 @@ def test_paths_outside_the_hosted_packages_keep_the_rung_on_the_mac(ladder):
     assert go(("scripts/test_x.py",))["stdout_tail"] == "local" and calls["fetch"] == []
 
 
-def test_a_changed_or_owed_macos_only_test_keeps_the_whole_rung_on_the_mac(ladder, tmp_path):
+def _repo(tmp_path):
+    """A repo whose head commit holds the tests and whose working tree no longer does: the scan must read the head, not the tree."""
+    import subprocess
+
+    def run(*a):
+        return subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True)
+    run("init", "-q")
     tdir = tmp_path / "fichero-server" / "tests"
     tdir.mkdir(parents=True)
+    (tmp_path / "base.txt").write_text("x")
+    run("add", ".")
+    run("commit", "-qm", "base")
+    base = run("rev-parse", "HEAD").stdout.strip()
     (tdir / "test_x.py").write_text("import pytest\n@pytest.mark.macos_only('pyobjc')\ndef test_x(): pass\n")
     (tdir / "test_y.py").write_text("def test_y(): pass\n")
+    run("add", ".")
+    run("commit", "-qm", "tests")
+    head = run("rev-parse", "HEAD").stdout.strip()
+    run("checkout", "-q", base)  # the working tree is the base: neither file is there
+    return base, head
+
+
+def test_a_changed_or_owed_macos_only_test_at_the_head_keeps_the_whole_rung_on_the_mac(ladder, tmp_path):
+    base, head = _repo(tmp_path)
     _p, calls, go = ladder("rung", {"state": "green", "run": 5})
-    def ok(tests, whole=()):
-        return check_tool.hosted_python_rung(str(tmp_path), BASE, HEAD, _p, tests, whole, True, lambda: {}, "x", lambda: {"stdout_tail": "local"})
-    assert ok(["fichero-server/tests/test_x.py"])["stdout_tail"] == "local" and calls["fetch"] == []
-    assert ok(["fichero-server/tests/test_y.py"], ("fichero-server/tests",))["stdout_tail"] == "local" and calls["fetch"] == []  # an owed dir holding one
-    assert ok(["fichero-server/tests/test_y.py"])["actions_run"] == 5 and len(calls["fetch"]) == 1
+
+    def rung(tests, whole=()):
+        return check_tool.hosted_python_rung(str(tmp_path), base, head, _p, tests, whole, True, lambda: {}, "x", lambda: {"stdout_tail": "local"})
+    assert rung(["fichero-server/tests/test_x.py"])["stdout_tail"] == "local" and calls["fetch"] == []
+    assert rung(["fichero-server/tests/test_y.py"], ("fichero-server/tests",))["stdout_tail"] == "local" and calls["fetch"] == []  # an owed dir holding one
+    assert rung(["fichero-server/tests/test_y.py"])["actions_run"] == 5 and len(calls["fetch"]) == 1
     assert [r for r in journal.read() if r.get("state") == "actions-local" and "macos_only" in r.get("reason", "")]
+
+
+def test_an_already_built_test_keeps_the_rung_on_the_mac(ladder, monkeypatch):
+    _p, calls, go = ladder("rung", {"state": "green", "run": 5})
+    monkeypatch.setattr(check_tool, "already_built_files", lambda *a: {"fichero-builder/tests/test_a.py"})
+    assert go()["stdout_tail"] == "local" and calls["fetch"] == []
+    assert [r for r in journal.read() if r.get("state") == "actions-local" and "Already built" in r.get("reason", "")]
 
 
 def test_a_missing_or_bad_harness_toml_keeps_the_rung_on_the_mac(ladder):

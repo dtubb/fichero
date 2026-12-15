@@ -4735,17 +4735,12 @@ def guards_from_actions(root, head: str, pinned_sha: str, cfg: Config, tree, cha
 HOSTED_PY_PREFIXES = ("fichero-server/", "fichero-builder/")  # the packages python-check.yml installs; a path elsewhere keeps the rung on the Macs
 
 
-def _marks_macos_only(root, paths) -> bool:
-    """True when a file under `paths` (a test file, or a directory of them) names the macos_only marker: python-check.yml deselects
-    those tests, so a hosted green says nothing about them. A path that is not there is not scanned."""
-    for p in paths:
-        f = Path(root) / p
-        for t in ([f] if f.is_file() else sorted(f.rglob("*.py")) if f.is_dir() else []):
-            try:
-                if "macos_only" in t.read_text(errors="replace"):
-                    return True
-            except OSError:
-                return True
+def _marks_macos_only(root, head: str, paths) -> bool:
+    """True when a file under `paths` (a test file, or a directory of them) at `head` names the macos_only marker: python-check.yml
+    deselects those tests, so a hosted green says nothing about them. Read from head's blobs, never root's working tree."""
+    for f in _lines(root, "ls-tree", "-r", "--name-only", head, "--", *paths) or []:
+        if f.endswith(".py") and "macos_only" in "\n".join(_lines(root, "show", f"{head}:{f}") or ["macos_only"]):  # unreadable = marked
+            return True
     return False
 
 
@@ -4770,13 +4765,16 @@ def hosted_python_rung(root, since: str, head: str, pinned, tests: list[str], wh
     paths = [*tests, *(() if owe_whole else whole)]
     if mode == "off" or not paths or (needs_red and not tests) or not all(p.startswith(HOSTED_PY_PREFIXES) for p in paths):
         return local()
-    if _marks_macos_only(root, paths):  # the hosted run deselects macos_only: the Mac runs the whole Python rung
+    if _marks_macos_only(root, head, [*paths, *whole]):  # the hosted run deselects macos_only: the Mac runs the whole Python rung
         journal.append("check", state="actions-local", rung="red-on-base", head=head, reason="a changed or owed test is marked macos_only: the Mac runs the rung")
+        return local()
+    cfg = load(pinned)
+    if needs_red and (built := set(tests) & already_built_files(root, since, head, cfg)):  # red_on_base refuses these when red on the base
+        journal.append("check", state="actions-local", rung="red-on-base", head=head, reason=f"Already built file(s) {sorted(built)}: the Mac judges the rung")
         return local()
     if why := push_blocker(root, pinned, since, head, scan()):
         journal.append("check", state="actions-local", rung="red-on-base", head=head, reason="not pushed: " + why)
         return local()
-    cfg = load(pinned)
     res = actions.fetch_python(root, head, actions.lane_branch(root, lane, head), (_lines(pinned, "rev-parse", "HEAD") or [""])[0], since,
                                paths, tests if needs_red else [], ccfg.start_min, min(ccfg.wait_min, cfg.actions_timeout_s / 60))
     green = res["state"] == "green"

@@ -70,6 +70,17 @@ def guards_key(head: str, pinned: str, names) -> str:
     return hashlib.sha1("\n".join([head, pinned, *sorted(names)]).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
+def _push_and_dispatch(h, head: str, branch: str, pinned: str, workflow: str, inputs: dict) -> None:
+    """Push the head to the lane's `branch` and `pinned` to GUARDS_REF, then dispatch `workflow` from GUARDS_REF; RuntimeError when it cannot."""
+    if not branch:
+        raise RuntimeError("no lane branch to push: the head is not the tip of the checked lane's work-<lane> ref")
+    if err := h.push(head, branch):
+        raise RuntimeError(f"push to origin {branch} failed: {err}")
+    if err := h.push(pinned, GUARDS_REF):
+        raise RuntimeError(f"push to origin {GUARDS_REF} failed: {err}")
+    h.dispatch(GUARDS_REF, inputs, workflow=workflow)
+
+
 def fetch_guards(root, head: str, branch: str, pinned: str, names, timeout_s: float, h=None) -> dict:
     """{"state": "green"|"red"|"none", "run": id, "why": reason when none} of the guards.yml run of `head` judged by `pinned`. The head
     is pushed to `branch` (the lane's) so the run can check it out; `pinned` (the land branch's commit) is pushed to GUARDS_REF and the
@@ -78,13 +89,7 @@ def fetch_guards(root, head: str, branch: str, pinned: str, names, timeout_s: fl
     names = sorted(names)
     key = guards_key(head, pinned, names)
     try:
-        if not branch:
-            raise RuntimeError("no lane branch to push: the head is not the tip of the checked lane's work-<lane> ref")
-        if err := h.push(head, branch):
-            raise RuntimeError(f"push to origin {branch} failed: {err}")
-        if err := h.push(pinned, GUARDS_REF):
-            raise RuntimeError(f"push to origin {GUARDS_REF} failed: {err}")
-        h.dispatch(GUARDS_REF, {"head": head, "pinned": pinned, "guards": " ".join(names), "key": key}, workflow=GUARDS_WORKFLOW)
+        _push_and_dispatch(h, head, branch, pinned, GUARDS_WORKFLOW, {"head": head, "pinned": pinned, "guards": " ".join(names), "key": key})
         t0 = time.monotonic()
         while True:
             run = next((r for r in h.runs(GUARDS_WORKFLOW) if r["title"] == f"guards {key}"), None)
@@ -113,13 +118,7 @@ def fetch_python(root, head: str, branch: str, pinned: str, base: str, paths, ow
     paths, owed = sorted(paths), sorted(owed)
     key = guards_key(head, pinned, [base, *paths, "owed", *owed])
     try:
-        if not branch:
-            raise RuntimeError("no lane branch to push: the head is not the tip of the checked lane's work-<lane> ref")
-        if err := h.push(head, branch):
-            raise RuntimeError(f"push to origin {branch} failed: {err}")
-        if err := h.push(pinned, GUARDS_REF):
-            raise RuntimeError(f"push to origin {GUARDS_REF} failed: {err}")
-        h.dispatch(GUARDS_REF, {"sha": head, "base": base, "paths": " ".join(paths), "owed": " ".join(owed), "key": key}, workflow=PYTHON_WORKFLOW)
+        _push_and_dispatch(h, head, branch, pinned, PYTHON_WORKFLOW, {"sha": head, "base": base, "paths": " ".join(paths), "owed": " ".join(owed), "key": key})
         t0 = clock()
         while True:
             run = next((r for r in h.runs(PYTHON_WORKFLOW) if r["title"] == f"python {key}"), None)
