@@ -120,9 +120,8 @@ def resume_pending_derivatives(db: "Database", package_path: str) -> None:
     try:
         from fichero_server.execution import jobs
         from fichero_server.importers.derivatives import queue_derivatives
-        from fichero_server.models import Document, Status
-
-        stranded = db.query(Document, status=Status.pending)
+        # Of each pending page only what the re-queue asks about, never its text whole (`Database.pending_document_stubs`).
+        stranded = db.pending_document_stubs()
         if stranded:
             logger.info("Resuming derivatives for %d pending document(s)", len(stranded))
             with jobs.not_what_was_deleted():

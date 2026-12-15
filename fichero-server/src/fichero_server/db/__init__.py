@@ -3952,6 +3952,18 @@ class Database(DatabaseEmbeddingMixin):
         )
         return self._field_records(model, fields, rows, columns)
 
+    def pending_document_stubs(self) -> list[SimpleNamespace]:
+        """What the open's re-queue reads of every pending document: its id, file type, metadata, and in `page_content`
+        the first character of its text (empty or None when it has none), never the text whole."""
+        from fichero_server.models import Document
+
+        fields = ("id", "file_type", "metadata", "page_content")
+        rows, columns = self._fields_fetch(
+            "SELECT id, file_type, metadata, substr(page_content, 1, 1) AS page_content FROM documents WHERE status = $status",
+            {"status": "pending"},
+        )
+        return self._field_records(Document, fields, rows, columns)
+
     def query_fields_in(self, model: Type[BaseModel], fields: Sequence[str], column: str, values) -> list[SimpleNamespace]:
         """`query_fields` for the rows whose `column` is one of `values`, chunked as `query_in` is."""
         for name in (*fields, column):
