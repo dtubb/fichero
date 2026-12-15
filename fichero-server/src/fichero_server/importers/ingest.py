@@ -242,27 +242,52 @@ def _resolve_default_db() -> Any:
     return candidate if hasattr(candidate, "save") else None
 
 
-def _attach_subtitle_file(doc: Document, recording: Path) -> None:
-    """A `.srt`, `.vtt` or `.sbv` of the recording's own name beside it becomes the recording's text (the
-    dialog) and a transcript artifact of its timecoded segments (#975)."""
-    from fichero_server.loaders.transcript_loader import TRANSCRIPT_SUFFIXES, parse_transcript, transcript_text
+def _transcript_beside(recording: Path) -> "tuple[Path, list[dict]] | None":
+    """The transcript file of the recording's own name beside it, with its timecoded segments (#975): a `.sbv`,
+    `.srt` or `.vtt`, else a `.json` of segments with their speakers (diarization). The first that holds a segment."""
+    from fichero_server.loaders.transcript_loader import TRANSCRIPT_SUFFIXES, parse_transcript
 
-    for suffix in sorted(TRANSCRIPT_SUFFIXES):
+    for suffix in (*sorted(TRANSCRIPT_SUFFIXES), ".json"):
         sibling = recording.with_suffix(suffix)
         if not sibling.is_file():
             continue
         try:
             segments = parse_transcript(sibling.read_text(encoding="utf-8-sig"), suffix)
-        except (OSError, UnicodeDecodeError) as exc:
-            logger.warning("Unreadable subtitle file %s: %s", sibling, exc)
+        except (OSError, ValueError, TypeError) as exc:  # not UTF-8, not JSON, or JSON of another shape
+            logger.warning("Unreadable transcript file %s: %s", sibling, exc)
             continue
         if segments:
-            doc.page_content = transcript_text(segments)
-            doc.metadata["transcript_source"] = sibling.name
-            doc.metadata["_pending_artifacts"] = [
-                {"artifact_type": "transcript", "content": doc.page_content, "data": {"segments": segments}}
-            ]
-            return
+            return sibling, segments
+    return None
+
+
+def _attach_subtitle_file(doc: Document, recording: Path) -> None:
+    """The transcript file beside the recording becomes the recording's text (the dialog) and a transcript
+    artifact of its timecoded segments (#975)."""
+    from fichero_server.loaders.transcript_loader import transcript_text
+
+    if found := _transcript_beside(recording):
+        sibling, segments = found
+        doc.page_content = transcript_text(segments)
+        doc.metadata["transcript_source"] = sibling.name
+        doc.metadata["_pending_artifacts"] = [
+            {"artifact_type": "transcript", "content": doc.page_content, "data": {"segments": segments}}
+        ]
+
+
+def _is_attached_transcript(path: Path) -> bool:
+    """``path`` is the transcript file a recording of its name beside it takes as its text, so a folder import
+    does not also make a document of it."""
+    from fichero_server.loaders.transcript_loader import TRANSCRIPT_SUFFIXES
+
+    if path.suffix.lower() not in TRANSCRIPT_SUFFIXES | {".json"}:
+        return False
+    for suffix, file_type in _FILE_TYPE_MAP.items():
+        if file_type in (FileType.audio, FileType.video) and path.with_suffix(suffix).is_file():
+            found = _transcript_beside(path.with_suffix(suffix))
+            if found and found[0] == path:
+                return True
+    return False
 
 
 def _no_text_reason(path: Path, file_type: "FileType") -> str | None:
@@ -1847,6 +1872,7 @@ def _is_sidecar_file(path: Path) -> bool:
         or name.endswith(".entities.json")
         or name.endswith(".renditions.json")
         or (suffix == ".json" and path.with_suffix("").is_file())
+        or _is_attached_transcript(path)
     )
 
 
