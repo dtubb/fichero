@@ -306,7 +306,7 @@ STALL_SECONDS = 60.0
 #: 233-char page on 2026-10-16 (#5807). While one is running the watchdog says what it is doing and looks again;
 #: past this ceiling with still no finish it is a hang and reports the stall.
 BUSY_CEILING_SECONDS = 900.0
-#: Per library, each embed in flight (the pool runs two at once) -> (label, start). One slot per library let the
+#: Per library, each embed or page picture in flight (the pool runs two at once) -> (label, start). One slot per library let the
 #: first embed to finish clear the mark while the other still ran.
 _busy: dict[str, dict[int, tuple[str, float]]] = {}
 _busy_tokens = itertools.count()
@@ -621,10 +621,17 @@ def _embedding(library: str | None):
     if library is None:
         yield
         return
-    library = _key(library)
     from fichero_server.db.embeddings import embedder_loaded
 
-    label = "Embedding a page" if embedder_loaded() else "Loading the search model"
+    with _in_flight(library, "Embedding a page" if embedder_loaded() else "Loading the search model"):
+        yield
+
+
+@contextlib.contextmanager
+def _in_flight(library: str, label: str):
+    """Mark one piece of this queue's work as in flight under ``label``: while it is younger than
+    ``BUSY_CEILING_SECONDS`` the watchdog shows the label and calls no stall."""
+    library = _key(library)
     token = next(_busy_tokens)
     with _progress_lock:
         _busy.setdefault(library, {})[token] = (label, time.monotonic())
@@ -987,7 +994,9 @@ def _thumbnail_stage_body(doc_id: str, library: str, ends_the_page: list[bool]) 
                 raise SourceMissing(source_error)
             return None
         try:
-            thumb = ensure_thumbnail(doc, package_path=Path(library), db=db)
+            # A very large image takes longer than the stall deadline to decode (#5183): work, not a stall.
+            with _in_flight(library, "Making a page picture"):
+                thumb = ensure_thumbnail(doc, package_path=Path(library), db=db)
             if thumb is None:
                 error = "Thumbnail generation produced no image"
         except Exception as exc:
