@@ -276,6 +276,39 @@ def test_import_file_sends_multipart(tmp_path):
     assert b"note.txt" in seen[0].content
 
 
+def test_import_folder_sends_one_request_with_each_files_path_inside_the_folder(tmp_path):
+    """A folder goes to the engine as one upload, each part named by its path inside the folder (#4579)."""
+    top = tmp_path / "Letters"
+    (top / "sub").mkdir(parents=True)
+    (top / "a.txt").write_text("a")
+    (top / "sub" / "a.txt").write_text("another a")
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"documents": [], "failed": {}, "folder_id": "folder-9"})
+
+    answer = _client(handler).import_folder(top, [top / "a.txt", top / "sub" / "a.txt"], parent_id="p1")
+
+    assert answer["folder_id"] == "folder-9"
+    assert len(seen) == 1
+    assert seen[0].url.path == "/api/documents/import-batch"
+    assert dict(seen[0].url.params) == {"parent_id": "p1"}
+    assert b'filename="Letters/a.txt"' in seen[0].content
+    assert b'filename="Letters/sub/a.txt"' in seen[0].content
+    assert b"another a" in seen[0].content
+
+
+def test_import_folder_refuses_a_file_outside_the_folder(tmp_path):
+    top = tmp_path / "Letters"
+    top.mkdir()
+    stray = tmp_path / "stray.txt"
+    stray.write_text("s")
+
+    with pytest.raises(FicheroError, match="stray.txt is not inside"):
+        _client(lambda request: httpx.Response(500)).import_folder(top, [stray])
+
+
 def test_import_file_raises_when_the_engine_refuses_the_file(tmp_path):
     sample = tmp_path / "note.txt"
     sample.write_text("hello")
