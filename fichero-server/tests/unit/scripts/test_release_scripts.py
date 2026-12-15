@@ -398,13 +398,20 @@ def test_a_public_release_posts_only_the_dev_build_as_fichero_dev_dmg() -> None:
 def test_create_release_dry_run_needs_no_git_checkout(tmp_path: Path) -> None:
     """The gate runs the suite from a copy of the tree with no .git: the dry run only prints, so it must still end 0."""
     shutil.copytree(SCRIPTS_DIR, tmp_path / "scripts")
-    shutil.copytree(REPO_ROOT / "fichero", tmp_path / "fichero", ignore=shutil.ignore_patterns("*.xcassets", "*.swift"))
+    # No Swift source and no SwiftPM or Xcode build output: the dry run proves the script's plan, not a compile, and a
+    # built checkout's .build / CompilationCache.noindex once filled the disk when copied here (#7768).
+    shutil.copytree(
+        REPO_ROOT / "fichero", tmp_path / "fichero",
+        ignore=shutil.ignore_patterns("*.xcassets", "*.swift", ".build", "build", "DerivedData", "*.noindex"),
+    )
     result = subprocess.run(
         ["bash", str(tmp_path / "scripts" / "create-github-release.sh"), "--dry-run"],
         capture_output=True, text=True, cwd=str(tmp_path), env={**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)},
     )
     assert result.returncode == 0, f"rc={result.returncode}\nstdout: {result.stdout}\nstderr: {result.stderr}"
     assert "[DRY RUN]" in result.stdout
+    size = sum(f.stat().st_size for f in tmp_path.rglob("*") if f.is_file())
+    assert size < 200 * 1024 * 1024, f"the dry run's tree grew to {size // (1024 * 1024)} MB (budget 200 MB, #7768)"
 
 
 # ---------------------------------------------------------------------------
