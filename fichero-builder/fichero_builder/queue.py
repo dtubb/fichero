@@ -1495,6 +1495,13 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 alert(lane["id"], s["step"], f"sent {SENT_H[0]:g} h ago with no word from the session", str(journal.STATE / "journal.jsonl"), ["retry", "park"])
                 store(lane)
             return True
+        if str(row.get("waiting") or "").startswith("BLOCKED:"):
+            # local.speed.blocked-is-set-aside (#7762): the worker ended with `BLOCKED: <step or issue>: <what is missing>`: work that has not
+            # landed, not a question. No ask alert: the step is parked behind its lane's other steps and the hourly parked sweep takes it up
+            _park(lane, s, row["waiting"])
+            journal.append("auto", rule="blocked-parks", lane=lane["id"], step=s["step"], detail=f"the worker named a precondition that has not landed: parked, no alert: {row['waiting'][:200]}")
+            store(lane)
+            return True
         if row.get("waiting") and s.get("waiting") and same_blocker(s["waiting"], row["waiting"]):
             # local.speed.repeat-waiting-is-not-retried: the unanswered question again: its text joins the first alert's file, the step is parked, no new alert
             q = journal.STATE / f"question-{lane['id']}-{s['step']}.txt"

@@ -207,6 +207,11 @@ def remote_procs(ssh, cfg, host: str, worktree, name: str, pinned=None) -> Procs
 
 
 WAITING = re.compile(r"^WAITING:[ \t]*(\S.*)$", re.M)  # #6855: a worker's end line when it needs an answer, not more work
+BLOCKED = re.compile(r"^BLOCKED:[ \t]*(\S.*)$", re.M)  # #7762: a worker's end line when the step needs work that has not landed: set aside, no question for a person
+PINNED_RED = "pinned-checks:"  # how a prediction that is red only for a pinned file or a changed test starts (_predict_red)
+PINNED_WORDS = ("Your DONE changes a file the check pins, or a test (below). If the step needs exactly this change, end your turn with the same DONE line "
+                "again: the manager approves it at the check, so do not ask and do not wait. If the step does not need it, put the file back, commit, "
+                "and end your turn with the DONE line:\n")
 RUNNING = re.compile(r"\bstill (?:running|executing)\b|\bin the background\b", re.I)  # local.speed.waiting-on-a-running-command-is-nudged: a turn's last text saying a command has not finished
 RUNNING_NUDGE = "Your turn ended while a command was still running: run it in the foreground, wait for it, then end your turn with the exact line DONE {sha}"
 DONE = re.compile(r"^DONE ([0-9a-f]{7,40})\b", re.M)  # the brief's end line: DONE <short sha of the branch head>
@@ -383,6 +388,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     rules_bad = False  # the last read of the rules failed (one alert per spell)
     ended_ticks = 0  # ticks a delivered message's turn ended with no DONE, WAITING or handoff line (local.run.turn-ended-without-done-alerts)
     predicts = 0  # DONEs sent back for a predicted red in this run
+    pinned_told = False  # #7762: the worker heard once that its pinned diff is the manager's to approve; its next DONE with only that red stands
     running_nudged = False  # the one "run it in the foreground" nudge of this step
     unsaid, nudged = 0, False  # ticks idle with the branch moved and no good DONE line (defect 2: a worker that commits and never says it)
     outstanding, sent_turn = (outstanding if attach else True), -1  # feed: a step is out; and the turn it went in at, so the last step's DONE text is not read as this one's
@@ -466,18 +472,26 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 head = procs.head() or head  # #7313: the prediction may have rewritten trailers, so the step is recorded at the new head
             except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as e:  # ruff off the PATH, no harness.toml key, git: the ladder judges
                 journal.append("watch", task=name, what=f"predict failed: {type(e).__name__}: {e}"[:300])
+        if red.startswith(PINNED_RED) and pinned_told:  # #7762: a pinned diff is the manager's call at the check, never a round of asking
+            journal.append("watch", task=name, what=f"predicted red is a pinned diff the worker stands by: the DONE goes to the check: {red[:200]}")
+            red = ""
         if red:  # local.speed.worker-predicts-red-before-done: the session fixes it, the ladder is not spent
             predicts += 1
             words = f"Your DONE is red under the ladder's cheap rungs (merge commits, the pinned guards, ruff); fix it, commit, and end your turn with the DONE line again:\n{red}"
+            if red.startswith(PINNED_RED):
+                pinned_told, words = True, PINNED_WORDS + red
             journal.append("watch", task=name, what=f"predicted red: {red[:200]}")
             procs.tell(pane, words)
             sent["at"], sent["text"] = now, state.get("last_text", "")
+            continue
+        if idle and not m and feed is not None and (w := BLOCKED.search(state.get("last_text", ""))):
+            step_done(head, head != base, waiting=f"BLOCKED: {w.group(1)[:480]}")  # #7762: the queue sets the step aside (parked), with no ask alert
             continue
         if idle and not m and feed is not None and (w := WAITING.search(state.get("last_text", ""))):
             step_done(head, head != base, waiting=w.group(1)[:500])  # #6855: the queue raises the ask alert from this row; the session stays
             continue
         ended = (hook_turn(name, sent["at"]) or (state.get("last_text", "") if idle else "")) if feed is not None and outstanding and delivered else ""
-        if ended and not DONE.search(ended) and not WAITING.search(ended) and HANDOFF_READY not in ended:
+        if ended and not DONE.search(ended) and not WAITING.search(ended) and not BLOCKED.search(ended) and HANDOFF_READY not in ended:
             hd = procs.head()
             tail = ended.strip()[-300:]
             if not running_nudged and RUNNING.search(tail) and not tail.endswith("?"):

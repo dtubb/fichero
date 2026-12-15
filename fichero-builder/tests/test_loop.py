@@ -1917,6 +1917,22 @@ def test_a_worker_that_ends_with_waiting_is_one_ask_alert_with_the_question_and_
     assert len(_alerts()) == 1, "the waiting step raises no second alert"
 
 
+def test_a_worker_that_ends_with_blocked_is_set_aside_with_no_alert_and_its_lane_goes_on(state):
+    """local.speed.blocked-is-set-aside (#7762): `BLOCKED: <step or issue>: <what is missing>` names work that has not landed, not a
+    question: the step is parked as `_park` parks any step (behind the lane's steps that do not wait for it; the hourly parked sweep
+    takes it up) and no ask alert is raised."""
+    lane(state)
+    fake = Fake()
+    fake.procs.row = lambda ln: ({"moved": False, "waiting": "BLOCKED: m0/0.9: the route it extends has not landed"} if ln["seq"] in fake.seqs and len(fake.seqs) == 1 else None)
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    assert _alerts() == [], "no question for a person"
+    st = steps()
+    assert st["1.1"]["state"] == "parked" and st["1.1"]["why"].startswith("BLOCKED: m0/0.9")
+    assert st["1.2"]["state"] == "queued" and fake.landed_calls == []
+    (row,) = [r for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "blocked-parks"]
+    assert row["step"] == "1.1"
+
+
 def test_a_send_back_of_a_question_with_no_answer_is_refused_and_with_one_the_answer_reaches_the_session(state):
     _waiting(state)
     (a,) = _alerts()
