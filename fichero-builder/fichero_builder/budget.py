@@ -34,7 +34,8 @@ def machine() -> dict:
 
 
 SWAP_MB_MAX = 4096  # over this the swap is LOOKED at (swap_tight); alone it refuses nothing (#7762). ponytail: one bound for the Pro and every runner
-SWAP_MB_HARD = 16384  # over this the machine takes no new work whatever its pressure says: true thrashing
+SWAP_MB_HARD = 32768  # over this the machine takes no new work whatever its pressure says: true thrashing (2026-12-13/14: the 16 GB Pro
+# tester sat at 16 to 19 GB of swap in use, steady, for most of its fit hours, so 16 GB would have kept it out half the time)
 SWAP_GROWTH_MB = 256  # swap over SWAP_MB_MAX that grew by more than this since the reading before: it is swapping now
 PRESSURE = {"1": "normal", "2": "warn", "4": "critical"}  # kern.memorystatus_vm_pressure_level (memory_pressure's text never says "warn")
 

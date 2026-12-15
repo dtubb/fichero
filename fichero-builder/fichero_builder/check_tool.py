@@ -106,6 +106,7 @@ class Config:
     reuse_fix_verdicts: bool = False    # local.check.fix-round-reuses-verdicts: a fix commit keeps the green rungs it cannot change; off = every rung runs
     slots_from_runners: bool = False    # local.flow.check-slots-from-runners: count the ladder slots each tick from the runners' rows, `parallel` a ceiling; off = `parallel`
     slots_per_runner: int = 1           # the slots one [check].remote entry gives while it is fit
+    runner_hours: dict = field(default_factory=dict)  # {ssh host: "HH:MM-HH:MM"} (#7762): outside its hours the runner takes no new check, build or Swift run; unlisted = always
     runner_max_load: float = 1.0        # 1-minute load per core above this: the runner gives no slot
     runner_min_free_ram_gb: float = 4   # less free memory than this: the runner gives no slot
     parallel_builds: bool = False       # local.speed.mac-and-ios-builds-side-by-side: the Mac build and `build_ios` run at once on the build runner, each under its own locks; off = one after the other
@@ -198,6 +199,7 @@ def load(root) -> Config:
         rungs=tuple(c.get("rungs", d.rungs)), rung=tuple(dict(x) for x in c.get("rung", d.rung)),
         parallel=max(1, int(c.get("parallel", d.parallel))), auto=_auto_rules(c.get("auto", ())),
         reuse_fix_verdicts=bool(c.get("reuse_fix_verdicts", d.reuse_fix_verdicts)), slots_from_runners=bool(c.get("slots_from_runners", d.slots_from_runners)), slots_per_runner=int(c.get("slots_per_runner", d.slots_per_runner)),
+        runner_hours=_runner_hours(c.get("runner_hours", {})),
         runner_max_load=float(c.get("runner_max_load", d.runner_max_load)), runner_min_free_ram_gb=float(c.get("runner_min_free_ram_gb", d.runner_min_free_ram_gb)),
         parallel_builds=bool(c.get("parallel_builds", d.parallel_builds)), parallel_swap_gb=float(c.get("parallel_swap_gb", d.parallel_swap_gb)),
         machines=machines_.declared(doc))
@@ -582,11 +584,18 @@ def _runners(cfg: Config) -> tuple:
     return cfg.remotes or ((cfg.remote,) if cfg.remote else ())
 
 
+def _ring(cfg: Config) -> tuple:
+    """The runners the ladder slots are dealt over: `[check].remote` without those outside their `[check].runner_hours` (#7762); all of
+    them when that leaves none."""
+    r = _runners(cfg)
+    return tuple(x for x in r if not out_of_hours(cfg, x)) or r
+
+
 def _runners_for_slot(cfg: Config) -> tuple:
     """The runners in the order THIS thread's ladder tries them: started at its ladder slot's own runner (slot i, runner i mod n).
     2026-11-27: every ladder tried [check].remote in the same order, so all four slots queued on the first runner that answered
     (the iMac's first gate dir, behind its heavy lock) while imac:~/fichero-gate2 and m4 had no run all day."""
-    r = _runners(cfg)
+    r = _ring(cfg)
     if not r:
         return r
     i = SLOT[0] % len(r)
@@ -602,7 +611,7 @@ def _runners_for_slot(cfg: Config) -> tuple:
 
 def _owned(cfg: Config) -> set:
     """The runners the OTHER held ladder slots start on (slot i, runner i mod n): busy for this thread."""
-    r = _runners(cfg)
+    r = _ring(cfg)
     return {r[j % len(r)] for j in HELD if j != SLOT[0]} if r else set()
 
 
@@ -795,6 +804,29 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     return row
 
 
+HOURS = re.compile(r"([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)")
+
+
+def _runner_hours(table) -> dict:
+    """`[check].runner_hours` as read: {ssh host: "HH:MM-HH:MM"}; anything else refuses the rules file."""
+    if not isinstance(table, dict) or any(not isinstance(v, str) or not HOURS.fullmatch(v) for v in table.values()):
+        raise ValueError(f'harness.toml [check].runner_hours: each entry is host = "HH:MM-HH:MM" (got {table!r})')
+    return dict(table)
+
+
+def out_of_hours(cfg: Config, runner: str, now: float | None = None) -> str:
+    """local.flow.runner-hours (#7762, owner 2026-12-14: the MacBook Pro is a runner while nobody works on it): why `runner` (a host or a
+    `host:dir` entry) takes no NEW work now, or "". `[check].runner_hours` names a host's window in this Mac's local time, e.g.
+    `"pro-tester" = "21:00-07:00"` (a window may pass midnight); a host not named is always in its hours. What already runs there finishes."""
+    span = cfg.runner_hours.get(runner.partition(":")[0])
+    if not span:
+        return ""
+    h1, m1, h2, m2 = map(int, HOURS.fullmatch(span).groups())
+    t = time.localtime(time.time() if now is None else now)
+    a, b, cur = h1 * 60 + m1, h2 * 60 + m2, t.tm_hour * 60 + t.tm_min
+    return "" if ((a <= cur < b) if a < b else (cur >= a or cur < b)) else f"outside its hours {span}"
+
+
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
     # `tick_s` is the loop's measured interval between ticks (#7760), at most ROUTE_ROW_S / 3: a row's age limit never passes ROUTE_ROW_S.
     """local.flow.check-slots-from-runners: the ladders that may run at once, from each runner's latest row (`rows`: runner -> row
@@ -808,16 +840,18 @@ def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[in
         if r is None or now - r.get("at", 0) >= limit:
             why[name] = "no row in three ticks"
         else:
-            why[name] = runner_unfit(r, cfg) or f"counts {cfg.slots_per_runner}"
+            why[name] = runner_unfit(r, cfg, now) or f"counts {cfg.slots_per_runner}"
     n = sum(cfg.slots_per_runner for w in why.values() if w.startswith("counts"))
     return max(1, min(n, cfg.parallel)), why
 
 
-def runner_unfit(r: dict, cfg: Config) -> str:
-    """Why a runner's latest row does not fit a heavy run ("" when it does): unreachable, its load per core over `runner_max_load`,
+def runner_unfit(r: dict, cfg: Config, now: float | None = None) -> str:
+    """Why a runner's latest row does not fit a heavy run ("" when it does): outside its `[check].runner_hours` (out_of_hours), unreachable, its load per core over `runner_max_load`,
     free memory under `runner_min_free_ram_gb`, free disk under `remote_min_free_gb`, free `/tmp` under `TMP_MIN_FREE_GB`, no swap
     reading, memory pressure critical, or swap that budget.swap_tight calls tight (#7762: over SWAP_MB_MAX WITH memory pressure or
     growth since the row before, or over SWAP_MB_HARD; the total in use alone refuses nothing)."""
+    if late := out_of_hours(cfg, r.get("runner", ""), now):
+        return late
     if not r.get("reachable"):
         return f"unreachable: {r.get('detail', '')}"
     if r["load"] / max(1, r["cores"]) > cfg.runner_max_load:
@@ -880,7 +914,7 @@ def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | Non
             why[name] = f"no row in {ROUTE_ROW_S} s"
         elif _dead(name):
             why[name] = "marked down"
-        elif w := runner_unfit(r, cfg):
+        elif w := runner_unfit(r, cfg, now):
             why[name] = w
         elif gui and r.get("gui") is not True:
             why[name] = f"no unlocked GUI session of its ssh user: {r.get('gui_why') or 'no GUI reading'}"
@@ -3880,8 +3914,14 @@ def _build_hosts(cfg: Config, hour: int | None = None) -> tuple:
         a, b = cfg.night_hours
         h = time.localtime().tm_hour if hour is None else hour
         if (a <= h < b) if a < b else (h >= a or h < b):
-            return by_idleness(tuple(cfg.night_build_remotes), cfg)
-    return by_idleness(tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ()), cfg)
+            return by_idleness(_in_hours(cfg, tuple(cfg.night_build_remotes)), cfg)
+    return by_idleness(_in_hours(cfg, tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ())), cfg)
+
+
+def _in_hours(cfg: Config, hosts: tuple) -> tuple:
+    """`hosts` without the runners outside their `[check].runner_hours` (#7762); all of them when that would leave none, so a Swift run
+    is never NOT RUN for the clock alone."""
+    return tuple(h for h in hosts if not out_of_hours(cfg, h)) or hosts
 
 
 def _swift_here(root, cfg: Config, cmd: tuple, timeout_s: float | None) -> dict | None:
