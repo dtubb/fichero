@@ -2071,7 +2071,7 @@ def _build_env_red(host: str, name: str, why: str) -> None:
     """Called just after the env-red's journal row is written. The count is read from the journal (each ladder is its own process), the
     consecutive env-reds of that runner since its last build that ran: the third raises one alert naming the runner and the last error
     (the build then runs here, as before, but no longer quietly)."""
-    rows = journal.read()
+    rows = journal.rows()
     start, run = 0, 0  # `start`: where this runner's streak began (after its last build that ran); `run`: its env-reds since
     for i, r in enumerate(rows):
         if r.get("event") == "check" and r.get("runner") == host and r.get("state") in _BUILD_RAN:
@@ -3195,7 +3195,7 @@ APPROVED_LABEL = "security-waiver-approved"
 def _rung_alert(name: str, detail: str) -> None:
     """A rung's alert, in the queue's shape (id, lane `harness`, step `rung-<name>`, what) so the console can answer it (#6589: 69
     id-less rows could never be dismissed). One open alert per rung and text: a check that says the same again adds nothing."""
-    rows = journal.read()
+    rows = journal.rows()
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     step, what = f"rung-{name}", detail[:300]
     if any(r.get("event") == "alert" and r.get("step") == step and r.get("what") == what and r.get("id") not in answered for r in rows):
@@ -3730,7 +3730,7 @@ def other_runner(cfg: Config, skip: frozenset | set = frozenset()) -> str:
 def swift_faulted_today() -> set:
     """The runners whose last swift-tests check row today is NOT RUN for a runner fault (`runner_fault`, set by swift_tests)."""
     today, last = time.strftime("%Y-%m-%d"), {}
-    for r in journal.read():
+    for r in journal.rows():
         if r.get("event") == "check" and r.get("rung") == "swift-tests" and r.get("runner") and r.get("ts", "").startswith(today):
             last[r["runner"]] = r.get("state") == "not-run" and bool(r.get("runner_fault"))
     return {h for h, fault in last.items() if fault}
@@ -3746,7 +3746,7 @@ def swift_benched(now: float | None = None) -> dict:
     or a fit canary there newer than the fault row (2026-12-09: the canary passed twice and the bench held the train back)."""
     now = time.time() if now is None else now
     last = {}
-    for r in journal.read():
+    for r in journal.rows():
         if r.get("event") == "check" and r.get("rung") == "swift-tests" and r.get("runner"):
             last[r["runner"].partition(":")[0]] = r
     out, canaries = {}, swift_canary_read()  # a fit canary newer than the fault is a real Swift run there: the bench is lifted
@@ -4112,7 +4112,7 @@ def swift_held_lately(now: float | None = None, within: float = SWIFT_PROBE_S) -
     `within` seconds (SWIFT_PROBE_S by default) ago, "" otherwise. 2026-12-06 08:21-12:47: eight probe trains ran their Python rungs for 20-30 min each only to hold
     there; the base probe asks the same question in seconds and ends the down fact when a case runs."""
     now = time.time() if now is None else now
-    r = next((r for r in reversed(journal.read()) if r.get("event") == "check" and r.get("rung") == "swift-tests"), {})
+    r = next((r for r in reversed(journal.rows()) if r.get("event") == "check" and r.get("rung") == "swift-tests"), {})
     if r.get("state") != "not-run" or not str(r.get("reason", "")).startswith(SWIFT_HELD):
         return ""
     try:

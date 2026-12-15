@@ -64,3 +64,20 @@ def test_the_landing_view_answers_at_once_and_is_worked_out_in_the_background(tm
     finally:
         gate.set()
         srv.shutdown()
+
+
+def test_rows_leaves_out_the_runner_slots_and_tick_rows_and_parses_only_new_lines(tmp_path, monkeypatch):
+    """#7762: the loop parsed the whole journal three to five times a tick for an alert's number, the watchdog and a lane's median;
+    `runner`, `slots` and loop `tick` rows were 74% of its bytes. journal.rows() never parses those and reads only what was appended."""
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    journal.append("runner", runner="imac:~/g", reachable=True)
+    journal.append("slots", slots=2, runners={})
+    journal.append("loop", state="tick", lanes=["a 1/2"], busy=True)
+    journal.append("loop", state="restarted")
+    journal.append("alert", id="a-1", lane="a", step="1", what='it said "event": "runner" in its text')
+    journal.append("check", rung="swift-tests", runner="imac:~/g", state="not-run")
+    assert [(r["event"], r.get("state")) for r in journal.rows()] == [("loop", "restarted"), ("alert", None), ("check", "not-run")]
+    journal.append("queue", lane="a", step="1", state="sent")
+    journal.append("runner", runner="imac:~/g", reachable=True)
+    assert [r["event"] for r in journal.rows()][-2:] == ["check", "queue"]
+    assert len(journal.read()) == 8 and len(journal.read_cached()) == 8, "the other readers still see every row"

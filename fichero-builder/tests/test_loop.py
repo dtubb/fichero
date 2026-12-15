@@ -44,6 +44,10 @@ def test_a_restart_mid_chain_resumes_the_step_and_never_lands_it_twice(state):
     assert queue.run(fake.procs, workers_n=1, push=True, heartbeat=True, out=lambda s: None) == 0
     assert fake.landed_calls == [("h1.1", True), ("h1.2", True)], "each step landed once"
     assert [r for r in journal.read() if r["event"] == "loop" and r.get("state") == "tick"], "a heartbeat row a tick"
+    tick = [r for r in journal.read() if r["event"] == "loop" and r.get("state") == "tick"][-1]
+    assert isinstance(tick["took"], float) and isinstance(tick["phases"], dict), "#7762: the tick row says how long the tick took and where"
+    text = queue.path().read_text()
+    assert text.count("\n") == len(queue.load()) + 2 and json.loads(text)["lanes"], "#7762: queue.json is one lane a line, by the C encoder"
     assert (journal.STATE / "loop.pid").read_text().strip() == str(os.getpid()), "the loop names itself for the watchdog"
 
 
