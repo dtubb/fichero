@@ -664,7 +664,7 @@ upload_with_watchdog() {
   local log="$1" label="$2" dir="$3" rc=0; shift 3
   guard watchdog --log "$log" --label "$label" --watch "$dir" -- "$@" || rc=$?
   if [ "$rc" -eq 124 ]; then
-    fail_part "export/upload stalled: no output for ${FICHERO_UPLOAD_IDLE_MINUTES:-30} min, killed (log: $log)"
+    fail_part "export/upload stalled: no output, no busy child and no bytes sent for ${FICHERO_UPLOAD_IDLE_MINUTES:-30} min, killed (log: $log)"
   fi
   return "$rc"
 }
@@ -885,7 +885,7 @@ PLIST
   fi
 }
 # Publish right after the DMG is built (release.lane.github-before-testflight): GitHub release,
-# appcast and site first, then the TestFlight parts. A failed publish is FAILED, and they still run.
+# and appcast first (the docs site is its own part after Publish, #7754), then the TestFlight parts. A failed publish is FAILED, and they still run.
 publish_part() {
   # Smoke what is about to ship (release.lane.smoke-before-publish): stapled,
   # mounts read-only, codesign --deep --strict, Gatekeeper, and the stamp.
@@ -907,15 +907,6 @@ publish_part() {
   fi
   "$ROOT_DIR/scripts/create-github-release.sh" "${GITHUB_ARGS[@]+"${GITHUB_ARGS[@]}"}" \
     || fail_part "create-github-release.sh failed"
-  # Site AFTER the GitHub step: create-github-release.sh writes appcast.xml
-  # into the same tubb.ca/apps/fichero/ directory; deploy-site.sh rsyncs with
-  # --delete but excludes appcast.xml, so this order refreshes the site
-  # without touching the just-written feed. FICHERO_SKIP_SITE=1 to opt out.
-  if [ "${FICHERO_SKIP_SITE:-0}" != "1" ]; then
-    echo
-    echo "── Website (docs site → tubb.ca) ──"
-    "$ROOT_DIR/scripts/deploy-site.sh" || fail_part "deploy-site.sh failed"
-  fi
   # The appcast goes live by a Netlify CLI deploy, on every channel: Netlify ignores git pushes on this account,
   # so the committed appcast.xml alone never reached tubb.ca (2026-11-27). FICHERO_SKIP_SITE skips only the docs site.
   echo
@@ -927,7 +918,20 @@ publish_part() {
 if [ "$RUN_GITHUB" = true ]; then
   echo
   echo "── GitHub/Sparkle release ──"
-  run_part Publish publish_part "GitHub release, appcast$([ "${FICHERO_SKIP_SITE:-0}" = 1 ] || echo ' and site'), live appcast verified"
+  run_part Publish publish_part "GitHub release, appcast, live appcast verified"
+fi
+
+# The docs site is its own part after Publish (#7754): a failed deploy-site.sh is a FAILED "Site" row, named and texted, but
+# Publish stays OK and update-main runs. create-github-release.sh wrote appcast.xml into the same tubb.ca/apps/fichero/
+# directory and deploy-site.sh rsyncs with --delete but excludes appcast.xml, so running after Publish leaves the feed alone.
+# FICHERO_SKIP_SITE=1 to opt out.
+site_part() {
+  echo
+  echo "── Website (docs site → tubb.ca) ──"
+  "$ROOT_DIR/scripts/deploy-site.sh" || fail_part "deploy-site.sh failed"
+}
+if [ "$RUN_GITHUB" = true ] && [ "${FICHERO_SKIP_SITE:-0}" != "1" ] && grep -q "^Publish	OK	" "$FICHERO_RELEASE_SUMMARY"; then
+  run_part Site site_part "docs site deployed"
 fi
 
 # Every release updates main (owner 2026-11-16, release.lane.release-updates-main): once Publish is OK,
