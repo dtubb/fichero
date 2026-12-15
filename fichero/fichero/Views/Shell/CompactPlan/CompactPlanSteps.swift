@@ -1,23 +1,5 @@
 import Foundation
 
-/// The five views of a research folder's Plan, in the order a swipe moves
-/// through them on the iPhone (`research.ios.drill-then-swipe`).
-enum CompactPlanView: CaseIterable, Equatable {
-    case leads, searches, sources, staged, changes
-}
-
-/// A screen in the compact drill of a research folder.
-enum CompactPlanStep: Equatable {
-    /// The folder's Items; its first row is Plan.
-    case folderItems
-    /// One Plan view's list.
-    case plan(CompactPlanView)
-    /// A Plan row's detail.
-    case rowDetail(CompactPlanView)
-    /// The Source of a row that stands for a document.
-    case source
-}
-
 enum CompactPlanSteps {
     /// Plan pushes the Leads list.
     static func openPlan() -> CompactPlanStep { .plan(.leads) }
