@@ -13,7 +13,13 @@ from pathlib import Path
 from typing import Any
 
 from fichero_server.core.naturalsort import natural_key
-from fichero_server.llm.catalogue_lint import FOLDER_DESCRIPTION_MAX_WORDS, MAX_WORDS, cut_to_cap, other_language_markers
+from fichero_server.llm.catalogue_lint import (
+    FOLDER_DESCRIPTION_MAX_WORDS,
+    MAX_WORDS,
+    cut_to_cap,
+    markers,
+    other_language_markers,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -121,23 +127,21 @@ def _material(db: Any, folder: Any, child_folders: list[Any], leaves: list[Any])
     return "\n\n".join(parts)
 
 
-def description_prompt(language: str, max_words: int, version: int = 5) -> str:
-    """The folder description prompt for a description written in `language`, its uncertainty and illegible markers in that
-    language (#6277). Versions before 5 name no marker of their own and are rendered as they were."""
-    from fichero_server.llm.catalogue_lint import markers
+def description_prompt(language: str, max_words: int) -> str:
+    """The folder description prompt (v5) for a description written in `language`, its uncertainty and illegible markers
+    in that language (#6277)."""
     from fichero_server.llm.prompts import get_prompt
 
-    fields: dict[str, Any] = {"output_language": language, "max_words": max_words}
-    if version >= 5:
-        fields["uncertain_marker"], fields["illegible_marker"] = markers(language)
-    return get_prompt("catalogue", "folder_description", version=version).render(**fields)
+    uncertain, illegible = markers(language)
+    return get_prompt("catalogue", "folder_description", version=5).render(
+        output_language=language, max_words=max_words, uncertain_marker=uncertain, illegible_marker=illegible)
 
 
 async def _write(material: str, config: Any, language: str, max_words: int, flags: list[str]) -> str:
     from fichero_server.llm import chat_with_fallback
     from fichero_server.llm.catalogue_lint import enforce
 
-    system = description_prompt(language, max_words, version=5)
+    system = description_prompt(language, max_words)
 
     async def call(note: str = "") -> str:
         return (await chat_with_fallback(material, config=config, system=system + ("\n\n" + note if note else ""),
