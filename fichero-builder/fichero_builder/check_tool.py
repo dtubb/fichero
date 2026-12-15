@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import contextvars
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 import difflib
@@ -72,6 +73,7 @@ class Config:
     build_timeout_s: float = 1800
     swift_core_timeout_s: float = 2400  # the host-less Swift rung's own budget (a cold build is about ten minutes); 0 = build_timeout_s
     build_lock: str = ""                # a lock file: one build at a time on the machine ("" = no lock)
+    build_lock_per_runner: bool = False # local.speed.swift-runs-side-by-side (#7762): one build at a time per build runner entry and stable tree, not per machine; off = one at a time
     build_tree: str = ""                # a STABLE worktree path the build runs in, so xcodebuild is incremental ("" = the scratch tree)
     daily_tests: tuple = ()  # test files run once a day on the loop's checkout (every tree-scanning guardrail test, 2026-11-08)
     daily_builds: dict = field(default_factory=dict)  # {name: xcodebuild argv}: once a day on build_remote, never here (#6390)
@@ -188,7 +190,7 @@ def load(root) -> Config:
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         bound_exclude=tuple(c.get("bound_exclude", d.bound_exclude)), max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)),
-        build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
+        build_lock=c.get("build_lock", d.build_lock), build_lock_per_runner=bool(c.get("build_lock_per_runner", d.build_lock_per_runner)), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), tests_by_reach=bool(c.get("tests_by_reach", False)), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
         swift_canary_max_age_min=int(c.get("swift_canary_max_age_min", d.swift_canary_max_age_min)),
@@ -962,7 +964,7 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False, rows_only: bool = Fa
     place of a GUI proof, and no relaunch of the proof."""
     if not cfg.build_remote:
         return cfg
-    pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote, gui=gui)
+    pick = route(argv, cfg, kind, busy={*_owned(cfg), *_build_busy(cfg)}, heavy_=True, otherwise=cfg.build_remote, gui=gui)
     if pick and pick not in (_build_hosts(cfg) or (cfg.build_remote,)):  # 2026-12-06: the least-loaded check runner took the Swift run on the M4,
         pick = ""  # which [check].build_remotes had dropped (4694 failures, then it went off the network): Swift goes only where build_remotes says
     if not (gui or rows_only):
@@ -2028,8 +2030,10 @@ def _build_both(root, changed: list[str], cfg: Config) -> dict:
         _KEY[0], SLOT[0] = key, slot  # per-thread state of the ladder this thread works for
         return _build_one(root, changed, ios_cfg, tuple(cfg.build_ios), "build-ios")
 
-    with build_lock(cfg):
-        if cfg.build_tree:  # one at a time: a second `worktree add` beside a checkout is not safe
+    if cfg.build_lock_per_runner:  # #7762: each build takes its own (runner, tree) lock where it lands; the trees are made under build-tree-git
+        unlocked, ios_cfg = cfg, replace(ios_cfg, build_lock=cfg.build_lock)
+    with contextlib.nullcontext() if cfg.build_lock_per_runner else build_lock(cfg):
+        if cfg.build_tree and not cfg.build_lock_per_runner:  # one at a time: a second `worktree add` beside a checkout is not safe
             _stable_build_tree(root, cfg)
             _stable_build_tree(root, ios_cfg)
         with ThreadPoolExecutor(max_workers=1) as pool:
@@ -2310,7 +2314,8 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         pre = f"(rm -rf {shlex.quote(derived)}/* {shlex.quote(derived)}/.[!.]* 2>/dev/null; true) && {pre}"
     shared = name in SHARED_DERIVED and not keep_git
     proj = _project_blob(src, b) if shared and not clean else ""  # local.train.build-reuses-derived: the derived dir is cleaned when the land base's project file changed
-    if proj and (seen := _state_json_read(DERIVED_PROJECT, {}).get(host)) and seen != proj:
+    dkey = cfg.build_remote if cfg.build_lock_per_runner else host  # per runner entry: each gate dir keeps its own derived data
+    if proj and (seen := _state_json_read(DERIVED_PROJECT, {}).get(dkey)) and seen != proj:
         journal.append("check", state="derived-cleaned", rung=name, runner=host, detail=f"the base's project file changed ({seen[:9]} -> {proj[:9]}): {derived} cleared")
         clean = True
         pre = f"(rm -rf {shlex.quote(derived)}/* {shlex.quote(derived)}/.[!.]* 2>/dev/null; true) && {pre}"
@@ -2319,7 +2324,13 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _built_set(cfg.build_remote, None)
     lock = (f"build-slot-{BUILD_SLOT[0]}.lock" if BUILD_SLOT[0] is not None  # declared machines: the heavy lock is per build slot (#6887)
             else "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock")  # side by side: the iOS compile has its own lock file
-    script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}", wait_s=lock_wait_s,
+    script = f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}"
+    if cfg.build_lock_per_runner and (name in ("ui", WORKER_TEST) or b[-1] in ("test", "test-without-building")):
+        # #7762: the test host is the app (TEST_HOST), one bundle id, one app-support folder and one GUI session per account: two gate dirs of
+        # one account compile side by side but run their tests one at a time, under a lock beside the gate dirs (the account's, not a gate's)
+        script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase.rsplit('/', 1)[0]}/{TEST_HOST_LOCK}", script, wait_s=lock_wait_s,
+                               limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0))
+    script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", script, wait_s=lock_wait_s,
                          limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0))
     timeout_s = (timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0) + LOCK_GRACE_S  # the lock wait has its own limit: the run keeps all of timeout_s
     daily = name in cfg.daily_builds or name == "ios"  # a daily build's log is named so, for the alert's evidence
@@ -2376,7 +2387,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         r["incremental"] = bool(warm and not r.get("retried"))  # a build over kept products, not a cold one
         r["build_s"] = r.get("seconds")
         if r["ok"] and proj:
-            _state_json_write(DERIVED_PROJECT, {**_state_json_read(DERIVED_PROJECT, {}), host: proj})
+            _state_json_write(DERIVED_PROJECT, {**_state_json_read(DERIVED_PROJECT, {}), dkey: proj})
     if r["ok"] and name in WARNING_PLATFORMS and not keep_git and b[-1] != "build-for-testing":  # the baseline counts the app only; the test target is not in it
         _warning_ratchet(Path(src), host, bundle, name, r)
     journal.append("check", state="build-remote", rung=name, runner=host, ok=r["ok"], seconds=r.get("seconds"))
@@ -2392,6 +2403,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
 
 
 WORKER_TEST = "worker-test"
+TEST_HOST_LOCK = "fichero-test-host.lock"  # beside an account's gate dirs: one app-hosted test run at a time per account (build_lock_per_runner)
 WORKER_SUITE = re.compile(r"^[\w.+-]+/[\w.+-]+$")
 
 
@@ -2446,6 +2458,40 @@ def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
 BUILD_YIELD_S = 2.0  # a lane's build rung that took the build lock while a train waits for it lets go and tries again this much later
 
 
+def _build_tree_path(cfg: Config) -> str:
+    """The stable build tree of this Config: `[check].build_tree`; with `build_lock_per_runner` and a remote `build_remote`, one per
+    build runner entry (`<build_tree>-<host-and-dir>`), so two builds on two entries never rewrite one tree (2026-12-06: two trains
+    on the one tree failed on its index.lock)."""
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", cfg.build_remote).strip("-") if cfg.build_lock_per_runner and cfg.build_remote not in ("", "local") else ""
+    return cfg.build_tree + (f"-{slug}" if slug and cfg.build_tree else "")
+
+
+def _build_lock_path(cfg: Config) -> Path:
+    """The file build_lock takes: `[check].build_lock`; with `build_lock_per_runner`, `<build_lock>.<the stable tree's name>`: one build at
+    a time per build runner entry and tree (the Mac and iOS trees apart), each with its own `build-tree`, `derived` and heavy lock on the
+    runner's gate dir. The plain file when no stable tree is named."""
+    lp = Path(os.path.expanduser(cfg.build_lock))
+    tree = _build_tree_path(cfg)
+    return lp.with_name(f"{lp.name}.{Path(tree).name}") if cfg.build_lock_per_runner and tree and tree != cfg.build_tree else lp
+
+
+def _build_busy(cfg: Config) -> set:
+    """With `build_lock_per_runner`: the build runner entries whose build lock is held now (a build or a Swift run is on them)."""
+    out = set()
+    if not (cfg.build_lock_per_runner and cfg.build_lock):
+        return out
+    for h in dict.fromkeys((*cfg.build_remotes, *cfg.night_build_remotes, cfg.build_remote)):
+        lp = _build_lock_path(replace(cfg, build_remote=h)) if h else None
+        if lp is None or not lp.exists():
+            continue
+        with open(lp, "a") as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                out.add(h)
+    return out
+
+
 def _train_waiting(lp: Path) -> bool:
     """A train of a live process waits for the build lock (its `<lock>.train-<pid>-<thread>` file); a dead process's file is removed."""
     for w in lp.parent.glob(lp.name + ".train-*"):
@@ -2460,7 +2506,7 @@ def _train_waiting(lp: Path) -> bool:
 
 
 @contextlib.contextmanager
-def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = None):
+def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = None):  # noqa: D401 - see _build_lock_path for which file
     """local.train.build-lock-first: `[check].build_lock` held for one build. A merge train's build (its rung key starts `train `) says it
     waits first, so a lane's build rung that gets the lock meanwhile lets go at once and tries again: the train takes the next turn.
     With `wait_s` (the Swift canary, #7274): a lock still held after that long is a TimeoutError, with no turn taken. A train's wait ends
@@ -2468,7 +2514,7 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
     if not cfg.build_lock:
         yield
         return
-    lp = Path(os.path.expanduser(cfg.build_lock))
+    lp = _build_lock_path(cfg)
     lp.parent.mkdir(parents=True, exist_ok=True)
     train = str(_KEY[0]).startswith("train ") if train is None else train
     with open(lp, "a") as f:
@@ -2515,6 +2561,9 @@ def build_lock_free(cfg: Config) -> bool:
     """No build holds `[check].build_lock` now (local.train.second-train-on-the-first: a second train starts only then)."""
     if not cfg.build_lock:
         return True
+    if cfg.build_lock_per_runner and (hosts := tuple(h for h in _build_hosts(cfg) if h != "local")):  # #7762: a build runner entry with no build on it and no train waiting for it
+        busy = _build_busy(cfg)
+        return any(h not in busy and not _train_waiting(_build_lock_path(replace(cfg, build_remote=h))) for h in hosts)
     lp = Path(os.path.expanduser(cfg.build_lock))
     if not lp.exists():
         return True
@@ -2589,15 +2638,25 @@ def known_gaps_added_only(repo, since: str, head: str, f: str, cfg: Config) -> s
             return f"{k!r} gives no issue (#N) or step in its reason"
     return ""
 
+_TREE_GIT: contextvars.ContextVar[bool] = contextvars.ContextVar("build_tree_git", default=False)  # this thread holds the build-tree-git lock
+
+
 def _stable_build_tree(root, cfg: Config) -> str:
     """`[check].build_tree`: ONE worktree of the engine repo at a fixed path (the jail's workroot), checked out at the scratch
     tree's head and cleaned, so xcodebuild's records (absolute paths) match the last build and it compiles only what changed
     (2026-11-03: every ladder built in a new path, median 8.5 min for any change). Only the build rung and build-check use it,
     under the build and heavy locks; never the owner's own Xcode derived data."""
+    if cfg.build_lock_per_runner and not _TREE_GIT.get():  # #7762: the trees are several now; `worktree add` beside a checkout in one repo is not safe
+        token = _TREE_GIT.set(True)
+        try:
+            with journal.Lock("build-tree-git", what=f"the stable build tree of {cfg.build_remote or 'this Mac'}"):
+                return _stable_build_tree(root, cfg)
+        finally:
+            _TREE_GIT.reset(token)
     sha = (_lines(root, "rev-parse", "HEAD") or [""])[0]
     common = (_lines(root, "rev-parse", "--path-format=absolute", "--git-common-dir") or [""])[0]
     repo = str(Path(common).parent) if common.endswith("/.git") else common
-    tree = Path(cfg.build_tree)
+    tree = Path(_build_tree_path(cfg))
     if not (tree / ".git").exists():
         tree.parent.mkdir(parents=True, exist_ok=True)
         _git(repo, "worktree", "prune")
@@ -3914,8 +3973,16 @@ def _build_hosts(cfg: Config, hour: int | None = None) -> tuple:
         a, b = cfg.night_hours
         h = time.localtime().tm_hour if hour is None else hour
         if (a <= h < b) if a < b else (h >= a or h < b):
-            return by_idleness(_in_hours(cfg, tuple(cfg.night_build_remotes)), cfg)
-    return by_idleness(_in_hours(cfg, tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ())), cfg)
+            return _free_first(cfg, by_idleness(_in_hours(cfg, tuple(cfg.night_build_remotes)), cfg))
+    return _free_first(cfg, by_idleness(_in_hours(cfg, tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ())), cfg))
+
+
+def _free_first(cfg: Config, hosts: tuple) -> tuple:
+    """With `build_lock_per_runner` and more than one build runner entry: those with no build on them first, the order otherwise kept."""
+    if not cfg.build_lock_per_runner or len(hosts) < 2:
+        return hosts
+    busy = _build_busy(cfg)
+    return tuple(sorted(hosts, key=lambda h: h in busy))
 
 
 def _in_hours(cfg: Config, hosts: tuple) -> tuple:

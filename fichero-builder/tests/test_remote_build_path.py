@@ -252,3 +252,88 @@ def test_a_train_builds_the_mac_only_and_the_daily_builds_carry_the_ios_compile(
     monkeypatch.setattr(check_tool, "_remote_build", lambda root, c, argv, name: seen.append((name, argv)) or {"ok": True})
     out = check_tool.daily_builds(tmp_path, cfg)
     assert [n for n, _ in out] == ["ios"] and seen == [("ios", ios)]
+
+
+def _two(tmp_path, **kw):
+    return check_tool.Config(build=BUILD, build_remote="imac:~/gate", build_remotes=("imac:~/gate", "imac:~/gate2"), build_lock=str(tmp_path / "build.lock"),
+                             build_tree=str(tmp_path / "build-tree"), build_lock_per_runner=True, **kw)
+
+
+def test_with_a_lock_per_build_runner_two_entries_build_at_once_and_one_entry_still_builds_one_at_a_time(tmp_path, monkeypatch):
+    """local.speed.swift-runs-side-by-side (#7762): `[check].build_lock_per_runner` gives each build runner entry (and its Mac and iOS
+    tree) its own build lock and its own stable tree, so a check's build runs on the second gate dir while a train holds the first;
+    off, the one lock and the one tree stand as before."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {})
+    cfg = _two(tmp_path)
+    a, b = cfg, check_tool.replace(cfg, build_remote="imac:~/gate2")
+    assert check_tool._build_tree_path(a) == f"{tmp_path}/build-tree-imac-gate" and check_tool._build_tree_path(b) == f"{tmp_path}/build-tree-imac-gate2"
+    ios = check_tool.replace(a, build_tree=a.build_tree + "-ios")
+    paths = {check_tool._build_lock_path(c).name for c in (a, b, ios)}
+    assert paths == {"build.lock.build-tree-imac-gate", "build.lock.build-tree-imac-gate2", "build.lock.build-tree-ios-imac-gate"}
+    off = check_tool.replace(a, build_lock_per_runner=False)
+    assert check_tool._build_lock_path(off).name == "build.lock" and check_tool._build_tree_path(off) == a.build_tree
+    assert check_tool._build_lock_path(check_tool.replace(a, build_remote="local")).name == "build.lock", "a build here keeps the plain lock and tree"
+    assert check_tool._build_busy(cfg) == set() and check_tool.build_lock_free(cfg)
+    with check_tool.build_lock(a):
+        assert check_tool._build_busy(cfg) == {"imac:~/gate"}
+        assert check_tool._build_hosts(cfg) == ("imac:~/gate2", "imac:~/gate"), "the entry with no build on it leads"
+        assert check_tool.build_lock_free(cfg), "a second build runner entry is free"
+        with check_tool.build_lock(b, wait_s=0.2):  # the second entry builds beside the first
+            assert check_tool._build_busy(cfg) == {"imac:~/gate", "imac:~/gate2"} and not check_tool.build_lock_free(cfg)
+        with pytest.raises(TimeoutError):
+            with check_tool.build_lock(a, wait_s=0.2):  # the same entry: one build at a time
+                pass
+        with check_tool.build_lock(ios, wait_s=0.2):  # the iOS tree of the same entry has its own lock, as its own tree
+            pass
+    assert check_tool._build_hosts(cfg) == ("imac:~/gate", "imac:~/gate2")
+    assert check_tool._build_busy(off) == set() and check_tool._build_hosts(off) == ("imac:~/gate", "imac:~/gate2")
+
+
+def test_with_a_lock_per_build_runner_a_test_run_also_holds_the_accounts_test_host_lock_and_a_compile_does_not(tmp_path, monkeypatch):
+    """#7762: the Swift tests are hosted by the app (one bundle id, one app-support folder, one GUI session per account), so two gate
+    dirs of one account compile side by side and run their tests one at a time, under `fichero-test-host.lock` beside the gate dirs."""
+    fake = Fake(monkeypatch, tmp_path)
+    cfg = check_tool.replace(_two(tmp_path), build_remote=f"imac:{LOGICAL}", build_tree="")
+    test = ("xcodebuild", "-scheme", "S", "-derivedDataPath", "derived", "test-without-building")
+    assert check_tool._remote_build(tmp_path, cfg, test, "test", reuse=False)["ok"]
+    outer = shlex.split(dict(fake.argvs)["test"][-1])
+    assert outer[3] == f"{REAL}/heavy.lock", "the gate dir's own lock first"
+    inner = shlex.split(outer[4])
+    assert inner[0] == f"{REAL}/venv/bin/python" and inner[3] == "/Volumes/Ext Disk/fichero-test-host.lock", "then the account's test-host lock, beside its gate dirs"
+    assert "test-without-building" in shlex.split(inner[4])
+    fake.argvs.clear()
+    assert check_tool._remote_build(tmp_path, cfg, (*test[:-1], "build-for-testing"), "test", reuse=False)["ok"]
+    assert "fichero-test-host.lock" not in dict(fake.argvs)["test"][-1], "a compile takes only its gate dir's lock"
+    fake.argvs.clear()
+    assert check_tool._remote_build(tmp_path, check_tool.replace(cfg, build_lock_per_runner=False), test, "test", reuse=False)["ok"]
+    assert "fichero-test-host.lock" not in dict(fake.argvs)["test"][-1], "off: as before"
+
+
+def test_with_a_lock_per_build_runner_the_mac_and_ios_builds_each_hold_their_own_trees_lock(tmp_path, monkeypatch):
+    """#7762: side by side with `build_lock_per_runner`, no lock spans both builds; each compile runs under the lock of its own runner
+    entry and tree, and the plain build lock stays free for nobody to wait on."""
+    fake = Fake(monkeypatch, tmp_path)
+    monkeypatch.setattr(check_tool, "probe_runner", lambda remote: {"reachable": True, "swap_used_gb": 0.0})
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {})
+    cfg = _par_cfg(build_lock=str(tmp_path / "build.lock"), build_tree=str(tmp_path / "bt"), build_lock_per_runner=True)
+    held, inner = {}, fake.run
+
+    def run(name, argv, *a, **k):
+        if name in ("build", "build-ios"):
+            for c in (cfg, check_tool.replace(cfg, build_tree=cfg.build_tree + "-ios")):
+                lp = check_tool._build_lock_path(c)
+                with open(lp, "a") as f:
+                    try:
+                        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except OSError:
+                        held.setdefault(name, set()).add(lp.name)
+        return inner(name, argv, *a, **k)
+
+    monkeypatch.setattr(check_tool, "run_command", run)
+    out = check_tool.build(tmp_path, ["fichero/a.swift"], cfg)
+    assert out["ok"] and len(out["results"]) == 2
+    slug = check_tool._build_tree_path(cfg).rsplit("/", 1)[1]
+    assert f"build.lock.{slug}" in held["build"] and f"build.lock.{slug.replace('bt-', 'bt-ios-')}" in held["build-ios"]
+    assert not (tmp_path / "build.lock").exists(), "the one machine-wide lock is not taken"
+    assert check_tool._build_busy(cfg) == set(), "both locks are free again"
