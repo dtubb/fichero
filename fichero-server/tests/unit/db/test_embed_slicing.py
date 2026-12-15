@@ -40,6 +40,9 @@ class _Host:
     def _ensure_embedder(self):
         pass
 
+    def _record_embed_rate(self, model_name, passages, seconds):
+        pass
+
 
 def _call(host, texts):
     return embeddings_module.DatabaseEmbeddingMixin._embed_texts(host, texts)
