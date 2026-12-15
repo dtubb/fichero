@@ -250,7 +250,7 @@ extension ZoomableImagePreview {
         return .handled
     }
 
-    /// O (Order) and P (Paintbrush), the tools that are modes rather than spring-loaded, and [ / ] for the Brush's
+    /// O (Order), P (Paintbrush), V and H (Expand Vertically and Horizontally), the tools that are modes rather than spring-loaded, and [ / ] for the Brush's
     /// size or the Paintbrush's width; nil for any other key.
     private func chooseModeTool(_ press: KeyPress, _ windowState: WindowState) -> KeyPress.Result? {
         if press.key == KeyEquivalent("o") {
@@ -266,6 +266,13 @@ extension ZoomableImagePreview {
             if windowState.paintArmed { windowState.resizePaint(larger: larger); return .handled }
             guard windowState.brushArmed || windowState.brushHeld else { return .ignored }
             windowState.resizeBrush(larger: larger)
+            return .handled
+        }
+        if press.key == KeyEquivalent("v") || press.key == KeyEquivalent("h") {
+            // Expand Vertically (V) and Expand Horizontally (H), modes: the key chooses it, the same key puts it down.
+            guard press.phase == .down, isEditingSegments, press.modifiers.subtracting(.capsLock).isEmpty else { return .ignored }
+            let tool: SegmentFlagTool = press.key == KeyEquivalent("v") ? .expandVertical : .expandHorizontal
+            windowState.chooseSegmentTool(windowState.activeSegmentTool == tool ? nil : tool)
             return .handled
         }
         if press.key == KeyEquivalent("p") {

@@ -86,7 +86,14 @@ extension RegionInteractionLayer {
                   let picked = selectedBoxIndices(), let union = Self.union(of: picked.map { allBoxes[$0].bbox }) else { return false }
             let reach = [Double(SelectionStyle.handleSide) / size.width * visible.width,
                          Double(SelectionStyle.handleSide) / size.height * visible.height]
-            guard let handle = BoxResize.grab(at: point, of: union, reach: reach) else { return false }
+            // An Expand tool takes a press anywhere over the selection; the edge is the one nearest the press on its axis.
+            let tool = windowState?.expandAxis
+            let inside = point[0] >= union[0] && point[0] <= union[0] + union[2]
+                && point[1] >= union[1] && point[1] <= union[1] + union[3]
+            let handle: Int
+            if let tool, inside { handle = BoxResize.expandHandle(at: point, of: union, axis: tool) }
+            else if let grabbed = BoxResize.grab(at: point, of: union, reach: reach) { handle = grabbed }
+            else { return false }
             let boxes = picked.map { allBoxes[$0].bbox }
             resizeDrag = BoxResize.Drag(
                 index: picked[0], handle: handle, bbox: boxes[0], indices: picked, origins: boxes, live: boxes, start: point
@@ -116,7 +123,10 @@ extension RegionInteractionLayer {
         let place = BoxResize.position(of: drag.handle, on: union)
         var delta = [point[0] - place[0], point[1] - place[1]]
         resizeDrag?.axis = nil
-        if shift {
+        if let tool = windowState?.expandAxis {
+            resizeDrag?.axis = tool
+            if tool == .horizontal { delta[1] = 0 } else { delta[0] = 0 }
+        } else if shift {
             let axis = drag.axis ?? BoxResize.axis(from: drag.start, to: point)
             resizeDrag?.axis = axis
             switch axis {
