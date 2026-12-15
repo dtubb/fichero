@@ -44,6 +44,12 @@ struct ExpandToolsTests {
         #expect(abs(out[3] - 0.3) < 1e-9)
     }
 
+    @Test("V and H are among the keys the segment editor forwards to its tool handler")
+    func keysReachHandler() {
+        #expect(ZoomableImagePreview.segmentToolKeys.contains("v"))
+        #expect(ZoomableImagePreview.segmentToolKeys.contains("h"))
+    }
+
     @Test("a horizontal drag moves the left edge only")
     func horizontalDrag() {
         let handle = BoxResize.expandHandle(at: [0.25, 0.4], of: box, axis: .horizontal)
