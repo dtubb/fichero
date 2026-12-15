@@ -769,3 +769,75 @@ class TestAHundredThousandFileImportIsOneActivityRow:
         assert activities == ["Processing imported pages started", "Processing imported pages completed (100000 pages)"]
         assert frames[-1] == (100_000, 100_000)
         assert len(frames) == 1 + 100_000 // 5
+
+
+class TestAPdfsPagesAreCountedAsTheirPicturesLand:
+    """`importer.scale.prepare-pages-counts-what-lands` (#3308): a PDF's pages are counted by its thumbnail job, one
+    as each page's picture lands, and the embed that follows counts none of them."""
+
+    @pytest.fixture()
+    def pdf_with_three_pages(self, db, test_package, monkeypatch):
+        from PIL import Image
+
+        from fichero_server.importers import derivatives
+
+        source = Path(test_package).parent / "letters.pdf"
+        sheets = [Image.new("RGB", (60, 80), (200, 200, 40 * n)) for n in range(3)]
+        sheets[0].save(source, format="PDF", save_all=True, append_images=sheets[1:])
+        from fichero_server.importers.ingest import IngestMode, ingest_file
+
+        parent = ingest_file(
+            source, mode=IngestMode.LINK, db=db, package_path=Path(test_package), extract_text=False, auto_embed=False,
+        )
+        parent.page_content = "the whole text"
+        db.save(parent)
+        pages = sorted(db.query(Document, parent_id=parent.id), key=lambda page: page.sequence)
+        assert [page.doc_type for page in pages] == [DocType.page] * 3
+        for page in pages[:2]:  # the third page is blank
+            page.page_content = "words"
+            db.save(page)
+        counted: list[str] = []
+        grown: list[int] = []
+        monkeypatch.setattr(derivatives, "_progress_tick", lambda library: counted.append(library))
+        monkeypatch.setattr(derivatives, "_progress_expand", lambda library, extra: grown.append(extra))
+        monkeypatch.setattr(derivatives, "_embed_job_is_open", lambda db, doc_id: True)
+        monkeypatch.setattr(derivatives, "_embed_one", lambda db, target, library: True)
+        derivatives._counted_at_thumbnail.discard(parent.id)
+        return derivatives, parent, pages, counted, grown
+
+    def test_the_thumbnail_job_makes_each_pages_picture_and_counts_it(self, pdf_with_three_pages, test_package):
+        from fichero_server.db.storage import has_thumbnail
+
+        derivatives, parent, pages, counted, grown = pdf_with_three_pages
+
+        derivatives._thumbnail_stage(parent.id, str(test_package))
+
+        assert [has_thumbnail(page.id, Path(test_package)) for page in pages] == [True, True, True]
+        assert grown == [3], "the queue grows by the PDF's pages, the blank one included, before the first is counted"
+        assert len(counted) == 4, "three pages and the PDF itself"
+
+    def test_the_embed_that_follows_counts_no_page_again(self, pdf_with_three_pages, test_package, db):
+        derivatives, parent, _, counted, grown = pdf_with_three_pages
+        derivatives._thumbnail_stage(parent.id, str(test_package))
+
+        derivatives._embed_stage(parent.id, str(test_package))
+
+        assert (len(counted), grown) == (4, [3])
+        assert db.get(Document, parent.id).status == Status.completed
+
+    def test_a_page_whose_picture_fails_is_still_counted(self, pdf_with_three_pages, test_package, monkeypatch):
+        from fichero_server.db import storage
+
+        derivatives, parent, pages, counted, _ = pdf_with_three_pages
+        real = storage.ensure_thumbnail
+
+        def no_picture_for_page_two(doc, **kwargs):
+            if doc.id == pages[1].id:
+                raise OSError("page 2 could not be drawn")
+            return real(doc, **kwargs)
+
+        monkeypatch.setattr(storage, "ensure_thumbnail", no_picture_for_page_two)
+
+        derivatives._thumbnail_stage(parent.id, str(test_package))
+
+        assert len(counted) == 4

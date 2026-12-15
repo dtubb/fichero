@@ -228,8 +228,11 @@ class TestALongBookReportsPagesNotDocuments:
         return parent
 
     def test_the_bar_moves_through_the_pages(self, db, test_package, monkeypatch):
+        # Since #3308 the pages are counted by the book's thumbnail job, one as each page's picture lands.
+        from fichero_server.db import storage
+
         library = str(test_package)
-        monkeypatch.setattr(type(db), "embed", lambda self, doc: True)
+        monkeypatch.setattr(storage, "ensure_thumbnail", lambda page, **kwargs: Path(f"{page.id}.jpg"))
         book = self._book(db, 12)
 
         frames: list[dict] = []
@@ -239,7 +242,8 @@ class TestALongBookReportsPagesNotDocuments:
             lambda lib, done, total, **kw: frames.append({"done": done, "total": total}),
         )
         derivatives._progress_add(library, 1)
-        derivatives._embed_stage(book.id, library)
+        derivatives._pdf_page_pictures(book, db, library)
+        derivatives._progress_tick(library)  # the book's own thumbnail, counted when its stage ends
 
         # The total grew to include the pages, rather than staying at one
         # document that is either unfinished or finished.
@@ -253,7 +257,8 @@ class TestALongBookReportsPagesNotDocuments:
         self, db, test_package, monkeypatch
     ):
         """Ticking only on success leaves the total unreachable — the same
-        silence, reached from the other side."""
+        silence, reached from the other side. Since #3308 the embed counts the
+        book alone (its pages are counted at their pictures), failed page or not."""
         library = str(test_package)
 
         def explode(self, doc):
@@ -273,6 +278,6 @@ class TestALongBookReportsPagesNotDocuments:
         derivatives._progress_add(library, 1)
         derivatives._embed_stage(book.id, library)
 
-        assert frames[-1]["done"] == frames[-1]["total"] == 5
+        assert frames[-1]["done"] == frames[-1]["total"] == 1
         after = db.get(Document, book.id)
         assert (after.metadata or {}).get("embedding_error"), "failure not recorded"
