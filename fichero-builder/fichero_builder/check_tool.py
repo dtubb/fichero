@@ -2533,12 +2533,13 @@ def _measure_parse(out: str) -> tuple[str, dict]:
     return chip, got
 
 
-def worker_measure(root, cfg: Config, steps: list[str], pages: int = 30, wait_min: float = 20.0, base: str = "origin/integration") -> tuple[int, str]:
-    """`builder worker-measure` (local.worker.measure): scripts/soak_run.py on `[check].measure_folder` of `[check].worker_test_remote`, once on `base`'s tree and once on
+def worker_measure(root, cfg: Config, steps: list[str], pages: int = 30, wait_min: float = 20.0, base: str | None = None) -> tuple[int, str]:
+    """`builder worker-measure` (local.worker.measure): scripts/soak_run.py on `[check].measure_folder` of `[check].worker_test_remote`, once on `base`'s tree (default `origin/<[land].branch>`) and once on
     the worker's (uncommitted changes included), each in its own `worker-measure-<label>` dir, under the runner's heavy lock like `worker_swift_test`. One table of
     per-step pages a minute (base, head, ratio), CPU %, loads, peak RSS, swap. Exit 0 measured; 2 could not run, with no figure. (exit code, text)."""
-    if not steps or any(s not in MEASURE_STEPS for s in steps) or pages < 1:
-        return 2, f"REFUSED: --steps from {','.join(MEASURE_STEPS)} and --pages at least 1"
+    base = base or f"origin/{client.land_branch(root)}"
+    if not steps or any(s not in MEASURE_STEPS for s in steps) or pages < 1 or base.startswith("-"):
+        return 2, f"REFUSED: --steps from {','.join(MEASURE_STEPS)} and --pages at least 1, --base not an option"
     if not cfg.worker_test_remote or not cfg.measure_folder:
         return 2, "REFUSED: no [check].worker_test_remote and measure_folder in the pinned rules"
     host, wait = cfg.worker_test_remote, f"WAITED {wait_min:g} min: {cfg.worker_test_remote} is busy (a train's Swift rung or another worker's run holds its lock); run it again later"
