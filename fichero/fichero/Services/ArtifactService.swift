@@ -95,8 +95,8 @@ class ArtifactService {
             case .unprocessableContent(let error):
                 let detail = try? error.body.json
                 throw ArtifactServiceError.serverError(detail?.detail?.description ?? "Validation error")
-            case .undocumented(let statusCode, _):
-                throw ArtifactServiceError.unexpectedResponse(statusCode)
+            case .undocumented(let statusCode, let payload):
+                throw await ArtifactServiceError.refused(statusCode, payload)
             }
         }
         let startedAt = writeGeneration
@@ -129,8 +129,8 @@ class ArtifactService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ArtifactServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ArtifactServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ArtifactServiceError.refused(statusCode, payload)
         }
     }
 
@@ -141,8 +141,8 @@ class ArtifactService {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.items
-        case .undocumented(let statusCode, _):
-            throw ArtifactServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ArtifactServiceError.refused(statusCode, payload)
         }
     }
 
@@ -166,8 +166,8 @@ class ArtifactService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ArtifactServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ArtifactServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ArtifactServiceError.refused(statusCode, payload)
         }
     }
 
@@ -191,8 +191,8 @@ class ArtifactService {
             case .unprocessableContent(let error):
                 let detail = try? error.body.json
                 throw ArtifactServiceError.serverError(detail?.detail?.description ?? "Validation error")
-            case .undocumented(let statusCode, _):
-                throw ArtifactServiceError.unexpectedResponse(statusCode)
+            case .undocumented(let statusCode, let payload):
+                throw await ArtifactServiceError.refused(statusCode, payload)
             }
         }
         return found
@@ -236,8 +236,8 @@ class ArtifactService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ArtifactServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ArtifactServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ArtifactServiceError.refused(statusCode, payload)
         }
     }
 
@@ -267,8 +267,8 @@ class ArtifactService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ArtifactServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ArtifactServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ArtifactServiceError.refused(statusCode, payload)
         }
     }
 
@@ -359,6 +359,15 @@ enum ArtifactServiceError: Error, LocalizedError {
     case serverError(String)
     /// The engine declined, and its sentence says why (#5066): shown as it is.
     case refused(String)
+
+    /// The error for an undocumented status: the engine's `detail` when it gave one, else the status alone.
+    /// A 404 keeps its status, so it reads as missing.
+    static func refused(_ statusCode: Int, _ payload: UndocumentedPayload) async -> ArtifactServiceError {
+        guard statusCode != 404, let words = await EngineErrorDetail.message(from: payload) else {
+            return .unexpectedResponse(statusCode)
+        }
+        return .refused(words)
+    }
 
     var errorDescription: String? {
         switch self {

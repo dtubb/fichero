@@ -1,4 +1,5 @@
 @testable import Fichero
+import OpenAPIRuntime
 import Testing
 
 /// A missing document says so (#6477, #6479). What breaks without these: a restored selection of a deleted library
@@ -16,5 +17,14 @@ struct DocumentNotFoundTests {
     func artifact404() {
         #expect(ArtifactServiceError.unexpectedResponse(404).errorDescription == "Not found: it is no longer in this library")
         #expect(ArtifactServiceError.unexpectedResponse(500).errorDescription?.contains("500") == true)
+    }
+
+    @Test("an artifact refusal says the engine's words; a 404 and a bare status keep theirs (#3931)")
+    func artifactRefusalSaysTheEnginesWords() async {
+        let body = UndocumentedPayload(body: HTTPBody(#"{"detail":"This segment belongs to a locked run."}"#))
+        #expect(await ArtifactServiceError.refused(409, body).errorDescription == "This segment belongs to a locked run.")
+        let gone = UndocumentedPayload(body: HTTPBody(#"{"detail":"Artifact not found"}"#))
+        #expect(await ArtifactServiceError.refused(404, gone).errorDescription == "Not found: it is no longer in this library")
+        #expect(await ArtifactServiceError.refused(503, UndocumentedPayload()).errorDescription?.contains("503") == true)
     }
 }
