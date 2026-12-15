@@ -36,7 +36,7 @@ import traceback
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 import types
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
@@ -4586,20 +4586,39 @@ PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only",
 
 
 def code_mark(root="") -> tuple:
-    """What the running loop's code is: each fichero_builder source's name, size and mtime, and (#6466) the rules the loop reads once, at
-    its start: harness.toml minus the `[loop]` keys of PER_TICK_KEYS (#6589: those are read at every tick, so editing them restarts
-    nothing). An edit to any other rule (`check.*`, `jail.*`, `loop.tell`, `intake_*`, `lanes`, ...) re-execs the loop at a quiet tick."""
+    """What the running loop's code is: each fichero_builder source's name, size and mtime. Only a change here re-execs the loop
+    (#7762: a rules edit alone re-reads the rules in place, see rules_mark). `root` is accepted for the callers that pass the loop's
+    checkout and is not read."""
     pkg = Path(__file__).resolve().parent
-    mark = [(f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in pkg.glob("*.py")]
+    return tuple(sorted((f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in pkg.glob("*.py")))
+
+
+def rules_mark(root) -> tuple:
+    """What the loop's once-read rules are (#6466): harness.toml minus the `[loop]` keys of PER_TICK_KEYS (#6589: those are read at
+    every tick). A change makes the loop rebuild its procs from the file in place (`reread_rules`): no drain, no re-exec (#7762)."""
     f = Path(root) / "harness.toml" if root else None
-    if f is not None and f.is_file():
-        try:
-            cfg = tomllib.loads(f.read_text())
-            cfg["loop"] = {k: v for k, v in cfg.get("loop", {}).items() if k not in PER_TICK_KEYS}
-            mark.append(("harness.toml", hashlib.sha256(json.dumps(cfg, sort_keys=True, default=str).encode()).hexdigest(), 0))
-        except (OSError, tomllib.TOMLDecodeError):
-            mark.append(("harness.toml", "unreadable", 0))
-    return tuple(sorted(mark))
+    if f is None or not f.is_file():
+        return ()
+    try:
+        cfg = tomllib.loads(f.read_text())
+        cfg["loop"] = {k: v for k, v in cfg.get("loop", {}).items() if k not in PER_TICK_KEYS}
+        return (hashlib.sha256(json.dumps(cfg, sort_keys=True, default=str).encode()).hexdigest(),)
+    except (OSError, tomllib.TOMLDecodeError):
+        return ("unreadable",)
+
+
+def reread_rules(procs: Procs, root) -> None:
+    """#7762: the rules the loop read once (`[check]`, `[jail]`, `[train]`, `[models]`, `[loop].tell`, ...) are read again from
+    harness.toml and the procs' fields take the new values, so a rules-only edit costs no drain and no re-exec. A file that does not
+    load keeps what the loop has and says so in one `loop` row."""
+    try:
+        new = real_procs(root)
+    except Exception as e:  # noqa: BLE001 - a bad edit is a row, never the loop's death
+        journal.append("loop", state="rules-reread-refused", detail=str(e)[:300])
+        return
+    for f in fields(Procs):
+        setattr(procs, f.name, getattr(new, f.name))
+    journal.append("loop", state="rules-reread", detail="harness.toml changed: the rules were read again in place")
 
 
 RUNNERS: dict = {}  # runner -> its latest `runner` row (with `at`), written by the probe thread
@@ -5020,6 +5039,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
     DRAIN[0] = False  # a fresh process (a re-exec included) runs the code on disk
     root = getattr(procs, "root", "") or ""
     mark = code_mark(root)
+    rmark = rules_mark(root)
     if heartbeat:
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(line_buffering=True)  # #6466: under launchd a block-buffered loop.log is hours behind
@@ -5114,6 +5134,9 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
                 FOLLOWED[0] = FOLLOWED[0] or follow_landed(root, out).startswith("followed")
             except Exception:  # noqa: BLE001 - following is housekeeping, never the loop's death
                 journal.append("loop", state="follow-error", detail=traceback.format_exc()[-1000:])
+        if heartbeat and root and rules_mark(root) != rmark:  # #7762: a rules-only edit is read in place
+            rmark = rules_mark(root)
+            reread_rules(procs, root)
         # new code (soak 2026-11-02: a hand restart is a defect): between ticks, nothing in flight, the loop execs itself, same args.
         # ponytail: a live worker session holds the restart off (a restart would lose its handle); it runs at the next quiet tick
         DRAIN[0] = heartbeat and code_mark(root) != mark  # serial chains never left a gap: stop starting them until it re-execs

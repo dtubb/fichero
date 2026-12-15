@@ -176,25 +176,99 @@ def test_the_loop_records_its_own_checkout_as_the_live_root_when_it_starts(state
     assert (journal.STATE / "live-root").read_text().strip() == str(state.resolve())
 
 
-def test_a_rules_edit_changes_the_code_mark_so_the_loop_re_execs(state):
-    """#6466, narrowed by #6589: a rule the loop reads once (here `[check]`) is in the mark, so its edit re-execs the loop."""
+def test_a_rules_edit_changes_the_rules_mark_and_never_the_code_mark(state):
+    """#6466, narrowed by #6589, then #7762: a rule the loop reads once (here `[check]`) is in the rules mark, so its edit makes the
+    loop read the rules again in place; the code mark, the only one that re-execs, ignores harness.toml."""
     (state / "harness.toml").write_text("[check]\nauto = false\n")
-    before = queue.code_mark(state)
-    assert before == queue.code_mark(state), "a stable mark between ticks"
+    before, code = queue.rules_mark(state), queue.code_mark(state)
+    assert before == queue.rules_mark(state), "a stable mark between ticks"
     (state / "harness.toml").write_text("[check]\nauto = true\n")
-    assert queue.code_mark(state) != before
+    assert queue.rules_mark(state) != before
+    assert queue.code_mark(state) == code, "a rules edit alone is no code change"
     assert queue.code_mark() == queue.code_mark(), "no root: the package alone, as before"
 
 
-def test_an_edit_to_the_per_tick_loop_keys_leaves_the_code_mark_alone(state):
-    """#6589: `only`, `dispatch`, `rounds`, `blocked_hours`, `approved_pinned` are read at every tick, so editing them restarts nothing;
-    `[loop].tell` is read once, so it still does."""
+def test_an_edit_to_the_per_tick_loop_keys_leaves_the_rules_mark_alone(state):
+    """#6589: `only`, `dispatch`, `rounds`, `blocked_hours`, `approved_pinned` are read at every tick, so editing them re-reads nothing
+    more; `[loop].tell` is read once, so it changes the rules mark."""
     (state / "harness.toml").write_text("[loop]\nonly = []\ntell = 'a'\n")
-    before = queue.code_mark(state)
+    before = queue.rules_mark(state)
     (state / "harness.toml").write_text("[loop]\nonly = ['x']\ndispatch = ['y']\ntell = 'a'\n")
-    assert queue.code_mark(state) == before
+    assert queue.rules_mark(state) == before
     (state / "harness.toml").write_text("[loop]\nonly = ['x']\ntell = 'b'\n")
-    assert queue.code_mark(state) != before
+    assert queue.rules_mark(state) != before
+
+
+def test_a_rules_only_edit_starts_no_drain_and_no_re_exec_and_the_rules_are_read_again(state, monkeypatch):
+    """#7762 (2026-12-15: a harness.toml edit drained the loop for 793 s behind live sessions): the edit is read in place."""
+    (state / "harness.toml").write_text("[check]\nparallel = 1\n")
+    fake = Fake()
+    fake.procs.root = str(state)
+    execs, reread, drains = [], [], []
+    monkeypatch.setattr(queue, "reexec", lambda: execs.append(1))
+    monkeypatch.setattr(queue, "reread_rules", lambda procs, root: reread.append(root))
+    monkeypatch.setattr(queue, "follow_due", lambda: False)
+    n = []
+
+    def sleep(s):
+        n.append(1)
+        drains.append(queue.DRAIN[0])
+        if len(n) == 1:
+            (state / "harness.toml").write_text("[check]\nparallel = 2\n")
+        if len(n) > 3:
+            raise SystemExit
+    fake.procs.sleep = sleep
+    with pytest.raises(SystemExit):
+        queue.run(fake.procs, workers_n=1, push=False, forever=True, heartbeat=True, out=lambda s: None)
+    assert reread == [str(state)] and execs == [] and not any(drains), "read again once, no drain, no re-exec"
+
+
+def test_reread_rules_swaps_the_procs_fields_and_a_bad_file_keeps_them(state, monkeypatch):
+    fake = Fake()
+    old_start = fake.procs.start
+    new = Fake().procs
+    new.workroot = "/new/work"
+    monkeypatch.setattr(queue, "real_procs", lambda root: new)
+    queue.reread_rules(fake.procs, state)
+    assert fake.procs.workroot == "/new/work" and fake.procs.start is new.start and fake.procs.start is not old_start
+
+    def bad(root):
+        raise ValueError("[check] does not load")
+    monkeypatch.setattr(queue, "real_procs", bad)
+    queue.reread_rules(fake.procs, state)
+    assert fake.procs.workroot == "/new/work"
+    assert [r["state"] for r in journal.read() if r["event"] == "loop"] == ["rules-reread", "rules-reread-refused"]
+
+
+def test_a_code_change_with_a_live_session_re_execs_within_the_grace_not_after_it_ends(state, monkeypatch):
+    """#7762: with [loop].drain_grace_s the drain past the grace re-execs although a worker session and a running chain are live."""
+    import time
+    import types
+    busy = types.SimpleNamespace(done=lambda: False)
+    marks = iter([("a",), ("a",)])
+    monkeypatch.setattr(queue, "code_mark", lambda root="": next(marks, ("b",)))
+    monkeypatch.setattr(queue, "follow_due", lambda: False)
+    monkeypatch.setattr(queue, "DRAIN_GRACE_S", [0.0])
+    monkeypatch.setattr(queue, "DRAIN_SINCE", [0.0])
+    execs = []
+    monkeypatch.setattr(queue, "reexec", lambda: execs.append(1))
+    lane(state)
+    fake = Fake()
+    fake.procs.sleep = lambda s: (_ for _ in ()).throw(SystemExit) if execs else None
+    chains_seen = []
+    real_tick = queue.tick
+
+    def tick(procs, handles, **kw):
+        handles["m1"] = types.SimpleNamespace(poll=lambda: None)  # a live worker session
+        kw["chains"]["m1"] = busy  # and a chain that never ends
+        chains_seen.append(1)
+        return real_tick(procs, handles, **kw)
+    monkeypatch.setattr(queue, "tick", tick)
+    with pytest.raises(SystemExit):
+        queue.run(fake.procs, workers_n=1, push=False, forever=True, heartbeat=True, out=lambda s: None)
+    assert execs == [1] and time.time() - queue.DRAIN_SINCE[0] < 60
+    (r,) = [r for r in journal.read() if r["event"] == "loop" and r.get("state") == "restarted"]
+    assert r["cut"] == ["m1"]
 
 
 def test_ten_ticks_past_the_drain_limit_write_one_row_a_lane_and_head_and_the_loop_re_execs_after_the_running_chain(state):
