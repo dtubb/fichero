@@ -80,3 +80,22 @@ def test_the_route_adds_a_hub_model_and_refuses_a_bad_address_with_422(client, s
     assert done.json() == {"key": "acme/x"}
     assert discovery.cached_hub()["acme/x"]["bookmarked"] is True
     assert client.post("/api/recipes/candidates/add", json={"address": "nonsense"}).status_code == 422
+
+
+def test_the_candidates_list_answers_only_the_card_of_a_named_bookmark_key(client, store, monkeypatch):
+    """#7239: after a model is added by its address the app reads that one card, by the key the add answered."""
+    listing = {"modelId": "acme/old-hands-reader", "tags": ["license:apache-2.0", "es", "mlx", "handwritten"],
+               "pipeline_tag": "image-to-text"}
+    key = discovery.add_by_address("acme/old-hands-reader", fetch_model=lambda repo: listing, fetch_card=lambda repo: None)
+
+    def listed(**more) -> dict:
+        r = client.get("/api/recipes/candidates", params={"scripts": "Latn", "languages": "es", "worth_only": "false", **more})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    everything = listed()["items"]
+    assert len(everything) > 1
+    named = listed(keys=[key])
+    assert named["items"] == [i for i in everything if i["bookmark_key"] == key]
+    assert [i["bookmark_key"] for i in named["items"]] == [key] and named["count"] == 1
+    assert listed(keys=["acme/unknown"])["items"] == []
