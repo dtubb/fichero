@@ -130,10 +130,6 @@ async def test_extract_all_mock_emits_workflow_change_events(
     from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
 
     monkeypatch.setattr(
-        "fichero_server.workflows.tools.extractors._build_alias_index",
-        lambda _db: [],
-    )
-    monkeypatch.setattr(
         "fichero_server.knowledge.entity_vectors.index_entity",
         lambda **_kwargs: None,
         raising=False,

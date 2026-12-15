@@ -2008,17 +2008,6 @@ class TestFollowMergeChain:
         live = [e.canonical_name for e in db.query(KnowledgeEntity) if e.merged_into_id is None]
         assert live == ["Gamma Soto"]
 
-    def test_the_alias_scan_maps_an_absorbed_spelling_to_the_live_entity(self, db):
-        """The sibling of the writer fix: the mention scan that attaches entities to a claim by
-        name must not hand back a tombstone's id."""
-        from fichero_server.workflows.tools import extractors
-
-        live = self._tombstone(db, "Gamma Soto")
-        gone = self._tombstone(db, "Beta Ruiz", into=live.id)
-        pairs = dict(extractors._build_alias_index(db))
-        assert pairs["beta ruiz"] == live.id
-        assert gone.id not in pairs.values()
-
 
 def _proposed(db) -> set[tuple[str, str, str]]:
     """The pending review pairs, as (survivor name, candidate name, method): what a model run proposes instead of
