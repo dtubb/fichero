@@ -147,8 +147,10 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `derivatives: queue stalled` log lines has not been looked into.
 - `importer.timecoded-transcript-ingest` — **[PARTIAL]** (#975) `.srt`, `.vtt` and `.sbv` files import as timecoded
   segments. *Built:* the loader, and a subtitle file beside an audio or video file of the same name becomes that
-  recording's text and transcript artifact (`fichero-server/tests/unit/loaders/test_transcript_loader.py`).
-  *Not built:* the Inspector's click-to-seek, and the subtitle file still also imports as a document of its own.
+  recording's text and transcript artifact (`fichero-server/tests/unit/loaders/test_transcript_loader.py`); a
+  folder import makes no document of the file a recording took, and a `.json` of the recording's name that holds
+  timecoded segments with their speakers attaches the same way (same test file).
+  *Not built:* the Inspector's click-to-seek.
 - `importer.spreadsheet-import-reachable-from-app` — **[PARTIAL]** (#4210) a spreadsheet of records imports from
   Data ▸ Import…. *Built:* the engine's reader and its action `import.xlsx`
   (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`); File ▸ Import… on a spreadsheet reads it first and
