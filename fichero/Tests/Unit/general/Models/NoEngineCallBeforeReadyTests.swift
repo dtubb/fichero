@@ -30,6 +30,18 @@ private final class LaunchLoadEngine: URLProtocol {
 /// for the readiness probe, then runs once.
 @MainActor
 final class NoEngineCallBeforeReadyTests: XCTestCase {
+    private var savedAuthToken: String?
+
+    override func setUp() {
+        super.setUp()
+        savedAuthToken = getenv("FICHERO_AUTH_TOKEN").map { String(cString: $0) }
+    }
+
+    override func tearDown() {
+        if let savedAuthToken { setenv("FICHERO_AUTH_TOKEN", savedAuthToken, 1) } else { unsetenv("FICHERO_AUTH_TOKEN") }
+        super.tearDown()
+    }
+
     func testOpensWaitForTheEngineThenRunOnce() {
         let manager = LibraryManager.shared
         var ran = 0
@@ -73,5 +85,18 @@ final class NoEngineCallBeforeReadyTests: XCTestCase {
         let library = stubbedLibrary()
         await library.workflowStore.loadWorkflows()
         XCTAssertTrue(LaunchLoadEngine.seen().contains { $0.contains("workflow") })
+    }
+
+    func testTheRunWorkflowMenuAsksForWorkflowsOnceAfterALaunchThatDidNot() async {
+        let library = stubbedLibrary()
+        await LibraryManager.shared.loadLibraryData(for: library)
+        XCTAssertFalse(LaunchLoadEngine.seen().contains { $0.contains("workflow") })
+        await library.workflowStore.loadWorkflowsIfNeeded()
+        let first = LaunchLoadEngine.seen().filter { $0.contains("workflow") }.count
+        XCTAssertGreaterThan(first, 0, "a surface that reads the list loads it when it appears")
+        XCTAssertTrue(library.workflowStore.workflowsLoaded)
+        await library.workflowStore.loadWorkflowsIfNeeded()
+        XCTAssertEqual(LaunchLoadEngine.seen().filter { $0.contains("workflow") }.count, first,
+                       "a loaded list is not asked for again")
     }
 }

@@ -194,6 +194,8 @@ struct ArtifactsInspectorPane: View {
         // The top-toolbar detach button was removed (#3461): the bottom
         // mini-toolbar's "Open in window" button is the single detach affordance,
         // keeping the top of the inspector as just the section switcher.
+        // The launch no longer loads workflows (#5228); the run-group headers name them from the global library.
+        .task { await libraryManager.globalLibrary?.workflowStore.loadWorkflowsIfNeeded() }
         .task(id: document.id) {
             // Preserve a same-document artifact selection when another pane
             // (e.g. Content / outline) routes into Artifacts; otherwise the tab
