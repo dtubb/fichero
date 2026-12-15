@@ -104,6 +104,10 @@ async def test_vision_records_usage_when_present() -> None:
         # Carried since 2026-09-03 so pricing can bill cached input at the
         # cheaper cache rate.
         cache_read_tokens=0,
+        # A cloud call books the provider's charged cost and the model the provider resolved (869c390abb, #7331);
+        # this reply carries neither.
+        provider_cost_usd=None,
+        resolved_model=None,
     )
 
 
