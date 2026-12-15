@@ -381,15 +381,15 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   (the changed tests and the `whole_tests` dirs under `fichero-server/` or `fichero-builder/`, the builder suite among them
   when builder code changed), `owed` (files that must be red on the base) and `key`; job `python (base)` runs each owed file
   from the head over the base tree, job `python (head)` runs the paths. In `rung` the red-on-base rung dispatches it
-  (`actions.fetch_python`) and takes a hosted green, or a hosted red whose every failing case is on the known-reds list
-  (`ci.without_known`) with no owed file green on the base, as its own result, so the Mac runs no pytest for it and holds no
+  (`actions.fetch_python`) and takes a hosted green only (the Mac's red-on-base subtracts no known reds, so neither does this),
+  as its own result, so the Mac runs no pytest for it and holds no
   heavy slot while the run waits. Anything else runs the Mac rung, which judges (its exemptions and approvals live there): a
-  red on the hosted run, an owed file that passed on the base, a run that never started in `[ci].start_min` (journal
+  red on the hosted run, a red owed with no changed test (the Mac's "no test file changed" refusal), an owed file that passed on the base, a run that never started in `[ci].start_min` (journal
   `actions-local`), a queued or timed-out run (journal `actions-wait`), a push blocker, or a path outside the two packages.
   `report` runs both and journals one `ci` row `python-report` with `agree`. Metric: Mac slot-minutes per check, from the
   `red-on-base` rung's `seconds` before the switch is `rung` and after (`builder throughput`), and the share of `python-report`
   rows with `agree`; `rung` is turned on after seven days of `report` rows agree. Test: fichero-builder/tests/test_ci_hosted_python.py
-  (dispatch arguments, no run started, queued run, infrastructure end, known-red subtraction, report agreement).
+  (dispatch arguments, no run started, queued run, infrastructure end, a hosted red is the Mac's to judge, no changed test, report agreement).
 
 ## Later, if the metrics say so
 

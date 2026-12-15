@@ -456,12 +456,6 @@ SWIFT_JOB = "Swift build and unit tests"  # tests.yml's job on the hosted macOS 
 SWIFT_STEPS = ("Build (scheme Dev Local, macOS)", "Swift unit tests")
 
 
-def without_known(cases: list[str], known) -> list[str]:
-    """The failing cases of a hosted Python run that are not on the known-reds list: known-red subtraction (#6894). A run that named
-    no case has nothing to subtract."""
-    return [c for c in cases if c not in known]
-
-
 def _verdict(concl: list[str]) -> str:
     return "red" if "failure" in concl or False in concl else "green" if concl and all(c in ("success", True) for c in concl) else "not-run"
 

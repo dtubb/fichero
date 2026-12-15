@@ -4738,25 +4738,24 @@ HOSTED_PY_PREFIXES = ("fichero-server/", "fichero-builder/")  # the packages pyt
 def hosted_python_rung(root, since: str, head: str, pinned, tests: list[str], whole: tuple, needs_red: bool, scan, lane: str, local) -> dict:
     """local.throughput.python-rungs-on-hosted-linux: with [ci].hosted_python = "rung" the red-on-base rung's pytest runs go to
     python-check.yml (actions.fetch_python) while the Mac runs nothing; "report" runs the rung on the Mac as well and journals whether
-    the two agree; "off" (the default) is `local()`. Hosted green, or a hosted red whose every failing case is a known red (ci.without_known),
-    with no owed file green on the base, is the rung's green. Anything else (a red, an owed file that passed on the base, a run that never
-    started, a queued or timed-out run, a push blocker) is `local()`: the Mac judges, where red-on-base's exemptions and approvals live,
-    so a hosted failure is never a red by itself and a wait is never a red."""
+    the two agree; "off" (the default) is `local()`. Only a hosted green is the rung's green, as the Mac's red-on-base demands (it
+    subtracts no known reds). Anything else (a red, a run that never started, a queued or timed-out run, a push blocker, a red owed with
+    no changed test) is `local()`: the Mac judges, where red-on-base's refusals, exemptions and approvals live, so a hosted failure is
+    never a red by itself and a wait is never a red."""
     from . import ci as _ci
-    mode = _ci.load(tomllib.loads((Path(pinned) / "harness.toml").read_text())).hosted_python
+    ccfg = _ci.load(tomllib.loads((Path(pinned) / "harness.toml").read_text()))
+    mode = ccfg.hosted_python
     owe_whole = bool(OWE_WHOLE[0])
     paths = [*tests, *(() if owe_whole else whole)]
-    if mode == "off" or not paths or not all(p.startswith(HOSTED_PY_PREFIXES) for p in paths):
+    if mode == "off" or not paths or (needs_red and not tests) or not all(p.startswith(HOSTED_PY_PREFIXES) for p in paths):
         return local()
     if why := push_blocker(root, pinned, since, head, scan()):
         journal.append("check", state="actions-local", rung="red-on-base", head=head, reason="not pushed: " + why)
         return local()
     cfg = load(pinned)
-    ccfg = _ci.load(tomllib.loads((Path(pinned) / "harness.toml").read_text()))
     res = actions.fetch_python(root, head, actions.lane_branch(root, lane, head), (_lines(pinned, "rev-parse", "HEAD") or [""])[0], since,
                                paths, tests if needs_red else [], ccfg.start_min, min(ccfg.wait_min, cfg.actions_timeout_s / 60))
-    green = res["state"] == "green" or (res["state"] == "red" and bool(res["cases"]) and not res["owed_green"]
-                                        and not _ci.without_known(res["cases"], _known_reds()))
+    green = res["state"] == "green"
     if res["state"] in ("none", "wait"):
         journal.append("check", state="actions-local" if res["state"] == "none" else "actions-wait", rung="red-on-base", head=head, reason=res["why"])
     if mode == "report" or not green:

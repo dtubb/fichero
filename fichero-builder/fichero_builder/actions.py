@@ -112,7 +112,7 @@ def fetch_python(root, head: str, branch: str, pinned: str, base: str, paths, ow
     {"state": "green"|"red"|"wait"|"none", "run", "cases": failing cases of the head job, "owed_green": owed files that passed on the base,
     "lines": the red's log tail, "why"}. "none": no run row within `start_min` minutes, or an infrastructure end (cancelled, timed out, a
     set-up step): the caller runs the rung on the Macs. "wait": a run that did not finish within `wait_min`: never a red; the caller runs
-    on the Macs too. A hosted red needs no re-run here: the caller subtracts known reds (ci.without_known)."""
+    on the Macs too. A hosted red is not taken by the caller: the Mac judges it."""
     h = h or ci.Hosted(ci.Cfg(wait_min=wait_min, start_min=start_min), str(root))
     paths, owed = sorted(paths), sorted(owed)
     key = guards_key(head, pinned, [base, *paths, "owed", *owed])

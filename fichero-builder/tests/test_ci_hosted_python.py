@@ -111,11 +111,6 @@ def test_a_red_names_the_head_cases_and_the_owed_files_that_passed_on_the_base()
     assert res["owed_green"] == ["fichero-builder/tests/test_a.py"]
 
 
-def test_known_reds_are_subtracted_from_the_cases():
-    assert ci.without_known(["t::a", "t::b"], {"t::a": {}}) == ["t::b"]
-    assert ci.without_known(["t::a"], {"t::a": {}}) == []
-
-
 def test_the_switch_is_off_by_default_and_a_bad_value_refuses():
     assert ci.load({}).hosted_python == "off"
     assert ci.load({"ci": {"hosted_python": "rung"}}).hosted_python == "rung"
@@ -159,15 +154,19 @@ def test_rung_mode_takes_a_hosted_green_and_the_mac_runs_nothing(ladder):
     assert args[5] == ["fichero-builder/tests/test_a.py"] and args[6] == ["fichero-builder/tests/test_a.py"] and args[4] == BASE
 
 
-def test_rung_mode_subtracts_known_reds_and_otherwise_the_mac_judges(ladder, state):
+def test_rung_mode_takes_only_a_hosted_green_a_red_even_of_known_reds_is_the_macs_to_judge(ladder):
     check_tool._known_reds(lambda d: d.update({"tests/test_a.py::test_one": {"file": "x", "issue": 1}}))
     red = {"state": "red", "run": 5, "cases": ["tests/test_a.py::test_one"], "owed_green": []}
     _p, calls, go = ladder("rung", red)
-    assert go()["actions_run"] == 5 and calls["local"] == 0
-    _p, calls, go = ladder("rung", {**red, "cases": ["tests/test_a.py::test_one", "tests/test_a.py::new"]})
     assert go()["stdout_tail"] == "local" and calls["local"] == 1
     _p, calls, go = ladder("rung", {**red, "owed_green": ["fichero-builder/tests/test_a.py"]})
     assert go()["stdout_tail"] == "local" and calls["local"] == 1
+
+
+def test_a_source_change_with_no_changed_test_keeps_the_macs_refusal(ladder):
+    _p, calls, go = ladder("rung", {"state": "green", "run": 5, "cases": [], "owed_green": []})
+    r = check_tool.hosted_python_rung(".", BASE, HEAD, _p, [], ("fichero-server/tests",), True, lambda: {}, "x", lambda: {"stdout_tail": "local"})
+    assert r["stdout_tail"] == "local" and calls["fetch"] == []
 
 
 def test_a_run_that_never_started_or_is_waiting_falls_back_to_the_mac_and_says_why(ladder):
