@@ -173,3 +173,14 @@ def test_a_pinned_clock_a_passed_in_date_or_a_date_in_prose_is_not_flagged(tmp_p
 def test_the_guard_reads_a_missing_dir_as_an_error_and_the_real_builder_tests_are_clean(tmp_path):
     assert _guard().main([str(tmp_path / "nope")]) == 2
     assert _guard().scan([ROOT / "fichero-builder" / "tests"]) == []
+
+
+def test_run_on_base_uses_the_ladders_scratch_tree_and_drops_it(monkeypatch, tmp_path):
+    from fichero_builder import builder_suite, check_tool
+    calls = []
+    monkeypatch.setattr(check_tool, "load", lambda root: "cfg")
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda root, sha, pinned, cfg, overlay=True: calls.append(("make", sha, overlay)) or str(tmp_path))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda root, tree: calls.append(("drop", tree)))
+    monkeypatch.setattr(builder_suite, "run_suite", lambda tree: (0, "ok"))
+    assert builder_suite.run_on_base(tmp_path, "abc") == (0, "ok")
+    assert calls == [("make", "abc", False), ("drop", str(tmp_path))]

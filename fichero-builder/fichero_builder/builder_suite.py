@@ -62,21 +62,17 @@ def land_branch(root) -> str:
 
 
 def _git(root, *args):
-    return subprocess.run(["git", "-c", "safe.directory=*", "-C", str(root), *args], capture_output=True, text=True)
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
 
 
 def run_on_base(root, sha: str) -> tuple[int, str]:
-    """The suite on a clean detached worktree of `sha`, removed after."""
-    import tempfile
-    tmp = Path(tempfile.mkdtemp(prefix="builder-suite-"))
-    added = _git(root, "worktree", "add", "--detach", str(tmp / "t"), sha)
-    if added.returncode:
-        return 1, f"git worktree add failed: {added.stderr.strip()}"
+    """The suite on a scratch tree of `sha` (the ladder's own: no repo hook, locked against a prune, bounded git calls), dropped after."""
+    from fichero_builder import check_tool
+    tree = check_tool._scratch_tree(root, sha, root, check_tool.load(Path(root)), overlay=False)
     try:
-        return run_suite(tmp / "t")
+        return run_suite(tree)
     finally:
-        _git(root, "worktree", "remove", "--force", str(tmp / "t"))
-        _git(root, "worktree", "prune")
+        check_tool.drop_tree(root, tree)
 
 
 def canary(root, runner: Callable[[str], tuple[int, str]] | None = None) -> dict:
