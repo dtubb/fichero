@@ -1408,7 +1408,7 @@ def link_authority_impl(
     from fichero_server.knowledge.authorities import link_entity
     from fichero_server.models.knowledge import ProvenanceKind
 
-    from fichero_server.knowledge.authorities import DIFFERENT_FROM, same_as_links
+    from fichero_server.knowledge.authorities import DIFFERENT_FROM, SAME_AS, same_as_links
 
     link = {"authority": snapshot.authority, "authority_id": snapshot.authority_id}
     maker = provenance_kind or ProvenanceKind.human
@@ -1418,13 +1418,16 @@ def link_authority_impl(
     namesakes = [row for row in _external_authority_candidates(db, entity.id)
                  if row["authority"] == snapshot.authority and row["state"] == "proposed"
                  and row["authority_id"] != snapshot.authority_id]
+    live_before = {row.id for kind in (SAME_AS, DIFFERENT_FROM) for row in same_as_links(db, entity.id, kind)}
     chosen = link_entity(db, entity.id, snapshot.authority, snapshot.authority_id,
                          provenance_kind=maker, created_by=actor)
     # Choosing what was rejected earlier withdraws the rejection: the person's latest word stands.
+    withdrawn: list[str] = []
     for earlier in same_as_links(db, entity.id, DIFFERENT_FROM):
         if earlier.to_id == chosen.to_id:
             earlier.deleted_at = utc_now()
             db.save(earlier)
+            withdrawn.append(earlier.id)
     rejected = [
         link_entity(db, entity.id, row["authority"], row["authority_id"], provenance_kind=maker,
                     created_by=actor, note=f"another candidate was chosen: {chosen.to_id}",
@@ -1433,6 +1436,10 @@ def link_authority_impl(
     ]
     if rejected:
         link["rejected"] = rejected
+    # What this step made and withdrew, so taking it back (`entity.unlink_authority`) touches only that.
+    live_after = {row.id for kind in (SAME_AS, DIFFERENT_FROM) for row in same_as_links(db, entity.id, kind)}
+    link["created_link_ids"] = sorted(live_after - live_before)
+    link["withdrawn_link_ids"] = withdrawn
     entity.updated_at = utc_now()
     db.save(entity)
     return _record(
@@ -1862,16 +1869,75 @@ def _action_split_entity(
     return _record_response(audit_id, record, reversal_id=audit_id), spec
 
 
+class UnlinkAuthorityParams(BaseModel):
+    """Params for entity.unlink_authority: the typed links one link step made and the ones it withdrew."""
+
+    entity_id: str = Field(min_length=1)
+    created_link_ids: list[str] = Field(default_factory=list)
+    withdrawn_link_ids: list[str] = Field(default_factory=list)
+
+
+def _invert_link_authority(
+    before: dict | None, after: dict | None, ctx: ActionContext
+) -> tuple[str, dict] | None:
+    link = (((after or {}).get("record") or {}).get("alias_changes") or {}).get("authority_link")
+    if not isinstance(link, dict) or "created_link_ids" not in link:
+        return None
+    return ("entity.unlink_authority", {
+        "entity_id": (after["record"] or {}).get("target_entity_id"),
+        "created_link_ids": link["created_link_ids"],
+        "withdrawn_link_ids": link["withdrawn_link_ids"],
+    })
+
+
+@action(
+    "entity.unlink_authority",
+    UnlinkAuthorityParams,
+    domains=["entity"],
+    undoable=False,
+)
+def _action_unlink_authority(
+    db: Database, params: UnlinkAuthorityParams, ctx: ActionContext
+) -> tuple[dict, ChangeSpec]:
+    from fichero_server.models.typed_links import TypedLink
+
+    now = utc_now()
+    for link_id in params.created_link_ids:
+        link = db.get(TypedLink, link_id)
+        if link is not None and link.from_id == params.entity_id and link.deleted_at is None:
+            link.deleted_at = now
+            db.save(link)
+    for link_id in params.withdrawn_link_ids:
+        link = db.get(TypedLink, link_id)
+        if link is not None and link.from_id == params.entity_id:
+            link.deleted_at = None
+            db.save(link)
+    entity = db.get(KnowledgeEntity, params.entity_id)
+    if entity is not None:
+        entity.updated_at = now
+        db.save(entity)
+    audit_id = _new_audit_id()
+    record = _record(EntityMergeOperationType.authority_link, [], params.entity_id,
+                     {"authority_unlink": params.model_dump(mode="json")}, ctx.actor, now)
+    spec = ChangeSpec(
+        domains=["entity"],
+        target_ids=[params.entity_id],
+        after={"audit_id": audit_id, "record": record},
+        audit_id=audit_id,
+        emit_type="entity.updated",
+        entity_ids=[params.entity_id],
+    )
+    return _record_response(audit_id, record, reversal_id=None), spec
+
+
 @action(
     "entity.link_authority",
     LinkAuthorityParams,
     domains=["entity"],
-    # No undo-* machinery exists for this operation type today:
-    # `undo_entity_operation_impl` (backing `entity.unmerge`) only handles
-    # `merge`/`split` and explicitly 409s on anything else -- authority_link
-    # included. Marking this `undoable=True` without real inverse logic
-    # would be a false promise the undo endpoint could not keep (#4829).
-    undoable=False,
+    # Taken back by `entity.unlink_authority`, which removes the links this step made and
+    # restores the rejection it withdrew (#7819).
+    undoable=True,
+    invert=_invert_link_authority,
 )
 def _action_link_authority(
     db: Database, params: LinkAuthorityParams, ctx: ActionContext
