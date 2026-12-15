@@ -121,6 +121,18 @@ it. Spec-change: owner 2026-11-20.
   Was: the runner `macos-26` above; the job now runs on `xcode-27` (the hosted image named for its Xcode) and is report-only on every branch, a `train/` branch
   included: a red Swift build never reaches `train-gate` (`continue-on-error: true`).
 
+- `hosted.swift-job-builds-warm` [PARTIAL] (#7762; measured on a trial workflow, the first run of `tests.yml` with it is not read yet) —
+  the `swift` job builds warm. Before, every push was a cold build of 37 to 41 minutes: its cache save was skipped whenever the
+  tests failed (every run while the base has known Swift reds), and a fresh checkout gives every file a new mtime, so Xcode
+  rebuilt everything; one integration push held one of the 5 free macOS slots for about an hour. Now the DerivedData and
+  SwiftPM cache is saved under a key that carries the run id by a step that runs `always()`, restored by the newest entry of
+  the same Xcode and package set; each unchanged tracked file (same git blob) gets its mtime back from a manifest saved with the
+  cache; and the build runs with `COMPILATION_CACHE_ENABLE_CACHING=YES`. Measured on the trial branch (runs 49440687182 cold,
+  49450210117 and 49453197393 warm): build 37 to 41 minutes cold, 3 to 7 minutes warm; the whole job about 20 minutes.
+  Acceptance: the second integration push after this lands shows the build step under 10 minutes. The job stays report-only
+  and runs the same test plan. Test: `test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes`
+  (the cache step keeps its name, its package key and both paths).
+
 ## Xcode Cloud
 
 - `ci.xcode-cloud-swift-only` [PARTIAL] (#6600; the repository side is in the tree, the App Store Connect side is the owner's
