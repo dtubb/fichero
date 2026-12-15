@@ -5,7 +5,6 @@ extension SidebarItemRow {
     var rowContextMenu: some View {
         Group {
             chatWithScopeAction
-            compactTouchActions
 
             // Finder-style open affordances (#1685). "Open" selects the row in
             // this window; New Tab / New Window open a fresh window on the
@@ -87,6 +86,7 @@ extension SidebarItemRow {
                 // and workspace membership, presented from this row.
                 BookmarkItemMenuItem(target: verbs)
                 AddToWorkspaceMenuItem(target: verbs)
+                MoveCopyToMenu(target: verbs)
                 if processDoc.docType == .folder {
                     // Find the Documents (#5550): the Project menu's own item, as the library grid offers it.
                     FindDocumentsMenuItem(scopeIds: [processDoc.id], library: library)
@@ -233,6 +233,7 @@ extension SidebarItemRow {
         }
         target.bookmark = { bookmarkPickerDocument = doc }
         target.addToWorkspace = { workspacePickerDocument = doc }
+        target.moveCopy = rowMoveCopyVerbs(doc)
         #if os(macOS)
         if doc.docType != .folder {
             let dragID = SidebarDragID(item: item)
@@ -244,6 +245,21 @@ extension SidebarItemRow {
         }
         #endif
         return target
+    }
+
+    /// Move To ▸ and Copy To ▸ on this row, or on every selected document when the click is inside the selection.
+    private func rowMoveCopyVerbs(_ doc: Document) -> MoveCopyVerbs? {
+        guard let library else { return nil }
+        let selected = sidebarContextTargetIds(clicked: item.id, selection: resolvedSelectionItems.map(\.id))
+        let ids: [String] = selected.count > 1
+            ? resolvedSelectionItems.filter { selected.contains($0.id) }.compactMap {
+                if case .document(let selectedDoc) = $0.itemType { return selectedDoc.id }
+                return nil
+            }
+            : [doc.id]
+        return MoveCopyVerbs.make(
+            ids: ids, libraryId: item.libraryId ?? windowState.libraryId, library: library, steps: windowState.steps
+        ) { sidebarState.dropErrorMessage = $0 }
     }
 
     private var makeAliasAction: (() -> Void)? {
@@ -307,32 +323,6 @@ extension SidebarItemRow {
                 }
             })
             Divider()
-        }
-    }
-
-    /// Touch-only affordances. Move-to-Folder stays gated because Mac already
-    /// has it through drag-and-drop; touch has no equivalent.
-    @ViewBuilder
-    private var compactTouchActions: some View {
-        if horizontalSizeClass == .compact,
-           case .document(let document) = item.itemType {
-            let folders = moveDestinationFolders(for: document) ?? []
-
-            if !folders.isEmpty {
-                Menu("Move to Folder") {
-                    ForEach(folders, id: \.id) { folder in
-                        Button(folder.name) {
-                            // Same executor as drag-drop (#3014) — store call +
-                            // error surfacing shared via moveDocumentToFolder.
-                            Task { await moveDocumentToFolder(documentId: document.id, folderId: folder.id) }
-                        }
-                    }
-                }
-            }
-
-            if !folders.isEmpty {
-                Divider()
-            }
         }
     }
 }

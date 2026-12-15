@@ -260,36 +260,20 @@ extension SidebarItemRow {
             var applied = movedCount
             var failed = 0
             // Every dragged document in ONE audited move batch: one undo step for the whole selection (#6543).
-            if !moveIds.isEmpty {
-                if let library {
-                    switch await moveLibraryItemsIntoFolder(
-                        moveIds, folderId: folderId, library: library, steps: windowState.steps
-                    ) {
-                    case .applied:
-                        applied += moveIds.count
-                    case .failed(let reason):
-                        sidebarRowLogger.error("Move failed: \(reason)")
-                        sidebarState.dropErrorMessage = reason
-                        failed += moveIds.count
-                    }
+            let moved = await moveDroppedItems(moveIds, folderId: folderId)
+            applied += moved
+            failed += moveIds.count - moved
+            // Every ⌥-dragged document in ONE audited copy batch: one undo step (#6543).
+            let copyIds = asyncOps.filter { $0.0 == .copy }.map(\.1)
+            let copied = await copyDroppedItems(copyIds, folderId: folderId)
+            applied += copied
+            failed += copyIds.count - copied
+            for (operation, bareId) in asyncOps where operation == .alias {
+                if await aliasDocumentIntoFolder(documentId: bareId, folderId: folderId) {
+                    applied += 1
                 } else {
-                    DragDropLog.refused(
-                        "sidebar-row-move", reason: "no library bound to this window (folder \(folderId))"
-                    )
-                    failed += moveIds.count
+                    failed += 1
                 }
-            }
-            for (operation, bareId) in asyncOps {
-                let succeeded: Bool
-                switch operation {
-                case .copy:
-                    succeeded = await copyDocumentIntoFolder(documentId: bareId, folderId: folderId)
-                case .alias:
-                    succeeded = await aliasDocumentIntoFolder(documentId: bareId, folderId: folderId)
-                case .move:
-                    succeeded = true
-                }
-                if succeeded { applied += 1 } else { failed += 1 }
             }
             if let message = sidebarDropOutcomeMessage(
                 applied: applied, failed: failed, skips: skips
@@ -304,6 +288,39 @@ extension SidebarItemRow {
                 }
             }
         }
+    }
+
+    /// Move the dragged ids into the folder as one batch; how many moved. A failure is shown in words.
+    private func moveDroppedItems(_ ids: [String], folderId: String) async -> Int {
+        guard !ids.isEmpty else { return 0 }
+        guard let library else {
+            DragDropLog.refused("sidebar-row-move", reason: "no library bound to this window (folder \(folderId))")
+            return 0
+        }
+        switch await moveLibraryItemsIntoFolder(ids, folderId: folderId, library: library, steps: windowState.steps) {
+        case .applied:
+            return ids.count
+        case .failed(let reason):
+            sidebarRowLogger.error("Move failed: \(reason)")
+            sidebarState.dropErrorMessage = reason
+            return 0
+        }
+    }
+
+    /// Copy the ⌥-dragged ids into the folder as one batch; how many copies were made. A failure is shown in words.
+    private func copyDroppedItems(_ ids: [String], folderId: String) async -> Int {
+        guard !ids.isEmpty else { return 0 }
+        guard let library else {
+            DragDropLog.refused("sidebar-row-copy", reason: "no library bound to this window (folder \(folderId))")
+            return 0
+        }
+        let outcome = await copyLibraryItemsIntoFolder(ids, folderId: folderId, library: library, steps: windowState.steps)
+        await library.documentStore.refresh()
+        if let reason = outcome.failure {
+            sidebarRowLogger.error("⌥-copy failed: \(reason)")
+            sidebarState.dropErrorMessage = reason
+        }
+        return outcome.done
     }
 
     enum FolderDropItemOutcome {

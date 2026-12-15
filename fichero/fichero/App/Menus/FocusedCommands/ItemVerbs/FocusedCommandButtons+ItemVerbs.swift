@@ -44,6 +44,8 @@ struct ItemVerbsTarget: Equatable {
     // Group 6 (#5652): a workflow run and a chat on the selection.
     var runWorkflow: WorkflowRunVerbs?
     var addToChat: (@MainActor () -> Void)?
+    /// Move To ▸ and Copy To ▸ on the items (#6543).
+    var moveCopy: MoveCopyVerbs?
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.ids == rhs.ids
@@ -53,6 +55,7 @@ struct ItemVerbsTarget: Equatable {
             && lhs.offered == rhs.offered
             && lhs.proposals == rhs.proposals && lhs.direction == rhs.direction
             && lhs.runWorkflow == rhs.runWorkflow && (lhs.addToChat != nil) == (rhs.addToChat != nil)
+            && lhs.moveCopy == rhs.moveCopy
     }
 
     /// Which verbs have an action, in order: what the menu shows enabled.
@@ -349,6 +352,7 @@ struct FocusedItemOrganiseButtons: View {
         Self.reason(ItemVerbs.bookmarkReason(target))
         AddToWorkspaceMenuItem(target: target)
         Self.reason(ItemVerbs.addToWorkspaceReason(target))
+        MoveCopyToMenu(target: target)
     }
 
     /// A reason under its item; "Select an item first" is said once, under Rename.
