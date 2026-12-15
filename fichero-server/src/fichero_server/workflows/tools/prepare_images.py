@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from fichero_server.workflows.tools.progress import emit_progress_event
 from fichero_server.workflows.tools.run_scratch import run_scratch_dir
 from fichero_server.llm import LLMConfig
 from fichero_server.workflows.registry import register_tool
@@ -136,6 +137,15 @@ def _load_pages(path: Path, *, pdf_dpi: int) -> tuple[list[Any], dict[str, Any]]
 
     image = Image.open(path)
     return [image.copy()], {"original_format": path.suffix.lower(), "total_pages": 1}
+
+
+def _found_in_words(result: dict[str, Any]) -> str:
+    """What one file's preparation found, in words, for its Activity row (#7328)."""
+    pages = (result.get("details") or {}).get("pages") or []
+    turned = sum(1 for page in pages if (page.get("rotation_applied") or {}).get("applied"))
+    count = len(pages)
+    noun = "page" if count == 1 else "pages"
+    return f"Prepared {count} {noun}" + (f", turned {turned}" if turned else "")
 
 
 def prepare_image_file(
@@ -288,8 +298,13 @@ async def prepare_images(
     # `documents` input; recover the pairing from the upstream node's recorded
     # outputs when the port isn't wired (older stored graphs).
     documents = list(inputs.get("documents") or []) or documents_from_state_outputs(state, files)
+    progress_callback = inputs.get("__progress_callback")
+    total = len(files)
     results = []
     for index, file_path in enumerate(files):
+        # One Activity row per file (#7328): started, then complete with what it found, or failed with why.
+        await emit_progress_event(progress_callback, "file_start", "", str(file_path), index + 1, total,
+                                  message=f"Preparing {Path(file_path).name} ({index + 1} of {total})")
         document = documents[index] if index < len(documents) else None
         raw_page = document.get("sequence") if isinstance(document, dict) else None
         page_index = int(raw_page) - 1 if raw_page is not None else None
@@ -305,6 +320,13 @@ async def prepare_images(
                 page_index=page_index,
             )
         )
+        result = results[-1]
+        if result.get("error"):
+            await emit_progress_event(progress_callback, "file_error", "", str(file_path), index + 1, total,
+                                      error=result["error"])
+        else:
+            await emit_progress_event(progress_callback, "file_complete", "", str(file_path), index + 1, total,
+                                      message=_found_in_words(result))
 
     # Persist the pixels, not just the paths (2026-08-21). These tools wrote
     # derived images to a temp directory and returned the paths; nothing
