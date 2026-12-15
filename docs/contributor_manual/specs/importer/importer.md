@@ -141,10 +141,15 @@ the other deleted; Stage 1 does that before anything else is built on the import
   its text; audio, video and HEIC stills with no text carry `no_text_reason`, a sentence
   (`fichero-server/tests/unit/importers/test_ingest_format_fixtures.py`). Transcribing audio is not this spec's
   work; the reason on the page is. *Not built:* the Mac app does not yet show `no_text_reason`.
-- `importer.image-ingest-limit-200-megapixels` — **[PARTIAL]** (#5183) an image up to 200 megapixels imports and
+- `importer.image-ingest-limit-200-megapixels` — **[OK]** (#5183) an image up to 200 megapixels imports and
   opens. *Built:* the limit, and the display-size picture an image of 70 megapixels opens from, its original
-  untouched (`fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`). *Not built:* the cause of the
-  `derivatives: queue stalled` log lines has not been looked into.
+  untouched (`fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`). The `derivatives: queue stalled`
+  lines at 0 of 2 and 0 of 4: a thumbnail that takes longer than the 60-second deadline moved nothing and was not
+  counted as work in flight, so the queue was called stalled; a picture being made is now shown as "Making a page
+  picture" and is a stall only past the 15-minute ceiling an embed has
+  (`fichero-server/tests/unit/importers/test_stall_watchdog_counts_movement_5807.py`,
+  `test_one_long_page_picture_is_work_not_a_stall`). The cause was read from the code and reproduced in that test;
+  the sweep library's own log was not to hand to check it against.
 - `importer.timecoded-transcript-ingest` — **[PARTIAL]** (#975) `.srt`, `.vtt` and `.sbv` files import as timecoded
   segments. *Built:* the loader, and a subtitle file beside an audio or video file of the same name becomes that
   recording's text and transcript artifact (`fichero-server/tests/unit/loaders/test_transcript_loader.py`); a
