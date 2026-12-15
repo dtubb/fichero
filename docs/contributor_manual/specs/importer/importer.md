@@ -280,11 +280,12 @@ the other deleted; Stage 1 does that before anything else is built on the import
   as one row that moves, not one event per file. *Built:* the coalescing
   (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`); at 100,000 pages one started and one completed
   row and a progress frame every fifth page.
-- `importer.scale.prepare-pages-counts-what-lands` — **[PARTIAL]** (#3308) the "Prepare pages" row counts a page
+- `importer.scale.prepare-pages-counts-what-lands` — **[OK]** (#3308) the "Prepare pages" row counts a page
   when its thumbnail lands, so the count moves through the whole wait. *Built:* for a page with no text, and for an
   image with text (its embed does not count it again; it stays pending until the embed ends)
-  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). *Not built:* a PDF's pages are counted as their
-  text is embedded.
+  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`); a PDF's thumbnail job makes each page's
+  thumbnail and counts the page as it lands, the PDF itself with its own thumbnail, and the embed counts none of them
+  (same test file, `TestAPdfsPagesAreCountedAsTheirPicturesLand`).
 - `importer.scale.five-thousand-pages-budget` — **[PARTIAL]** (#7264) a folder of 5,000 page images linked from a
   solid-state disk is all rows within 5 minutes, shows its first thumbnail within a minute, has every thumbnail
   within 20 minutes, keeps the engine under 1.5 GB and adds under 1 GB to the project. *Built:* the soak script
