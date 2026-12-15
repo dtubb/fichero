@@ -154,4 +154,4 @@ pyobjc-framework-Quartz
 pyobjc-framework-Cocoa
 
 # YOLO region finding (#6675, #5525): declared in pyproject so the lock imports it.
-ultralytics>=8.4.175
+pypdf>=6.0
