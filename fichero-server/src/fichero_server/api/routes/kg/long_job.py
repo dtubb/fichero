@@ -6,6 +6,10 @@ work: it writes the job's row (running, the request as its detail) and its `Acti
 and the request, in one transaction. The route then does the work outside that transaction, under `running`, which
 ends the row done or failed.
 
+Every registered action is reachable from every door (`POST /api/actions/invoke`, MCP, AppleScript), and from those
+the row would stay running with no work behind it. So `start` refuses (`ActionRefused`, a 409) unless the route
+invoked the action under `by_route`, and the three actions get no AppleScript verb.
+
 ponytail: the route still answers with the work's result, so the request lasts as long as the work does. Queued
 training whose request returns at once is `kg.predict.training-is-a-job` in `specs/kg/kg-predictions.md` (#7366).
 """
@@ -14,11 +18,12 @@ from __future__ import annotations
 
 import json
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Iterator
 
 from pydantic import BaseModel
 
-from fichero_server.actions.registry import ChangeSpec
+from fichero_server.actions.registry import ActionRefused, ChangeSpec
 from fichero_server.db import Database
 
 REBUILD_KIND = "kg-rebuild"
@@ -29,6 +34,18 @@ _NAMES = {
     TRAIN_KIND: "Train the link model",
     APPLY_KIND: "Apply predicted links",
 }
+
+_BY_ROUTE: ContextVar[bool] = ContextVar("long_job_by_route", default=False)
+
+
+@contextmanager
+def by_route() -> Iterator[None]:
+    """The route that does the work invokes its job-start action inside this; `start` refuses outside it."""
+    token = _BY_ROUTE.set(True)
+    try:
+        yield
+    finally:
+        _BY_ROUTE.reset(token)
 
 
 def register_job_kinds() -> None:
@@ -44,6 +61,8 @@ def start(db: Database, kind: str, subject: str, params: BaseModel) -> tuple[dic
     """The body of a job-shaped action: the job's row, running, and the change spec that names it."""
     from fichero_server.execution import jobs
 
+    if not _BY_ROUTE.get():
+        raise ActionRefused(f"{_NAMES[kind]}: this action only records the start of work its own route does; call the route.")
     register_job_kinds()
     request = params.model_dump(mode="json")
     job_id = jobs.start_own_row(db, kind, subject, json.dumps(request), replaces_held="Started again")

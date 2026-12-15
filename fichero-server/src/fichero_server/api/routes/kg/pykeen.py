@@ -79,7 +79,8 @@ async def train(
 
     ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
     params = {"model": model, "embedding_dim": embedding_dim, "num_epochs": num_epochs}
-    job_id = registry.invoke(db, "pykeen.train", params, ctx).result["job_id"]
+    with long_job.by_route():
+        job_id = registry.invoke(db, "pykeen.train", params, ctx).result["job_id"]
     with long_job.running(db, long_job.TRAIN_KIND, job_id):
         try:
             stats = train_model(

@@ -80,3 +80,28 @@ def test_a_rebuild_that_raises_ends_its_job_failed(db, monkeypatch):
     job_id = _started(db, "kg.rebuild")[0].after["job_id"]
     state, reason = db.execute_fetchone("SELECT state, reason FROM jobs WHERE id = ?", [job_id])
     assert state == "failed" and reason
+
+
+@pytest.mark.parametrize("name, params", [
+    ("kg.rebuild", {}),
+    ("pykeen.train", {}),
+    ("kg.predictions.apply", {"run_id": "run-1"}),
+])
+def test_a_job_start_action_run_from_another_door_is_refused_and_leaves_no_row(db, client, monkeypatch, tmp_path, name, params):
+    """The action only records the start of work its own route does. Invoked through `POST /api/actions/invoke`
+    (the door MCP and AppleScript use too) it answers 409 and writes no job row and no audit row."""
+    import os
+
+    import fichero_server.api.routes.kg.predictions  # noqa: F401  (registers kg.predictions.apply)
+    import fichero_server.api.routes.kg.pykeen  # noqa: F401  (registers pykeen.train)
+    from fichero_server.execution import jobs
+
+    roots = [os.environ.get("FICHERO_LIBRARY_ALLOWED_ROOTS", ""), str(tmp_path), str(tmp_path.resolve())]
+    monkeypatch.setenv("FICHERO_LIBRARY_ALLOWED_ROOTS", os.pathsep.join(r for r in roots if r))
+    jobs._ensure(db)
+
+    response = client.post("/api/actions/invoke", json={"name": name, "params": params})
+
+    assert response.status_code == 409, response.text
+    assert db.execute_fetchone("SELECT count(*) FROM jobs") == (0,)
+    assert not _started(db, name)

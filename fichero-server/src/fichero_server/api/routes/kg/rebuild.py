@@ -79,7 +79,8 @@ async def rebuild_kg(
 
     req = request or RebuildRequest()
     ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
-    job_id = registry.invoke(db, "kg.rebuild", req.model_dump(), ctx).result["job_id"]
+    with long_job.by_route():
+        job_id = registry.invoke(db, "kg.rebuild", req.model_dump(), ctx).result["job_id"]
     with long_job.running(db, long_job.REBUILD_KIND, job_id):
         stats = do_rebuild(db, vectors=req.vectors, triples=req.triples)
     return RebuildResponse(**stats)

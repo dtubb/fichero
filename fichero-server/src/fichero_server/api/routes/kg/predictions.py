@@ -250,7 +250,8 @@ def apply_prediction_run(
 
     ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
     params = {"run_id": run_id, "min_confidence": min_confidence, "max_links": max_links}
-    job_id = registry.invoke(db, "kg.predictions.apply", params, ctx).result["job_id"]
+    with long_job.by_route():
+        job_id = registry.invoke(db, "kg.predictions.apply", params, ctx).result["job_id"]
     with long_job.running(db, long_job.APPLY_KIND, job_id):
         try:
             trained_model = pykeen.models.Model.load_directory(str(model_path))
