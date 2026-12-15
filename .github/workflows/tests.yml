@@ -7,7 +7,8 @@ name: Tests
 # and by hand.
 # A merge train's candidate (local.ci.train-candidate-on-a-branch) is pushed to train/<id>: there each tier runs only when the
 # candidate's diff from the land branch touches its paths (the changes job), a red is red (no continue-on-error), and the one
-# train-gate job, which the builder reads, is green when every tier was green or skipped.
+# train-gate job, which the builder reads, is green when every tier was green or skipped. The hosted track's candidate
+# (local.throughput.hosted-train-track) is dispatched from builder/train-hosted-<id> and is judged the same way.
 on:
   pull_request:
     branches: ['integration']
@@ -63,7 +64,7 @@ jobs:
         run: |
           # every tier, except on a train branch, whose candidate runs only the tiers its diff from the land branch touches
           all=true files=""
-          if [[ "$GITHUB_REF" == refs/heads/train/* ]] && base="$(git merge-base HEAD origin/integration 2>/dev/null)"; then
+          if [[ "$GITHUB_REF" == refs/heads/train/* || "$GITHUB_REF" == refs/heads/builder/train-hosted-* ]] && base="$(git merge-base HEAD origin/integration 2>/dev/null)"; then
             files="$(git diff --name-only "$base" HEAD)" && all=false
           fi
           tier() { if $all || grep -qE "$1" <<< "$files"; then echo "$2=true"; else echo "$2=false"; fi; }
@@ -85,7 +86,7 @@ jobs:
     timeout-minutes: 15
     needs: changes
     if: needs.changes.outputs.engine == 'true'
-    continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
+    continue-on-error: ${{ !(startsWith(github.ref, 'refs/heads/train/') || startsWith(github.ref, 'refs/heads/builder/train-hosted-')) }}  # a train's red is red: train-gate reads it
     strategy:
       fail-fast: false
       matrix:
@@ -140,7 +141,7 @@ jobs:
     timeout-minutes: 45
     needs: changes
     if: needs.changes.outputs.engine == 'true'
-    continue-on-error: ${{ matrix.os != 'macos-26' || !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red for macos-26 only: train-gate reads it
+    continue-on-error: ${{ matrix.os != 'macos-26' || !(startsWith(github.ref, 'refs/heads/train/') || startsWith(github.ref, 'refs/heads/builder/train-hosted-')) }}  # a train's red is red for macos-26 only: train-gate reads it
     strategy:
       fail-fast: false
       matrix:
@@ -179,7 +180,7 @@ jobs:
     timeout-minutes: 30
     needs: changes
     if: needs.changes.outputs.engine == 'true'
-    continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
+    continue-on-error: ${{ !(startsWith(github.ref, 'refs/heads/train/') || startsWith(github.ref, 'refs/heads/builder/train-hosted-')) }}  # a train's red is red: train-gate reads it
     steps:
       - uses: actions/checkout@v7
         with:
@@ -211,7 +212,7 @@ jobs:
     timeout-minutes: 45
     needs: changes
     if: needs.changes.outputs.builder == 'true'
-    continue-on-error: ${{ !startsWith(github.ref, 'refs/heads/train/') }}  # a train's red is red: train-gate reads it
+    continue-on-error: ${{ !(startsWith(github.ref, 'refs/heads/train/') || startsWith(github.ref, 'refs/heads/builder/train-hosted-')) }}  # a train's red is red: train-gate reads it
     steps:
       - uses: actions/checkout@v7
         with:
