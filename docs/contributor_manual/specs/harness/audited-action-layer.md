@@ -183,11 +183,14 @@ Earlier documents, now folded in or kept as the manual:
   when the guard reports no violation. Pinned:
   `fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py`.
   Was: `undo_mutation` is deleted (`undo.one-path.one-engine-door`, #7255).
-  Built: `refresh_external_authority`, `delete_trained_model` and `verify_prediction` are classed
-  by-design in `scripts/routes_action_layer_allowlist.json`, each with its reason; the guard finds
-  3 violations and 8 by-design routes among 41 (2026-12-15)
-  (`test_the_real_allowlist_leaves_only_the_three_long_routes_as_violations`). Not built: the
-  job-shaped actions for `rebuild_kg`, `train` and `apply_prediction_run`.
+  Ruled by the manager, 2026-12-15: `verify_prediction` is not by-design; it records a person's
+  verdict and notes, which the audited record and undo must hold wherever the row lives, so it
+  owes a registered action. Built: `refresh_external_authority` and `delete_trained_model` are
+  classed by-design in `scripts/routes_action_layer_allowlist.json`, each with its reason; the
+  guard finds 4 violations and 7 by-design routes among 41 (2026-12-15)
+  (`test_the_real_allowlist_leaves_the_three_long_routes_and_the_prediction_verdict_as_violations`).
+  Not built: the job-shaped actions for `rebuild_kg`, `train` and `apply_prediction_run`, and an
+  audited action for `verify_prediction`.
 - `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
   `api/routes/` writes outside a registered action without a recorded class and reason.
   `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 341 of 566 mutating
