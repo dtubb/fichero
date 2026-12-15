@@ -15,12 +15,16 @@ private final class ReviewedNamesEngine: URLProtocol {
             #"{"kind":"\#(kind)","provider":"\#(provider)","model":"m","prompt_version":\#(version),"run_id":null,"#
                 + #""category":"\#(category)",\#(counts),"note":"\#(note)"}"#
         }
+        let reviewed = #""status":"reviewed""#
         let spacy = maker("name", "spacy", "null", "person",
-                          #""verified":8,"curated":0,"rejected":2,"merged":0,"unreviewed":0,"reviewed":10,"precision":0.8,"status":"reviewed""#)
+                          #""verified":8,"curated":0,"rejected":2,"merged":0,"#
+                          + #""unreviewed":0,"reviewed":10,"precision":0.8,\#(reviewed)"#)
         let openai = maker("name", "openai", #""v2""#, "person",
-                           #""verified":0,"curated":0,"rejected":0,"merged":0,"unreviewed":1,"reviewed":0,"precision":null,"status":"not reviewed""#)
+                           #""verified":0,"curated":0,"rejected":0,"merged":0,"#
+                           + #""unreviewed":1,"reviewed":0,"precision":null,"status":"not reviewed""#)
         let claim = maker("statement", "openai", "null", "statement",
-                          #""verified":0,"curated":3,"rejected":1,"merged":0,"unreviewed":0,"reviewed":4,"precision":0.75,"status":"reviewed""#)
+                          #""verified":0,"curated":3,"rejected":1,"merged":0,"#
+                          + #""unreviewed":0,"reviewed":4,"precision":0.75,\#(reviewed)"#)
         let json = #"{"makers":[\#(spacy),\#(openai),\#(claim)]}"#
         let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!

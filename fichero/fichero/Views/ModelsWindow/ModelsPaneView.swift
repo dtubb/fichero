@@ -18,8 +18,6 @@ struct ModelsPaneView: View {
     @State private var store: ModelsWindowStore?
     /// The provider rows of the sidebar, from the first open project's engine.
     @State private var providers: ModelsProvidersStore?
-    /// The names a person reviewed, per maker, shown under All Models (`kg.teach.precision-from-review-decisions`, #7758).
-    @State private var reviewedNames = ReviewedNames.Model()
     /// Providers added from the add page this session: it stays up for their Test.
     @State private var addedHere: Set<String> = []
     @State private var selection: Set<ModelsTreeNode.ID> = []
@@ -220,8 +218,7 @@ struct ModelsPaneView: View {
                 table
                 if item == .allModels {
                     Divider()
-                    ModelsReviewedNamesView(rows: reviewedNames.rows, errorMessage: reviewedNames.errorMessage)
-                        .task { await reviewedNames.load(using: reviewedClient) }
+                    ModelsReviewedNamesView(client: (libraryManager.openLibraries.first ?? libraryManager.globalLibrary)?.ficheroClient)
                 }
             }
         }
@@ -284,11 +281,6 @@ extension ModelsPaneView {
     }
 
     /// Takes the first open project's engine for the verbs and asks it for the candidates of its steps.
-    /// The engine that answers the reviewed names: the first open project's, else the global library's.
-    private var reviewedClient: FicheroClient? {
-        (libraryManager.openLibraries.first ?? libraryManager.globalLibrary)?.ficheroClient
-    }
-
     private func openStore() async {
         guard let library = libraryManager.openLibraries.first else { return }
         let made = ModelsWindowStore(client: library.ficheroClient, finder: library.modelFinderStore)
