@@ -1,0 +1,3 @@
+close #5201 done : the Inspector's Text section has Edit… on the counting transcription (InspectorTextSection onEdit, InspectorEditReadingTests)
+close #5159 done : Make Region from Lines (⌘G) and Ungroup Region call SegmentEdit.groupLines/ungroupRegion, tested in SegmentVerbMenuTests and SegmentGroupLinesTests
+close #5450 done : the engine lists the working pass's as-written order first; test_an_import_has_no_rank_of_its_own.py
