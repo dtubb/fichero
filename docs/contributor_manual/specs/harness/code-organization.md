@@ -459,7 +459,7 @@ Measured 2026-12-06 at `0e202ecd25` (a text scan of names and imports; the compi
 | The client package | `fichero/fichero-api-client`, tools version 5.9, macOS 26 and iOS 27, one library `FicheroAPIClient`, the OpenAPI generator as a build plugin, seven remote packages (the generator, runtime, URLSession and AsyncHTTPClient transports, `swift-http-types`, `async-http-client`, `swift-nio`); the project names it as its one local package (`XCLocalSwiftPackageReference`, `relativePath = "fichero-api-client"`) beside Sparkle |
 
 An earlier trial is the evidence for the cost of each try: branch `wip/host-less-logic-tests` (`1b0ffbb3f3`,
-`fichero/fichero-logic/`) built the same 306 files in place through a symlink, as a second module named like the app,
+the host-less logic folder) built the same 306 files in place through a symlink, as a second module named like the app,
 with 207 test files (about 1,249 tests, 16 in 100 of the tests it counted). It reached 1,900 of 1,934 compile steps
 and stopped on two kinds of miss: a member declared in a file left out (`DroppedURLs.swift`), and a member whose
 module the file did not import (`OpenAPIRuntime` in `EntityTableRow.swift`), which is `MemberImportVisibility`, a
