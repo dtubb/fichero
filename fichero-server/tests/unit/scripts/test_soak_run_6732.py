@@ -115,6 +115,9 @@ class FakeEngine:
     def rss_mb(self):
         return 1000.0
 
+    def cpu_pct(self):
+        return None
+
     def kill(self):
         self.log.append("kill")
 

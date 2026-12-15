@@ -123,6 +123,7 @@ class Config:
     ui_runner: str = ""                 # "host:dir" with a logged-in GUI session; "" = build_remote
     ui: dict = field(default_factory=dict)  # [check.ui]: enforce (report-only until three green runs)
     worker_test_remote: str = ""        # "host:dir": where `worker-swift-test` runs a worker's named Swift suites (the iMac's tester GUI session); "" = the command refuses
+    measure_folder: str = ""            # a folder of public pages on `worker_test_remote`: what `worker-measure` runs scripts/soak_run.py on; "" = the command refuses
     swift_test_target: str = ""         # the Swift unit-test target ("" = the train runs the whole suite): with it, `swift_affected` picks
     swift_test_dir: str = ""            # the suites under this dir the train's Swift diff can affect, as -only-testing:<target>/<suite>
     swift_canary: tuple = ("AppSourceTests",)  # local.check.swift-canary: the small suite a runner runs, against its kept products, to prove its test host connects
@@ -200,7 +201,7 @@ def load(root) -> Config:
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         bound_exclude=tuple(c.get("bound_exclude", d.bound_exclude)), max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)),
-        build_lock=c.get("build_lock", d.build_lock), build_lock_per_runner=bool(c.get("build_lock_per_runner", d.build_lock_per_runner)), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
+        build_lock=c.get("build_lock", d.build_lock), build_lock_per_runner=bool(c.get("build_lock_per_runner", d.build_lock_per_runner)), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), measure_folder=c.get("measure_folder", d.measure_folder), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), tests_by_reach=bool(c.get("tests_by_reach", False)), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
         swift_canary_max_age_min=int(c.get("swift_canary_max_age_min", d.swift_canary_max_age_min)),
@@ -2341,7 +2342,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         journal.append("check", state="build-reused", rung=name, detail=f"green at {hit.get('head', '?')[:9]} {hit.get('ts', '')}: {key[:12]}")
         return {"ok": True, "skipped": False, "results": [{"name": "build", "ok": True, "exit_code": 0, "timed_out": False, "seconds": 0,
                                                            "stdout_tail": f"reused: the same build key built green at {hit.get('head', '?')[:9]}", "stderr_tail": "", "reused": key}]}
-    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree-ios' if name == 'build-ios' and cfg.parallel_builds else 'worker-tree' if name == WORKER_TEST else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
+    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree-ios' if name == 'build-ios' and cfg.parallel_builds else 'worker-tree' if name == WORKER_TEST else name if name.startswith(MEASURE) else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
     if keep_git:
         # the exact commit, never the shared `scan` ref: another ladder's push may have moved it since this run's push
         head = (_lines(root, "rev-parse", "HEAD") or [""])[0]
@@ -2491,6 +2492,86 @@ def worker_swift_test(root, cfg: Config, suites: list[str], wait_min: float = 20
     msgs = [ln.strip() for ln in full.splitlines() if ISSUE_LINE.search(ln)][:40]
     cases = failing_cases(full)
     return 1, "RED: " + (f"{len(cases)} failing case(s)" if cases else "no failing case named (a build error?)") + "\n" + "\n".join([*cases, *msgs] or [(row.get("errors") or full)[-1500:]]) + f"\nlog {row.get('log', '-')}"
+
+
+MEASURE = "worker-measure"
+MEASURE_EVERY_S = 5  # seconds between soak readings: a 30-page run ends within a few readings, so a 60 s default would mis-state its rate by up to 2x
+MEASURE_STEPS = ("regions", "segment", "read")  # scripts/soak_run.py's --steps names
+
+
+def _export_ref(root, ref: str, dest) -> None:
+    """The tree of `ref` in `root`, as files in `dest` (git archive; no .git)."""
+    arch = subprocess.run(_git_argv(root, ("archive", ref)), capture_output=True)
+    if arch.returncode:
+        raise RuntimeError(f"git archive {ref} failed: {arch.stderr.decode(errors='replace')[-200:]}")
+    subprocess.run(["tar", "-x", "-C", str(dest)], input=arch.stdout, check=True)
+
+
+def _measure_script(cfg: Config, steps: list[str], pages: int) -> tuple:
+    py, folder = _gate_python(cfg, GATE), shlex.quote(cfg.measure_folder)
+    each = "; ".join(f'rm -f m-{s}.out; {py} scripts/soak_run.py {folder} --limit {pages} --steps {s} --every {MEASURE_EVERY_S} --out m-{s}.json > m-{s}.out 2>&1; '
+                     f'echo "MEASURE-STEP {s} $? $(grep \'^FIGURES \' m-{s}.out | tail -1 | cut -c9-)"' for s in steps)
+    host = 'echo "MEASURE-HOST $(sysctl -n machdep.cpu.brand_string)|$(sysctl -n hw.ncpu)|$(sysctl -n hw.memsize)"'
+    return ("sh", "-c", f"{host}; {each}; true")  # a judged red (exit 1) still has its figures; only a run with no pages is no figure
+
+
+def _measure_parse(out: str) -> tuple[str, dict]:
+    """(the runner's chip line, {step: figures}) from one run's MEASURE lines; a step whose run printed no pages is left out."""
+    chip, got = "", {}
+    for ln in out.splitlines():
+        if ln.startswith("MEASURE-HOST "):
+            name, cores, mem = (ln[13:].split("|") + ["", ""])[:3]
+            chip = f"{name.strip()}, {cores.strip()} cores, {round(int(mem) / 2**30) if mem.strip().isdigit() else '?'} GB"
+        elif ln.startswith("MEASURE-STEP "):
+            _, step, _rc, *rest = ln.split(" ", 3) + [""]
+            try:
+                fig = json.loads(rest[0]) if rest and rest[0].strip() else None
+            except ValueError:
+                fig = None
+            if fig and fig.get("pages") and fig.get("pages_per_min"):
+                got[step] = fig
+    return chip, got
+
+
+def worker_measure(root, cfg: Config, steps: list[str], pages: int = 30, wait_min: float = 20.0, base: str | None = None) -> tuple[int, str]:
+    """`builder worker-measure` (local.worker.measure): scripts/soak_run.py on `[check].measure_folder` of `[check].worker_test_remote`, once on `base`'s tree (default `origin/<[land].branch>`) and once on
+    the worker's (uncommitted changes included), each in its own `worker-measure-<label>` dir, under the runner's heavy lock like `worker_swift_test`. One table of
+    per-step pages a minute (base, head, ratio), CPU %, loads, peak RSS, swap. Exit 0 measured; 2 could not run, with no figure. (exit code, text)."""
+    base = base or f"origin/{client.land_branch(root)}"
+    if not steps or any(s not in MEASURE_STEPS for s in steps) or pages < 1 or base.startswith("-"):
+        return 2, f"REFUSED: --steps from {','.join(MEASURE_STEPS)} and --pages at least 1, --base not an option"
+    if not cfg.worker_test_remote or not cfg.measure_folder:
+        return 2, "REFUSED: no [check].worker_test_remote and measure_folder in the pinned rules"
+    host, wait = cfg.worker_test_remote, f"WAITED {wait_min:g} min: {cfg.worker_test_remote} is busy (a train's Swift rung or another worker's run holds its lock); run it again later"
+    cmd, figs, chip = _measure_script(cfg, steps, pages), {}, ""
+    with tempfile.TemporaryDirectory(prefix="worker-measure-") as tmp:
+        try:
+            _export_ref(root, base, tmp)
+        except (RuntimeError, subprocess.CalledProcessError) as e:
+            return 2, f"COULD NOT RUN: the base tree {base} is not readable: {e}"
+        for label, src in (("base", tmp), ("head", str(root))):
+            try:
+                r = _remote_build(src, replace(cfg, build_remote=host, build_tree=""), cmd, f"{MEASURE}-{label}", reuse=False, timeout_s=cfg.build_timeout_s, lock_wait_s=wait_min * 60)
+            except TimeoutError:
+                return 2, wait
+            if r is None:
+                return 2, f"COULD NOT RUN: {host} is not reachable"
+            if r.get("lock_busy"):
+                return 2, wait
+            row = (r.get("results") or [{}])[0]
+            if r.get("remote_env_red") or not r["ok"]:
+                return 2, f"COULD NOT RUN on {host}: {env_red_why(row)} (log {row.get('log', '-')})"
+            chip, figs[label] = _measure_parse(row.get("stdout_tail") or "")
+    lost = [f"{s} on the {lb}" for s in steps for lb in ("base", "head") if s not in figs[lb]]
+    if lost:
+        return 2, f"NOT GREEN: no pages were measured for {', '.join(lost)}: no figure (a measurement that did not happen is not green)"
+    lines = [f"MEASURED {pages} pages of {cfg.measure_folder} on {host} ({chip}); base {base}", "",
+             "| step | base pages/min | head pages/min | ratio | CPU % base/head | loads base/head | peak RSS MB | swap MB |", "|---|---|---|---|---|---|---|---|"]
+    for s in steps:
+        b, h = figs["base"][s], figs["head"][s]
+        lines.append(f"| {s} | {b['pages_per_min']} | {h['pages_per_min']} | x{h['pages_per_min'] / b['pages_per_min']:.2f} | {b['cpu_pct']}/{h['cpu_pct']} | "
+                     f"{b['model_loads']}/{h['model_loads']} | {h['peak_rss_mb']} | {h['swap_mb']} |")
+    return 0, "\n".join(lines)
 
 
 def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
