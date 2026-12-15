@@ -922,6 +922,18 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   reader batch size 1, accelerator CPU. MPS for the segmenter and the reader is measured first and used only if faster.
   Test (to write): test_kraken_pages_at_once_7335 (N pages in flight on one model load,
   outputs equal to one at a time) and the soak's `runner.speed.kraken-cpu` row on the iMac.
+- `recipes-run.speed.kraken-built-where-kraken-runs` — **[GAP]** (#7335; answers the question of 2026-12-14 from the
+  kraken-batch-7335 step) the Kraken speed step (`recipes-run.speed.kraken-pages-at-once`, `recipes-run.speed.same-as-serial`,
+  `recipes-run.speed.threads-for-cpu-work` for Kraken) is built on a Mac whose engine interpreter imports `kraken` and has the
+  blla and reader models: the iMac, the measuring machine of this section. A worker that cannot import `kraken` stops with
+  WAITING and changes nothing; it never stubs Kraken's forward pass to claim the step, because the landing rule below needs
+  the same results as serial on the real fixture pages and pages a minute from `scripts/soak_run.py --limit 30` on the iMac.
+  The step's tests import the real `kraken` and FAIL when it is missing, never skip. The pool after the network is the
+  thread pool of `recipes-run.speed.threads-for-cpu-work` (cores minus one); the issue's "process pool" is read as that pool,
+  and processes come in only by `recipes-run.speed.processes-only-if-threads-short`. Test (to write): the three tests the
+  issue names: test_batched_equals_serial_7335 (3 fixture pages) and test_kraken_pages_at_once_7335 (one model load counted
+  for a 3-page run), which need Kraken, and test_sizing_scales_with_the_machine_7335 (the batch shrinks under the memory
+  signal, a fake machine, no Kraken).
 - `recipes-run.speed.same-as-serial` — **[GAP]** (#7335, #7329, #7336) a batched, threaded or flowing run gives the same results as
   the serial path on the fixture pages: the segments, the readings and their order identical. It is the first of the three conditions
   of the landing rule below and is checked by every speed step before its speed is. Baseline: the serial path is the reference; no
