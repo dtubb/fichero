@@ -57,9 +57,8 @@ def page_images(folder: Path, limit: int | None) -> list[Path]:
 # ── What the Mac says ────────────────────────────────────────────────────────────────────────────────────────
 
 
-def tree_rss_mb(ps_text: str, root: int) -> float:
-    """RSS in MB of `root` and every descendant, from `ps -axo pid=,ppid=,rss=` output (rss in KiB)."""
-    rows = [tuple(int(x) for x in line.split()) for line in ps_text.splitlines() if len(line.split()) == 3]
+def _tree_sum(rows: list[tuple[int, int, float]], root: int) -> float:
+    """Sum of the third column over `root` and every descendant of rows `(pid, ppid, value)`."""
     members, grew = {root}, True
     while grew:
         grew = False
@@ -67,20 +66,21 @@ def tree_rss_mb(ps_text: str, root: int) -> float:
             if ppid in members and pid not in members:
                 members.add(pid)
                 grew = True
-    return round(sum(rss for pid, _, rss in rows if pid in members) / 1024, 1)
+    return sum(v for pid, _, v in rows if pid in members)
+
+
+def _ps_rows(ps_text: str) -> list[tuple[int, int, float]]:
+    return [(int(a), int(b), float(c)) for a, b, c in (line.split() for line in ps_text.splitlines() if len(line.split()) == 3)]
+
+
+def tree_rss_mb(ps_text: str, root: int) -> float:
+    """RSS in MB of `root` and every descendant, from `ps -axo pid=,ppid=,rss=` output (rss in KiB)."""
+    return round(_tree_sum(_ps_rows(ps_text), root) / 1024, 1)
 
 
 def tree_cpu_pct(ps_text: str, root: int) -> float:
     """Summed CPU % of `root` and every descendant, from `ps -axo pid=,ppid=,%cpu=` output (100 is one core)."""
-    rows = [(int(a), int(b), float(c)) for a, b, c in (line.split() for line in ps_text.splitlines() if len(line.split()) == 3)]
-    members, grew = {root}, True
-    while grew:
-        grew = False
-        for pid, ppid, _ in rows:
-            if ppid in members and pid not in members:
-                members.add(pid)
-                grew = True
-    return round(sum(c for pid, _, c in rows if pid in members), 1)
+    return round(_tree_sum(_ps_rows(ps_text), root), 1)
 
 
 def parse_swap_mb(text: str) -> float | None:
