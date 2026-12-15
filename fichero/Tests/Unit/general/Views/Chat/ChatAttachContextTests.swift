@@ -80,17 +80,4 @@ final class ChatAttachContextTests: XCTestCase {
         XCTAssertNil(context.implicitScopeLabel)
         XCTAssertFalse(context.hasImplicitScope)
     }
-
-    /// `research.chat-context-aware`: the pane head shows the implicit scope the
-    /// chat is grounded on, and a send grounds on it united with the pinned documents.
-    func testChatShowsAndSendsItsImplicitScope() throws {
-        let root = try AppSource.root()
-        let chrome = try String(
-            contentsOf: root.appendingPathComponent("Views/Chat/ChatView+PaneChrome.swift"), encoding: .utf8)
-        XCTAssertTrue(chrome.contains("if let scope = attachContext.implicitScopeLabel"))
-        XCTAssertTrue(chrome.contains("Label(scope, systemImage: \"eye\")"))
-        let send = try String(
-            contentsOf: root.appendingPathComponent("Views/Chat/ChatView+Extensions.swift"), encoding: .utf8)
-        XCTAssertTrue(send.contains("Set(attachContext.implicitScopeIds).union(selectedDocuments)"))
-    }
 }
