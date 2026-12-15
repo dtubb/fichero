@@ -170,8 +170,9 @@ Every open line names its test, and none of the test files exists yet unless the
 
 - `crypto.ssh.key-type-by-capability` [OK] (#5238) — a new cluster key's type is chosen from what the system
   `ssh-keygen` can make and the cluster accepts, strongest first, and the key's file records its type: the name
-  `id_ed25519` stops being a constant. Built: the type is read from `ssh -Q key`, and an explicit type may be passed
-  to the make route for a cluster that refuses the default. Test: `fichero-server/tests/unit/remote_read/test_cluster_key_type.py`.
+  `id_ed25519` stops being a constant. Today the choice is Ed25519 everywhere; this spec names no post-quantum SSH
+  key type, because neither the advisory nor the OpenSSH release notes were read. Built: the type is read from
+  `ssh -Q key`, and an explicit type may be passed to the make route for a cluster that refuses the default. Test: `fichero-server/tests/unit/remote_read/test_cluster_key_type.py`.
 - `crypto.ssh.replace-key` [PARTIAL] (#5238) — the person replaces a cluster's key: Fichero makes the new pair, shows
   the public half to add at the cluster, tests the connection with it, and only then removes the old pair. A failed
   test leaves the old key in use and says so. Built: the engine half, `POST /api/hpc/clusters/{cluster_id}/key/replace`
