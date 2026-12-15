@@ -69,3 +69,23 @@ def test_the_language_is_resolved_by_the_engines_own_resolver():
         assert lint.markers(spanish) == ("[incierto]", "[ilegible]"), spanish
     assert lint.listed_language("estonian") is None  # a word the resolver refuses has no row
     assert not hasattr(lint, "_LANGUAGE_NAMES")
+
+
+def test_the_resolver_runs_once_for_a_language_and_never_for_none(monkeypatch):
+    asked: list[str] = []
+    real = lint.resolve_language
+
+    def counted(value: str) -> str:
+        asked.append(value)
+        return real(value)
+
+    monkeypatch.setattr(lint, "resolve_language", counted)
+    lint.listed_language.cache_clear()
+    for _ in range(2):  # the per-item path lints with no language
+        assert lint.check("Dos páginas.", long_item=False)[0] == []
+    assert asked == []
+    got = step.parse_fields("Condition: una [uncertain].\nExtent: dos [illegible].\nCondition: una [uncertain].", "Spanish")
+    assert got["catalogue_condition"] == "una [incierto]."
+    assert lint.check("Una página [uncertain].", long_item=False, language="Spanish")[0]
+    assert asked == ["Spanish"]
+    lint.listed_language.cache_clear()  # the counted resolver's answers do not outlive the test

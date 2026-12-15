@@ -510,6 +510,7 @@ def parse_fields(text: str, language: str | None = None) -> dict[str, Any]:
     A field the text lacks is not in the result. A marker of another listed language (the English `[uncertain]` in a Spanish
     description made with prompt v1 to v4) is put in the description's language in the attribute."""
     found: dict[str, Any] = {}
+    in_its_language = other_language_markers(language)  # the one table, `catalogue_lint.MARKERS`
     marks = list(_LABEL.finditer(text))
     for mark, after in zip(marks, [*marks[1:], None]):
         label = mark.group("a") or mark.group("b")
@@ -518,7 +519,7 @@ def parse_fields(text: str, language: str | None = None) -> dict[str, Any]:
         key, is_list = ATTRIBUTE_FIELDS[label]
         value = " ".join(_one_field(text[mark.end():after.start() if after else len(text)]).split())
         value = value.rstrip(".") if is_list else value
-        for theirs, mine in other_language_markers(language).items():  # the one table, `catalogue_lint.MARKERS`
+        for theirs, mine in in_its_language.items():
             value = value.replace(theirs, mine)
         if value:
             found[key] = [part.strip() for part in value.split(";") if part.strip()] if is_list else value

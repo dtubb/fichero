@@ -5,6 +5,7 @@ sentence); a WARNING does not (a long file or folder under 150 words).
 """
 from __future__ import annotations
 
+import functools
 import logging
 import re
 from collections.abc import Awaitable, Callable
@@ -25,11 +26,15 @@ BANNED = (
 MARKERS = {"en": ("[uncertain]", "[illegible]"), "es": ("[incierto]", "[ilegible]")}
 
 
+@functools.lru_cache(maxsize=64)
 def listed_language(language: str | None) -> str | None:
     """The `MARKERS` key of a language given as a tag or a name ("es", "es-CO", "spa", "Spanish"), resolved by
-    `recipes.names.resolve_language`; None when the resolver refuses it or it has no row."""
+    `recipes.names.resolve_language`; None when none is given, the resolver refuses it or it has no row. The resolver is
+    asked once for each language given and never for none: the per-item lint passes no language."""
+    if not language:
+        return None
     try:
-        key = resolve_language(str(language or "")).partition("-")[0]
+        key = resolve_language(language).partition("-")[0]
     except ValueError:
         return None
     return key if key in MARKERS else None
