@@ -332,7 +332,7 @@ def soak(engine: Any, job_id: str, total: int, *, kill_at: int | None, every: fl
     while True:
         minute = (clock() - t0) / 60
         s = reading(engine.status(job_id), minute=minute, rss_mb=engine.rss_mb(), swap_mb=parse_swap_mb(sh(["/usr/sbin/sysctl", "-n", "vm.swapusage"])),
-                    previous=samples[-1] if samples else None, cpu_pct=getattr(engine, "cpu_pct", lambda: None)())
+                    previous=samples[-1] if samples else None, cpu_pct=engine.cpu_pct())
         samples.append(s)
         if s["done"] > best:
             best, moved_at = s["done"], clock()
