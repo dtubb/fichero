@@ -627,8 +627,9 @@ See section 7.2 below for what exists. The design:
   "restored" notes, so a link to a replaced word still finds its way; it runs after
   every Kraken read-given-lines read on the lines with positions (`cut_words_after_read`, never
   failing the read); Edit › Segments ▸ Cut Words (⇧⌘W), which says how many lines it could not
-  cut. *Not built:* the full-page read's hook, a word's own reading (the word carries its
-  `reading_span` into the line's reading), right-to-left lines from positions (they take the
+  cut. **Each word gets its own reading** (#7332): its stretch of the line's reading, from the same reader, run and
+  model; a line reading that comes later (a correction, a page reader) is tied to the existing word boxes by order where the
+  word and box counts agree, else the boxes say why they have none (`no_reading_reason`, shown in the Segments list). *Not built:* the full-page read's hook, right-to-left lines from positions (they take the
   ink-gap path), Vision's packed row beside them. *Tests:* `test_segment_cut_words.py`;
   `CutWordsTests` in `SegmentSimplifyTests.swift`.
 - `segment-editor.cut-characters` — **[PARTIAL]** (→ #5212; engine + app) **Cut Characters** does the same inside a word
