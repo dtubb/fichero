@@ -122,12 +122,14 @@ Every open line names its test, and none of the test files exists yet unless the
   skipped. Test: `fichero-server/tests/integration/test_tls_hybrid_key_exchange.py` (on the dev venv's OpenSSL 3.5;
   the shipped bundle is still on 3.0.16 until `crypto.tls.engine-openssl-floor` is met). Its peer is the openssl CLI 3.5 or newer,
   skipped with a stated reason when absent; the version case in the same file never skips.
-- `crypto.tls.sharing-reports-key-exchange` [PARTIAL] (#7213) — the sharing report and Settings › Sharing say, for each
-  connected device, whether its connection used the hybrid exchange, in words ("post-quantum key exchange" or
-  "classical key exchange"), from what the TLS layer negotiated, never from a version guess. Built: the report's `engine_openssl` and
-  `engine_hybrid_key_exchange_available` (what the engine can do: Python 3.12 cannot read the group of an accepted
-  connection). Still to build: the per-device sentence. Test: `test_sharing_report_key_exchange.py` in
+- `crypto.tls.sharing-reports-key-exchange` [OK] (#7213) — the sharing report says what the engine can negotiate: its
+  `engine_openssl` and `engine_hybrid_key_exchange_available` (Python 3.12 cannot read the group of an accepted
+  connection, so the report never guesses one from a version). Test: `test_sharing_report_key_exchange.py` in
   `fichero-server/tests/unit/security/`.
+- `crypto.tls.settings-shows-key-exchange` [GAP] (#7214) — Settings › Sharing says, for each connected device, whether
+  its connection used the hybrid exchange, in words ("post-quantum key exchange" or "classical key exchange"), from
+  what the TLS layer negotiated, never from a version guess, with an empty and an error state. Test (to write): the
+  Settings › Sharing row's Swift test.
 - `crypto.tls.sharing-requires-hybrid` [GAP] (#7214) — staged, after the floor has shipped and the report has shown
   hybrid connections in use: a sharing connection that does not use the hybrid exchange is refused, and the device
   shows why in words and what to update. *needs-your-decision:* the date it turns on (open question 1). Until that
@@ -225,7 +227,7 @@ or loses a row; nothing here is tested.
 Most of this spec has no screen: it is the engine, the release scripts and the builder. Three places show it.
 
 - **Where it opens.** The Settings window, Sharing pane: each connected device's row gains one line, "post-quantum
-  key exchange" or "classical key exchange" (`crypto.tls.sharing-reports-key-exchange`), and the pane gains Replace
+  key exchange" or "classical key exchange" (`crypto.tls.settings-shows-key-exchange`), and the pane gains Replace
   Certificate (`crypto.cert.rotation-with-pin-rollover`). The Models & Cluster window's cluster row gains Replace Key
   beside Test Connection (`crypto.ssh.replace-key`, `crypto.ssh.test-connection-says-the-exchange`). Replacing a
   sign-in key has no control: the app does it when the engine accepts a stronger algorithm
@@ -346,15 +348,13 @@ lines name, in the spec given.
 - Size: S
 
 #### Step 1.4 — the sharing report says what the engine can negotiate (#7213)
-- Behaviours: the engine half of `crypto.tls.sharing-reports-key-exchange` (the report fields `engine_openssl` and
-  `engine_hybrid_key_exchange_available`)
+- Behaviours: `crypto.tls.sharing-reports-key-exchange`
 - Tests: fichero-server/tests/unit/security/ test_sharing_report_key_exchange
 - Depends on: 1.2
 - Size: S
 
 #### Step 1.5 — Settings › Sharing shows the exchange per device (#7214)
-- Behaviours: the app half of `crypto.tls.sharing-reports-key-exchange` (the Settings › Sharing row, with its empty and
-  error states, and the per-device sentence)
+- Behaviours: `crypto.tls.settings-shows-key-exchange`
 - Tests: to write with the Settings › Sharing row (Swift)
 - Depends on: 1.4
 - Size: M
