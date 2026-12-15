@@ -3777,6 +3777,7 @@ def train_waits(lane: dict, s: dict) -> bool:
 
 TRAIN_THREAD: list = [None]  # the first train in flight
 FIRST_TID: list = [""]
+PROBE_TID: list = [""]  # local.train.swift-down-probe-train: the id of the probe train (an app step alone) the last pick boarded
 SECOND: dict = {}  # local.train.second-train-on-the-first: {"tid", "thread", "base"} of a train started on the first one's candidate
 TRAIN_DONE: dict = {}  # tid -> its Result, for the second train to read the first's outcome
 TRAIN_STARTED: dict = {}  # tid -> (start time, spec): the loop's own deadline for a train thread (#7726)
@@ -3967,9 +3968,9 @@ def _save_areas(seen: list) -> None:
         save(lanes)
 
 
-def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False) -> tuple | None:
+def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False, beside: bool = False) -> tuple | None:
     """The steps the next train takes, with their `train_id` set: (tid, spec, size, left, area); None when none is due. `area` is ""
-    with `[train].by_area` off."""
+    with `[train].by_area` off. `beside`: a probe train runs, so none boards beside it."""
     touches_app = procs.touches_app if procs else (lambda lane, step: True)
     waiting = _under_first([(x, s) for x, s in _waiting_for_train()
                             if not s.get("train_id") and not s.get("train_wait_land") and s.get("owed_wait_until", 0) <= _now()])  # a step another train holds is not taken twice; a held one is rebased first
@@ -3999,9 +4000,10 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False)
             alert("-", "train-stuck", why, str(journal.STATE / "journal.jsonl"), [])
     # local.train.swift-down-probe-train (2026-12-05 10:44-14:35: 18 steps waited, every one an app step or after one, and only a train
     # carrying an app step runs Swift): the oldest app step boards alone as a probe, on a timer or when nothing else can board
-    if held_waiting and not base_tid and (why := check_tool.swift_probe_train_due(TRAIN[0].swift_probe_min, len(waiting), len(held_waiting))):
+    if held_waiting and not base_tid and not beside and (why := check_tool.swift_probe_train_due(TRAIN[0].swift_probe_min, len(waiting), len(held_waiting))):
         tid, spec = _board(held_waiting[:1], base_tid)
         check_tool.swift_probe_train_boarded(tid, spec[0]["key"], why)
+        PROBE_TID[0] = tid
         return tid, spec, 1, len(held) - 1 + len(waiting), ""
     area, seen = "", []
     if TRAIN[0].by_area and not hosted:
@@ -4220,7 +4222,11 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     _train_memory()
     _size_by_hand()
     first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and FIRST_TID[0] not in ABANDONED
-    base_tid, hpick = "", None
+    base_tid, hpick, beside = "", None, False
+    if first and FIRST_TID[0] == PROBE_TID[0] and (check_tool.swift_down() or {}).get("down") and not (SECOND.get("thread") and SECOND["thread"].is_alive()):
+        # local.train.swift-down-probe-train (#7815: 9 steps with no Swift path waited behind a probe that cannot land): they board a train of
+        # their own beside it, on no base, since the probe is doomed while the fact stands and a second train on its candidate would be cancelled
+        first, beside = False, True
     if first:
         hpick = _hosted_track(procs)
     if hpick:  # local.throughput.hosted-train-track: boarded, on the running train's candidate
@@ -4236,19 +4242,19 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         lanes, requeued = load(), False
         for x in lanes:  # a train a restart cut short: its steps wait again
             for st in x["steps"]:
-                if not first and st["state"] == "train" and "train_back" not in st and st.get("train_id") not in RESUME and (old := st.pop("train_id", None)):
+                if not first and not beside and st["state"] == "train" and "train_back" not in st and st.get("train_id") not in RESUME and (old := st.pop("train_id", None)):
                     train_record(old).unlink(missing_ok=True)
                     requeued = True
                     journal.append("queue", lane=x["id"], step=st["step"], state="train-requeued", detail="the train that held it did not finish: it waits for the next one")
         if requeued:
             save(lanes)
     resume = None
-    if not first and RESUME:  # a train a restart cut off goes on from its candidate before any new one starts
+    if not first and not beside and RESUME:  # a train a restart cut off goes on from its candidate before any new one starts
         tid, resume = next(iter(RESUME.items()))
         RESUME.pop(tid)
         spec, size, left, area = resume["steps"], len(resume["steps"]), 0, ""
         journal.append("train", state="train-resumed", id=tid, steps=[x["key"] for x in spec], detail=f"{tid} starts again on its candidate")
-    elif (pick := hpick[1] if hpick else _pick_train(base_tid, procs)) is None:
+    elif (pick := hpick[1] if hpick else _pick_train(base_tid, procs, beside=beside)) is None:
         return
     else:
         tid, spec, size, left, area = pick
@@ -4332,6 +4338,9 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             return "" if u is None or (u.result == "green" and not u.back and not u.again) else f"its base {b} did not land ({u.result})"
         train.CANCEL[tid] = base_failed
         SECOND.update(tid=tid, base=base_tid, thread=threading.Thread(target=run_it, name="merge-train-2", daemon=True))
+        SECOND["thread"].start()
+    elif beside:
+        SECOND.update(tid=tid, base="", thread=threading.Thread(target=run_it, name="merge-train-2", daemon=True))
         SECOND["thread"].start()
     elif chains is None:
         FIRST_TID[0], FIRST_AREA[0] = tid, area
