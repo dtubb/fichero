@@ -17,7 +17,7 @@ from typing import Callable
 from fichero_builder import journal
 
 KEYS = {"train", "nightly", "testflight", "required", "wait_min", "start_min", "xcode_workflow", "xcode_cloud_on", "actions_minutes_month",
-        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts", "hosted_swift"}
+        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts", "hosted_swift", "hosted_python"}
 TEST_STEP = re.compile(r"test|pytest|shard|xcodebuild|guard", re.I)  # a job step that runs tests: a failure before one is set-up
 INFRA = ("cancelled", "timed_out", "startup_failure", "stale")  # check conclusions that are the runner's, never the code's
 
@@ -42,6 +42,7 @@ class Cfg:
     repo: str = ""  # owner/name for the GitHub API; "" = gh's default for the checkout
     workflow: str = "tests.yml"
     hosted_swift: str = "off"  # off | report | rung (local.throughput.hosted-swift-beside-the-macs)
+    hosted_python: str = "off"  # off | report | rung: the Python test rungs of a check on hosted Linux (local.throughput.python-rungs-on-hosted-linux)
 
 
 def load(rules: dict) -> Cfg:
@@ -56,7 +57,10 @@ def load(rules: dict) -> Cfg:
               actions_minutes_month=float(c.get("actions_minutes_month", 0)), xcode_cloud_hours_month=float(c.get("xcode_cloud_hours_month", 0)),
               macos_multiplier=float(c.get("macos_multiplier", d.macos_multiplier)), testflight_refs=str(c.get("testflight_refs", d.testflight_refs)),
               testflight_wait_min=float(c.get("testflight_wait_min", d.testflight_wait_min)), local_guards=tuple(c.get("local_guards", ())),
-              remote=str(c.get("remote", d.remote)), repo=str(c.get("repo", "")), workflow=str(c.get("workflow", d.workflow)), hosted_swift=str(c.get("hosted_swift", d.hosted_swift)))
+              remote=str(c.get("remote", d.remote)), repo=str(c.get("repo", "")), workflow=str(c.get("workflow", d.workflow)), hosted_swift=str(c.get("hosted_swift", d.hosted_swift)),
+              hosted_python=str(c.get("hosted_python", d.hosted_python)))
+    if cfg.hosted_python not in ("off", "report", "rung"):
+        raise ValueError("harness.toml [ci].hosted_python is off, report or rung")
     if str(c.get("hosted_red_alerts", "each")) not in ("each", "daily"):
         raise ValueError('harness.toml [ci].hosted_red_alerts is "each" or "daily"')
     if cfg.train not in ("off", "report", "required"):
