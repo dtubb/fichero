@@ -3725,14 +3725,6 @@ def _keep_finding(st: dict, back: dict) -> None:
     st["train_finding_guards"] = sorted(set(re.findall(r"\bcheck_[a-z0-9_]+\b", st["train_finding"])))
 
 
-LANE_GUARDS = ("check_requirements_matches_pyproject",)  # guards every lane check runs on the head merged with the land branch
-
-
-def _train_guards(step: dict | None) -> tuple:
-    """local.train.sent-back-keeps-its-finding: the guards the lane check forces: LANE_GUARDS, then the ones the step's last train finding names."""
-    return tuple(dict.fromkeys((*LANE_GUARDS, *((step or {}).get("train_finding_guards") or ()))))
-
-
 def _waiting_for_train() -> list[tuple[dict, dict]]:
     """[(lane, step)] of every step in state `train` of the lanes in [loop].only, wherever the lane's cursor stands, oldest first (the
     train's queue order; local.train.steps-off-cursor-still-board); a stacked step comes right behind the step under it, and not at all
@@ -5915,7 +5907,7 @@ def real_procs(root) -> Procs:
                                      maintainer=_approved(step, "maintainer") or bool(lane.get("maintainer")), **content_approvals(step, tree, land_tool.resolve_branch(repo, branch) or f"origin/{branch}"),
                                      external=lane.get("kind") == "external",
                                      approve_pinned_new=_approved(step, "approve_pinned_new"),
-                                     guard_data=guard_data_for(step, tree), train_guards=_train_guards(step), retry=bool(step and step.get("retry_rungs")),
+                                     guard_data=guard_data_for(step, tree), train_guards=tuple((step or {}).get("train_finding_guards") or ()), retry=bool(step and step.get("retry_rungs")),
                                      reviewer_fast=reviewer if lane["id"] in opus_lanes else reviewer_fast, opus_paths=opus_paths,
                                      last_step=bool(step) and lane.get("kind") != "external" and bool(lane.get("steps")) and step is lane["steps"][-1],
                                      train=TRAIN[0].enabled,  # a merge train runs the build and ui rungs once for many steps

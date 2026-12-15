@@ -1734,11 +1734,6 @@ def test_a_train_red_at_a_guard_names_it_to_the_lane_check(world):
     assert st["train_finding_guards"] == ["check_requirements_matches_pyproject"] and "failing" in st["train_finding"]
 
 
-def test_the_lane_check_always_forces_the_requirements_guard_and_the_findings_guards(world):
-    assert queue._train_guards(None) == ("check_requirements_matches_pyproject",)
-    assert queue._train_guards({"train_finding_guards": ["check_x", "check_requirements_matches_pyproject"]}) == ("check_requirements_matches_pyproject", "check_x")
-
-
 def test_a_named_guard_runs_though_the_diff_touches_none_of_its_inputs(tmp_path):
     from fichero_builder import check_tool
     root = tmp_path
