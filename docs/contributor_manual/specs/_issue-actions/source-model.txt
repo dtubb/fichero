@@ -10,3 +10,4 @@ close #4924 done : first-edit conversion pinned by tests/unit/api/test_first_edi
 close #5152 done : imported-page boxes select and edit by segment identity (commits ba9557474, 0e149018f, 431248e41)
 close #4957 done : redo refreshes expected versions from the undo's own after; test_action_undo.py Domain 7
 close #5153 done : Count This and the reading's record built (commits 61ba0e9e4, fd9793f60); test ChoosingTheFilesReadingOverACorrection
+close #3177 duplicate #6938 : the static-site IIIF export is iiif.publish.static, tracked by #6938
