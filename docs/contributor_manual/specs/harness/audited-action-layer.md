@@ -193,16 +193,16 @@ Earlier documents, now folded in or kept as the manual:
   audited action for `verify_prediction`.
 - `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
   `api/routes/` writes outside a registered action without a recorded class and reason.
-  `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 341 of 566 mutating
-  handlers with no `registry.invoke` in their body, 329 of them unreviewed (system 62, document
-  62, workflow 49, ai 44, ingest 31, auth 30, the rest smaller). This spec's step makes the list
+  `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 341 of 567 mutating
+  handlers with no `registry.invoke` in their body, 328 of them unreviewed (document 61, system
+  60, workflow 49, ai 44, auth 33, ingest 30, the rest smaller; 2026-12-15). This spec's step makes the list
   a ratchet over the whole tree: each handler is classed (action, read-only, setting, job,
   owner question) and the count of unclassed or direct writers may only fall. Moving a
   package's handlers onto actions is a step in the spec that owns that package. Pinned (the
   list itself): `fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py`.
   Built: `audit_routes_outside_action_layer.py --check` fails on a bare handler that is in
   neither the allowlist nor `fichero-server/scripts/routes_outside_action_layer_baseline.json`
-  (329 handlers today), and on a baseline entry that is now classed, calls `registry.invoke` or
+  (328 handlers today), and on a baseline entry that is now classed, calls `registry.invoke` or
   is gone, so the unreviewed count can only fall
   (`test_the_ratchet_holds_on_the_real_tree`). A handler outside `kg/` and `entity/` is classed
   in `fichero-server/scripts/routes_outside_action_layer_classes.json` (`read-only`, `setting`,
