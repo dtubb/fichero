@@ -1,6 +1,6 @@
 """A page's flow continuations are listed, re-pointed and ended (#7109).
 
-Spec: docs/contributor_manual/specs/source/segment-editor-crud.md --
+Spec: docs/contributor_manual/specs/source/segment-editor.md --
 `source.editor.orders.flows-listed-changed-and-removed`.
 
 WHY: the Manage Orders sheet's Flows section shows where a flow crosses from one page to the next and lets a

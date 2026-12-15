@@ -1,6 +1,6 @@
 """A page's orders are renamed, duplicated, made the default and put in their own order (#7109).
 
-Spec: docs/contributor_manual/specs/source/segment-editor-crud.md --
+Spec: docs/contributor_manual/specs/source/segment-editor.md --
 `source.editor.orders.rename-duplicate-default-reorder-are-audited`.
 
 WHY: the Manage Orders sheet shows what the engine holds and calls these actions; the rules (one name per
