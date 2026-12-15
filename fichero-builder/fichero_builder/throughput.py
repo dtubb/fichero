@@ -143,7 +143,7 @@ def compute(rs: list[dict]) -> dict:
             "parked_by_cap": sum(capped[d] for d in days),
             "_trains": len(t), "_landed_trains": sum(x[3] for x in t), "_landings": land,
         }
-    all_days = sorted(set(landed) | set(trains) | set(wait) | set(stalls) | set(faults) | set(restarts))
+    all_days = sorted(set(landed) | set(trains) | set(wait) | set(stalls) | set(faults) | set(restarts) | set(capped))
     repeat = collections.Counter(key for k, c in reds_at.items() if k not in autofixed for key, n in c.items() if n >= 2)
     return {"days": {d: numbers([d], 1) for d in all_days}, "results": dict(results), "causes": dict(causes), "_all": all_days, "_numbers": numbers,
             "repeat_reds": repeat.most_common(15)}
