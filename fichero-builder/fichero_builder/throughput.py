@@ -17,8 +17,8 @@ HOLD = ("WAITING", "silent-session", "parked: blocked", "fix rounds spent", "pin
         "the brief asks", "the worktree has no comm", "NOT READY")
 SKIP = (b'"event": "runner"', b'"state": "tick"')
 NUMBERS = ("landed", "trains", "steps_per_train", "green_pct", "wait50", "wait90", "check50", "check90", "train50", "train90",
-           "sends", "checks", "lead50", "stalls", "restarts", "cut_checks", "drain_min", "faults")
-HEAD = "day        landed trains steps green% wait50 wait90 check50 check90 train50 train90 sends checks lead50 stalls restarts cut drain faults"
+           "sends", "checks", "lead50", "stalls", "restarts", "cut_checks", "drain_min", "faults", "parked_by_cap")
+HEAD = "day        landed trains steps green% wait50 wait90 check50 check90 train50 train90 sends checks lead50 stalls restarts cut drain faults capped"
 
 
 def files(state: Path | None = None) -> list[Path]:
@@ -70,6 +70,7 @@ def compute(rs: list[dict]) -> dict:
     done, first_done, wait, lead, alerts, stalls, faults = {}, {}, D(list), D(list), {}, D(int), D(int)
     check_open, check_dur, restarts, cut, drain, drain_from = {}, D(list), D(int), D(int), D(float), ""
     results, causes = collections.Counter(), collections.Counter()
+    reds_at, autofixed, capped = D(collections.Counter), set(), D(int)
     for r in rs:
         ts = str(r.get("ts", ""))
         d, e, k = ts[:10], r.get("event"), (r.get("lane"), r.get("step"))
@@ -91,6 +92,12 @@ def compute(rs: list[dict]) -> dict:
                     lead[d].append((_t(ts) - _t(first_done.pop(k))).total_seconds() / 60)
             elif s == "drain-held" and not drain_from:
                 drain_from = ts
+            elif s == "red":
+                reds_at[k][red_key(str(r.get("detail") or ""))] += 1
+        elif e == "autofix":
+            autofixed.add(k)
+        elif e == "auto" and r.get("rule") == "fix-rounds-spent-parks":
+            capped[d] += 1
         elif e == "activity" and r.get("kind") == "check":
             key = r.get("key") or k
             if r.get("state") == "start":
@@ -133,10 +140,23 @@ def compute(rs: list[dict]) -> dict:
             "stalls": round(sum(stalls[d] for d in days) / max(1, n_days), 1),
             "restarts": sum(restarts[d] for d in days), "cut_checks": sum(cut[d] for d in days),
             "drain_min": round(sum(drain[d] for d in days)), "faults": sum(faults[d] for d in days),
+            "parked_by_cap": sum(capped[d] for d in days),
             "_trains": len(t), "_landed_trains": sum(x[3] for x in t), "_landings": land,
         }
     all_days = sorted(set(landed) | set(trains) | set(wait) | set(stalls) | set(faults) | set(restarts))
-    return {"days": {d: numbers([d], 1) for d in all_days}, "results": dict(results), "causes": dict(causes), "_all": all_days, "_numbers": numbers}
+    repeat = collections.Counter(key for k, c in reds_at.items() if k not in autofixed for key, n in c.items() if n >= 2)
+    return {"days": {d: numbers([d], 1) for d in all_days}, "results": dict(results), "causes": dict(causes), "_all": all_days, "_numbers": numbers,
+            "repeat_reds": repeat.most_common(15)}
+
+
+def red_key(detail: str) -> str:
+    """local.rework.two-rounds-then-set-aside: what a red row is about, for the list of reds that reached a check twice: the failed
+    rung of a check (`failed: guards`), or the first words of a review's NOT READY."""
+    if m := re.search(r"\(failed: ([^)]+)\)", detail):
+        return f"rung {m.group(1)}"
+    if "NOT READY" in detail:
+        return "review: " + detail.split("NOT READY", 1)[1].lstrip(": ")[:70]
+    return detail[:70]
 
 
 def window(since: str, until: str, state: Path | None = None, rs: list[dict] | None = None) -> dict:

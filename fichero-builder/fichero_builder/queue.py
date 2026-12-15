@@ -1829,7 +1829,10 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         _park(lane, s, spent)
         journal.append("auto", rule="fix-rounds-spent-parks", lane=lane["id"], step=s["step"], detail=f"fix rounds spent: parked with one alert: {r['why'][:200]}")
         store(lane)
-        return False
+        if off_cursor or lane["cursor"] >= len(lane["steps"]) or lane["steps"][lane["cursor"]] is s:
+            return False
+        # local.rework.two-rounds-then-set-aside (#7762): the lane's next step starts in the same tick
+        return tick_lane(lane, procs, handles, workers_n, push, out, chains)
     if r.get("kind") in ("red", "not-ready", "refused") and not ask and s["rounds"] < ROUNDS and lane.get("kind") != "external":  # external: an alert
         move(s, "red", r["why"])  # the failed check is its own state with its rung; the fix brief below moves the step on
         if (again := s.pop("retry_of", None)) and again == s.get("red_head"):

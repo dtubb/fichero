@@ -64,3 +64,13 @@ def test_the_daily_row_carries_the_days_numbers(state):
 ])
 def test_a_train_row_says_why(result, detail, want):
     assert train.cause(result, detail) == want and want in train.CAUSES
+
+
+def test_the_reds_that_reached_a_check_twice_with_no_autofix_are_listed_and_cap_parks_counted():
+    rs = [{"ts": "2026-12-14T10:00:0%d" % i, "event": "queue", "lane": "a", "step": "1", "state": "red", "detail": "the check is red at abc (failed: guards); ladder in x"} for i in range(2)]
+    rs += [{"ts": "2026-12-14T10:01:0%d" % i, "event": "queue", "lane": "b", "step": "1", "state": "red", "detail": "the check is red at abc (failed: guards)"} for i in range(2)]
+    rs += [{"ts": "2026-12-14T10:02:00", "event": "autofix", "lane": "b", "step": "1"}]
+    rs += [{"ts": "2026-12-14T10:03:00", "event": "auto", "rule": "fix-rounds-spent-parks", "lane": "a", "step": "1"}]
+    c = throughput.window("2026-12-14", "2026-12-15", rs=rs)
+    assert c["repeat_reds"] == [("rung guards", 1)], "b had an autofix: not on the list"
+    assert c["window"]["parked_by_cap"] == 1
