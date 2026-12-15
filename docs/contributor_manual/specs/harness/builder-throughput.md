@@ -387,7 +387,8 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   red on the hosted run, a red owed with no changed test (the Mac's "no test file changed" refusal), an owed file that passed on the base, a run that never started in `[ci].start_min` (journal
   `actions-local`), a queued or timed-out run (journal `actions-wait`), a push blocker, a path outside the two packages, a missing or unreadable pinned `harness.toml` `[ci]`, or a changed or owed
    test file that names `macos_only` at the head (read from the head's blobs; the hosted run deselects it, so the Mac runs the whole Python rung),
-   or a changed test that an `Already built:` commit names (red-on-base refuses it when it fails on the base).
+   or a changed test that red-on-base runs no base pass for (named by an `Already built:` commit, data-only, a pure move, trim-only or
+   timeout-only: `base_skip`, the one predicate both use, since the Mac refuses a source change they alone excuse).
   `report` runs both and journals one `ci` row `python-report` with `agree`. Metric: Mac slot-minutes per check, from the
   `red-on-base` rung's `seconds` before the switch is `rung` and after (`builder throughput`), and the share of `python-report`
   rows with `agree`; `rung` is turned on after seven days of `report` rows agree. Test: fichero-builder/tests/test_ci_hosted_python.py

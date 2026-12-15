@@ -3065,6 +3065,22 @@ def swift_only_new_tests(root, since: str, head: str, cfg: Config) -> list[str]:
     return added if added and all(n.startswith(under) and n.endswith(".swift") for n in added) else []
 
 
+def base_skip(root, since: str, head: str, f: str, cfg: Config, have: set, moved: dict) -> tuple[str, str] | None:
+    """Why red-on-base runs no base pass for changed test `f`, as (auto rule to journal or "", detail); None when it owes a red: a pure
+    move, or (unless it is Already built) a data-only, trim-only or timeout-only change. The rung and the hosted Python rung share it."""
+    if f in moved:  # 2026-11-25, app-bugs nightly-green-1 (alert 1932): 11 tests moved whole into the mirroring folder
+        return "red-on-base-pure-move", f"a pure move of {moved[f]} (R100): passing on base is expected; it runs green on head"
+    if f in have:
+        return None
+    if data_only(root, since, head, f):
+        return "", ""
+    if "red-on-base-trim-only" in cfg.auto and trim_only(root, since, head, f):
+        return "red-on-base-trim-only", "adds no check and no new test: no red owed; it runs green on head"
+    if "red-on-base-timeout-only" in cfg.auto and timeout_only(root, since, head, f):
+        return "red-on-base-timeout-only", "only timeout numbers, timeout marks or comments changed: no red owed; it runs green on head"
+    return None
+
+
 def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Config(), timeout_s: float = 1800,  # noqa: B008
                 head_tree=None, also_green: tuple = (), approve_red: bool | tuple = False) -> dict:
     """The failing run: each changed test file, copied onto a scratch tree at `since`, must FAIL there on its
@@ -3113,20 +3129,10 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
         moved = pure_moves(root, since, head) if "red-on-base-pure-move" in cfg.auto else {}
         need = []
         for f in files:
-            if f in moved:  # 2026-11-25, app-bugs nightly-green-1 (alert 1932): 11 tests moved whole into the mirroring folder
-                journal.append("auto", rule="red-on-base-pure-move", head=sha, file=f, detail=f"a pure move of {moved[f]} (R100): passing on base is expected; it runs green on head")
-                data_skipped.add(f)  # like data-only: a source change still owes a red from some other test
-                continue
-            if f not in have and data_only(root, since, head, f):
-                data_skipped.add(f)
-                continue  # its tests are base's own; it runs in the green run
-            if f not in have and "red-on-base-trim-only" in cfg.auto and trim_only(root, since, head, f):
-                journal.append("auto", rule="red-on-base-trim-only", head=sha, file=f, detail="adds no check and no new test: no red owed; it runs green on head")
-                data_skipped.add(f)  # like data-only: a source change still owes a red from some other test
-                continue
-            if f not in have and "red-on-base-timeout-only" in cfg.auto and timeout_only(root, since, head, f):
-                journal.append("auto", rule="red-on-base-timeout-only", head=sha, file=f, detail="only timeout numbers, timeout marks or comments changed: no red owed; it runs green on head")
-                data_skipped.add(f)
+            if (skip := base_skip(root, since, head, f, cfg, have, moved)) is not None:  # its tests are base's own; they run in the green run
+                if skip[0]:
+                    journal.append("auto", rule=skip[0], head=sha, file=f, detail=skip[1])
+                data_skipped.add(f)  # a source change still owes a red from some other test
                 continue
             need.append(f)
         for f, (passed, r) in _base_runs(base, need, cfg, timeout_s).items():
@@ -4768,9 +4774,12 @@ def hosted_python_rung(root, since: str, head: str, pinned, tests: list[str], wh
         journal.append("check", state="actions-local", rung="red-on-base", head=head, reason="a changed or owed test is marked macos_only: the Mac runs the rung")
         return local()
     cfg = load(pinned)
-    if needs_red and (built := set(tests) & already_built_files(root, since, head, cfg)):  # red_on_base refuses these when red on the base
-        journal.append("check", state="actions-local", rung="red-on-base", head=head, reason=f"Already built file(s) {sorted(built)}: the Mac judges the rung")
-        return local()
+    if needs_red:  # red_on_base's refusals (Already built, data-only, pure move, trim-only, timeout-only) live in the Mac rung
+        have = already_built_files(root, since, head, cfg)
+        moved = pure_moves(root, since, head) if "red-on-base-pure-move" in cfg.auto else {}
+        if kept := sorted(f for f in tests if f in have or base_skip(root, since, head, f, cfg, have, moved) is not None):
+            journal.append("check", state="actions-local", rung="red-on-base", head=head, reason=f"{kept}: Already built, data-only, a pure move, trim-only or timeout-only: the Mac judges the rung")
+            return local()
     if why := push_blocker(root, pinned, since, head, scan()):
         journal.append("check", state="actions-local", rung="red-on-base", head=head, reason="not pushed: " + why)
         return local()

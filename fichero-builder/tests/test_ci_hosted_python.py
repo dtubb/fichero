@@ -145,7 +145,6 @@ def test_rung_mode_takes_a_hosted_green_and_the_mac_runs_nothing(ladder):
 
 
 def test_rung_mode_takes_only_a_hosted_green_a_red_even_of_known_reds_is_the_macs_to_judge(ladder):
-    check_tool._known_reds(lambda d: d.update({"tests/test_a.py::test_one": {"file": "x", "issue": 1}}))
     red = {"state": "red", "run": 5}
     _p, calls, go = ladder("rung", red)
     assert go()["stdout_tail"] == "local" and calls["local"] == 1
@@ -227,6 +226,17 @@ def test_a_whole_dir_owed_to_the_train_is_not_scanned_and_an_empty_file_is_not_m
         check_tool.OWE_WHOLE[0] = False
     assert r["actions_run"] == 5 and len(calls["fetch"]) == 1  # the owed dir holds test_x.py, which names macos_only
     assert check_tool._marks_macos_only(str(tmp_path), head, ["fichero-server/tests/test_y.py", "fichero-server/tests/__init__.py"]) is False
+
+
+@pytest.mark.parametrize("kind", ["data_only", "trim_only", "timeout_only", "pure_moves"])
+def test_a_test_red_on_base_skips_keeps_the_rung_on_the_mac(ladder, monkeypatch, kind):
+    _p, calls, go = ladder("rung", {"state": "green", "run": 5})
+    monkeypatch.setattr(check_tool, "load", lambda p: check_tool.Config(actions_timeout_s=1500, auto=("red-on-base-pure-move", "red-on-base-trim-only", "red-on-base-timeout-only")))
+    for name in ("data_only", "trim_only", "timeout_only"):
+        monkeypatch.setattr(check_tool, name, lambda *a, n=name: n == kind)
+    monkeypatch.setattr(check_tool, "pure_moves", lambda *a: {"fichero-builder/tests/test_a.py": "old.py"} if kind == "pure_moves" else {})
+    assert go()["stdout_tail"] == "local" and calls["fetch"] == []
+    assert [r for r in journal.read() if r.get("state") == "actions-local" and "the Mac judges the rung" in r.get("reason", "")]
 
 
 def test_an_already_built_test_keeps_the_rung_on_the_mac(ladder, monkeypatch):
