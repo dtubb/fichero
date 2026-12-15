@@ -116,6 +116,7 @@ struct EntityAuthorityLinkSheet: View {
     @State private var isSearching = false
     @State private var statusMessage: String?
     @State private var linkedIds: Set<String> = []
+    @State private var linkAuditIds: [String: String] = [:]
 
     init(entity: Components.Schemas.KnowledgeEntity, entityStore: EntityStore) {
         self.entity = entity
@@ -127,7 +128,7 @@ struct EntityAuthorityLinkSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Link to external authority")
                 .font(.headline)
-            Text("Search Wikidata, VIAF, and the Library of Congress, then link a record to “\(entity.canonicalName)”.")
+            Text("Search Wikidata, Wikipedia, VIAF, and the Library of Congress, then link a record to “\(entity.canonicalName)”.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -171,6 +172,9 @@ struct EntityAuthorityLinkSheet: View {
                 Text("\(candidate.authority.uppercased()) · \(candidate.authorityId)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Text(candidate.evidence(forName: entity.canonicalName, aliases: entity.aliases ?? []))
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
                 if let description = candidate.description, !description.isEmpty {
                     Text(description)
                         .font(.caption)
@@ -183,6 +187,9 @@ struct EntityAuthorityLinkSheet: View {
                 Label("Linked", systemImage: "checkmark.circle.fill")
                     .labelStyle(.iconOnly)
                     .foregroundStyle(.green)
+                if linkAuditIds[candidate.id] != nil {
+                    Button("Undo") { Task { await undoLink(candidate) } }
+                }
             } else {
                 Button("Link") { Task { await link(candidate) } }
             }
@@ -212,14 +219,26 @@ struct EntityAuthorityLinkSheet: View {
             return
         }
         do {
-            try await entityStore.linkAuthority(
+            let auditId = try await entityStore.linkAuthority(
                 entityId: entityId,
                 authority: candidate.authority,
                 authorityId: candidate.authorityId
             )
             linkedIds.insert(candidate.id)
+            linkAuditIds[candidate.id] = auditId
         } catch {
             statusMessage = "Link failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func undoLink(_ candidate: AuthorityCandidate) async {
+        guard let entityId = entity.id, let auditId = linkAuditIds[candidate.id] else { return }
+        do {
+            try await entityStore.undoAuthorityLink(entityId: entityId, auditId: auditId)
+            linkedIds.remove(candidate.id)
+            linkAuditIds[candidate.id] = nil
+        } catch {
+            statusMessage = "Couldn't take the link back: \(error.localizedDescription)"
         }
     }
 }
