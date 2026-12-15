@@ -163,3 +163,39 @@ def test_the_run_pre_action_keeps_this_checkouts_engine_when_its_python_is_outsi
 def test_the_run_pre_action_restarts_an_engine_started_in_another_folder():
     output, launched = _pre_action_start(started_in=None)
     assert launched, output
+
+
+@MACOS_ONLY
+def test_every_start_and_stop_writes_who_asked_and_what_became_of_the_previous_engine():
+    """#6532: six restarts in a day left no trace of who asked. Each run appends one line to the engine's log:
+    the caller's pid and program name (never its arguments), the app's pid and what became of the previous engine."""
+    import os
+    import shlex
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="h", dir="/tmp") as home:  # short: the socket path is at most 104 bytes
+        # A stand-in Python: the launch call starts a health server named like the engine and writes its pid file.
+        py = Path(home) / "python"
+        py.write_text(
+            "#!/bin/sh\n"
+            'if [ "$1" = "-c" ] && [ $# -gt 2 ]; then\n'
+            f'  {shlex.quote(sys.executable)} -c "{_FAKE_ENGINE}" "$FICHERO_UDS_PATH" -m fichero_server >/dev/null 2>&1 &\n'
+            '  echo $! > "$4"\n'
+            "fi\nexit 0\n"
+        )
+        py.chmod(0o755)
+        env = {"PATH": "/usr/bin:/bin", "HOME": home, "FICHERO_PYTHON_BIN": str(py), "FICHERO_PARENT_PID": "4242"}
+        log = Path(home) / "code/fichero-worktrees/.devlogs/dev_engine.log"
+        try:
+            for _ in range(2):
+                subprocess.run(["/bin/zsh", str(SCRIPT)], capture_output=True, text=True, env=env, timeout=120)
+            first, second = [line for line in log.read_text().splitlines() if "start_dev_local_engine: start" in line]
+        finally:
+            subprocess.run(["/bin/zsh", str(SCRIPT), "--stop"], capture_output=True, text=True, env=env, timeout=60)
+        stop = [line for line in log.read_text().splitlines() if "start_dev_local_engine: stop" in line]
+    program = subprocess.run(["/bin/ps", "-o", "comm=", "-p", str(os.getpid())], capture_output=True, text=True).stdout.strip()
+    for line in (first, second, *stop):
+        assert f"caller pid {os.getpid()} ({program});" in line and "app pid 4242" in line, line
+    assert first.endswith("previous engine: none"), first
+    assert second.endswith("stopped by this run"), second
+    assert len(stop) == 1 and stop[0].endswith("stopped by this run"), stop
