@@ -183,6 +183,11 @@ Earlier documents, now folded in or kept as the manual:
   when the guard reports no violation. Pinned:
   `fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py`.
   Was: `undo_mutation` is deleted (`undo.one-path.one-engine-door`, #7255).
+  Built: `refresh_external_authority`, `delete_trained_model` and `verify_prediction` are classed
+  by-design in `scripts/routes_action_layer_allowlist.json`, each with its reason; the guard finds
+  3 violations and 8 by-design routes among 41 (2026-12-15)
+  (`test_the_real_allowlist_leaves_only_the_three_long_routes_as_violations`). Not built: the
+  job-shaped actions for `rebuild_kg`, `train` and `apply_prediction_run`.
 - `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
   `api/routes/` writes outside a registered action without a recorded class and reason.
   `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 341 of 566 mutating
@@ -196,7 +201,12 @@ Earlier documents, now folded in or kept as the manual:
   neither the allowlist nor `fichero-server/scripts/routes_outside_action_layer_baseline.json`
   (329 handlers today), and on a baseline entry that is now classed, calls `registry.invoke` or
   is gone, so the unreviewed count can only fall
-  (`test_the_ratchet_holds_on_the_real_tree`). Not built: a class for each of the 329.
+  (`test_the_ratchet_holds_on_the_real_tree`). A handler outside `kg/` and `entity/` is classed
+  in `fichero-server/scripts/routes_outside_action_layer_classes.json` (`read-only`, `setting`,
+  `job` or `owner-question`, with a reason); `--check` fails on another class, an empty reason
+  or a classed handler that is no longer bare
+  (`test_the_ratchet_refuses_a_class_outside_the_list_or_one_with_no_reason`). Two handlers are
+  classed, 328 are in the baseline (2026-12-15). Not built: a class for each of the 328.
 - `audit.research-source-actions` — **[OK]** (#4435) creating a research source is the
   undoable action `research.source.create`
   (`fichero-server/tests/unit/models/test_research_notes_actions.py`, `test_create_source_is_undoable`).
