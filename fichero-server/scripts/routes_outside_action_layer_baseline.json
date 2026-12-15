@@ -116,22 +116,6 @@
     "function": "recommend_models_for_picker"
   },
   {
-    "file": "fichero-server/src/fichero_server/api/routes/ai/multilingual.py",
-    "function": "cross_language_entity_search"
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/ai/multilingual.py",
-    "function": "detect_language_endpoint"
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/ai/multilingual.py",
-    "function": "normalize_endpoint"
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/ai/multilingual.py",
-    "function": "transliterate_endpoint"
-  },
-  {
     "file": "fichero-server/src/fichero_server/api/routes/ai/provider_keys.py",
     "function": "delete_provider_api_key"
   },
@@ -338,14 +322,6 @@
   {
     "file": "fichero-server/src/fichero_server/api/routes/document/artifacts.py",
     "function": "resolve_document_text_regions"
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/document/compare_readings.py",
-    "function": "compare_readings"
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/document/dataset.py",
-    "function": "dataset_query"
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/document/documents.py",
@@ -796,22 +772,6 @@
     "function": "embed_document"
   },
   {
-    "file": "fichero-server/src/fichero_server/api/routes/search/core.py",
-    "function": "enhanced_search"
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/search/core.py",
-    "function": "reindex_all"
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/search/core.py",
-    "function": "streaming_search"
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/search/explain.py",
-    "function": "explain_search"
-  },
-  {
     "file": "fichero-server/src/fichero_server/api/routes/system/actions.py",
     "function": "create_action"
   },
@@ -914,14 +874,6 @@
   {
     "file": "fichero-server/src/fichero_server/api/routes/system/conversion.py",
     "function": "conversion_seen"
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/system/locations.py",
-    "function": "resolve_location"
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/system/migrations.py",
-    "function": "validate_migration"
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/system/projects.py",
