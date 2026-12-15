@@ -179,6 +179,9 @@ def text(c: dict) -> str:
     a = c["arithmetic"]
     out.append(f"arithmetic: {a['trains_a_day']} trains a day x {a['steps_a_train']} steps a train x {a['share_landing']} share landing = "
                f"{a['product']} (measured {a['measured']} landings a day)")
+    if c.get("reds"):
+        r = c["reds"]
+        out.append(f"known reds now: {r['count']}, the oldest {r['oldest_h']} h; with no fix step: {', '.join(r['no_fix'][:10]) or 'none'}")
     if c.get("issues"):
         out.append(f"issues: opened {c['issues'].get('opened')}, closed {c['issues'].get('closed')}")
     if c.get("repeat_reds"):
@@ -196,8 +199,26 @@ def against(a: dict, b: dict) -> str:
     return "\n".join(out)
 
 
+def reds_summary(now: float | None = None) -> dict:
+    """local.reds.each-entry-has-a-fix-step-a-cap-and-an-end: the one list's count, its oldest entry's age (hours) and the entries
+    with no fix step; {} when the list was never migrated (the key off)."""
+    import time
+    try:
+        d = json.loads((Path(journal.STATE) / "base-reds.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    if "_migrated" not in d:
+        return {}
+    now = time.time() if now is None else now
+    e = {c: v for c, v in d.items() if not c.startswith("_") and isinstance(v, dict)}
+    ages = [now - float(v.get("first_seen") or now) for v in e.values()]
+    return {"count": len(e), "oldest_h": round(max(ages, default=0) / 3600, 1), "no_fix": sorted(c for c, v in e.items() if not v.get("fix"))}
+
+
 def main(a) -> int:
     c = window(a.since, a.until)
+    if r := reds_summary():
+        c["reds"] = r
     if getattr(a, "issues", False):
         c["issues"] = issues(a.since, a.until)
     if getattr(a, "against", None):

@@ -4004,15 +4004,15 @@ def _board(waiting: list, base_tid: str) -> tuple[str, list]:
     return tid, spec
 
 
-def front_step(kind: str, culprit: dict, text: str) -> str:
+def front_step(kind: str, culprit: dict, text: str, name: str = "") -> str:
     """A step at the front of the culprit's lane (`fix`: the tip is red; `revert`: it stayed red), boarding before the lane's queued work.
-    Returns the step's name, "" when the lane is not known."""
+    Returns the step's name, "" when the lane is not known. `name`: the step's own name (default tip-<kind>-<culprit step>)."""
     with journal.Lock("queue"):
         lanes = load()
         lane = next((x for x in lanes if x["id"] == culprit.get("lane")), None)
         if lane is None:
             return ""
-        name = f"tip-{kind}-{culprit.get('step', '')}"
+        name = name or f"tip-{kind}-{culprit.get('step', '')}"
         if any(s["step"] == name for s in lane["steps"]):
             return name
         brief = journal.STATE / f"brief-{lane['id']}-{name}.txt"
@@ -4020,8 +4020,77 @@ def front_step(kind: str, culprit: dict, text: str) -> str:
         lane["steps"].insert(lane["cursor"], {"step": name, "brief": str(brief), "issues": [], "waits": [], "state": "queued",
                                               "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
         save(lanes)
-    journal.append("queue", lane=lane["id"], step=name, state="queued", detail=f"the tip watch: {kind} for {culprit.get('step', '')}")
+    journal.append("queue", lane=lane["id"], step=name, state="queued", detail=f"the tip watch: {kind} for {culprit.get('step', '')}" if not kind.startswith("reds") else f"the known-reds list: a fix step for {culprit.get('step', '')}")
     return name
+
+
+REDS_LANE = "base-reds-now"  # local.reds.each-entry-has-a-fix-step-a-cap-and-an-end: the lane of a fix step no landing owns
+REDS_TOLD: dict = {}  # "cap" / (case, "expired") / (case, "no-lane") -> True: one alert each per process
+
+
+def _case_file(case: str, kind: str, repo: str) -> str:
+    """The file a known red lives in: a pytest id's path, a Swift case's suite file, a guard's script; '' when not found."""
+    if kind == "pytest":
+        return case.split("::")[0]
+    if kind == "guard":
+        name = case.removeprefix("guard:")
+        r = subprocess.run(["git", "-C", repo, "ls-files", f"*{name}.py"], capture_output=True, text=True) if repo else None
+        return (r.stdout.split() or [""])[0] if r is not None and r.returncode == 0 else ""
+    train.REPO[0] = train.REPO[0] or repo
+    return train._test_file(train._suite_name(case))
+
+
+def _owning_lane(path: str, repo: str, branch: str) -> str:
+    """The lane that last landed a change to `path`: the newest commit on the land branch touching it, matched to a step's head."""
+    if not path or not repo:
+        return ""
+    r = subprocess.run(["git", "-C", repo, "log", "-20", "--format=%H", branch, "--", path], capture_output=True, text=True)
+    shas = r.stdout.split() if r.returncode == 0 else []
+    heads = {s.get("head", ""): x["id"] for x in load() for s in x["steps"] if s.get("state") == "landed" and s.get("head")}
+    return next((heads[h] for h in shas if h in heads), "")
+
+
+def reds_tick(root, now: float | None = None) -> list[str]:
+    """local.reds.each-entry-has-a-fix-step-a-cap-and-an-end (#7762): with [train].reds_list, an entry older than reds_fix_after_min
+    with no fix step gets one at the front of the lane that last landed a change to its file (or of REDS_LANE); more than reds_max
+    entries is one alert; an entry older than reds_expire_h is one alert naming it and its fix step (the fix step is at the front of
+    its lane, so the lane's next step waits for it while trains keep boarding). The fix steps filed now."""
+    if not train.reds_on():
+        return []
+    cfg, now = TRAIN[0], time.time() if now is None else now
+    entries = train.reds_entries()
+    try:
+        rules = tomllib.loads((Path(root) / "harness.toml").read_text())
+        repo, branch = rules["check"]["engine_repo"], rules["land"]["branch"]
+    except (OSError, KeyError, ValueError, tomllib.TOMLDecodeError):
+        repo, branch = "", ""
+    filed = []
+    for case, v in sorted(entries.items(), key=lambda kv: kv[1].get("first_seen", 0)):
+        age = now - float(v.get("first_seen") or now)
+        if not v.get("fix") and age >= cfg.reds_fix_after_min * 60:
+            path = _case_file(case, v.get("kind", "swift"), repo)
+            lane = _owning_lane(path, repo, branch) or REDS_LANE
+            text = (f"Fix the known red `{case}` ({v.get('kind', 'swift')}, red on the land branch since {time.strftime('%Y-%m-%d %H:%M', time.localtime(float(v.get('first_seen') or now)))}).\n"
+                    f"File: {path or '(not found)'}\nLast failure line: {v.get('line') or '(none read)'}\n\n"
+                    "Make it pass, or fix the code it tests; never skip, weaken or delete a test.\n")
+            short = slug(case.split("::")[-1].split("/")[-1].removeprefix("guard:"))[:40]
+            name = front_step("reds-fix", {"lane": lane, "step": case}, text, name=f"reds-fix-{short}")
+            if name:
+                fix = f"{lane}/{name}"
+                train.reds_update(lambda d, c=case, fx=fix: d[c].update(fix=fx) if c in d else None)
+                filed.append(fix)
+            elif REDS_TOLD.setdefault((case, "no-lane"), False) is False:
+                REDS_TOLD[(case, "no-lane")] = True
+                alert("-", "reds-fix", f"the known red {case} has no fix step: neither a lane that landed {path or 'its file'} nor the lane {REDS_LANE} is in the queue", str(journal.STATE / train.BASE_REDS), ["retry"])
+        if age >= cfg.reds_expire_h * 3600 and not REDS_TOLD.get((case, "expired")):
+            REDS_TOLD[(case, "expired")] = True
+            alert("-", "reds-expired", f"the known red {case} is over {cfg.reds_expire_h:g} h old; its fix step {v.get('fix') or '(none)'} has not landed", str(journal.STATE / train.BASE_REDS), [])
+    if len(entries) > cfg.reds_max and not REDS_TOLD.get("cap"):
+        REDS_TOLD["cap"] = True
+        alert("-", "reds-cap", f"{len(entries)} known reds on the list, over [train].reds_max {cfg.reds_max}: no new flaky entry is added while over", str(journal.STATE / train.BASE_REDS), [])
+    elif len(entries) <= cfg.reds_max:
+        REDS_TOLD.pop("cap", None)
+    return filed
 
 
 def tip_tick(procs: Procs) -> None:
@@ -4119,6 +4188,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             held = owed_held(res, spec)  # local.train.whole-tests-against-base: a step held for its owed tests is not landed
             journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=[k for k in res.landed if k not in held],
                            cause=train.cause(res.result, res.why or (res.bisect or [""])[-1], res.base_red),
+                           **({"known_reds": sum(int(x.get("known_reds", 0)) for x in res.rungs), "base_runs": sum(int(x.get("base_runs", 0)) for x in res.rungs)} if train.reds_on() else {}),
                            **({"owed_not_run": held} if held else {}),
                            back=res.back, again=res.again, bisect=res.bisect, extra_runs=res.extra_runs, seconds=round(_now() - t0, 1),
                            size=size, left=left, **ar, **({"ci": res.ci} if res.ci else {}), **({"aside": res.aside} if res.aside else {}),
@@ -4394,6 +4464,8 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _mark("sweeps")
     _safe(tip_tick, procs)
     _safe(train_overdue)
+    if getattr(procs, "root", "") and train.reds_on():
+        _safe(reds_tick, procs.root)
     _safe(requeue_stranded_trains)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
@@ -4742,6 +4814,7 @@ def reload_rules(root) -> None:
     from_roadmap(root, cfg)
     try:
         TRAIN[0] = train.load(tomllib.loads(f.read_text()))
+        train.REDS[0] = TRAIN[0]  # local.reds.one-list: the judges read [train].reds_list and its limits from here
     except (ValueError, tomllib.TOMLDecodeError) as e:  # the running loop keeps the last good [train] and says so
         journal.append("loop", state="train-cfg-refused", detail=str(e)[:300])
     try:

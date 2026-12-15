@@ -1733,3 +1733,144 @@ def test_a_python_rung_green_on_the_same_tree_base_steps_and_rules_is_not_run_tw
     answers[0] = {"ok": True, "results": [{}], "stdout_tail": "3 passed"}
     rung, head, _ = _real_rung(monkeypatch, tmp_path, [])
     assert rung("unit", head)[0] and rung("unit", head)[0] and ran == ["unit"] * 5, "off: every rung runs"
+
+
+# Phase P1 of the builder throughput plan (#7762): one list of known reds
+
+
+@pytest.fixture
+def one_list(tmp_path, monkeypatch):
+    import json
+
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(train, "REDS", [train.Cfg(reds_list=True)])
+    (tmp_path / "pytest-base-reds.json").write_text(json.dumps({"tests/test_a.py::test_x": {"first_seen": 1.0, "line": "E", "base": "b1"}}))
+    (tmp_path / "flaky.json").write_text(json.dumps({"FlakyTests.wobbles()": {"passes": 1, "failed_at": 2.0}}))
+    (tmp_path / "known-reds.json").write_text(json.dumps({"tests/test_k.py::test_y": {"issue": 9, "first_seen": "2026-12-01", "file": "x"}}))
+    (tmp_path / "base-reds.json").write_text(json.dumps({"OldTests.red()": {"first_seen": 3.0, "line": "", "base": "b1"}, "_alerted": []}))
+    return tmp_path
+
+
+def test_one_list_the_three_old_files_become_entries_with_their_kind_and_state_once(one_list):
+    from fichero_builder import journal
+    e = train.reds_entries()
+    assert {c: (v["kind"], v["state"]) for c, v in e.items()} == {
+        "OldTests.red()": ("swift", "base-red"), "tests/test_a.py::test_x": ("pytest", "base-red"),
+        "FlakyTests.wobbles()": ("swift", "flaky"), "tests/test_k.py::test_y": ("pytest", "base-red")}
+    train.reds_entries()
+    (row,) = [r for r in journal.read() if r["event"] == "reds"]
+    assert row["state"] == "migrated" and row["entries"] == 4, "a second load copies nothing"
+
+
+def test_one_list_off_writes_nothing_new(one_list, monkeypatch):
+    monkeypatch.setattr(train, "REDS", [train.Cfg()])
+    assert train.reds_entries() == {} and "_migrated" not in (one_list / "base-reds.json").read_text()
+
+
+def test_a_candidate_whose_only_reds_are_entries_is_green_with_no_base_run(one_list):
+    runs = []
+    train.JUDGE.known_reds, train.JUDGE.base_runs = 0, 0
+    ok, out = train.against_base(["tests/test_a.py::test_x"], "RED", "c" * 40, lambda: runs.append(1) or {"ok": True}, ("tests",), label="whole-tests")
+    assert ok and runs == [] and "no base run" in out
+    assert (train.JUDGE.known_reds, train.JUDGE.base_runs) == (1, 0)
+
+
+def test_a_new_red_beside_an_entry_runs_the_base_once_and_the_entry_is_not_named(one_list):
+    runs = []
+    base = lambda: runs.append(1) or {"ok": True}  # noqa: E731 - the new case passes on the base
+    ok, out = train.against_base(["tests/test_a.py::test_x", "tests/test_n.py::test_new"], "RED", "c" * 40, base, ("tests",), label="whole-tests")
+    assert ok is False and runs == [1] and "failing: tests/test_n.py::test_new" in out
+    assert "test_x" not in out.split("\n")[1]
+
+
+def test_two_trains_on_one_base_with_the_same_new_base_red_run_the_base_once(one_list):
+    runs = []
+    base = lambda: runs.append(1) or {"ok": False, "failing": ["tests/test_b.py::test_base"]}  # noqa: E731
+    assert train.against_base(["tests/test_b.py::test_base"], "RED", "d" * 40, base, ("tests",), label="whole-tests")[0]
+    assert train.against_base(["tests/test_b.py::test_base"], "RED", "d" * 40, base, ("other",), label="whole-tests")[0]
+    assert runs == [1], "the second answered by the list: one base run, not two"
+    assert train.reds_entries()["tests/test_b.py::test_base"]["kind"] == "pytest"
+
+
+def test_a_listed_guard_red_is_not_the_trains_and_a_listed_guard_that_passes_leaves(one_list):
+    train.reds_add(["guard:check_a"], "guard", "base-red", "b")
+    runs = []
+    cand = {"ok": False, "results": [{"name": "check_a", "ok": False}, {"name": "check_b", "ok": True}]}
+    ok, out = train.guards_against_base(cand, lambda names: runs.append(names) or {"results": []})
+    assert ok and runs == [], "no base run for a listed guard"
+    cand = {"ok": True, "results": [{"name": "check_a", "ok": True}]}
+    assert train.guards_against_base(cand, lambda n: {})[0] and "guard:check_a" not in train.reds_entries()
+
+
+def test_a_reds_never_case_is_not_added_as_flaky_and_entry_26_is_not_added(one_list, monkeypatch):
+    monkeypatch.setattr(train, "REDS", [train.Cfg(reds_list=True, reds_never=("tests/contracts/*",), reds_max=5)])
+    assert train.reds_add(["tests/contracts/test_c.py::t"], "pytest", "flaky", "") == []
+    assert train.reds_add(["X.one()"], "swift", "flaky", "") == ["X.one()"]
+    assert train.reds_add(["X.two()"], "swift", "flaky", "") == [], "the cap (5): no new flaky entry"
+    assert train.reds_add(["X.three()"], "swift", "base-red", "b") == ["X.three()"], "a base red is a fact, never capped"
+
+
+def test_a_flaky_entry_leaves_after_three_green_trains_in_a_row(one_list):
+    import time as t
+    train.reds_entries()
+    for _ in range(3):
+        train.flaky_passed(t.time() + 10)
+    assert "FlakyTests.wobbles()" not in train.reds_entries()
+
+
+def test_a_cleared_entry_is_not_copied_back_from_an_old_file(one_list):
+    train.reds_entries()
+    train.reds_clear(["tests/test_a.py::test_x"], "passed on the land branch")
+    assert "tests/test_a.py::test_x" not in train.reds_entries()
+
+
+def test_a_red_builder_test_whose_id_lost_its_dir_is_placed_in_any_dir(tmp_path, monkeypatch):
+    """local.reds.case-ids-are-placed: 22 trains cancelled "no whole-tests dir or tree path holds test_security_rung.py"."""
+    from fichero_builder import check_tool
+    (tmp_path / "tool" / "tests").mkdir(parents=True)
+    (tmp_path / "tool" / "tests" / "test_security_rung.py").write_text("def test_x(): pass\n")
+    (tmp_path / "srv" / "tests").mkdir(parents=True)
+    ran = []
+    monkeypatch.setattr(check_tool, "pytest_rung", lambda tree, fs, cfg, t: ran.append(("files", tuple(fs))) or {"ok": True})
+    monkeypatch.setattr(check_tool, "whole_tests_rung", lambda tree, d, cfg, t, fs=(): ran.append(("dir", d)) or {"ok": True})
+    r = check_tool.rerun_files(tmp_path, ("srv/tests",), ["test_security_rung.py::test_x"], check_tool.Config(), 60)
+    assert r["unplaced"] == ["test_security_rung.py"], "the key off: as before"
+    ran.clear()
+    r = check_tool.rerun_files(tmp_path, ("srv/tests",), ["test_security_rung.py::test_x"], check_tool.Config(), 60, place_anywhere=True)
+    assert r["unplaced"] == [] and r["placed"] == {"test_security_rung.py": "tool/tests/test_security_rung.py"}
+    assert ran == [("files", ("tool/tests/test_security_rung.py",))], "that one file runs"
+    ran.clear()
+    r = check_tool.rerun_files(tmp_path, ("srv/tests",), ["gone.py::t"], check_tool.Config(), 60, place_anywhere=True)
+    assert r["unplaced"] == [] and r["whole_for"] == ["gone.py"] and ran == [("dir", "srv/tests")], "in no tree: its whole dir runs, never a cancel"
+
+
+def test_the_train_cfg_reads_the_list_keys():
+    c = train.load({"train": {"reds_list": True, "reds_never": ["a/*"], "reds_max": 10}})
+    assert c.reds_list and c.reds_never == ("a/*",) and c.reds_max == 10 and c.reds_fix_after_min == 120
+    assert not train.load({}).reds_list
+
+
+def test_an_entry_at_121_min_has_one_fix_step_and_a_second_pass_files_none(one_list, monkeypatch):
+    """local.reds.each-entry-has-a-fix-step-a-cap-and-an-end: no lane landed its file, so the fix step goes to the front of base-reds-now."""
+    import time as t
+
+    from fichero_builder import journal, queue
+    (one_list / "brief").write_text("b")
+    queue.add(queue.REDS_LANE, "/w/reds", "1.1", str(one_list / "brief"), [1])
+    monkeypatch.setattr(queue, "TRAIN", [train.REDS[0]])
+    monkeypatch.setattr(queue, "REDS_TOLD", {})
+    (one_list / "base-reds.json").write_text("{}")
+    for f in ("pytest-base-reds.json", "flaky.json", "known-reds.json"):
+        (one_list / f).unlink()
+    now = t.time()
+    train.reds_add(["tests/test_q.py::test_r"], "pytest", "base-red", "b", now=now - 121 * 60)
+    train.reds_add(["tests/test_q.py::test_young"], "pytest", "base-red", "b", now=now - 60)
+    filed = queue.reds_tick(str(one_list), now=now)
+    assert filed == [f"{queue.REDS_LANE}/reds-fix-test-r"]
+    steps = [s["step"] for s in queue.load()[0]["steps"]]
+    assert steps[0] == "reds-fix-test-r" and "tests/test_q.py" in (one_list / f"brief-{queue.REDS_LANE}-reds-fix-test-r.txt").read_text()
+    assert queue.reds_tick(str(one_list), now=now + 60) == [], "a second pass files none"
+    assert train.reds_entries()["tests/test_q.py::test_r"]["fix"] == filed[0]
+    queue.reds_tick(str(one_list), now=now + 73 * 3600)
+    assert any(r.get("step") == "reds-expired" for r in journal.read() if r["event"] == "alert"), "an entry over 72 h is one alert"

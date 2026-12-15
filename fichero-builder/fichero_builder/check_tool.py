@@ -1525,21 +1525,50 @@ def case_homes(root, dirs, f: str) -> list[tuple[str, str]]:
     return homes or (bare if len(bare) == 1 else [])
 
 
-def rerun_files(tree, dirs: tuple, ids: list[str], cfg: Config, timeout_s: float) -> dict:
+PLACE_SKIP = {".git", "node_modules", ".build", "DerivedData", ".venv", "__pycache__"}
+
+
+def place_in_tree(root, f: str) -> str:
+    """local.reds.case-ids-are-placed (#7762): the ONE file of the tree whose root-relative path ends with `f` (a case id that lost its
+    dir, `test_security_rung.py` for a builder test), found in any dir; '' when none or more than one."""
+    root, name, hits = Path(root), Path(f).name, []
+    for d, subdirs, names in os.walk(root):
+        subdirs[:] = [x for x in subdirs if x not in PLACE_SKIP]
+        if name in names:
+            rel = (Path(d) / name).relative_to(root).as_posix()
+            if rel == f or rel.endswith("/" + f):
+                hits.append(rel)
+                if len(hits) > 1:
+                    return ""
+    return hits[0] if hits else ""
+
+
+def rerun_files(tree, dirs: tuple, ids: list[str], cfg: Config, timeout_s: float, place_anywhere: bool = False) -> dict:
     """The step search's rerun: the whole file of each failing case id, run the way its suite runs (a whole-tests dir's package
-    folder and config; an id that is a tree-root path runs engine-shaped). `unplaced` names the files no dir or root path holds."""
-    root, runs, unplaced, by_dir = Path(tree), [], [], {}
+    folder and config; an id that is a tree-root path runs engine-shaped). `unplaced` names the files no dir or root path holds.
+    `place_anywhere` (local.reds.case-ids-are-placed): such a file is looked for in any dir of the tree (`placed`: {id file: its path
+    from the root}, run engine-shaped), and one in no dir at all runs the whole dirs (`whole_for`); nothing is left unplaced."""
+    root, runs, unplaced, by_dir, placed = Path(tree), [], [], {}, {}
     for f in dict.fromkeys(i.split("::")[0] for i in ids):
         if homes := case_homes(root, dirs, f):
             by_dir.setdefault(homes[0][0], []).append(homes[0][1])
         elif (root / f).is_file():
             by_dir.setdefault("", []).append(f)
+        elif place_anywhere and (p := place_in_tree(root, f)):
+            placed[f] = p
+            by_dir.setdefault("", []).append(p)
         else:
             unplaced.append(f)
+    whole_for = []
+    if place_anywhere and unplaced:
+        whole_for, unplaced = unplaced, []
+        for d in dirs:
+            if not d.endswith(".py") and d not in by_dir:
+                by_dir[d] = []
     for d, fs in by_dir.items():
         runs.append(pytest_rung(tree, fs, cfg, timeout_s) if not d else whole_tests_rung(tree, d, cfg, timeout_s, tuple(fs)))
     return {"ok": bool(runs) and not unplaced and all(r["ok"] for r in runs), "timed_out": any(r.get("timed_out") for r in runs),
-            "unplaced": unplaced, "runs": runs}
+            "unplaced": unplaced, "runs": runs, **({"placed": placed} if placed else {}), **({"whole_for": whole_for} if whole_for else {})}
 
 
 FILE_RESULT_LINE = re.compile(r"^FILE-RESULTS (\{.*\})\s*$", re.M)
