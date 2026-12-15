@@ -30,7 +30,7 @@ final class EditedRenditionAgreesTests: XCTestCase {
 
         override func startLoading() {
             let parts = (request.url?.path ?? "").split(separator: "/").map(String.init)
-            let (body, type) = lock.withLock { Self.answer(parts) }
+            let (body, type) = Self.lock.withLock { Self.answer(parts) }
             let response = HTTPURLResponse(
                 url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": type]
             )!
