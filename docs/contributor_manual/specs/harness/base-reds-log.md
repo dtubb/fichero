@@ -6,6 +6,9 @@
 Swift tests kept out of every train as known base reds, and the commit that turned each one green on integration. A row
 names the fix commit and what in it the test checks; a test still red names what it waits on.
 
+The plan for the list itself (one list of known reds, a fix step for each entry, a cap and an end) is in
+`builder-throughput.md`, Phase 1; the tip-watch drill of its Phase 2 is recorded here when it is run.
+
 ## 2026-12-08: the six old Swift reds (red on integration since 2026-11-27)
 
 - `RegionNamingAndEntryTests.bothRoutesShareOnePromote`: fixed by `763113fe63` (2026-11-28). The test read

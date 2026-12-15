@@ -1,0 +1,502 @@
+# Builder throughput: run everything, land the green, fix the red, never restart — Design Spec
+
+> Milestone: Builder
+> Manual: docs/contributor_manual/how-fichero-is-built.md
+> Spec: building-fichero-locally.md (the one harness spec). This file is its throughput plan of 2026-12-14; a line here
+> that carries or replaces a line there says so, and that line there points back.
+
+> **Status: DRAFT — written 2026-12-14 from the owner's direction of that day, the throughput review (#7762), the
+> research report of the same day and a critical review of the first draft.** Tags as in the harness spec: [OK] built
+> and tested by name · [PARTIAL] exists, not wired · [GAP] not built. Read against `origin/integration` at `30d2e48172`.
+> Function names are given without line numbers where the code moves often; find them by name.
+
+## Intent
+
+The owner, 2026-12-14: "One issue: trying to land too much, one thing would stop everything. Better to run all things,
+then fix errors. Not restart." And: foundations, core and the reds come first; the builder's work serves them.
+
+What the owner observes when this is done: a single red test, flaky case, conflict, slow rung or builder restart no
+longer stops the line. Everything that can run runs; what is green lands; each red goes to its own fix; nothing that
+was proven is thrown away. The first target is two to three times today's landings a day at the same quality, then a
+new measurement. Ten times is the direction, and it is reached only if the later section's triggers fire.
+
+Four rules every line below serves:
+
+1. **Run everything.** A red in one place never stops a rung, a train or a lane that it does not touch.
+2. **Land the green.** Only a red that the batch itself made fails it. A red already on the base is a fact in a list.
+3. **Fix the red.** Each red has one owner and one clock: a fix step, a revert, or a parked step. None waits unseen.
+4. **Never restart.** New builder code, a config key the running code does not know, or a bad deploy costs no check, no
+   train and no lane; a bad deploy is undone with one command.
+
+## The arithmetic
+
+Landings a day = trains a day × steps a train × share of trains that land. Measured 2026-12-10 to 12-14:
+46 × 1.37 × 0.44 = 28 (measured: 26.8). The pipe loses most at the third factor: 128 of 230 trains landed nothing.
+
+| Why a train landed nothing (230 trains, 5 days) | Trains | Train hours | Answered by |
+|---|---|---|---|
+| red, a step's own (guards 16, whole-tests 10, swift-tests 9, security 6 steps sent back) | 39 | 15.1 | Phase 3 (fewer reds reach a train) |
+| unresolved: "the base did not run: it judges nothing" | 30 | 7.9 | Phase 1 (no base run when the list answers) |
+| cancelled: the base rerun could not place a failing case's file | 22 | 3.5 | Phase 1 (`local.reds.case-ids-are-placed`) |
+| swift-held: no Swift runner passed its canary, or benched | 14 | 3.9 | `local.train.runner-trouble-is-not-red` (built, off) |
+| conflict | 8 | 0 | already cheap |
+| cancelled, other | 5 | 3.9 | — |
+| timeout, error | 7 | 6.4 | `local.train.runner-trouble-is-not-red` |
+| unresolved, other | 3 | 1.9 | Phase 1 |
+
+53 more trains ran a base run only to learn that every failing case was red on the base too; one builder test was
+named in 30 of those rows. 52 trains (the second and third rows) proved nothing because of the base, not the steps.
+
+## Baseline and the numbers to compare
+
+Measured from `journal.jsonl` on the builder Mac, 2026-12-10 00:00 to 2026-12-15 00:00 local time.
+
+| # | Metric | How it is computed | Baseline (5 days) | After Phases 0 to 3 |
+|---|---|---|---|---|
+| 1 | Landings a day | `queue` rows with `state == "landed"`, by date of `ts` | 26.8 (34, 21, 20, 36, 23) | 55 to 80 |
+| 2 | Trains a day | `train` rows that carry `result` | 46 | 45 to 55 |
+| 3 | Steps a train | per `train` row with `result`: max(len(`steps`), len(`landed`) + len(`again`) + len(`back`)) | 1.37 (164 of 230 carried one) | 2 to 3 |
+| 4 | Share of trains green | `result == "green"` over all `train` rows with `result` | 44% (102 of 230) | 75% or more |
+| 5 | Check wait | per (lane, step): `queue` `done` to the next `queue` `checking`; median and 90th percentile, minutes | 0.5 / 7 to 56 by day | 90th under 10 |
+| 6 | Check duration | `activity` `kind == "check"`: `state == "start"` to `"end"` by `key` | 1.5 to 6 / 13 to 37 by day | unchanged |
+| 7 | Train duration | `seconds` of each `train` row with `result` | 10 / 47 | unchanged |
+| 8 | Sends a landed step | `queue` `sent` rows of a (lane, step) before its `landed` row, mean | 3.4 | 2.5 or less |
+| 9 | Checks a landed step | `queue` `checking` rows of a (lane, step) before its `landed` row, mean | 2.6 | 2.0 or less |
+| 10 | Lead time | first `queue` `done` to `landed`, median minutes | 115 (48 to 206 by day) | under 60 |
+| 11 | Decision wait | step-holding alerts (see below) open over 60 min before their `alert-answer`, a day | 27 | under 10 |
+| 12 | Restart cost | checks with a `start` and no `end` at a `loop` `restarted` row, and minutes from the first `queue` `drain-held` to that row | 9 checks, 130 drain minutes in 5 days; 24 restarts, 20 follows | 0 false blocks |
+| 13 | Deploy faults | `loop` rows `lane-error`; `slots` rows `slots-cfg-refused` | 51 lane-errors on 12-12 to 12-14 | 0 after a follow |
+| 14 | Issues | opened and closed in 7 days (`gh issue list --search`) | 349 opened, 88 closed | opened at most closed + 10 |
+
+Step-holding alert: an `alert` row whose `what` contains one of `WAITING`, `silent-session`, `parked: blocked`,
+`fix rounds spent`, `pinned`, `red-on-base`, `slow-step`, `the brief asks`, `the worktree has no comm`, `NOT READY`.
+Over 60 min in the window, by class: red-on-base 26, pinned 24, the brief asks 20, WAITING 14, parked: blocked 14,
+slow-step 11, NOT READY 10, no commits 9, fix rounds spent 6.
+
+Train rung runs and reds in the window (`rungs` of each `train` row, `phase == "train"`): whole-tests 198 runs, 55 not
+ok, 19.7 h; swift-tests 135, 67 not ok, 24.5 h; build 138, 3, 24.7 h; security 221, 22, 20.3 h; guards 221, 21, 4.3 h;
+perf 221, 0, 11.8 h; unit 221, 0, 0.3 h.
+
+Until `local.throughput.before-after-report` is built, the same numbers come from this script, run on the builder Mac
+with the two dates as arguments (it reads the journal and writes nothing):
+
+```python
+import collections, datetime as dt, json, os, sys
+SINCE, UNTIL = sys.argv[1], sys.argv[2]  # e.g. 2026-12-10 2026-12-15
+HOLD = ("WAITING", "silent-session", "parked: blocked", "fix rounds spent", "pinned", "red-on-base", "slow-step",
+        "the brief asks", "the worktree has no comm", "NOT READY")
+T = dt.datetime.fromisoformat
+D = collections.defaultdict
+landed, trains, sends, checks, per = D(int), D(list), D(int), D(int), D(list)
+done, first_done, wait, lead, alerts, stalls, faults = {}, {}, D(list), D(list), {}, D(int), D(int)
+for line in open(os.path.expanduser("~/.local/state/fichero-builder/journal.jsonl"), "rb"):
+    if b'"event": "runner"' in line or b'"event": "slots"' in line and b"refused" not in line:
+        continue
+    try:
+        r = json.loads(line)
+    except ValueError:
+        continue
+    ts = r.get("ts", "")
+    if not SINCE <= ts < UNTIL:
+        continue
+    d, e, k = ts[:10], r.get("event"), (r.get("lane"), r.get("step"))
+    if e == "queue":
+        s = r.get("state")
+        if s == "sent": sends[k] += 1
+        elif s == "done": done[k] = ts; first_done.setdefault(k, ts)
+        elif s == "checking":
+            checks[k] += 1
+            if k in done: wait[d].append((T(ts) - T(done.pop(k))).total_seconds() / 60)
+        elif s == "landed":
+            landed[d] += 1; per[d].append((sends.pop(k, 0), checks.pop(k, 0)))
+            if k in first_done: lead[d].append((T(ts) - T(first_done.pop(k))).total_seconds() / 60)
+    elif e == "train" and "result" in r:
+        n = max(len(r.get("steps") or []), len(r.get("landed") or []) + len(r.get("again") or []) + len(r.get("back") or {}))
+        trains[d].append((r["result"], n, (r.get("seconds") or 0) / 60))
+    elif e == "alert" and any(h in (r.get("what") or "")[:200] for h in HOLD):
+        alerts[r.get("id")] = ts
+    elif e == "alert-answer" and r.get("id") in alerts:
+        t0 = alerts.pop(r["id"])
+        stalls[t0[:10]] += (T(ts) - T(t0)).total_seconds() > 3600
+    elif e == "loop" and r.get("state") == "lane-error" or e == "slots" and r.get("state") == "slots-cfg-refused":
+        faults[d] += 1
+def q(v, p): v = sorted(v); return round(v[min(len(v) - 1, int(p * len(v)))], 1) if v else None
+print("day landed trains green% steps/train sends checks wait50 wait90 train50 train90 lead50 stalls faults")
+for d in sorted(set(landed) | set(trains)):
+    t, v = trains[d], per[d] or [(0, 0)]
+    print(d, landed[d], len(t), round(100 * sum(x[0] == "green" for x in t) / max(1, len(t))),
+          round(sum(x[1] for x in t) / max(1, len(t)), 2), round(sum(x[0] for x in v) / len(v), 2),
+          round(sum(x[1] for x in v) / len(v), 2), q(wait[d], .5), q(wait[d], .9), q([x[2] for x in t], .5),
+          q([x[2] for x in t], .9), q(lead[d], .5), stalls[d], faults[d])
+```
+
+## What is already built and only waits for its key
+
+Read from the committed `harness.toml` at `30d2e48172` and the live file on 2026-12-14. `[train]` and `[loop]` are read
+from the live file each tick; `[check]` from the pinned copy of the committed file. No phase below builds these; the
+manager flips them by the rollout rule, one at a time, and the report shows what each did.
+
+| Key | Committed | Live | Flip to | Line in the harness spec |
+|---|---|---|---|---|
+| `[train].infra_is_not_red` | unset (false) | unset | true, with Phase 1 | `local.train.runner-trouble-is-not-red` |
+| `[train].python_at_once` | unset | true | commit true | `local.train.python-rungs-at-once` |
+| `[train].min_steps` / `max_wait_min` | 4 / 45 | 1 / 15 | commit 2 / 15 once Phase 1 is on (replaces `gather_min`) | `local.train.start` |
+| `[train].max_steps` | unset (6) | 8 | commit 8 | `local.train.size-follows-the-last-result` |
+| `[tip].every_min` | no `[tip]` table: the tip watch is off | off | 60, with Phase 2 | `local.tip.watch-runs-everything` |
+| `[loop].max_rounds` | unset (3) | unset | 2, with Phase 3 | — |
+
+## Behaviours
+
+### Phase 0. Safety: a deploy of the builder never stops the line
+
+2026-12-14 20:3x: a push added `[check].runner_hours` and `slots_min`; for about a minute the running loop read the
+newer pinned rules with older code, refused `[check]` as unknown keys, wrote 15 `lane-error` rows and blocked 8 steps
+that had nothing wrong. Separately the loop sat "draining for a re-exec" with no check starting, because with steps
+always in their checks the chains never all end. Tests: owed, new cases in `fichero-builder/tests/test_follow_landed.py`
+and a new file for the rollback. Serves: reliable.
+
+- `local.safe.follow-before-refuse` [GAP] (#7762) — when the pinned rules do not load on the running code and the
+  landed builder code knows the keys (`check_tool.newer_code_knows` says so), the loop follows first and refuses
+  nothing: no `lane-error` row, no blocked step, no alert, no change to the slot count (the last good count stands, no
+  `slots-cfg-refused` row); the follow ignores `[loop].follow_min_s` for this one case, one `loop` row `followed` with
+  `why = "rules-newer"`, and the re-exec comes at once. A step whose check would have read those rules stays in the
+  state it had and is checked by the new process. Rules that the landed code does not know either are a real error and
+  refuse as today. Behind `[loop].follow_before_refuse` (unset = today). Test: owed, in the builder's follow tests (a
+  pinned `[check]` with a key only the landed code knows: one `followed` row, a re-exec, no `lane-error`, no blocked
+  step, the slot count unchanged; a key no code knows still refuses).
+- `local.safe.drain-has-a-short-clock` [GAP] (#7762) — a drain (new code on disk, `DRAIN`) ends by a re-exec at the
+  first of: no chain is running, or `[loop].drain_grace_s` seconds have passed (unset = 900, today's `DRAIN_MAX_S`
+  behaviour; the manager sets 120). A check cut by that re-exec goes again from `queue.json` with its remembered rung
+  verdicts; a running train is awaited as today and resumes from its `run-<train id>.json` if cut. While a drain lasts
+  under the grace, checks that are already queued still start: only a new train does not. Test: owed, in the builder's
+  follow tests (chains that never all end: the re-exec comes at the grace, one `loop` row `restarted` naming the cut
+  checks, each goes again once; with the key unset the wait is 900 s).
+- `local.safe.known-good-sha` [GAP] (#7762) — the state dir's `builder-good.json` holds the last builder code sha that
+  ran `[loop].good_after_min` minutes (unset = 60) with at least one landing and no canary condition
+  (`local.safe.canary-reverts`), with the time and the landings counted. `builder rollback` (no argument: that sha;
+  `--to <sha>`: another) writes the state dir's `follow.pin`; the loop's follow moves its checkout to the pinned sha
+  and re-execs, follows no newer tip while the pin stands, and raises one alert `loop-rolled-back` naming both shas.
+  While the pin stands, a `[check]` key the pinned code does not know is left out with one `rules` row
+  `ignored-while-rolled-back` naming it (the only case an unknown key does not refuse). `builder rollback --release`
+  removes the pin and the next follow goes to the tip. Test: owed, in a new builder test file (a good sha is recorded
+  only after the minutes and a landing; `rollback` moves the checkout and holds it; an unknown key is one row, not a
+  refusal; `--release` follows the tip).
+- `local.safe.canary-reverts` [GAP] (#7762) — for `[loop].canary_min` minutes (unset = 30) after a re-exec onto a code
+  sha that is not the known-good one, the loop watches four conditions: a `loop` row `lane-error`; a `slots` row
+  `slots-cfg-refused`; three ticks in a row whose `took` is over 60 s; no landing for 90 min while a step waited in
+  `done` or `train` the whole time (this one is watched at any time). `[loop].canary` decides what a trip does: unset
+  or `"off"` nothing; `"alert"` one alert naming the condition and the rows; `"revert"` the alert and `builder
+  rollback` to the known-good sha, at most once in 6 hours. A trip never touches a worker session, a check or a train.
+  Test: owed, in the same new file (each condition trips once on a fixture journal; `revert` writes the pin once and a
+  second trip inside 6 h only alerts; the known-good sha itself never trips the first three).
+
+### Phase 1. One list of known reds: only a new red fails a train
+
+The builder keeps four lists today: `base-reds.json` (Swift cases red on the land branch), `pytest-base-reds.json`
+(the same for pytest, written by the step's ladder and the nightly), `flaky.json` (Swift cases green on a rerun) and
+`known-reds.json` (pytest cases with an issue). A train still runs the base to learn what it could have read, and when
+that run does not happen the train proves nothing. This phase makes `base-reds.json` the one list, read before any
+base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_train.py` and
+`fichero-builder/tests/test_red_on_base_cases.py`. Serves: reliable, fast.
+
+- `local.reds.one-list` [GAP] (#7762) — with `[train].reds_list = true` (unset = today's four files) `base-reds.json`
+  holds every known red of the land branch, of any rung. An entry is keyed by the case's full id (a pytest node id
+  with its path from the repo root, a Swift case as the test log names it, `guard:<script name>` for a guard) and
+  carries what it has today (`first_seen`, `line`, `base`, `plan`) plus `kind` (`pytest`, `swift`, `guard`), `state`
+  (`base-red`, `flaky`), `passes` (green runs in a row), `seen_base` (the newest base sha it was red on) and `fix` (the
+  lane and step of its fix step, when filed). The key `_bases` holds, for the last 20 base shas a rung was run on, the
+  rung, its red cases, what it covered (dirs or suites, or `all`) and who ran it (a train id, `tip-watch`,
+  `tip-full`). On the first load with the key on, the entries of the other three files are copied in once (one
+  `reds` row `migrated` with the counts) and those files are no longer written; with the key off nothing changes.
+  One writer: every change goes through `train.base_reds_seen` and one new function beside it, under the existing
+  `base-reds` lock. Test: owed, in the builder's train tests (the three old files become entries with their kind and
+  state; a second load copies nothing; the key off writes the old files).
+- `local.reds.only-new-reds-fail-a-train` [GAP] (#7762) — a train's red rung is judged in this order, in
+  `train.against_base`, `train.guards_against_base` and the whole-tests judge: (1) failing cases that are entries of
+  the list are not the train's; (2) for the rest, a `_bases` record of this rung on the candidate's base sha that
+  covered the case answers it with no run: red there is a new entry, green there is the train's new red; (3) only
+  cases still unjudged run on the base, once, and the result is written to `_bases` and the list. A train whose every
+  failing case is an entry is green for that rung and runs no base run and no search. The train's journal row gains
+  `known_reds` (the count subtracted) and `base_runs` (0 or 1 a rung). The culprit search, the flaky rerun and the
+  send-back for a new red are unchanged. Test: owed, in the builder's train tests (two trains on one base with the
+  same failing case: one base run, not two; a candidate whose only reds are entries lands with `base_runs` 0; a new
+  red beside an entry is searched and sent back, and the entry is not named in the finding).
+- `local.reds.case-ids-are-placed` [GAP] (#7762) — a failing pytest case is recorded with its path from the repo root,
+  and the base rerun of named cases finds its file in any dir of the candidate's tree, not only under the configured
+  whole-tests dirs. 22 trains in five days were cancelled as "no whole-tests dir or tree path holds
+  test_security_rung.py": the file was a builder test and its id had lost its dir. A case whose file is in no tree is
+  run by its whole dir; it never cancels the train. Test: owed, in the builder's train tests (a red builder test on
+  the candidate: the base rerun runs that one file; the train is judged, not cancelled).
+- `local.reds.listed-cases-still-run` [GAP] (#7762) — an entry is never skipped: its case runs in every train and tip
+  run as before and only its verdict is left out. A `base-red` entry leaves the list when it passes in a run on the
+  land branch (the tip watch, the nightly, a base run) or in a train that lands; a `flaky` entry after 3 green runs in
+  a row, as `local.train.flaky-cases` has it. A case matching a glob of `[train].reds_never` (unset = the contract
+  tests dir, the security guards and the migration tests, listed in the committed rules) is never added as `flaky`,
+  and as `base-red` only from a run on the land branch itself. Test: owed, in the builder's train tests (an entry that
+  passes in a landing train is gone; a `reds_never` case green on a rerun is still the train's red).
+- `local.reds.each-entry-has-a-fix-step-a-cap-and-an-end` [GAP] (#7762) — an entry older than
+  `[train].reds_fix_after_min` (unset = 120) with no `fix` gets one fix step at the front of the lane that last
+  landed a change to the case's file (`queue.front_step`, as the tip watch files one), or of the lane `base-reds-now`
+  when none did; the brief is the entry's case, file and last failure line. This replaces the one manager alert and
+  the hand-taken `base-reds-brief.md` of `local.train.base-reds-named`. More than `[train].reds_max` entries (unset =
+  25) raise one alert and, while over, no new `flaky` entry is added: a case green on a rerun is the train's red
+  again. An entry older than `[train].reds_expire_h` (unset = 72) raises one alert naming it and its fix step, and its
+  lane takes no new step until that fix step lands; trains keep boarding. `builder status` prints the count, the
+  oldest entry's age and the entries with no fix step. Test: owed, in the builder's train tests (an entry at 121 min
+  has one fix step on the owning lane and a second pass files none; entry 26 is not added; an entry at 73 h holds its
+  lane's next step and no train).
+
+### Phase 2. A red tip is reverted first when one landing made it
+
+- `local.tip.revert-first` [GAP] (#7762) — with `[tip].revert_first = true` (unset = today: a fix step, and a revert
+  step only after `FIX_MIN` 120 min) the tip watch files the revert step at once when all four hold: the case was red
+  twice on the tip (the watch's own rerun); it was green at the sha in `tip-green.json`; the bisect over the landings
+  since names exactly one landing; and fewer than `[tip].reverts_day` (unset = 2) reverts were filed this day. The
+  revert step boards alone on the next train of its area and its train runs the rung that was red and, for a diff
+  under the build paths, the build. The fix step is filed on the culprit's lane in the same pass; its brief carries
+  the red output and says the landing was reverted and the fix lands the change again with the test green. From the
+  first red cycle until the revert lands, the red cases are `base-red` entries (`local.reds.one-list`), so trains keep
+  boarding. Any condition not met is today's path. Test: owed, in `fichero-builder/tests/test_tip_watch.py` (one
+  landing named and red twice: a revert step and a fix step in one cycle, and the area boards; two landings named, or
+  the third revert of a day: a fix step only, the clock as today).
+- `local.tip.watch-is-on-hourly` [GAP] (#7762) — the committed rules carry `[tip].every_min = 60` and the watch's
+  real-runner path is proven once on the machines: a seeded break (a commit on a scratch land branch that fails one
+  named pytest case and one named Swift case) is found, bisected to its landing and filed, and the run is recorded in
+  `base-reds-log.md`. Until that record exists `revert_first` is refused by the rules check. This is the
+  real-runner proof `local.tip.watch-runs-everything` still owes. Test: owed, in the builder's tip-watch tests (`revert_first` with
+  no drill record refuses; the drill's fixture repo ends with one escape row naming the seeded landing).
+
+### Phase 3. Two fix rounds, the mechanical fix first
+
+3.4 sends and 2.6 checks a landed step; each extra round costs a check slot and a train seat.
+
+- `local.rework.mechanical-fix-is-not-a-round` [GAP] (#7762) — a red that an autofix class of `[check].autofix`
+  explains whole (`autofix.plan` returns a fix for every failing line) is fixed by the loop in one commit and checked
+  again before anything is sent to the worker, and counts as no fix round, for a red at the step's check and for a
+  red a train sent back alike. A red with a printed remedy but no class (`autofix.fix_hints`) goes to the worker with
+  the command first in the finding, as today. Test: owed, in `fichero-builder/tests/test_autofix.py` (a train
+  send-back that is only a stale allowlist entry: one autofix commit, one check, `fix_rounds` unchanged, no `sent`
+  row).
+- `local.rework.two-rounds-then-set-aside` [GAP] (#7762) — the committed rules carry `[loop].max_rounds = 2` (the code
+  default stays 3). A step past the cap is parked with every finding and one alert, as `fix-rounds-spent-parks` does
+  today, and its lane goes on. `builder status` prints the count of steps parked by the cap in the last 24 h, and the
+  report of `local.throughput.before-after-report` prints, for each guard and each review lens, the reds that reached
+  a check twice in the window with no autofix class and no hint, most frequent first: that list is the queue for new
+  classes. Test: owed, in `fichero-builder/tests/test_loop.py` (round 3 is not sent with the key at 2; the lane's
+  next step starts in the same tick).
+
+### Phase 4. Take out what does not pay
+
+Every key is a thing to keep right at three in the morning. The review of the first draft found switches added on
+2026-12-14 that are off, or that say with three keys what one says. Each removal below deletes a behaviour line of the
+harness spec, so its commit carries a `Spec-change:` trailer naming the manager's ruling of 2026-12-14 on #7762.
+
+- `local.lean.one-slot-key` [GAP] (#7762) — the ladder slot count is `[check].parallel` and nothing else: with
+  `slots_from_runners` on, the count is the fit runners (each inside its `runner_hours`) capped at `parallel`, and at
+  least 1 when one runner is reachable; `slots_per_runner` and `slots_min` are removed, and a rules file that still
+  carries them loads with one `rules` row `key-retired` each until the committed file drops them (code first, then the
+  rules: `local.safe.follow-before-refuse`). With no runner reachable the count is 0 and one alert says so; a floor is
+  never applied to a fleet that is not there. Test: owed, in `fichero-builder/tests/test_route.py` (no reachable
+  runner: 0 slots and one alert; three fit runners and `parallel = 2`: 2; a retired key loads with its row).
+- `local.lean.swap-reads-pressure-only` [GAP] (#7762) — `budget.swap_tight` refuses a machine only when its memory
+  pressure is warn or critical, or when no pressure reading exists and swap is over `SWAP_MB_MAX`; the growth rule and
+  the hard bound go. Test: owed, in `fichero-builder/tests/test_budget.py` (19 GB of swap at normal pressure is not
+  tight; 1 GB at critical is).
+- `local.lean.unused-switches-go` [GAP] (#7762) — three switches of 2026-12-14 are removed unless the report shows
+  each on and paying by the end of Phase 3: `[check].build_lock_per_runner` and its per-entry trees, locks and
+  test-host lock (commit `441be09bc2`), until a second build runner is in `build_remotes`; `[train].gather_min`
+  (`[train].min_steps = 2` with `max_wait_min` says the same); `[train].reuse_train_greens` and `train-greens.json`,
+  unless it was turned on and the journal shows `rung-reused` rows saving more than an hour a day. Kept switches get
+  their two faults fixed instead: the `train-greens.json` write takes a lock (`train.py`, the `rung` closure), and a
+  test command's wait for the test-host lock is not counted against its timeout (`check_tool.py`, beside
+  `TEST_HOST_LOCK`). Test: owed, in the builder's train and remote-build tests (for each switch kept: its fault's
+  case; for each removed: the rules refuse the key after the committed file drops it).
+- `local.lean.journal-is-small` [GAP] (#7762) — the `loop` `tick` row no longer carries `lanes` (the per-lane cursor
+  list, in every row of a 362 MB file); the journal is rotated at local midnight to `journal-<date>.jsonl` in the state
+  dir, the readers that need history (`journal.rows`, the report, the console's day views) read the last
+  `[loop].journal_days` files (unset = 7), and files older than 30 days are compressed. `[loop].only` is pruned by the
+  loop of lane names whose every step is landed or dropped, with one `queue` row `only-pruned`. Test: owed, in
+  `fichero-builder/tests/test_journal_cached.py` (a row before midnight is read after the rotation; the tick row has
+  no `lanes`; a finished lane leaves `only`).
+- `local.flow.blocked-is-seen-and-holds-what-depends` [GAP] (#7762) — this corrects
+  `local.speed.blocked-is-set-aside`, which parks with no word to anyone. A turn is BLOCKED only when the turn's last
+  non-empty line starts with `BLOCKED:` (the regex in `run.py` is anchored to the final line, not to any line). The
+  queue still parks the step with no question, and: one alert a lane a day lists that lane's BLOCKED steps with what
+  each names; later steps of the lane that name the parked step in `depends` are held with it, not started; and when
+  the step or issue a BLOCKED line names lands or closes, the step is unparked in that tick. Test: owed, in
+  `fichero-builder/tests/test_dry_run.py` and the loop tests (a BLOCKED line in mid-turn is not a block; two BLOCKED
+  steps of one lane are one alert; the named step's landing unparks it).
+
+### Phase 5. Issues are filed at the pace they close
+
+Last week 349 issues were opened and 88 closed; of 350 sampled, 187 were filed by the builder into milestones later
+than the current phase. The spec is the backlog; an issue is for work that is next.
+
+- `local.issues.filed-for-the-current-phase-only` [GAP] (#7762) — `builder steps` and `builder milestone` file a step
+  issue only for a Build order step of the current phase and the one after it (`roadmap.yaml` names the phase); a
+  later step stays a heading in its spec, and its issue is filed when its phase becomes current. Behind
+  `[triage].file_ahead` (unset = every step, today; the manager sets 1). Test: owed, in the builder's steps tests (a
+  spec with steps in three phases files the first two; moving the phase files the third; nothing is filed twice).
+- `local.issues.filing-follows-closing` [GAP] (#7762) — every filer in the builder (`file_tool`, `issue_actions`,
+  `review`, `perf_warnings`, `deps_weekly`, `stale`, the known-red filer in `check_tool`, `triage`) asks one function
+  before `gh issue create`: over the trailing 7 days, issues the builder opened may exceed issues closed by at most
+  `[triage].open_over_closed` (unset = no limit; the manager sets 10). Past it a finding is appended to the state
+  dir's `findings-held.jsonl` with its title, body and source, one `issue` row `held`, and is filed oldest first when
+  the count allows. A red on the land branch, a security finding and an owner's request are never held. Test: owed,
+  in a new builder test file (at the limit the eleventh finding is held and filed after a close; a security finding
+  is filed at once).
+- `local.issues.findings-stay-out-of-plan-milestones` [GAP] (#7762) — a finding of the sweep, a review or a scanner is
+  filed with the one label `finding` and no milestone; only `builder triage` moves one into a plan milestone, and only
+  into the current phase. Test: owed, in the same file (a review finding carries the label and no milestone).
+
+### Measuring
+
+- `local.throughput.before-after-report` [GAP] (#7762) — `builder throughput --since <date> --until <date>` prints,
+  a day and for the window, the fourteen numbers of "Baseline and the numbers to compare" from the journal files and
+  `gh` alone, each computed as that table says, then the trains by result and the table of "The arithmetic";
+  `--json` gives the same as one object; `--against <since> <until>` prints two windows side by side with the change.
+  The loop writes one `throughput` journal row at local midnight with the day's numbers. A fixture journal cut from
+  2026-12-10 to 12-14 pins the baseline column. This carries `local.throughput.velocity-is-reported`. Test: owed, in a
+  new builder test file (the fixture prints 26.8 landings a day, 44% green, 1.37 steps a train, 3.4 sends).
+- `local.throughput.a-train-row-says-why` [GAP] (#7762) — every `train` row with `result` carries `cause`, one of
+  `green`, `new-red`, `base-red` (the base could not answer), `flaky`, `infra`, `conflict`, `timeout`, `restart`, set
+  where the result is made, so the report counts causes without reading `detail`. Test: owed, in the builder's train
+  tests (one train of each cause).
+
+## Later, if the metrics say so
+
+Not built now. Each has the number that would start it, read from `builder throughput` after 48 hours of Phases 0 to 3
+running. The first draft of this plan had them as phases; the review moved them here because the pipe is not yet full
+and each adds a moving part.
+
+| Idea | Start it when | Why not now |
+|---|---|---|
+| Trains and checks as detached runs that a re-exec adopts by run id | restart cost stays over 5 cut checks or 60 drain minutes a day with `drain_grace_s = 120` | measured cost today is 9 checks and 130 minutes in 5 days; Phase 0 removes the false blocks, and a train already resumes from its record |
+| One train an area at the same time (`local.train.areas-run-at-once`) | a non-Swift step's `train` to `landed` wait is over 30 min at the median behind a Swift train, with green share over 75% | needs the tip watch proven (Phase 2) |
+| Swift tests in shards on every Mac (`local.throughput.swift-tests-in-shards`) | the swift-tests rung is over 12 min at the median, or Swift trains wait over 10 min for a build tree, and two more Macs are runners | 4 to 8 min a run today; one build host |
+| Train rungs on hosted Linux (`[ci].train = "required"`, `local.ci.train-lands-on-green-checks`) | whole-tests plus security hold a runner over 8 h a day, and seven days of `report` rows agree | the rule that refuses `required` before agreement already exists |
+| A flakiness run for new and changed tests at the check | more than 5 new `flaky` entries a week come from tests under 7 days old | the list (Phase 1) shows whether new tests are the source |
+| A policy table that answers routine alerts on a clock | decision wait (metric 11) stays over 10 a day after Phases 1, 3 and 4 | red-on-base, pinned and review semantics do not change in this plan; 13 auto rules exist |
+| Train size by +1 and halving | steps a train stay under 3 with over 6 waiting at the median | `local.train.size-follows-the-last-result` already halves and doubles |
+| Bisect beside the queue, a second train deep | culprit search holds an area's lane over 60 min a day | `extra_runs` were 42 on 39 red trains |
+| One rules source with an override that expires | `rules` rows `live-differs` stand over 24 h after Phase 4 | Phase 4 removes keys; `local.selftest.command` already says when live and pinned differ |
+| An inbox and a morning page for the owner | alerts with action `ask-owner` wait over a day | `manager/questions-pending.md` and the BLOCKED alert of Phase 4 carry it for now |
+
+Does not transfer at this size (from the research): a learned speculation tree, Bazel or remote execution, a
+without-patch run for every red, fix-forward with minimal gates, Xcode Cloud as a train rung.
+
+## Rollout rule
+
+1. One phase a landing. A phase's code lands with every new behaviour behind its key, off.
+2. Code before rules: a key reaches the committed `harness.toml` only in a later commit than the code that reads it,
+   and only after the loop runs that code (Phase 0's `follow-before-refuse` is the first thing landed, by hand-follow).
+3. A key is flipped by a config commit of its own, at most one flip every 2 hours, never while a train runs, with the
+   `builder throughput` numbers of the 2 hours before in the commit message.
+4. A flip is reversed by reverting its commit; code is reversed by `builder rollback`.
+5. Nothing in this plan changes what a pinned check, a review or a security rung accepts.
+6. After Phase 3 has run 48 hours, `builder throughput --against` decides what in "Later" starts, and Phase 4's
+   removals.
+
+## What this changes in other specs
+
+In `building-fichero-locally.md` (notes appended 2026-12-14; each line's status is unchanged until the line here is built):
+
+| Line there | What happens to it |
+|---|---|
+| `local.train.base-reds-named` | its list becomes the one list (`local.reds.one-list`); its 2-hour alert and brief are replaced by the fix step of `local.reds.each-entry-has-a-fix-step-a-cap-and-an-end` |
+| `local.train.flaky-cases` | `flaky.json` becomes entries of state `flaky`; the 3-pass rule is kept |
+| `local.train.swift-tests-against-base`, `local.train.whole-tests-against-base` | the base run happens only for cases the list and `_bases` do not answer (`local.reds.only-new-reds-fail-a-train`) |
+| `local.loop.follows-landed-code` | gains the rules-newer follow and the pin (`local.safe.follow-before-refuse`, `local.safe.known-good-sha`) |
+| `local.tip.watch-runs-everything` | the real-runner proof it still owes is `local.tip.watch-is-on-hourly`; revert-first is new |
+| `local.speed.blocked-is-set-aside` | corrected by `local.flow.blocked-is-seen-and-holds-what-depends` |
+| `local.flow.check-slots-from-runners`, `local.flow.runner-hours` | `slots_per_runner` and `slots_min` go (`local.lean.one-slot-key`) |
+| `local.speed.swift-runs-side-by-side`, `local.train.gathers-what-is-near`, `local.train.green-rungs-are-not-run-twice` | removed unless measured to pay (`local.lean.unused-switches-go`) |
+| `local.loop.tick-reads-new-rows-only` | the journal is also rotated daily (`local.lean.journal-is-small`) |
+| `local.throughput.velocity-is-reported` | carried by `local.throughput.before-after-report` |
+| `local.train.areas-run-at-once`, `local.throughput.swift-tests-in-shards`, `local.train.red-is-proven-off-the-lane` | stay [GAP]; "Later, if the metrics say so" holds the number that starts each |
+
+In `base-reds-log.md`: the log stays the human record of fixes; the tip-watch drill of Phase 2 is recorded there.
+
+## Risks
+
+- **A listed red hides a new break in the same case.** A case red on the base stays out of the verdict, so a step that
+  breaks it another way is not seen until the fix rides. Held by: the cap of 25, the fix step at 2 hours, the lane
+  hold at 72 hours, `reds_never` for contract, security and migration cases, and the fix step's own train, where the
+  case must pass.
+- **An automatic revert or rollback acts on a wrong reading.** Held by: revert only on red twice, green at the last
+  green sha and one landing named, two a day at most, and refused until the watch has found a seeded break; the
+  canary starts as `alert`, reverts at most once in 6 hours, and never touches a session, a check or a train.
+- **The plan's own deploys stall the line, as on 2026-12-14.** Held by: Phase 0 first, code before rules, one flip
+  every 2 hours, every behaviour behind a key that is off, and `builder rollback`.
+
+## Build order
+
+Each step is one issue under the milestone. Sizes: S under a day, M one to two days.
+
+### Stage 0 — safety
+
+#### Step 0.1 — the loop follows before it refuses, and a drain has a short clock (#7762)
+- Behaviours: `local.safe.follow-before-refuse`, `local.safe.drain-has-a-short-clock`
+- Tests: fichero-builder/tests/test_follow_landed.py
+- Size: S
+
+#### Step 0.2 — a known-good sha, one-command rollback, and the canary (#7762)
+- Behaviours: `local.safe.known-good-sha`, `local.safe.canary-reverts`
+- Tests: fichero-builder/tests/test_follow_landed.py
+- Depends on: 0.1
+- Size: M
+
+#### Step 0.3 — the before-and-after report (#7762)
+- Behaviours: `local.throughput.before-after-report`, `local.throughput.a-train-row-says-why`
+- Tests: fichero-builder/tests/test_rung_stats.py, fichero-builder/tests/test_train.py
+- Size: S
+
+### Stage 1 — the known reds
+
+#### Step 1.1 — one list, read before any base run (#7762)
+- Behaviours: `local.reds.one-list`, `local.reds.only-new-reds-fail-a-train`, `local.reds.case-ids-are-placed`
+- Tests: fichero-builder/tests/test_train.py, fichero-builder/tests/test_red_on_base_cases.py
+- Depends on: 0.3
+- Size: M
+
+#### Step 1.2 — listed cases run, leave, and each has a fix step, a cap and an end (#7762)
+- Behaviours: `local.reds.listed-cases-still-run`, `local.reds.each-entry-has-a-fix-step-a-cap-and-an-end`
+- Tests: fichero-builder/tests/test_train.py
+- Depends on: 1.1
+- Size: M
+
+### Stage 2 — the tip
+
+#### Step 2.1 — the watch on hourly and proven; revert first (#7762)
+- Behaviours: `local.tip.watch-is-on-hourly`, `local.tip.revert-first`
+- Tests: fichero-builder/tests/test_tip_watch.py
+- Depends on: 1.2
+- Size: M
+
+### Stage 3 — rework
+
+#### Step 3.1 — the mechanical fix first, then two rounds (#7762)
+- Behaviours: `local.rework.mechanical-fix-is-not-a-round`, `local.rework.two-rounds-then-set-aside`
+- Tests: fichero-builder/tests/test_autofix.py, fichero-builder/tests/test_loop.py
+- Size: S
+
+### Stage 4 — deletions
+
+#### Step 4.1 — one slot key, swap by pressure, BLOCKED seen (#7762)
+- Behaviours: `local.lean.one-slot-key`, `local.lean.swap-reads-pressure-only`, `local.flow.blocked-is-seen-and-holds-what-depends`
+- Tests: fichero-builder/tests/test_route.py, fichero-builder/tests/test_budget.py, fichero-builder/tests/test_dry_run.py
+- Depends on: 0.1
+- Size: M
+
+#### Step 4.2 — unused switches go, and the journal is small (#7762)
+- Behaviours: `local.lean.unused-switches-go`, `local.lean.journal-is-small`
+- Tests: fichero-builder/tests/test_train.py, fichero-builder/tests/test_journal_cached.py
+- Depends on: 3.1
+- Size: M
+
+### Stage 5 — issues
+
+#### Step 5.1 — issues filed for the current phase, at the pace they close (#7762)
+- Behaviours: `local.issues.filed-for-the-current-phase-only`, `local.issues.filing-follows-closing`, `local.issues.findings-stay-out-of-plan-milestones`
+- Tests: fichero-builder/tests/test_triage_verb.py
+- Size: M
