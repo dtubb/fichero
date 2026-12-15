@@ -6,3 +6,9 @@ file "code-organization Step 6.5: db/__init__.py into one mixin module per area"
 file "code-organization Step 6.6: jobs and the activity modules into activity; library sync into sharing" Step 6.6 : Step 6.6 of docs/contributor_manual/specs/harness/code-organization.md (section J, the Fichero Server package; DRAFT until the owner rules). A pure move: execution/jobs.py and the activity modules of workflows become the package activity; library sync joins sharing. Behaviour code-org.layers.one-package-per-area.
 file "code-organization Step 6.7: the router folders take the fifteen area names" Step 6.7 : Step 6.7 of docs/contributor_manual/specs/harness/code-organization.md (section J, the Fichero Server package; DRAFT until the owner rules). A pure move that rides with the path renames of architecture/server-api.md: document and system dissolve, export leaves ingest, no module sits loose under api/routes. Behaviour code-org.layers.router-folders-are-the-areas.
 file "code-organization Step 6.8: api/main.py into three modules" Step 6.8 : Step 6.8 of docs/contributor_manual/specs/harness/code-organization.md (section J, the Fichero Server package; DRAFT until the owner rules). A pure move: router registration, startup, and the rules for library paths and allowed roots become three modules under api. Behaviour code-org.layers.app-assembly-in-three.
+close #6608 done : the generator range cap is in fichero-api-client/Package.swift and pinned by GeneratorRangeCapTests
+close #7512 done : the host-less rung is built (check_tool.swift_core, test_swift_core_rung)
+close #7519 done : rules 3-6 of check_folder_organization and check_swift_one_type_per_file are built
+close #7523 done : no alias module remains under api/routes and the placement guard bans a new one
+close #7509 duplicate #7546 : same step 6.6
+close #7511 duplicate #7548 : same step 6.8
