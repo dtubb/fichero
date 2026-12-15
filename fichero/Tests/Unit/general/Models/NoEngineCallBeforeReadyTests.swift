@@ -1,5 +1,5 @@
-import Foundation
 @testable import Fichero
+import Foundation
 import XCTest
 
 /// A stub engine for the launch-load cases: it records every path asked and answers `{}` or `[]`.
