@@ -2532,7 +2532,7 @@ def _measure_parse(out: str) -> tuple[str, dict]:
     return chip, got
 
 
-def worker_measure(root, cfg: Config, steps: list[str], pages: int = 30, wait_min: float = 20.0, base: str = "origin/main") -> tuple[int, str]:
+def worker_measure(root, cfg: Config, steps: list[str], pages: int = 30, wait_min: float = 20.0, base: str = "origin/integration") -> tuple[int, str]:
     """`builder worker-measure` (local.worker.measure): scripts/soak_run.py on `[check].measure_folder` of `[check].worker_test_remote`, once on `base`'s tree and once on
     the worker's (uncommitted changes included), each in its own `worker-measure-<label>` dir, under the runner's heavy lock like `worker_swift_test`. One table of
     per-step pages a minute (base, head, ratio), CPU %, loads, peak RSS, swap. Exit 0 measured; 2 could not run, with no figure. (exit code, text)."""
