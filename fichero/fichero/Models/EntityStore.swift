@@ -30,6 +30,24 @@ struct AuthorityCandidate: Identifiable, Hashable {
     let sourceURL: String?
 
     var id: String { "\(authority)|\(authorityId)" }
+
+    /// What the match rests on, in words: whether the record's name is the entity's own name or one of
+    /// its aliases, and where the record came from (a Wikipedia article is named as such).
+    func evidence(forName name: String, aliases: [String]) -> String {
+        let label = label.lowercased()
+        var parts: [String]
+        if label == name.lowercased() {
+            parts = ["Same name"]
+        } else if aliases.contains(where: { $0.lowercased() == label }) {
+            parts = ["Matches an alias"]
+        } else {
+            parts = ["Different name: check it is the same one"]
+        }
+        if let sourceURL, let host = URL(string: sourceURL)?.host, host.hasSuffix("wikipedia.org") {
+            parts.append("from the Wikipedia article")
+        }
+        return parts.joined(separator: "; ")
+    }
 }
 
 /// Observable domain store for knowledge entities (#1885, keystone template).

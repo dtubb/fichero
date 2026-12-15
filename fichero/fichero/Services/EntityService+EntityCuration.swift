@@ -68,11 +68,13 @@ extension EntityService {
     /// external-authority snapshots (Wikidata / VIAF / LoC) matching `query`.
     /// Returns the raw `{ items, count }` envelope; the store parses it. This is
     /// the only opt-in outbound-network call — refresh is always explicit.
-    func refreshAuthoritySnapshots(query: String, limit: Int = 10) async throws -> Data {
+    func refreshAuthoritySnapshots(
+        query: String, limit: Int = 10, authorities: [String] = ["wikidata", "viaf", "loc", "wikipedia"]
+    ) async throws -> Data {
         try await endpointData(
             path: "/api/kg/entity-curation/authority/refresh",
             method: "POST",
-            jsonBody: ["query": query, "limit": limit]
+            jsonBody: ["query": query, "limit": limit, "authorities": authorities]
         )
     }
 
