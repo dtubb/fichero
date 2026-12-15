@@ -43,7 +43,7 @@ struct MCPServerDetailView: View {
                     }
 
                     Toggle("Available to chat", isOn: availableToChatBinding)
-                        .help("Lets the chat assistant call this server's read-only tools. Off unless you turn it on.")
+                        .help("Lets the chat call this server's read-only tools. Off unless you turn it on.")
 
                     if let availableToChatError {
                         Text(availableToChatError).font(.caption).foregroundStyle(.red)

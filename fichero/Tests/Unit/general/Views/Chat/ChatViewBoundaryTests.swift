@@ -80,6 +80,96 @@ final class ChatViewBoundaryTests: XCTestCase {
         )
     }
 
+    // MARK: - #4798: pins for what the chat surface already is
+
+    /// `research.one-surface-named-research`: no user-visible string in the
+    /// shipped views names a separate "Researcher" or "Assistant" persona.
+    /// Provenance `case "researcher"` labels (a reviewer role on a claim) are
+    /// not a persona of the chat and are skipped.
+    func testNoViewNamesASeparateResearcherOrAssistantPersona() throws {
+        let views = try AppSource.root().appendingPathComponent("Views")
+        let persona = try NSRegularExpression(pattern: "\"[^\"\\n]*\\b(researcher|assistant)\\b[^\"\\n]*\"", options: .caseInsensitive)
+        var offenders: [String] = []
+        let files = FileManager.default.enumerator(at: views, includingPropertiesForKeys: nil)
+        while let url = files?.nextObject() as? URL {
+            guard url.pathExtension == "swift" else { continue }
+            let text = try String(contentsOf: url, encoding: .utf8)
+            for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+                let line = String(line)
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.hasPrefix("//") || trimmed.hasPrefix("case \"") { continue }
+                let range = NSRange(line.startIndex..., in: line)
+                if persona.firstMatch(in: line, range: range) != nil {
+                    offenders.append("\(url.lastPathComponent): \(trimmed)")
+                }
+            }
+        }
+        XCTAssertEqual(offenders, [], "no separate persona in the shipped UI")
+    }
+
+    /// `research.one-surface-named-research`: the chat is one surface with two views.
+    func testChatSurfaceIsOneSurfaceWithConversationAndScope() {
+        XCTAssertEqual(ChatSurfaceTab.allCases.map(\.title), ["Conversation", "Scope"])
+    }
+
+    /// `research.knowledge-tab-not-browsable` and `research.compare-folds-into-chat`:
+    /// the chat view mounts no Compare or Knowledge view; knowledge shows as one
+    /// line of reference counts.
+    func testChatViewMountsNoCompareAndKnowledgeIsACountLine() throws {
+        let source = try Self.appSource("Views/Chat/ChatView.swift")
+        XCTAssertFalse(source.contains("ModelComparisonView"))
+        XCTAssertFalse(source.contains("KnowledgeTab"))
+        XCTAssertTrue(source.contains("ConversationKnowledgeSummary.summarize(currentConversation)"))
+        XCTAssertTrue(source.contains("claim references"))
+    }
+
+    /// `research.browser-pane-trust-boundary`: the pane's one call into the
+    /// library side is the audited `browserSave`; it holds no library or graph service.
+    func testResearchBrowserPaneOnlyCrossingIsBrowserSave() throws {
+        let source = try Self.appSource("Views/Chat/Research/ResearchBrowserPane.swift")
+        XCTAssertEqual(source.components(separatedBy: "researchService.").count - 1, 1)
+        XCTAssertTrue(source.contains("researchService.browserSave("))
+        for forbidden in ["documentStore", "libraryService", "knowledgeService", "ClaimStore", "EntityStore", "DocumentService"] {
+            XCTAssertFalse(source.contains(forbidden), forbidden)
+        }
+    }
+
+    /// `research.chat-is-lightweight-end`: `researchProject` is optional with a nil
+    /// default, and a `ChatView` builds without one.
+    func testChatViewWorksStandaloneWithoutAResearchProject() throws {
+        let source = try Self.appSource("Views/Chat/ChatView.swift")
+        XCTAssertTrue(source.contains("var researchProject: ResearchProject?"))
+        XCTAssertTrue(source.contains("researchProject: ResearchProject? = nil,"))
+        _ = ChatView(conversation: nil, selectedDocuments: .constant([]))
+    }
+
+    /// `research.plan-promotes-to-workspace`: the pane's "Keep in Research Folder…"
+    /// button calls `saveAsWorkspace()`, which saves the backend conversation id
+    /// through the workspace store and does nothing before the first response.
+    func testSaveAsWorkspacePersistsTheBackendConversation() throws {
+        let source = try Self.appSource("Views/Chat/ChatView.swift")
+        let body = try XCTUnwrap(source.components(separatedBy: "func saveAsWorkspace() {").last)
+        let saveBody = String(body.prefix(400))
+        XCTAssertTrue(saveBody.contains("guard let conversationId = backendConversationId else { return }"))
+        XCTAssertTrue(saveBody.contains("workspaceStore.save("))
+        XCTAssertTrue(saveBody.contains("conversationId: conversationId"))
+        let chrome = try Self.appSource("Views/Chat/ChatView+PaneChrome.swift")
+        XCTAssertTrue(chrome.contains("saveAsWorkspace()"))
+        XCTAssertTrue(chrome.contains("Keep in Research Folder…"))
+    }
+
+    /// `research.sources-tab-is-chat-scope`: the Scope view mounts `ChatInspector`
+    /// bound to the chat's selected documents, and the cited ledger under it.
+    func testScopeViewMountsInspectorAndCitedLedger() throws {
+        let source = try Self.appSource("Views/Chat/ChatView.swift")
+        let scope = try XCTUnwrap(source.components(separatedBy: "private var scopeTabContent").last)
+        let body = String(scope.prefix(1200))
+        XCTAssertTrue(body.contains("ChatInspector("))
+        XCTAssertTrue(body.contains("selectedDocuments: $selectedDocuments"))
+        XCTAssertTrue(body.contains("SourceLedgerEntry.ledger(for: currentConversation)"))
+        XCTAssertTrue(body.contains("SourcesLedgerView(entries: ledger)"))
+    }
+
     private static func appSource(_ relativePath: String) throws -> String {
         let url = try AppSource.root().appendingPathComponent("\(relativePath)")
         return try String(contentsOf: url, encoding: .utf8)
