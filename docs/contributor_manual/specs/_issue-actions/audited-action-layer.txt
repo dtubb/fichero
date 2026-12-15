@@ -1,0 +1,1 @@
+close #4831 done : scripts/check_routes_use_action_layer.py reports 0 violations; rebuild_kg, train and apply_prediction_run start the job-shaped actions kg.rebuild, pykeen.train and kg.predictions.apply, and verify_prediction runs the undoable action pykeen.verify_prediction
