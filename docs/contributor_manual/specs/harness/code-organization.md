@@ -136,7 +136,8 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   `.swiftlint.yml`, `coverage-baseline.json`, `requirements-docs.txt`, `.python-version`) and the product and tooling
   directories (`fichero/`, `fichero-server/`, `fichero-cli/`, `fichero-mcp/`, `fichero-builder/`, `scripts/`, `docs/`,
   `agents/`, `agent-work/`, `test-fixtures/`, `icons/`, `web/`, `pipeline/` until its removal). Nothing else: a new file
-  at the root is misplaced. Built: `scripts/check_repo_root.py` reads the tracked root against this list, with three tracked names baselined (`pipeline`, `.semgrep`, `.metadata_never_index`) (#7518). Test: fichero-server/tests/unit/scripts/test_check_repo_root.py.
+  at the root is misplaced. Not built: `AGENTS.md` lists the rule, no guard reads the root (#1944; issue to file under
+  this milestone). Test (to write): guard `check_repo_root` with the allowlist above and a `--self-test`.
   Test: fichero-server/tests/unit/scripts/test_check_file_placement.py (`check_file_placement` whole-tree mode, baselined in KNOWN_VIOLATIONS; `--since` judges each new file).
 - `code-org.folders.swift-layers` [OK] — The app has five top-level folders under `fichero/fichero`: `App/` (lifecycle,
   windows, menus, `AppState`), `Models/` (stores and domain types), `Services/` (engine clients and manual services),
@@ -176,7 +177,8 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   `workflows/` (+ `tools/`), `recipes/`, `execution/`, `training/`, `security/`, `transfer/`, `remote_read/`, `finddocs/`,
   `checking/`, `actions/`, `mcp/`. The package root holds `__init__.py`, `__main__.py` and nothing else. Built: the
   packages exist (#2566, #2569). Not built: 18 modules still sit loose at the root (`export_service.py`, `histdate.py`,
-  `sync_folder.py`…) and `scripts/check_engine_package_layout.py` baselines them so a new one is refused (#7518); the baseline empties in Step 2.2. Test: fichero-server/tests/unit/scripts/test_check_engine_package_layout.py.
+  `sync_folder.py`…) and nothing refuses a new one. Test (to write): guard `check_engine_package_layout`, root allowlist
+  of two files.
   Test: fichero-server/tests/unit/scripts/test_check_file_placement.py (`check_file_placement` whole-tree mode, baselined in KNOWN_VIOLATIONS; `--since` judges each new file).
 - `code-org.folders.python-no-shim-modules` [OK] — A moved module leaves nothing behind: no `from new import *` plus a
   `sys.modules[__name__]` alias (`AGENTS.md` rule 0). Today 18 such modules sit under `api/routes/` (`kg_*.py`,
@@ -359,11 +361,11 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
 | Rule | Guard today | Status |
 |---|---|---|
 | placement of every added or renamed file, per batch | `check_file_placement --since` (Python and root) | [PARTIAL] the Swift rules are not built |
-| root allowlist | `check_repo_root.py` | [OK] with 3 baselined names |
+| root allowlist | — | [GAP] `check_repo_root` |
 | Swift feature folders, 18-file cap | `check_folder_organization.py` | [OK] with 8 known offenders |
 | Models/Services by feature | `check_folder_organization.py` allowlist | [GAP] until the two entries leave |
 | Swift test mirror | — | [GAP] in `check_folder_organization` |
-| Python package root, test mirror, shims | `check_engine_package_layout.py` | [OK] baselined (18 root modules, 6 shims, 9 test dirs); test names [GAP] |
+| Python package root, test mirror, shims, test names | — | [GAP] `check_engine_package_layout` |
 | one type per file, View suffix, platform suffix | `check_swift_one_type_per_file.py` (`fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py`) | [OK] built; `KNOWN_VIOLATIONS` ratchets the baseline |
 | dead Swift files | `check_dead_files.py` | [OK]; periphery nightly [GAP] |
 | dead Python | — | [GAP] `check_vulture_ratchet` |
