@@ -578,7 +578,7 @@ and tested, reachable from no screen.
   behaviors are unchanged by this citation. Nothing in the APP calls this route yet — the
   Reader rendition (`kg.read.lives-in-reader`) is still the unbuilt other half; until it lands,
   the app's five renderers (`kg.read.one-renderer`) are unchanged by this route existing.
-  **Wired in the Dev tier (#4852):** the entity digest shows this paragraph, each sentence followed by a numbered
+  **Built (#4852), Dev tier:** the entity digest shows this paragraph, each sentence followed by a numbered
   citation per statement behind it; a citation opens that statement's page. Pinned:
   `fichero/Tests/Unit/general/Models/ReadableEntryTests.swift`. The life page is not wired: it is `[GAP]` under
   #7007–#7009 and its view follows those steps.

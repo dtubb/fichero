@@ -600,14 +600,6 @@
     "target": "POST /api/search (kind: statements)",
     "issue": "to-file"
   },
-  "GET /api/kg/entities/{entity_id}/readable": {
-    "class": "app-todo",
-    "area": "knowledge",
-    "why": "the readable paragraph of an entity",
-    "spec": "docs/contributor_manual/specs/kg/kg-readable-representation.md",
-    "surface": "entity card; Reader",
-    "surface_home": "drafted"
-  },
   "GET /api/kg/export/rdf": {
     "class": "app-todo",
     "area": "export",
