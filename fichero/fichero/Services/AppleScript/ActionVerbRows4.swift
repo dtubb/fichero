@@ -3,6 +3,15 @@
 #if os(macOS)
 enum ActionVerbRows4 {
     static let rows: [String: String] = [
+        "segment unsplit": "segment.unsplit",
+        "segment unsplit many": "segment.unsplit_many",
+        "segment update": "segment.update",
+        "segment update many": "segment.update_many",
+        "set create": "set.create",
+        "set delete": "set.delete",
+        "set rename": "set.rename",
+        "sharing set multiuser": "sharing.set_multiuser",
+        "sign declare": "sign.declare",
         "sign restore": "sign.restore",
         "sign withdraw": "sign.withdraw",
         "source delete": "source.delete",

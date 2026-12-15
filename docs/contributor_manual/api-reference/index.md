@@ -1836,6 +1836,7 @@ Each line is drawn from the route's own summary in `openapi.json`.
 
 **Reading orders:**
 
+- `GET /api/reading-orders/flows/document/{document_id}`: the crossings of live flows that leave this page or arrive on it.
 - `GET /api/reading-orders/flows/onto/{document_id}`: the flows this page's segments could join, nearest earlier page first.
 - `POST /api/reading-orders/{order_id}/place`: the single reorder call made by the Reader, the Inspector and the Segments pane. It is audited and undoable.
 

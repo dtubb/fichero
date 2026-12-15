@@ -14383,6 +14383,18 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("flow-continuations")
+    def reading_orders_flow_continuations_get(
+        ctx: typer.Context,
+        document_id: str = typer.Argument(..., help='Document Id'),
+    ) -> None:
+        """Flow Continuations (GET /api/reading-orders/flows/document/{document_id})."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/reading-orders/flows/document/{document_id}"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("flows-onto-page")
     def reading_orders_flows_onto_page_get(
         ctx: typer.Context,

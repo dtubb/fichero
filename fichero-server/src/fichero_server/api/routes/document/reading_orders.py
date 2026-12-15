@@ -20,12 +20,14 @@ by enumerating them (`a79b901d8`).
 
 from __future__ import annotations
 
-from typing import Optional
+import uuid
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
+from fichero_server.api.errors import ErrorDetail as _RefusalBody
 from fichero_server.api.auth import action_context
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.main import get_library_database, get_library_database_for_write
@@ -345,7 +347,7 @@ def _invert_order_create(before, after, ctx: ActionContext):
     if not after:
         return None
     order_id = after.get("order_id")
-    return ("reading_order.delete", {"order_id": order_id}) if order_id else None
+    return ("reading_order.discard", {"order_id": order_id}) if order_id else None
 
 
 @action(
@@ -1042,17 +1044,7 @@ def _invert_order_delete(before, after, ctx: ActionContext):
     return ("reading_order.restore", {"order_id": order_id}) if order_id else None
 
 
-@action(
-    "reading_order.delete",
-    ReadingOrderDeleteParams,
-    domains=["reading_order"],
-    undoable=True,
-    invert=_invert_order_delete,
-)
-def _action_order_delete(db: Database, params: ReadingOrderDeleteParams, ctx: ActionContext):
-    """Soft-delete one order. Its entries stay, so restoring brings the whole
-    claim back rather than an empty order."""
-    order = _live_order(db, params.order_id)
+def _soft_delete_order(db: Database, order: ReadingOrder):
     order.deleted_at = utc_now()
     db.save(order)
 
@@ -1066,6 +1058,38 @@ def _action_order_delete(db: Database, params: ReadingOrderDeleteParams, ctx: Ac
         document_ids=[order.document_id],
     )
     return {"order_id": order.id, "deleted": True}, spec
+
+
+@action(
+    "reading_order.delete",
+    ReadingOrderDeleteParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_order_delete,
+)
+def _action_order_delete(db: Database, params: ReadingOrderDeleteParams, ctx: ActionContext):
+    """Soft-delete one order. Its entries stay, so restoring brings the whole
+    claim back rather than an empty order."""
+    order = _live_order(db, params.order_id)
+    if order.name == AS_WRITTEN:
+        raise HTTPException(
+            status_code=409,
+            detail="the as-written order is the page's own order and cannot be deleted",
+        )
+    return _soft_delete_order(db, order)
+
+
+@action(
+    "reading_order.discard",
+    ReadingOrderDeleteParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_order_delete,
+)
+def _action_order_discard(db: Database, params: ReadingOrderDeleteParams, ctx: ActionContext):
+    """Take back a `reading_order.create`: soft-deletes the order it made, the as-written one too.
+    A person deletes with `reading_order.delete`, which keeps the as-written order."""
+    return _soft_delete_order(db, _live_order(db, params.order_id))
 
 
 @action(
@@ -1096,6 +1120,300 @@ def _action_order_restore(db: Database, params: ReadingOrderDeleteParams, ctx: A
 
 
 # ---------------------------------------------------------------------------
+# Managing a page's orders (#7109): rename, duplicate, the default, the orders' own order.
+# `source.editor.orders.rename-duplicate-default-reorder-are-audited`
+# ---------------------------------------------------------------------------
+
+
+def _free_name(db: Database, document_id: str, name: str, *, renaming: str | None = None) -> str:
+    """`name` trimmed, or a refusal in words: empty, the pass's own name, or one a live order of the page
+    already has (compared without case; the order being renamed, `renaming`, may keep its own)."""
+    wanted = name.strip()
+    if not wanted:
+        raise HTTPException(status_code=422, detail="an order needs a name")
+    if wanted.casefold() == AS_WRITTEN:
+        raise HTTPException(status_code=422, detail=f"the name “{AS_WRITTEN}” is kept for a pass's own order")
+    for other in db.query(ReadingOrder, document_id=document_id):
+        if other.id != renaming and other.deleted_at is None and other.name.strip().casefold() == wanted.casefold():
+            raise HTTPException(status_code=409, detail=f"this page already has an order named “{other.name}”")
+    return wanted
+
+
+class ReadingOrderRenameParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: str
+    name: str
+
+
+def _invert_order_rename(before, after, ctx: ActionContext):
+    if not before or not before.get("order_id"):
+        return None
+    return ("reading_order.rename", {"order_id": before["order_id"], "name": before["name"]})
+
+
+@action(
+    "reading_order.rename",
+    ReadingOrderRenameParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_order_rename,
+)
+def _action_order_rename(db: Database, params: ReadingOrderRenameParams, ctx: ActionContext):
+    """Give one order another name. A pass's own order is found by its name (`as_written_order`), so it
+    keeps it, and no other order takes it."""
+    order = _live_order(db, params.order_id)
+    if order.name == AS_WRITTEN:
+        raise HTTPException(
+            status_code=422, detail="the as-written order keeps its name: it is how the page's own order is found",
+        )
+    old = order.name
+    order.name = _free_name(db, order.document_id, params.name, renaming=order.id)
+    db.save(order)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[order.id],
+        before={"order_id": order.id, "name": old},
+        after={"order_id": order.id, "name": order.name},
+        emit_type="reading_order.changed",
+        pass_ids=[order.pass_id],
+        document_ids=[order.document_id],
+    )
+    return {"order_id": order.id, "name": order.name}, spec
+
+
+class ReadingOrderDuplicateParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: str
+    #: The copy's name; none, "<name> copy", numbered until no live order of the page has it.
+    name: Optional[str] = None
+
+
+def _copy_name(db: Database, order: ReadingOrder) -> str:
+    taken = {
+        row.name.strip().casefold()
+        for row in db.query(ReadingOrder, document_id=order.document_id)
+        if row.deleted_at is None
+    }
+    name, n = f"{order.name} copy", 1
+    while name.casefold() in taken:
+        n += 1
+        name = f"{order.name} copy {n}"
+    return name
+
+
+@action(
+    "reading_order.duplicate",
+    ReadingOrderDuplicateParams,
+    domains=["reading_order"],
+    undoable=True,
+    # The same inverse as a create: the copy is soft-deleted, and `reading_order.restore` redoes it.
+    invert=_invert_order_create,
+)
+def _action_order_duplicate(db: Database, params: ReadingOrderDuplicateParams, ctx: ActionContext):
+    """A new order over the same pass with a copy of every entry, nesting and positions kept. A copy of a
+    pass's own order is a person's order (`imposed`), never a second as-written one."""
+    source = _live_order(db, params.order_id)
+    name = _free_name(db, source.document_id, params.name) if params.name is not None else _copy_name(db, source)
+    copy = ReadingOrder(
+        document_id=source.document_id,
+        pass_id=source.pass_id,
+        name=name,
+        kind=(
+            ReadingOrderKind.imposed.value if source.kind == ReadingOrderKind.as_written.value else source.kind
+        ),
+        provenance_kind=provenance_kind_from_ctx(ctx),
+        created_by=ctx.actor or None,
+        certainty=source.certainty,
+    )
+    db.save(copy)
+
+    rows = list(db.query(ReadingOrderEntry, order_id=source.id))
+    new_ids = {row.id: uuid.uuid4().hex for row in rows}
+    db.save_many([
+        ReadingOrderEntry(
+            id=new_ids[row.id], order_id=copy.id, segment_id=row.segment_id, position=row.position,
+            # A parent entry the source no longer holds leaves the copy's entry at the top level.
+            parent_entry_id=new_ids.get(row.parent_entry_id) if row.parent_entry_id else None,
+        )
+        for row in rows
+    ])
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[copy.id],
+        before=None,
+        after={"order_id": copy.id, "entries": len(rows), "copied_from": source.id},
+        emit_type="reading_order.created",
+        pass_ids=[copy.pass_id],
+        document_ids=[copy.document_id],
+    )
+    return {"order_id": copy.id, "name": copy.name, "entries": len(rows)}, spec
+
+
+class ReadingOrderSetDefaultParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: str
+
+
+class ReadingOrderRestoreDefaultParams(BaseModel):
+    """The inverse of `reading_order.set_default`: the mark back on the order that had it, or on none."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str
+    order_id: Optional[str] = None
+
+
+def _mark_default(db: Database, document_id: str, order_id: str | None) -> str | None:
+    """Mark `order_id` (or no order) the page's default and unmark every other order of the page, deleted
+    ones included, so restoring one never makes a second default. Answers the order that had the mark."""
+    previous = None
+    for row in db.query(ReadingOrder, document_id=document_id):
+        if row.is_default and previous is None:
+            previous = row.id
+        if row.is_default != (row.id == order_id):
+            row.is_default = row.id == order_id
+            db.save(row)
+    return previous
+
+
+def _invert_set_default(before, after, ctx: ActionContext):
+    if not before or not before.get("document_id"):
+        return None
+    return (
+        "reading_order.restore_default",
+        {"document_id": before["document_id"], "order_id": before.get("default_order_id")},
+    )
+
+
+@action(
+    "reading_order.set_default",
+    ReadingOrderSetDefaultParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_set_default,
+)
+def _action_order_set_default(db: Database, params: ReadingOrderSetDefaultParams, ctx: ActionContext):
+    """Make one live order the page's default; the page's other orders lose the mark in the same action."""
+    order = _live_order(db, params.order_id)
+    previous = _mark_default(db, order.document_id, order.id)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[order.id],
+        before={"document_id": order.document_id, "default_order_id": previous},
+        after={"document_id": order.document_id, "default_order_id": order.id},
+        emit_type="reading_order.changed",
+        pass_ids=[order.pass_id],
+        document_ids=[order.document_id],
+    )
+    return {"order_id": order.id, "is_default": True}, spec
+
+
+@action(
+    "reading_order.restore_default",
+    ReadingOrderRestoreDefaultParams,
+    domains=["reading_order"],
+    undoable=False,
+)
+def _action_order_restore_default(db: Database, params: ReadingOrderRestoreDefaultParams, ctx: ActionContext):
+    if params.order_id is not None:
+        order = db.get(ReadingOrder, params.order_id)
+        if order is None or order.document_id != params.document_id:
+            raise HTTPException(status_code=404, detail=f"Reading order not found on this page: {params.order_id}")
+    _mark_default(db, params.document_id, params.order_id)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[params.order_id] if params.order_id else [],
+        before=None,
+        after={"document_id": params.document_id, "default_order_id": params.order_id},
+        emit_type="reading_order.changed",
+        document_ids=[params.document_id],
+    )
+    return {"document_id": params.document_id, "default_order_id": params.order_id}, spec
+
+
+def orders_as_listed(db: Database, document_id: str, *, include_deleted: bool = False) -> list[ReadingOrder]:
+    """A page's orders in the order the list route answers them: the placed ones by `list_position`, then
+    the rest with the WORKING pass's own order first (#5450: the Order tab shows the first as-written
+    order listed, and sorted by name and id alone that was any pass's)."""
+    from fichero_server.actions.page_text_cache import _working_pass_id
+
+    rows = [
+        row for row in db.query(ReadingOrder, document_id=document_id)
+        if row.owner_kind is None and (include_deleted or row.deleted_at is None)
+    ]
+    working = _working_pass_id(db, document_id) if rows else None
+    rows.sort(key=lambda row: (
+        row.list_position is None, row.list_position or 0.0,
+        row.kind != AS_WRITTEN, row.pass_id != working, row.name, row.id,
+    ))
+    return rows
+
+
+class ReadingOrderReorderParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str
+    #: The page's live orders, each once, in the order they are to be listed.
+    order_ids: list[str] = Field(min_length=1)
+
+
+def _invert_order_reorder(before, after, ctx: ActionContext):
+    if not before or not before.get("order_ids"):
+        return None
+    return ("reading_order.reorder", {"document_id": before["document_id"], "order_ids": before["order_ids"]})
+
+
+@action(
+    "reading_order.reorder",
+    ReadingOrderReorderParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_order_reorder,
+)
+def _action_order_reorder(db: Database, params: ReadingOrderReorderParams, ctx: ActionContext):
+    """Store the orders' own order: `list_position` 1, 2, 3 ... down `order_ids`. All or nothing.
+
+    Its undo is the same action with the sequence listed before, so it is refused in words, as any
+    reorder is, once an order has been made or deleted since."""
+    listed = [row.id for row in orders_as_listed(db, params.document_id)]
+    wanted = params.order_ids
+    twice = sorted({order_id for order_id in wanted if wanted.count(order_id) > 1})
+    strangers = [order_id for order_id in wanted if order_id not in listed]
+    left_out = [order_id for order_id in listed if order_id not in wanted]
+    if twice:
+        raise HTTPException(status_code=422, detail=f"order_ids names an order more than once: {twice}")
+    if strangers:
+        raise HTTPException(status_code=422, detail=f"these are not live orders of this page: {strangers}")
+    if left_out:
+        raise HTTPException(status_code=422, detail=f"order_ids leaves out orders of this page: {left_out}")
+
+    by_id = {row.id: row for row in db.query(ReadingOrder, document_id=params.document_id)}
+    for order_id, position in zip(wanted, renumbered(len(wanted))):
+        row = by_id[order_id]
+        if row.list_position != position:
+            row.list_position = position
+            db.save(row)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=list(wanted),
+        before={"document_id": params.document_id, "order_ids": listed},
+        after={"document_id": params.document_id, "order_ids": list(wanted)},
+        emit_type="reading_order.changed",
+        pass_ids=sorted({by_id[order_id].pass_id for order_id in wanted}),
+        document_ids=[params.document_id],
+    )
+    return {"document_id": params.document_id, "order_ids": list(wanted)}, spec
+
+
+# ---------------------------------------------------------------------------
 # Reads
 # ---------------------------------------------------------------------------
 
@@ -1113,6 +1431,9 @@ class ReadingOrderRead(BaseModel):
     created_by: str | None = None
     certainty: float | None = None
     entry_count: int
+    #: The page's default order: the one a person marked, else the working pass's own (#7109). Worked out
+    #: by the list route; a single order read elsewhere carries the stored mark alone.
+    is_default: bool = False
 
 
 class ReadingOrderListResponse(BaseModel):
@@ -1153,6 +1474,7 @@ def _order_read(db: Database, order: ReadingOrder) -> ReadingOrderRead:
         created_by=order.created_by,
         certainty=order.certainty,
         entry_count=len(db.query(ReadingOrderEntry, order_id=order.id)),
+        is_default=order.is_default,
     )
 
 
@@ -1163,18 +1485,18 @@ async def list_document_orders(
     db: Database = Depends(get_library_database),
 ) -> ReadingOrderListResponse:
     """`GET /api/reading-orders/document/{document_id}` — a source's orders."""
-    orders = [
-        _order_read(db, row)
-        for row in db.query(ReadingOrder, document_id=document_id)
-        if row.owner_kind is None and (include_deleted or row.deleted_at is None)
-    ]
-    # The WORKING pass's own order first (#5450): the Order tab shows the first `as-written` order
-    # listed, and sorted by name and id alone that was any pass's -- the tab listed one pass's lines
-    # while Preview and the text showed another's.
     from fichero_server.actions.page_text_cache import _working_pass_id
 
+    rows = orders_as_listed(db, document_id, include_deleted=include_deleted)
+    orders = [_order_read(db, row) for row in rows]
     working = _working_pass_id(db, document_id) if orders else None
-    orders.sort(key=lambda row: (row.kind != AS_WRITTEN, row.pass_id != working, row.name, row.id))
+    # ONE default among the live orders: the marked one, else the working pass's own order.
+    marked = next((row.id for row in rows if row.is_default and row.deleted_at is None), None)
+    if marked is None and working:
+        own = as_written_order(db, working)
+        marked = own.id if own is not None else None
+    for row in orders:
+        row.is_default = row.id == marked
     return ReadingOrderListResponse(document_id=document_id, orders=orders)
 
 
@@ -1398,3 +1720,279 @@ async def flows_onto_page(
                for order, last, relation in kept],
         withheld=len(found) - len(kept),
     )
+
+
+# ---------------------------------------------------------------------------
+# Flow continuations (#7109): listed, re-pointed and ended.
+# `source.editor.orders.flows-listed-changed-and-removed`
+# ---------------------------------------------------------------------------
+
+
+def _live_flow(db: Database, order_id: str) -> ReadingOrder:
+    order = _live_order(db, order_id)
+    if order.kind != ReadingOrderKind.flow.value:
+        raise HTTPException(status_code=409, detail=f"“{order.name}” is not a flow")
+    return order
+
+
+def _continuing_entry(db: Database, order: ReadingOrder, entry_id: str) -> tuple[ReadingOrderEntry, Segment, Segment]:
+    """`entry_id` of the flow, the top-level entry before it, and both segments -- or a refusal in words when
+    the entry is not the second end of a crossing between two pages."""
+    entry = db.get(ReadingOrderEntry, entry_id)
+    if entry is None or entry.order_id != order.id:
+        raise HTTPException(status_code=404, detail=f"“{order.name}” has no entry {entry_id}")
+    level = entries_in_sequence(db, order.id)
+    at = next((i for i, row in enumerate(level) if row.id == entry.id), None)
+    previous = db.get(Segment, level[at - 1].segment_id) if at else None
+    here = db.get(Segment, entry.segment_id)
+    if previous is None or here is None or previous.document_id == here.document_id:
+        raise HTTPException(status_code=409, detail="this entry does not continue from another page")
+    return entry, previous, here
+
+
+class FlowUpdateParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: str
+    #: The continuation's second entry: it keeps its place and takes `segment_id`.
+    entry_id: str
+    segment_id: str
+
+
+def _invert_flow_update(before, after, ctx: ActionContext):
+    if not before or not before.get("segment_id"):
+        return None
+    return ("reading_order.flow_update", {
+        "order_id": before["order_id"], "entry_id": before["entry_id"], "segment_id": before["segment_id"],
+    })
+
+
+@action(
+    "reading_order.flow_update",
+    FlowUpdateParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_flow_update,
+)
+def _action_flow_update(db: Database, params: FlowUpdateParams, ctx: ActionContext):
+    """Point a continuation's second entry at another segment of the page it arrives on."""
+    order = _live_flow(db, params.order_id)
+    entry, previous, current = _continuing_entry(db, order, params.entry_id)
+    target = db.get(Segment, params.segment_id)
+    if target is None or target.deleted_at is not None:
+        raise HTTPException(status_code=404, detail=f"Segment not found: {params.segment_id}")
+    if any(row.segment_id == target.id for row in db.query(ReadingOrderEntry, order_id=order.id)):
+        raise HTTPException(status_code=409, detail=f"“{order.name}” already holds that segment")
+    if target.document_id == previous.document_id:
+        raise HTTPException(
+            status_code=422,
+            detail="a flow continues onto another page; that segment is on the page it comes from",
+        )
+    entry.segment_id = target.id
+    db.save(entry)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[order.id],
+        before={"order_id": order.id, "entry_id": entry.id, "segment_id": current.id},
+        after={"order_id": order.id, "entry_id": entry.id, "segment_id": target.id},
+        emit_type="reading_order.changed",
+        pass_ids=[order.pass_id],
+        document_ids=sorted({order.document_id, previous.document_id, current.document_id, target.document_id}),
+    )
+    return {"order_id": order.id, "entry_id": entry.id, "segment_id": target.id}, spec
+
+
+class FlowRemoveParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: str
+    #: A continuation's second entry: it and every entry after it leave the flow.
+    entry_id: str
+
+
+class ReadingOrderEntryRestore(BaseModel):
+    """One entry a `flow_remove` took: the fields of `ENTRY_FIELDS`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    order_id: str
+    segment_id: str
+    position: float
+    parent_entry_id: Optional[str] = None
+    version: int = 1
+
+
+class FlowRestoreParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_id: str
+    entries: list[ReadingOrderEntryRestore] = Field(max_length=5000)
+
+
+def _invert_flow_remove(before, after, ctx: ActionContext):
+    if not before or not before.get("entries"):
+        return None
+    return ("reading_order.flow_restore", {"order_id": before["order_id"], "entries": before["entries"]})
+
+
+@action(
+    "reading_order.flow_remove",
+    FlowRemoveParams,
+    domains=["reading_order"],
+    undoable=True,
+    invert=_invert_flow_remove,
+)
+def _action_flow_remove(db: Database, params: FlowRemoveParams, ctx: ActionContext):
+    """End the flow before one entry: the entry, every later one and what is nested under them leave it.
+    The segments are untouched."""
+    order = _live_flow(db, params.order_id)
+    entry, previous, current = _continuing_entry(db, order, params.entry_id)
+    level = entries_in_sequence(db, order.id)
+    going = [row.id for row in level[next(i for i, row in enumerate(level) if row.id == entry.id):]]
+    every = db.query(ReadingOrderEntry, order_id=order.id)
+    doomed = set(going)
+    grew = True
+    while grew:                       # entries nested under a leaving entry leave with it
+        grew = False
+        for row in every:
+            if row.parent_entry_id in doomed and row.id not in doomed:
+                doomed.add(row.id)
+                grew = True
+    taken = [row for row in every if row.id in doomed]
+    snapshot = [{field: getattr(row, field) for field in ENTRY_FIELDS} for row in taken]
+    pages = {order.document_id, previous.document_id}
+    pages.update(seg.document_id for seg in db.query_in(Segment, "id", sorted({row.segment_id for row in taken})))
+    for row in taken:
+        db.delete(row)
+
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[order.id],
+        before={"order_id": order.id, "entries": snapshot},
+        after={"order_id": order.id, "removed": len(snapshot)},
+        emit_type="reading_order.changed",
+        pass_ids=[order.pass_id],
+        document_ids=sorted(pages),
+    )
+    return {"order_id": order.id, "removed": len(snapshot)}, spec
+
+
+@action(
+    "reading_order.flow_restore",
+    FlowRestoreParams,
+    domains=["reading_order"],
+    undoable=False,
+)
+def _action_flow_restore(db: Database, params: FlowRestoreParams, ctx: ActionContext):
+    """Write back the entries a `flow_remove` took, where they were."""
+    order = _live_order(db, params.order_id)
+    restore_segment_entries(db, [row.model_dump() for row in params.entries])
+    pages = {order.document_id}
+    pages.update(seg.document_id for seg in db.query_in(Segment, "id", sorted({row.segment_id for row in params.entries})))
+    spec = ChangeSpec(
+        domains=["reading_order"],
+        target_ids=[order.id],
+        before={"order_id": order.id},
+        after={"order_id": order.id, "restored": len(params.entries)},
+        emit_type="reading_order.changed",
+        pass_ids=[order.pass_id],
+        document_ids=sorted(pages),
+    )
+    return {"order_id": order.id, "restored": len(params.entries)}, spec
+
+
+class FlowContinuation(BaseModel):
+    """One crossing of a flow from a segment on one page to the next entry's segment on another."""
+
+    order_id: str
+    order_name: str
+    #: "outgoing": the first segment is on the page asked about; "incoming": the second is.
+    direction: Literal["outgoing", "incoming"]
+    #: The second entry: what `flow_update` and `flow_remove` take.
+    entry_id: str
+    from_segment_id: str
+    to_segment_id: str
+    from_page_id: str
+    to_page_id: str
+    from_page_name: str
+    to_page_name: str
+    #: The segment's kind and its number among its page's segments of that kind in page order (region, 3);
+    #: the app words it ("Region 3") in the reader's language.
+    from_kind: str
+    from_number: int
+    to_kind: str
+    to_number: int
+
+
+class FlowContinuationsResponse(BaseModel):
+    document_id: str
+    continuations: list[FlowContinuation]
+    #: Continuations whose other page this caller may not read, left out and counted.
+    withheld: int = 0
+
+
+def _segment_number(db: Database, segment: Segment, cache: dict[str, list[Segment]]) -> int:
+    if segment.document_id not in cache:
+        cache[segment.document_id] = sorted(
+            (row for row in db.query(Segment, document_id=segment.document_id) if row.deleted_at is None),
+            key=_segment_order_key,
+        )
+    same_kind = [row for row in cache[segment.document_id] if row.kind == segment.kind]
+    return next((i for i, row in enumerate(same_kind, 1) if row.id == segment.id), 0)
+
+
+@router.get(
+    "/flows/document/{document_id}",
+    response_model=FlowContinuationsResponse,
+    responses={404: {"model": _RefusalBody, "description": "No page with this id exists"}},
+)
+async def flow_continuations(
+    document_id: str,
+    request: Request,
+    x_fichero_library_path: str | None = Depends(optional_library_path),
+    db: Database = Depends(get_library_database),
+) -> FlowContinuationsResponse:
+    """`GET /api/reading-orders/flows/document/{document_id}` -- the crossings of live flows that leave this
+    page or arrive on it."""
+    from fichero_server.api.main import readable_documents
+    from fichero_server.models import Document
+
+    page = db.get(Document, document_id)
+    if page is None or page.deleted_at is not None:
+        raise HTTPException(status_code=404, detail=f"Document not found: {document_id}")
+    mine = {row.id for row in db.query(Segment, document_id=document_id) if row.deleted_at is None}
+    order_ids = sorted({row.order_id for row in db.query_in(ReadingOrderEntry, "segment_id", sorted(mine))})
+    found: list[tuple[FlowContinuation, str]] = []
+    labels: dict[str, list[Segment]] = {}
+    for order in db.query_in(ReadingOrder, "id", order_ids):
+        if order.deleted_at is not None or order.kind != ReadingOrderKind.flow.value:
+            continue
+        level = entries_in_sequence(db, order.id)
+        by_id = {seg.id: seg for seg in db.query_in(Segment, "id", sorted({row.segment_id for row in level}))}
+        segments = {row.id: by_id.get(row.segment_id) for row in level}
+        for before, after in zip(level, level[1:]):
+            first, second = segments[before.id], segments[after.id]
+            if first is None or second is None or first.document_id == second.document_id:
+                continue
+            if document_id not in (first.document_id, second.document_id):
+                continue
+            found.append((FlowContinuation(
+                order_id=order.id, order_name=order.name,
+                direction="outgoing" if first.document_id == document_id else "incoming",
+                entry_id=after.id, from_segment_id=first.id, to_segment_id=second.id,
+                from_page_id=first.document_id, to_page_id=second.document_id,
+                from_page_name="", to_page_name="",
+                from_kind=first.kind, from_number=_segment_number(db, first, labels),
+                to_kind=second.kind, to_number=_segment_number(db, second, labels),
+            ), second.document_id if first.document_id == document_id else first.document_id))
+    names = {doc.id: doc.name for doc in db.query_in(
+        Document, "id", sorted({c.from_page_id for c, _o in found} | {c.to_page_id for c, _o in found}))}
+    for crossing, _other in found:
+        crossing.from_page_name = names.get(crossing.from_page_id, "")
+        crossing.to_page_name = names.get(crossing.to_page_id, "")
+    readable = set(readable_documents(request, x_fichero_library_path, sorted({other for _c, other in found})))
+    kept = [row for row, other in found if other in readable]
+    kept.sort(key=lambda row: (row.direction != "outgoing", row.order_name, row.entry_id))
+    return FlowContinuationsResponse(document_id=document_id, continuations=kept, withheld=len(found) - len(kept))

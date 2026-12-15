@@ -118,6 +118,14 @@ struct SourceOutlineView: View {
     @State private var selection: String?
 
     var body: some View {
+        VStack(spacing: 0) {
+            outline
+            // The page's orders and flows, read-only, with Manage… (`source.editor.orders.outline-lists-orders-and-flows-read-only`).
+            OrdersAndFlowsOutlineView(documentId: documentId)
+        }
+    }
+
+    private var outline: some View {
         Group {
             if store.isLoading && store.rows.isEmpty {
                 ProgressView()

@@ -21,7 +21,8 @@ final class ReadingOrderService: ReadingOrderTransport {
         case .ok(let okResponse):
             return try okResponse.body.json.orders.map {
                 ReadingOrderSummary(
-                    id: $0.id, name: $0.name, kind: $0.kind, passId: $0.passId, provenanceKind: $0.provenanceKind
+                    id: $0.id, name: $0.name, kind: $0.kind, passId: $0.passId, provenanceKind: $0.provenanceKind,
+                    entryCount: $0.entryCount, isDefault: $0.isDefault ?? false
                 )
             }
         case .unprocessableContent:
@@ -152,6 +153,10 @@ struct ReadingOrderSummary: Equatable, Identifiable {
     var passId: String?
     /// Who made it (`external_import`: the file's own order), so the picker can say where it came from (#5216).
     var provenanceKind: String?
+    /// How many entries it holds, for the Manage Orders sheet.
+    var entryCount = 0
+    /// The page's one default order (the engine names it, `source.editor.orders.managed-in-one-sheet`).
+    var isDefault = false
 }
 
 /// What the store needs from the engine -- a protocol so the store is tested without one.
@@ -160,4 +165,36 @@ protocol ReadingOrderTransport {
     func orders(documentId: String) async throws -> [ReadingOrderSummary]
     func entries(orderId: String, parentEntryId: String?) async throws -> [ReadingOrderMove.Entry]
     func place(_ place: ReadingOrderMove.Place) async throws -> String?
+}
+
+extension ReadingOrderService {
+    /// The crossings of flows that leave this page or arrive on it
+    /// (`GET /api/reading-orders/flows/document/{page}`); crossings onto pages this reader may not read are counted.
+    func flowContinuations(documentId: String) async throws -> ManageOrdersModel.Flows {
+        let response = try await client.api.flowContinuationsApiReadingOrdersFlowsDocumentDocumentIdGet(
+            path: .init(documentId: documentId)
+        )
+        switch response {
+        case .ok(let okResponse):
+            let body = try okResponse.body.json
+            return ManageOrdersModel.Flows(
+                continuations: body.continuations.map {
+                    ManageOrdersModel.Continuation(
+                        orderId: $0.orderId, orderName: $0.orderName, outgoing: $0.direction == .outgoing,
+                        entryId: $0.entryId, fromSegmentId: $0.fromSegmentId, toSegmentId: $0.toSegmentId,
+                        fromPageId: $0.fromPageId, toPageId: $0.toPageId,
+                        fromPageName: $0.fromPageName, toPageName: $0.toPageName,
+                        fromKind: $0.fromKind, fromNumber: $0.fromNumber, toKind: $0.toKind, toNumber: $0.toNumber
+                    )
+                },
+                withheld: body.withheld ?? 0
+            )
+        case .notFound:
+            throw ReadingOrderError.refused("the page was not found")
+        case .unprocessableContent:
+            throw ReadingOrderError.refused("the engine refused the page")
+        case .undocumented(let status, _):
+            throw ReadingOrderError.unexpected(status)
+        }
+    }
 }

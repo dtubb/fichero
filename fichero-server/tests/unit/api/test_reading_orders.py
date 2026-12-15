@@ -134,7 +134,7 @@ class TestSeveralOrdersOverOnePage:
 
     def test_deleting_one_order_leaves_the_other(self, db):
         doc, pass_row, rows = _page(db)
-        first = _create(db, doc, pass_row, seed_from_pass=True)
+        first = _create(db, doc, pass_row, name="first", seed_from_pass=True)
         second = _create(db, doc, pass_row, name="second", kind="imposed")
 
         registry.invoke(db, "reading_order.delete", {"order_id": first["order_id"]}, _person())
@@ -144,9 +144,20 @@ class TestSeveralOrdersOverOnePage:
         # The entries stay, so restoring brings the CLAIM back, not an empty order.
         assert len(db.query(ReadingOrderEntry, order_id=first["order_id"])) == 3
 
+    def test_the_as_written_order_cannot_be_deleted(self, db):
+        doc, pass_row, rows = _page(db)
+        written = _create(db, doc, pass_row, seed_from_pass=True)
+
+        with pytest.raises(HTTPException) as refused:
+            registry.invoke(db, "reading_order.delete", {"order_id": written["order_id"]}, _person())
+
+        assert refused.value.status_code == 409
+        assert "as-written order is the page's own order" in refused.value.detail
+        assert db.get(ReadingOrder, written["order_id"]).deleted_at is None
+
     def test_a_deleted_order_can_be_restored_with_its_entries(self, db):
         doc, pass_row, rows = _page(db)
-        made = _create(db, doc, pass_row, seed_from_pass=True)
+        made = _create(db, doc, pass_row, name="a copy", seed_from_pass=True)
         registry.invoke(db, "reading_order.delete", {"order_id": made["order_id"]}, _person())
 
         registry.invoke(db, "reading_order.restore", {"order_id": made["order_id"]}, _person())
@@ -467,7 +478,7 @@ class TestTheListRead:
 
     def test_a_deleted_order_is_left_out_unless_asked_for(self, db, client):
         doc, pass_row, rows = _page(db)
-        made = _create(db, doc, pass_row, seed_from_pass=True)
+        made = _create(db, doc, pass_row, name="a copy", seed_from_pass=True)
         registry.invoke(db, "reading_order.delete", {"order_id": made["order_id"]}, _person())
 
         assert client.get(f"/api/reading-orders/document/{doc.id}").json()["orders"] == []
