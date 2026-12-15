@@ -37,7 +37,7 @@ def crash_reports(reports_dir: Path, since: float) -> list[Path]:
 def decide(*, runtime: bool, built: bool, alive: bool, crashes: list[Path]) -> tuple[int, str]:
     """The verdict: (exit code, one line). A missing runtime and a failed build come before anything about the launch."""
     if not runtime:
-        return NO_RUNTIME, f"no iOS simulator runtime on this Mac (install: xcodebuild -downloadPlatform iOS); the launch was not checked"
+        return NO_RUNTIME, "no iOS simulator runtime on this Mac (install: xcodebuild -downloadPlatform iOS); the launch was not checked"
     if not built:
         return BUILD_FAILED, "the iOS Simulator build or install failed"
     if crashes:
