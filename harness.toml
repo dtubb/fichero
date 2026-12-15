@@ -527,6 +527,8 @@ disk_floor_gb = 30
 # manager 2026-11-27: the loop follows landed builder code at most once per this many seconds from its last follow (four follows in
 # 24 min reset every check queue); `touch ~/.local/state/fichero-builder/follow.now` forces the next follow at once
 follow_min_s = 1800
+# local.rework.two-rounds-then-set-aside (#7762): two fix rounds, then the step is parked with one alert and its lane goes on (code default 3)
+max_rounds = 2
 
 [loop.approved_pinned]
 # #6466: a maintainer lane's pinned-checks refusal naming ONLY these files at exactly these blobs is approved by itself
