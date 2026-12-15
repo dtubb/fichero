@@ -1204,7 +1204,7 @@ File abbreviations for the tables below (`ROL`, `ROM`, `ROP`, `SMC`, `LV`, `SVM`
 `SDR` = `Views/Preview/ImageViewer/Regions/ShapeDrawing.swift` ·
 `SFB` = `Views/Segments/SegmentsFilterBar.swift` ·
 `SGL` = `Views/Segments/SegmentsGatheredList.swift` ·
-`SIC` = `Views/Preview/SourcePaneImageControls.swift` ·
+`SIC` = `SourcePaneImageControls` (removed by #6436) ·
 `SIV` = `Views/Inspector/Source/SegmentInspectorView.swift` ·
 `SOR` = `Views/Components/ReadingOrder/SegmentOutlineRow.swift` ·
 `SOV` = `Views/Inspector/Source/SourceOutlineView.swift` ·

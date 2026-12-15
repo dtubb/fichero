@@ -42,4 +42,12 @@ struct PrepareImagesCheckListTests {
             with: JSONEncoder().encode(ImageAcceptProposalRequest(documentId: "d1", kind: "turn"))) as? [String: Any]
         #expect(body?["document_id"] as? String == "d1" && body?["kind"] as? String == "turn")
     }
+
+    @Test func aShowThroughRowIsAnsweredByIncludeOrLeaveOutNotByAccept() {
+        let words = "show-through of recto.png, left out"
+        let item = Components.Schemas.PrepareCheckItem(id: "p", name: "verso", kinds: ["show_through"], words: [words], sample: false)
+        #expect(PrepareCheck.isShowThrough(item))
+        #expect(PrepareCheck.acceptKinds(item).isEmpty)
+        #expect(PrepareCheck.words(item) == words)
+    }
 }
