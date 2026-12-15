@@ -15,4 +15,13 @@ struct ResearchOldSurfacesGoneTests {
     func researchBrowserSelectionDoesNotParse() {
         #expect(SidebarDestination(serializedID: "research-browser") == nil)
     }
+
+    @Test("the sidebar modes are exactly the five that remain, and none switches to a research view mode")
+    func sidebarModesExcludeResearchAndNormalizationNeverProducesIt() {
+        #expect(SidebarMode.allCases.map(\.rawValue) == ["library", "chat", "workflows", "automation", "activity"])
+        for mode in SidebarMode.allCases {
+            let normalized = ViewModeNormalization.normalizedViewMode(current: .chat(nil), forNewSidebarMode: mode)
+            #expect(ViewModeNormalization.belongs(normalized, to: mode))
+        }
+    }
 }
