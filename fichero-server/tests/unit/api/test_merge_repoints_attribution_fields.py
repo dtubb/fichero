@@ -161,8 +161,7 @@ class TestClaimCarryingSeveralFieldsAtOnce:
             assert getattr(after, field) == survivor.id
         assert after.subject_canonical == "Adolfo"  # unchanged
 
-        merge_audit = db.get(EntityMergeAudit, result.result["id"])
-        repoints = merge_audit.alias_changes["claim_field_repoints"]
+        repoints = result.result["alias_changes"]["claim_field_repoints"]
         assert {r["field"] for r in repoints} == {
             "subject_entity_id",
             "speaker_entity_id",

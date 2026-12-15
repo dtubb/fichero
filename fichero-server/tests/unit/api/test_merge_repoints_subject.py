@@ -19,7 +19,6 @@ from fichero_server.knowledge.readable import render_entry
 from fichero_server.models import ActionAudit
 from fichero_server.models.knowledge import (
     EntityMatchCandidate,
-    EntityMergeAudit,
     EntityType,
     KnowledgeClaim,
     KnowledgeEntity,
@@ -129,11 +128,9 @@ class TestMergeRepointsSubjectViaEntityMergeAction:
             {"absorbing_entity_id": survivor.id, "absorbed_entity_ids": [absorbed.id]},
             _ctx(),
         )
-        merge_audit_id = result.result["id"]
-        merge_audit = db.get(EntityMergeAudit, merge_audit_id)
         # Generalized (#4859 sibling sweep): the shape is now a list of
         # {claim_id, field, old_entity_id} records, one per repointed field.
-        repoints = merge_audit.alias_changes.get("claim_field_repoints")
+        repoints = result.result["alias_changes"].get("claim_field_repoints")
         assert repoints == [
             {"claim_id": claim.id, "field": "subject_entity_id", "old_entity_id": absorbed.id}
         ]
@@ -273,8 +270,7 @@ class TestMergeRepointsOtherScalarEntityFields:
             {"absorbing_entity_id": survivor.id, "absorbed_entity_ids": [absorbed.id]},
             _ctx(),
         )
-        merge_audit = db.get(EntityMergeAudit, result.result["id"])
-        repoints = merge_audit.alias_changes.get("claim_field_repoints")
+        repoints = result.result["alias_changes"].get("claim_field_repoints")
         fields_touched = {r["field"] for r in repoints}
         assert fields_touched == {
             "speaker_entity_id",
