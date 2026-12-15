@@ -104,6 +104,7 @@ _KIND_MODULES = (
     "fichero_server.recipes.bakeoff",
     "fichero_server.api.routes.kg.review",
     "fichero_server.api.routes.research.crud",
+    "fichero_server.api.routes.kg.long_job",
     "fichero_server.recipes.samples",
     "fichero_server.importers.iiif_source",
     # A model download and a Find the Documents run left waiting by a restart need their runner registered at first look.

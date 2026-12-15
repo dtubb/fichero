@@ -18,7 +18,10 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
+from fichero_server.api.auth import request_actor
 from fichero_server.api.main import whole_library_reader_only, get_library_database, get_library_database_for_write
+from fichero_server.api.routes.kg import long_job
 from fichero_server.db import Database
 from fichero_server.models.knowledge import (
     ClaimRelationType,
@@ -196,6 +199,19 @@ def list_prediction_runs(
     return KGPredictionListResponse(items=runs[:limit], count=len(runs[:limit]))
 
 
+class ApplyPredictionRunParams(BaseModel):
+    run_id: str
+    min_confidence: float = 0.7
+    max_links: int = 100
+
+
+# Not undoable: the job saves the links after this row is written, so the row holds no list of them to take back.
+@action("kg.predictions.apply", ApplyPredictionRunParams, domains=["job"], undoable=False)
+def _action_start_apply(db: Database, params: ApplyPredictionRunParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    """Start the applying of a prediction run: the job's row and the audit row that names it (`long_job`)."""
+    return long_job.start(db, long_job.APPLY_KIND, params.run_id, params)
+
+
 @router.post("/{run_id}/apply", response_model=ApplyPredictionsResponse)
 @off_loop
 def apply_prediction_run(
@@ -203,6 +219,7 @@ def apply_prediction_run(
     min_confidence: float = Query(default=0.7, ge=0.0, le=1.0),
     max_links: int = Query(default=100, ge=1, le=1000),
     db: Database = Depends(get_library_database_for_write),
+    actor: str = Depends(request_actor),
 ) -> ApplyPredictionsResponse:
     """Apply a prediction run's top-scoring predictions as claim links."""
     try:
@@ -231,80 +248,84 @@ def apply_prediction_run(
             detail=f"Model artifact not found at {run.model_path}. Retrain the model.",
         )
 
-    try:
-        trained_model = pykeen.models.Model.load_directory(str(model_path))
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Failed to load PyKEEN model: {exc}") from exc
+    ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
+    params = {"run_id": run_id, "min_confidence": min_confidence, "max_links": max_links}
+    job_id = registry.invoke(db, "kg.predictions.apply", params, ctx).result["job_id"]
+    with long_job.running(db, long_job.APPLY_KIND, job_id):
+        try:
+            trained_model = pykeen.models.Model.load_directory(str(model_path))
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Failed to load PyKEEN model: {exc}") from exc
 
-    all_claims = db.all(KnowledgeClaim)
-    claim_ids = [c.id for c in all_claims]
-    existing_links = db.all(KnowledgeClaimLink)
-    linked_pairs: set[tuple[str, str]] = {
-        tuple(sorted((link.claim_id, link.related_claim_id))) for link in existing_links
-    }
+        all_claims = db.all(KnowledgeClaim)
+        claim_ids = [c.id for c in all_claims]
+        existing_links = db.all(KnowledgeClaimLink)
+        linked_pairs: set[tuple[str, str]] = {
+            tuple(sorted((link.claim_id, link.related_claim_id))) for link in existing_links
+        }
 
-    candidate_relations = [
-        rel for rel in ("claim_supports", "claim_refines", "claim_contradicts", "mentions")
-        if rel in trained_model.triples_factory.relation_to_id
-    ]
-    if not candidate_relations:
-        raise HTTPException(status_code=400, detail="No valid relations found in trained model.")
+        candidate_relations = [
+            rel for rel in ("claim_supports", "claim_refines", "claim_contradicts", "mentions")
+            if rel in trained_model.triples_factory.relation_to_id
+        ]
+        if not candidate_relations:
+            raise HTTPException(status_code=400, detail="No valid relations found in trained model.")
 
-    relation_map = {
-        "claim_supports": ClaimRelationType.supports,
-        "claim_refines": ClaimRelationType.refines,
-        "claim_contradicts": ClaimRelationType.contradicts,
-        "mentions": ClaimRelationType.supports,
-    }
+        relation_map = {
+            "claim_supports": ClaimRelationType.supports,
+            "claim_refines": ClaimRelationType.refines,
+            "claim_contradicts": ClaimRelationType.contradicts,
+            "mentions": ClaimRelationType.supports,
+        }
 
-    new_links: list[KnowledgeClaimLink] = []
-    seen: set[tuple[str, str]] = set()
-    for claim in all_claims:
-        if len(new_links) >= max_links:
-            break
-        for relation in candidate_relations:
+        new_links: list[KnowledgeClaimLink] = []
+        seen: set[tuple[str, str]] = set()
+        for claim in all_claims:
             if len(new_links) >= max_links:
                 break
-            try:
-                preds = predict_target(
-                    trained_model,
-                    head=claim.id,
-                    relation=relation,
-                    targets=claim_ids,
-                    triples_factory=trained_model.triples_factory,
-                )
-            except Exception:
-                continue
-            for row in preds.df.itertuples(index=False):
-                target_id = row.tail_label
-                if target_id == claim.id:
+            for relation in candidate_relations:
+                if len(new_links) >= max_links:
+                    break
+                try:
+                    preds = predict_target(
+                        trained_model,
+                        head=claim.id,
+                        relation=relation,
+                        targets=claim_ids,
+                        triples_factory=trained_model.triples_factory,
+                    )
+                except Exception:
                     continue
-                pair = tuple(sorted((claim.id, target_id)))
-                if pair in seen or pair in linked_pairs:
-                    continue
-                score = float(row.score)
-                if score < min_confidence:
-                    continue
-                seen.add(pair)
-                new_links.append(KnowledgeClaimLink(
-                    claim_id=claim.id,
-                    related_claim_id=target_id,
-                    relation_type=relation_map.get(relation, ClaimRelationType.related_to),
-                    link_quality=round(score, 4),
-                    metadata={
-                        "source": "pykeen_prediction",
-                        "run_id": run_id,
-                        "predicted_relation": relation,
-                        "pykeen_score": score,
-                    },
-                ))
+                for row in preds.df.itertuples(index=False):
+                    target_id = row.tail_label
+                    if target_id == claim.id:
+                        continue
+                    pair = tuple(sorted((claim.id, target_id)))
+                    if pair in seen or pair in linked_pairs:
+                        continue
+                    score = float(row.score)
+                    if score < min_confidence:
+                        continue
+                    seen.add(pair)
+                    new_links.append(KnowledgeClaimLink(
+                        claim_id=claim.id,
+                        related_claim_id=target_id,
+                        relation_type=relation_map.get(relation, ClaimRelationType.related_to),
+                        link_quality=round(score, 4),
+                        metadata={
+                            "source": "pykeen_prediction",
+                            "run_id": run_id,
+                            "predicted_relation": relation,
+                            "pykeen_score": score,
+                        },
+                    ))
 
-    for link in new_links:
-        db.save(link)
+        for link in new_links:
+            db.save(link)
 
-    return ApplyPredictionsResponse(
-        applied=len(new_links),
-        total_predictions_evaluated=len(all_claims) * len(candidate_relations),
-        min_confidence_threshold=min_confidence,
-        relation_types=candidate_relations,
-    )
+        return ApplyPredictionsResponse(
+            applied=len(new_links),
+            total_predictions_evaluated=len(all_claims) * len(candidate_relations),
+            min_confidence_threshold=min_confidence,
+            relation_types=candidate_relations,
+        )

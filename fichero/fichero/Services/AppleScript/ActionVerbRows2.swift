@@ -120,6 +120,8 @@ enum ActionVerbRows2 {
         "kg entity rule delete": "kg.entity_rule.delete",
         "kg entity rule delete many": "kg.entity_rule.delete_many",
         "kg entity rule restore": "kg.entity_rule.restore",
+        "kg predictions apply": "kg.predictions.apply",
+        "kg rebuild": "kg.rebuild",
         "kg set external authority enabled": "kg.set_external_authority_enabled",
         "letterform describe": "letterform.describe",
         "letterform restore": "letterform.restore",
@@ -150,9 +152,7 @@ enum ActionVerbRows2 {
         "pattern add claim": "pattern.add_claim",
         "pattern create": "pattern.create",
         "pattern update": "pattern.update",
-        "project add layer": "project.add_layer",
-        "project allow cloud": "project.allow_cloud",
-        "project save setup": "project.save_setup"
+        "project add layer": "project.add_layer"
     ]
 }
 #endif

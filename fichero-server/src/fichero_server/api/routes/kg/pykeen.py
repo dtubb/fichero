@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
 from fichero_server.api.auth import request_actor
 from fichero_server.api.main import whole_library_reader_only, get_library_database, get_library_database_for_write
+from fichero_server.api.routes.kg import long_job
 from fichero_server.db import Database
 from fichero_server.knowledge.pykeen_inference import (
     StoredPrediction,
@@ -43,6 +44,19 @@ class TrainResponse(BaseModel):
     reason: str | None = None
 
 
+class TrainParams(BaseModel):
+    model: str = "TransE"
+    embedding_dim: int = 64
+    num_epochs: int = 50
+
+
+# Not undoable: training writes a model file beside the project and no library row.
+@action("pykeen.train", TrainParams, domains=["job"], undoable=False)
+def _action_start_training(db: Database, params: TrainParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    """Start a link-model training: the job's row and the audit row that names it (`long_job`)."""
+    return long_job.start(db, long_job.TRAIN_KIND, params.model, params)
+
+
 @router.post(
     "/train",
     response_model=TrainResponse,
@@ -53,6 +67,7 @@ async def train(
     embedding_dim: int = Query(default=64, ge=8, le=512),
     num_epochs: int = Query(default=50, ge=1, le=1000),
     db: Database = Depends(get_library_database_for_write),
+    actor: str = Depends(request_actor),
 ) -> TrainResponse:
     """Train + persist a KGE model. Synchronous (can take 30s+ on a
     small library; minutes on larger). Use the response to learn
@@ -62,12 +77,16 @@ async def train(
     except ImportError as exc:
         raise _pykeen_unavailable(exc) from exc
 
-    try:
-        stats = train_model(
-            db, model_name=model, embedding_dim=embedding_dim, num_epochs=num_epochs
-        )
-    except ImportError as exc:
-        raise _pykeen_unavailable(exc) from exc
+    ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
+    params = {"model": model, "embedding_dim": embedding_dim, "num_epochs": num_epochs}
+    job_id = registry.invoke(db, "pykeen.train", params, ctx).result["job_id"]
+    with long_job.running(db, long_job.TRAIN_KIND, job_id):
+        try:
+            stats = train_model(
+                db, model_name=model, embedding_dim=embedding_dim, num_epochs=num_epochs
+            )
+        except ImportError as exc:
+            raise _pykeen_unavailable(exc) from exc
     return TrainResponse(**{**stats, "reason": stats.get("reason")})
 
 

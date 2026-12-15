@@ -150,3 +150,25 @@ def test_delete_model_and_missing_prediction_errors(monkeypatch):
     with pytest.raises(HTTPException) as caught:
         asyncio.run(routes.get_stored_prediction("missing"))
     assert caught.value.status_code == 404
+
+
+def test_training_is_a_job_whose_start_is_one_audit_row(db, monkeypatch):
+    """audit.every-mutating-route-uses-the-registry (#4831): the action records the start and the job id; the
+    training runs after that row is written, on a job row that is running, and the row ends done."""
+    seen = []
+
+    def fake_train(db, *, model_name, embedding_dim, num_epochs):
+        row = next(row for row in db.all(ActionAudit) if row.action_name == "pykeen.train")
+        seen.append(db.execute_fetchone("SELECT state, kind FROM jobs WHERE id = ?", [row.after["job_id"]]))
+        return {"triples": 3, "entities": 2, "relations": 1, "model": model_name, "path": "/m", "trained": True}
+
+    monkeypatch.setattr("fichero_server.knowledge.pykeen_predictor.train_model", fake_train)
+
+    answered = asyncio.run(routes.train(model="TransE", embedding_dim=16, num_epochs=2, db=db, actor="alice"))
+
+    assert answered.trained is True and answered.triples == 3
+    rows = [row for row in db.all(ActionAudit) if row.action_name == "pykeen.train"]
+    assert len(rows) == 1 and rows[0].actor == "alice"
+    assert rows[0].after["request"] == {"model": "TransE", "embedding_dim": 16, "num_epochs": 2}
+    assert seen == [("running", "link-model-train")]
+    assert db.execute_fetchone("SELECT state FROM jobs WHERE id = ?", [rows[0].after["job_id"]]) == ("done",)

@@ -9,11 +9,15 @@ version that changed how vectors are computed.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
+from fichero_server.api.auth import request_actor
 from fichero_server.api.main import whole_library_reader_only, get_library_database_for_write
+from fichero_server.api.routes.kg import long_job
 from fichero_server.db import Database
 
 logger = logging.getLogger(__name__)
@@ -35,6 +39,13 @@ class RebuildRequest(BaseModel):
     """Toggle which derived stores get refreshed."""
     vectors: bool = True
     triples: bool = True
+
+
+# Not undoable: the derived stores are rebuilt from the canonical rows, which the rebuild does not change.
+@action("kg.rebuild", RebuildRequest, domains=["job"], undoable=False)
+def _action_start_rebuild(db: Database, params: RebuildRequest, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    """Start a rebuild of the derived stores: the job's row and the audit row that names it (`long_job`)."""
+    return long_job.start(db, long_job.REBUILD_KIND, "kg", params)
 
 
 class RebuildResponse(BaseModel):
@@ -61,10 +72,14 @@ class RebuildResponse(BaseModel):
 async def rebuild_kg(
     request: RebuildRequest | None = None,
     db: Database = Depends(get_library_database_for_write),
+    actor: str = Depends(request_actor),
 ) -> RebuildResponse:
     """Backfill the KG derived stores from canonical DuckDB rows."""
     from fichero_server.knowledge.rebuild import rebuild_kg as do_rebuild
 
     req = request or RebuildRequest()
-    stats = do_rebuild(db, vectors=req.vectors, triples=req.triples)
+    ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
+    job_id = registry.invoke(db, "kg.rebuild", req.model_dump(), ctx).result["job_id"]
+    with long_job.running(db, long_job.REBUILD_KIND, job_id):
+        stats = do_rebuild(db, vectors=req.vectors, triples=req.triples)
     return RebuildResponse(**stats)

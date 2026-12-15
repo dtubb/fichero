@@ -12,31 +12,10 @@
     "reason": "read-only: scores candidate links from existing rows and returns them, no db.save/delete/transaction anywhere in the body \u2014 POST is used because the request body carries top_k and entity_id, not because it mutates. Reclassified 2026-09-18 after reading the whole function."
   },
   {
-    "file": "fichero-server/src/fichero_server/api/routes/kg/predictions.py",
-    "function": "apply_prediction_run",
-    "class": "violation",
-    "reason": "#4831, not mechanical: loads a PyKEEN model and scores every claim before writing links; inside registry.invoke that work would hold the library write transaction. Needs a job-shaped action (a ruling on long-running actions).",
-    "issue": 4831
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/kg/pykeen.py",
-    "function": "train",
-    "class": "violation",
-    "reason": "#4831, not mechanical: synchronous PyKEEN training (30 s to minutes); inside registry.invoke it would hold the library write transaction. Needs a job-shaped action.",
-    "issue": 4831
-  },
-  {
     "file": "fichero-server/src/fichero_server/api/routes/kg/pykeen.py",
     "function": "delete_trained_model",
     "class": "by-design",
     "reason": "a model store, not the library: removes one entry from the PyKEEN inference store the engine process holds (`PyKEENInference.delete_model`); the route takes no library database and writes no library row."
-  },
-  {
-    "file": "fichero-server/src/fichero_server/api/routes/kg/rebuild.py",
-    "function": "rebuild_kg",
-    "class": "violation",
-    "reason": "#4831, not mechanical: rebuilds the derived stores (LanceDB vectors, kg.nt) from canonical rows, synchronously and at length; inside registry.invoke it would hold the write transaction. Canonical rows are not changed. Needs a job-shaped action or a by-design ruling for derived-store rebuilds.",
-    "issue": 4831
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/kg/render.py",
