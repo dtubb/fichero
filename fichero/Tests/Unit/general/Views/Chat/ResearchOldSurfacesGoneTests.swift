@@ -24,4 +24,13 @@ struct ResearchOldSurfacesGoneTests {
             #expect(ViewModeNormalization.belongs(normalized, to: mode))
         }
     }
+
+    @Test("the sidebar modes are exactly the five that remain, and none normalizes to a foreign view mode")
+    func sidebarModesExcludeResearchAndNormalizationStaysInFamily() {
+        #expect(SidebarMode.allCases.map(\.rawValue) == ["library", "chat", "workflows", "automation", "activity"])
+        for mode in SidebarMode.allCases {
+            let normalized = ViewModeNormalization.normalizedViewMode(current: .chat(nil), forNewSidebarMode: mode)
+            #expect(ViewModeNormalization.belongs(normalized, to: mode))
+        }
+    }
 }
