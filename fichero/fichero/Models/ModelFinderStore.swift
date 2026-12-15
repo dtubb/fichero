@@ -175,6 +175,48 @@ final class ModelFinderStore {
         }
     }
 
+    /// The engine's query for the finder's: the same list, whole or (with `keys`) only the cards of those bookmark keys.
+    private func asked(_ query: Query, online: Bool, keys: [String]? = nil)
+        -> Operations.ModelCandidatesApiRecipesCandidatesGet.Input.Query {
+        .init(
+            scripts: query.scripts.joined(separator: ","),
+            languages: query.languages.joined(separator: ","),
+            material: query.material,
+            job: query.job,
+            online: online,
+            cloudAllowed: query.cloudAllowed,
+            step: query.step,
+            // by default only what is worth using, filtered and capped by the engine (owner 2026-10-23); Show All lifts it (#7085)
+            worthOnly: !showAll,
+            q: search.isEmpty ? nil : search,
+            keys: keys
+        )
+    }
+
+    /// Read the one card a bookmark key names (a model just added by its address) and put it in the list: a card
+    /// already listed is replaced where it is, a new one is added after the others. The engine decides whether the
+    /// card is listed for this query at all; when it is not, the list is left as it is.
+    /// ponytail: a new card goes last, and the other cards keep the rank they had; the engine's order is applied at
+    /// the next read. The upgrade is an answer that says the card's place in the whole list.
+    func splice(bookmarkKey key: String) async {
+        guard let query else { return }
+        do {
+            let cards = try await client.api.modelCandidatesApiRecipesCandidatesGet(
+                query: asked(query, online: false, keys: [key])).ok.body.json.items
+            for card in cards {
+                if let index = candidates.firstIndex(where: { $0.id == card.id }) {
+                    candidates[index] = card
+                } else {
+                    candidates.append(card)
+                }
+            }
+            errorMessage = nil
+        } catch {
+            if error.isCancellationError { return }
+            errorMessage = "Could not find models: \(error.localizedDescription)"
+        }
+    }
+
     private func read(online: Bool) async {
         guard let query else { return }
         guard !query.scripts.isEmpty else {
@@ -184,20 +226,7 @@ final class ModelFinderStore {
         isLoading = true
         defer { isLoading = false }
         do {
-            let response = try await client.api.modelCandidatesApiRecipesCandidatesGet(
-                query: .init(
-                    scripts: query.scripts.joined(separator: ","),
-                    languages: query.languages.joined(separator: ","),
-                    material: query.material,
-                    job: query.job,
-                    online: online,
-                    cloudAllowed: query.cloudAllowed,
-                    step: query.step,
-                    // by default only what is worth using, filtered and capped by the engine (owner 2026-10-23); Show All lifts it (#7085)
-                    worthOnly: !showAll,
-                    q: search.isEmpty ? nil : search
-                )
-            )
+            let response = try await client.api.modelCandidatesApiRecipesCandidatesGet(query: asked(query, online: online))
             switch response {
             case .ok(let success):
                 let list = try success.body.json
