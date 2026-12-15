@@ -754,3 +754,23 @@ def test_context_manager_closes(monkeypatch):
     with _client(handler) as c:
         c.health()
     assert c._client.is_closed
+
+
+def test_import_folder_sends_a_symlinked_file_under_the_name_it_has_in_the_folder(tmp_path):
+    """A symlink in the folder to a file elsewhere is uploaded, named by where the link sits (#4579)."""
+    top = tmp_path / "Letters"
+    top.mkdir()
+    elsewhere = tmp_path / "elsewhere.txt"
+    elsewhere.write_text("linked bytes")
+    (top / "linked.txt").symlink_to(elsewhere)
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"documents": [], "failed": {}, "folder_id": "folder-9"})
+
+    _client(handler).import_folder(top, [top / "linked.txt"])
+
+    assert len(seen) == 1
+    assert b'filename="Letters/linked.txt"' in seen[0].content
+    assert b"linked bytes" in seen[0].content

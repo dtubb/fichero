@@ -1178,21 +1178,25 @@ class FicheroClient:
         folder and imports it as a local folder drop. Returns the engine's answer (`documents`, `folder_id`)."""
         from contextlib import ExitStack
 
-        top = Path(folder).expanduser().resolve()
+        top = Path(folder).expanduser()
+        # The folder's own name, also when it was given as `.` or ends in `..`.
+        top_name = top.resolve().name
         parts = []
         # ponytail: every file is open for the one request, so a folder is bounded by the open-file limit and the
         # engine's upload limit; a larger folder needs an upload session the engine does not have yet.
         with ExitStack() as opened:
             for file_path in files:
                 try:
-                    inside = Path(file_path).expanduser().resolve().relative_to(top)
+                    # As listed, symlinks not followed: a link in the folder to a file elsewhere is uploaded
+                    # under the name it has in the folder.
+                    inside = Path(file_path).expanduser().relative_to(top)
                 except ValueError as exc:
                     raise FicheroError(f"{file_path} is not inside {top}") from exc
                 try:
                     handle = opened.enter_context(Path(file_path).open("rb"))
                 except OSError as exc:
                     raise FicheroError(f"cannot open {file_path} for upload: {exc}") from exc
-                name = "/".join((top.name, *inside.parts))
+                name = "/".join((top_name, *inside.parts))
                 parts.append(("files", (name, handle, "application/octet-stream")))
             return self.request(
                 "POST", "/api/documents/import-batch", params={"parent_id": parent_id}, files=parts
