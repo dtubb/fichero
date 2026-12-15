@@ -2118,15 +2118,23 @@ class Database(DatabaseEmbeddingMixin):
             if isinstance(source, str) and isinstance(checksum, str)
         }
 
-    def unchanged_import(self, source_path: str, checksum: str, parent_id: str | None) -> str | None:
+    def unchanged_import(
+        self, source_path: str, checksum: str, parent_id: str | None, *, uploaded: bool = False
+    ) -> str | None:
         """The live document already imported from ``source_path`` with these bytes under ``parent_id``, if any: a
         single file imported again unchanged is that page, not a second one read again (#6225). The folder import's
-        skip-set (``ingest_dedup_keys``) does the same for a folder."""
+        skip-set (``ingest_dedup_keys``) does the same for a folder. ``uploaded``: the bytes arrived as an upload,
+        which records the name they had and no path, so ``source_path`` is that name (#7685)."""
+        source = (
+            "json_extract_string(metadata, '$.source_filename')"
+            if uploaded
+            else "COALESCE(json_extract_string(metadata, '$.source_path'), path)"
+        )
         rows = self.execute_fetchall(
-            """
+            f"""
             SELECT id FROM documents
             WHERE status != 'failed' AND deleted_at IS NULL
-              AND COALESCE(json_extract_string(metadata, '$.source_path'), path) = ?
+              AND {source} = ?
               AND json_extract_string(metadata, '$.checksum') = ?
               AND parent_id IS NOT DISTINCT FROM ?
             LIMIT 1

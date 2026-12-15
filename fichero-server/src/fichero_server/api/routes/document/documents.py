@@ -4569,14 +4569,26 @@ def _action_import_upload_file(
                 status_code=400,
                 detail="Upload path must stay inside the library package",
             ) from exc
-    from fichero_server.api.routes.ingest.core import IngestFileRequest, import_file_impl
+    from fichero_server.api.routes.ingest.core import IngestFileRequest, import_file_impl, import_parent_id
     from fichero_server.importers.derivatives import queue_derivatives
+    from fichero_server.importers.ingest import _file_checksum
 
+    checksum = None
+    if params.original_filename:
+        # An upload sent again (its answer was lost, so the sender retried) is the document it already made:
+        # same name, same bytes, same parent, with no new document, run or undo (#7685; a path's rule is #6225).
+        checksum = _file_checksum(file_path)
+        kept = db.unchanged_import(
+            params.original_filename, checksum, import_parent_id(db, params.parent_id), uploaded=True
+        )
+        if kept:
+            return db.get(Document, kept).model_dump(mode="json"), ChangeSpec(domains=["document"])
     package_path = Path(db.path).parent
     doc = import_file_impl(
         db,
         IngestFileRequest(path=str(file_path), parent_id=params.parent_id, mode="copy"),
         package_path,
+        known_checksum=checksum,
         original_filename=params.original_filename,
     )
     queue_derivatives([doc], library_path=package_path, db=db)
