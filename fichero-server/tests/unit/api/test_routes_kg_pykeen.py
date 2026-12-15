@@ -7,8 +7,13 @@ import asyncio
 import pytest
 from fastapi import HTTPException
 
+from fichero_server.actions.registry import ActionContext
+from fichero_server.actions.undo import undo_set
 from fichero_server.api.routes.kg import pykeen as routes
-from fichero_server.knowledge.pykeen_inference import PredictionResult, PredictionType, StoredPrediction, TrainingResult, TrainingStatus
+from fichero_server.knowledge.pykeen_inference import (
+    PredictionResult, PredictionType, PyKEENInference, StoredPrediction, TrainingResult, TrainingStatus,
+)
+from fichero_server.models import ActionAudit
 
 
 def _prediction() -> StoredPrediction:
@@ -79,16 +84,57 @@ def test_stored_prediction_list_and_verify(monkeypatch):
     monkeypatch.setattr(routes, "get_inference", lambda: inference)
 
     listed = asyncio.run(routes.list_stored_predictions(model_id="model-1", verified=True))
-    verified = asyncio.run(
-        routes.verify_prediction(
-            "prediction-1",
-            routes.VerifyPredictionRequest(verified=True, notes="reviewed"),
-        )
-    )
 
     assert listed.count == 1
-    assert verified.notes == "reviewed"
-    assert inference.stored == [inference.prediction]
+
+
+def _verify(db, prediction_id: str, verified: bool, notes: str | None, actor: str = "alice"):
+    return asyncio.run(routes.verify_prediction(
+        prediction_id, routes.VerifyPredictionRequest(verified=verified, notes=notes), db=db, actor=actor))
+
+
+def test_a_verdict_on_a_stored_prediction_writes_one_audit_row_that_holds_it(db, monkeypatch):
+    """audit.every-mutating-route-uses-the-registry (#4831): the verdict and notes are on the ActionAudit row, with the actor."""
+    inference = PyKEENInference()
+    inference.store_prediction(_prediction())
+    monkeypatch.setattr(routes, "get_inference", lambda: inference)
+    before = len(db.all(ActionAudit))
+
+    answered = _verify(db, "prediction-1", True, "reviewed")
+
+    assert (answered.verified, answered.notes) == (True, "reviewed")
+    rows = [row for row in db.all(ActionAudit) if row.action_name == "pykeen.verify_prediction"]
+    assert len(db.all(ActionAudit)) == before + 1 and len(rows) == 1
+    assert rows[0].actor == "alice"
+    assert rows[0].target_ids == ["prediction-1"]
+    assert (rows[0].before["verified"], rows[0].before["notes"]) == (None, None)
+    assert (rows[0].after["verified"], rows[0].after["notes"]) == (True, "reviewed")
+
+
+def test_undoing_a_verdict_puts_the_earlier_verdict_and_notes_back(db, monkeypatch):
+    inference = PyKEENInference()
+    inference.store_prediction(_prediction())
+    monkeypatch.setattr(routes, "get_inference", lambda: inference)
+    _verify(db, "prediction-1", True, "reviewed")
+    _verify(db, "prediction-1", False, None)  # no notes: the earlier notes stay, as the route always did
+    second = max((row for row in db.all(ActionAudit) if row.action_name == "pykeen.verify_prediction"), key=lambda row: row.created_at)
+    assert (inference.get_prediction("prediction-1").verified, inference.get_prediction("prediction-1").notes) == (False, "reviewed")
+
+    undo_set(db, [second.id], ActionContext(actor="alice", library_path="/lib/test.fichero", is_bootstrap=True))
+
+    assert inference.get_prediction("prediction-1").verified is True
+    assert inference.get_prediction("prediction-1").notes == "reviewed"
+
+
+def test_a_verdict_on_an_unknown_prediction_is_404_and_writes_no_row(db, monkeypatch):
+    monkeypatch.setattr(routes, "get_inference", lambda: PyKEENInference())
+    before = len(db.all(ActionAudit))
+
+    with pytest.raises(HTTPException) as caught:
+        _verify(db, "missing", True, None)
+
+    assert caught.value.status_code == 404
+    assert len(db.all(ActionAudit)) == before
 
 
 def test_delete_model_and_missing_prediction_errors(monkeypatch):

@@ -32,13 +32,6 @@
     "reason": "a model store, not the library: removes one entry from the PyKEEN inference store the engine process holds (`PyKEENInference.delete_model`); the route takes no library database and writes no library row."
   },
   {
-    "file": "fichero-server/src/fichero_server/api/routes/kg/pykeen.py",
-    "function": "verify_prediction",
-    "class": "violation",
-    "reason": "#4831: sets `verified` and `notes`, a person's verdict on a StoredPrediction, in the PyKEEN inference store the engine process holds (`PyKEENInference.store_prediction`), with no audit row and no undo; the route takes no library database. Owes a registered action whose audit row and inverse hold the verdict.",
-    "issue": 4831
-  },
-  {
     "file": "fichero-server/src/fichero_server/api/routes/kg/rebuild.py",
     "function": "rebuild_kg",
     "class": "violation",
