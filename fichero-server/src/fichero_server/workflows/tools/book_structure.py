@@ -108,16 +108,16 @@ def extract_book_structure_from_pdf(
     source_document_id: str,
 ) -> list[BookStructureNode]:
     """Read a PDF's outline/headings and convert them to structure rows."""
-    from fichero_server.media.pdf_render import PdfPages
+    from fichero_server.media.pdf_text import PdfFile
 
     path = Path(pdf_path)
-    with PdfPages(path) as pdf:
-        page_count = pdf.count
+    with PdfFile(path) as pdf:
+        page_count = pdf.page_count
         nodes = build_book_structure_from_toc(
             pdf.outline(),
             source_document_id=source_document_id,
             page_count=page_count,
-            source_page_labels=[pdf.label(i) or str(i + 1) for i in range(page_count)],
+            source_page_labels=[pdf.page_label(i) or str(i + 1) for i in range(page_count)],
         )
     if nodes:
         return nodes

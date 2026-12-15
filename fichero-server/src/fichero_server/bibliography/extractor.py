@@ -2,7 +2,7 @@
 
 Three layers of progressively richer info:
 
-1. ``extract_from_pdf_metadata(path)`` — instant, free. pypdfium2 reads
+1. ``extract_from_pdf_metadata(path)`` — instant, free. pypdf reads
    author / title / keywords from the PDF info dictionary the
    publisher embedded.
 2. ``extract_from_first_page(text, llm_config)`` — LLM-driven. Reads
@@ -35,22 +35,22 @@ def extract_from_pdf_metadata(path: str | Path) -> dict[str, Any]:
 
     Returns a dict shaped like ``SourceMetadata`` fields — keys that
     the PDF doesn't supply are absent. Empty dict on non-PDF input
-    or read failure. Read through pypdfium2 (#4609).
+    or read failure. Read through pypdf (#4609).
     """
     if not path:
         return {}
-
-    from fichero_server.media.pdf_render import PdfPages, PdfRenderError
 
     path = Path(path)
     if not path.exists() or path.suffix.lower() != ".pdf":
         return {}
 
+    from fichero_server.media.pdf_text import PdfFile
+
     try:
-        with PdfPages(path) as pdf:
-            info = pdf.info() or {}
-    except PdfRenderError as exc:
-        logger.warning("PDF metadata not read: %s", exc)
+        with PdfFile(path) as doc:
+            info = doc.metadata() or {}
+    except Exception as exc:
+        logger.warning("PDF open failed for %s: %s", path, exc)
         return {}
 
     out: dict[str, Any] = {}

@@ -92,7 +92,7 @@ def test_pdf_metadata_maps_fields(tmp_path):
 
 
 def test_pdf_metadata_is_read_without_pymupdf(monkeypatch, tmp_path):
-    """The info dictionary is read through pypdfium2 (#4609): with PyMuPDF not importable the title still comes."""
+    """The info dictionary is read through pypdf (#4609): with PyMuPDF not importable the title still comes."""
     monkeypatch.setitem(sys.modules, "fitz", None)
     monkeypatch.setitem(sys.modules, "pymupdf", None)
     assert extract_from_pdf_metadata(_pdf(tmp_path, {"Title": "A Title"})) == {"title": "A Title"}
@@ -103,10 +103,10 @@ def test_pdf_metadata_empty_info_degrades_to_empty(tmp_path):
 
 
 def test_pdf_metadata_none_info_no_crash(monkeypatch, tmp_path):
-    # The reader answers None for the info dictionary -> `info = pdf.info() or {}` -> {}.
-    from fichero_server.media.pdf_render import PdfPages
+    # The reader answers None for the info dictionary -> `info = doc.metadata() or {}` -> {}.
+    from fichero_server.media.pdf_text import PdfFile
 
-    monkeypatch.setattr(PdfPages, "info", lambda self: None)
+    monkeypatch.setattr(PdfFile, "metadata", lambda self: None)
     assert extract_from_pdf_metadata(_pdf(tmp_path, {"Title": "x"})) == {}
 
 

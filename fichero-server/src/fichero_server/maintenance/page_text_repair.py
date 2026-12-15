@@ -73,9 +73,9 @@ def _transcription_of(db: Any, doc: Any) -> tuple[str, str]:
     path = ((getattr(parent, "metadata", None) or {}).get("source_path") or getattr(parent, "path", None) or "")
     if path.lower().endswith(".pdf") and doc.sequence:
         try:
-            from fichero_server.media.pdf_render import PdfPages
+            from fichero_server.media.pdf_text import PdfFile
 
-            with PdfPages(path) as pdf:
+            with PdfFile(path) as pdf:
                 layer = pdf.text(int(doc.sequence) - 1)
             if layer.strip():
                 return layer, "the PDF's own text layer"
