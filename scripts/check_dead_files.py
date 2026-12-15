@@ -201,7 +201,7 @@ def main() -> int:
 
     if "--test-only" in sys.argv[1:]:
         prod = {p.relative_to(SWIFT_ROOT).as_posix(): p.read_text(errors="ignore") for p in swift_files()}
-        tests = {p.name: p.read_text(errors="ignore") for p in scan_rglob(TEST_ROOT, "*.swift")}
+        tests = {p.relative_to(TEST_ROOT).as_posix(): p.read_text(errors="ignore") for p in scan_rglob(TEST_ROOT, "*.swift")}
         found = test_only_types(prod, tests)
         print(f"Production types named only by fichero/Tests ({len(found)} files):")
         for rel, names in sorted(found.items()):

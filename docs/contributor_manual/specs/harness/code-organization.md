@@ -136,8 +136,7 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   `.swiftlint.yml`, `coverage-baseline.json`, `requirements-docs.txt`, `.python-version`) and the product and tooling
   directories (`fichero/`, `fichero-server/`, `fichero-cli/`, `fichero-mcp/`, `fichero-builder/`, `scripts/`, `docs/`,
   `agents/`, `agent-work/`, `test-fixtures/`, `icons/`, `web/`, `pipeline/` until its removal). Nothing else: a new file
-  at the root is misplaced. Not built: `AGENTS.md` lists the rule, no guard reads the root (#1944; issue to file under
-  this milestone). Test (to write): guard `check_repo_root` with the allowlist above and a `--self-test`.
+  at the root is misplaced. Built: `check_file_placement` judges a root file and the first folder of every path against this list, in `--since` and whole-tree mode (#7518); the one tracked root file off the list is baselined. Test: fichero-server/tests/unit/scripts/test_check_file_placement.py.
   Test: fichero-server/tests/unit/scripts/test_check_file_placement.py (`check_file_placement` whole-tree mode, baselined in KNOWN_VIOLATIONS; `--since` judges each new file).
 - `code-org.folders.swift-layers` [OK] — The app has five top-level folders under `fichero/fichero`: `App/` (lifecycle,
   windows, menus, `AppState`), `Models/` (stores and domain types), `Services/` (engine clients and manual services),
@@ -253,7 +252,7 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
 - `code-org.dead.test-only-code` [PARTIAL] — Production code reached only by its own test is dead with a pension: delete the
   code and the test together. The 6 Swift types reached only from `fichero/Tests` (`CacheModel`, `DragDropModel`,
   `MCPServersSheet`, `IntegrationsPlaceholderSheet`, `PageImageGrid`, `FicheroShortcuts`) go with their tests (ruled by the
-  owner 2026-11-14; review batch S5). Built (#7522): `check_dead_files.py --test-only`
+  owner 2026-11-14; review batch S5). Built: (#7522) `check_dead_files.py --test-only`
   counts a reference from `fichero/Tests` separately and reports the production types only a test names (11 files on 2026-12-15, a report, exit 0); test_check_dead_files.py.
   Built: S5 deleted `CacheModel`, `MCPServersSheet`, `IntegrationsPlaceholderSheet`, `DragDropModel` and `PageImageGrid` with
   their tests (`DragDropTests.swift` keeps its URL, ID-prefix and drop-target tests); `FicheroShortcuts` stays, as the Shortcuts and Siri phrases are a
@@ -361,7 +360,7 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
 | Rule | Guard today | Status |
 |---|---|---|
 | placement of every added or renamed file, per batch | `check_file_placement --since` (Python and root) | [PARTIAL] the Swift rules are not built |
-| root allowlist | — | [GAP] `check_repo_root` |
+| root allowlist | `check_file_placement.py` | [OK] |
 | Swift feature folders, 18-file cap | `check_folder_organization.py` | [OK] with 8 known offenders |
 | Models/Services by feature | `check_folder_organization.py` allowlist | [GAP] until the two entries leave |
 | Swift test mirror | — | [GAP] in `check_folder_organization` |
@@ -523,7 +522,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
 - `code-org.core.train-skips-hosted` [GAP] — A train whose Swift diff lies wholly under the two packages
   runs `swift test` and a compile-only `build-for-testing` of `FicheroTests`, not the hosted run; the full hosted run
   stays on every other train and nightly, so a package change that breaks a hosted test's behaviour surfaces by the next
-  nightly at the latest (manager's ruling 2026-12-06, on the owner's goal of the same safety with less compute) (#1944). Built (#7516): `check_tool.swift_diff_in_packages_only` and the train skip the hosted run for such a diff; test_swift_core_rung.py. Not built: the compile-only `build-for-testing` of `FicheroTests` in its place. Test (to write): the Builder pytest of that compile-only run (a train whose Swift diff lies wholly under the two packages gets `swift test` and a compile-only `build-for-testing` and no hosted run; any other train keeps the hosted run).
+  nightly at the latest (manager's ruling 2026-12-06, on the owner's goal of the same safety with less compute) (#1944). Built: (#7516) `check_tool.swift_diff_in_packages_only` and the train skip the hosted run for such a diff; test_swift_core_rung.py. Not built: the compile-only `build-for-testing` of `FicheroTests` in its place. Test (to write): the Builder pytest of that compile-only run (a train whose Swift diff lies wholly under the two packages gets `swift test` and a compile-only `build-for-testing` and no hosted run; any other train keeps the hosted run).
 - `code-org.core.one-import-line` [GAP] — A move edits the moved files and nothing that calls them. The target sees
   the package through one line, `@_exported import FicheroCore`, in one file (`CoreModule`, under `App/`), and
   `FicheroTests` the same way (it imports the module and does not link the product; its symbols come from the host app,

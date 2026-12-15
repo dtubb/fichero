@@ -50,7 +50,11 @@ ROOT_ALLOWED = frozenset({
     "mkdocs.yml", "features.yaml", "harness.toml", "ruff.toml", ".swiftlint.yml", "coverage-baseline.json",
     "requirements-docs.txt", ".python-version", ".gitignore", ".gitattributes", ".gitmodules",
 })
-ROOT_ALLOWED_DIRS = (".github/",)
+# The product and tooling folders of `code-org.folders.root` (`pipeline/` until its removal), plus `.github/` and the semgrep rules.
+ROOT_ALLOWED_DIRS = (
+    ".github/", ".semgrep/", "fichero/", "fichero-server/", "fichero-cli/", "fichero-mcp/", "fichero-builder/", "scripts/", "docs/",
+    "agents/", "agent-work/", "test-fixtures/", "icons/", "web/", "pipeline/",
+)
 
 MODULE_NAME = re.compile(r"^[a-z_][a-z0-9_]*\.py$")
 BANNED_NAMES = frozenset({"utils.py", "helpers.py", "misc.py", "common.py"})
@@ -92,7 +96,7 @@ Judge = Callable[[str, Tree], "str | None"]  # path, tree -> "<destination>: <ru
 
 
 def _judge_root(path: str, _tree: Tree) -> str | None:
-    if "/" in path or path in ROOT_ALLOWED:
+    if path in ROOT_ALLOWED or ("/" in path and path.startswith(ROOT_ALLOWED_DIRS)):
         return None
     return "a folder (docs/, scripts/, or the product it belongs to): the repo root holds only the governance, config and product folders"
 
@@ -198,7 +202,7 @@ class Rule:
 
 
 RULES: tuple[Rule, ...] = (
-    Rule("repo root", lambda p: "/" not in p, _judge_root),
+    Rule("repo root", lambda p: True, _judge_root),
     Rule("no alias module", lambda p: p.endswith(".py"), _judge_alias),
     Rule("engine package root", lambda p: p.startswith(SERVER_PKG), _judge_package_root),
     Rule("api/routes root", lambda p: p.startswith(ROUTES), _judge_routes_root),
@@ -367,6 +371,7 @@ def run_whole_tree(repo: Path = ROOT, known: dict[str, int] | None = None, floor
 _PKG = "fichero-server/src/fichero_server/"
 _RIGHT_ADDS = {
     "README.md": "x\n",
+    "docs/new_note.md": "x\n",
     ".github/workflows/x.yml": "x\n",
     _PKG + "core/new_thing.py": "x = 1\n",
     _PKG + "api/routes/library/new_route.py": "x = 1\n",
@@ -382,6 +387,7 @@ _RIGHT_ADDS = {
 }
 _WRONG_ADDS = {
     "notes.txt": "x\n",
+    "stray_folder/file.txt": "x\n",  # a new root folder
     _PKG + "stray_module.py": "x = 1\n",
     _PKG + "api/routes/stray_route.py": "x = 1\n",
     _PKG + "core/aliased.py": f"import sys\n{ALIAS_MARK} = 1\n",
@@ -474,6 +480,7 @@ def _self_test() -> int:
             return 1
         wants = {
             "notes.txt": "repo root",
+            "stray_folder/file.txt": "repo root",
             _PKG + "stray_module.py": "fichero_server/<package>/stray_module.py",
             _PKG + "api/routes/stray_route.py": "api/routes/<resource>/stray_route.py",
             SERVER_TESTS + "test_loose.py": "tests/unit/<package>/test_loose.py",

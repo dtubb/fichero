@@ -15,5 +15,5 @@ close #7511 duplicate #7548 : same step 6.8
 close #7517 done : check_file_placement has --self-test and --since, is in harness.toml since_guards, and is proved by test_check_file_placement and test_guard_inputs
 close #7510 duplicate #7547 : same step 6.7
 close #7508 duplicate #7545 : same step 6.5
-close #7518 done : check_repo_root and check_engine_package_layout are built with --self-test and tests, baselined on today's tree
+close #7518 done : check_file_placement judges the root's files and folders and the engine package root, shims and test folders, each baselined, with --self-test and tests
 close #7505 duplicate #7542 : same step 6.2

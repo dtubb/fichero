@@ -102,3 +102,11 @@ def test_an_app_scene_or_window_may_sit_in_app_and_other_app_views_may_not():
     assert _judge(_APP + "App/MainScene.swift", "struct MainScene: View {}\n") is None
     assert _judge(_APP + "App/Menus/FileCommands.swift", "struct FileCommands: View {}\n") is None
     assert "Views/<Feature>/" in _judge(_APP + "App/SettingsRow.swift", "struct SettingsRow: View {}\n")
+
+
+def test_a_file_in_a_new_root_folder_is_misplaced_and_one_in_a_product_folder_is_not():
+    """code-org.folders.root: the repo root holds only the listed files and folders."""
+    assert "repo root" in _judge("stray_folder/file.txt")
+    assert "repo root" in _judge("notes.txt")
+    assert _judge("docs/new_note.md") is None
+    assert _judge("pipeline/budget.py") is None
