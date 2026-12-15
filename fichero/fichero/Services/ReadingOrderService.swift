@@ -189,6 +189,8 @@ extension ReadingOrderService {
                 },
                 withheld: body.withheld ?? 0
             )
+        case .notFound:
+            throw ReadingOrderError.refused("the page was not found")
         case .unprocessableContent:
             throw ReadingOrderError.refused("the engine refused the page")
         case .undocumented(let status, _):
