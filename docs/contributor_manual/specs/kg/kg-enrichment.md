@@ -62,6 +62,11 @@ its evidence until a person confirms it, and what an authority says is kept apar
   fichero/Tests/Unit/general/Transport/EntityServiceTransportTests.swift::testEnrichImportRoutesThroughTransport.
 - **Link prediction** — moved: `kg/kg-predictions.md`, "What exists today".
 - **Authority linking** [OK] — `EntityStore+Authority` (sameAs to authority ids).
+- **Wikipedia search and undoable link** [OK] — `/authority/refresh` accepts "wikipedia"
+  (each article becomes the Wikidata item it is attached to); `entity.link_authority`
+  is taken back by `entity.unlink_authority`. Statement import is not undoable.
+  Pinned: fichero-server/tests/unit/kg/test_kg_enrich_wikipedia_search.py,
+  fichero-server/tests/unit/kg/test_kg_enrich_link_undo.py.
 - **Gazetteer geo** [OK backend] — offline gazetteer + opt-in Nominatim (`media/geo.py`).
 - **W3C Web Annotation export** [OK] — `/api/documents/{id}/annotations…` (JSON-LD for
   ANNOTATIONS via the IIIF route; anchors map to W3C `refinedBy`).
