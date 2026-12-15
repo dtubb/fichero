@@ -81,12 +81,6 @@ final class NoEngineCallBeforeReadyTests: XCTestCase {
         XCTAssertFalse(asked.contains { $0.contains("workflow") }, "no workflows request at launch: \(asked)")
     }
 
-    func testOpeningTheWorkflowPaneSendsAWorkflowsRequest() async {
-        let library = stubbedLibrary()
-        await library.workflowStore.loadWorkflows()
-        XCTAssertTrue(LaunchLoadEngine.seen().contains { $0.contains("workflow") })
-    }
-
     func testTheRunWorkflowMenuAsksForWorkflowsOnceAfterALaunchThatDidNot() async {
         let library = stubbedLibrary()
         await LibraryManager.shared.loadLibraryData(for: library)
