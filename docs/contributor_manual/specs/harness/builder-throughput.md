@@ -377,16 +377,17 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
 
 - `local.throughput.hosted-swift-beside-the-macs` [PARTIAL] (#7762) — hosted macOS runners are capacity beside the iMac and the Pro, never a
   replacement. `.github/workflows/swift-shards.yml` (dispatch inputs `sha`, the candidate, and `ref`, the train or branch the cache is keyed
-  by; its push trigger stays for `trial/**`) builds the candidate once (DerivedData cached per `ref`, unchanged files' mtimes restored,
+  by; its push trigger stays for `trial/**`) builds the candidate once (DerivedData cached per `ref` and UTC day, saved by the day's first run only, unchanged files' mtimes restored,
   compilation cache on), splits the tests into four shards by suite (the last runs everything not named) and uploads `result-N`. The
   key `[ci].hosted_swift = "off" | "report" | "rung"` (default off, `hosted_swift.py`): `report` runs it beside the swift-tests rung of a
   train and journals one `ci` row `hosted-swift` (the verdict, the Mac's, `agreed`); `rung` makes it the swift-tests rung when no declared
-  Mac has a free build slot. The candidate is pushed to `hosted-swift/<id>` (a prefix no workflow listens on, so the push starts no `tests.yml` run) and the branch deleted after; report mode journals its row from its own thread and never holds the rung. The run's failing cases minus the
-  known reds of the base (`base-reds.json`, any spelling of a case) are the train's red; a run still queued or running at `[ci].wait_min`,
+  Mac has a free build slot. The candidate is pushed to `hosted-swift/<id>` (a prefix no workflow listens on, so the push starts no `tests.yml` run) and the branch deleted after; report mode journals its row from its own thread and never holds the rung. The run's failing cases in the train's
+  selected suites, minus the known reds of the base (`base-reds.json`, any spelling of a case), are the train's red; a failing case in a
+  suite the train did not select is `outside` and not judged, since the base reds cover only the suites the base ran; a run still queued or running at `[ci].wait_min`,
   one that never showed up, a cancelled job, a failed build job or a shard without a result is held (`NOT RUN`), never red.
   Measured (trial runs 49440687182 cold, 49450210117 and 49453197393 warm): a warm run is about 20 minutes, every test ran (9,498) with the
   single job's failure set; expect about 3 hosted macOS slots free, not 5. Test: `fichero-builder/tests/test_hosted_swift.py` (a faked gh:
-  the dispatch arguments, the known-red subtraction, a queued or timed-out run is a wait). Open: no test drives the train wiring (`hosted_swift_setup`, the report and rung branches).
+  the dispatch arguments, the known-red subtraction, a red outside the selected suites is not new, a queued or timed-out run is a wait). Open: no test drives the train wiring (`hosted_swift_setup`, the report and rung branches).
 
 - `local.throughput.python-rungs-on-hosted-linux` [OK] (#7762) — `[ci].hosted_python` = `off` (default) | `report` | `rung`.
   `python-check.yml` (read-only token, no secrets, dispatched from the pinned `builder/guards` ref) takes `sha`, `base`, `paths`
