@@ -76,5 +76,6 @@ def test_release_all_runs_the_launch_check_before_the_ios_archive_and_stops_the_
 
 def test_release_all_checks_the_scheme_configuration_and_tier_it_archives():
     text = (_SCRIPT.parent / "release-all.sh").read_text()
-    call = text[text.index("ios_launch_check.py"):text.index("-archivePath")]
+    body = text[text.index("ios_testflight() {"):]
+    call = body[body.index("ios_launch_check.py"):body.index("-archivePath")]
     assert '--scheme "$IOS_SCHEME" --configuration "$IOS_CONFIG" --tier "$IOS_ARCHIVE_FEATURE_TIER"' in call
