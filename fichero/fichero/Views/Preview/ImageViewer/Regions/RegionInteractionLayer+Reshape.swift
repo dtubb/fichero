@@ -128,6 +128,8 @@ extension RegionInteractionLayer {
         resizeDrag?.axis = nil
         if let tool = windowState?.expandAxis {
             resizeDrag?.axis = tool
+            // The press can be anywhere over the selection, so the edge moves by the drag, not to the pointer.
+            delta = [point[0] - drag.start[0], point[1] - drag.start[1]]
             if tool == .horizontal { delta[1] = 0 } else { delta[0] = 0 }
         } else if shift {
             let axis = drag.axis ?? BoxResize.axis(from: drag.start, to: point)
