@@ -3882,7 +3882,7 @@ def _follow_now(root, why: str = "") -> str:
         return ""
     (journal.STATE / "follow.now").touch()
     FOLLOWED_AT[0] = time.time()
-    got = follow_landed(root, why=why)
+    got = follow_landed(root, why=why) if why else follow_landed(root)
     FOLLOWED[0] = FOLLOWED[0] or got.startswith("followed")
     return got
 
