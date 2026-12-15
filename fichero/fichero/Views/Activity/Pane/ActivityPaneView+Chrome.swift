@@ -94,7 +94,7 @@ extension ActivityPaneView {
                 Spacer(minLength: 4)
                 Text(mac.words).font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
-            .help("Memory used of this Mac's, and its processor's load · \(mac.lanesWords)")
+            .help("\(ActivityThisMac.help) · \(mac.lanesWords)")
         } else {
             Label(place.title, systemImage: place.icon)
         }
