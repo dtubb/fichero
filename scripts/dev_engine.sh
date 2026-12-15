@@ -12,7 +12,10 @@ PIDFILE="$SOCK.pid"   # written by start_dev_local_engine.sh
 
 pid()   { local p; p=$(cat "$PIDFILE" 2>/dev/null); [ -n "$p" ] && kill -0 "$p" 2>/dev/null && echo "$p"; }
 alive() { [ -S "$SOCK" ] && curl -s -o /dev/null --max-time 2 --unix-socket "$SOCK" http://localhost/api/health; }
-ours()  { local p; p=$(pid); [ -n "$p" ] && ps -o command= -p "$p" | grep -qF "$ROOT/"; }
+# From this checkout = its working directory is this checkout (the launcher starts it there). Its command line
+# names the checkout only when the Python is the checkout's own venv, so an engine on the gate venv was restarted
+# at every Run (#6532).
+ours()  { local p; p=$(pid); [ -n "$p" ] && [ "$(/usr/sbin/lsof -a -d cwd -p "$p" -Fn 2>/dev/null | sed -n 's/^n//p')" = "$(cd "$ROOT" && pwd -P)" ]; }
 
 start() {
   if alive && ours; then echo "dev-engine: already answering on $SOCK from $ROOT"; return 0; fi

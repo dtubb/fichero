@@ -105,3 +105,50 @@ def test_the_launcher_starts_main_and_appends_to_its_log():
     text = SCRIPT.read_text()
     assert '"$PY" -m fichero_server' in text
     assert 'open(sys.argv[1], "a")' in text
+
+
+_FAKE_ENGINE = """
+import socket, sys
+s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(5)
+while True:
+    c, _ = s.accept(); c.recv(4096)
+    c.sendall(b'HTTP/1.1 200 OK\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n'); c.close()
+"""
+
+
+def _pre_action_start(started_in):
+    """Run `dev_engine.sh start` against a fake engine started in `started_in` by a Python outside every checkout;
+    return (its output, whether the launcher ran)."""
+    import tempfile
+    import time
+
+    with tempfile.TemporaryDirectory(prefix="deveng") as scratch:  # short: a Unix socket path is at most 104 bytes
+        sock = Path(scratch) / "s.sock"
+        launcher = Path(scratch) / "launch.sh"
+        launcher.write_text(f'echo launched > "{scratch}/launched"\n')
+        engine = subprocess.Popen([sys.executable, "-c", _FAKE_ENGINE, str(sock), "-m", "fichero_server"], cwd=started_in or scratch)
+        try:
+            Path(f"{sock}.pid").write_text(str(engine.pid))
+            for _ in range(50):
+                if sock.exists():
+                    break
+                time.sleep(0.1)
+            env = {"PATH": "/usr/bin:/bin", "HOME": scratch, "FICHERO_UDS_PATH": str(sock), "DEV_ENGINE_LAUNCH": str(launcher)}
+            run = subprocess.run(["/bin/bash", str(SCRIPT.parent / "dev_engine.sh"), "start"], capture_output=True, text=True, env=env, timeout=60)
+            return run.stdout + run.stderr, (Path(scratch) / "launched").exists()
+        finally:
+            engine.kill()
+            engine.wait()
+
+
+@MACOS_ONLY
+def test_the_run_pre_action_keeps_this_checkouts_engine_when_its_python_is_outside_the_checkout():
+    """#6532: an engine on the gate venv names no checkout in its command line; it was restarted at every Run."""
+    output, launched = _pre_action_start(started_in=SCRIPT.parents[1])
+    assert "already answering" in output and not launched, output
+
+
+@MACOS_ONLY
+def test_the_run_pre_action_restarts_an_engine_started_in_another_folder():
+    output, launched = _pre_action_start(started_in=None)
+    assert launched, output
