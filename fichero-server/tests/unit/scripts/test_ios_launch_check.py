@@ -65,3 +65,10 @@ def test_the_crash_report_is_copied_to_the_attach_dir(tmp_path):
     report.write_text("boom")
     out = ilc.attach([report], tmp_path / "att")
     assert [p.read_text() for p in out] == ["boom"]
+
+
+def test_release_all_runs_the_launch_check_before_the_ios_archive_and_stops_the_part_when_red():
+    text = (_SCRIPT.parent / "release-all.sh").read_text()
+    body = text[text.index("ios_testflight() {"):]
+    assert body.index("ios_launch_check.py") < body.index("-archivePath")
+    assert 'fail_part "iOS launch check' in body[:body.index("-archivePath")]
