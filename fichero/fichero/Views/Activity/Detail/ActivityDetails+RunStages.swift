@@ -148,7 +148,8 @@ extension ActivityDetails {
         return StageCard(
             id: id, title: title, state: state,
             done: run?.account?.pagesDone ?? 0, total: run?.account?.pagesTotal ?? 0,
-            made: state == .skipped || state == .notRun ? [] : stage.map { Self.made($0.id, summary: summary) } ?? [],
+            made: state == .skipped || state == .notRun ? []
+                : (stage.map { Self.made($0.id, summary: summary) } ?? []) + (run?.pagesToCheck.map { ["Pages to check: \($0)"] } ?? []),
             why: why, offersSetUp: skipped.contains { $0.fix != nil },
             failed: failedStage.map { failure in
                 let noun = failure.pagesFailed == 1 ? "page" : "pages"
