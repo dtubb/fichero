@@ -49,6 +49,17 @@ class ProviderAPIService {
         WorkflowRunProviderCache.shared.invalidate()
     }
 
+    /// The engine answers 400 (bad key format), 404, 503 with `{"detail": ...}`; the contract declares none of
+    /// them, so say its reason instead of a bare "HTTP 400".
+    private static func refusal(_ statusCode: Int, _ payload: OpenAPIRuntime.UndocumentedPayload) async -> ProviderAPIServiceError {
+        struct Detail: Decodable { let detail: String }
+        if let body = payload.body, let data = try? await Data(collecting: body, upTo: 65_536),
+           let why = (try? JSONDecoder().decode(Detail.self, from: data))?.detail {
+            return .validationError(why)
+        }
+        return .unexpectedResponse(statusCode)
+    }
+
     // MARK: - Catalog (read-only provider info) - Global
 
     /// List all available provider types from the catalog
@@ -89,8 +100,8 @@ class ProviderAPIService {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.items
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await Self.refusal(statusCode, payload)
         }
     }
 
@@ -264,14 +275,7 @@ class ProviderAPIService {
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
         case .undocumented(let statusCode, let payload):
-            // The engine answers 400 (bad key format), 404, 503 with `{"detail": ...}`; the contract declares none of
-            // them, so say its reason instead of a bare "HTTP 400".
-            struct Detail: Decodable { let detail: String }
-            if let body = payload.body, let data = try? await Data(collecting: body, upTo: 65_536),
-               let why = (try? JSONDecoder().decode(Detail.self, from: data))?.detail {
-                throw ProviderAPIServiceError.validationError(why)
-            }
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+            throw await Self.refusal(statusCode, payload)
         }
     }
 
