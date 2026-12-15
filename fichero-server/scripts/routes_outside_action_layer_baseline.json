@@ -5,6 +5,10 @@
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
+    "function": "add_cluster_model"
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
     "function": "answer_prompt"
   },
   {
@@ -34,6 +38,10 @@
   {
     "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
     "function": "put_cluster_key"
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
+    "function": "remove_cluster_model"
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
