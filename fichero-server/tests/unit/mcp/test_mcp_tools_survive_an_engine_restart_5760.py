@@ -45,10 +45,14 @@ async def test_a_saved_servers_tools_are_back_after_the_engine_starts_again(clie
 
     from fastapi.testclient import TestClient
 
+    from fichero_server.api import main as api_main
     from fichero_server.api.main import app
     from fichero_server.workflows.registry import TOOL_DEFS, TOOLS
 
+    # The tools load once the app is ready and idle (#7105); a person's app says ready with its first registry answer.
+    monkeypatch.setattr(api_main, "_WARM_IDLE_SECONDS", 0.01)
     with TestClient(app):  # the lifespan runs: the engine starts
+        api_main._mark_first_registry_200(app)
         deadline = time.monotonic() + 30
         while not any(d.category.startswith("mcp") for d in TOOL_DEFS.values()) and time.monotonic() < deadline:
             await asyncio.sleep(0.2)
