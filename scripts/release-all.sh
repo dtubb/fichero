@@ -664,7 +664,7 @@ upload_with_watchdog() {
   local log="$1" label="$2" dir="$3" rc=0; shift 3
   guard watchdog --log "$log" --label "$label" --watch "$dir" -- "$@" || rc=$?
   if [ "$rc" -eq 124 ]; then
-    fail_part "export/upload stalled: no output for ${FICHERO_UPLOAD_IDLE_MINUTES:-30} min, killed (log: $log)"
+    fail_part "export/upload stalled: no output, no busy child and no bytes sent for ${FICHERO_UPLOAD_IDLE_MINUTES:-30} min, killed (log: $log)"
   fi
   return "$rc"
 }
