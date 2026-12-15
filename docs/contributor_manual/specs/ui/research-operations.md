@@ -285,14 +285,15 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   audit row. *Built:* a write allowlist for the chat (`actions/chat_tools.py` `is_write_allowed`); not built: the
   refusal by account kind in the registry. *Test (to write):* test_research_owner_stops.py (each of the six refuses
   an editor-role model account and succeeds for a person).
-- `research.ops.caps.per-run-per-day-per-project` — **[GAP]** (#2073 → #6993) a research folder has three caps, set
-  in its brief: per run, per day, and the project's monthly cloud cap that exists (`recipes/cloud_cap.py`). The engine
+- `research.ops.caps.per-run-per-day-per-project` — **[GAP]** (#2073 → #6993) a research folder has four caps, set
+  in its brief: per run, per day, a total for the folder (the pilot's is 10 USD), and the project's monthly cloud cap
+  that exists (`recipes/cloud_cap.py`). The engine
   counts every cost it can see against them, across both directions of driving: its own model calls, the cost an
   inside harness's session reports, and the cost an outside driver reports when it finishes a step. The call that
   would pass a cap is not made; the run stops, its Activity row says "stopped at the cap", and what remains is a
   question, not a failure. A run whose driver reports no cost is also held to a step count per run and per day, so a
   cap always stops it. *Test (to write):* test_research_caps.py (the step that would pass the run cap does not start;
-  the day cap holds across an inside and an outside run; a driver with no cost stops at the step count).
+  the day cap holds across an inside and an outside run; the total cap holds across days; a driver with no cost stops at the step count).
 - `research.ops.caps.the-pilot-is-ten-in-total` — **[GAP]** (#2073 → #6994) the pilot's brief sets one cap of 10 USD in
   total for the pilot, and the builder's project configuration for the pilot carries the same figure, so the cap holds
   on whichever side counts first. *Test (to write):* test_pilot_brief_caps.py (the pilot brief's lint refuses other
