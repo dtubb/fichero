@@ -14610,6 +14610,7 @@ def register_generated_openapi_commands(
         ctx: typer.Context,
         cloud_allowed: Optional[bool] = typer.Option(None, '--cloud-allowed/--no-cloud-allowed', help='Cloud Allowed.'),
         job: Optional[str] = typer.Option(None, '--job', help='Job.'),
+        keys: Optional[list[str]] = typer.Option(None, '--keys', help='Only the cards with these bookmark keys (the key an add by address answers) A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         languages: Optional[str] = typer.Option(None, '--languages', help='Languages.'),
         mac_memory_gb: Optional[float] = typer.Option(None, '--mac-memory-gb', help='Mac Memory Gb.'),
         material: Optional[str] = typer.Option(None, '--material', help='Material.'),
@@ -14626,6 +14627,7 @@ def register_generated_openapi_commands(
             params = {
                 "cloud_allowed": cloud_allowed,
                 "job": job,
+                "keys": _list_values(keys),
                 "languages": languages,
                 "mac_memory_gb": mac_memory_gb,
                 "material": material,

@@ -10102,6 +10102,11 @@
             "type": "string"
           },
           {
+            "name": "keys",
+            "required": false,
+            "type": "array"
+          },
+          {
             "name": "languages",
             "required": false,
             "type": "string"
