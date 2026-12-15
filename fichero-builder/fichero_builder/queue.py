@@ -5064,6 +5064,8 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         if root and heartbeat:  # local.queue.nothing-stays-parked: hourly, on its own thread, never inside a tick
             from fichero_builder import sweep_parked
             _safe(sweep_parked.when_due, root)
+            from fichero_builder import builder_suite  # velocity-fix/builder-suite-guard: the hourly base canary and the live harness.toml watch
+            _safe(builder_suite.tick, root)
         took = feed(procs, lanes_n, out) if feed_milestones else False  # the verb: only when [loop].feed_milestones (manager 2026-11-04)
         busy = tick(procs, handles, workers_n=workers_n, push=push, out=out, chains=chains) or took
         _mark("")

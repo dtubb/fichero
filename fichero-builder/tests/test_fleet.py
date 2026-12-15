@@ -64,7 +64,7 @@ def _lane(i, states):
 
 
 def test_now_lane_and_why_waiting_read_the_queue_and_the_rows():
-    t = time.time()
+    t = time.mktime((2026, 11, 28, 12, 0, 0, 0, 0, -1))  # a fixed noon, never the real clock
     today = time.strftime("%Y-%m-%d", time.localtime(t))
     ts = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t - 120))
     rs = [{"event": "landed", "step": "done", "ts": ts, "issues": [5, 6], "left_open": [6]}, {"event": "landed", "step": "done", "ts": "2020-01-01T00:00:00"},
