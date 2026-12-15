@@ -544,6 +544,9 @@ paid model was used).
 
 ### K. Teaching the names, statements and linking models: the set, the labels, the scorers, the trainers (#5536, #5545, #6385, #6386)
 
+Rule (owner ruling 2026-12-14, #7758): a `kg.teach` behaviour is not done until a person can reach it in the app, so every
+`kg.teach` behaviour names its app half, in its own line or in a step of the build order.
+
 Moved here from `kg-entities-and-statements.md` section J on 2026-11-21, with its Stage 8, so the guard and the milestone tool read
 its behaviours and steps in one spec; every id is kept. The ids named here outside `kg.teach.*` (`kg.names.measured`,
 `kg.statements.measured`, `kg.resolve.folder-pass`) and the Stages 6 and 7 are that spec's.
@@ -600,6 +603,15 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   8 verified and 2 rejected names, one unreviewed: 0.80 on 10 for the first, "not reviewed" for the second). Built: tested by fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py:
   `knowledge/review_precision.precision_by_maker`; the prompt version is read from the attribution step when it carries
   one (none does until `kg.names.prompt-is-versioned`), else it is absent.
+  *What the person sees* (#7758): in the Models & Providers window, under All Models beside the models table, a
+  block "Names a person reviewed": one line per maker (provider, model, prompt version) and kind of name with the share
+  a person verified of the reviewed ("80% of 10 reviewed"), and the words "of the reviewed, not of all" on every
+  figure; a maker with none of its names reviewed reads "not reviewed", with no figure. The engine answers
+  `GET /api/kg/review-precision` and the app words it without counting. Built: `ReviewedNames` and
+  `ModelsReviewedNamesView`, tested by `fichero/Tests/Unit/general/Models/ReviewedNamesTests.swift` (8 verified and 2
+  rejected read 80% of 10; an unreviewed maker reads "not reviewed") and the route by
+  fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py; the Swift is not compiled by the worker
+  that wrote it.
 - `kg.teach.page-is-checked-for-names` — **[OK]** (#5545) engine. A page counts as ground truth for names
   only when a person has marked its names checked: every name on it is confirmed or placed and what is left is not a
   name. A tagger learns "not a name" from every word that carries no label, so a page with three confirmed names of
@@ -894,6 +906,13 @@ the trainer its Step 6.2 starts. Each step is one builder step of at most 25 fil
 - Size: S
 
 - test: `test_precision_from_review_decisions.py` in fichero-server/tests/unit/knowledge/ (per maker and kind: verified, rejected, merged and the precision on the reviewed, with its count; an unreviewed maker reads "not reviewed"; the same for curated and rejected statements)
+
+#### Step 8.1-ux — the precision from the review decisions, in the Models window (#7758, #5545)
+- Behaviours: `kg.teach.precision-from-review-decisions` (its *What the person sees*)
+- Tests: fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py, fichero/Tests/Unit/general/Models/ReviewedNamesTests.swift
+- Size: S
+
+- test: the route answers the engine's rows with "of the reviewed, not of all" on each; the view model reads 8 verified and 2 rejected as 80% of 10 and an unreviewed maker as "not reviewed"
 
 #### Step 8.2 — a page marked checked for names; the names set, one file with a manifest (#5545, #5536)
 - Behaviours: `kg.teach.page-is-checked-for-names`, `kg.teach.names-set-from-corrections`, `kg.teach.teacher-names-must-stand-on-the-page`
