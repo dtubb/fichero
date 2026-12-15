@@ -20,3 +20,10 @@ def test_the_dmg_is_signed_after_it_is_written() -> None:
     assert signs, "build-release-dmg.sh never signs the DMG container itself"
     assert signs[0] > convert, "the DMG is signed before hdiutil convert writes it, so the signature is lost"
     assert "codesign --verify" in text[signs[0]:] and '"$DMG_PATH"' in text[signs[0]:], "the signature is not verified"
+
+
+def test_release_all_builds_and_signs_the_dmg_before_it_submits_it_for_notarization() -> None:
+    text = (SCRIPT.parent / "release-all.sh").read_text()
+    build = text.index('scripts/build-release-dmg.sh" "${DMG_ARGS[@]}"')
+    submit = text.index('scripts/notarize.sh" "$TIER_DMG_PATH"')
+    assert build < submit, "release-all.sh submits the DMG to notarize.sh before build-release-dmg.sh has signed it"
