@@ -617,7 +617,7 @@ Waits for `kg/reconstruct-the-record.md` Step 0.2 (the one-in-ten hold-out).
 | A source that does not exist | a register row needs an adapter's hit and a URL that answered; a claim needs a span found on the page; a citation must resolve; the critic is not the worker |
 | Terms of use and rate limits | each adapter states its terms and rate; one polite fetcher; a block makes the lead requested; no login is scripted; rights travel with the import |
 | Private material in the cloud | the library's answer at the egress gate; an outside driver is served page content only as the token allows; the pilot library holds public catalogue material only |
-| Cost | three caps counted in the engine across both directions; a step count where no cost is reported; small models for mechanical steps; a result for the same input and model reused; IIIF by reference |
+| Cost | four caps (run, day, folder total, project month) counted in the engine across both directions; a step count where no cost is reported; small models for mechanical steps; a result for the same input and model reused; IIIF by reference |
 | A false "not found" | the outcome needs its search-log rows; the critic reads the terms tried |
 | Two drivers on one lead | the lease, in the engine, refused by name |
 | A harness with tools of its own | inside, the adapter turns them off and the policy hook refuses them; outside, the token's tool set and folder are the fence, and nothing an agent does elsewhere on the person's machine is Fichero's to promise |
