@@ -25,7 +25,7 @@ from typing import Callable
 RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
         "swift_down_holds_app_only", "swift_probe_min", "size_floor", "by_area", "infra_is_not_red", "python_at_once",
-        "overlap_min_green"}
+        "overlap_min_green", "gather_min"}
 SWIFT_CHAIN = ("build", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
 LONGEST_FIRST = ("whole-tests", "unit", "guards", "security", "perf")  # local.train.python-rungs-at-once: with fewer slots than rungs the longest rungs start first
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
@@ -50,6 +50,7 @@ class Cfg:
     by_area: bool = False  # local.train.one-area-per-train: a train carries steps of one area (docs, app, other), each with its own size memory
     infra_is_not_red: bool = False  # local.train.runner-trouble-is-not-red: a rung that proved nothing makes the train `infra`, never red
     python_at_once: bool = False  # local.train.python-rungs-at-once: each rung with no app build runs on its own runner slot at the same time
+    gather_min: float = 0.0  # local.train.gathers-what-is-near (#7762): a due train with room waits this long for the steps now in their checks; 0 = off
 
 
 def load(rules: dict) -> Cfg:
@@ -64,7 +65,10 @@ def load(rules: dict) -> Cfg:
               side_by_side=bool(t.get("side_by_side", False)), swift_down_holds_app_only=bool(t.get("swift_down_holds_app_only", True)),
               size_floor=int(t.get("size_floor", 0)), swift_probe_min=float(t.get("swift_probe_min", 20)),
               by_area=bool(t.get("by_area", False)), infra_is_not_red=bool(t.get("infra_is_not_red", False)),
-              python_at_once=bool(t.get("python_at_once", False)), overlap_min_green=int(t.get("overlap_min_green", 4)))
+              python_at_once=bool(t.get("python_at_once", False)), overlap_min_green=int(t.get("overlap_min_green", 4)),
+              gather_min=float(t.get("gather_min", 0)))
+    if cfg.gather_min < 0 or cfg.gather_min > cfg.max_wait_min:
+        raise ValueError("harness.toml [train]: gather_min is 0 (off) to max_wait_min minutes")
     if t.get("security_perf", False) not in (True, False, "train", "tip"):
         raise ValueError('harness.toml [train]: security_perf is true, false, "train" or "tip"')
     if cfg.scans_at_tip and not rules.get("tip", {}).get("every_min", 0) > 0:

@@ -3803,7 +3803,32 @@ def _area(procs: Procs, s: dict) -> str:
 
 def _is_due(waiting: list, recent: list, base_tid: str) -> bool:
     return bool(any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], recent)) \
-        and not (base_tid and len(waiting) < TRAIN[0].min_steps)
+        and not (base_tid and len(waiting) < TRAIN[0].min_steps) and not _gathering(waiting, base_tid)
+
+
+GATHERING = ("checking", "reviewing")  # a step in its check now: minutes from waiting for a train
+GATHER_TOLD: list = [0.0]  # the oldest wait a `train-gathering` row was written for: one row a spell
+
+
+def _gathering(waiting: list, base_tid: str = "") -> bool:
+    """local.train.gathers-what-is-near (#7762: 163 of 226 trains carried one step while the fixed rungs, 13 min a green train, were
+    paid per train). With `[train].gather_min`, a train that is due but has room (fewer steps than `max_steps`) does not start
+    while a step of another lane is in its check or review now and the oldest waiting step has waited under gather_min minutes: the
+    steps about to pass ride with it. Never for a second train, a step marked `train_due`, or with nothing in a check. One
+    `train-gathering` row a spell."""
+    g = TRAIN[0].gather_min
+    if g <= 0 or base_tid or not waiting or len(waiting) >= TRAIN[0].max_steps or any(s.get("train_due") for _l, s in waiting):
+        return False
+    oldest = min(s.get("train_since", 0) for _l, s in waiting)
+    if _now() - oldest >= g * 60:
+        return False
+    have = {x["id"] for x, _s in waiting}
+    near = [f"{x['id']}/{s['step']}" for x in load() if _ours(x) and x["id"] not in have and not x.get("paused") for s in x["steps"] if s["state"] in GATHERING]
+    if near and GATHER_TOLD[0] != oldest:
+        GATHER_TOLD[0] = oldest
+        journal.append("train", state="train-gathering", waiting=len(waiting), near=near[:8],
+                       detail=f"{len(waiting)} step(s) wait and {len(near)} more are in their checks: the train waits up to {g:g} min for them")
+    return bool(near)
 
 
 def _choose_area(waiting: list, base_tid: str, procs: Procs) -> tuple[str, list] | None:

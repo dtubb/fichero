@@ -1759,3 +1759,35 @@ def test_the_forced_run_on_the_merged_base_keeps_the_projects_skipped_guards_ski
     monkeypatch.setattr(check_tool, "guards", lambda tree, c, *a, **k: seen.update(skip=c.guard_skip) or {"ok": True, "results": []})
     assert check_tool._forced_on_base(tmp_path, "h", tmp_path, cfg, ("check_named",)) is None
     assert seen["skip"] == {"check_other", "check_nightly"}
+
+
+def test_a_due_train_with_room_waits_gather_min_for_the_steps_in_their_checks(world):
+    """local.train.gathers-what-is-near (#7762): with `[train].gather_min` a due train with room does not start while a step of
+    another lane is in its check and the oldest waiting step has waited under gather_min; it starts when nothing is near, when the
+    time is up, when it is full, or for a step marked due. Off (0): as before."""
+    tmp, clock = world
+    for n in ("1", "2"):
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=clock.t)
+    queue.save(lanes)
+    waiting = [(queue.load()[0], queue.load()[0]["steps"][0])]
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_wait_min=15, max_steps=4, gather_min=5)
+    assert queue._is_due(waiting, [], ""), "nothing is in a check: the train starts at once"
+    lanes[1]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    assert not queue._is_due(waiting, [], ""), "a step of another lane is in its check: the train waits for it"
+    assert not queue._is_due(waiting, [], "")
+    rows = [r for r in journal.read() if r.get("state") == "train-gathering"]
+    assert len(rows) == 1 and rows[0]["near"] == ["l2/2"], "one row a spell"
+    clock.t += 5 * 60
+    assert queue._is_due(waiting, [], ""), "gather_min is up: it starts with what it has"
+    clock.t -= 5 * 60
+    assert queue._is_due([(waiting[0][0], {**waiting[0][1], "train_due": True})], [], ""), "a step marked due never waits"
+    assert queue._is_due(waiting * 4, [], ""), "a full train does not wait"
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_wait_min=15, max_steps=4)
+    assert queue._is_due(waiting, [], ""), "gather_min unset: as before"
+    with pytest.raises(ValueError, match="gather_min"):
+        train.load({"train": {"gather_min": 99}})
+    assert train.load({"train": {"gather_min": 5}}).gather_min == 5
