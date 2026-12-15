@@ -32,6 +32,8 @@ from __future__ import annotations
 
 import logging
 import re
+import sys
+import time
 import threading
 from contextlib import contextmanager
 import unicodedata
@@ -256,7 +258,51 @@ def _turn(background: bool):
     try:
         yield
     finally:
+        global _last_use
+        _last_use = time.monotonic()
         _spacy_lock.release()
+        if _pipelines:
+            from fichero_server.db import embeddings
+
+            embeddings._start_releaser()  # the idle releaser also frees spaCy's pipelines
+
+
+#: When a spaCy pipeline was last used (monotonic seconds), for the idle release.
+_last_use = 0.0
+
+
+def loaded() -> bool:
+    """Whether a spaCy pipeline is held, by NER or by SVO."""
+    svo = sys.modules.get("fichero_server.knowledge.spacy_svo")
+    return bool(_pipelines) or (svo is not None and svo._pipeline.cache_info().currsize > 0)
+
+
+def release_idle_pipelines(idle_seconds: float, reason: str = "idle") -> list[str]:
+    """Drop every cached spaCy pipeline (NER's and SVO's) and the page tags, when none is in use and none was used for
+    `idle_seconds`; the names released. Collected at once, so the model's memory goes back to the system."""
+    if time.monotonic() - _last_use < idle_seconds or not _spacy_lock.acquire(blocking=False):
+        return []
+    try:
+        names = [str(k) for k in _pipelines]
+        _pipelines.clear()
+        svo = sys.modules.get("fichero_server.knowledge.spacy_svo")
+        if svo is not None:
+            if svo._spacy_svo_lock.acquire(blocking=False):
+                try:
+                    if svo._pipeline.cache_info().currsize:
+                        names.append("svo")
+                    svo._pipeline.cache_clear()
+                    svo._page_morphology.cache_clear()
+                finally:
+                    svo._spacy_svo_lock.release()
+    finally:
+        _spacy_lock.release()
+    if names:
+        import gc
+
+        gc.collect()
+        logger.info("model-lane: unload spacy %s (%s)", ", ".join(names), reason)
+    return names
 
 
 def _installed_models(spacy_module) -> set[str]:
