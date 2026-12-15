@@ -88,6 +88,32 @@ final class CompactShellPolicyTests: XCTestCase {
         #endif
     }
 
+    /// A research folder on compact width routes to its Plan (#6965); regular width
+    /// and a non-research folder are unchanged.
+    func testResearchFolderRoutesToItsPlanOnCompact() {
+        #if !os(macOS)
+        XCTAssertEqual(
+            CompactShellPolicy.route(
+                horizontalSizeClass: .compact,
+                appViewMode: .library(nil),
+                isEntitySelection: false,
+                isResearchFolder: true
+            ),
+            .researchPlan(CompactPlanSteps.openPlan())
+        )
+        XCTAssertEqual(route(.library(nil), false), .libraryReader)
+        #endif
+        XCTAssertEqual(
+            CompactShellPolicy.route(
+                horizontalSizeClass: .regular,
+                appViewMode: .library(nil),
+                isEntitySelection: false,
+                isResearchFolder: true
+            ),
+            .regular
+        )
+    }
+
     #if !os(macOS)
     private func route(_ mode: AppViewMode, _ isEntity: Bool) -> CompactShellRoute {
         CompactShellPolicy.route(
