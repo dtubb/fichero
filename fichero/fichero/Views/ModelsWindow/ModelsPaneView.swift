@@ -18,6 +18,8 @@ struct ModelsPaneView: View {
     @State private var store: ModelsWindowStore?
     /// The provider rows of the sidebar, from the first open project's engine.
     @State private var providers: ModelsProvidersStore?
+    /// The names a person reviewed, per maker, shown under All Models (`kg.teach.precision-from-review-decisions`, #7758).
+    @State private var reviewedNames = ReviewedNames.Model()
     /// Providers added from the add page this session: it stays up for their Test.
     @State private var addedHere: Set<String> = []
     @State private var selection: Set<ModelsTreeNode.ID> = []
@@ -213,7 +215,15 @@ struct ModelsPaneView: View {
             } else {
                 ContentUnavailableView("Open a project to find models for its steps.", systemImage: "magnifyingglass")
             }
-        case .table: table
+        case .table:
+            VStack(spacing: 0) {
+                table
+                if item == .allModels {
+                    Divider()
+                    ModelsReviewedNamesView(model: reviewedNames)
+                        .task { await reviewedNames.load(using: (libraryManager.openLibraries.first ?? libraryManager.globalLibrary)?.ficheroClient) }
+                }
+            }
         }
     }
 }
