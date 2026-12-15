@@ -292,7 +292,7 @@ def test_with_a_lock_per_build_runner_two_entries_build_at_once_and_one_entry_st
 
 def test_with_a_lock_per_build_runner_a_test_run_also_holds_the_accounts_test_host_lock_and_a_compile_does_not(tmp_path, monkeypatch):
     """#7762: the Swift tests are hosted by the app (one bundle id, one app-support folder, one GUI session per account), so two gate
-    dirs of one account compile side by side and run their tests one at a time, under `fichero-test-host.lock` beside the gate dirs."""
+    dirs of one account compile side by side and run their tests one at a time, under `test-host.lock` beside the gate dirs."""
     fake = Fake(monkeypatch, tmp_path)
     cfg = check_tool.replace(_two(tmp_path), build_remote=f"imac:{LOGICAL}", build_tree="")
     test = ("xcodebuild", "-scheme", "S", "-derivedDataPath", "derived", "test-without-building")
@@ -300,14 +300,14 @@ def test_with_a_lock_per_build_runner_a_test_run_also_holds_the_accounts_test_ho
     outer = shlex.split(dict(fake.argvs)["test"][-1])
     assert outer[3] == f"{REAL}/heavy.lock", "the gate dir's own lock first"
     inner = shlex.split(outer[4])
-    assert inner[0] == f"{REAL}/venv/bin/python" and inner[3] == "/Volumes/Ext Disk/fichero-test-host.lock", "then the account's test-host lock, beside its gate dirs"
+    assert inner[0] == f"{REAL}/venv/bin/python" and inner[3] == "/Volumes/Ext Disk/test-host.lock", "then the account's test-host lock, beside its gate dirs"
     assert "test-without-building" in shlex.split(inner[4])
     fake.argvs.clear()
     assert check_tool._remote_build(tmp_path, cfg, (*test[:-1], "build-for-testing"), "test", reuse=False)["ok"]
-    assert "fichero-test-host.lock" not in dict(fake.argvs)["test"][-1], "a compile takes only its gate dir's lock"
+    assert "test-host.lock" not in dict(fake.argvs)["test"][-1], "a compile takes only its gate dir's lock"
     fake.argvs.clear()
     assert check_tool._remote_build(tmp_path, check_tool.replace(cfg, build_lock_per_runner=False), test, "test", reuse=False)["ok"]
-    assert "fichero-test-host.lock" not in dict(fake.argvs)["test"][-1], "off: as before"
+    assert "test-host.lock" not in dict(fake.argvs)["test"][-1], "off: as before"
 
 
 def test_with_a_lock_per_build_runner_the_mac_and_ios_builds_each_hold_their_own_trees_lock(tmp_path, monkeypatch):

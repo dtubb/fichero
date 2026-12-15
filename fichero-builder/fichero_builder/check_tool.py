@@ -2406,7 +2406,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
 
 
 WORKER_TEST = "worker-test"
-TEST_HOST_LOCK = "fichero-test-host.lock"  # beside an account's gate dirs: one app-hosted test run at a time per account (build_lock_per_runner)
+TEST_HOST_LOCK = "test-host.lock"  # beside an account's gate dirs: one app-hosted test run at a time per account (build_lock_per_runner)
 WORKER_SUITE = re.compile(r"^[\w.+-]+/[\w.+-]+$")
 
 
