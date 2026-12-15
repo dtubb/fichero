@@ -8,7 +8,9 @@ Router is mounted at "/api/migrations" with no own prefix (the doubled
 """
 
 from unittest.mock import MagicMock, patch
-from datetime import datetime
+from datetime import datetime, timezone
+
+from fichero_server.db.migrations.runner import MigrationResult, MigrationStatus
 
 
 # ---------------------------------------------------------------------------
@@ -22,21 +24,14 @@ def _make_migration_result(
     name: str = "migrate_claims_to_multi_source",
     status: str = "completed",
     migrated: int = 5,
-) -> MagicMock:
-    result = MagicMock()
-    result.migration_name = name
-    result.status = MagicMock(value=status)
-    result.migrated = migrated
-    result.skipped = 0
-    result.failed = 0
-    result.dry_run = False
-    result.audit_id = "audit-1"
-    result.error_message = None
-    result.started_at = datetime.now()
-    result.completed_at = datetime.now()
-    result.duration_ms = 100
-    result.details = {}
-    return result
+) -> MigrationResult:
+    return MigrationResult(
+        migration_name=name,
+        status=MigrationStatus(status),
+        migrated=migrated,
+        audit_id="audit-1",
+        completed_at=datetime.now(timezone.utc),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -70,7 +65,8 @@ class TestRunMigration:
     def test_run_dry_run(self, client):
         result = _make_migration_result()
         with patch("fichero_server.api.routes.system.migrations.MigrationRunner") as MockRunner:
-            MockRunner.return_value.migrate_claims_to_multi_source.return_value = result
+            MockRunner.return_value.run_command.return_value = result
+            MockRunner.return_value.mutations = []
             r = client.post(f"{BASE}/run", json={
                 "command": "migrate_claims_to_multi_source",
                 "dry_run": True,
@@ -83,7 +79,8 @@ class TestRunMigration:
     def test_run_backfill(self, client):
         result = _make_migration_result("backfill_claim_source_metadata")
         with patch("fichero_server.api.routes.system.migrations.MigrationRunner") as MockRunner:
-            MockRunner.return_value.backfill_claim_source_metadata.return_value = result
+            MockRunner.return_value.run_command.return_value = result
+            MockRunner.return_value.mutations = []
             r = client.post(f"{BASE}/run", json={
                 "command": "backfill_claim_source_metadata",
                 "dry_run": True,
@@ -93,7 +90,8 @@ class TestRunMigration:
     def test_run_repair(self, client):
         result = _make_migration_result("repair_orphaned_claim_links")
         with patch("fichero_server.api.routes.system.migrations.MigrationRunner") as MockRunner:
-            MockRunner.return_value.repair_orphaned_claim_links.return_value = result
+            MockRunner.return_value.run_command.return_value = result
+            MockRunner.return_value.mutations = []
             r = client.post(f"{BASE}/run", json={
                 "command": "repair_orphaned_claim_links",
                 "dry_run": True,
@@ -114,7 +112,8 @@ class TestRunMigration:
         result.status = MigrationStatus.failed
         result.error_message = "synthetic RTF repair failure"
         with patch("fichero_server.api.routes.system.migrations.MigrationRunner") as MockRunner:
-            MockRunner.return_value.repair_rtf_escapes.return_value = result
+            MockRunner.return_value.run_command.return_value = result
+            MockRunner.return_value.mutations = []
             r = client.post(f"{BASE}/run", json={
                 "command": "repair_rtf_escapes",
                 "dry_run": False,
@@ -129,7 +128,8 @@ class TestRunMigration:
         result = _make_migration_result("repair_rtf_escapes", status="completed")
         result.status = MigrationStatus.completed
         with patch("fichero_server.api.routes.system.migrations.MigrationRunner") as MockRunner:
-            MockRunner.return_value.repair_rtf_escapes.return_value = result
+            MockRunner.return_value.run_command.return_value = result
+            MockRunner.return_value.mutations = []
             r = client.post(f"{BASE}/run", json={
                 "command": "repair_rtf_escapes",
                 "dry_run": False,
