@@ -112,6 +112,40 @@ def test_continue_arms_the_count_from_the_held_pages(lib):
     assert (state["done"], state["total"]) == (0, 4)
 
 
+def _held_with_thumbnails_made(db, library, docs, made):
+    jobs.load_kinds()
+    manager.resume_pending_derivatives(db, library)
+    for doc in docs[:made]:  # the thumbnail landed before the quit; the page still waits for its embed
+        db.execute("UPDATE jobs SET state = 'done', reason = NULL WHERE kind = 'thumbnail' AND subject = ?", [doc.id])
+
+
+def test_continue_counts_from_the_thumbnails_already_made(lib, monkeypatch):
+    db, library = lib
+    monkeypatch.setattr(derivatives, "_counted_at_thumbnail", set())
+    docs = _pending(db, 4)
+    _held_with_thumbnails_made(db, library, docs, 2)
+
+    jobs.continue_after_quit(db, None)
+
+    state = derivatives._progress[derivatives._key(library)]
+    assert (state["done"], state["total"]) == (2, 4)
+    # the embed that follows does not count these pages a second time
+    assert derivatives._counted_at_thumbnail == {docs[0].id, docs[1].id}
+
+
+def test_continue_with_every_thumbnail_made_arms_no_count(lib, monkeypatch):
+    db, library = lib
+    monkeypatch.setattr(derivatives, "_counted_at_thumbnail", set())
+    docs = _pending(db, 3)
+    _held_with_thumbnails_made(db, library, docs, 3)
+
+    jobs.continue_after_quit(db, None)
+
+    # the queue ends when its last thumbnail lands; with all of them made there is nothing left to count
+    assert derivatives._key(library) not in derivatives._progress
+    assert derivatives._counted_at_thumbnail == set()
+
+
 def test_a_page_whose_thumbnail_job_finished_while_the_page_is_pending_gets_no_second_thumbnail_row(lib):
     db, library = lib
     docs = _pending(db, 2)
