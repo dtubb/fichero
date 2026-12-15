@@ -191,4 +191,79 @@ final class ModelsWindowStore {
             errorMessage = "Could not \(kept ? "bookmark" : "remove the bookmark of") \(candidate.name): \(error.localizedDescription)"
         }
     }
+
+    // MARK: - Load, Unload and Run Settings of one model (`models.manage.load-and-unload`, `models.run-settings.per-model`, #6588)
+
+    /// Load one model into memory (`POST /api/activity/models/load`). True once it is held; else `errorMessage` has the engine's words.
+    @discardableResult
+    func load(_ row: ActivityModelEntry) async -> Bool {
+        let body = Components.Schemas.ModelHoldBody(id: row.id)
+        do {
+            switch try await client.api.loadModelApiActivityModelsLoadPost(.init(body: .json(body))) {
+            case .ok(let held): return finishHold(held: try held.body.json.loaded, words: nil, row: row, verb: "load")
+            case .notFound(let refusal): return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "load")
+            case .conflict(let refusal): return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "load")
+            case .unprocessableContent(let refusal): return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "load")
+            case .undocumented(let code, _): return finishHold(held: false, words: "HTTP \(code)", row: row, verb: "load")
+            }
+        } catch {
+            return finishHold(held: false, words: error.localizedDescription, row: row, verb: "load")
+        }
+    }
+
+    /// Unload one model (`POST /api/activity/models/unload`). True once it is let go; else `errorMessage` has the engine's words.
+    @discardableResult
+    func unload(_ row: ActivityModelEntry) async -> Bool {
+        let body = Components.Schemas.ModelHoldBody(id: row.id)
+        do {
+            switch try await client.api.unloadModelApiActivityModelsUnloadPost(.init(body: .json(body))) {
+            case .ok(let held): return finishHold(held: !(try held.body.json.loaded), words: nil, row: row, verb: "unload")
+            case .notFound(let refusal): return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "unload")
+            case .conflict(let refusal): return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "unload")
+            case .unprocessableContent(let refusal): return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "unload")
+            case .undocumented(let code, _): return finishHold(held: false, words: "HTTP \(code)", row: row, verb: "unload")
+            }
+        } catch {
+            return finishHold(held: false, words: error.localizedDescription, row: row, verb: "unload")
+        }
+    }
+
+    private func finishHold(held: Bool, words: String?, row: ActivityModelEntry, verb: String) -> Bool {
+        errorMessage = held ? nil : "Could not \(verb) \(row.name): \(words ?? "the model is not \(verb == "load" ? "held" : "let go")")"
+        return held
+    }
+
+    /// One model's run settings, each knob of its kind with its bounds (`GET /api/activity/models/run-settings`); nil with
+    /// `errorMessage` set when the engine refuses.
+    func runSettings(of row: ActivityModelEntry) async -> Components.Schemas.ModelRunSettingsResponse? {
+        do {
+            switch try await client.api.getModelRunSettingsApiActivityModelsRunSettingsGet(query: .init(id: row.id)) {
+            case .ok(let answer): errorMessage = nil; return try answer.body.json
+            case .notFound(let refusal): errorMessage = try refusal.body.json.detail.sentence
+            case .unprocessableContent(let refusal): errorMessage = (try? refusal.body.json)?.detail?.description ?? "Validation error"
+            case .undocumented(let code, _): errorMessage = "Could not read the run settings (HTTP \(code))"
+            }
+        } catch {
+            errorMessage = "Could not read the run settings of \(row.name): \(error.localizedDescription)"
+        }
+        return nil
+    }
+
+    /// Keep a model's run settings (`PUT /api/activity/models/run-settings`); a null value puts that knob on Auto, so Reset to Auto
+    /// sends every knob null. The answer is the settings now kept; nil with `errorMessage` set when the engine refuses.
+    func setRunSettings(of row: ActivityModelEntry, values: [String: (any Sendable)?]) async -> Components.Schemas.ModelRunSettingsResponse? {
+        do {
+            let body = Components.Schemas.ModelRunSettingsBody(
+                id: row.id, values: .init(additionalProperties: try OpenAPIObjectContainer(unvalidatedValue: values)))
+            switch try await client.api.putModelRunSettingsApiActivityModelsRunSettingsPut(.init(body: .json(body))) {
+            case .ok(let answer): errorMessage = nil; return try answer.body.json
+            case .notFound(let refusal): errorMessage = try refusal.body.json.detail.sentence
+            case .unprocessableContent(let refusal): errorMessage = try refusal.body.json.detail.sentence
+            case .undocumented(let code, _): errorMessage = "Could not keep the run settings (HTTP \(code))"
+            }
+        } catch {
+            errorMessage = "Could not keep the run settings of \(row.name): \(error.localizedDescription)"
+        }
+        return nil
+    }
 }

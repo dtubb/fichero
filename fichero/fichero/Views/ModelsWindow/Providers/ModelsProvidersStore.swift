@@ -181,6 +181,36 @@ final class ModelsProvidersStore {
         }
     }
 
+    /// The probe of a provider's account, kept for its row (`models.row.account-from-a-probe`, #6588); a failed probe says why in `failure`.
+    private(set) var accounts: [String: Components.Schemas.ProviderAccountResponse] = [:]
+    /// What the search over the cloud providers' model lists found, with the providers it could not read.
+    private(set) var cloudSearch: Components.Schemas.CloudModelSearchResponse?
+
+    func probe(type: String) async {
+        do {
+            accounts[type] = try await service.probeAccount(providerType: type)
+        } catch where error.isCancellationError {
+            return
+        } catch {
+            alert = Refusal(title: "The account could not be probed", why: error.inWords)
+        }
+    }
+
+    /// Reads the answer the engine kept from the last probe, without a new round trip.
+    func readAccount(type: String) async {
+        if let kept = try? await service.keptAccount(providerType: type) { accounts[type] = kept }
+    }
+
+    func searchCloud(_ text: String, refresh: Bool = false) async {
+        do {
+            cloudSearch = try await service.searchCloudModels(text, refresh: refresh)
+        } catch where error.isCancellationError {
+            return
+        } catch {
+            alert = Refusal(title: "The search could not run", why: error.inWords)
+        }
+    }
+
     /// One row changed in place (#4824): the list is never read again for a change the window made itself.
     private func update(_ type: String, _ change: (ModelsProviderRules.Row) -> ModelsProviderRules.Row) {
         if let index = rows.firstIndex(where: { $0.type == type }) { rows[index] = change(rows[index]) }

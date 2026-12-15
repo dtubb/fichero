@@ -512,6 +512,45 @@ extension ProviderAPIService {
         }
     }
 
+    // MARK: - Account and cloud model search (#6588)
+
+    /// Probe a provider's account with its key (`POST /api/providers/{provider_type}/probe`): ready, needs a key or not reachable,
+    /// with balance and limits where its API offers them.
+    func probeAccount(providerType: String) async throws -> Components.Schemas.ProviderAccountResponse {
+        switch try await client.api.probeProviderAccountApiProvidersProviderTypeProbePost(path: .init(providerType: providerType)) {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            throw ProviderAPIServiceError.validationError((try? error.body.json)?.detail?.description ?? "Validation error")
+        case .undocumented(let statusCode, _):
+            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        }
+    }
+
+    /// The account answer the engine kept from the last probe (`GET /api/providers/{provider_type}/account`).
+    func keptAccount(providerType: String) async throws -> Components.Schemas.ProviderAccountResponse {
+        switch try await client.api.getProviderAccountApiProvidersProviderTypeAccountGet(path: .init(providerType: providerType)) {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            throw ProviderAPIServiceError.validationError((try? error.body.json)?.detail?.description ?? "Validation error")
+        case .undocumented(let statusCode, _):
+            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        }
+    }
+
+    /// Search the cloud providers' model lists by name or id (`GET /api/providers/search/cloud-models`).
+    func searchCloudModels(_ text: String, refresh: Bool = false) async throws -> Components.Schemas.CloudModelSearchResponse {
+        switch try await client.api.searchCloudModelsApiProvidersSearchCloudModelsGet(query: .init(q: text, refresh: refresh)) {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            throw ProviderAPIServiceError.validationError((try? error.body.json)?.detail?.description ?? "Validation error")
+        case .undocumented(let statusCode, _):
+            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        }
+    }
+
     // MARK: - Provider References (Library-scoped)
 
     /// List provider references for the current library
