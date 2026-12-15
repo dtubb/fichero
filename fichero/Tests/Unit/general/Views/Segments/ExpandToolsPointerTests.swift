@@ -40,7 +40,7 @@ final class ExpandToolsPointerTests: XCTestCase {
         let events = [
             PreviewPointerEvent(phase: .pressed, point: CGPoint(x: start.0, y: start.1), shift: false, clickCount: 1),
             PreviewPointerEvent(phase: .dragged, point: CGPoint(x: end.0, y: end.1), shift: false, clickCount: 1),
-            PreviewPointerEvent(phase: .released, point: CGPoint(x: end.0, y: end.1), shift: false, clickCount: 1),
+            PreviewPointerEvent(phase: .released, point: CGPoint(x: end.0, y: end.1), shift: false, clickCount: 1)
         ]
         for event in events {
             feed.publish(event)
