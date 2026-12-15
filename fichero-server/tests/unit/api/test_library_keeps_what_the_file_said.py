@@ -12,6 +12,7 @@ stored as a `word`, and a PAGE export that invents regions for lines that had on
 
 from __future__ import annotations
 
+import os
 from collections import Counter
 from pathlib import Path
 
@@ -201,8 +202,9 @@ def test_the_as_written_order_walks_the_page_exactly_as_file_position_does(db, p
     """The order and the text must be one sequence: walking the as-written order (depth first, each
     level by position) visits the segments in exactly `file_position` order, on a two-column page, a
     vertical page and the densest real page. The Cherokee Phoenix p. 2 is the local corpus's (public
-    domain, not vendored), so it runs where that folder exists."""
-    if not path.exists():
+    domain, not vendored), so it runs where that folder is readable: under another user the path
+    raises PermissionError from `Path.exists()`, which `os.access` answers as False."""
+    if not os.access(path, os.R_OK):
         pytest.skip(f"{path.name} is in the local corpus only")
     from fichero_server.models.reading_orders import ReadingOrder, ReadingOrderEntry
 
