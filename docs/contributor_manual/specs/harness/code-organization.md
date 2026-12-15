@@ -523,7 +523,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
 - `code-org.core.train-skips-hosted` [GAP] — A train whose Swift diff lies wholly under the two packages
   runs `swift test` and a compile-only `build-for-testing` of `FicheroTests`, not the hosted run; the full hosted run
   stays on every other train and nightly, so a package change that breaks a hosted test's behaviour surfaces by the next
-  nightly at the latest (manager's ruling 2026-12-06, on the owner's goal of the same safety with less compute) (#1944). Built: (#7516) `check_tool.swift_diff_in_packages_only` and the train skip the hosted run for such a diff; test_swift_core_rung.py proves `swift_diff_in_packages_only`; the one train.py line that calls it has no test. Not built: the compile-only `build-for-testing` of `FicheroTests` in its place. Test (to write): the Builder pytest of that compile-only run (a train whose Swift diff lies wholly under the two packages gets `swift test` and a compile-only `build-for-testing` and no hosted run; any other train keeps the hosted run).
+  nightly at the latest (manager's ruling 2026-12-06, on the owner's goal of the same safety with less compute) (#1944). Test (to write): the Builder pytest for the train rule (a train whose Swift diff lies wholly under the two packages gets `swift test` and a compile-only `build-for-testing` and no hosted run; any other train keeps the hosted run).
 - `code-org.core.one-import-line` [GAP] — A move edits the moved files and nothing that calls them. The target sees
   the package through one line, `@_exported import FicheroCore`, in one file (`CoreModule`, under `App/`), and
   `FicheroTests` the same way (it imports the module and does not link the product; its symbols come from the host app,

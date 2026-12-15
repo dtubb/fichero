@@ -3688,12 +3688,6 @@ def swift_core_required(changed: list[str], packages: list[str]) -> bool:
     return any(f == SWIFT_CORE_RESOLVED or f.startswith(tuple(p + "/" for p in packages)) for f in changed)
 
 
-def swift_diff_in_packages_only(changed: list[str], packages: list[str]) -> bool:
-    """code-org.core.train-skips-hosted: a train whose Swift files all lie under a local package (and are at least one) does not need the hosted run."""
-    swift = [f for f in changed if f.endswith(".swift")]
-    return bool(swift) and all(f.startswith(tuple(p + "/" for p in packages)) for f in swift)
-
-
 def swift_core_argv(package: str) -> tuple:
     """`swift test` on one package: the committed pins only (no resolve), one build folder per runner under its gate dir, outside the checked
     tree and never removed by the rung. No Xcode build tool, no -destination, no TEST_HOST: nothing here needs a screen session."""
