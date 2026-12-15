@@ -137,12 +137,14 @@ and three of them are also **spring-loaded**: hold the key for a stroke, let go,
 
 | Tool | Key | Spring-loaded | What a drag does |
 |---|---|---|---|
-| Select | V, Esc | — | band (marquee); ⌃-drag lasso; ⌥-drag draws a new box; drag on a selected shape moves it; drag a handle reshapes |
+| Select | Esc | — | band (marquee); ⌃-drag lasso; ⌥-drag draws a new box; drag on a selected shape moves it; drag a handle reshapes |
 | Select Brush | B | hold B | paints a selection mask; ⌥ subtracts; `[` `]` size |
 | Knife | K | hold K | one stroke cuts every line it crosses |
 | Marker | M | hold M | freehand outline (closed) or baseline (open), simplified on release |
 | Line Brush (the Paintbrush) | P | — | paints a polygon along the ink; width on a slider, pressure optional |
 | Order | O | — | click segments in sequence to set the reading order |
+| Expand Vertically | V | — | a drag over the selection moves the top or bottom edge only (`segment-editor.expand-one-axis`) |
+| Expand Horizontally | H | — | a drag over the selection moves the left or right edge only |
 | Shape (box / polygon / baseline by points) | S | — | the umbrella's one Shape tool, unchanged (`source.editor.draw-shapes`) |
 
 Space held pans in any tool. The Pencil's double-tap switches between the current tool and
@@ -779,13 +781,14 @@ See section 7.2 below for what exists. The design:
   and Select empty, another tool or its key moves the choice, putting it down returns to Select
   (`fichero/Tests/Unit/general/Views/Preview/SegmentToolChoiceTests.swift`). *Not built:* a test that reads the highlight
   from the toolbar itself. Needs an on-screen check.
-- `segment-editor.expand-one-axis` — **[PARTIAL]** (#6735; app) owner ruling 2026-11-21: dragging a handle with ⇧ held changes
+- `segment-editor.expand-one-axis` — **[PARTIAL]** (#6735; app) owner rulings 2026-11-21 and 2026-12-15 (Shift-drag stays the main gesture; add the tools and keys): dragging a handle with ⇧ held changes
   one axis, chosen by the way the drag first moves; the other edges stay; without ⇧ the drag is as before; one undoable move; lines
   and regions both. *Built note (needs an on-screen check):* `BoxResize.axis`, `resized(axis:)` and `handleResize`;
-  `fichero/Tests/Unit/general/Views/Segments/ShiftDragOneAxisTests.swift`. The tools and keys below stay **[PROPOSED]** (open choice
-  for the owner: tools plus keys, or only one of them): a way to expand a segment only vertically or only horizontally. Proposed, A: two tools, Expand Vertically (V) and
-  Expand Horizontally (H); dragging over a segment changes only that axis with the other edges locked; a click grows that axis
-  to fit the ink (snapping to the page's text); Shift applies it to every selected segment. Proposed, C: keys on a selection,
+  `fichero/Tests/Unit/general/Views/Segments/ShiftDragOneAxisTests.swift`. *Built 2026-12-15:* the two tools, Expand Vertically (V)
+  and Expand Horizontally (H), in the tool row and chosen by their keys (`SegmentFlagTool.expandVertical`, `.expandHorizontal`,
+  `BoxResize.expandHandle`): a drag over the selection moves the edge nearest the press along that axis only, the other edges locked,
+  one undoable commit; `fichero/Tests/Unit/general/Views/Segments/ExpandToolsTests.swift` (tool logic; not run in the app, needs an
+  on-screen check). *Not built:* a click that grows the axis to fit the ink. Still **[PROPOSED]**, C: keys on a selection,
   ⌥↑ and ⌥↓ for height and ⌥← and ⌥→ for width, 1 px a press (10 px with Shift), working on many lines at once. Edge handles
   that move one axis with ⌥-drag are left out as fiddly on small line boxes. Saved and undoable; a test per gesture.
 - `segment-editor.edges-drag-and-say-so` — **[PARTIAL]** (#6735; app) an edge of a box is grabbed anywhere along its length (a corner first), in
