@@ -36,7 +36,7 @@ import re
 import sys
 import tempfile
 
-from _check_floor import require_scan_floor
+from _check_floor import require_reasoned_allowlist, require_scan_floor
 from pathlib import Path
 from _scan_files import scan_rglob
 
@@ -296,6 +296,7 @@ def _self_test() -> int:
 
 
 def main() -> int:
+    require_reasoned_allowlist(KNOWN_SHARED_STATE, "check_folder_organization waivers")
     if any(arg in ("-h", "--help") for arg in sys.argv[1:]):
         print(__doc__)
         return 0

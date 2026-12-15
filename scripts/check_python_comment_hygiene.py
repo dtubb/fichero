@@ -30,7 +30,7 @@ import hashlib
 import re
 import sys
 
-from _check_floor import require_scan_floor
+from _check_floor import require_reasoned_allowlist, require_scan_floor
 from pathlib import Path
 from _scan_files import scan_rglob
 
@@ -139,6 +139,7 @@ def scan(src_dir: Path = SRC_DIR) -> dict[str, str]:
 
 
 def main() -> int:
+    require_reasoned_allowlist(KNOWN_VIOLATIONS, "check_python_comment_hygiene waivers")
     if any(arg in ("-h", "--help") for arg in sys.argv[1:]):
         print(__doc__)
         return 0

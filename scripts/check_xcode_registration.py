@@ -33,7 +33,7 @@ from __future__ import annotations
 import re
 import sys
 
-from _check_floor import require_scan_floor
+from _check_floor import require_reasoned_allowlist, require_scan_floor
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from _scan_files import scan_rglob
@@ -351,6 +351,7 @@ def scan(
 
 
 def main() -> int:
+    require_reasoned_allowlist(KNOWN_VIOLATIONS, "check_xcode_registration waivers")
     if any(arg in ("-h", "--help") for arg in sys.argv[1:]):
         print(__doc__)
         return 0
