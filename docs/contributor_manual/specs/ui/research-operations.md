@@ -27,7 +27,7 @@
 2. **Read and extract run on Staged imports** before the person's Accept. What they produce is held as proposed, and
    a Reject removes it.
 3. **Only the catalogues listed in the approved brief are scripted.** One the agent finds by itself becomes a question.
-4. **Caps for the pilot: 5 USD a run and 20 USD a day.**
+4. **Cap for the pilot: 10 USD in total.**
 5. **Cloud reading is set per library** (cloud allowed, or local only), and the agent obeys.
 6. **The held-out set is one in ten of the person's decisions, chosen silently.**
 7. **The agent has an editor account on the one pilot library only**, and every staged import waits for the
@@ -293,8 +293,8 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   question, not a failure. A run whose driver reports no cost is also held to a step count per run and per day, so a
   cap always stops it. *Test (to write):* test_research_caps.py (the step that would pass the run cap does not start;
   the day cap holds across an inside and an outside run; a driver with no cost stops at the step count).
-- `research.ops.caps.the-pilot-is-five-and-twenty` — **[GAP]** (#2073 → #6994) the pilot's brief sets 5 USD a run and
-  20 USD a day, and the builder's project configuration for the pilot carries the same two figures, so the cap holds
+- `research.ops.caps.the-pilot-is-ten-in-total` — **[GAP]** (#2073 → #6994) the pilot's brief sets one cap of 10 USD in
+  total for the pilot, and the builder's project configuration for the pilot carries the same figure, so the cap holds
   on whichever side counts first. *Test (to write):* test_pilot_brief_caps.py (the pilot brief's lint refuses other
   figures until the person changes the ruling in the brief).
 - `research.ops.cloud.the-library-decides` — **[PARTIAL]** (#5368 → #6993) every model call a research step makes
@@ -491,11 +491,11 @@ steps it says so and waits for it; it does not file that work twice.
 ### Stage 0 — The pilot today, driven from outside by the builder (no product code)
 
 #### Step 0.1 — The pilot's brief, the builder's allowlist and the two caps
-- Behaviours: `research.ops.driver.the-pilot-is-driven-by-the-builder`, `research.ops.caps.the-pilot-is-five-and-twenty`
+- Behaviours: `research.ops.driver.the-pilot-is-driven-by-the-builder`, `research.ops.caps.the-pilot-is-ten-in-total`
 - Tests: test_pilot_policy_allowlist.py, test_pilot_brief_caps.py
 - Size: S
 
-The builder's project configuration for the pilot (policy allowlist, 5 USD a run and 20 a day, the scriptable
+The builder's project configuration for the pilot (policy allowlist, 10 USD in total, the scriptable
 catalogues as the brief lists them), the brief written by hand in this spec's shape and approved by the owner, a new
 pilot library. Configuration and a brief, in the builder's own tree; nothing in the app or the engine.
 
