@@ -2646,8 +2646,14 @@ class TestLibraryLinkBackfill:
         db = Database(db_path)
         try:
             project = ResearchProject(name="Reopen Workspace")
-            db.save(project)
-            db._execute("DELETE FROM documents WHERE id = $id", {"id": project.id})
+            # A row from before the folder was the one record: written to the old table directly.
+            table = db._sql_table_name(ResearchProject)
+            data = db._dump_row(project)
+            cols = list(data)
+            db._execute(
+                f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join('$' + c for c in cols)})",
+                data,
+            )
             assert db.get(Document, project.id) is None
             db.close()
 

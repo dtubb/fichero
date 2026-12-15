@@ -143,6 +143,9 @@ enum CompactShellRoute: Equatable {
     /// Compact non-library mode (chat, workflows, activity, …): the mode owns
     /// the full content area itself, no preview split.
     case modeContent
+    /// Compact research folder: the folder drills to its Plan (#6965). The
+    /// folder's Items stay the list; the step is where the drill starts.
+    case researchPlan(CompactPlanStep)
 }
 
 /// Pure routing policy for the compact (iPhone-width) center content. Replaces
@@ -153,7 +156,8 @@ enum CompactShellPolicy {
     static func route(
         horizontalSizeClass: UserInterfaceSizeClass?,
         appViewMode: AppViewMode,
-        isEntitySelection: Bool
+        isEntitySelection: Bool,
+        isResearchFolder: Bool = false
     ) -> CompactShellRoute {
         guard ContentView.shouldUseCompactNavigationFlow(
             horizontalSizeClass: horizontalSizeClass
@@ -164,6 +168,7 @@ enum CompactShellPolicy {
         case .library:
             // The entities browser is a non-reader library selection — it owns
             // its own content (the KG browser), so it takes the mode path.
+            if isResearchFolder { return .researchPlan(CompactPlanSteps.openPlan()) }
             return isEntitySelection ? .modeContent : .libraryReader
         case .chat, .comparison, .workflow, .chain, .batches,
              .automation, .schedule, .trigger, .activity:
