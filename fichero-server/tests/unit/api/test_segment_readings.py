@@ -42,7 +42,6 @@ from fichero_server.models import (
     ReadingChoice,
     Status,
 )
-from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import ProvenanceKind
 from fichero_server.api.routes.document.segment_readings import readings_of_segment
 from fichero_server.models.readings import CountingBasis, legacy_reading_segment_id

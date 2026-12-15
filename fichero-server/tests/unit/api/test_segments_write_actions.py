@@ -1364,7 +1364,7 @@ class TestCreateRefusesADeadPassOrParent:
 
     def test_create_many_with_one_bad_item_refuses_the_whole_call_writes_none(self, client, db):
         doc = _make_doc(db)
-        pass_body = _create_pass(client, doc.id)
+        _create_pass(client, doc.id)
         other_pass = _create_pass(client, doc.id, name="other-pass")
         delete_response = client.delete(f"/api/segments/passes/{other_pass['id']}")
         assert delete_response.status_code == 200, delete_response.text
