@@ -217,6 +217,12 @@ extension EntityService {
         try await endpointData(path: "/api/kg/rebuild", method: "POST", jsonBody: body)
     }
 
+    /// The entity's readable paragraph, composed by the engine from its statements (#4852).
+    func entityReadable(_ entityId: String) async throws -> ReadableEntry {
+        let data = try await endpointData(path: "/api/kg/entities/\(entityId)/readable")
+        return try ReadableEntry.decode(data)
+    }
+
     func renderKGParagraph(_ body: [String: Any]) async throws -> Data {
         try await endpointData(path: "/api/kg/render/paragraph", method: "POST", jsonBody: body)
     }
