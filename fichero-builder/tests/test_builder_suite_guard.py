@@ -37,6 +37,8 @@ def test_rerun_files_places_a_builder_test_id_whatever_dirs_the_diff_maps_to(tmp
 
 import subprocess  # noqa: E402
 
+import pytest  # noqa: E402
+
 
 from fichero_builder import builder_suite, queue  # noqa: E402
 
@@ -131,3 +133,43 @@ def test_the_tick_starts_the_live_watch_on_a_change_and_the_canary_once_an_hour(
 def test_the_loop_calls_the_builder_suite_watch_each_tick():
     src = (Path(__file__).resolve().parents[1] / "fichero_builder" / "queue.py").read_text()
     assert "_safe(builder_suite.tick, root)" in src
+
+
+# --- item 4: no builder test reads the real clock against fixed fixture dates ---------------------------------------------------
+
+def _guard():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("wallclock_guard", ROOT / "scripts" / "check_no_wallclock_fixtures.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.mark.parametrize("body", [
+    'def test_a():\n    day = "2026-11-28"\n    assert time.strftime("%Y-%m-%d") != day\n',
+    'TODAY = "2026-11-28"\n\ndef test_a():\n    assert eta.estimate([], TODAY)["today"] == dt.date.today().isoformat()\n',
+    "def test_a():\n    d = date(2026, 11, 28)\n    assert datetime.now() > d\n",
+])
+def test_the_guard_names_a_test_that_reads_the_real_clock_against_a_fixed_date(tmp_path, body):
+    f = tmp_path / "test_x.py"
+    f.write_text(body)
+    assert [n for _l, n in _guard().offenders(f)] == ["test_a"]
+    assert _guard().main([str(tmp_path)]) == 1
+
+
+@pytest.mark.parametrize("body", [
+    'def test_a(monkeypatch):\n    monkeypatch.setattr(time, "strftime", lambda f: "2026-11-28")\n    assert time.strftime("%Y") and "2026-11-28"\n',
+    'def test_a():\n    assert f(now=1.0, day="2026-11-28") and time.strftime("%Y")\n',
+    'def test_a():\n    """2026-11-28: the day it broke."""\n    assert time.strftime("%Y-%m-%d")\n',
+    'def test_a():\n    t = time.mktime((2026, 11, 28, 12, 0, 0, 0, 0, -1))\n    assert time.strftime("%Y-%m-%d", time.localtime(t)) == "2026-11-28"\n',
+    'def test_a():\n    assert x == 1, "2026-12-04: it broke"\n    assert time.strftime("%Y")\n',
+])
+def test_a_pinned_clock_a_passed_in_date_or_a_date_in_prose_is_not_flagged(tmp_path, body):
+    f = tmp_path / "test_x.py"
+    f.write_text(body)
+    assert _guard().offenders(f) == []
+
+
+def test_the_guard_reads_a_missing_dir_as_an_error_and_the_real_builder_tests_are_clean(tmp_path):
+    assert _guard().main([str(tmp_path / "nope")]) == 2
+    assert _guard().scan([ROOT / "fichero-builder" / "tests"]) == []
