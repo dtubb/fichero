@@ -12,3 +12,4 @@ close #7519 done : rules 3-6 of check_folder_organization and check_swift_one_ty
 close #7523 done : no alias module remains under api/routes and the placement guard bans a new one
 close #7509 duplicate #7546 : same step 6.6
 close #7511 duplicate #7548 : same step 6.8
+close #7517 done : check_file_placement has --self-test and --since, is in harness.toml since_guards, and is proved by test_check_file_placement and test_guard_inputs
