@@ -16,6 +16,7 @@ enum ActionVerbRows2 {
         "entity restore": "entity.restore",
         "entity split": "entity.split",
         "entity take back run": "entity.take_back_run",
+        "entity unlink authority": "entity.unlink_authority",
         "entity unmerge": "entity.unmerge",
         "entity update": "entity.update",
         "entity withdraw geometry": "entity.withdraw_geometry",
