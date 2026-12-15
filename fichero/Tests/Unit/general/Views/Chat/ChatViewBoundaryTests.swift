@@ -80,6 +80,35 @@ final class ChatViewBoundaryTests: XCTestCase {
         )
     }
 
+    // MARK: - #4798: pins for what the chat surface already is
+
+    /// `research.one-surface-named-research`: the chat is one surface with two views.
+    func testChatSurfaceIsOneSurfaceWithConversationAndScope() {
+        XCTAssertEqual(ChatSurfaceTab.allCases.map(\.title), ["Conversation", "Scope"])
+    }
+
+    /// `research.knowledge-tab-not-browsable` and `research.compare-folds-into-chat`:
+    /// the chat view mounts no Compare or Knowledge view; knowledge shows as one
+    /// line of reference counts.
+    func testChatViewMountsNoCompareAndKnowledgeIsACountLine() throws {
+        let source = try Self.appSource("Views/Chat/ChatView.swift")
+        XCTAssertFalse(source.contains("ModelComparisonView"))
+        XCTAssertFalse(source.contains("KnowledgeTab"))
+        XCTAssertTrue(source.contains("ConversationKnowledgeSummary.summarize(currentConversation)"))
+        XCTAssertTrue(source.contains("claim references"))
+    }
+
+    /// `research.browser-pane-trust-boundary`: the pane's one call into the
+    /// library side is the audited `browserSave`; it holds no library or graph service.
+    func testResearchBrowserPaneOnlyCrossingIsBrowserSave() throws {
+        let source = try Self.appSource("Views/Chat/Research/ResearchBrowserPane.swift")
+        XCTAssertEqual(source.components(separatedBy: "researchService.").count - 1, 1)
+        XCTAssertTrue(source.contains("researchService.browserSave("))
+        for forbidden in ["documentStore", "libraryService", "knowledgeService", "ClaimStore", "EntityStore", "DocumentService"] {
+            XCTAssertFalse(source.contains(forbidden), forbidden)
+        }
+    }
+
     private static func appSource(_ relativePath: String) throws -> String {
         let url = try AppSource.root().appendingPathComponent("\(relativePath)")
         return try String(contentsOf: url, encoding: .utf8)
