@@ -101,8 +101,8 @@ watchdog
 # --- Document processing ---
 kreuzberg
 pypdfium2
+pypdf>=6.0
 fastembed
-PyMuPDF>=1.28,<2
 Pillow>=13.0.0
 pillow-heif>=1.1.0
 ultralytics>=8.4.226
