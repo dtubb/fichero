@@ -550,5 +550,5 @@
   "POST /api/activity/models/load": "runtime state, not library data: nothing to undo (Unload reverses it) (#6588)",
   "POST /api/activity/models/unload": "runtime state, not library data: nothing to undo (Load reverses it) (#6588)",
   "POST /api/providers/{provider_type}/probe": "runtime state, not library data: a read of the provider's own account that changes no project data: nothing to undo (#6588)",
-  "PUT /api/activity/models/run-settings": "a saved setting reversed by the same route: models.run-settings.per-model's Reset to Auto sends every knob null, the previous values are not kept as an audit inverse (#6588)"
+  "PUT /api/activity/models/run-settings": "undoable in the engine (models.set_model_run_settings, audited with an inverse that puts the model's previous settings back), undone from the audit row; the Models window's Reset to Auto is the person's own way back, and no Swift undo registration exists for it yet (#6588)"
 }
