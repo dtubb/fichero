@@ -11,7 +11,8 @@
     "provenance_kind": "external_import",
     "created_by": "historian",
     "certainty": null,
-    "entry_count": 16
+    "entry_count": 16,
+    "is_default": true
    }
   ]
  },
