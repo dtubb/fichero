@@ -4735,6 +4735,20 @@ def guards_from_actions(root, head: str, pinned_sha: str, cfg: Config, tree, cha
 HOSTED_PY_PREFIXES = ("fichero-server/", "fichero-builder/")  # the packages python-check.yml installs; a path elsewhere keeps the rung on the Macs
 
 
+def _marks_macos_only(root, paths) -> bool:
+    """True when a file under `paths` (a test file, or a directory of them) names the macos_only marker: python-check.yml deselects
+    those tests, so a hosted green says nothing about them. A path that is not there is not scanned."""
+    for p in paths:
+        f = Path(root) / p
+        for t in ([f] if f.is_file() else sorted(f.rglob("*.py")) if f.is_dir() else []):
+            try:
+                if "macos_only" in t.read_text(errors="replace"):
+                    return True
+            except OSError:
+                return True
+    return False
+
+
 def hosted_python_rung(root, since: str, head: str, pinned, tests: list[str], whole: tuple, needs_red: bool, scan, lane: str, local) -> dict:
     """local.throughput.python-rungs-on-hosted-linux: with [ci].hosted_python = "rung" the red-on-base rung's pytest runs go to
     python-check.yml (actions.fetch_python) while the Mac runs nothing; "report" runs the rung on the Mac as well and journals whether
@@ -4743,11 +4757,21 @@ def hosted_python_rung(root, since: str, head: str, pinned, tests: list[str], wh
     no changed test) is `local()`: the Mac judges, where red-on-base's refusals, exemptions and approvals live, so a hosted failure is
     never a red by itself and a wait is never a red."""
     from . import ci as _ci
-    ccfg = _ci.load(tomllib.loads((Path(pinned) / "harness.toml").read_text()))
+    toml = Path(pinned) / "harness.toml"
+    try:
+        ccfg = _ci.load(tomllib.loads(toml.read_text())) if toml.is_file() else None
+    except (ValueError, OSError) as e:  # tomllib.TOMLDecodeError is a ValueError, as is a bad [ci] value
+        journal.append("check", state="actions-local", rung="red-on-base", head=head, reason=f"harness.toml [ci] not readable: {e}")
+        return local()
+    if ccfg is None:
+        return local()
     mode = ccfg.hosted_python
     owe_whole = bool(OWE_WHOLE[0])
     paths = [*tests, *(() if owe_whole else whole)]
     if mode == "off" or not paths or (needs_red and not tests) or not all(p.startswith(HOSTED_PY_PREFIXES) for p in paths):
+        return local()
+    if _marks_macos_only(root, paths):  # the hosted run deselects macos_only: the Mac runs the whole Python rung
+        journal.append("check", state="actions-local", rung="red-on-base", head=head, reason="a changed or owed test is marked macos_only: the Mac runs the rung")
         return local()
     if why := push_blocker(root, pinned, since, head, scan()):
         journal.append("check", state="actions-local", rung="red-on-base", head=head, reason="not pushed: " + why)

@@ -385,7 +385,8 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   as its own result, so the Mac runs no pytest for it and holds no
   heavy slot while the run waits. Anything else runs the Mac rung, which judges (its exemptions and approvals live there): a
   red on the hosted run, a red owed with no changed test (the Mac's "no test file changed" refusal), an owed file that passed on the base, a run that never started in `[ci].start_min` (journal
-  `actions-local`), a queued or timed-out run (journal `actions-wait`), a push blocker, or a path outside the two packages.
+  `actions-local`), a queued or timed-out run (journal `actions-wait`), a push blocker, a path outside the two packages, a missing or unreadable pinned `harness.toml` `[ci]`, or a changed or owed
+   test file that names `macos_only` (the hosted run deselects it, so the Mac runs the whole Python rung).
   `report` runs both and journals one `ci` row `python-report` with `agree`. Metric: Mac slot-minutes per check, from the
   `red-on-base` rung's `seconds` before the switch is `rung` and after (`builder throughput`), and the share of `python-report`
   rows with `agree`; `rung` is turned on after seven days of `report` rows agree. Test: fichero-builder/tests/test_ci_hosted_python.py

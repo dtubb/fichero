@@ -96,19 +96,16 @@ def test_a_queued_run_that_does_not_finish_is_a_wait_never_a_red():
     assert res["state"] == "wait" and 45 * 60 <= clock.t < 45 * 60 + 60
 
 
-def test_the_runner_ending_the_run_or_a_setup_step_failing_is_none_not_red():
+def test_the_runner_ending_the_run_is_none_not_red():
     assert fetch(FakeGh(runs=[run_row(key(), conclusion="cancelled")]))["state"] == "none"
-    setup = [job(1, "python (head)", "failure", steps=(("Install the engine", "failure"), ("Run pytest", "")))]
-    assert fetch(FakeGh(runs=[run_row(key())], jobs=setup))["state"] == "none"
-    assert fetch(FakeGh(runs=[run_row(key())], jobs=[job(1, "python (head)", "timed_out")]))["state"] == "none"
+    assert fetch(FakeGh(runs=[run_row(key(), conclusion="timed_out")]))["state"] == "none"
 
 
-def test_a_red_names_the_head_cases_and_the_owed_files_that_passed_on_the_base():
-    gh = FakeGh(runs=[run_row(key())], jobs=[job(1, "python (base)", "failure"), job(2, "python (head)", "failure")],
-                logs={"1": "OWED-GREEN fichero-builder/tests/test_a.py\n", "2": "FAILED tests/test_a.py::test_one - boom\nFAILED tests/test_a.py::test_two\n"})
+def test_a_failed_run_is_a_red_with_its_run_id_and_no_log_is_fetched():
+    gh = FakeGh(runs=[run_row(key())])
     res = fetch(gh)
-    assert res["state"] == "red" and res["cases"] == ["tests/test_a.py::test_one", "tests/test_a.py::test_two"]
-    assert res["owed_green"] == ["fichero-builder/tests/test_a.py"]
+    assert res["state"] == "red" and res["run"] == 77
+    assert not [c for c in gh.calls if c[:3] == ["gh", "run", "view"] or "/jobs" in str(c)]
 
 
 def test_the_switch_is_off_by_default_and_a_bad_value_refuses():
@@ -142,12 +139,12 @@ def ladder(state, monkeypatch):
 
 
 def test_off_runs_the_mac_and_never_dispatches(ladder):
-    _p, calls, go = ladder("off", {"state": "green", "run": 5, "cases": [], "owed_green": []})
+    _p, calls, go = ladder("off", {"state": "green", "run": 5})
     assert go()["stdout_tail"] == "local" and calls == {"fetch": [], "local": 1}
 
 
 def test_rung_mode_takes_a_hosted_green_and_the_mac_runs_nothing(ladder):
-    _p, calls, go = ladder("rung", {"state": "green", "run": 5, "cases": [], "owed_green": []})
+    _p, calls, go = ladder("rung", {"state": "green", "run": 5})
     r = go()
     assert r["ok"] and r["actions_run"] == 5 and calls["local"] == 0
     (args, _k), = calls["fetch"]
@@ -156,15 +153,13 @@ def test_rung_mode_takes_a_hosted_green_and_the_mac_runs_nothing(ladder):
 
 def test_rung_mode_takes_only_a_hosted_green_a_red_even_of_known_reds_is_the_macs_to_judge(ladder):
     check_tool._known_reds(lambda d: d.update({"tests/test_a.py::test_one": {"file": "x", "issue": 1}}))
-    red = {"state": "red", "run": 5, "cases": ["tests/test_a.py::test_one"], "owed_green": []}
+    red = {"state": "red", "run": 5}
     _p, calls, go = ladder("rung", red)
-    assert go()["stdout_tail"] == "local" and calls["local"] == 1
-    _p, calls, go = ladder("rung", {**red, "owed_green": ["fichero-builder/tests/test_a.py"]})
     assert go()["stdout_tail"] == "local" and calls["local"] == 1
 
 
 def test_a_source_change_with_no_changed_test_keeps_the_macs_refusal(ladder):
-    _p, calls, go = ladder("rung", {"state": "green", "run": 5, "cases": [], "owed_green": []})
+    _p, calls, go = ladder("rung", {"state": "green", "run": 5})
     r = check_tool.hosted_python_rung(".", BASE, HEAD, _p, [], ("fichero-server/tests",), True, lambda: {}, "x", lambda: {"stdout_tail": "local"})
     assert r["stdout_tail"] == "local" and calls["fetch"] == []
 
@@ -177,15 +172,39 @@ def test_a_run_that_never_started_or_is_waiting_falls_back_to_the_mac_and_says_w
 
 
 def test_report_mode_runs_both_and_journals_agreement(ladder):
-    _p, calls, go = ladder("report", {"state": "green", "run": 5, "cases": [], "owed_green": []})
+    _p, calls, go = ladder("report", {"state": "green", "run": 5})
     assert go()["stdout_tail"] == "local" and calls["local"] == 1 and len(calls["fetch"]) == 1
     row = [r for r in journal.read() if r.get("state") == "python-report"][-1]
     assert row["agree"] is True and row["hosted"] == "green" and row["local_ok"] is True
-    _p, calls, go = ladder("report", {"state": "red", "run": 6, "cases": ["t::x"], "owed_green": []})
+    _p, calls, go = ladder("report", {"state": "red", "run": 6})
     go()
     assert [r for r in journal.read() if r.get("state") == "python-report"][-1]["agree"] is False
 
 
 def test_paths_outside_the_hosted_packages_keep_the_rung_on_the_mac(ladder):
-    _p, calls, go = ladder("rung", {"state": "green", "run": 5, "cases": [], "owed_green": []})
+    _p, calls, go = ladder("rung", {"state": "green", "run": 5})
     assert go(("scripts/test_x.py",))["stdout_tail"] == "local" and calls["fetch"] == []
+
+
+def test_a_changed_or_owed_macos_only_test_keeps_the_whole_rung_on_the_mac(ladder, tmp_path):
+    tdir = tmp_path / "fichero-server" / "tests"
+    tdir.mkdir(parents=True)
+    (tdir / "test_x.py").write_text("import pytest\n@pytest.mark.macos_only('pyobjc')\ndef test_x(): pass\n")
+    (tdir / "test_y.py").write_text("def test_y(): pass\n")
+    _p, calls, go = ladder("rung", {"state": "green", "run": 5})
+    def ok(tests, whole=()):
+        return check_tool.hosted_python_rung(str(tmp_path), BASE, HEAD, _p, tests, whole, True, lambda: {}, "x", lambda: {"stdout_tail": "local"})
+    assert ok(["fichero-server/tests/test_x.py"])["stdout_tail"] == "local" and calls["fetch"] == []
+    assert ok(["fichero-server/tests/test_y.py"], ("fichero-server/tests",))["stdout_tail"] == "local" and calls["fetch"] == []  # an owed dir holding one
+    assert ok(["fichero-server/tests/test_y.py"])["actions_run"] == 5 and len(calls["fetch"]) == 1
+    assert [r for r in journal.read() if r.get("state") == "actions-local" and "macos_only" in r.get("reason", "")]
+
+
+def test_a_missing_or_bad_harness_toml_keeps_the_rung_on_the_mac(ladder):
+    for text in (None, "[ci\n", '[ci]\nhosted_python = "on"\n'):
+        pinned, calls, go = ladder("rung", {"state": "green", "run": 5})
+        if text is None:
+            (pinned / "harness.toml").unlink()
+        else:
+            (pinned / "harness.toml").write_text(text)
+        assert go()["stdout_tail"] == "local" and calls == {"fetch": [], "local": 1}
