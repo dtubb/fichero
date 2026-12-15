@@ -888,3 +888,16 @@ def test_remote_build_clean_empties_the_derived_dir_inside_the_locked_script(sta
     check_tool._remote_build(state, replace(CANARY_CFG, build_remote="m4:~/g"), ("xb", "build-for-testing"), "test", reuse=False, clean=True)
     (script,) = [x for x in scripts if "build-for-testing" in x]
     assert "rm -rf /r/derived/*" in script and script.index("rm -rf /r/derived/*") < script.index("build-for-testing")
+
+
+def test_a_canary_that_did_not_run_keeps_a_fit_record_newer_than_the_runner_fault(state, monkeypatch):
+    """local.check.swift-canary (#7815): fit None says nothing of the runner; it never replaces a newer fit record."""
+    rec = {"fit": True, "why": "", "at": time.time() - 60, "cases": 8}
+    check_tool._state_json_write(check_tool.SWIFT_CANARY, {"m4:~/g": rec})
+    check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b""))
+    monkeypatch.setattr(check_tool, "_remote_build", lambda *a, **k: {"ok": False, "skipped": False, "lock_busy": True, "results": [{"stderr_tail": "busy"}]})
+    out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert out["fit"] is None
+    assert check_tool.swift_canary_read()["m4:~/g"] == rec, "the fit record stands"
+    assert [r for r in check_tool.journal.rows() if r.get("state") == "swift-canary"][-1]["fit"] is None, "the attempt is journaled"
