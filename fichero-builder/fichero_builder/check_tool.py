@@ -674,6 +674,7 @@ df -g /tmp | awk 'NR>1 {print $4}'
 sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'
 echo $(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c 'CGSSessionScreenIsLocked.=Yes') $(launchctl print gui/$(id -u) >/dev/null 2>&1 && echo 1 || echo 0)
 echo sysfree $(df -g /System/Volumes/Data | awk 'NR>1 {print $4}')
+echo pressure $(sysctl -n kern.memorystatus_vm_pressure_level)
 GUILAUNCH
 REAPSHORTCUTS
 """  # ponytail: no `"` before the closing triple quote: Python would take it as the string's end (2026-12-03 every runner unreachable)
@@ -768,6 +769,11 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     sysfree = next((ln.split()[1] for ln in lines if ln.startswith("sysfree") and len(ln.split()) == 2), "")
     row["free_sys_gb"] = float(sysfree) if sysfree.replace(".", "", 1).isdigit() else None  # the internal disk the OS logs and swaps on
     row["cpu_idle_pct"] = float(idle) if idle.replace(".", "", 1).isdigit() else None
+    # #7762: the swap is judged with the memory pressure and with its growth since this runner's row before (budget.swap_tight)
+    level = next((ln.split()[1] for ln in lines if ln.startswith("pressure ") and len(ln.split()) == 2), "")
+    row["pressure"] = budget.PRESSURE.get(level, "?")
+    was = (last or {}).get("swap_mb") if now - ((last or {}).get("at") or 0) < ROUTE_ROW_S else None
+    row["swap_grew_mb"] = None if was is None or row["swap_mb"] is None else round(row["swap_mb"] - was, 1)
     row["shortcut_runners"] = counted
     if killed:
         row["reaped_shortcut_runners"] = killed
@@ -810,8 +816,8 @@ def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[in
 def runner_unfit(r: dict, cfg: Config) -> str:
     """Why a runner's latest row does not fit a heavy run ("" when it does): unreachable, its load per core over `runner_max_load`,
     free memory under `runner_min_free_ram_gb`, free disk under `remote_min_free_gb`, free `/tmp` under `TMP_MIN_FREE_GB`, no swap
-    reading, or swap in use over
-    budget.SWAP_MB_MAX."""
+    reading, memory pressure critical, or swap that budget.swap_tight calls tight (#7762: over SWAP_MB_MAX WITH memory pressure or
+    growth since the row before, or over SWAP_MB_HARD; the total in use alone refuses nothing)."""
     if not r.get("reachable"):
         return f"unreachable: {r.get('detail', '')}"
     if r["load"] / max(1, r["cores"]) > cfg.runner_max_load:
@@ -826,9 +832,9 @@ def runner_unfit(r: dict, cfg: Config) -> str:
         return low
     if r.get("swap_mb") is None:
         return "no swap reading"
-    if r["swap_mb"] > budget.SWAP_MB_MAX:
-        return f"{r['swap_mb']:g} MB swap in use, over {budget.SWAP_MB_MAX}"
-    return ""
+    if r.get("pressure") == "critical":
+        return "memory pressure critical"
+    return budget.swap_tight(r["swap_mb"], r.get("pressure", "?"), r.get("swap_grew_mb"))
 
 
 ROUTE_ROW_S = 900  # a runner row routes for this long: three of the probe's RUNNER_ROW_S rounds when slots_from_runners is off

@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import plistlib
 import subprocess
+import time
 
 
 import pytest
@@ -91,6 +92,25 @@ def test_the_runner_probe_reads_the_swap_in_use_and_a_row_without_it_is_unreacha
     assert row["reachable"] and row["swap_mb"] == 1024.0 and row["load"] == 2.5
     out["text"] = b"8\n2.5\n10.0\n50\n"
     assert _probe("imac:~/g")["reachable"] is False
+
+
+def test_a_runner_with_old_swap_and_normal_memory_pressure_fits_and_one_under_pressure_or_growing_does_not(monkeypatch):
+    """#7762: swap over SWAP_MB_MAX refuses a runner only with memory pressure, growth since its row before, or over SWAP_MB_HARD.
+    The probe reads the pressure level and the growth against the last row."""
+    over = budget.SWAP_MB_MAX + 307
+    assert check_tool.runner_unfit(_row("imac:~/g", swap_mb=over, pressure="normal", swap_grew_mb=0.0), THREE) == ""
+    assert "memory pressure warn" in check_tool.runner_unfit(_row("imac:~/g", swap_mb=over, pressure="warn", swap_grew_mb=0.0), THREE)
+    assert "grew" in check_tool.runner_unfit(_row("imac:~/g", swap_mb=over, pressure="normal", swap_grew_mb=600.0), THREE)
+    assert "hard bound" in check_tool.runner_unfit(_row("imac:~/g", swap_mb=budget.SWAP_MB_HARD + 1, pressure="normal", swap_grew_mb=0.0), THREE)
+    assert check_tool.runner_unfit(_row("imac:~/g", pressure="critical"), THREE) == "memory pressure critical"
+    out = {"text": b"8\n2.5\n10.0\n50\n2\n4.5\nwk wk 0 1\nsysfree 90\npressure 1\n"}
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
+    row = _probe("imac:~/g", last={"swap_mb": 4096.0, "at": time.time()})
+    assert (row["pressure"], row["swap_grew_mb"]) == ("normal", 512.0) and "grew" in check_tool.runner_unfit(row, THREE)
+    row = _probe("imac:~/g", last={"swap_mb": 4608.0, "at": time.time()})
+    assert row["swap_grew_mb"] == 0.0 and check_tool.runner_unfit(row, THREE) == "", "steady swap, normal pressure: the runner fits"
+    assert _probe("imac:~/g")["swap_grew_mb"] is None, "no row before: no growth reading"
+    assert "pressure $(sysctl -n kern.memorystatus_vm_pressure_level)" in check_tool.PROBE
 
 
 def _ran(tmp_path):

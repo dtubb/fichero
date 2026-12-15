@@ -210,8 +210,9 @@ def test_writers_follow_the_checks_inside_lanes_max_and_the_day_cap_one_row_per_
 
 def test_writers_go_down_on_swap_and_load_never_under_lanes_min_and_each_row_names_its_reason(state, monkeypatch):
     """local.flow.writers-follow-the-checks (#6589, manager msg-4 2026-12-01): the loop also lowers the writers by one while the swap
-    in use is over SWAP_MB_MAX or the load per core reaches twice LOAD_PER_CORE_MAX, never raises them while the swap is over half
-    SWAP_MB_MAX, and never goes under [loop].lanes_min; each `capacity` row names its reason."""
+    in use is tight (#7762, budget.swap_tight: over SWAP_MB_MAX WITH memory pressure, or over SWAP_MB_HARD; before #7762 the total
+    alone lowered them) or the load per core reaches twice LOAD_PER_CORE_MAX, never raises them while the swap is over half
+    SWAP_MB_MAX unless the memory pressure is normal, and never goes under [loop].lanes_min; each `capacity` row names its reason."""
     monkeypatch.setattr(queue, "LANES_MAX", [0])
     monkeypatch.setattr(queue, "LANES_MIN", [1])
     monkeypatch.setattr(queue, "WRITERS", [0])
@@ -221,15 +222,20 @@ def test_writers_go_down_on_swap_and_load_never_under_lanes_min_and_each_row_nam
     assert "lanes_min" in queue.PER_TICK_KEYS, "read at every tick, like lanes_max"
     (state / "harness.toml").write_text("[spend]\nday_usd = 100\n")
     swap = queue.budget.SWAP_MB_MAX
-    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap + 1) == 2, "swapping: down one"
-    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap + 1) == 2, "never under lanes_min"
-    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap * 0.75) == 2, "still some swap: never up"
-    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=0) == 3, "room: up one"
+    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap + 1, pressure="warn") == 2, "swapping: down one"
+    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap + 1, pressure="warn") == 2, "never under lanes_min"
+    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap * 0.75, pressure="warn") == 2, "still some swap, under pressure: never up"
+    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=0, pressure="warn") == 3, "room: up one"
+    queue.WRITERS[0] = 2
+    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=swap + 300, pressure="normal") == 3, "#7762: old swap, normal pressure: up"
+    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=queue.budget.SWAP_MB_HARD + 1, pressure="normal") == 2, "over the hard bound: down"
+    assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0, swap_mb=0, pressure="normal") == 3
     assert queue.follow_capacity(state, 3, slots=4, per_core=2 * queue.LOAD_PER_CORE_MAX, spent=0, swap_mb=0) == 2, "loaded: down"
     rows = [r for r in journal.read() if r.get("event") == "capacity" and "writers" in r]
-    assert [(r["was"], r["writers"], r["reason"]) for r in rows] == [(3, 2, "swap"), (2, 3, "room"), (3, 2, "load")]
+    assert [(r["was"], r["writers"], r["reason"]) for r in rows] == [(3, 2, "swap"), (2, 3, "room"), (2, 3, "room"), (3, 2, "swap"), (2, 3, "room"), (3, 2, "load")]
     assert all(r["reason"] in r["detail"] for r in rows)
     monkeypatch.setattr(queue.budget, "swap_mb", lambda: None)
+    monkeypatch.setattr(queue.budget, "pressure", lambda: "normal")
     for _ in range(2):
         assert queue.follow_capacity(state, 3, slots=4, per_core=0.1, spent=0) == 2, "swap unread: never up"
     unread = [r for r in journal.read() if r.get("event") == "capacity" and r.get("state") == "swap-unread"]
@@ -269,7 +275,7 @@ def test_the_pile_against_what_the_trains_land_moves_the_writers_one_a_spell(sta
         x["steps"][0]["state"] = "landed"
     queue.save(lanes)
     monkeypatch.setattr(queue.budget, "swap_mb", lambda: queue.budget.SWAP_MB_MAX * 0.75)
-    assert queue.follow_capacity(state, 3, now=9000.0, **kw) == 2, "swap growing: not up"
+    assert queue.follow_capacity(state, 3, now=9000.0, pressure="warn", **kw) == 2, "swap over half the bound under pressure: not up"
     monkeypatch.setattr(queue.budget, "swap_mb", lambda: 0.0)
     assert queue.follow_capacity(state, 3, now=9000.0, **kw) == 3, "an empty pile, room: up one"
     queue.LANES_MAX[0] = 0
@@ -289,5 +295,5 @@ def test_the_20_minute_hold_never_delays_the_swap_load_or_checks_downs(state, mo
     _waiting_lanes(state, ["train"] * 10, queued=False)
     kw = dict(slots=40, per_core=0.1, spent=0)
     assert queue.follow_capacity(state, 3, now=5000.0, **kw) == 2, "pile: down one"
-    assert queue.follow_capacity(state, 3, now=5100.0, swap_mb=queue.budget.SWAP_MB_MAX + 1, **kw) == 1, "swap: down at once"
+    assert queue.follow_capacity(state, 3, now=5100.0, swap_mb=queue.budget.SWAP_MB_MAX + 1, pressure="warn", **kw) == 1, "swap: down at once"
     assert queue.PACE_LAST[0] == 5000.0, "only a pile or room change restarts the hold"

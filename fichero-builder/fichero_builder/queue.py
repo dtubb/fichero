@@ -4521,11 +4521,13 @@ def landing_rate(rows: list[dict], size: int) -> float | None:
 
 
 def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None,
-                    swap_mb: float | None = None, now: float | None = None) -> int:
+                    swap_mb: float | None = None, now: float | None = None, pressure: str | None = None) -> int:
     """local.flow.writers-follow-the-checks (#6589): with `[loop].lanes_max`, the writers go up one while the steps waiting for a check
     are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX, the swap in use is
-    under half SWAP_MB_MAX and today's spend is under `[spend].day_usd`; down one when the waiting steps reach twice the slots, the
-    load per core reaches twice LOAD_PER_CORE_MAX or the swap is over SWAP_MB_MAX; within [`[loop].lanes_min`, lanes_max]. Only the
+    under half SWAP_MB_MAX (or, #7762, the memory pressure is normal and the swap is not tight) and today's spend is under
+    `[spend].day_usd`; down one when the waiting steps reach twice the slots, the load per core reaches twice LOAD_PER_CORE_MAX or
+    the swap is tight (budget.swap_tight: over SWAP_MB_MAX with memory pressure warn or critical or unread, or over SWAP_MB_HARD;
+    the total in use alone lowers nothing); within [`[loop].lanes_min`, lanes_max]. Only the
     start gate in tick_lane reads the count, so a lower one never stops a running writer. One `capacity` row per change, with its reason.
     The pile (steps waiting for a check, a train or their landing) against what the trains land per hour (landing_rate): over 2 h
     of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with fewer than
@@ -4549,6 +4551,8 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
         if swap_mb is None and not SWAP_UNREAD[0]:  # one row a spell; the writers never go up while it lasts
             journal.append("capacity", state="swap-unread", detail="`sysctl -n vm.swapusage` gave no `used`: the writers do not go up")
         SWAP_UNREAD[0] = swap_mb is None
+    pressure = budget.pressure() if pressure is None else pressure
+    tight = "" if swap_mb is None else budget.swap_tight(swap_mb, pressure)
     cap = float(watcher.table(root).get("day_usd", 0) or 0)
     now = time.time() if now is None else now
     pace = landing_rate(journal.read_cached(markers=(b'"event": "train"',)), TRAIN_SIZE[0] or TRAIN[0].max_steps)
@@ -4561,9 +4565,10 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
         new, reason = cur - 1, f"checks behind: {waiting} step(s) wait for {slots} check slot(s)"
     elif per_core >= 2 * LOAD_PER_CORE_MAX:
         new, reason = cur - 1, f"load: {per_core:.2f} per core"
-    elif swap_mb is not None and swap_mb > budget.SWAP_MB_MAX:
-        new, reason = cur - 1, f"swap: {swap_mb:.0f} MB in use"
-    elif (waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None and swap_mb < budget.SWAP_MB_MAX / 2
+    elif tight:
+        new, reason = cur - 1, f"swap: {tight}"
+    elif (waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None
+          and (swap_mb < budget.SWAP_MB_MAX / 2 or pressure == "normal")
           and (not cap or spent < cap) and (pile_h is None or pile_h < 1) and not held):
         new, reason = cur + 1, f"room: {waiting} step(s) wait for {slots} check slot(s)"
     new = min(max(new, floor), LANES_MAX[0])
