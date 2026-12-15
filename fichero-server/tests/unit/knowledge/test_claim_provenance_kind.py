@@ -334,6 +334,7 @@ class TestSerializationSitesApplyTheDerivation:
                 target_document_id=None,
                 reference_id=None,
                 stance=None,
+                ids=None,
                 db=db,
             )
         )
