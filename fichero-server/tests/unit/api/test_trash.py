@@ -226,6 +226,50 @@ class TestPutBack:
         assert db.get(Document, later.id).deleted_at is None
         assert db.get(Document, early.id).deleted_at is not None
 
+    def test_into_the_folder_it_was_dropped_on(self, db):
+        """Dragged out of the Trash onto a folder: the same step, with that folder as the place."""
+        letters = _doc(db, "Letters", kind=DocType.folder)
+        maps = _doc(db, "Maps", kind=DocType.folder)
+        page = _doc(db, "p.jpg", letters)
+        _delete(db, page)
+
+        answer = registry.invoke(
+            db, "document.restore", {"doc_id": page.id, "to_folder_id": maps.id}, _ctx()
+        ).result["put_back"]
+
+        assert (answer["folder_id"], answer["into_sources"]) == (maps.id, False)
+        assert answer["message"] == "Put back in Maps."
+        restored = db.get(Document, page.id)
+        assert (restored.deleted_at, restored.parent_id) == (None, maps.id)
+        assert find_sources_folder(db) is None
+
+    def test_a_drop_on_a_folder_that_cannot_take_it_is_refused_and_nothing_is_put_back(self, db):
+        folder = _doc(db, "Letters", kind=DocType.folder)
+        gone = _doc(db, "Old", kind=DocType.folder)
+        page = _doc(db, "p.jpg")
+        _delete(db, folder)
+        _delete(db, gone)
+        _delete(db, page)
+
+        for target in (gone.id, page.id, "no-such-folder", folder.id):
+            dragged = folder if target == folder.id else page
+            with pytest.raises(Exception):
+                registry.invoke(db, "document.restore", {"doc_id": dragged.id, "to_folder_id": target}, _ctx())
+            assert db.get(Document, dragged.id).deleted_at is not None
+
+    def test_a_put_back_into_a_dropped_on_folder_is_taken_back_to_the_trash(self, db):
+        from fichero_server.actions.undo import undo_set
+
+        maps = _doc(db, "Maps", kind=DocType.folder)
+        page = _doc(db, "p.jpg")
+        _delete(db, page)
+        result = registry.invoke(db, "document.restore", {"doc_id": page.id, "to_folder_id": maps.id}, _ctx())
+        assert db.get(Document, page.id).parent_id == maps.id
+
+        undo_set(db, [result.audit_id], _ctx())
+
+        assert db.get(Document, page.id).deleted_at is not None
+
     def test_put_back_is_a_step_that_can_be_taken_back(self, db):
         from fichero_server.actions.undo import undo_set
 

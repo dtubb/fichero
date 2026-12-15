@@ -3553,6 +3553,10 @@ class DocumentRestoreParams(BaseModel):
         default=None,
         description="Single document id to restore (restores its subtree).",
     )
+    to_folder_id: str | None = Field(
+        default=None,
+        description="With doc_id: the folder the item was dragged onto; it is put back there, not where it came from.",
+    )
     doc_ids: list[str] = Field(
         default_factory=list,
         description="Explicit document ids to restore.",
@@ -4347,8 +4351,10 @@ def _action_restore_documents(
     answer = None
     put_back_before: dict[str, Any] | None = None
     restored_ids: list[str] = []
+    if params.to_folder_id and not params.doc_id:
+        raise ValueError("to_folder_id names where doc_id is put back; it needs doc_id")
     if params.doc_id:
-        answer, put_back_before = put_back(db, params.doc_id)
+        answer, put_back_before = put_back(db, params.doc_id, params.to_folder_id)
         restored_ids.extend(answer.restored_document_ids)
     if params.doc_ids or params.documents or params.artifacts:
         for doc_id in restore_documents_impl(

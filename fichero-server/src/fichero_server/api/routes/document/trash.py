@@ -27,7 +27,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from fichero_server.models import ActionAudit, Document, DocumentListResponse
+from fichero_server.models import ActionAudit, DocType, Document, DocumentListResponse
 
 FromFolderState = Literal["top", "live", "in-trash", "gone"]
 
@@ -297,9 +297,11 @@ def trash_listing(
 # Put Back
 
 
-def put_back(db: Any, doc_id: str) -> tuple[PutBackResponse, dict[str, Any]]:
+def put_back(db: Any, doc_id: str, to_folder_id: str | None = None) -> tuple[PutBackResponse, dict[str, Any]]:
     """Restore a trashed item and what was deleted with it; returns the answer and the root's
-    parent before (for the record). Lands in Sources when its own folder cannot take it."""
+    parent before (for the record). Lands in Sources when its own folder cannot take it. With
+    `to_folder_id` (the item was dragged out of the Trash onto a folder) it lands in that folder;
+    a target that is not a live folder outside the item raises ValueError before anything changes."""
     from fichero_server.api.routes.document.documents import (
         _document_or_404,
         _get_document_row,
@@ -318,8 +320,25 @@ def put_back(db: Any, doc_id: str) -> tuple[PutBackResponse, dict[str, Any]]:
         and (parent is None or folder_in_trash is not None)
     )
 
+    target = None
+    if to_folder_id is not None:
+        target = _get_document_row(db, to_folder_id, include_deleted=True)
+        if target is None or target.doc_type != DocType.folder:
+            raise ValueError(f"No folder {to_folder_id}")
+        if target.deleted_at is not None:
+            raise ValueError(f"{target.name} is in the Trash")
+        if target.id in ids:
+            raise ValueError(f"{target.name} cannot be put back inside itself")
+        into_sources, folder_in_trash = False, None
+
     restored = restore_documents_impl(db, doc_ids=ids)
-    if into_sources:
+    if target is not None:
+        moved = db.get(Document, root.id)
+        moved.parent_id = target.id
+        db.save(moved)
+        folder_id, folder_name = target.id, target.name
+        message = f"Put back in {target.name}."
+    elif into_sources:
         sources_id, _made = ensure_sources_folder(db)
         # In-transaction read: the committed row still carries the trash mark just cleared.
         moved = db.get(Document, root.id)
