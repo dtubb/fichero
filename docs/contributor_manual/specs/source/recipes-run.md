@@ -1339,6 +1339,12 @@ the paused word are engine work. The word waits on the pause lane's proposal (`r
 - Depends on: 6.3
 - Size: M
 
+#### Step 6.5 — owed behaviours no step listed: the run's speed work, dense pages cut first, a failed page stops only itself (#7335, #7329, #7336, #6752, #7334)
+- Behaviours: `recipes-run.kraken.dense-pages-cut-first`, `recipes-run.steps.a-failed-page-stops-only-that-page`, `recipes-run.speed.activity-window-cheap`, `recipes-run.speed.calibrated-per-place`, `recipes-run.speed.cloud-batch-api`, `recipes-run.speed.cloud-in-flight`, `recipes-run.speed.cloud-prompt-cached`, `recipes-run.speed.gpu-first`, `recipes-run.speed.kraken-built-where-kraken-runs`, `recipes-run.speed.kraken-knobs-measured`, `recipes-run.speed.kraken-pages-at-once`, `recipes-run.speed.mac-stays-responsive`, `recipes-run.speed.model-loaded-once-per-run`, `recipes-run.speed.one-call-many-outputs`, `recipes-run.speed.pages-flow-between-stages`, `recipes-run.speed.perf-record`, `recipes-run.speed.processes-only-if-threads-short`, `recipes-run.speed.progress-counts-done-work`, `recipes-run.speed.reruns-only-what-changed`, `recipes-run.speed.same-as-serial`, `recipes-run.speed.scales-to-the-machine`, `recipes-run.speed.threads-for-cpu-work`, `recipes-run.speed.yolo-knobs-measured`
+- Tests: the Test line of each behaviour above
+- Depends on: 6.4
+- Size: L
+
 ### Stage 7 — The step's name on every answer; Translate in a run (design review 2026-12-10; DRAFT until the owner rules)
 
 After `processing-model.md` Step 1.1 (the names) for 7.1, and `recipe-designer.md` Step 20.2 (Translate's own step) for 7.2.
