@@ -56,6 +56,17 @@ def test_no_python_fails_loudly(tmp_path):
     assert run.returncode == 1 and "no working python" in run.stderr.lower()
 
 
+@MACOS_ONLY
+def test_no_python_keeps_the_log_it_adds_its_line_to(tmp_path):
+    """#6532: the log is the only record of earlier starts, so the failed start appends."""
+    log = tmp_path / "code/fichero-worktrees/.devlogs/dev_engine.log"
+    log.parent.mkdir(parents=True)
+    log.write_text("an earlier start\n")
+    run, _ = _python(tmp_path)
+    assert run.returncode == 1, run.stderr
+    assert log.read_text().startswith("an earlier start\n") and "no working python" in log.read_text().lower()
+
+
 def test_no_script_starts_the_engine_through_uvicorn():
     """engine.one-start-route: a script under scripts/ starts the engine with `python -m fichero_server` (so main() runs)."""
     offenders = []

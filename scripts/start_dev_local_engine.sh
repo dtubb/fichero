@@ -33,7 +33,7 @@ for candidate in "${FICHERO_PYTHON_BIN:-}" "$ROOT/fichero-server/.venv/bin/pytho
 done
 if [ -z "$PY" ]; then
   print -r -- "start_dev_local_engine.sh: no working Python (tried FICHERO_PYTHON_BIN, fichero-server/.venv," \
-    "../fichero-gate/venv). Set FICHERO_PYTHON_BIN to the engine venv's python." | tee "$LOG" >&2
+    "../fichero-gate/venv). Set FICHERO_PYTHON_BIN to the engine venv's python." | tee -a "$LOG" >&2
   exit 1
 fi
 [ "${1:-}" = "--print-python" ] && { print -r -- "$PY"; exit 0; }
