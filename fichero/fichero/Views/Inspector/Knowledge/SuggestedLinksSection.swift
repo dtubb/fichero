@@ -155,3 +155,15 @@ private enum SuggestedLinksError: LocalizedError {
     case noProject
     var errorDescription: String? { "No project is open for this entity." }
 }
+
+#Preview("Suggested") {
+    let library = LibraryManager.shared.globalLibrary!
+
+    SuggestedLinksSection(
+        entity: Components.Schemas.KnowledgeEntity(id: "ent-1", canonicalName: "Ana María Restrepo"),
+        entityService: library.entityService
+    )
+    .libraryServiceEnvironment(library)
+    .padding()
+    .frame(width: 520)
+}

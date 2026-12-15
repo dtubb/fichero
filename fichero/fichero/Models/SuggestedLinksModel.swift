@@ -1,34 +1,6 @@
 import Foundation
 import Observation
 
-/// One suggested link for the selected entity: a triple the link-suggestion model proposes, never a
-/// statement a source makes (`kg.predict.inspector-suggested-section`, #7369).
-struct SuggestedLink: Identifiable, Equatable {
-    let subjectId: String
-    let predicate: String
-    let objectId: String
-    let score: Double
-    /// 1-based position in the engine's answer, strongest first.
-    let rank: Int
-    /// Set when the engine already holds a (pending) review row for this triple, so a decision reuses it.
-    var reviewId: String?
-
-    var id: String { "\(subjectId)|\(predicate)|\(objectId)" }
-}
-
-/// How a suggestion is decided. `Not Now` is the engine's `deferred`.
-enum SuggestionDecision: String {
-    case accepted, rejected, deferred
-
-    var verb: String {
-        switch self {
-        case .accepted: "Accept"
-        case .rejected: "Reject"
-        case .deferred: "Not Now"
-        }
-    }
-}
-
 /// Reads a selected entity's suggestions and decides them through the audited actions
 /// (`pykeen.create_review`, `pykeen.decide_review`). The seams are closures so the rules are tested
 /// without an engine; the view wires them to `EntityService` and the window's undo stack.
@@ -153,29 +125,4 @@ final class SuggestedLinksModel {
             return open
         }
     }
-}
-
-/// `pykeen.create_review`: the pending row a first decision writes (not undoable by itself).
-struct PredictionReviewCreateParams: Encodable {
-    let id: String
-    let sourceEntityId: String
-    let relation: String
-    let targetEntityId: String
-    let score: Double
-    let rank: Int
-    var state = "pending"
-
-    enum CodingKeys: String, CodingKey {
-        case id, relation, score, rank, state
-        case sourceEntityId = "source_entity_id", targetEntityId = "target_entity_id"
-    }
-}
-
-/// `pykeen.decide_review`: one undoable decision.
-struct PredictionReviewDecideParams: Encodable {
-    let reviewId: String
-    let state: String
-    let note: String?
-
-    enum CodingKeys: String, CodingKey { case reviewId = "review_id", state, note }
 }
