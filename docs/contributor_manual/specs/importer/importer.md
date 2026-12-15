@@ -204,8 +204,12 @@ the other deleted; Stage 1 does that before anything else is built on the import
   more than loose files. Built as an entry to the one set importer, not a new importer.
   *Built:* `POST /api/documents/import-batch`, when every part's filename is a path inside one folder, rebuilds the
   tree under a temp folder from the parts' relative paths and runs `import.folder` on it
-  (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`). *Not built:* no client (app, CLI)
-  calls it yet.
+  (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`); the command line's
+  `fichero import <folder>` sends the folder in one such request, each file under its path inside the folder, and
+  prints the documents made and the folder's id (`FicheroClient.import_folder`;
+  `fichero-server/tests/unit/cli/test_cli_client.py`, `fichero-server/tests/unit/cli/test_cli_commands.py`).
+  *Not built:* the Mac app connected to an engine on another machine sends no folder; the route answers when the
+  import ends, so neither client shows progress; the command line holds every file open for the one request.
 
 ### After a page lands
 
