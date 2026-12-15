@@ -67,19 +67,19 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
         } catch KeychainError.outdatedAlgorithm {
             // The engine no longer accepts that key, so it is worth nothing: replace it in place, never beside it.
             Self.logger.warning("The stored owner key is not ML-DSA-65: replacing it")
-            let key = MLDSA65.PrivateKey()
-            try overwrite(with: key)
-            return key
+            let identity = MLDSA65.PrivateKey()
+            try overwrite(with: identity)
+            return identity
         }
         return try addOrAdopt(MLDSA65.PrivateKey())
     }
 
-    /// Stores `key`. When another device or process stored one first (`errSecDuplicateItem`, a simultaneous first
+    /// Stores `identity`. When another device or process stored one first (`errSecDuplicateItem`, a simultaneous first
     /// launch or an iCloud sync race), that stored key wins and is returned instead.
-    func addOrAdopt(_ key: MLDSA65.PrivateKey) throws -> MLDSA65.PrivateKey {
+    func addOrAdopt(_ identity: MLDSA65.PrivateKey) throws -> MLDSA65.PrivateKey {
         do {
-            try add(key)
-            return key
+            try add(identity)
+            return identity
         } catch KeychainError.status(let code) where code == errSecDuplicateItem {
             guard let winner = try loadExisting() else { throw KeychainError.status(code) }
             return winner
@@ -89,15 +89,15 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
     /// Makes the replacement key and keeps it in its own item; the current key is untouched.
     func stageReplacement() throws -> MLDSA65.PrivateKey {
         discardReplacement()
-        let key = MLDSA65.PrivateKey()
-        try staged.add(key)
-        return key
+        let identity = MLDSA65.PrivateKey()
+        try staged.add(identity)
+        return identity
     }
 
     /// The engine confirmed the staged key: it becomes the stored key and the staged item goes. Nothing is deleted first.
     func confirmReplacement() throws {
-        guard let key = try staged.loadExisting() else { throw KeychainError.nothingStaged }
-        try overwrite(with: key)
+        guard let identity = try staged.loadExisting() else { throw KeychainError.nothingStaged }
+        try overwrite(with: identity)
         discardReplacement()
     }
 
@@ -106,20 +106,20 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
         for query in [staged.baseQuery, staged.localQuery] { SecItemDelete(query as CFDictionary) }
     }
 
-    private func attributes(for signer: MLDSA65.PrivateKey) -> [String: Any] {
+    private func attributes(for identity: MLDSA65.PrivateKey) -> [String: Any] {
         [
-            kSecValueData as String: signer.integrityCheckedRepresentation,
+            kSecValueData as String: identity.integrityCheckedRepresentation,
             kSecAttrDescription as String: Self.algorithm,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock
         ]
     }
 
-    private func add(_ signer: MLDSA65.PrivateKey) throws {
-        var status = SecItemAdd(baseQuery.merging(attributes(for: signer)) { $1 } as CFDictionary, nil)
+    private func add(_ identity: MLDSA65.PrivateKey) throws {
+        var status = SecItemAdd(baseQuery.merging(attributes(for: identity)) { $1 } as CFDictionary, nil)
         if status == errSecDuplicateItem { throw KeychainError.status(status) }  // the caller adopts the stored key
         if Self.needsLocalFallback(status) {
             Self.logger.warning("No keychain entitlement (OSStatus \(status)): the owner key is kept on this Mac only, not synced")
-            status = SecItemAdd(localQuery.merging(attributes(for: signer)) { $1 } as CFDictionary, nil)
+            status = SecItemAdd(localQuery.merging(attributes(for: identity)) { $1 } as CFDictionary, nil)
         }
         guard status == errSecSuccess else {
             Self.logger.error("Could not store the owner key: OSStatus \(status)")
@@ -128,10 +128,10 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
     }
 
     /// Replaces the stored item's key and algorithm in one update.
-    private func overwrite(with signer: MLDSA65.PrivateKey) throws {
-        var status = SecItemUpdate(baseQuery as CFDictionary, attributes(for: signer) as CFDictionary)
+    private func overwrite(with identity: MLDSA65.PrivateKey) throws {
+        var status = SecItemUpdate(baseQuery as CFDictionary, attributes(for: identity) as CFDictionary)
         if status == errSecItemNotFound || Self.needsLocalFallback(status) {
-            status = SecItemUpdate(localQuery as CFDictionary, attributes(for: signer) as CFDictionary)
+            status = SecItemUpdate(localQuery as CFDictionary, attributes(for: identity) as CFDictionary)
         }
         guard status == errSecSuccess else {
             Self.logger.error("Could not replace the owner key: OSStatus \(status)")
