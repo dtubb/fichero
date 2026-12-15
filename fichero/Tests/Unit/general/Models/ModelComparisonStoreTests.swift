@@ -62,7 +62,7 @@ private final class HistoryEngine: URLProtocol {
     nonisolated(unsafe) private static var statuses: [Int] = []
     nonisolated(unsafe) private static var asks = 0
 
-    static func reset(_ s: [Int]) { lock.lock(); statuses = s; asks = 0; lock.unlock() }
+    static func reset(_ next: [Int]) { lock.lock(); statuses = next; asks = 0; lock.unlock() }
     static func count() -> Int { lock.lock(); defer { lock.unlock() }; return asks }
 
     override static func canInit(with request: URLRequest) -> Bool { request.url?.host == "history.test" }
