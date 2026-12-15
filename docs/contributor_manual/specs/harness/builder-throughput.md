@@ -145,6 +145,18 @@ manager flips them by the rollout rule, one at a time, and the report shows what
 | `[tip].every_min` | no `[tip]` table: the tip watch is off | off | 60, with Phase 2 | `local.tip.watch-runs-everything` |
 | `[loop].max_rounds` | unset (3) | unset | 2, with Phase 3 | — |
 
+## What the person sees
+
+- **Where it opens:** nothing in the app. The maintainer reads the builder's status pane in the web view and the
+  journal; the hosted track shows as a second train line beside the local one.
+- **Empty:** with `[train].hosted_track = "off"`, or fewer than `hosted_min_steps` waiting steps, no second line is
+  shown.
+- **Loading:** a dispatched hosted run shows as "running" with its rungs; a run that has not started is a wait, never
+  a red.
+- **Error:** a red rung names the rung and the case, after known-red subtraction; a timeout returns its steps to the
+  local queue and says so.
+- **Acceptance:** with the track on, landings per hour are reported beside the same figure with it off.
+
 ## Behaviours
 
 ### Phase 0. Safety: a deploy of the builder never stops the line
@@ -394,6 +406,22 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   rows with `agree`; `rung` is turned on after seven days of `report` rows agree. Test: fichero-builder/tests/test_ci_hosted_python.py
   (dispatch arguments, no run started, queued run, infrastructure end, a hosted red is the Mac's to judge, no changed test, report agreement).
 
+- `local.throughput.hosted-train-track` [PARTIAL] (#7762) — `[train].hosted_track` = `off` (default) | `report` | `on`, and
+  `[train].hosted_min_steps` (default 3, 1 or more). While a local train runs and no second train does, `on` boards that many waiting steps
+  that touch no app file (`touches_app`) as a train of their own, id suffix `-h`, merged onto the local train's candidate so the two never
+  conflict on merge order (`_pick_train(..., hosted=True)`; the local train's `train_base` rule makes it land only after the train ahead
+  lands, and rebuilds it onto the new base when that one goes red). `hosted_track.run` pushes the candidate to
+  `builder/train-hosted-<id>`, dispatches `tests.yml` there (the changes job runs only the tiers the candidate's diff from the land branch
+  touches, as on `train/<id>`) and judges the run with `ci.judge`: a case red on the candidate and on the base is not a red. A red goes to
+  the local train's step search; a run that never starts, hits the API cap, cannot be dispatched or times out is `infra` or `timeout`,
+  never a red, and its steps go back to the local queue. The branches are deleted after. `report` runs the local train's own candidate
+  there once per train and journals one `ci` row `hosted-track-report` with `agree` overall and per rung, landing nothing. Metric:
+  landings per hour with the track `on` against `off` (`builder throughput`), and the share of `hosted-track-report` rows that agree.
+  Test: fichero-builder/tests/test_hosted_track.py (a faked gh: the dispatch and branch order, a run that never starts, an API that is
+  down, known-red subtraction, conflicts, report agreement, the queue boarding on the local candidate and landing after it).
+  Open: tests.yml's Swift job is report-only and the hosted track runs no Swift build or shards, so steps that touch the app stay on the
+  local train; no test drives `real_procs`'s `hosted_report` and `train_run(hosted=True)` wiring.
+
 ## Later, if the metrics say so
 
 Not built now. Each has the number that would start it, read from `builder throughput` after 48 hours of Phases 0 to 3
@@ -405,6 +433,7 @@ and each adds a moving part.
 | Trains and checks as detached runs that a re-exec adopts by run id | restart cost stays over 5 cut checks or 60 drain minutes a day with `drain_grace_s = 120` | measured cost today is 9 checks and 130 minutes in 5 days; Phase 0 removes the false blocks, and a train already resumes from its record |
 | One train an area at the same time (`local.train.areas-run-at-once`) | a non-Swift step's `train` to `landed` wait is over 30 min at the median behind a Swift train, with green share over 75% | needs the tip watch proven (Phase 2) |
 | Hosted Macs run a whole Swift check beside the iMac and the Pro | built: `local.throughput.hosted-swift-beside-the-macs`, behind `[ci].hosted_swift`; read `hosted-swift` rows' `agreed` and `seconds` before `rung` | warm run about 20 min (trial) |
+| A second train on GitHub's hosted runners | built for non-app steps: `local.throughput.hosted-train-track`, behind `[train].hosted_track`; compare landings per hour `on` and `off`, and read `hosted-track-report` rows' `agree` | Swift stays on the Macs |
 | Swift tests in shards on every Mac (`local.throughput.swift-tests-in-shards`) | the swift-tests rung is over 12 min at the median, or Swift trains wait over 10 min for a build tree, and two more Macs are runners | 4 to 8 min a run today; one build host |
 | Train rungs on hosted Linux (`[ci].train = "required"`, `local.ci.train-lands-on-green-checks`) | whole-tests plus security hold a runner over 8 h a day, and seven days of `report` rows agree | the rule that refuses `required` before agreement already exists; the CHECK's Python rungs are built (`local.throughput.python-rungs-on-hosted-linux`, `[ci].hosted_python`) |
 | A flakiness run for new and changed tests at the check | more than 5 new `flaky` entries a week come from tests under 7 days old | the list (Phase 1) shows whether new tests are the source |
@@ -487,6 +516,11 @@ Each step is one issue under the milestone. Sizes: S under a day, M one to two d
 - Behaviours: `local.throughput.python-rungs-on-hosted-linux`
 - Tests: fichero-builder/tests/test_ci_hosted_python.py
 - Size: S
+
+#### Step 0.5 — a second train on hosted runners (#7762)
+- Behaviours: `local.throughput.hosted-train-track`
+- Tests: fichero-builder/tests/test_hosted_track.py
+- Size: M
 
 ### Stage 1 — the known reds
 

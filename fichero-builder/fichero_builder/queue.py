@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, remote_lane, safety, tip_watch, train, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, hosted_track, jail, journal, land_tool, models, nightly, remote_lane, safety, tip_watch, train, watcher, work, worker_cli
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -558,6 +558,7 @@ class Procs:
     # (lane, step, the under head it was held at) -> '' or why (work.REBASE_CONFLICT marks a conflict): the kept commits onto the tree's head
     stack_resume: Callable[[dict, dict, str], str] = lambda lane, step, under: ""
     build_free: Callable[[], bool] = lambda: True  # a runner that can build the app is free for a second train (local.train.second-train-on-the-first)
+    hosted_report: Callable[[str, str], object] | None = None  # (first train id, its candidate): [train].hosted_track = "report" runs the candidate on hosted runners and journals the agreement
     train_run: Callable[[list, str], train.Result] | None = None  # ([{key, head}] in queue order, train id) -> the merge train's result; None = no train, each step lands by itself
     # local.speed.one-review-per-stage: (lane, the held steps of one stage in order) -> {ok, text}: ONE review of their whole range; None = per-step reviews
     stage_review: Callable[[dict, list], dict] | None = None
@@ -3824,9 +3825,9 @@ def _area(procs: Procs, s: dict) -> str:
     return s["train_area"]
 
 
-def _is_due(waiting: list, recent: list, base_tid: str) -> bool:
+def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0) -> bool:
     return bool(any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], recent)) \
-        and not (base_tid and len(waiting) < TRAIN[0].min_steps) and not _gathering(waiting, base_tid)
+        and not (base_tid and len(waiting) < (need or TRAIN[0].min_steps)) and not _gathering(waiting, base_tid)
 
 
 GATHERING = ("checking", "reviewing")  # a step in its check now: minutes from waiting for a train
@@ -3901,7 +3902,7 @@ def _save_areas(seen: list) -> None:
         save(lanes)
 
 
-def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
+def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False) -> tuple | None:
     """The steps the next train takes, with their `train_id` set: (tid, spec, size, left, area); None when none is due. `area` is ""
     with `[train].by_area` off."""
     touches_app = procs.touches_app if procs else (lambda lane, step: True)
@@ -3924,7 +3925,9 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
     held_waiting = [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in held and not p[1].get('stacked_on') and not after.get(f"{p[0]['id']}/{p[1]['step']}", set()) & keys]
     waiting = _under_first([(x, s) for x, s in waiting if f"{x['id']}/{s['step']}" not in held
                             and not (after.get(f"{x['id']}/{s['step']}", set()) - held) & keys])  # it merges after the step it conflicts with
-    if keys and not waiting and not held_waiting:  # steps wait and none can board: what rides after is a loop, or leans on a step that cannot board
+    if hosted:  # local.throughput.hosted-train-track: tests.yml's Swift job is report-only, so no app step boards the hosted track
+        waiting = [p for p in waiting if not touches_app(*p)]
+    if keys and not waiting and not held_waiting and not hosted:  # steps wait and none can board (the hosted track leaves app steps for the local train): what rides after is a loop, or leans on a step that cannot board
         why = ", ".join(sorted(keys)) + " wait for a train and none can board: " + "; ".join(f"{k} rides after {', '.join(sorted(v & keys))}" for k, v in sorted(after.items()) if v & keys)
         if why != STUCK_TOLD[0]:
             STUCK_TOLD[0] = why
@@ -3936,7 +3939,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
         check_tool.swift_probe_train_boarded(tid, spec[0]["key"], why)
         return tid, spec, 1, len(held) - 1 + len(waiting), ""
     area, seen = "", []
-    if TRAIN[0].by_area:
+    if TRAIN[0].by_area and not hosted:
         seen, was = list(waiting), [s.get("train_area_head") for _x, s in waiting]
         got = _choose_area(waiting, base_tid, procs)
         if [s.get("train_area_head") for _x, s in seen] != was:  # a head classified now: save it, so no tick runs its diff again and the console shows it
@@ -3944,7 +3947,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
         if got is None:
             return None
         area, waiting = got
-    elif not _is_due(waiting, RECENT[-5:], base_tid):
+    elif not _is_due(waiting, RECENT[-5:], base_tid, TRAIN[0].hosted_min_steps if hosted else 0):
         return None
     sizes = _mem(area)[0]
     size = min(sizes[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
@@ -3978,7 +3981,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None) -> tuple | None:
         waiting = waiting[:1] if (waiting[0][0]["id"], waiting[0][1]["step"]) in out else [p for p in waiting if (p[0]["id"], p[1]["step"]) not in out]
     waiting = waiting[:size]
     left = n - len(waiting)  # the rest wait for the next train
-    tid, spec = _board(waiting, base_tid)
+    tid, spec = _board(waiting, base_tid, "-h" if hosted else "-2")
     return tid, spec, size, left, area
 
 
@@ -3988,9 +3991,9 @@ def _train_guard_data(spec: list, repo: str) -> dict:
     return {x["head"]: guard_data_for({**steps[x["key"]], "head": x["head"]}, repo) for x in spec if x["key"] in steps}
 
 
-def _board(waiting: list, base_tid: str) -> tuple[str, list]:
+def _board(waiting: list, base_tid: str, tag: str = "-2") -> tuple[str, list]:
     """A new train id; the steps `waiting` take its seats (`train_id`, `train_pos`). (tid, the train's spec)."""
-    tid = "train-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())) + ("-2" if base_tid else "")
+    tid = "train-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())) + (tag if base_tid else "")
     spec = [{"key": f"{x['id']}/{s['step']}", "head": s["head"], "owed": list(s.get("owed") or [])} for x, s in waiting]  # the owed tests board with the step
     with journal.Lock("queue"):
         lanes = load()
@@ -4111,6 +4114,29 @@ def tip_tick(procs: Procs) -> None:
     TIP_THREAD[0].start()
 
 
+HOSTED_REPORTED: set = set()  # first trains whose candidate the hosted track already ran in "report" mode
+
+
+def _hosted_track(procs: Procs):
+    """local.throughput.hosted-train-track, while a local train runs: "report" starts the hosted run of the local candidate once per
+    train; "on", with no second train running and at least [train].hosted_min_steps steps waiting, boards them (steps that touch no app
+    file) on the local candidate. (candidate, pick) or None."""
+    mode, tid = TRAIN[0].hosted_track, FIRST_TID[0]
+    cand = train.CAND.get(tid)
+    if mode == "off" or not cand or (SECOND.get("thread") and SECOND["thread"].is_alive() and SECOND.get("tid") not in ABANDONED):
+        return None
+    if mode == "report":
+        if tid not in HOSTED_REPORTED and procs.hosted_report is not None:
+            HOSTED_REPORTED.add(tid)
+            threading.Thread(target=procs.hosted_report, args=(tid, cand), name="hosted-report", daemon=True).start()
+        return None
+    waiting = [p for p in _waiting_for_train() if not p[1].get("train_id") and not p[1].get("train_wait_land") and p[1].get("owed_wait_until", 0) <= _now()
+               and not procs.touches_app(*p)]
+    if len(waiting) < TRAIN[0].hosted_min_steps or not (pick := _pick_train(tid, procs, True)):
+        return None
+    return cand, pick
+
+
 def train_when_due(procs: Procs, chains: dict | None) -> None:
     """local.train.start: when `[train].min_steps` steps wait, or the oldest has waited `[train].max_wait_min`, one train runs over them
     (a thread; inline when `chains` is None). One at a time; a step's cheap rungs never wait for it."""
@@ -4129,8 +4155,12 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     _train_memory()
     _size_by_hand()
     first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and FIRST_TID[0] not in ABANDONED
-    base_tid = ""
-    if first:  # local.train.second-train-on-the-first: one more, on the running train's candidate, only when the trains are mostly green
+    base_tid, hpick = "", None
+    if first:
+        hpick = _hosted_track(procs)
+    if hpick:  # local.throughput.hosted-train-track: boarded, on the running train's candidate
+        base_tid, cand = FIRST_TID[0], hpick[0]
+    elif first:  # local.train.second-train-on-the-first: one more, on the running train's candidate, only when the trains are mostly green
         if (TRAIN[0].overlap < 2 or (SECOND.get("thread") and SECOND["thread"].is_alive() and SECOND.get("tid") not in ABANDONED) or not (cand := train.CAND.get(FIRST_TID[0]))
                 or sum(1 for r in _mem(FIRST_AREA[0])[1][-5:] if r in ("green", "conflict", "red-landed")) < TRAIN[0].overlap_min_green or not procs.build_free()
                 or check_tool.swift_down()  # local.reliable.no-second-train-on-a-doomed-first: a probe boards only while it stands
@@ -4153,11 +4183,11 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         RESUME.pop(tid)
         spec, size, left, area = resume["steps"], len(resume["steps"]), 0, ""
         journal.append("train", state="train-resumed", id=tid, steps=[x["key"] for x in spec], detail=f"{tid} starts again on its candidate")
-    elif (pick := _pick_train(base_tid, procs)) is None:
+    elif (pick := hpick[1] if hpick else _pick_train(base_tid, procs)) is None:
         return
     else:
         tid, spec, size, left, area = pick
-    kw = {**({"base": cand} if base_tid else {}), **({"resume": resume} if resume else {}), **({"area": area} if area else {})}
+    kw = {**({"base": cand} if base_tid else {}), **({"hosted": True} if hpick else {}), **({"resume": resume} if resume else {}), **({"area": area} if area else {})}
     ar = {"area": area} if area else {}
     TRAIN_STARTED[tid] = (_now(), spec)
 
@@ -6231,16 +6261,32 @@ def real_procs(root) -> Procs:
         r = subprocess.run([land_tool.GIT, "-C", str(repo), "diff", "--name-only", f"{land_tool.resolve_branch(repo, branch)}...{head}"], capture_output=True, text=True)
         return train.area_of(r.stdout.split() if r.returncode == 0 else None, tuple(chk.get("build_paths", ())), chk.get("guard_inputs", {}))
 
-    def train_run(spec, tid, base="", resume=None, area=""):
+    def hosted_report(first_tid, cand):
+        cicfg = ci.load(tomllib.loads((root / "harness.toml").read_text()))
+        tell = lambda m: alert("-", "train", m, str(journal.path()), [])  # noqa: E731
+
+        def local():
+            while TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and first_tid not in ABANDONED:
+                TRAIN_THREAD[0].join(5)
+            return TRAIN_DONE.get(first_tid)
+        hosted_track.report(first_tid + "-r", cand, land_tool.resolve_branch(repo, branch), ci.Hosted(cicfg, str(repo)), cicfg, tell, local)
+
+    def train_run(spec, tid, base="", resume=None, area="", hosted=False):
         pinned = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch))
         deadline = time.time() + TRAIN[0].max_run_min * 60
         merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=tip_watch.scans_on_train(TRAIN[0].security_perf, TRAIN[0].scans_at_tip), area=area,
                                                     infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once,
                                                     owed={x["head"]: x.get("owed") or [] for x in spec}, guard_data=_train_guard_data(spec, str(repo)))
         cicfg = ci.load(tomllib.loads((root / "harness.toml").read_text()))  # local.ci.*: read each train, so a change needs no restart
-        hosted = ci.Hosted(cicfg, str(repo)) if cicfg.train != "off" else None
         base_sha = base or land_tool.resolve_branch(repo, branch)
         tell = lambda m: alert("-", "train", m, str(journal.path()), [])  # noqa: E731
+        if hosted:  # local.throughput.hosted-train-track: the rungs run on GitHub's runners; the local ones only search a red
+            try:
+                return hosted_track.run(spec, tid, base_sha, merge, ci.Hosted(cicfg, str(repo)), cicfg, tell,
+                                        search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches))
+            finally:
+                train.drop_refs(repo, tid)
+        hosted = ci.Hosted(cicfg, str(repo)) if cicfg.train != "off" else None
         if resume and train._git(repo, "cat-file", "-e", f"{resume['candidate']}^{{commit}}").returncode:  # the ref that pinned it is gone: a fresh merge
             journal.append("train", state="train-resume-gone", id=tid, detail=f"candidate {resume['candidate'][:9]} is not in the repo: the train merges again")
             resume = None
@@ -6289,7 +6335,7 @@ def real_procs(root) -> Procs:
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),
                  silent_run=lambda lane, silent_s: silent_run(jail.load(root), lane, silent_s), kill_run=lambda lane: kill_run(jail.load(root), lane), reap_orphans=lambda lanes, starting: (reap_orphan_panes(jail.load(root), lanes, starting), reap_orphan_runs(jail.load(root), lanes, starting, load())),
-                 landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, area_of=area_of, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
+                 landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, hosted_report=hosted_report, area_of=area_of, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),
