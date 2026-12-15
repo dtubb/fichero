@@ -164,24 +164,32 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `fichero/Tests/Unit/general/Models/ClaimStoreTests.swift`,
   `fichero/Tests/Unit/general/Models/KGStoreMutatorSpliceTests.swift`,
   `fichero/Tests/Unit/general/Models/InterpretationStoreTests.swift`.
-- `observable.action-and-backup-store-mutators-splice` — **[PARTIAL]** (#7238) `ActionStore.createAction`,
+- `observable.action-and-backup-store-mutators-splice` — **[OK]** (#7238) `ActionStore.createAction`,
   `.deleteAction` and `.importAction`, `BackupStore.create` and `.delete`, `AuditStore.undo`,
-  `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed. *Built:* all but
-  `AuditStore.undo`. *Not built:* `AuditStore.undo` reloads: the undo writes a new audit row whose id only the
-  `X-Fichero-Audit-Ids` header names, and no route returns one audit row by id.
-- `observable.people-and-library-store-mutators-splice` — **[PARTIAL]** (#7239) `UsersStore.createUser`,
+  `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed. *Built:* all eight.
+  `GET /api/actions/audit` takes repeated `ids`; `AuditStore.undo` reads the step and the row the undo wrote (the
+  answer's `audit_id`) in one request, replaces the step where it is and puts the new row first. *Tests:*
+  `fichero-server/tests/unit/api/test_action_undo.py::TestAuditLogEndpoint::test_ids_answer_only_the_named_rows`,
+  `fichero/Tests/Unit/general/Models/AuditStoreTests.swift` (written; the Swift tests were not built or run).
+- `observable.people-and-library-store-mutators-splice` — **[OK]** (#7239) `UsersStore.createUser`,
   `.createInvite`, `.setActive` and `.revokeInvite`, `KnownLibraryRegistryStore.remove` and `.noteOpenedLibrary`,
-  `KeptExportStore.preview` and `ModelsWindowStore.addByAddress` splice the one row they changed. *Built:* all but
-  `ModelsWindowStore.addByAddress`. *Not built:* `addByAddress` reloads the finder: the engine answers with the new
-  card's key only and no route returns one candidate by key.
-- `observable.store-mutator-updates-in-place` — **[PARTIAL]** (#7261) every non-private method of a store, other
+  `KeptExportStore.preview` and `ModelsWindowStore.addByAddress` splice the one row they changed. *Built:* all
+  eight. `GET /api/recipes/candidates` takes repeated `keys` (bookmark keys); `addByAddress` hands the key the add
+  answers to `ModelFinderStore.splice(bookmarkKey:)`, which reads that one card, replaces it where it is listed or
+  adds it after the others. A new card's place by the engine's order, and the other cards' ranks, are applied at
+  the next read of the list. *Tests:*
+  `fichero-server/tests/unit/recipes/test_add_model_by_id_or_url_6588.py::test_the_candidates_list_answers_only_the_card_of_a_named_bookmark_key`,
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowAddByAddressSpliceTests.swift` (written; the Swift
+  tests were not built or run).
+- `observable.store-mutator-updates-in-place` — **[OK]** (#7261) every non-private method of a store, other
   than its load, reload and refresh family, updates the item it changed in place: it never calls its own reload and
   never reassigns the whole collection. The rule is structural (every method is scanned whatever its name) and new
   debt cannot land. *Built:* the scan and its allowlist (`scripts/check_store_wholesale_reload.py`,
   `scripts/store_wholesale_reload_allowlist.json`); `ArtifactStore.delete` and `.update`, `AnnotationStore`'s five
-  mutators, `NoteStore`'s seven, `DocumentStore.createFolder`. *Not built:* 35 findings are still allowlisted as
-  `violation`; Stages 2 and 3 take them to zero, and then the scan refuses a `violation` entry at all. *Tests:*
-  `fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py`,
+  mutators, `NoteStore`'s seven, `DocumentStore.createFolder`, and the mutators of Stages 2 and 3. The allowlist
+  holds `by-design` entries only, and the scan fails on an entry of class `violation`. *Tests:*
+  `fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py::test_a_violation_entry_fails`,
+  `fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py::test_real_allowlist_holds_only_by_design_entries`,
   `fichero/Tests/Unit/general/Models/SidebarInPlaceChangeTests.swift`.
 
 ### Every operation has its store
