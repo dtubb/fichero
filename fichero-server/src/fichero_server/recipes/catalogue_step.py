@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from fichero_server.core.naturalsort import natural_key
-from fichero_server.llm.catalogue_lint import FOLDER_DESCRIPTION_MAX_WORDS, MAX_WORDS, cut_to_cap
+from fichero_server.llm.catalogue_lint import FOLDER_DESCRIPTION_MAX_WORDS, MAX_WORDS, cut_to_cap, other_language_markers
 
 logger = logging.getLogger(__name__)
 
@@ -121,18 +121,30 @@ def _material(db: Any, folder: Any, child_folders: list[Any], leaves: list[Any])
     return "\n\n".join(parts)
 
 
+def description_prompt(language: str, max_words: int, version: int = 5) -> str:
+    """The folder description prompt for a description written in `language`, its uncertainty and illegible markers in that
+    language (#6277). Versions before 5 name no marker of their own and are rendered as they were."""
+    from fichero_server.llm.catalogue_lint import markers
+    from fichero_server.llm.prompts import get_prompt
+
+    fields: dict[str, Any] = {"output_language": language, "max_words": max_words}
+    if version >= 5:
+        fields["uncertain_marker"], fields["illegible_marker"] = markers(language)
+    return get_prompt("catalogue", "folder_description", version=version).render(**fields)
+
+
 async def _write(material: str, config: Any, language: str, max_words: int, flags: list[str]) -> str:
     from fichero_server.llm import chat_with_fallback
     from fichero_server.llm.catalogue_lint import enforce
-    from fichero_server.llm.prompts import get_prompt
 
-    system = get_prompt("catalogue", "folder_description", version=4).render(output_language=language, max_words=max_words)
+    system = description_prompt(language, max_words, version=5)
 
     async def call(note: str = "") -> str:
         return (await chat_with_fallback(material, config=config, system=system + ("\n\n" + note if note else ""),
                                          permissive_guardrails=True)).strip()
 
-    text, found = await enforce(await call(), call, long_item=False, source=material, max_words=max_words, aim_min=0)
+    text, found = await enforce(await call(), call, long_item=False, source=material, max_words=max_words, aim_min=0,
+                                language=language)
     flags.extend(found)
     return _cap_description(text)
 
@@ -472,8 +484,6 @@ _MULTI_WORD = [label for label in (*ATTRIBUTE_FIELDS, *_BOUNDARY_LABELS) if " " 
 _LABEL = re.compile(
     r"(?:(?:^|(?<=[.;!?\]\)\"\u201d]\s)|(?<=\n))\s*(?P<a>" + "|".join(map(re.escape, [*ATTRIBUTE_FIELDS, *_BOUNDARY_LABELS]))
     + r")|(?<=\s)(?P<b>" + "|".join(map(re.escape, _MULTI_WORD)) + r"))\s*:", re.M)
-#: The markers the readings carry in English, in the language of a description written in Spanish.
-_SPANISH_MARKERS = {"[uncertain]": "[incierto]", "[illegible]": "[ilegible]"}
 
 
 def _one_field(chunk: str) -> str:
@@ -493,8 +503,8 @@ def parse_fields(text: str, language: str | None = None) -> dict[str, Any]:
     points (split at semicolons), and the Dates field also as ISO 8601 years (`catalogue_date_start`, `catalogue_date_end`: the
     earliest and latest year it names; none when it names none, or when a range's first year cannot be read). A label starts a
     field on its own line or inline after a sentence ("... 1918. Access points: ..."): the field before it ends there (#6270).
-    A field the text lacks is not in the result. In a Spanish description the English `[uncertain]` marker the prompt asks
-    the model to keep is put in Spanish in the attribute (the prompt itself needs a new version to stop it: held)."""
+    A field the text lacks is not in the result. A marker of another listed language (the English `[uncertain]` in a Spanish
+    description made with prompt v1 to v4) is put in the description's language in the attribute."""
     found: dict[str, Any] = {}
     marks = list(_LABEL.finditer(text))
     for mark, after in zip(marks, [*marks[1:], None]):
@@ -504,9 +514,8 @@ def parse_fields(text: str, language: str | None = None) -> dict[str, Any]:
         key, is_list = ATTRIBUTE_FIELDS[label]
         value = " ".join(_one_field(text[mark.end():after.start() if after else len(text)]).split())
         value = value.rstrip(".") if is_list else value
-        if re.split(r"[-_]", str(language or "").lower())[0] in ("es", "spa", "spanish"):  # ponytail: Spanish only; other languages when asked
-            for english, spanish in _SPANISH_MARKERS.items():
-                value = value.replace(english, spanish)
+        for theirs, mine in other_language_markers(language).items():  # the one table, `catalogue_lint.MARKERS`
+            value = value.replace(theirs, mine)
         if value:
             found[key] = [part.strip() for part in value.split(";") if part.strip()] if is_list else value
     if dates := found.get("catalogue_dates"):
