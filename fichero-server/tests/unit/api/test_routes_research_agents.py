@@ -481,7 +481,7 @@ class TestListProjectTasksHandler:
         db.save(_make_plan("plan-other", "proj-other"))
         db.save(_make_task("to-1", "plan-other"))
 
-        result = await list_project_tasks("proj-agg", db=db)
+        result = await list_project_tasks("proj-agg", ids=None, db=db)
         assert result.count == 3
         plan_ids = {t.plan_id for t in result.items}
         assert plan_ids == {"plan-a", "plan-b"}
@@ -563,11 +563,11 @@ class TestResearchContentHandlers:
             )
         )
 
-        plans = await list_plans("ws-folded", db=db)
+        plans = await list_plans("ws-folded", ids=None, db=db)
         assert plans.count == 1
         assert plans.items[0].id == "plan-folded"
 
-        tasks = await list_tasks("plan-folded", db=db)
+        tasks = await list_tasks("plan-folded", ids=None, db=db)
         assert tasks.count == 1
         assert tasks.items[0].id == "task-folded"
 
