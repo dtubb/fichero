@@ -196,6 +196,9 @@ jobs:
           echo "T_START=$(date +%s)" >> "$GITHUB_ENV"
           app="$(ls -d /Applications/Xcode_${XCODE_MAJOR}*.app | sort -V | tail -1)"
           sudo xcode-select -s "$app/Contents/Developer"
+      # The source-shape tests read the app's sources (AppSource walks up from #filePath), so the shard needs the checkout
+      # at the same workspace path the build used.
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
           name: products
