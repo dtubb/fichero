@@ -141,3 +141,13 @@ def test_a_failing_swift_test_case_through_the_remote_build_is_red_not_not_run(t
 
 def test_a_swift_test_exit_naming_no_failed_case_is_the_runners_not_the_codes(tree, monkeypatch):
     assert _remote(monkeypatch, tree, "error: could not fetch swift-nio")["remote_env_red"]
+
+
+def test_a_swift_diff_wholly_under_the_packages_skips_the_hosted_run_and_any_other_keeps_it(tree):
+    """code-org.core.train-skips-hosted: the hosted run stays on every train that touches the app or no Swift at all."""
+    pk = check_tool.swift_packages(tree)
+    inside = [f"{CORE}/Sources/FicheroCore/Foo.swift", f"{API}/Tests/FicheroAPIClientTests/X.swift", "docs/note.md"]
+    assert check_tool.swift_diff_in_packages_only(inside, pk)
+    assert not check_tool.swift_diff_in_packages_only(inside + ["fichero/fichero/Views/Preview/PreviewView.swift"], pk)
+    assert not check_tool.swift_diff_in_packages_only(["docs/note.md"], pk)  # no Swift at all: not a package-only train
+    assert not check_tool.swift_diff_in_packages_only([], pk)

@@ -1472,7 +1472,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, rows_only=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7); the unit tests need no GUI proof (#6589), only ui-smoke does
             side = None
-            if name == "swift-tests" and hosted and not only:
+            if name == "swift-tests" and hosted and not only and not check_tool.swift_diff_in_packages_only(files, check_tool.swift_packages(tree)):
                 if hosted[0].hosted_swift == "rung" and hosted_swift.busy(scfg.machines, machines.room):
                     res_h = hosted_run(cand)  # every Mac's build slots are taken: the hosted run is the rung
                     hosted_swift.journal_row(res_h, tid, "rung")
