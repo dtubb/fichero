@@ -3,8 +3,6 @@
 #if os(macOS)
 enum ActionVerbRows3 {
     static let rows: [String: String] = [
-        "project allow cloud": "project.allow_cloud",
-        "project save setup": "project.save_setup",
         "project start": "project.start",
         "provider create": "provider.create",
         "provider delete": "provider.delete",
@@ -22,7 +20,6 @@ enum ActionVerbRows3 {
         "pykeen decide review": "pykeen.decide_review",
         "pykeen restore prediction": "pykeen.restore_prediction",
         "pykeen restore review": "pykeen.restore_review",
-        "pykeen train": "pykeen.train",
         "pykeen verify prediction": "pykeen.verify_prediction",
         "reading cancel at scale": "reading.cancel_at_scale",
         "reading catch up": "reading.catch_up",
@@ -152,7 +149,10 @@ enum ActionVerbRows3 {
         "segment simplify": "segment.simplify",
         "segment split": "segment.split",
         "segment translate": "segment.translate",
-        "segment uncarry": "segment.uncarry"
+        "segment uncarry": "segment.uncarry",
+        "segment uncombine": "segment.uncombine",
+        "segment uncut words": "segment.uncut_words",
+        "segment undelete": "segment.undelete"
     ]
 }
 #endif

@@ -46,6 +46,9 @@ EXCLUDED: dict[str, str] = {
     "worker.stop": "registered only in the dev feature tier; the shipped app never has it",
     "worker.tell": "registered only in the dev feature tier; the shipped app never has it",
     "mcp.call_tool": "runs a tool on an external MCP server for the chat loop; not a library action",
+    "kg.rebuild": "only records the start of work its own route does and refuses from any other door (`api/routes/kg/long_job.py`)",
+    "pykeen.train": "only records the start of work its own route does and refuses from any other door (`api/routes/kg/long_job.py`)",
+    "kg.predictions.apply": "only records the start of work its own route does and refuses from any other door (`api/routes/kg/long_job.py`)",
 }
 
 
