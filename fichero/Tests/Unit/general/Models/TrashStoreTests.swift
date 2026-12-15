@@ -17,6 +17,16 @@ import Testing
 private final class TrashMockURLProtocol: URLProtocol {
     nonisolated(unsafe) static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
     nonisolated(unsafe) static var requests: [String] = []
+    /// Each request's body as text, in the order of `requests` (a URLProtocol sees the body as a stream).
+    nonisolated(unsafe) static var bodies: [String] = []
+    private static func body(of request: URLRequest) -> String {
+        guard let stream = request.httpBodyStream else { return String(bytes: request.httpBody ?? Data(), encoding: .utf8) ?? "" }
+        stream.open()
+        defer { stream.close() }
+        var buffer = [UInt8](repeating: 0, count: 65_536)  // ponytail: one read; these bodies are under 1 KB
+        let read = stream.read(&buffer, maxLength: buffer.count)
+        return String(bytes: buffer.prefix(max(read, 0)), encoding: .utf8) ?? ""
+    }
     override static func canInit(with request: URLRequest) -> Bool {
         let path = request.url?.path ?? ""
         return path.hasPrefix("/api/documents/trash") || path.hasSuffix("/restore") || path == "/api/actions/invoke"
@@ -26,6 +36,7 @@ private final class TrashMockURLProtocol: URLProtocol {
         guard let handler = TrashMockURLProtocol.requestHandler else {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)); return }
         TrashMockURLProtocol.requests.append("\(request.httpMethod ?? "") \(request.url?.path ?? "")")
+        TrashMockURLProtocol.bodies.append(Self.body(of: request))
         do { let (response, data) = try handler(request)
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data); client?.urlProtocolDidFinishLoading(self)
@@ -90,6 +101,7 @@ struct TrashStoreTests {
     /// `listing` is what GET /api/documents/trash answers, each time it is asked.
     private func makeStore(listing: @escaping () -> String) -> TrashStore {
         TrashMockURLProtocol.requests = []
+        TrashMockURLProtocol.bodies = []
         TrashMockURLProtocol.requestHandler = { request in
             let path = request.url?.path ?? ""
             switch (request.httpMethod ?? "GET", path) {
@@ -262,6 +274,35 @@ struct TrashStoreTests {
         await store.putBack(["page"], steps: steps)
 
         #expect(steps.undoName == "Put Back Item")
+        #expect(!TrashMockURLProtocol.bodies.contains { $0.contains("to_folder_id") })  // the engine picks the place
+    }
+
+    @Test("safety.trash.put-back: dragged out of the Trash onto a folder is the same step, with that folder as the place")
+    func putBackOntoAFolderIsTheSameStepWithThatFolder() async {
+        // WHY: a drag out of the Trash says where the item goes; the engine must be told, and ⌘Z must take
+        // the whole drag back in one press like any Put Back.
+        let store = makeStore { TrashJSON.list([TrashJSON.folder, TrashJSON.moved]) }
+        await store.load()
+        let steps = WindowSteps()
+
+        await store.putBack(store.draggedOut(["doc:page", "doc:folder"]), into: "maps", steps: steps)
+
+        let sent = zip(TrashMockURLProtocol.requests, TrashMockURLProtocol.bodies)
+            .filter { $0.0 == "POST /api/actions/invoke" }.map(\.1)
+        #expect(sent.count == 2)
+        #expect(sent.allSatisfy { $0.contains("\"to_folder_id\":\"maps\"") })
+        #expect(steps.undoName == "Put Back 2 Items")
+        #expect(store.entries.isEmpty)
+    }
+
+    @Test("safety.trash.put-back: only this Trash's own items count as dragged out of it, in the Trash's order")
+    func onlyThisTrashsItemsAreDraggedOut() async {
+        // WHY: the same drop on a folder moves a live document; it is a Put Back only for what this Trash lists.
+        let store = makeStore { TrashJSON.list([TrashJSON.folder, TrashJSON.moved]) }
+        await store.load()
+
+        #expect(store.draggedOut(["page", "doc:live", "note:page", "doc:folder"]) == ["folder", "page"])
+        #expect(store.draggedOut(["doc:live"]).isEmpty)
     }
 
     @Test("safety.trash.empty-names-moved-items: Empty Trash asks first, naming the moved items, then empties")
