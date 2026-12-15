@@ -26,7 +26,7 @@ routes the app sends (`POST /api/actions/invoke`, `POST /api/actions/audit/undo`
 - `foundations.engine.import` [OK] — `POST /api/documents/import-batch` makes a document under the named parent. Test: `fichero-server/tests/unit/api/test_basic_operations_audit_7209.py::test_import_file_makes_a_document_under_the_parent`.
 - `foundations.engine.open` [OK] — a row and its children (in order) are read by id; a missing id answers 404. Test: `fichero-server/tests/unit/api/test_basic_operations_audit_7209.py::test_open_reads_the_row_and_its_children_in_order`, `fichero-server/tests/unit/api/test_basic_operations_audit_7209.py::test_open_a_missing_id_is_404`.
 - `foundations.engine.search` [OK] — an empty query answers 200 with no results and a named query answers 200. Test: `fichero-server/tests/unit/api/test_basic_operations_audit_7209.py::test_search_with_an_empty_query_answers_with_no_results_and_a_named_query_answers`.
-- `foundations.db.tree-sound` [OK] — after a run of every operation above there is no orphan `parent_id`, no duplicate id and no parent cycle. Test: `fichero-server/tests/unit/api/test_basic_operations_audit_7209.py::test_a_run_of_every_basic_operation_leaves_no_orphan_duplicate_id_or_cycle`.
+- `foundations.db.tree-sound` [OK] — after a run of create, rename, duplicate, copy, delete, put back, move, empty trash and import there is no orphan `parent_id`, no duplicate id and no parent cycle. Test: `fichero-server/tests/unit/api/test_basic_operations_audit_7209.py::test_a_run_of_the_write_operations_leaves_no_orphan_duplicate_id_or_cycle`.
 - `foundations.db.wal-replay` [OK] — rows written before an unclean exit are present after the WAL replays, and an indexed lookup finds them (#5644). Test: `fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py::test_any_first_opener_rebuilds_after_a_crash`.
 - `foundations.db.nightly` [MISSING] — the engine suite, including the tree-sound test above, runs whole in the nightly gate (`scripts/gate verify-all`); no test proves that wiring (open under #7209).
 - `foundations.app.rename-and-move-in-sidebar` [MISSING] — rename and drag-to-move in the sidebar work (#7204, lane sidebar-move; its fixes are not repeated here).
@@ -47,9 +47,9 @@ and what is known broken, never "works".
 | move | tested, works | tested, works | untested | **broken in the sidebar** (drag, #7204 / #6543) |
 | copy | tested, works (`POST /{id}/duplicate` beside and inside a folder); `document.copy_into_project` is tested in `test_a_copy_leaves_the_source_alone_5906`, `test_pages_in_icloud_5669`, not in this file | untested here for `copy_into_project` | untested | not run |
 | empty trash | tested, works | tested, works | untested | not run |
-| import | tested, works | tested, works | untested | not run |
+| import | tested, works | untested (read back through `GET /api/documents`, not the database) | untested | not run |
 | open | tested, works | tested, works | untested | not run |
-| undo | tested, works (each operation above) | tested, works | untested | not run |
+| undo | tested, works for create, rename, duplicate, delete and move; copy, empty trash and import have no Undo test | tested, works | untested | not run |
 | search | tested (an empty query answers 200 with no results; a named query answers 200; ranking not asserted) | untested | untested | not run |
 | select | no engine operation | n/a | n/a | not run (unit tests exist) |
 
@@ -63,5 +63,5 @@ manager to file as issues, because this worker cannot reach GitHub.
 | Behavior ids | Test |
 |---|---|
 | `foundations.engine.*` | `test_basic_operations_audit_7209.py` (every test except the tree-sound one) |
-| `foundations.db.tree-sound` | `test_basic_operations_audit_7209.py` (`test_a_run_of_every_basic_operation_leaves_no_orphan_duplicate_id_or_cycle`) |
+| `foundations.db.tree-sound` | `test_basic_operations_audit_7209.py` (`test_a_run_of_the_write_operations_leaves_no_orphan_duplicate_id_or_cycle`) |
 | `foundations.db.wal-replay` | `tests/unit/db/test_saved_is_found_after_a_crash.py` |
