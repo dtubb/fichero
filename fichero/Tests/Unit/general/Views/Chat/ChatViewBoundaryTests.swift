@@ -82,6 +82,31 @@ final class ChatViewBoundaryTests: XCTestCase {
 
     // MARK: - #4798: pins for what the chat surface already is
 
+    /// `research.one-surface-named-research`: no user-visible string in the
+    /// shipped views names a separate "Researcher" or "Assistant" persona.
+    /// Provenance `case "researcher"` labels (a reviewer role on a claim) are
+    /// not a persona of the chat and are skipped.
+    func testNoViewNamesASeparateResearcherOrAssistantPersona() throws {
+        let views = try AppSource.root().appendingPathComponent("Views")
+        let persona = try NSRegularExpression(pattern: "\"[^\"\\n]*\\b(researcher|assistant)\\b[^\"\\n]*\"", options: .caseInsensitive)
+        var offenders: [String] = []
+        let files = FileManager.default.enumerator(at: views, includingPropertiesForKeys: nil)
+        while let url = files?.nextObject() as? URL {
+            guard url.pathExtension == "swift" else { continue }
+            let text = try String(contentsOf: url, encoding: .utf8)
+            for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+                let line = String(line)
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.hasPrefix("//") || trimmed.hasPrefix("case \"") { continue }
+                let range = NSRange(line.startIndex..., in: line)
+                if persona.firstMatch(in: line, range: range) != nil {
+                    offenders.append("\(url.lastPathComponent): \(trimmed)")
+                }
+            }
+        }
+        XCTAssertEqual(offenders, [], "no separate persona in the shipped UI")
+    }
+
     /// `research.one-surface-named-research`: the chat is one surface with two views.
     func testChatSurfaceIsOneSurfaceWithConversationAndScope() {
         XCTAssertEqual(ChatSurfaceTab.allCases.map(\.title), ["Conversation", "Scope"])
