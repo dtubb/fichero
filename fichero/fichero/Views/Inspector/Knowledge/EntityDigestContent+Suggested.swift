@@ -8,7 +8,7 @@ struct SuggestedLinksSection: View {
     let entity: Components.Schemas.KnowledgeEntity
     let entityService: EntityService
 
-    @Environment(LibraryManager.self) private var libraryManager
+    @Environment(LibraryManager.self) private var libraryManager: LibraryManager?
     @Environment(WindowSteps.self) private var windowSteps: WindowSteps?
     @State private var model: SuggestedLinksModel?
     @State private var names: [String: String] = [:]
