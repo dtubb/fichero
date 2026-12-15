@@ -59,3 +59,26 @@ def test_the_idle_releaser_runs_while_a_pipeline_is_held(monkeypatch):
             break
         time.sleep(0.1)
     assert not spacy_ner.loaded(), "the idle releaser did not free the pipelines"
+
+
+def test_svo_used_on_its_own_counts_as_use_and_starts_the_releaser(monkeypatch):
+    """SVO parses never pass through NER's `_turn`: they must still mark use, so the pipeline is neither freed mid-job
+    nor left to a releaser that never started."""
+    monkeypatch.setattr(spacy_svo, "MODELS", {"es": "x"})
+    monkeypatch.setattr(spacy_ner, "_last_use", 0.0)
+    monkeypatch.setattr(embeddings, "EMBEDDER_IDLE_SECONDS", 600.0)
+    monkeypatch.setattr(embeddings, "_RELEASER", None)
+
+    class _Nlp:
+        def __call__(self, text):
+            return []
+
+    monkeypatch.setattr("fichero_server.llm.local_models.load_spacy_pipeline", lambda name: _Nlp())
+    spacy_svo._page_morphology.cache_clear()
+    spacy_svo.propose_triples("Juan compró una casa.", "es")
+    assert spacy_ner._last_use > 0.0
+    assert embeddings._RELEASER is not None and embeddings._RELEASER.is_alive()
+    assert spacy_ner.release_idle_pipelines(idle_seconds=600) == []
+    assert spacy_svo._pipeline.cache_info().currsize == 1
+    spacy_svo._page_morphology("una casa", "es")
+    assert spacy_ner.release_idle_pipelines(idle_seconds=0) == ["svo"]

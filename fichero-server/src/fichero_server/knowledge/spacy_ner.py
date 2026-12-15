@@ -258,17 +258,22 @@ def _turn(background: bool):
     try:
         yield
     finally:
-        global _last_use
-        _last_use = time.monotonic()
         _spacy_lock.release()
         if _pipelines:
-            from fichero_server.db import embeddings
-
-            embeddings._start_releaser()  # the idle releaser also frees spaCy's pipelines
+            mark_used()
 
 
 #: When a spaCy pipeline was last used (monotonic seconds), for the idle release.
 _last_use = 0.0
+
+
+def mark_used() -> None:
+    """Record a use of a spaCy pipeline (NER's or SVO's) and keep the idle releaser running while one is held."""
+    global _last_use
+    _last_use = time.monotonic()
+    from fichero_server.db import embeddings
+
+    embeddings._start_releaser()  # the idle releaser also frees spaCy's pipelines
 
 
 def loaded() -> bool:
