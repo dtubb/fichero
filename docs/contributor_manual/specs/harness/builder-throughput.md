@@ -145,6 +145,18 @@ manager flips them by the rollout rule, one at a time, and the report shows what
 | `[tip].every_min` | no `[tip]` table: the tip watch is off | off | 60, with Phase 2 | `local.tip.watch-runs-everything` |
 | `[loop].max_rounds` | unset (3) | unset | 2, with Phase 3 | — |
 
+## What the person sees
+
+- **Where it opens:** nothing in the app. The maintainer reads the builder's status pane in the web view and the
+  journal; the hosted track shows as a second train line beside the local one.
+- **Empty:** with `[train].hosted_track = "off"`, or fewer than `hosted_min_steps` waiting steps, no second line is
+  shown.
+- **Loading:** a dispatched hosted run shows as "running" with its rungs; a run that has not started is a wait, never
+  a red.
+- **Error:** a red rung names the rung and the case, after known-red subtraction; a timeout returns its steps to the
+  local queue and says so.
+- **Acceptance:** with the track on, landings per hour are reported beside the same figure with it off.
+
 ## Behaviours
 
 ### Phase 0. Safety: a deploy of the builder never stops the line
