@@ -102,7 +102,7 @@ class ExternalAuthoritySettings(BaseModel):
 class AuthorityRefreshRequest(BaseModel):
     query: str = Field(min_length=1, max_length=200)
     limit: int = Field(default=10, ge=1, le=20)
-    authorities: list[Literal["wikidata", "viaf", "loc"]] = Field(
+    authorities: list[Literal["wikidata", "viaf", "loc", "wikipedia"]] = Field(
         default_factory=lambda: ["wikidata", "viaf", "loc"], min_length=1
     )
 
@@ -207,6 +207,33 @@ async def _fetch_loc_snapshots(query: str, limit: int) -> list[AuthoritySnapshot
     ]
 
 
+async def _fetch_wikipedia_snapshots(query: str, limit: int) -> list[AuthoritySnapshot]:
+    """Wikipedia articles matching `query`, each as the Wikidata item it is attached to: the article
+    is the evidence (its opening and its address), the item is the identity. An article without an
+    item is dropped, since nothing could be linked to it."""
+    payload = await _authority_json(
+        "Wikipedia",
+        "https://en.wikipedia.org/w/api.php",
+        {"action": "query", "format": "json", "generator": "search", "gsrsearch": query, "gsrlimit": limit,
+         "prop": "extracts|pageprops|info", "exintro": 1, "explaintext": 1, "exsentences": 2,
+         "exlimit": "max", "ppprop": "wikibase_item", "inprop": "url"},
+    )
+    now = utc_now()
+    pages = sorted(payload.get("query", {}).get("pages", {}).values(), key=lambda page: page.get("index", 0))
+    return [
+        AuthoritySnapshot(
+            authority="wikidata",
+            authority_id=page["pageprops"]["wikibase_item"],
+            label=page["title"],
+            description=page.get("extract"),
+            source_url=page["fullurl"],
+            fetched_at=now,
+        )
+        for page in pages
+        if (page.get("pageprops") or {}).get("wikibase_item")
+    ]
+
+
 async def _fetch_authority_snapshots(
     query: str, limit: int, authorities: list[str]
 ) -> list[AuthoritySnapshot]:
@@ -214,6 +241,7 @@ async def _fetch_authority_snapshots(
         "wikidata": _fetch_wikidata_snapshots,
         "viaf": _fetch_viaf_snapshots,
         "loc": _fetch_loc_snapshots,
+        "wikipedia": _fetch_wikipedia_snapshots,
     }
     snapshots: list[AuthoritySnapshot] = []
     for authority in dict.fromkeys(authorities):

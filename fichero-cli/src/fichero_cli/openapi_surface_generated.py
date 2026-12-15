@@ -10139,7 +10139,7 @@ def register_generated_openapi_commands(
                 "limit": limit,
                 "query": query,
             }, {
-                "authorities": {'items': {'type': 'string', 'enum': ['wikidata', 'viaf', 'loc']}, 'type': 'array', 'minItems': 1, 'title': 'Authorities', 'x-cli-required': False},
+                "authorities": {'items': {'type': 'string', 'enum': ['wikidata', 'viaf', 'loc', 'wikipedia']}, 'type': 'array', 'minItems': 1, 'title': 'Authorities', 'x-cli-required': False},
                 "limit": {'type': 'integer', 'maximum': 20.0, 'minimum': 1.0, 'title': 'Limit', 'default': 10, 'x-cli-required': False},
                 "query": {'type': 'string', 'maxLength': 200, 'minLength': 1, 'title': 'Query', 'x-cli-required': True},
             }, required=True)

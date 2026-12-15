@@ -67313,7 +67313,8 @@
               "enum": [
                 "wikidata",
                 "viaf",
-                "loc"
+                "loc",
+                "wikipedia"
               ]
             },
             "type": "array",
