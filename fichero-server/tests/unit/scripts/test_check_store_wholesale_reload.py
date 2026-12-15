@@ -203,13 +203,21 @@ def test_zero_stores_found_fails(tmp_path, capsys):
     assert rc == 2
 
 
-def test_allowlisted_finding_passes(tmp_path):
+def test_a_violation_entry_fails(tmp_path, capsys):
+    """#7261: the allowlist holds by-design entries only. A real finding listed as a `violation`, with its reason and
+    its issue, no longer passes: the method is fixed to splice, not listed."""
     _write(tmp_path, STORE_WITH_RELOAD_ON_DELETE)
     _mod.ALLOWLIST_PATH.write_text(json.dumps([
         {"file": str(tmp_path / "fichero" / "fichero" / "Models" / "ThingStore.swift"),
          "method": "delete", "class": "violation", "reason": "known, tracked", "issue": 9999},
     ]), encoding="utf-8")
-    assert _mod.check() == 0
+    assert _mod.check() == 1
+    assert "`violation` entry is refused" in capsys.readouterr().out
+
+
+def test_real_allowlist_holds_only_by_design_entries():
+    real = json.loads((_SCRIPT.parent / "store_wholesale_reload_allowlist.json").read_text(encoding="utf-8"))
+    assert [(e["file"], e["method"]) for e in real if e["class"] != "by-design"] == []
 
 
 def test_stale_violation_entry_fails(tmp_path):

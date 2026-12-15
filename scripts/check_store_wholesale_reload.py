@@ -30,18 +30,19 @@ they cannot be a public mutation surface by themselves — whichever public/
 internal method calls them is what gets scanned and flagged.
 
 Allowlist: `scripts/store_wholesale_reload_allowlist.json`, entries
-`{file, method, class, reason, issue?}` — shrink-only, same contract as every
+`{file, method, class, reason}` — shrink-only, same contract as every
 other allowlist in this repo: a stale entry (no longer a real finding) or one
 missing a `reason` is itself a failure. No automated write path — hand-edit only.
 
 Every entry declares a `class`, decided by READING the method (never by its
 name alone — `getAnnotation` proved names lie):
-  - `"violation"` — mutates ONE item and must be fixed to splice in place.
-    Requires `reason` + `issue`. Counted and reported as DEBT.
   - `"by-design"` — legitimately replaces the whole list because the list's
     own IDENTITY changed (scope / query / sort / an explicit resync) — there
     is no prior item to splice against. Requires `reason` naming which of
-    those it is; cites no issue. Reported separately, NOT counted as debt.
+    those it is; cites no issue. NOT counted as debt.
+  - `"violation"` — REFUSED (#7261). It used to list a method that mutates
+    ONE item and still reloaded, as debt with an issue. The debt reached zero,
+    so such a method is now fixed to splice in place, never listed.
     A `by-design` entry whose method name starts with an obvious single-item
     verb (add/create/update/delete/remove/rename/patch/merge/link/set…) is
     refused unless its `reason` names the list-identity axis explicitly
@@ -301,7 +302,6 @@ def check() -> int:
 
     allowlist = _load_allowlist()
     allowed_keys = set()
-    violation_keys: set[tuple[str, str]] = set()
     by_design_keys: set[tuple[str, str]] = set()
     failures: list[str] = []
     for entry in allowlist:
@@ -311,24 +311,25 @@ def check() -> int:
         if cls not in ("violation", "by-design"):
             failures.append(
                 f"{ALLOWLIST_PATH}: entry for {key} has no valid `class` "
-                f"('violation' or 'by-design'), got {cls!r}."
+                f"(the one class is 'by-design'), got {cls!r}."
             )
             continue
         if not reason:
             failures.append(f"{ALLOWLIST_PATH}: entry for {key} has no `reason`.")
             continue
         if cls == "violation":
-            if not entry.get("issue"):
-                failures.append(f"{ALLOWLIST_PATH}: violation entry for {key} has no `issue`.")
-                continue
-            violation_keys.add(key)
+            failures.append(
+                f"{ALLOWLIST_PATH}: a `violation` entry is refused, got one for {key} — "
+                f"fix the method to splice in place (#7261)."
+            )
+            continue
         else:  # by-design
             method = entry.get("method") or ""
             if _looks_like_single_item_verb(method) and not _by_design_reason_justifies(reason):
                 failures.append(
                     f"{ALLOWLIST_PATH}: by-design entry for {key} looks like a single-item "
                     f"mutator by name — its `reason` must name the list-identity axis "
-                    f"(scope/query/sort/resync) that changed, or it belongs in `violation`."
+                    f"(scope/query/sort/resync) that changed, or the method is fixed to splice."
                 )
                 continue
             by_design_keys.add(key)
@@ -337,9 +338,8 @@ def check() -> int:
     current_keys = {(f["file"], f["method"]) for f in findings}
     stale = allowed_keys - current_keys
     for key in sorted(stale):
-        kind = "by-design" if key in by_design_keys else "violation"
         failures.append(
-            f"{ALLOWLIST_PATH}: allowlisted {kind} {key} no longer occurs — remove it (shrink-only)."
+            f"{ALLOWLIST_PATH}: allowlisted by-design {key} no longer occurs — remove it (shrink-only)."
         )
 
     unallowlisted = [f for f in findings if (f["file"], f["method"]) not in allowed_keys]
@@ -353,7 +353,8 @@ def check() -> int:
         for msg in failures:
             print(f"  - {msg}")
 
-    debt = len([f for f in findings if (f["file"], f["method"]) in violation_keys])
+    # Findings outside the allowlist: the only debt left now that a `violation` entry is refused.
+    debt = len(unallowlisted)
     by_design = len([f for f in findings if (f["file"], f["method"]) in by_design_keys])
 
     if unallowlisted or failures:
