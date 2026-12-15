@@ -2,7 +2,7 @@
 
 Three layers of progressively richer info:
 
-1. ``extract_from_pdf_metadata(path)`` — instant, free. PyMuPDF reads
+1. ``extract_from_pdf_metadata(path)`` — instant, free. pypdfium2 reads
    author / title / keywords from the PDF info dictionary the
    publisher embedded.
 2. ``extract_from_first_page(text, llm_config)`` — LLM-driven. Reads
@@ -34,36 +34,30 @@ def extract_from_pdf_metadata(path: str | Path) -> dict[str, Any]:
     """Pull author / title / keywords from a PDF's info dictionary.
 
     Returns a dict shaped like ``SourceMetadata`` fields — keys that
-    PyMuPDF doesn't supply are absent. Empty dict on non-PDF input
-    or read failure.
+    the PDF doesn't supply are absent. Empty dict on non-PDF input
+    or read failure. Read through pypdfium2 (#4609).
     """
     if not path:
         return {}
 
-    try:
-        import fitz  # PyMuPDF
-    except ImportError:
-        logger.warning("PyMuPDF not available; PDF metadata extraction skipped")
-        return {}
+    from fichero_server.media.pdf_render import PdfPages, PdfRenderError
 
     path = Path(path)
     if not path.exists() or path.suffix.lower() != ".pdf":
         return {}
 
     try:
-        doc = fitz.open(str(path))
-    except Exception as exc:
-        logger.warning("PyMuPDF open failed for %s: %s", path, exc)
+        with PdfPages(path) as pdf:
+            info = pdf.info()
+    except PdfRenderError as exc:
+        logger.warning("PDF metadata not read: %s", exc)
         return {}
 
-    info = doc.metadata or {}
-    doc.close()
-
     out: dict[str, Any] = {}
-    title = (info.get("title") or "").strip()
+    title = (info.get("Title") or "").strip()
     if title:
         out["title"] = title
-    author_raw = (info.get("author") or "").strip()
+    author_raw = (info.get("Author") or "").strip()
     if author_raw:
         # PDF info usually stores authors as a single string —
         # split on common separators.
@@ -73,14 +67,14 @@ def extract_from_pdf_metadata(path: str | Path) -> dict[str, Any]:
             if p.strip()
         ]
         out["authors"] = parts
-    subject = (info.get("subject") or "").strip()
+    subject = (info.get("Subject") or "").strip()
     if subject:
         out.setdefault("metadata", {})["pdf_subject"] = subject
-    keywords = (info.get("keywords") or "").strip()
+    keywords = (info.get("Keywords") or "").strip()
     if keywords:
         out.setdefault("metadata", {})["pdf_keywords"] = keywords
     # PDF creation date — best-effort year.
-    creation_date = (info.get("creationDate") or "").strip()
+    creation_date = (info.get("CreationDate") or "").strip()
     if creation_date:
         # PDF dates look like D:20200315120000+00'00'; pull the first
         # 4-digit run as the year. (No \b anchors: the year is embedded
