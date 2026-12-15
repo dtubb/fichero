@@ -116,6 +116,16 @@ The logic lives in `scripts/release_guard.py` (one subcommand per point) so it i
 - `release.lane.ios-compile-preflight` — **[OK]** when iOS TestFlight is in the run, the
   preflight builds the iOS scheme for `generic/platform=iOS` with signing off, and refuses with
   the compiler's `error:` lines if it fails, before the engine or any DMG is built. *Test:* `fichero-server/tests/unit/scripts/test_release_guard.py`.
+- `release.ios-launches-before-upload` — **[OK]** (#7764; a launch crash reached TestFlight on 2026.12.14 because the
+  lane only compiled the iOS build) before the iOS archive, `release-all.sh` runs `scripts/ios_launch_check.py` with the
+  scheme, configuration and feature tier the archive uses (`$IOS_SCHEME`, `$IOS_CONFIG`, `$IOS_ARCHIVE_FEATURE_TIER`): it builds
+  them for an iOS Simulator, boots one iPhone, installs and launches with `xcrun simctl launch --console-pty`, and is
+  red when the process is not alive after 20 s or a Fichero crash report appears in DiagnosticReports (the report is
+  copied to `build/releases/ios-launch-crash`). A Mac with no iOS simulator runtime is a red of its own (exit 3), never
+  a pass. A red stops the iOS TestFlight part before the archive, so nothing is uploaded. The nightly's `ios` stage is a
+  `release-all.sh --ios-only` run and so runs it too. The build runner needs an iOS simulator runtime
+  (`xcodebuild -downloadPlatform iOS`, ~8 GB). **[GAP]** opening one sample library in the simulator (no fixture
+  exists yet). *Test:* `fichero-server/tests/unit/scripts/test_ios_launch_check.py`.
 - `release.lane.upload-watchdog-continues` — **[OK]** each TestFlight export/upload runs under a
   watchdog: no output for `FICHERO_UPLOAD_IDLE_MINUTES` (default 30), with no busy child (productbuild, altool,
   iTMSTransporter, xcodebuild and the like in its process group: 2026-11-27, a silent ~36-minute productbuild was killed),

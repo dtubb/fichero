@@ -959,6 +959,22 @@ ios_testflight() {
   echo "  TestFlight version: $TESTFLIGHT_MARKETING_VERSION ($TESTFLIGHT_BUILD_VERSION)"
   install_ios_app_store_profile
 
+  # release.ios-launches-before-upload (#7764): the app must launch in a simulator before it is archived and uploaded.
+  # A crash report or a missing simulator runtime is a red that stops this part; nothing reaches TestFlight.
+  echo "  Launching the iOS build ($IOS_SCHEME, $IOS_CONFIG) in a simulator (alive for 20 s, no crash report)…"
+  need_disk "the iOS launch check" || fail_part "not enough disk for the iOS launch check"
+  rc=0
+  "$GUARD_PY" "$ROOT_DIR/scripts/ios_launch_check.py" \
+    --project "$ROOT_DIR/fichero/fichero.xcodeproj" \
+    --scheme "$IOS_SCHEME" --configuration "$IOS_CONFIG" --tier "$IOS_ARCHIVE_FEATURE_TIER" \
+    --derived "$RELEASE_DIR/ios-launch-derived" \
+    --attach-dir "$RELEASE_DIR/ios-launch-crash" || rc=$?
+  case "$rc" in
+    0) ;;
+    3) fail_part "iOS launch check: no iOS simulator runtime on this Mac (xcodebuild -downloadPlatform iOS); nothing uploaded" ;;
+    *) fail_part "iOS launch check red (exit $rc); crash reports in $RELEASE_DIR/ios-launch-crash; nothing uploaded" ;;
+  esac
+
   need_disk "the iOS archive" || fail_part "not enough disk for the iOS archive"
   rm -rf "$IOS_ARCHIVE_PATH"
   if ! xcodebuild -project "$ROOT_DIR/fichero/fichero.xcodeproj" \
