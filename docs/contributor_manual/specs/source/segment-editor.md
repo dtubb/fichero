@@ -2466,7 +2466,7 @@ A step cut from a CRUD step says "Was CRUD step 1.N" and carries that step's not
 | 1.38 — the labels that say what is shown and promoted; Promote…; Align to Layout… (#6670) | Step 10.7 |
 | 1.39 — the page text panel; the renditions menu only where there is a choice (#6670, #6741) | Step 10.8 |
 | 1.40 — seen in the running app, and the manual's section (#6670) | Step 10.9 |
-| 1.42 — manage a page's orders and flows in one sheet (#7109) | Step 8.9 |
+| 1.42 — manage a page's orders and flows in one sheet (#7109) | Step 8.9, Step 8.10 |
 
 The CRUD spec's order note (the review of 2026-11-08, `agent-work/status/briefs/segment-editor-review-2026-11-08.md`), as written; its step numbers are CRUD steps: 1.1 first; then 1.2 (the gate); then `source/image-preparation.md` Steps 1.4 and 1.5 (one box mapping in one place), which 1.1's marquees, 1.4's new shapes, 1.11's Paint stroke and 1.14's overlays all draw through; then 1.3, 1.5, 1.6. 1.8 rides on `ui/menus-and-commands.md` Step 1.1 (the selection-scoped start). 1.14's Flip is `source/models-chains-and-projects.md` Step 3.1 (`CompareViewModel` has Side by Side, Overlay and Wipe today; Flip is that step's). Engine-first steps run in parallel with the Swift ones: 1.12's kind table, 1.13's words, 1.11's fit. RISKY BLIND IN SWIFT, needing the Air launch check or the owner's eyes before they are called done: 1.7's chrome move, 1.9 and 1.10's ⌫ and ⌘A routing in the Reader, 1.12's drag re-parent, 1.14's draggable overlays, Paint's stroke-to-rendition-frame mapping.
 
@@ -2895,11 +2895,17 @@ Owner 2026-11-09, in order, each its own commit and test: (a) Return renames, do
 - Depends on: 8.6
 - Size: M
 
-#### Step 8.9 — Manage a page's orders and flows in one sheet (#7109)
-- Behaviours: `source.editor.orders.managed-in-one-sheet`, `source.editor.orders.rename-duplicate-default-reorder-are-audited`, `source.editor.orders.flows-listed-changed-and-removed`, `source.editor.orders.outline-lists-orders-and-flows-read-only`, `inspector.artifacts-grouped-by-kind`
-- Tests: test_reading_order_manage_7109.py, test_flow_continuations_7109.py, ManageOrdersModelTests.swift, ArtifactKindGroupingTests.swift, ManageOrdersUITests.swift
+#### Step 8.9 — The engine renames, duplicates, sets the default, reorders and refuses a delete; it lists, changes and ends a page's flow continuations (#7109)
+- Behaviours: `source.editor.orders.rename-duplicate-default-reorder-are-audited`, `source.editor.orders.flows-listed-changed-and-removed`
+- Tests: fichero-server/tests/unit/api/test_reading_order_manage_7109.py, fichero-server/tests/unit/api/test_flow_continuations_7109.py
 - Depends on: 8.1, 8.2
-- Size: L
+- Size: M
+
+#### Step 8.10 — The Manage Orders… sheet, the Outline's read-only rows and the Artifacts tab's groups (#7109)
+- Behaviours: `source.editor.orders.managed-in-one-sheet`, `source.editor.orders.outline-lists-orders-and-flows-read-only`, `inspector.artifacts-grouped-by-kind`
+- Tests: ManageOrdersModelTests.swift, ArtifactKindGroupingTests.swift, ManageOrdersUITests.swift
+- Depends on: 8.9
+- Size: M
 
 Was CRUD step 1.42 ("manage a page's orders and flows in one sheet (#7109)", Size L, depended on 1.13, 1.32). Its note, as written 2026-11-28 or later:
 
@@ -3255,8 +3261,8 @@ From CRUD step 1.30, the audit of 2026-11-27 (#4530), "Engine facts not yet show
 - Size: M
 
 #### Step 14.2 — The segment pane in groups: picture first, empty groups hidden, one Add menu; the reading field fills the pane; entities as lozenges
-- Behaviours: `source.editor.inspector-segment-pane-is-laid-out-in-groups`, `source.editor.reading-field-fills-the-pane`, `inspector.attributes.entities-as-lozenges`
-- Tests: fichero/Tests/Unit/general/Models/InspectorSegmentLayoutTests.swift, fichero/Tests/Unit/general/Views/Inspector/InspectorReadingFieldHeightTests.swift, fichero/Tests/Unit/general/Views/Inspector/DisplayAttributesStripDefaultsTests.swift
+- Behaviours: `source.editor.inspector-segment-pane-is-laid-out-in-groups`, `source.editor.reading-field-fills-the-pane`, `source.editor.reading-edit-autosaves`, `inspector.attributes.entities-as-lozenges`
+- Tests: fichero/Tests/Unit/general/Models/InspectorSegmentLayoutTests.swift, fichero/Tests/Unit/general/Views/Inspector/InspectorReadingFieldHeightTests.swift, fichero/Tests/Unit/general/Views/Reader/ReaderLinesAutosaveTests.swift, fichero/Tests/Unit/general/Views/Inspector/DisplayAttributesStripDefaultsTests.swift
 - Depends on: 13.3
 - Size: M
 
