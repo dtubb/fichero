@@ -9,6 +9,8 @@ import logging
 import re
 from collections.abc import Awaitable, Callable
 
+from fichero_server.recipes.names import resolve_language
+
 MAX_WORDS = 200
 AIM_MIN_WORDS = 150
 #: A folder's archival description (`catalogue.folder-description-fields`, #6087; owner 2026-10-24, replacing the 150-200 figure for it):
@@ -21,13 +23,15 @@ BANNED = (
 #: The (uncertain, illegible) markers a description carries, by its language (`catalogue.description-marker-is-in-its-own-language`,
 #: #6277). ponytail: English and Spanish only; add a row when a project describes in another language.
 MARKERS = {"en": ("[uncertain]", "[illegible]"), "es": ("[incierto]", "[ilegible]")}
-_LANGUAGE_NAMES = {"eng": "en", "english": "en", "spa": "es", "spanish": "es"}
 
 
 def listed_language(language: str | None) -> str | None:
-    """The `MARKERS` key of a language given as a tag or a name ("es", "es-CO", "spa", "Spanish"); None when it has no row."""
-    first = re.split(r"[-_]", str(language or "").strip().lower())[0]
-    key = _LANGUAGE_NAMES.get(first, first)
+    """The `MARKERS` key of a language given as a tag or a name ("es", "es-CO", "spa", "Spanish"), resolved by
+    `recipes.names.resolve_language`; None when the resolver refuses it or it has no row."""
+    try:
+        key = resolve_language(str(language or "")).partition("-")[0]
+    except ValueError:
+        return None
     return key if key in MARKERS else None
 
 

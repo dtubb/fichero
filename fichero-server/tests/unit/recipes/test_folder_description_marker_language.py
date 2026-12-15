@@ -47,3 +47,11 @@ def test_a_language_with_no_markers_listed_is_not_checked():
 def test_the_attribute_and_the_lint_read_one_marker_table():
     got = step.parse_fields("Condition: dos páginas [uncertain], una [illegible].", "es")
     assert got["catalogue_condition"] == "dos páginas [incierto], una [ilegible]."
+
+
+def test_the_language_is_resolved_by_the_engines_own_resolver():
+    # recipes.names.resolve_language: a name in the language's own words, a code and a tag with a region all find the row
+    for spanish in ("Español", "spa", "es-CO"):
+        assert lint.markers(spanish) == ("[incierto]", "[ilegible]"), spanish
+    assert lint.listed_language("estonian") is None  # a word the resolver refuses has no row
+    assert not hasattr(lint, "_LANGUAGE_NAMES")
