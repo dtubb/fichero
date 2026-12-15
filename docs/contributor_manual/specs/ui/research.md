@@ -265,17 +265,17 @@ Inspector content, not as a rival top-level surface.
 
 ## Behaviors
 
-- `research.one-surface-named-research` — **[PARTIAL]** (implemented, unpinned; #4798) the
+- `research.one-surface-named-research` — **[OK]** (#4798) Pinned: `fichero/Tests/Unit/general/Views/Chat/ChatViewBoundaryTests.swift::testChatSurfaceIsOneSurfaceWithConversationAndScope`, `::testNoViewNamesASeparateResearcherOrAssistantPersona`. the
   surface is named Research; there is no separate "Researcher"/"Agent"/"Assistant" persona
   anywhere in the shipped UI (the `ChatSurfaceTab` doc comment states `chat = agent =
   workspace`, `ChatView.swift:5-6`). Kept open as the origin audit for this ruling: → #2571
   ("consolidate Researcher / Agent / Search surfaces… likely 3 endpoints → 1 model") first
   raised the question this behavior now answers on the UI side; Search staying a distinct
   retrieval primitive rather than folding into Research/chat is not itself decided here.
-- `research.chat-is-lightweight-end` — **[PARTIAL]** (implemented, unpinned; #4798) a plain
+- `research.chat-is-lightweight-end` — **[OK]** (#4798) Pinned: `fichero/Tests/Unit/general/Views/Chat/ChatViewBoundaryTests.swift::testChatViewWorksStandaloneWithoutAResearchProject`. a plain
   `ChatView` with no `researchProject` works standalone; the Plan tab's invitation is the
   only place the workspace concept surfaces (`ChatView.swift:210-231`).
-- `research.plan-promotes-to-workspace` — **[PARTIAL]** (implemented, unpinned; #4798)
+- `research.plan-promotes-to-workspace` — **[OK]** (#4798) Pinned: `fichero/Tests/Unit/general/Views/Chat/ChatViewBoundaryTests.swift::testSaveAsWorkspacePersistsTheBackendConversation`.
   `saveAsWorkspace()` persists the current conversation as a workspace on demand
   (`ChatView.swift:239-245`), the one continuum seam.
 - `research.workspace-is-folder-node` — **[OK]** `createWorkspace` marks an ordinary folder
@@ -292,7 +292,7 @@ Inspector content, not as a rival top-level surface.
   there. Backend-only ask; not independently re-traced against `fichero-server/` this pass (a
   concurrent engine lane is mid-task there) — cited at face value from the issue's own claim
   that the fields already exist (`models.py:209`) and only the CRUD surface is missing.
-- `research.sources-tab-is-chat-scope` — **[PARTIAL]** (implemented, unpinned; #4798)
+- `research.sources-tab-is-chat-scope` — **[PARTIAL]** (#4798; the Inspector mount is pinned by `fichero/Tests/Unit/general/Views/Chat/ChatViewBoundaryTests.swift::testScopeViewMountsInspectorAndCitedLedger`; the separate chat-dock view is not built)
   **updated for creative-director ruling 2026-09-18, point 3:** chat scope lives in BOTH the
   Inspector's Sources tab AND the chat dock's own Sources view — this supersedes an earlier
   review recommendation to collapse to "Inspector only." Today's code has `ChatInspector`
@@ -321,7 +321,7 @@ Inspector content, not as a rival top-level surface.
 - `research.chat-scope-single-mount` — **[BROKEN]** `ChatInspector` mounts from two call
   sites (`ChatView.swift:196` tab content and `ChatView.swift:340` attach sheet); owned by
   `modes-to-panes.md`'s `m2p.chat-scope-inspector-only`. Tracked by → #4705.
-- `research.agent-audited-tools` — **[PARTIAL]** (implemented, unpinned; #4798) the
+- `research.agent-audited-tools` — **[OK]** (#4798) Pinned: `fichero-server/tests/unit/actions/test_chat_tools_loop.py::test_default_runs_agent_loop_and_dispatches_read_tool`, `::test_allowlisted_write_is_dispatched_and_audited`, `::test_off_allowlist_mutation_still_refused_when_reads_enabled`. the
   chat-tools loop is default-on, read-parity + allowlisted-write, every call routed through
   `ActionRegistry.invoke` (`chat.py:561-588`, `chat_tools.py:70-93`, `registry.py:156-210`).
   The Fabel review that traced this subsystem end-to-end and filed most of this spec's other
@@ -349,7 +349,7 @@ Inspector content, not as a rival top-level surface.
   fix, and the maintainer's own call to make**: neither `entity.delete` nor `claim.delete` is on
   `CHAT_WRITE_ALLOWLIST` (`chat_tools.py:70-77`, re-verified at HEAD) — the in-app chat agent
   still cannot delete anything; only the MCP path (a different caller, already privileged) can.
-- `research.chat-context-aware` — **[PARTIAL]** (implemented, unpinned; #4798) the toolbar's
+- `research.chat-context-aware` — **[OK]** (#4798) Pinned: `fichero/Tests/Unit/general/Views/Chat/ChatAttachContextTests.swift::testImplicitScopeIsOpenDocumentWhenFocused`, `::testImplicitScopeFallsBackToCurrentViewWhenNoOpenDocument`. the toolbar's
   implicit-scope indicator (`ChatViewToolbar.swift:70-83`) shows what the chat is grounded on
   by default; the composer's pin menu (`ChatView.swift:296-330`) layers explicit pinned
   documents on top. #1828 ("enable chat + query the unified index" — RAG + KG graph + full-text
@@ -362,7 +362,7 @@ Inspector content, not as a rival top-level surface.
   (pluggable agent harness, scoped tools) — no issue found specifically for a per-model
   grant/deny UI — (#4721).
   **Not built:** made concrete for research by the grant of `research.mcp.grant-per-folder` (`ui/research-agent.md`, owner 2026-11-28).
-- `research.browser-pane-trust-boundary` — **[PARTIAL]** (implemented, unpinned; #4798)
+- `research.browser-pane-trust-boundary` — **[OK]** (#4798) Pinned: `fichero/Tests/Unit/general/Views/Chat/ChatViewBoundaryTests.swift::testResearchBrowserPaneOnlyCrossingIsBrowserSave`.
   `ResearchBrowserPane`'s only library crossing is the audited `browser-save` action; no
   library/KG read tool is exposed to the embedded WebView (`ResearchBrowserPane.swift:6-13`).
   **Not built:** the boundary for an agent that drives the browser, which the owner's ruling of 2026-11-28 allows through five tools (`research.browser.agent-tools-over-mcp`, `research.risk.fetched-text-is-data`, `ui/research-agent.md`).
