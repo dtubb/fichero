@@ -250,6 +250,9 @@ row names a field the model no longer has.
 | `Segment.direction` | Direction | the row's arrow; the Inspector; the Reader's layout | the Inspector; Direction ▸ |
 | `Segment.direction_meta` | Where the direction came from | [GAP] `source.editor.facts-say-where-they-come-from` | engine-only: written when the direction is set; the API refuses it |
 | `Segment.line_progression` | Line progression | the Inspector (regions) | the Inspector (regions) |
+| `Segment.orientation` | Text orientation | the Inspector row (`source.segment.text-orientation`) | the Inspector row; Rotate 90° in Edit › Segments ▸ |
+| `Segment.ground_truth_by` | Ground truth | engine-only: a reading's mark rides on the reading (`source.reading.ground-truth-is-a-reading`) | engine-only: set by `reading.ground_truth`, never by a client |
+| `Segment.ground_truth_at` | Ground truth | engine-only: a reading's mark rides on the reading (`source.reading.ground-truth-is-a-reading`) | engine-only: set by `reading.ground_truth`, never by a client |
 | `Segment.is_furniture` | Part of the text or not | the Inspector's "Page furniture"; row and shape [GAP] `source.metadata.part-of-the-text-is-shown-and-toggled` | the Inspector; Mark as Text, Not Part of the Text |
 | `Segment.mark_state` | Check mark | [GAP] `source.metadata.check-mark-is-shown-or-retired` | [GAP] `source.metadata.check-mark-is-shown-or-retired`; today the API, MCP and CLI only |
 | `Segment.provenance_kind` | Made by | [GAP] `source.metadata.made-by-and-dates-are-shown` | engine-only: set by the engine, never by a client |
