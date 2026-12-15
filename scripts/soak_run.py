@@ -70,6 +70,19 @@ def tree_rss_mb(ps_text: str, root: int) -> float:
     return round(sum(rss for pid, _, rss in rows if pid in members) / 1024, 1)
 
 
+def tree_cpu_pct(ps_text: str, root: int) -> float:
+    """Summed CPU % of `root` and every descendant, from `ps -axo pid=,ppid=,%cpu=` output (100 is one core)."""
+    rows = [(int(a), int(b), float(c)) for a, b, c in (line.split() for line in ps_text.splitlines() if len(line.split()) == 3)]
+    members, grew = {root}, True
+    while grew:
+        grew = False
+        for pid, ppid, _ in rows:
+            if ppid in members and pid not in members:
+                members.add(pid)
+                grew = True
+    return round(sum(c for pid, _, c in rows if pid in members), 1)
+
+
 def parse_swap_mb(text: str) -> float | None:
     """`used` of `sysctl -n vm.swapusage` ("total = 2048.00M  used = 1023.25M  free = ..."), in MB."""
     m = re.search(r"used = ([\d.]+)([MG])", text)
@@ -83,7 +96,7 @@ def sh(argv: list[str]) -> str:
 # ── One minute's reading, and the verdict over all of them ───────────────────────────────────────────────────
 
 
-def reading(status: dict[str, Any], *, minute: float, rss_mb: float, swap_mb: float | None, previous: dict | None) -> dict[str, Any]:
+def reading(status: dict[str, Any], *, minute: float, rss_mb: float, swap_mb: float | None, previous: dict | None, cpu_pct: float | None = None) -> dict[str, Any]:
     """One sample from a run-status answer: pages done (the step furthest behind is the run's), failures by kind, model loads."""
     steps = status.get("steps") or []
     accounts = [s["account"] for s in steps if s.get("account")]
@@ -97,7 +110,7 @@ def reading(status: dict[str, Any], *, minute: float, rss_mb: float, swap_mb: fl
     if previous and minute > previous["minute"]:
         per_hour = round((done - previous["done"]) / (minute - previous["minute"]) * 60, 1)
     return {"minute": round(minute, 2), "state": status.get("state"), "done": done, "pages_per_hour": per_hour, "rss_mb": rss_mb,
-            "swap_mb": swap_mb, "failures_by_kind": failed, "model_loads": loads,
+            "swap_mb": swap_mb, "cpu_pct": cpu_pct, "failures_by_kind": failed, "model_loads": loads,
             "accounts": [{k: a[k] for k in ("pages_done", "pages_failed", "pages_left", "pages_total")} for a in accounts]}
 
 
@@ -178,6 +191,19 @@ def cost_per_1000(plan: dict[str, Any], pages: int) -> dict[str, Any]:
             "usd_per_1000": None if estimate is None or not pages else round(estimate / pages * 1000, 2)}
 
 
+def figures(report: dict[str, Any]) -> dict[str, Any]:
+    """The speed figures of a finished run, for `builder worker-measure`: pages a minute over the whole run, the engine tree's mean CPU % while
+    it ran, model loads, peak RSS and swap. None for a figure the run has no reading of."""
+    samples = report["samples"]
+    last = samples[-1] if samples else None
+    cpus = [s["cpu_pct"] for s in samples if s.get("cpu_pct") is not None and s["state"] not in ENDED]
+    swaps = [s["swap_mb"] for s in samples if s.get("swap_mb") is not None]
+    return {"pages": last["done"] if last else 0, "minutes": last["minute"] if last else 0.0,
+            "pages_per_min": round(last["done"] / last["minute"], 2) if last and last["minute"] > 0 else None,
+            "cpu_pct": round(statistics.fmean(cpus), 1) if cpus else None, "model_loads": last["model_loads"] if last else None,
+            "peak_rss_mb": max((s["rss_mb"] for s in samples), default=None), "swap_mb": max(swaps) if swaps else None}
+
+
 def markdown(report: dict[str, Any]) -> str:
     v = report["verdict"]
     lines = [f"# Soak: {report['pages']} pages, steps {report['steps']}, place {report['place']}", "",
@@ -231,6 +257,9 @@ class Engine:
 
     def rss_mb(self) -> float:
         return tree_rss_mb(sh(["ps", "-axo", "pid=,ppid=,rss="]), self.proc.pid) if self.proc else 0.0
+
+    def cpu_pct(self) -> float:
+        return tree_cpu_pct(sh(["ps", "-axo", "pid=,ppid=,%cpu="]), self.proc.pid) if self.proc else 0.0
 
     def cli(self, *args: str) -> Any:
         env = {k: v for k, v in self.env.items() if k not in ("FICHERO_API_URL", "FICHERO_LIBRARY_PATH")} | {"FICHERO_UDS": str(self.socket)}
@@ -303,7 +332,7 @@ def soak(engine: Any, job_id: str, total: int, *, kill_at: int | None, every: fl
     while True:
         minute = (clock() - t0) / 60
         s = reading(engine.status(job_id), minute=minute, rss_mb=engine.rss_mb(), swap_mb=parse_swap_mb(sh(["/usr/sbin/sysctl", "-n", "vm.swapusage"])),
-                    previous=samples[-1] if samples else None)
+                    previous=samples[-1] if samples else None, cpu_pct=getattr(engine, "cpu_pct", lambda: None)())
         samples.append(s)
         if s["done"] > best:
             best, moved_at = s["done"], clock()
@@ -364,6 +393,7 @@ def main(argv: list[str] | None = None) -> int:
     a.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     a.out.with_suffix(".md").write_text(markdown(report), encoding="utf-8")
     print(markdown(report))
+    print("FIGURES " + json.dumps(figures(report)))
     return 0 if report["verdict"]["ok"] else 1
 
 
