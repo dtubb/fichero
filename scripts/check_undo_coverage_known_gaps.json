@@ -546,5 +546,9 @@
   "POST /api/segments/ground-truth": "#4947 - engine undo exists via /api/actions/audit/{id}/undo (segment.ground_truth inverts to the previous marks); the app's Mark as Ground Truth on a region, and its undo wiring, are not built yet",
   "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "#4947 - engine undo exists via /api/actions/audit/{id}/undo (reading.ground_truth inverts to the previous mark); the app's Mark as Ground Truth on a line, and its undo wiring, are not built yet",
   "DELETE /api/hpc/clusters/{cluster_id}/models/{card_id}": "a cluster's model list is a choice changed in place on its page, not project data: a model taken off is put back with the same + (models.cluster.add-a-model, #6588)",
-  "POST /api/hpc/clusters/{cluster_id}/models": "a cluster's model list is a choice changed in place on its page, not project data: a model taken off is put back with the same + (models.cluster.add-a-model, #6588)"
+  "POST /api/hpc/clusters/{cluster_id}/models": "a cluster's model list is a choice changed in place on its page, not project data: a model taken off is put back with the same + (models.cluster.add-a-model, #6588)",
+  "POST /api/activity/models/load": "runtime state, not library data: nothing to undo (Unload reverses it) (#6588)",
+  "POST /api/activity/models/unload": "runtime state, not library data: nothing to undo (Load reverses it) (#6588)",
+  "POST /api/providers/{provider_type}/probe": "runtime state, not library data: a read of the provider's own account that changes no project data: nothing to undo (#6588)",
+  "PUT /api/activity/models/run-settings": "a saved setting reversed by the same route: models.run-settings.per-model's Reset to Auto sends every knob null, the previous values are not kept as an audit inverse (#6588)"
 }
