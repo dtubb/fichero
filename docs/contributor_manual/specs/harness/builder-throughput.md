@@ -376,6 +376,21 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   single job's failure set; expect about 3 hosted macOS slots free, not 5. Test: `fichero-builder/tests/test_hosted_swift.py` (a faked gh:
   the dispatch arguments, the known-red subtraction, a queued or timed-out run is a wait). Open: no test drives the train wiring (`hosted_swift_setup`, the report and rung branches).
 
+- `local.throughput.python-rungs-on-hosted-linux` [OK] (#7762) — `[ci].hosted_python` = `off` (default) | `report` | `rung`.
+  `python-check.yml` (read-only token, no secrets, dispatched from the pinned `builder/guards` ref) takes `sha`, `base`, `paths`
+  (the changed tests and the `whole_tests` dirs under `fichero-server/` or `fichero-builder/`, the builder suite among them
+  when builder code changed), `owed` (files that must be red on the base) and `key`; job `python (base)` runs each owed file
+  from the head over the base tree, job `python (head)` runs the paths. In `rung` the red-on-base rung dispatches it
+  (`actions.fetch_python`) and takes a hosted green, or a hosted red whose every failing case is on the known-reds list
+  (`ci.without_known`) with no owed file green on the base, as its own result, so the Mac runs no pytest for it and holds no
+  heavy slot while the run waits. Anything else runs the Mac rung, which judges (its exemptions and approvals live there): a
+  red on the hosted run, an owed file that passed on the base, a run that never started in `[ci].start_min` (journal
+  `actions-local`), a queued or timed-out run (journal `actions-wait`), a push blocker, or a path outside the two packages.
+  `report` runs both and journals one `ci` row `python-report` with `agree`. Metric: Mac slot-minutes per check, from the
+  `red-on-base` rung's `seconds` before the switch is `rung` and after (`builder throughput`), and the share of `python-report`
+  rows with `agree`; `rung` is turned on after seven days of `report` rows agree. Test: fichero-builder/tests/test_ci_hosted_python.py
+  (dispatch arguments, no run started, queued run, infrastructure end, known-red subtraction, report agreement).
+
 ## Later, if the metrics say so
 
 Not built now. Each has the number that would start it, read from `builder throughput` after 48 hours of Phases 0 to 3
@@ -388,7 +403,7 @@ and each adds a moving part.
 | One train an area at the same time (`local.train.areas-run-at-once`) | a non-Swift step's `train` to `landed` wait is over 30 min at the median behind a Swift train, with green share over 75% | needs the tip watch proven (Phase 2) |
 | Hosted Macs run a whole Swift check beside the iMac and the Pro | built: `local.throughput.hosted-swift-beside-the-macs`, behind `[ci].hosted_swift`; read `hosted-swift` rows' `agreed` and `seconds` before `rung` | warm run about 20 min (trial) |
 | Swift tests in shards on every Mac (`local.throughput.swift-tests-in-shards`) | the swift-tests rung is over 12 min at the median, or Swift trains wait over 10 min for a build tree, and two more Macs are runners | 4 to 8 min a run today; one build host |
-| Train rungs on hosted Linux (`[ci].train = "required"`, `local.ci.train-lands-on-green-checks`) | whole-tests plus security hold a runner over 8 h a day, and seven days of `report` rows agree | the rule that refuses `required` before agreement already exists |
+| Train rungs on hosted Linux (`[ci].train = "required"`, `local.ci.train-lands-on-green-checks`) | whole-tests plus security hold a runner over 8 h a day, and seven days of `report` rows agree | the rule that refuses `required` before agreement already exists; the CHECK's Python rungs are built (`local.throughput.python-rungs-on-hosted-linux`, `[ci].hosted_python`) |
 | A flakiness run for new and changed tests at the check | more than 5 new `flaky` entries a week come from tests under 7 days old | the list (Phase 1) shows whether new tests are the source |
 | A policy table that answers routine alerts on a clock | decision wait (metric 11) stays over 10 a day after Phases 1, 3 and 4 | red-on-base, pinned and review semantics do not change in this plan; 13 auto rules exist |
 | Train size by +1 and halving | steps a train stay under 3 with over 6 waiting at the median | `local.train.size-follows-the-last-result` already halves and doubles |
@@ -463,6 +478,11 @@ Each step is one issue under the milestone. Sizes: S under a day, M one to two d
 #### Step 0.3 — the before-and-after report (#7762)
 - Behaviours: `local.throughput.before-after-report`, `local.throughput.a-train-row-says-why`
 - Tests: fichero-builder/tests/test_rung_stats.py, fichero-builder/tests/test_train.py
+- Size: S
+
+#### Step 0.4 — the Python rungs of a check on hosted Linux (#7762)
+- Behaviours: `local.throughput.python-rungs-on-hosted-linux`
+- Tests: fichero-builder/tests/test_ci_hosted_python.py
 - Size: S
 
 ### Stage 1 — the known reds

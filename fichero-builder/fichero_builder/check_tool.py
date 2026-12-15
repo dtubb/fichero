@@ -4732,6 +4732,44 @@ def guards_from_actions(root, head: str, pinned_sha: str, cfg: Config, tree, cha
     return {**rest, "results": hosted + list(rest.get("results") or []), "actions_run": res["run"]}
 
 
+HOSTED_PY_PREFIXES = ("fichero-server/", "fichero-builder/")  # the packages python-check.yml installs; a path elsewhere keeps the rung on the Macs
+
+
+def hosted_python_rung(root, since: str, head: str, pinned, tests: list[str], whole: tuple, needs_red: bool, scan, lane: str, local) -> dict:
+    """local.throughput.python-rungs-on-hosted-linux: with [ci].hosted_python = "rung" the red-on-base rung's pytest runs go to
+    python-check.yml (actions.fetch_python) while the Mac runs nothing; "report" runs the rung on the Mac as well and journals whether
+    the two agree; "off" (the default) is `local()`. Hosted green, or a hosted red whose every failing case is a known red (ci.without_known),
+    with no owed file green on the base, is the rung's green. Anything else (a red, an owed file that passed on the base, a run that never
+    started, a queued or timed-out run, a push blocker) is `local()`: the Mac judges, where red-on-base's exemptions and approvals live,
+    so a hosted failure is never a red by itself and a wait is never a red."""
+    from . import ci as _ci
+    mode = _ci.load(tomllib.loads((Path(pinned) / "harness.toml").read_text())).hosted_python
+    owe_whole = bool(OWE_WHOLE[0])
+    paths = [*tests, *(() if owe_whole else whole)]
+    if mode == "off" or not paths or not all(p.startswith(HOSTED_PY_PREFIXES) for p in paths):
+        return local()
+    if why := push_blocker(root, pinned, since, head, scan()):
+        journal.append("check", state="actions-local", rung="red-on-base", head=head, reason="not pushed: " + why)
+        return local()
+    cfg = load(pinned)
+    ccfg = _ci.load(tomllib.loads((Path(pinned) / "harness.toml").read_text()))
+    res = actions.fetch_python(root, head, actions.lane_branch(root, lane, head), (_lines(pinned, "rev-parse", "HEAD") or [""])[0], since,
+                               paths, tests if needs_red else [], ccfg.start_min, min(ccfg.wait_min, cfg.actions_timeout_s / 60))
+    green = res["state"] == "green" or (res["state"] == "red" and bool(res["cases"]) and not res["owed_green"]
+                                        and not _ci.without_known(res["cases"], _known_reds()))
+    if res["state"] in ("none", "wait"):
+        journal.append("check", state="actions-local" if res["state"] == "none" else "actions-wait", rung="red-on-base", head=head, reason=res["why"])
+    if mode == "report" or not green:
+        r = local()
+        journal.append("ci", state="python-report", head=head, mode=mode, hosted=res["state"], hosted_green=green, local_ok=bool(r.get("ok")),
+                       agree=green == bool(r.get("ok")), run=res.get("run", ""), detail="hosted Python run against the Mac's own")
+        return r
+    return {"argv": [], "exit_code": 0, "ok": True, "timed_out": False, "seconds": 0, "results": [], "actions_run": res["run"],
+            "stdout_tail": (f"owed to the train: {', '.join(whole)}\n" if owe_whole and whole else "")
+            + f"from GitHub run {res['run']}: {len(paths)} path(s) green on the head, {len(tests) if needs_red else 0} owed file(s) red on the base",
+            "stderr_tail": "", **({"owed": list(whole)} if owe_whole and whole else {})}
+
+
 def rung_not_run(r: dict) -> bool:
     """A rung that was skipped, refused or could not run is "not run" on the ladder and the console, never ok/green."""
     return bool(r.get("not_run") or r.get("skipped"))
@@ -5314,7 +5352,8 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
         out = ladder([(n, once_more(n, f)) for n, f in pick_rungs([
             ("ready", lambda: ready(tree, cfg)),
             ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)),
-            ("red-on-base", lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only)),
+            ("red-on-base", lambda: hosted_python_rung(root, since, head, pinned, tests, whole, not green_only and _needs_red(names, tests, cfg), scan, lane,
+                                                      lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only))),
             ("guards", guards_rung),
             ("security", scan),
             ("unit", lambda: from_actions("unit", root, head, cfg, lambda: unit(own, [f for _s, _m, f in _changes(root, since, head)], cfg, base=base_reds(root, since, pinned, cfg)), pinned, since, seen.get("security"), lane)),

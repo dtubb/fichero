@@ -9,6 +9,7 @@ failed push) is `state = "none"` with the reason, and the caller runs the rung o
 (the pinned land-branch commit, a ref no other workflow runs on) with the head, the pinned sha and the guard names, and reads the run whose name carries `guards_key`."""
 import hashlib
 import json
+import re
 import subprocess
 import time
 
@@ -95,5 +96,61 @@ def fetch_guards(root, head: str, branch: str, pinned: str, names, timeout_s: fl
             if time.monotonic() - t0 > timeout_s:
                 return {"state": "none", "why": f"no finished {GUARDS_WORKFLOW} run 'guards {key}' within {timeout_s:g} s"}
             time.sleep(POLL_S)
+    except (RuntimeError, ci.Down, subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
+        return {"state": "none", "why": f"Actions not usable: {e}"}
+
+
+PYTHON_WORKFLOW = "python-check.yml"
+PYTHON_JOBS = ("python (base)", "python (head)")  # the job names python-check.yml gives its matrix legs
+OWED_GREEN = re.compile(r"^OWED-GREEN (\S+)\s*$", re.M)
+
+
+def fetch_python(root, head: str, branch: str, pinned: str, base: str, paths, owed, start_min: float, wait_min: float, h=None,
+                 clock=time.monotonic, sleep=time.sleep, poll_s: float = POLL_S) -> dict:
+    """local.throughput.python-rungs-on-hosted-linux: the Python test rungs of a check in python-check.yml, dispatched from GUARDS_REF
+    (the pinned commit) with the head, its base, the `paths` to run green on the head and the `owed` files that must be red on the base.
+    {"state": "green"|"red"|"wait"|"none", "run", "cases": failing cases of the head job, "owed_green": owed files that passed on the base,
+    "lines": the red's log tail, "why"}. "none": no run row within `start_min` minutes, or an infrastructure end (cancelled, timed out, a
+    set-up step): the caller runs the rung on the Macs. "wait": a run that did not finish within `wait_min`: never a red; the caller runs
+    on the Macs too. A hosted red needs no re-run here: the caller subtracts known reds (ci.without_known)."""
+    h = h or ci.Hosted(ci.Cfg(wait_min=wait_min, start_min=start_min), str(root))
+    paths, owed = sorted(paths), sorted(owed)
+    key = guards_key(head, pinned, [base, *paths, "owed", *owed])
+    try:
+        if not branch:
+            raise RuntimeError("no lane branch to push: the head is not the tip of the checked lane's work-<lane> ref")
+        if err := h.push(head, branch):
+            raise RuntimeError(f"push to origin {branch} failed: {err}")
+        if err := h.push(pinned, GUARDS_REF):
+            raise RuntimeError(f"push to origin {GUARDS_REF} failed: {err}")
+        h.dispatch(GUARDS_REF, {"sha": head, "base": base, "paths": " ".join(paths), "owed": " ".join(owed), "key": key}, workflow=PYTHON_WORKFLOW)
+        t0 = clock()
+        while True:
+            run = next((r for r in h.runs(PYTHON_WORKFLOW) if r["title"] == f"python {key}"), None)
+            if run and run["status"] == "completed":
+                break
+            if not run and clock() - t0 >= start_min * 60:
+                return {"state": "none", "why": f"no {PYTHON_WORKFLOW} run 'python {key}' started within {start_min:g} min"}
+            if clock() - t0 >= wait_min * 60:
+                return {"state": "wait", "run": run["id"] if run else "", "why": f"{PYTHON_WORKFLOW} run 'python {key}' did not finish within {wait_min:g} min"}
+            sleep(poll_s)
+        if run["conclusion"] == "success":
+            return {"state": "green", "run": run["id"], "cases": [], "owed_green": []}
+        if run["conclusion"] != "failure":
+            return {"state": "none", "run": run["id"], "why": f"{PYTHON_WORKFLOW} run {run['id']} ended {run['conclusion'] or 'with no conclusion'}"}
+        jobs = {j["name"]: j for j in h.jobs(run["id"])}
+        failed = [j for n, j in jobs.items() if n in PYTHON_JOBS and j["conclusion"] not in ("success", "skipped")]
+        if not failed or any(j["conclusion"] in ci.INFRA for j in jobs.values()):
+            return {"state": "none", "run": run["id"], "why": f"{PYTHON_WORKFLOW} run {run['id']}: no test job failed, or a runner ended it"}
+        for j in failed:  # a step before the first test step that failed is set-up, never the code's
+            steps = j.get("steps", [])
+            bad = next((i for i, s in enumerate(steps) if s["conclusion"] == "failure"), None)
+            test = next((i for i, s in enumerate(steps) if ci.TEST_STEP.search(s["name"])), None)
+            if bad is not None and (test is None or bad < test):
+                return {"state": "none", "run": run["id"], "why": f"{PYTHON_WORKFLOW} run {run['id']}: job {j['name']!r} failed in set-up ({steps[bad]['name']})"}
+        logs = {j["name"]: h.failed_log(run["id"], j["id"]) for j in failed}
+        return {"state": "red", "run": run["id"], "cases": ci.failing(logs.get("python (head)", "")),
+                "owed_green": sorted(set(OWED_GREEN.findall(logs.get("python (base)", "")))),
+                "lines": "\n".join("\n".join(t.splitlines()[-60:]) for t in logs.values())}
     except (RuntimeError, ci.Down, subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
         return {"state": "none", "why": f"Actions not usable: {e}"}

@@ -1,0 +1,192 @@
+"""local.throughput.python-rungs-on-hosted-linux: the Python rungs of a check on python-check.yml; `gh` and git are a fake, the clock too."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from fichero_builder import actions, check_tool, ci, journal
+
+HEAD, BASE, PINNED = "a" * 40, "b" * 40, "c" * 40
+
+
+@pytest.fixture
+def state(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    return tmp_path
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+class FakeGh:
+    """The `argv -> (rc, out)` of ci.Hosted: records every call; `runs` is what the run list answers, `jobs` the run's jobs."""
+
+    def __init__(self, runs=None, jobs=None, logs=None, push_rc=0):
+        self.calls, self.runs, self.jobs, self.logs, self.push_rc = [], runs or [], jobs or [], logs or {}, push_rc
+
+    def __call__(self, argv):
+        self.calls.append(argv)
+        if argv[:2] == ["git", "push"]:
+            return self.push_rc, "denied" if self.push_rc else ""
+        if argv[:3] == ["gh", "workflow", "run"]:
+            return 0, ""
+        if argv[:2] == ["gh", "api"] and "/jobs" in argv[2]:
+            return 0, json.dumps({"jobs": self.jobs})
+        if argv[:2] == ["gh", "api"]:
+            return 0, json.dumps({"workflow_runs": self.runs})
+        if argv[:3] == ["gh", "run", "view"]:
+            return 0, self.logs.get(argv[argv.index("--job") + 1], "")
+        raise AssertionError(argv)
+
+
+def run_row(key_of, status="completed", conclusion="failure", rid=77):
+    return {"id": rid, "display_title": f"python {key_of}", "status": status, "conclusion": conclusion}
+
+
+def job(jid, name, conclusion, steps=(("Check the inputs", "success"), ("Run pytest", "failure"))):
+    return {"id": jid, "name": name, "conclusion": conclusion, "status": "completed", "labels": ["ubuntu-latest"],
+            "steps": [{"name": n, "conclusion": c} for n, c in steps]}
+
+
+def fetch(gh, clock=None, **kw):
+    clock = clock or Clock()
+    h = ci.Hosted(ci.Cfg(), ".", run=gh)
+    args = dict(root=".", head=HEAD, branch="lane-x", pinned=PINNED, base=BASE, paths=["fichero-server/tests/unit/test_b.py", "fichero-builder/tests/test_a.py"],
+                owed=["fichero-builder/tests/test_a.py"], start_min=10, wait_min=45, h=h, clock=clock, sleep=clock.sleep, poll_s=30)
+    return actions.fetch_python(**{**args, **kw})
+
+
+def key():
+    return actions.guards_key(HEAD, PINNED, [BASE, "fichero-builder/tests/test_a.py", "fichero-server/tests/unit/test_b.py", "owed", "fichero-builder/tests/test_a.py"])
+
+
+def test_dispatch_names_the_workflow_the_pinned_ref_and_every_input():
+    gh = FakeGh(runs=[run_row(key(), conclusion="success")])
+    res = fetch(gh)
+    assert res["state"] == "green" and res["run"] == 77
+    run = next(c for c in gh.calls if c[:3] == ["gh", "workflow", "run"])
+    assert run[3:6] == ["python-check.yml", "--ref", actions.GUARDS_REF]
+    inputs = dict(a.split("=", 1) for a in run[6:] if a != "-f")
+    assert inputs == {"sha": HEAD, "base": BASE, "paths": "fichero-builder/tests/test_a.py fichero-server/tests/unit/test_b.py",
+                      "owed": "fichero-builder/tests/test_a.py", "key": key()}
+    assert ["git", "push", "-q", "--force", "origin", f"{HEAD}:refs/heads/lane-x"] in gh.calls
+    assert ["git", "push", "-q", "--force", "origin", f"{PINNED}:refs/heads/{actions.GUARDS_REF}"] in gh.calls
+
+
+def test_a_run_that_never_starts_is_none_after_start_min_and_falls_back_to_the_mac():
+    clock = Clock()
+    res = fetch(FakeGh(runs=[]), clock)
+    assert res["state"] == "none" and "within 10 min" in res["why"]
+    assert 600 <= clock.t < 700
+
+
+def test_a_queued_run_that_does_not_finish_is_a_wait_never_a_red():
+    clock = Clock()
+    res = fetch(FakeGh(runs=[run_row(key(), status="queued", conclusion="")]), clock)
+    assert res["state"] == "wait" and 45 * 60 <= clock.t < 45 * 60 + 60
+
+
+def test_the_runner_ending_the_run_or_a_setup_step_failing_is_none_not_red():
+    assert fetch(FakeGh(runs=[run_row(key(), conclusion="cancelled")]))["state"] == "none"
+    setup = [job(1, "python (head)", "failure", steps=(("Install the engine", "failure"), ("Run pytest", "")))]
+    assert fetch(FakeGh(runs=[run_row(key())], jobs=setup))["state"] == "none"
+    assert fetch(FakeGh(runs=[run_row(key())], jobs=[job(1, "python (head)", "timed_out")]))["state"] == "none"
+
+
+def test_a_red_names_the_head_cases_and_the_owed_files_that_passed_on_the_base():
+    gh = FakeGh(runs=[run_row(key())], jobs=[job(1, "python (base)", "failure"), job(2, "python (head)", "failure")],
+                logs={"1": "OWED-GREEN fichero-builder/tests/test_a.py\n", "2": "FAILED tests/test_a.py::test_one - boom\nFAILED tests/test_a.py::test_two\n"})
+    res = fetch(gh)
+    assert res["state"] == "red" and res["cases"] == ["tests/test_a.py::test_one", "tests/test_a.py::test_two"]
+    assert res["owed_green"] == ["fichero-builder/tests/test_a.py"]
+
+
+def test_known_reds_are_subtracted_from_the_cases():
+    assert ci.without_known(["t::a", "t::b"], {"t::a": {}}) == ["t::b"]
+    assert ci.without_known(["t::a"], {"t::a": {}}) == []
+
+
+def test_the_switch_is_off_by_default_and_a_bad_value_refuses():
+    assert ci.load({}).hosted_python == "off"
+    assert ci.load({"ci": {"hosted_python": "rung"}}).hosted_python == "rung"
+    with pytest.raises(ValueError, match="hosted_python"):
+        ci.load({"ci": {"hosted_python": "on"}})
+
+
+# --- the ladder's hook ----------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def ladder(state, monkeypatch):
+    def make(mode, res):
+        pinned = state / "pinned"
+        pinned.mkdir(exist_ok=True)
+        (pinned / "harness.toml").write_text(f'[ci]\nhosted_python = "{mode}"\n')
+        calls = {"fetch": [], "local": 0}
+        monkeypatch.setattr(actions, "fetch_python", lambda *a, **k: calls["fetch"].append((a, k)) or res)
+        monkeypatch.setattr(actions, "lane_branch", lambda *a: "lane-x")
+        monkeypatch.setattr(check_tool, "push_blocker", lambda *a: "")
+        monkeypatch.setattr(check_tool, "load", lambda p: check_tool.Config(actions_timeout_s=1500))
+        monkeypatch.setattr(check_tool, "_lines", lambda *a: [PINNED])
+
+        def local():
+            calls["local"] += 1
+            return {"ok": True, "exit_code": 0, "stdout_tail": "local"}
+        return pinned, calls, lambda tests=("fichero-builder/tests/test_a.py",): check_tool.hosted_python_rung(
+            ".", BASE, HEAD, pinned, list(tests), (), True, lambda: {}, "x", local)
+    return make
+
+
+def test_off_runs_the_mac_and_never_dispatches(ladder):
+    _p, calls, go = ladder("off", {"state": "green", "run": 5, "cases": [], "owed_green": []})
+    assert go()["stdout_tail"] == "local" and calls == {"fetch": [], "local": 1}
+
+
+def test_rung_mode_takes_a_hosted_green_and_the_mac_runs_nothing(ladder):
+    _p, calls, go = ladder("rung", {"state": "green", "run": 5, "cases": [], "owed_green": []})
+    r = go()
+    assert r["ok"] and r["actions_run"] == 5 and calls["local"] == 0
+    (args, _k), = calls["fetch"]
+    assert args[5] == ["fichero-builder/tests/test_a.py"] and args[6] == ["fichero-builder/tests/test_a.py"] and args[4] == BASE
+
+
+def test_rung_mode_subtracts_known_reds_and_otherwise_the_mac_judges(ladder, state):
+    check_tool._known_reds(lambda d: d.update({"tests/test_a.py::test_one": {"file": "x", "issue": 1}}))
+    red = {"state": "red", "run": 5, "cases": ["tests/test_a.py::test_one"], "owed_green": []}
+    _p, calls, go = ladder("rung", red)
+    assert go()["actions_run"] == 5 and calls["local"] == 0
+    _p, calls, go = ladder("rung", {**red, "cases": ["tests/test_a.py::test_one", "tests/test_a.py::new"]})
+    assert go()["stdout_tail"] == "local" and calls["local"] == 1
+    _p, calls, go = ladder("rung", {**red, "owed_green": ["fichero-builder/tests/test_a.py"]})
+    assert go()["stdout_tail"] == "local" and calls["local"] == 1
+
+
+def test_a_run_that_never_started_or_is_waiting_falls_back_to_the_mac_and_says_why(ladder):
+    for st, jstate in (("none", "actions-local"), ("wait", "actions-wait")):
+        _p, calls, go = ladder("rung", {"state": st, "why": "because"})
+        assert go()["stdout_tail"] == "local" and calls["local"] == 1
+        assert [r for r in journal.read() if r.get("state") == jstate and r.get("reason") == "because"]
+
+
+def test_report_mode_runs_both_and_journals_agreement(ladder):
+    _p, calls, go = ladder("report", {"state": "green", "run": 5, "cases": [], "owed_green": []})
+    assert go()["stdout_tail"] == "local" and calls["local"] == 1 and len(calls["fetch"]) == 1
+    row = [r for r in journal.read() if r.get("state") == "python-report"][-1]
+    assert row["agree"] is True and row["hosted"] == "green" and row["local_ok"] is True
+    _p, calls, go = ladder("report", {"state": "red", "run": 6, "cases": ["t::x"], "owed_green": []})
+    go()
+    assert [r for r in journal.read() if r.get("state") == "python-report"][-1]["agree"] is False
+
+
+def test_paths_outside_the_hosted_packages_keep_the_rung_on_the_mac(ladder):
+    _p, calls, go = ladder("rung", {"state": "green", "run": 5, "cases": [], "owed_green": []})
+    assert go(("scripts/test_x.py",))["stdout_tail"] == "local" and calls["fetch"] == []
