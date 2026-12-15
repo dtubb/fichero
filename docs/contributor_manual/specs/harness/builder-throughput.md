@@ -183,6 +183,12 @@ and a new file for the rollback. Serves: reliable.
   under the grace, checks that are already queued still start: only a new train does not. Test: owed, in the builder's
   follow tests (chains that never all end: the re-exec comes at the grace, one `loop` row `restarted` naming the cut
   checks, each goes again once; with the key unset the wait is 900 s).
+- `local.safe.rules-only-edit-no-drain` [GAP] (#7762) — a change to `harness.toml` alone (no `fichero_builder` source
+  changed) starts no drain and no re-exec: the loop reads the rules again in place at the next tick (the `[check]`,
+  `[jail]`, `[train]`, `[models]`, `[loop].tell` ... it read once at its start), one `loop` row `rules-reread`; a file
+  that does not load keeps the rules in force and writes one `loop` row `rules-reread-refused`. Only a changed source
+  re-execs. Test: `test_loop_survives` (a rules-only edit: no drain, no re-exec, one re-read; a code change with a live
+  session and a running chain re-execs within `drain_grace_s`).
 - `local.safe.known-good-sha` [GAP] (#7762) — the state dir's `builder-good.json` holds the last builder code sha that
   ran `[loop].good_after_min` minutes (unset = 60) with at least one landing and no canary condition
   (`local.safe.canary-reverts`), with the time and the landings counted. `builder rollback` (no argument: that sha;
