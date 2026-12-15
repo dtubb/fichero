@@ -4737,11 +4737,10 @@ HOSTED_PY_PREFIXES = ("fichero-server/", "fichero-builder/")  # the packages pyt
 
 def _marks_macos_only(root, head: str, paths) -> bool:
     """True when a file under `paths` (a test file, or a directory of them) at `head` names the macos_only marker: python-check.yml
-    deselects those tests, so a hosted green says nothing about them. Read from head's blobs, never root's working tree."""
-    for f in _lines(root, "ls-tree", "-r", "--name-only", head, "--", *paths) or []:
-        if f.endswith(".py") and "macos_only" in "\n".join(_lines(root, "show", f"{head}:{f}") or ["macos_only"]):  # unreadable = marked
-            return True
-    return False
+    deselects those tests, so a hosted green says nothing about them. One `git grep` over head's blobs, never root's working tree;
+    exit 1 is no match, any other failure counts as marked."""
+    r = subprocess.run(_git_argv(root, ["grep", "-l", "-F", "-q", "macos_only", head, "--", *paths]), cwd=str(root), capture_output=True, env=_git_env())
+    return r.returncode != 1
 
 
 def hosted_python_rung(root, since: str, head: str, pinned, tests: list[str], whole: tuple, needs_red: bool, scan, lane: str, local) -> dict:
@@ -4765,7 +4764,7 @@ def hosted_python_rung(root, since: str, head: str, pinned, tests: list[str], wh
     paths = [*tests, *(() if owe_whole else whole)]
     if mode == "off" or not paths or (needs_red and not tests) or not all(p.startswith(HOSTED_PY_PREFIXES) for p in paths):
         return local()
-    if _marks_macos_only(root, head, [*paths, *whole]):  # the hosted run deselects macos_only: the Mac runs the whole Python rung
+    if _marks_macos_only(root, head, paths):  # the hosted run deselects macos_only: the Mac runs the whole Python rung
         journal.append("check", state="actions-local", rung="red-on-base", head=head, reason="a changed or owed test is marked macos_only: the Mac runs the rung")
         return local()
     cfg = load(pinned)

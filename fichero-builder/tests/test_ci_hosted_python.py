@@ -8,6 +8,7 @@ import pytest
 from fichero_builder import actions, check_tool, ci, journal
 
 HEAD, BASE, PINNED = "a" * 40, "b" * 40, "c" * 40
+REAL_MARKS = check_tool._marks_macos_only
 
 
 @pytest.fixture
@@ -118,6 +119,7 @@ def ladder(state, monkeypatch):
         monkeypatch.setattr(actions, "lane_branch", lambda *a: "lane-x")
         monkeypatch.setattr(check_tool, "push_blocker", lambda *a: "")
         monkeypatch.setattr(check_tool, "load", lambda p: check_tool.Config(actions_timeout_s=1500))
+        monkeypatch.setattr(check_tool, "_marks_macos_only", lambda *a: False)  # the fake head is no commit; the macos_only tests put the real scan back
         real_lines = check_tool._lines
         monkeypatch.setattr(check_tool, "_lines", lambda root, *a: [PINNED] if a[:1] == ("rev-parse",) and a[1:] == ("HEAD",) else real_lines(root, *a))
 
@@ -192,6 +194,7 @@ def _repo(tmp_path):
     base = run("rev-parse", "HEAD").stdout.strip()
     (tdir / "test_x.py").write_text("import pytest\n@pytest.mark.macos_only('pyobjc')\ndef test_x(): pass\n")
     (tdir / "test_y.py").write_text("def test_y(): pass\n")
+    (tdir / "__init__.py").write_text("")
     run("add", ".")
     run("commit", "-qm", "tests")
     head = run("rev-parse", "HEAD").stdout.strip()
@@ -199,9 +202,10 @@ def _repo(tmp_path):
     return base, head
 
 
-def test_a_changed_or_owed_macos_only_test_at_the_head_keeps_the_whole_rung_on_the_mac(ladder, tmp_path):
+def test_a_changed_or_owed_macos_only_test_at_the_head_keeps_the_whole_rung_on_the_mac(ladder, tmp_path, monkeypatch):
     base, head = _repo(tmp_path)
     _p, calls, go = ladder("rung", {"state": "green", "run": 5})
+    monkeypatch.setattr(check_tool, "_marks_macos_only", REAL_MARKS)
 
     def rung(tests, whole=()):
         return check_tool.hosted_python_rung(str(tmp_path), base, head, _p, tests, whole, True, lambda: {}, "x", lambda: {"stdout_tail": "local"})
@@ -209,6 +213,20 @@ def test_a_changed_or_owed_macos_only_test_at_the_head_keeps_the_whole_rung_on_t
     assert rung(["fichero-server/tests/test_y.py"], ("fichero-server/tests",))["stdout_tail"] == "local" and calls["fetch"] == []  # an owed dir holding one
     assert rung(["fichero-server/tests/test_y.py"])["actions_run"] == 5 and len(calls["fetch"]) == 1
     assert [r for r in journal.read() if r.get("state") == "actions-local" and "macos_only" in r.get("reason", "")]
+
+
+def test_a_whole_dir_owed_to_the_train_is_not_scanned_and_an_empty_file_is_not_marked(ladder, tmp_path, monkeypatch):
+    base, head = _repo(tmp_path)
+    _p, calls, go = ladder("rung", {"state": "green", "run": 5})
+    monkeypatch.setattr(check_tool, "_marks_macos_only", REAL_MARKS)
+    check_tool.OWE_WHOLE[0] = True
+    try:
+        r = check_tool.hosted_python_rung(str(tmp_path), base, head, _p, ["fichero-server/tests/test_y.py"], ("fichero-server/tests",), True, lambda: {}, "x",
+                                          lambda: {"stdout_tail": "local"})
+    finally:
+        check_tool.OWE_WHOLE[0] = False
+    assert r["actions_run"] == 5 and len(calls["fetch"]) == 1  # the owed dir holds test_x.py, which names macos_only
+    assert check_tool._marks_macos_only(str(tmp_path), head, ["fichero-server/tests/test_y.py", "fichero-server/tests/__init__.py"]) is False
 
 
 def test_an_already_built_test_keeps_the_rung_on_the_mac(ladder, monkeypatch):
