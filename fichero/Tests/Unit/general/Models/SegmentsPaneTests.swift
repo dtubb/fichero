@@ -44,6 +44,17 @@ struct SegmentsPaneTests {
     }
 
     /// #5505: a read line lost its number ("Line · y por el precio…"), so the list seemed to jump 5 to 7.
+    /// #7332: a word shows its own reading like a line; one the line's reading could not be tied to says why.
+    @Test("a word row shows its text, or why it has none")
+    func wordRowLabels() {
+        let word = segment("w3", kind: "word", parent: "l1", text: "pasaron")
+        #expect(SegmentsPane.rowLabel(word, at: 2) == "Word 3 · \u{2068}pasaron\u{2069}")
+        var unread = segment("w4", kind: "word", parent: "l1")
+        #expect(SegmentsPane.rowLabel(unread, at: 3) == "Word 4 · No reading")
+        unread.metadata = ["no_reading_reason": AnyCodable("the line's reading has 9 words, its boxes 10")]
+        #expect(SegmentsPane.rowLabel(unread, at: 3) == "Word 4 · the line's reading has 9 words, its boxes 10")
+    }
+
     @Test("a row reads as its kind, its place and its words; an unread one says so and what to do")
     func rowLabels() {
         // The words are an isolate (#5199): FSI...PDI with no direction resolved, RLI...PDI for an rtl line.
