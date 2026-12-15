@@ -1,6 +1,7 @@
 """velocity-fix/builder-suite-guard: five builder tests sat red on integration because no train ran the builder suite for a diff that
 touched harness.toml or the builder's non-test files, and no one saw a hand edit of harness.toml. Item 1: the train runs the
 whole builder suite for such a diff, and a builder test id is placed."""
+import hashlib
 from pathlib import Path
 
 from fichero_builder import check_tool
@@ -30,3 +31,103 @@ def test_rerun_files_places_a_builder_test_id_whatever_dirs_the_diff_maps_to(tmp
         r = check_tool.rerun_files(tmp_path, ("docs/other",), [cid], cfg, 60)
         assert r["unplaced"] == [] and r["ok"], cid
         assert len(ran) == 1, (cid, ran)
+
+
+# --- items 2 and 3: the base canary and the live-edit watch ---------------------------------------------------------------------
+
+import subprocess  # noqa: E402
+
+
+from fichero_builder import builder_suite, queue  # noqa: E402
+
+RED = "FAILED tests/test_a.py::test_x - assert 0\nFAILED tests/test_b.py::test_y\n1 failed"
+
+
+def _repo(tmp_path):
+    """A root with a harness.toml naming the land branch and an origin/integration ref."""
+    r = tmp_path / "root"
+    r.mkdir()
+    (r / "harness.toml").write_text('[land]\nbranch = "integration"\n')
+    for a in (["init", "-q", "-b", "integration"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "c"]):
+        subprocess.run(["git", "-C", str(r), *a], check=True)
+    subprocess.run(["git", "-C", str(r), "update-ref", "refs/remotes/origin/integration", "HEAD"], check=True)
+    return r
+
+
+def _lane(monkeypatch, tmp_path):
+    steps, alerts = [], []
+    monkeypatch.setattr(queue, "front_step", lambda kind, culprit, text, name="": steps.append((culprit["lane"], name, text)) or name)
+    monkeypatch.setattr(queue, "alert", lambda lane, step, why, ev, actions, issues=None: alerts.append((step, why)) or "a1")
+    return steps, alerts
+
+
+def test_the_base_canary_opens_one_step_naming_the_failing_cases_and_alerts_once(tmp_path, monkeypatch):
+    root, calls = _repo(tmp_path), []
+    steps, alerts = _lane(monkeypatch, tmp_path)
+    r = builder_suite.canary(root, lambda sha: calls.append(sha) or (1, RED))
+    assert r["ran"] and r["new"] == ["tests/test_a.py::test_x", "tests/test_b.py::test_y"]
+    assert len(steps) == 1 and steps[0][0] == "base-reds-now" and "test_a.py::test_x" in steps[0][2] and "test_b.py::test_y" in steps[0][2]
+    assert len(alerts) == 1 and "test_a.py::test_x" in alerts[0][1]
+    again = builder_suite.canary(root, lambda sha: calls.append(sha) or (1, RED))  # the same base sha: not run again
+    assert again["ran"] is False and len(calls) == 1
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "n"], check=True)
+    subprocess.run(["git", "-C", str(root), "update-ref", "refs/remotes/origin/integration", "HEAD"], check=True)
+    same = builder_suite.canary(root, lambda sha: (1, RED))  # a new base sha, the same reds: no second step, no second alert
+    assert same["ran"] and same["new"] == [] and len(steps) == 1 and len(alerts) == 1
+
+
+def test_a_green_base_opens_nothing_and_a_run_that_collected_nothing_is_a_red_case(tmp_path, monkeypatch):
+    root = _repo(tmp_path)
+    steps, alerts = _lane(monkeypatch, tmp_path)
+    assert builder_suite.canary(root, lambda sha: (0, "5 passed"))["new"] == [] and steps == [] and alerts == []
+    assert builder_suite.failing_cases(2, "ImportError while collecting") == [builder_suite.NO_RESULT]
+
+
+def test_a_new_red_after_a_red_base_is_a_new_step(tmp_path, monkeypatch):
+    root = _repo(tmp_path)
+    steps, alerts = _lane(monkeypatch, tmp_path)
+    builder_suite.canary(root, lambda sha: (1, RED))
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "n"], check=True)
+    subprocess.run(["git", "-C", str(root), "update-ref", "refs/remotes/origin/integration", "HEAD"], check=True)
+    r = builder_suite.canary(root, lambda sha: (1, RED + "\nFAILED tests/test_c.py::test_z"))
+    assert r["new"] == ["tests/test_c.py::test_z"] and len(steps) == 2 and len(alerts) == 2
+
+
+def test_a_hand_edit_of_the_live_harness_toml_runs_the_suite_and_a_red_alerts_naming_the_test(tmp_path, monkeypatch):
+    root = _repo(tmp_path)
+    steps, alerts = _lane(monkeypatch, tmp_path)
+    ran = []
+    runner = lambda tree: ran.append(tree) or (1, RED)  # noqa: E731
+    assert builder_suite.live_edit(root, runner) == {"ran": False} and ran == [], "the first sight records the file"
+    assert builder_suite.live_edit(root, runner) == {"ran": False}, "unchanged: nothing"
+    (root / "harness.toml").write_text('[land]\nbranch = "integration"\n# edited by hand\n')
+    r = builder_suite.live_edit(root, runner)
+    assert r["ran"] and ran == [str(root)] and len(alerts) == 1 and "tests/test_a.py::test_x" in alerts[0][1]
+    assert builder_suite.live_edit(root, runner) == {"ran": False}, "the same edit is judged once"
+
+
+def test_a_green_live_edit_raises_no_alert(tmp_path, monkeypatch):
+    root = _repo(tmp_path)
+    _steps, alerts = _lane(monkeypatch, tmp_path)
+    builder_suite.live_edit(root, lambda t: (0, "ok"))
+    (root / "harness.toml").write_text('[land]\nbranch = "integration"\n# x\n')
+    assert builder_suite.live_edit(root, lambda t: (0, "5 passed"))["failed"] == [] and alerts == []
+
+
+def test_the_tick_starts_the_live_watch_on_a_change_and_the_canary_once_an_hour(tmp_path, monkeypatch):
+    root = _repo(tmp_path)
+    started = []
+    monkeypatch.setattr(builder_suite, "_start", lambda slot, name, fn, r: started.append(name) or True)
+    builder_suite.tick(root)
+    assert started == ["builder-suite-live", "builder-suite-canary"]
+    started.clear()
+    builder_suite._keep(builder_suite.LIVE_STATE, {"sha256": hashlib.sha256((root / "harness.toml").read_bytes()).hexdigest()})
+    builder_suite.tick(root)
+    assert started == [], "same file, canary ran within the hour"
+    builder_suite.tick(root, every_s=0)
+    assert started == ["builder-suite-canary"]
+
+
+def test_the_loop_calls_the_builder_suite_watch_each_tick():
+    src = (Path(__file__).resolve().parents[1] / "fichero_builder" / "queue.py").read_text()
+    assert "_safe(builder_suite.tick, root)" in src
