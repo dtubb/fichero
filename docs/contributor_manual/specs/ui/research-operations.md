@@ -490,7 +490,7 @@ steps it says so and waits for it; it does not file that work twice.
 
 ### Stage 0 — The pilot today, driven from outside by the builder (no product code)
 
-#### Step 0.1 — The pilot's brief, the builder's allowlist and the two caps
+#### Step 0.1 — The pilot's brief, the builder's allowlist and the cap
 - Behaviours: `research.ops.driver.the-pilot-is-driven-by-the-builder`, `research.ops.caps.the-pilot-is-ten-in-total`
 - Tests: test_pilot_policy_allowlist.py, test_pilot_brief_caps.py
 - Size: S

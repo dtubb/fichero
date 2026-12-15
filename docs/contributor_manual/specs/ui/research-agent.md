@@ -45,8 +45,8 @@ Each has a recommendation; nothing below is built on an answer that has not been
    build), **confined process** (an external harness as a child of the job under the system sandbox profile, in the
    direct-download build), **separate user** (the Builder's jail, on a Mac or a cluster that runs Fichero Harness).
    A step says which level it ran at.
-6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the pilot's figures as the starting caps. **Caps for a folder that is not the pilot.** *Recommended:* a new brief starts with the pilot's figures (5 USD a
-   run, 20 USD a day) and, for runs with no cost to count, 15 steps a run and 60 a day; and every source starts at
+6. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the pilot's figure as the starting cap. **Caps for a folder that is not the pilot.** *Recommended:* a new brief starts with the pilot's figure (10 USD in
+   total) and, for runs with no cost to count, 15 steps a run and 60 a day; and every source starts at
    one request at a time and 200 requests a run.
 7. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: open interfaces first; Fichero ships no key. **Sources that need an institution's key** (WorldCat-style search APIs). *Recommended:* ship the open
    interfaces first (IIIF, OAI-PMH, SRU, SPARQL, finding aids); a keyed API is a registry entry the person adds
