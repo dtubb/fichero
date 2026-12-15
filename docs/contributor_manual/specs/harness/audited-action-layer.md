@@ -183,20 +183,33 @@ Earlier documents, now folded in or kept as the manual:
   when the guard reports no violation. Pinned:
   `fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py`.
   Was: `undo_mutation` is deleted (`undo.one-path.one-engine-door`, #7255).
+  Ruled by the manager, 2026-12-15: `verify_prediction` is not by-design; it records a person's
+  verdict and notes, which the audited record and undo must hold wherever the row lives, so it
+  owes a registered action. Built: `refresh_external_authority` and `delete_trained_model` are
+  classed by-design in `scripts/routes_action_layer_allowlist.json`, each with its reason; the
+  guard finds 4 violations and 7 by-design routes among 41 (2026-12-15)
+  (`test_the_real_allowlist_leaves_the_three_long_routes_and_the_prediction_verdict_as_violations`).
+  Not built: the job-shaped actions for `rebuild_kg`, `train` and `apply_prediction_run`, and an
+  audited action for `verify_prediction`.
 - `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
   `api/routes/` writes outside a registered action without a recorded class and reason.
-  `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 341 of 566 mutating
-  handlers with no `registry.invoke` in their body, 329 of them unreviewed (system 62, document
-  62, workflow 49, ai 44, ingest 31, auth 30, the rest smaller). This spec's step makes the list
+  `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 341 of 567 mutating
+  handlers with no `registry.invoke` in their body, 328 of them unreviewed (document 61, system
+  60, workflow 49, ai 44, auth 33, ingest 30, the rest smaller; 2026-12-15). This spec's step makes the list
   a ratchet over the whole tree: each handler is classed (action, read-only, setting, job,
   owner question) and the count of unclassed or direct writers may only fall. Moving a
   package's handlers onto actions is a step in the spec that owns that package. Pinned (the
   list itself): `fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py`.
   Built: `audit_routes_outside_action_layer.py --check` fails on a bare handler that is in
   neither the allowlist nor `fichero-server/scripts/routes_outside_action_layer_baseline.json`
-  (329 handlers today), and on a baseline entry that is now classed, calls `registry.invoke` or
+  (328 handlers today), and on a baseline entry that is now classed, calls `registry.invoke` or
   is gone, so the unreviewed count can only fall
-  (`test_the_ratchet_holds_on_the_real_tree`). Not built: a class for each of the 329.
+  (`test_the_ratchet_holds_on_the_real_tree`). A handler outside `kg/` and `entity/` is classed
+  in `fichero-server/scripts/routes_outside_action_layer_classes.json` (`read-only`, `setting`,
+  `job` or `owner-question`, with a reason); `--check` fails on another class, an empty reason
+  or a classed handler that is no longer bare
+  (`test_the_ratchet_refuses_a_class_outside_the_list_or_one_with_no_reason`). Two handlers are
+  classed, 328 are in the baseline (2026-12-15). Not built: a class for each of the 328.
 - `audit.research-source-actions` — **[OK]** (#4435) creating a research source is the
   undoable action `research.source.create`
   (`fichero-server/tests/unit/models/test_research_notes_actions.py`, `test_create_source_is_undoable`).

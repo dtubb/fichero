@@ -2,9 +2,8 @@
   {
     "file": "fichero-server/src/fichero_server/api/routes/kg/entity_curation.py",
     "function": "refresh_external_authority",
-    "class": "violation",
-    "reason": "#4831, not mechanical: an async network fetch of external authority records, then an upsert of the AuthoritySnapshot cache; an action would run the fetch inside the write transaction or carry the fetched records as audit params. Needs a decision: audit the cache write, or classify it as a cache (by-design).",
-    "issue": 4831
+    "class": "by-design",
+    "reason": "a cache, not curated data: fetches external authority records over the network and upserts them as AuthoritySnapshot rows (`_cache_authority_snapshots`), the local cache of those records; no entity, claim or document row is written in the body. Linking a snapshot to an entity is the audited action entity.link_authority."
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/kg/predictions.py",
@@ -29,15 +28,14 @@
   {
     "file": "fichero-server/src/fichero_server/api/routes/kg/pykeen.py",
     "function": "delete_trained_model",
-    "class": "violation",
-    "reason": "#4831, not mechanical: deletes a model from the PyKEEN inference store on disk; the route has no library database, and adding one changes its OpenAPI operation. Needs a decision on where model-store actions are audited.",
-    "issue": 4831
+    "class": "by-design",
+    "reason": "a model store, not the library: removes one entry from the PyKEEN inference store the engine process holds (`PyKEENInference.delete_model`); the route takes no library database and writes no library row."
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/kg/pykeen.py",
     "function": "verify_prediction",
     "class": "violation",
-    "reason": "#4831, not mechanical: writes a StoredPrediction to the PyKEEN inference store, not the library; the route has no library database for the audit row. Same decision as delete_trained_model.",
+    "reason": "#4831: sets `verified` and `notes`, a person's verdict on a StoredPrediction, in the PyKEEN inference store the engine process holds (`PyKEENInference.store_prediction`), with no audit row and no undo; the route takes no library database. Owes a registered action whose audit row and inverse hold the verdict.",
     "issue": 4831
   },
   {
