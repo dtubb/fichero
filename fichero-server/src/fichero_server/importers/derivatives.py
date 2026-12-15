@@ -1048,7 +1048,8 @@ def _thumbnail_stage_body(doc_id: str, library: str, ends_the_page: list[bool]) 
 def _pdf_page_pictures(pdf: Document, db: "Database", library: str) -> None:
     """Make the thumbnail of each page of ``pdf`` and count the page as its picture lands
     (`importer.scale.prepare-pages-counts-what-lands`). The queue was seeded with the PDF alone, so it grows by the
-    pages first. A page whose picture fails is still a page the queue is done with: it is logged and counted.
+    pages first. A page whose picture fails is still a page the queue is done with: it is counted, and says why
+    (`derivative_error`, the key a retry selects on).
     One change event names the pages whose picture landed, not one event a page.
     """
     from fichero_server.api.change_stream import emit_change
@@ -1063,7 +1064,7 @@ def _pdf_page_pictures(pdf: Document, db: "Database", library: str) -> None:
             if ensure_thumbnail(page, package_path=Path(library), db=db) is not None:
                 landed.append(page.id)
         except Exception as exc:
-            logger.warning("Page picture failed for %s: %s: %s", page.id, type(exc).__name__, exc)
+            _record_source_failure(db, page.id, library, f"{type(exc).__name__}: {exc}")
         _progress_tick(library)
     if landed:
         emit_change(library, type="document.updated", document_ids=landed, actor="derivatives")

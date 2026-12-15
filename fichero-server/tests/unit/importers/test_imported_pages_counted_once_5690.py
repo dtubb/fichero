@@ -65,3 +65,32 @@ def test_a_pdfs_pages_are_added_one_each(monkeypatch):
     derivatives._embed_document_tree(pdf, db, LIB)
     assert _count() == (2, 3), "the embed counts no page again"
     derivatives._progress.pop(derivatives._key(LIB), None)
+
+
+def test_a_page_whose_picture_fails_says_why_and_is_counted(monkeypatch):
+    """The failure is recorded on the page (`derivative_error`, the key a retry selects on), not only logged."""
+    from fichero_server.api import change_stream
+    from fichero_server.db import storage
+    from fichero_server.models import DocType
+
+    def render(page, **kwargs):
+        if page.id == "b1":
+            raise ValueError("no such page in the file")
+        return f"{page.id}.jpg"
+
+    monkeypatch.setattr(storage, "ensure_thumbnail", render)
+    monkeypatch.setattr(change_stream, "emit_change", lambda *args, **kwargs: None)
+    derivatives._progress.pop(derivatives._key(LIB), None)
+    derivatives._progress_add(LIB, 1)
+    pages = [_page("b1", None), _page("b2", None)]
+    for page in pages:
+        page.doc_type = DocType.page
+        page.metadata = {}
+    db = _Db(pages)
+    db.get = lambda _model, doc_id: next(page for page in pages if page.id == doc_id)
+    db.save = lambda doc: None
+    derivatives._pdf_page_pictures(_page("book", FileType.pdf), db, LIB)
+    assert pages[0].metadata == {"derivative_error": "ValueError: no such page in the file"}
+    assert pages[1].metadata == {}
+    assert _count() == (2, 3), "the failed page is still a page the queue is done with"
+    derivatives._progress.pop(derivatives._key(LIB), None)
