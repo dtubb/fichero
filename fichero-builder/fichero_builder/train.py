@@ -1381,7 +1381,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         """The candidate's whole Swift check on the hosted runners: pushed to its own branch, dispatched, read, the branch deleted."""
         from fichero_builder import hosted_swift
         cic, h = hosted
-        br = f"train/{tid}-swift"
+        br = f"hosted-swift/{tid}"  # no workflow listens on this prefix: a push must not start tests.yml again
         if err := h.push(cand, br):
             return {"state": "error", "run_id": "", "failing": [], "new": [], "known": [], "tests": 0, "seconds": 0.0, "detail": f"push of {br} failed: {err}"}
         try:
@@ -1473,16 +1473,20 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     hosted_swift.journal_row(res_h, tid, "rung")
                     return hosted_swift.as_rung(res_h)
                 if hosted[0].hosted_swift == "report":
-                    box: dict = {}
-                    side = (threading.Thread(target=lambda: box.update(hosted_run(cand)), daemon=True, name="hosted-swift"), box)
-                    side[0].start()
+                    mac_done, mac = threading.Event(), {}
+
+                    def hosted_beside() -> None:  # journals its own row once the Mac has a verdict: the rung never waits for it
+                        res_h = hosted_run(cand)
+                        mac_done.wait()
+                        hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
+                    side = threading.Thread(target=hosted_beside, daemon=True, name="hosted-swift")
+                    side.start()
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                  else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
             ran_on = scfg.build_remote
-            if side:  # report mode: the hosted verdict beside the Mac's, one row; it never changes the rung
-                side[0].join(max(0.0, (hosted[0].wait_min * 60) if deadline is None else left() or 0))
-                hosted_swift.journal_row(side[1] or {"state": "wait", "run_id": "", "new": [], "known": [], "tests": 0, "seconds": 0.0, "detail": "still running when the Mac finished"},
-                                         tid, "report", r.get("ok"))
+            if side:  # report mode: the hosted verdict goes in its own row beside the Mac's, and never changes the rung
+                mac["ok"] = r.get("ok")
+                mac_done.set()
             if name == "build" and (b0 := (r.get("results") or [{}])[0]) and "incremental" in b0:  # the row says how long the build took and whether it reused the kept products
                 facts.last = {**facts.last, "build_s": b0.get("build_s"), "incremental": b0["incremental"]}
             if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote \

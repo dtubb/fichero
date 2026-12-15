@@ -65,13 +65,13 @@ def summary(failures=(), total=2000):
 def go(gh, known=(), wait_s=3600.0, clock=None):
     clock = clock or Clock()
     h = ci.Hosted(ci.Cfg(repo="o/r"), ".", run=gh)
-    return hosted_swift.check(h, SHA, "train/t1-swift", known, dispatch_ref="integration", wait_s=wait_s, clock=clock, sleep=clock.sleep)
+    return hosted_swift.check(h, SHA, "hosted-swift/t1", known, dispatch_ref="integration", wait_s=wait_s, clock=clock, sleep=clock.sleep)
 
 
 def test_it_dispatches_the_workflow_on_the_candidate_with_its_ref_and_reads_a_green_run():
     gh = FakeGh([[job("build (once)", "in_progress", "")], DONE], {i: summary() for i in range(4)})
     res = go(gh)
-    assert ["gh", "workflow", "run", "swift-shards.yml", "--ref", "integration", "-f", f"sha={SHA}", "-f", "ref=train/t1-swift"] in gh.calls
+    assert ["gh", "workflow", "run", "swift-shards.yml", "--ref", "integration", "-f", f"sha={SHA}", "-f", "ref=hosted-swift/t1"] in gh.calls
     assert res["state"] == "green" and res["tests"] == 8000 and res["run_id"] == "77"
 
 
