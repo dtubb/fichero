@@ -7,7 +7,7 @@ Router is mounted at "/api/migrations" with no own prefix (the doubled
 /api/migrations/migrations stutter was fixed 2026-07-27).
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 from datetime import datetime, timezone
 
 from fichero_server.db.migrations.runner import MigrationResult, MigrationStatus
