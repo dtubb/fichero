@@ -666,29 +666,13 @@ extension LibraryManager {
         // be a cross-actor hop (implicitly async) instead of the plain
         // synchronous check it is; capturing the already-resolved Bool avoids
         // that hop entirely.
-        let showWorkflows = FeatureManager.shared.isVisible(.workflows)
         let showChat = FeatureManager.shared.isVisible(.chat)
-        let showModelComparison = FeatureManager.shared.isVisible(.modelComparison)
         let libraryName = library.displayName
-        async let workflowsLoaded: Void = await {
-            if showWorkflows {
-                await library.workflowStore.loadWorkflows()
-                libraryManagerLogger.info("⏱ loadLibraryData workflows loaded")
-                LaunchProfile.milestone("library workflows loaded", detail: libraryName)
-            }
-        }()
         async let conversationsLoaded: Void = await {
             if showChat {
                 try? await library.conversationService.loadConversations()
                 libraryManagerLogger.info("⏱ loadLibraryData conversations loaded")
                 LaunchProfile.milestone("library conversations loaded", detail: libraryName)
-            }
-        }()
-        async let comparisonsLoaded: Void = await {
-            if showModelComparison {
-                await library.modelComparisonStore.loadHistory()
-                libraryManagerLogger.info("⏱ loadLibraryData comparisons loaded")
-                LaunchProfile.milestone("library comparisons loaded", detail: libraryName)
             }
         }()
         // The Models node's models (#5439): shown only when the engine has some.
@@ -710,10 +694,19 @@ extension LibraryManager {
             await library.trashStore.load()
         }()
         _ = await (
-            workflowsLoaded, conversationsLoaded, comparisonsLoaded, savedSearchesLoaded, trainedModelsLoaded,
+            conversationsLoaded, savedSearchesLoaded, trainedModelsLoaded,
             knowledgeCountsLoaded, trashLoaded
         )
         libraryManagerLogger.info("⏱ loadLibraryData exit — library: \(library.displayName)")
+    }
+}
+
+extension LibraryManager {
+    /// Loads the current project's comparison history (#5228); a comparison surface calls it when it appears.
+    func loadComparisonHistoryForCurrentLibrary() async {
+        guard FeatureManager.shared.isVisible(.modelComparison),
+              let library = openLibraries.first(where: { $0.id == currentLibraryId }) else { return }
+        await library.modelComparisonStore.loadHistory()
     }
 }
 

@@ -256,11 +256,16 @@ extension ContentView {
             }
 
         case .comparison(let comparison):
-            if let comp = comparison {
-                ComparisonDetailView(comparisonSummary: comp)
-            } else {
-                ModelComparisonView()
+            Group {
+                if let comp = comparison {
+                    ComparisonDetailView(comparisonSummary: comp)
+                } else {
+                    ModelComparisonView()
+                }
             }
+            // #5228: the sidebar's comparison rows come from the library's history, loaded
+            // here the first time a comparison surface appears, not at every launch.
+            .task { await libraryManager.loadComparisonHistoryForCurrentLibrary() }
 
         case .workflow(let workflow):
             if Self.shouldUseCompactNavigationFlow(horizontalSizeClass: horizontalSizeClass) {

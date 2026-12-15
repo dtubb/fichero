@@ -12,6 +12,9 @@ struct DataLoadingModifiers: ViewModifier {
     let workflowStore: WorkflowStore
     let conversationService: ConversationService
     let savedSearchService: SavedSearchService
+    /// #5228: workflows load at launch only when the window restores into the workflow surface
+    /// (its restored selection is looked up in the store); any other pane loads them on appearing.
+    let restoresWorkflowSurface: Bool
 
     func body(content: Content) -> some View {
         content
@@ -21,7 +24,7 @@ struct DataLoadingModifiers: ViewModifier {
                         guard !Task.isCancelled else { return }
                         await documentStore.loadCollections()
                     }
-                    if featureManager.isVisible(.workflows) {
+                    if restoresWorkflowSurface, featureManager.isVisible(.workflows) {
                         group.addTask {
                             guard !Task.isCancelled else { return }
                             await workflowStore.loadWorkflows()
@@ -228,7 +231,8 @@ struct MainContentModifiers: ViewModifier {
                 documentStore: documentStore,
                 workflowStore: workflowStore,
                 conversationService: conversationService,
-                savedSearchService: savedSearchService
+                savedSearchService: savedSearchService,
+                restoresWorkflowSurface: { if case .workflow = viewMode { return true } else { return false } }()
             ))
             .modifier(ChangeHandlerModifiers(
                 documentStore: documentStore,
