@@ -1,3 +1,12 @@
 close #5201 done : the Inspector's Text section has Edit… on the counting transcription (InspectorTextSection onEdit, InspectorEditReadingTests)
 close #5159 done : Make Region from Lines (⌘G) and Ungroup Region call SegmentEdit.groupLines/ungroupRegion, tested in SegmentVerbMenuTests and SegmentGroupLinesTests
 close #5450 done : the engine lists the working pass's as-written order first; test_an_import_has_no_rank_of_its_own.py
+close #5161 done : Inspector Hands section built; test HandsSectionShows on a real imported page (commit a98f4db80)
+close #5163 done : segment history, picture and baseline built; test testALinesHistoryShowsWhatEachChangeDidAndRestoreSendsTheCheckedCall
+close #5158 done : Inspector Language & script section built (commit afad2c57e); test LanguageSectionShows
+close #5149 done : imported file kept, shown in Making, Show Original and As Imported export built (commits c254941e6, c59ef6007, e91a3c4eb)
+close #5154 done : Reader typing, Return split and Backspace join built (commits 02cd36aa2, fd9793f60)
+close #4924 done : first-edit conversion pinned by tests/unit/api/test_first_edit_conversion.py; the other two lines were replaced by the 2026-09-20 ruling
+close #5152 done : imported-page boxes select and edit by segment identity (commits ba9557474, 0e149018f, 431248e41)
+close #4957 done : redo refreshes expected versions from the undo's own after; test_action_undo.py Domain 7
+close #5153 done : Count This and the reading's record built (commits 61ba0e9e4, fd9793f60); test ChoosingTheFilesReadingOverACorrection
