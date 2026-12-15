@@ -386,6 +386,7 @@ dependencies = [
     # binding extracts a quarantined copy at runtime and Gatekeeper throws
     # the "libpdfium.dylib Not Opened" dialog on every PDF import.
     "pypdfium2",
+    "pypdf>=6.0",
     "python-dotenv",
     "aiofiles",
     "aiohttp>=3.14.4",  # PYSEC-2026-237, 2104-2113; Dependabot #43-#45 (#5896)
