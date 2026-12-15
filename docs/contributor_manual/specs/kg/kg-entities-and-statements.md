@@ -24,6 +24,10 @@
 > `kg-confidence-and-provenance.md` (section K and Stage 8).
 > Tags: **[OK]** built and tested · **[PARTIAL]** built, partly proven or partly wired ·
 > **[GAP]** intended, never built · **[BROKEN]** code contradicts the line.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## Intent (the design)
 

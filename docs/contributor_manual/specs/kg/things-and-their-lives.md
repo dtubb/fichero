@@ -23,6 +23,10 @@
 >
 > **Reviewed 2026-12-09** (owner's direction on predictions and kinds): placed in tier 6 of `build-order.md` after
 > `ontological-layer`; the section "One life, hybrids, maps and suggestions" was added; no behaviour changed.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## The problem, stated plainly
 

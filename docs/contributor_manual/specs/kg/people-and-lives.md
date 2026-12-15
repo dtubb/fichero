@@ -20,6 +20,10 @@
 > Tags: **[OK]** built and pinned · **[PARTIAL]** exists in part · **[GAP]** designed, not built · **[BROKEN]** built and
 > contradicting the line. Every non-[OK] line cites an issue; "→ #NEW-Pn" is an issue the manager is asked to file on
 > this milestone, one per build-order step.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## The problem, stated plainly
 

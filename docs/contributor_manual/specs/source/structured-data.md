@@ -19,6 +19,10 @@
 > `source/source-model.md` (segments, readings, the anchor; attribute values that cite),
 > `compute/distillation.md`, `compute/remote-compute.md`, `compute/hpc-runner-acenet.md`,
 > `ai/where-models-run.md`, `export/exporter.md`, `kg/project-gazetteer-and-names.md`.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## Intent
 

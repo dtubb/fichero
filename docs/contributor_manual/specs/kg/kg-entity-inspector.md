@@ -22,6 +22,10 @@
 > Tags: **[OK]** behaves this way today · **[BROKEN]** regression, code contradicts
 > the line · **[GAP]** intended behavior never built. Untagged = design intent whose
 > current state is not yet pinned either way.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## Intent (the design)
 

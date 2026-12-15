@@ -18,6 +18,10 @@
 > (`../kg/kg-entities-and-statements.md`, section D) build on. It iterates on what exists:
 > `models/node_prototypes.py`, `models/prototype_schema.py`, `workflows/attribute_sources.py`, the
 > `document.assign_prototype` action and the `classifications` routes.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 Tags: [OK] built and pinned · [PARTIAL] exists, partly wired or unpinned · [GAP] not built. Each line
 names its test.
