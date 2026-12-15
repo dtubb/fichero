@@ -717,7 +717,7 @@ def _test_file(suite: str) -> str:
     return r.stdout.splitlines()[0].removeprefix("HEAD:") if r.returncode == 0 and r.stdout else ""
 
 
-def hosted_swift_setup(pinned, repo) -> tuple | None:
+def hosted_swift_setup(pinned: str | Path, repo: str | Path) -> tuple | None:
     """`[ci].hosted_swift` of the pinned rules: (ci cfg, Hosted) when it is "report" or "rung", None when off (local.throughput.hosted-swift-beside-the-macs)."""
     import tomllib
 
@@ -1383,15 +1383,16 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             check_tool._state_json_write(TRAIN_GREENS, dict(list(greens.items())[-TRAIN_GREENS_KEPT:]))
         return ok, said
 
-    def hosted_run(cand: str) -> dict:
-        """The candidate's whole Swift check on the hosted runners: pushed to its own branch, dispatched, read, the branch deleted."""
+    def hosted_run(cand: str, sel: list | None) -> dict:
+        """The candidate's whole Swift check on the hosted runners: pushed to its own branch, dispatched, read, the branch deleted. Only the
+        cases of the suites in `sel` are judged: the base reds cover only the suites the base ran (None: the whole plan)."""
         cic, h = hosted
         br = f"hosted-swift/{tid}"  # no workflow listens on this prefix: a push must not start tests.yml again
         if err := h.push(cand, br):
-            return {"state": "error", "run_id": "", "failing": [], "new": [], "known": [], "tests": 0, "seconds": 0.0, "detail": f"push of {br} failed: {err}"}
+            return hosted_swift.empty("error", f"push of {br} failed: {err}")
         try:
             wait_s = cic.wait_min * 60 if deadline is None else min(cic.wait_min * 60, left() or 0)
-            return hosted_swift.check(h, cand, branch, _base_red_cases(base), dispatch_ref=branch, wait_s=wait_s)
+            return hosted_swift.check(h, cand, branch, _base_red_cases(base), sel, dispatch_ref=branch, wait_s=wait_s)
         finally:
             h.delete(br)
 
@@ -1474,14 +1475,14 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             side = None
             if name == "swift-tests" and hosted and not only:
                 if hosted[0].hosted_swift == "rung" and hosted_swift.busy(scfg.machines, machines.room):
-                    res_h = hosted_run(cand)  # every Mac's build slots are taken: the hosted run is the rung
+                    res_h = hosted_run(cand, sel)  # every Mac's build slots are taken: the hosted run is the rung
                     hosted_swift.journal_row(res_h, tid, "rung")
                     return hosted_swift.as_rung(res_h)
                 if hosted[0].hosted_swift == "report":
                     mac_done, mac = threading.Event(), {}
 
                     def hosted_beside() -> None:  # journals its own row once the Mac has a verdict: the rung never waits for it
-                        res_h = hosted_run(cand)
+                        res_h = hosted_run(cand, sel)
                         mac_done.wait()
                         hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
                     side = threading.Thread(target=hosted_beside, daemon=True, name="hosted-swift")

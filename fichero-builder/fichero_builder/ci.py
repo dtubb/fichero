@@ -226,9 +226,9 @@ class Hosted:
         if rc:
             raise Down(out.strip()[-300:])
 
-    def download(self, run_id: str, dest: str, pattern: str = "result-*") -> str:
-        """The run's artifacts named like `pattern` into `dest`, one folder each; "" or the error."""
-        rc, out = self.run(["gh", "run", "download", str(run_id), "-p", pattern, "-D", dest])
+    def download(self, run_id: str, dest: str) -> str:
+        """The run's `result-*` artifacts into `dest`, one folder each; "" or the error."""
+        rc, out = self.run(["gh", "run", "download", str(run_id), "-p", "result-*", "-D", dest])
         return "" if rc == 0 else out.strip()[-300:]
 
     def push(self, sha: str, branch: str) -> str:
