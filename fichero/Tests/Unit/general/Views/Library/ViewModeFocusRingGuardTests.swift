@@ -56,4 +56,12 @@ struct ViewModeFocusRingGuardTests {
         #expect(source.contains(".focusable()"))
         #expect(source.contains(".focusEffectDisabled()"))
     }
+
+    /// Models window card tiles draw their own selection outline (#6588).
+    @Test("ModelsCardGrid pairs focusable with focusEffectDisabled")
+    func modelsCardGridSuppressesTheRing() throws {
+        let source = try AppSource.code("Views/ModelsWindow/Cards/ModelsCardGrid.swift")
+        #expect(source.contains(".focusable()"))
+        #expect(source.contains(".focusEffectDisabled()"))
+    }
 }
