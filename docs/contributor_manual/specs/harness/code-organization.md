@@ -251,8 +251,8 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
 - `code-org.dead.test-only-code` [PARTIAL] — Production code reached only by its own test is dead with a pension: delete the
   code and the test together. The 6 Swift types reached only from `fichero/Tests` (`CacheModel`, `DragDropModel`,
   `MCPServersSheet`, `IntegrationsPlaceholderSheet`, `PageImageGrid`, `FicheroShortcuts`) go with their tests (ruled by the
-  owner 2026-11-14; review batch S5). Test (to
-  write): `check_dead_files` counts a reference from `fichero/Tests` separately and reports "test-only" (#1945).
+  owner 2026-11-14; review batch S5). Built (#7522): `check_dead_files.py --test-only`
+  counts a reference from `fichero/Tests` separately and reports the production types only a test names (11 files on 2026-12-15, a report, exit 0); test_check_dead_files.py.
   Built: S5 deleted `CacheModel`, `MCPServersSheet`, `IntegrationsPlaceholderSheet`, `DragDropModel` and `PageImageGrid` with
   their tests (`DragDropTests.swift` keeps its URL, ID-prefix and drop-target tests); `FicheroShortcuts` stays, as the Shortcuts and Siri phrases are a
   product feature. `ScrollWheelZoom`, `SimpleWorkflowView`, `WorkflowExecutionView` and `WorkflowChainListView` (with its

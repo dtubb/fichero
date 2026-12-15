@@ -256,3 +256,23 @@ nonisolated enum ProviderKeyStore {
 }
 """
         assert dead.primary_types(Path("Services/ProviderKeyStore.swift"), source)[0] == "ProviderKeyStore"
+
+
+class TestTestOnlyReport:
+    """code-org.dead.test-only-code: a type reached only from its own test is reported apart from a dead one."""
+
+    def _types(self, prod: dict, tests: dict):
+        return dead.test_only_types(prod, tests)
+
+    def test_a_type_named_only_by_a_test_is_reported(self):
+        got = self._types({"Models/Cache.swift": "struct CacheModel {}", "Views/A.swift": "struct AView { }"},
+                          {"CacheTests.swift": "let m = CacheModel()"})
+        assert got == {"Models/Cache.swift": ["CacheModel"]}
+
+    def test_a_type_another_production_file_names_is_not(self):
+        got = self._types({"Models/Cache.swift": "struct CacheModel {}", "Views/A.swift": "struct AView { let c: CacheModel }"},
+                          {"CacheTests.swift": "let m = CacheModel()"})
+        assert "Models/Cache.swift" not in got
+
+    def test_a_type_nothing_names_is_dead_not_test_only(self):
+        assert self._types({"Models/Cache.swift": "struct CacheModel {}"}, {"T.swift": "let x = 1"}) == {}
