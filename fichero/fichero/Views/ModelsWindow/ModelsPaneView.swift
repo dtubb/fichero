@@ -220,8 +220,8 @@ struct ModelsPaneView: View {
                 table
                 if item == .allModels {
                     Divider()
-                    ModelsReviewedNamesView(model: reviewedNames)
-                        .task { await reviewedNames.load(using: (libraryManager.openLibraries.first ?? libraryManager.globalLibrary)?.ficheroClient) }
+                    ModelsReviewedNamesView(rows: reviewedNames.rows, errorMessage: reviewedNames.errorMessage)
+                        .task { await reviewedNames.load(using: reviewedClient) }
                 }
             }
         }
@@ -284,6 +284,11 @@ extension ModelsPaneView {
     }
 
     /// Takes the first open project's engine for the verbs and asks it for the candidates of its steps.
+    /// The engine that answers the reviewed names: the first open project's, else the global library's.
+    private var reviewedClient: FicheroClient? {
+        (libraryManager.openLibraries.first ?? libraryManager.globalLibrary)?.ficheroClient
+    }
+
     private func openStore() async {
         guard let library = libraryManager.openLibraries.first else { return }
         let made = ModelsWindowStore(client: library.ficheroClient, finder: library.modelFinderStore)

@@ -11,9 +11,16 @@ private final class ReviewedNamesEngine: URLProtocol {
 
     override func startLoading() {
         let note = "of the reviewed, not of all"
-        let spacy = #"{"kind":"name","provider":"spacy","model":"es_core_news_sm","prompt_version":null,"run_id":"r1","category":"person","verified":8,"curated":0,"rejected":2,"merged":0,"unreviewed":0,"reviewed":10,"precision":0.8,"status":"reviewed","note":"\#(note)"}"#
-        let openai = #"{"kind":"name","provider":"openai","model":"gpt-4o-mini","prompt_version":"v2","run_id":"r2","category":"person","verified":0,"curated":0,"rejected":0,"merged":0,"unreviewed":1,"reviewed":0,"precision":null,"status":"not reviewed","note":"\#(note)"}"#
-        let claim = #"{"kind":"statement","provider":"openai","model":"gpt-4o-mini","prompt_version":null,"run_id":null,"category":"statement","verified":0,"curated":3,"rejected":1,"merged":0,"unreviewed":0,"reviewed":4,"precision":0.75,"status":"reviewed","note":"\#(note)"}"#
+        func maker(_ kind: String, _ provider: String, _ version: String, _ category: String, _ counts: String) -> String {
+            #"{"kind":"\#(kind)","provider":"\#(provider)","model":"m","prompt_version":\#(version),"run_id":null,"#
+                + #""category":"\#(category)",\#(counts),"note":"\#(note)"}"#
+        }
+        let spacy = maker("name", "spacy", "null", "person",
+                          #""verified":8,"curated":0,"rejected":2,"merged":0,"unreviewed":0,"reviewed":10,"precision":0.8,"status":"reviewed""#)
+        let openai = maker("name", "openai", #""v2""#, "person",
+                           #""verified":0,"curated":0,"rejected":0,"merged":0,"unreviewed":1,"reviewed":0,"precision":null,"status":"not reviewed""#)
+        let claim = maker("statement", "openai", "null", "statement",
+                          #""verified":0,"curated":3,"rejected":1,"merged":0,"unreviewed":0,"reviewed":4,"precision":0.75,"status":"reviewed""#)
         let json = #"{"makers":[\#(spacy),\#(openai),\#(claim)]}"#
         let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!
@@ -45,12 +52,12 @@ struct ReviewedNamesTests {
         #expect(model.errorMessage == nil)
         #expect(model.rows.count == 2, "names only: the statement row is not shown here")
         let first = model.rows[0]
-        #expect(first.maker == "spacy · es_core_news_sm · no prompt version")
+        #expect(first.maker == "spacy · m · no prompt version")
         #expect(first.kind == "person")
         #expect(first.figure == "80% of 10 reviewed")
         #expect(first.caveat == "of the reviewed, not of all")
         let second = model.rows[1]
-        #expect(second.maker == "openai · gpt-4o-mini · v2")
+        #expect(second.maker == "openai · m · v2")
         #expect(second.figure == "not reviewed")
         #expect(second.caveat == nil)
     }

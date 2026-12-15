@@ -24,6 +24,14 @@ enum ReviewedNames {
         /// The engine's words that the figure is of the reviewed names only ("of the reviewed, not of all"); nil with no figure.
         let caveat: String?
 
+        init(id: String, maker: String, kind: String, figure: String, caveat: String?) {
+            self.id = id
+            self.maker = maker
+            self.kind = kind
+            self.figure = figure
+            self.caveat = caveat
+        }
+
         init(_ row: Components.Schemas.MakerPrecision) {
             let provider = row.provider ?? "unknown provider"
             let model = row.model ?? "unknown model"
