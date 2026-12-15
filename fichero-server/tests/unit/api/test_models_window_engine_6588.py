@@ -220,3 +220,19 @@ def test_the_probe_route_keeps_the_answer_and_the_place_carries_it(client, app_d
 
 def test_a_local_provider_has_no_account_to_probe(client):
     assert client.post("/api/providers/ollama/probe").status_code == 404
+
+
+def test_keeping_run_settings_is_undoable_with_the_previous_settings_as_its_inverse(client, rows):
+    """`models.run-settings.per-model` (#6588): the write is audited with an inverse that puts the model's earlier settings back."""
+    from fichero_server.actions.registry import registry
+
+    rows += [_setting_row("Kraken", "blla")]
+    a = rows[0]["id"]
+    action = registry.get("models.set_model_run_settings")
+    assert action.undoable
+    client.put("/api/activity/models/run-settings", json={"id": a, "values": {"lines_at_once": 4}})
+    before = mrs.model_settings("kraken", a)
+    kept = client.put("/api/activity/models/run-settings", json={"id": a, "values": {"lines_at_once": 8, "device": "cpu"}}).json()
+    name, params = action.invert({"id": a, "settings": before}, {"id": a, "settings": kept["settings"]}, None)
+    assert name == "models.set_model_run_settings" and params == {"id": a, "values": before}
+    assert before["lines_at_once"] == 4 and kept["settings"]["lines_at_once"] == 8

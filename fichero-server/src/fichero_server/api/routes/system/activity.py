@@ -2711,7 +2711,13 @@ def _action_set_run_settings(db: Database, params: RunSettingsParams, ctx: Actio
     return after, ChangeSpec(domains=["activity"], before=before, after=after, emit_type="models.run_settings")
 
 
-@action("models.set_model_run_settings", ModelRunSettingsBody, domains=["activity"], owner_only=True, owner_scope="app")
+def _invert_model_run_settings(before: dict | None, after: dict | None, ctx: ActionContext):
+    before = before or {}
+    return ("models.set_model_run_settings", {"id": before["id"], "values": before["settings"]})
+
+
+@action("models.set_model_run_settings", ModelRunSettingsBody, domains=["activity"], owner_only=True, owner_scope="app",
+        undoable=True, invert=_invert_model_run_settings)
 def _action_set_model_run_settings(db: Database, params: ModelRunSettingsBody, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     from fichero_server.llm import model_run_settings as mrs
 
@@ -2720,7 +2726,8 @@ def _action_set_model_run_settings(db: Database, params: ModelRunSettingsBody, c
         raise ValueError(f"The engine reads no run settings for {params.id}.")
     before = mrs.model_settings(kind, params.id)
     after = mrs.save_model_settings(kind, params.id, params.values)
-    return after, ChangeSpec(domains=["activity"], before=before, after=after, emit_type="models.run_settings")
+    return after, ChangeSpec(domains=["activity"], before={"id": params.id, "settings": before},
+                             after={"id": params.id, "settings": after}, emit_type="models.run_settings")
 
 
 @action("activity.stop_all", RunControlsParams, domains=["activity"])
