@@ -2421,6 +2421,19 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
             why = f"{a['lane']} {a['step']} asked: {s['waiting'][:200]}: send-back needs the answer (--text)"
             journal.append("alert-answer", id=alert_id, action=action, ok=False, detail=why)
             return 1, f"REFUSED: {why}"
+        if action == "make-worker":  # #7762: the lane's worktree is under the worker root: its steps start as a worker's
+            workroot = ""
+            with contextlib.suppress(OSError, KeyError, tomllib.TOMLDecodeError):
+                workroot = tomllib.loads((Path(cwd or ".") / "harness.toml").read_text()).get("jail", {}).get("workroot", "")
+            wt = os.path.realpath(lane["worktree"])
+            if not workroot or not (wt + "/").startswith(os.path.realpath(workroot) + "/"):
+                why = f"{a['lane']}'s worktree {lane['worktree']} is not under the worker root {workroot or '(none set)'}"
+                journal.append("alert-answer", id=alert_id, action=action, ok=False, detail=why)
+                return 1, f"REFUSED: {why}"
+            lane.update(kind="worker", fresh=True)
+            for k in ("pane", "no_session", "no_pane_told"):
+                lane.pop(k, None)
+            save(lanes)
         if action == "dispatch":  # #6500: the loop runs this lane from now on, as [loop].dispatch would
             lane["dispatch"] = True
             save(lanes)
@@ -3496,6 +3509,58 @@ def idle_alert(chains: dict | None) -> None:
         alert("-", "idle-queue", why, str(journal.STATE / "journal.jsonl"), [])
 
 
+NO_PANE_S = 30 * 60  # an external lane's queued cursor step with no registered pane this long is one alert
+LATE_START_S = 2 * 3600  # a step whose start_after is more than this ahead is shown in why_waiting and listed once a day
+
+
+def external_pane_alert(now: float | None = None) -> list[str]:
+    """#7762 (2026-12-15: three external lanes' queued land steps sat 8 h, "no registered pane", because the loop never sends an
+    external lane): an external lane of ours, not paused or held, whose cursor step has been queued over NO_PANE_S with no registered
+    pane is ONE alert naming it, actions `make-worker` and `park`; `no_pane_told` on the lane keeps it to one a step. The lanes named."""
+    t = _now() if now is None else now
+    told = []
+    with journal.Lock("queue"):
+        lanes = load()
+        for x in lanes:
+            if not _ours(x) or x.get("kind") != "external" or x.get("pane") or x.get("no_session") or x.get("paused") or x.get("hold") or x["cursor"] >= len(x["steps"]):
+                continue
+            st = x["steps"][x["cursor"]]
+            if st["state"] != "queued" or t - st.get("entered_at", t) < NO_PANE_S or x.get("no_pane_told") == st["step"]:
+                continue
+            x["no_pane_told"] = st["step"]
+            told.append(x["id"])
+            alert(x["id"], st["step"], f"{x['id']}: step {st['step']} has been queued {(t - st['entered_at']) / 3600:.1f} h and no session is registered on it; "
+                  "make it a managed worker lane (its tree is under the worker root) or park it", str(journal.STATE / "queue.json"), ["make-worker", "park"])
+        if told:
+            save(lanes)
+    return told
+
+
+def late_starts(lanes: list[dict], now: float | None = None) -> list[tuple]:
+    """(lane, step, start_after) of every unlanded step whose `start_after` is more than LATE_START_S ahead."""
+    t = _now() if now is None else now
+    return [(x["id"], s["step"], s["start_after"]) for x in lanes for s in x["steps"]
+            if s["state"] in ("queued", "sent") and s.get("start_after", 0) - t > LATE_START_S]
+
+
+def late_start_alert(today: str = "", now: float | None = None) -> list[tuple]:
+    """#7762 (36 steps carried a 16.6 h `start_after` overnight, unseen): one alert a day listing the steps whose start is more than
+    LATE_START_S ahead; the state dir's `late-start.last` keeps it to one a day. The steps listed."""
+    late = late_starts(load(), now)
+    today = today or time.strftime("%Y-%m-%d")
+    f = journal.STATE / "late-start.last"
+    try:
+        last = f.read_text().strip()
+    except OSError:
+        last = ""
+    if not late or last == today:
+        return []
+    f.write_text(today + "\n")
+    shown = ", ".join(f"{a}/{b} at {time.strftime('%H:%M', time.localtime(c))}" for a, b, c in late[:12]) + (f" and {len(late) - 12} more" if len(late) > 12 else "")
+    alert("-", "late-start", f"{len(late)} step(s) wait on a start more than {LATE_START_S // 3600} h ahead: {shown}", str(journal.STATE / "queue.json"), [])
+    return late
+
+
 def park_alert() -> None:
     """#6851: a cap parks every running worker in the same tick; the alert is one row listing the lanes. Only `kill-window` ever
     stops a worker here, so a park leaves the tmux server and the other sessions alone."""
@@ -4527,6 +4592,8 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
             out(f"{lane['id']}: lane error (journal row lane-error); the loop goes on")
     _mark("alerts")
     _safe(idle_alert, chains)
+    _safe(external_pane_alert)
+    _safe(late_start_alert)
     _safe(park_alert)
     _safe(held_alert)
     _safe(disk_floor_alerts, procs)

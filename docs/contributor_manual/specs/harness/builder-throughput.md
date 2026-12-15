@@ -189,6 +189,11 @@ and a new file for the rollback. Serves: reliable.
   that does not load keeps the rules in force and writes one `loop` row `rules-reread-refused`. Only a changed source
   re-execs. Test: `test_loop_survives` (a rules-only edit: no drain, no re-exec, one re-read; a code change with a live
   session and a running chain re-execs within `drain_grace_s`).
+- `local.queue.no-step-waits-on-a-missing-pane` [GAP] (#7762) — an external lane (not paused, not held, no `no_session`
+  alert) whose cursor step has been `queued` over 30 min with no registered pane raises ONE alert naming it, with the
+  actions `make-worker` (the lane becomes `kind = worker` when its worktree is under `[jail].workroot`, else refused) and
+  `park`. A step whose `start_after` is more than 2 h ahead shows the time in `why_waiting` (`starts after <time>`), and
+  one alert a day lists such steps. Tests `fichero-builder/tests/test_external_lane_waits.py`.
 - `local.safe.known-good-sha` [GAP] (#7762) — the state dir's `builder-good.json` holds the last builder code sha that
   ran `[loop].good_after_min` minutes (unset = 60) with at least one landing and no canary condition
   (`local.safe.canary-reverts`), with the time and the landings counted. `builder rollback` (no argument: that sha;
