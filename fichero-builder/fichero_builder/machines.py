@@ -168,19 +168,20 @@ def waiting() -> list[dict]:
 
 # dev-workflows.pool.placement-and-fallback, local.throughput.this-mac-lands
 
-ROW_FRESH_S = 900  # a runner row older than this says nothing about the machine now
 SWAP_WINDOW_S = 300  # swap that grew over this window: the machine takes no new work
 
 
 def _row(m: Machine, rows: dict, now: float) -> dict | None:
-    mine = [r for k, r in rows.items() if k.partition(":")[0] == m.ssh and now - r["at"] < ROW_FRESH_S]
+    from .check_tool import ROUTE_ROW_S  # the one freshness window of a runner row
+    mine = [r for k, r in rows.items() if k.partition(":")[0] == m.ssh and now - r["at"] < ROUTE_ROW_S]
     return max(mine, key=lambda r: r["at"]) if mine else None
 
 
 def _refused(m: Machine, row: dict | None, history, now: float) -> str:
     """Why `m` takes no new work now, or "". Load alone never refuses."""
     if row is None:
-        return f"{m.name}: no runner row in the last {ROW_FRESH_S // 60} min"
+        from .check_tool import ROUTE_ROW_S
+        return f"{m.name}: no runner row in the last {ROUTE_ROW_S // 60} min"
     if not row.get("reachable", True):
         return f"{m.name}: unreachable"
     if row.get("free_gb") is not None and row["free_gb"] < m.min_free_gb:

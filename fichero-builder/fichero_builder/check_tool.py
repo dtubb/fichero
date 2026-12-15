@@ -638,14 +638,11 @@ def _runners_for_base(cfg: Config) -> tuple:
     return r[1:] + r[:1]
 
 
-ROW_FRESH_S = machines_.ROW_FRESH_S  # one freshness window for the placement rows and the load-ranking rows
-
-
-ROW_TAIL_BYTES = 1 << 20  # runner rows are written every 30-300 s per runner: the last ROW_FRESH_S of them are in the journal's last MiB
+ROW_TAIL_BYTES = 1 << 20  # runner rows are written every 30-300 s per runner: the last ROUTE_ROW_S of them are in the journal's last MiB
 
 
 def _runner_rows() -> dict:
-    """runner -> its latest journal `runner` row, when under ROW_FRESH_S old. Reads only the journal's last ROW_TAIL_BYTES (the file is
+    """runner -> its latest journal `runner` row, when under ROUTE_ROW_S old. Reads only the journal's last ROW_TAIL_BYTES (the file is
     100+ MB and every ladder process calls this): a partial first line is dropped, a line that does not parse is skipped."""
     from fichero_builder import fleet
     try:
@@ -665,7 +662,7 @@ def _runner_rows() -> dict:
             r = json.loads(ln)
         except ValueError:
             continue
-        if isinstance(r, dict) and r.get("runner") and now - fleet._ts(r.get("ts")) < ROW_FRESH_S:
+        if isinstance(r, dict) and r.get("runner") and now - fleet._ts(r.get("ts")) < ROUTE_ROW_S:
             out[r["runner"]] = r  # file order: the last one wins
     return out
 
