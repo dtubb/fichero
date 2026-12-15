@@ -7578,6 +7578,16 @@
       },
       {
         "method": "GET",
+        "path": "/kg/review-precision",
+        "operation_id": "get_review_precision_api_kg_review_precision_get",
+        "summary": "Get Review Precision",
+        "path_params": [],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "ReviewPrecision"
+      },
+      {
+        "method": "GET",
         "path": "/kg/review/graph-candidates",
         "operation_id": "graph_candidates_api_kg_review_graph_candidates_get",
         "summary": "Propose entity-merge candidates from co-occurrence overlap",

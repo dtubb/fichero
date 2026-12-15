@@ -49760,6 +49760,28 @@
         }
       }
     },
+    "/api/kg/review-precision": {
+      "get": {
+        "tags": [
+          "knowledge-graph"
+        ],
+        "summary": "Get Review Precision",
+        "description": "Per maker (provider, model, prompt version) and per kind: how much of what a person reviewed they verified.",
+        "operationId": "get_review_precision_api_kg_review_precision_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPrecision"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/citations/document/{document_id}.bib": {
       "get": {
         "tags": [
@@ -93325,6 +93347,90 @@
         ],
         "title": "MakeModelGlobalParams"
       },
+      "MakerPrecision": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "title": "Model"
+          },
+          "prompt_version": {
+            "type": "string",
+            "nullable": true,
+            "title": "Prompt Version"
+          },
+          "run_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Run Id"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "verified": {
+            "type": "integer",
+            "title": "Verified",
+            "default": 0
+          },
+          "curated": {
+            "type": "integer",
+            "title": "Curated",
+            "default": 0
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected",
+            "default": 0
+          },
+          "merged": {
+            "type": "integer",
+            "title": "Merged",
+            "default": 0
+          },
+          "unreviewed": {
+            "type": "integer",
+            "title": "Unreviewed",
+            "default": 0
+          },
+          "reviewed": {
+            "type": "integer",
+            "title": "Reviewed"
+          },
+          "precision": {
+            "type": "number",
+            "nullable": true,
+            "title": "Precision"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "category",
+          "reviewed",
+          "status",
+          "note"
+        ],
+        "title": "MakerPrecision",
+        "description": "One maker's decisions for one kind of name or statement: `precision` is None, and `status` says \"not\nreviewed\", when none of its work was reviewed; `note` is \"of the reviewed, not of all\"."
+      },
       "ManualPairRequest": {
         "properties": {
           "survivor_entity_id": {
@@ -106536,6 +106642,22 @@
         ],
         "title": "ReviewPairResponse",
         "description": "One pending pair waiting for a reviewer decision."
+      },
+      "ReviewPrecision": {
+        "properties": {
+          "makers": {
+            "items": {
+              "$ref": "#/components/schemas/MakerPrecision"
+            },
+            "type": "array",
+            "title": "Makers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "makers"
+        ],
+        "title": "ReviewPrecision"
       },
       "ReviewSummaryResponse": {
         "properties": {

@@ -137,6 +137,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/pykeen.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/rebuild.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/render.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/review.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/review_precision.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/search.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/sparql.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/triangulation.py

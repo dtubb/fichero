@@ -69,3 +69,21 @@ def test_statements_curated_and_rejected(db):
     r = rows[0]
     assert (r["curated"], r["rejected"], r["unreviewed"], r["reviewed"], r["precision"]) == (3, 1, 1, 4, 0.75)
     assert r["note"] == OF_THE_REVIEWED
+
+
+def test_the_route_answers_the_same_rows_with_the_words_on_every_one(db, client):
+    """`GET /api/kg/review-precision` (#7758): 8 verified and 2 rejected read 0.8 on 10; an unreviewed maker has no
+    figure and says so; every row carries "of the reviewed, not of all"."""
+    for i in range(8):
+        _name(db, f"ok{i}", "spacy", "es_core_news_sm", "r1", EntityCurationState.verified)
+    for i in range(2):
+        _name(db, f"bad{i}", "spacy", "es_core_news_sm", "r1", EntityCurationState.rejected)
+    _name(db, "x", "openai", "gpt-4o-mini", "r2", EntityCurationState.unreviewed)
+    response = client.get("/api/kg/review-precision")
+    assert response.status_code == 200, response.text
+    rows = response.json()["makers"]
+    first = _row(rows, provider="spacy", kind="name")
+    assert (first["verified"], first["rejected"], first["reviewed"], first["precision"]) == (8, 2, 10, 0.8)
+    second = _row(rows, provider="openai", kind="name")
+    assert second["precision"] is None and second["status"] == NOT_REVIEWED and second["reviewed"] == 0
+    assert all(r["note"] == OF_THE_REVIEWED for r in rows)
