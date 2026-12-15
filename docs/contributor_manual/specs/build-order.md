@@ -279,6 +279,7 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | search | in order 48 | ui/search.md | yes | 50 | 21 | 15 | - | no | no | no lane |
 | Search View - Saved Searches | parked | - | no spec | - | - | 1 | - | no | no | no lane |
 | search-correct-and-fast | in order 40 | ui/search.md | yes | 50 | 21 | 10 | - | no | no | lane-search-correct-and-fast |
+| Security and dependencies | in order 59 | transport/cryptography-policy.md (also harness/dependencies.md) | yes | 29 | 0 | - | - | no | no | no lane |
 | segment-representations | in order 11 | source/segment-representations.md | yes | 8 | 1 | 13 | - | no | no | lane-burn-segment-representations |
 | settings-window | in order 36 | ui/settings-window.md | yes | 8 | 12 | 13 | - | no | no | no lane |
 | Sharing & Pairing — Dead-Simple UX | in order 34 | source/sharing-two-macs.md | yes | 5 | 1 | 40 | - | no | no | no lane |
