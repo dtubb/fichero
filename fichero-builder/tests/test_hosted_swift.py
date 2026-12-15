@@ -1,0 +1,132 @@
+"""local.throughput.hosted-swift-beside-the-macs: the hosted Swift check, with a faked `gh` (no network) and a fake clock."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from fichero_builder import ci, hosted_swift, journal
+
+SHA = "a" * 40
+
+
+class Clock:
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+class FakeGh:
+    """`run(argv)` for ci.Hosted: records every call; `jobs` is a list of job lists, one per read (the last repeats)."""
+
+    def __init__(self, jobs, summaries=None, shows_run=True, download_rc=0):
+        self.calls, self.jobs, self.summaries, self.shows_run, self.download_rc = [], jobs, summaries or {}, shows_run, download_rc
+        self.reads = 0
+
+    def __call__(self, argv):
+        self.calls.append(argv)
+        if argv[:3] == ["gh", "workflow", "run"]:
+            return 0, ""
+        if argv[:2] == ["gh", "api"] and "/runs?event=workflow_dispatch" in argv[2]:
+            runs = [{"id": 77, "display_title": hosted_swift.run_title(SHA), "status": "queued", "conclusion": None}] if self.shows_run else []
+            return 0, json.dumps({"workflow_runs": runs})
+        if argv[:2] == ["gh", "api"] and argv[2].endswith("/runs/77/jobs?per_page=100"):
+            js = self.jobs[min(self.reads, len(self.jobs) - 1)]
+            self.reads += 1
+            return 0, json.dumps({"jobs": js})
+        if argv[:3] == ["gh", "run", "download"]:
+            if self.download_rc:
+                return 1, "no artifacts"
+            for n, s in self.summaries.items():
+                d = Path(argv[argv.index("-D") + 1]) / f"result-{n}"
+                d.mkdir(parents=True)
+                (d / f"summary-{n}.json").write_text(json.dumps(s))
+            return 0, ""
+        raise AssertionError(argv)
+
+
+def job(name, status="completed", conclusion="success"):
+    return {"id": hash(name) % 1000, "name": name, "status": status, "conclusion": conclusion, "labels": ["xcode-27"], "steps": []}
+
+
+DONE = [job("build (once)")] + [job(f"shard {i}") for i in range(4)]
+
+
+def summary(failures=(), total=2000):
+    return {"result": "Failed" if failures else "Passed", "totalTestCount": total, "testFailures": [{"testIdentifierString": f} for f in failures]}
+
+
+def go(gh, known=(), wait_s=3600.0, clock=None):
+    clock = clock or Clock()
+    h = ci.Hosted(ci.Cfg(repo="o/r"), ".", run=gh)
+    return hosted_swift.check(h, SHA, "hosted-swift/t1", known, dispatch_ref="integration", wait_s=wait_s, clock=clock, sleep=clock.sleep)
+
+
+def test_it_dispatches_the_workflow_on_the_candidate_with_its_ref_and_reads_a_green_run():
+    gh = FakeGh([[job("build (once)", "in_progress", "")], DONE], {i: summary() for i in range(4)})
+    res = go(gh)
+    assert ["gh", "workflow", "run", "swift-shards.yml", "--ref", "integration", "-f", f"sha={SHA}", "-f", "ref=hosted-swift/t1"] in gh.calls
+    assert res["state"] == "green" and res["tests"] == 8000 and res["run_id"] == "77"
+
+
+def test_a_case_on_the_known_reds_list_is_subtracted_in_any_spelling_and_a_new_one_is_red():
+    sums = {0: summary(["FooTests/testOld()"]), 1: summary(["BarTests/testNew()"]), 2: summary(), 3: summary()}
+    res = go(FakeGh([DONE], sums), known={"FooTests.testOld", "-[Mod.Other test]"})
+    assert res["state"] == "red" and res["new"] == ["BarTests/testNew()"] and res["known"] == ["FooTests/testOld()"]
+    only_known = go(FakeGh([DONE], {0: summary(["FooTests/testOld()"]), 1: summary(), 2: summary(), 3: summary()}), known={"FooTests.testOld"})
+    assert only_known["state"] == "green" and only_known["known"] == ["FooTests/testOld()"]
+
+
+def test_a_queued_run_that_outlives_the_wait_is_a_wait_never_a_red():
+    gh = FakeGh([[job("build (once)", "queued", "")]])
+    res = go(gh, wait_s=600.0)
+    assert res["state"] == "wait" and "queued" in res["detail"] and res["seconds"] >= 600
+    assert hosted_swift.as_rung(res)[0] is None
+
+
+def test_a_dispatch_that_never_shows_up_is_a_wait():
+    res = go(FakeGh([DONE], shows_run=False), wait_s=3600.0)
+    assert res["state"] == "wait" and "did not show up" in res["detail"] and res["seconds"] <= 330
+
+
+def test_a_cancelled_job_a_failed_build_a_missing_shard_result_or_a_failed_download_are_errors_held_not_red():
+    cancelled = DONE[:-1] + [job("shard 3", conclusion="cancelled")]
+    assert go(FakeGh([cancelled], {i: summary() for i in range(4)}))["state"] == "error"
+    assert go(FakeGh([[job("build (once)", conclusion="failure")]]))["state"] == "error"
+    assert go(FakeGh([DONE], {i: summary(["X/y()"]) for i in range(3)}))["state"] == "error"  # three of four shards left a summary
+    assert go(FakeGh([DONE], download_rc=1))["state"] == "error"
+    for r in (go(FakeGh([DONE], download_rc=1)),):
+        assert hosted_swift.as_rung(r)[0] is None
+
+
+def test_the_rung_answer_names_the_new_cases_the_train_reads():
+    ok, text = hosted_swift.as_rung({"state": "red", "detail": "run 77: 8000 tests", "new": ["BarTests/testNew()"]})
+    assert ok is False and "Test Case 'BarTests/testNew()' failed" in text
+    assert hosted_swift.as_rung({"state": "green", "detail": "run 77"})[0] is True
+
+
+def test_busy_means_no_declared_mac_has_a_build_slot():
+    assert hosted_swift.busy(["imac", "pro"], lambda m, k: False)
+    assert not hosted_swift.busy(["imac", "pro"], lambda m, k: m == "pro")
+    assert not hosted_swift.busy([], lambda m, k: False)
+
+
+def test_the_hosted_swift_key_is_off_report_or_rung():
+    assert ci.load({}).hosted_swift == "off"
+    assert ci.load({"ci": {"hosted_swift": "rung"}}).hosted_swift == "rung"
+    with pytest.raises(ValueError, match="hosted_swift"):
+        ci.load({"ci": {"hosted_swift": "required"}})
+
+
+def test_the_journal_row_says_whether_the_hosted_verdict_agreed_with_the_macs(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    res = {"state": "green", "run_id": "77", "seconds": 1200.0, "tests": 8000, "new": [], "known": ["a"], "detail": "x"}
+    hosted_swift.journal_row(res, "t1", "report", True)
+    row = [r for r in journal.read() if r.get("state") == "hosted-swift"][-1]
+    assert row["agreed"] is True and row["mode"] == "report" and row["known"] == 1
