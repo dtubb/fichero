@@ -136,8 +136,7 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   `.swiftlint.yml`, `coverage-baseline.json`, `requirements-docs.txt`, `.python-version`) and the product and tooling
   directories (`fichero/`, `fichero-server/`, `fichero-cli/`, `fichero-mcp/`, `fichero-builder/`, `scripts/`, `docs/`,
   `agents/`, `agent-work/`, `test-fixtures/`, `icons/`, `web/`, `pipeline/` until its removal). Nothing else: a new file
-  at the root is misplaced. Not built: `AGENTS.md` lists the rule, no guard reads the root (#1944; issue to file under
-  this milestone). Test (to write): guard `check_repo_root` with the allowlist above and a `--self-test`.
+  at the root is misplaced. Built: `check_file_placement` judges a root file and the first folder of every path against this list, in `--since` and whole-tree mode (#7518); the one tracked root file off the list is baselined. Test: fichero-server/tests/unit/scripts/test_check_file_placement.py.
   Test: fichero-server/tests/unit/scripts/test_check_file_placement.py (`check_file_placement` whole-tree mode, baselined in KNOWN_VIOLATIONS; `--since` judges each new file).
 - `code-org.folders.swift-layers` [OK] — The app has five top-level folders under `fichero/fichero`: `App/` (lifecycle,
   windows, menus, `AppState`), `Models/` (stores and domain types), `Services/` (engine clients and manual services),
@@ -253,8 +252,8 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
 - `code-org.dead.test-only-code` [PARTIAL] — Production code reached only by its own test is dead with a pension: delete the
   code and the test together. The 6 Swift types reached only from `fichero/Tests` (`CacheModel`, `DragDropModel`,
   `MCPServersSheet`, `IntegrationsPlaceholderSheet`, `PageImageGrid`, `FicheroShortcuts`) go with their tests (ruled by the
-  owner 2026-11-14; review batch S5). Test (to
-  write): `check_dead_files` counts a reference from `fichero/Tests` separately and reports "test-only" (#1945).
+  owner 2026-11-14; review batch S5). Built: (#7522) `check_dead_files.py --test-only`
+  counts a reference from `fichero/Tests` separately and reports the production types only a test names (11 files on 2026-12-15, a report, exit 0); test_check_dead_files.py.
   Built: S5 deleted `CacheModel`, `MCPServersSheet`, `IntegrationsPlaceholderSheet`, `DragDropModel` and `PageImageGrid` with
   their tests (`DragDropTests.swift` keeps its URL, ID-prefix and drop-target tests); `FicheroShortcuts` stays, as the Shortcuts and Siri phrases are a
   product feature. `ScrollWheelZoom`, `SimpleWorkflowView`, `WorkflowExecutionView` and `WorkflowChainListView` (with its
@@ -264,7 +263,8 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
 - `code-org.dead.waiver` [PARTIAL] — A deliberate keep is a `KNOWN_VIOLATIONS` entry (or a `# noqa: vulture` /
   `// periphery:ignore` comment) that names the issue and the reason in one line; an entry whose file is gone fails the
   guard; the list only shrinks. Built: the pattern in `check_dead_files.py` and `check_duplicate_paths.py`. Built: `_check_floor.require_reasoned_allowlist` refuses a blank reason
-  (fichero-server/tests/unit/scripts/test_check_floor.py). Not built: no guard calls it yet, and nothing refuses an
+  (fichero-server/tests/unit/scripts/test_check_floor.py). Built: `check_dead_files.py` calls it and exits on a blank reason
+  (fichero-server/tests/unit/scripts/test_check_dead_files.py::test_main_refuses_a_waiver_with_no_reason). Not built: nothing refuses an
   entry with no `#NNNN` (#1945); two `check_dead_files.py` entries have none.
 
 ### D. Size
@@ -361,7 +361,7 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
 | Rule | Guard today | Status |
 |---|---|---|
 | placement of every added or renamed file, per batch | `check_file_placement --since` (Python and root) | [PARTIAL] the Swift rules are not built |
-| root allowlist | — | [GAP] `check_repo_root` |
+| root allowlist | `check_file_placement.py` | [OK] |
 | Swift feature folders, 18-file cap | `check_folder_organization.py` | [OK] with 8 known offenders |
 | Models/Services by feature | `check_folder_organization.py` allowlist | [GAP] until the two entries leave |
 | Swift test mirror | — | [GAP] in `check_folder_organization` |
@@ -982,7 +982,7 @@ Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py, 
 
 #### Step 1.5 — dead code out (#6606)
 - Behaviours: `code-org.dead.test-only-code`, `code-org.dead.waiver`
-- Tests: scripts/check_dead_files.py (the test-only report), `_check_floor.require_reasoned_allowlist` (built, not yet called by a guard)
+- Tests: scripts/check_dead_files.py (the test-only report), `_check_floor.require_reasoned_allowlist` (built, called by `check_dead_files.py`)
 - Depends on: 1.3
 - Size: S
 Tests: fichero-server/tests/unit/scripts/test_check_dead_files.py, <fichero-server/tests/unit/scripts/test_check_floor.py>
