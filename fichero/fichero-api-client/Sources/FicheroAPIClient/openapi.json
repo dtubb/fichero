@@ -57264,7 +57264,7 @@
           "actions"
         ],
         "summary": "List Audit Log",
-        "description": "Recent action-audit rows, newest first \u2014 the UI's undo-stack history.\n\n``before``/``after`` payloads are deliberately omitted (they can be large and\nare only needed server-side for inversion); this returns the lightweight\nactor/action/target/timestamp/undone shape the undo stack reads.",
+        "description": "Recent action-audit rows, newest first \u2014 the UI's undo-stack history.\n\nWith ``ids`` (repeated), only the named rows, newest first; an unknown id matches nothing.\n\n``before``/``after`` payloads are deliberately omitted (they can be large and\nare only needed server-side for inversion); this returns the lightweight\nactor/action/target/timestamp/undone shape the undo stack reads.",
         "operationId": "list_audit_log_api_actions_audit_get",
         "parameters": [
           {
@@ -57276,6 +57276,21 @@
               "default": 50,
               "title": "Limit"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "nullable": true,
+              "description": "Only these audit rows (an undo's step and its new row)",
+              "title": "Ids"
+            },
+            "description": "Only these audit rows (an undo's step and its new row)"
           }
         ],
         "responses": {

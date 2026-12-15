@@ -37,6 +37,11 @@
         "path_params": [],
         "query_params": [
           {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          },
+          {
             "name": "limit",
             "required": false,
             "type": "integer"

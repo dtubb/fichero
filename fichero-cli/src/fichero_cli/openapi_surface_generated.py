@@ -201,12 +201,14 @@ def register_generated_openapi_commands(
     @target_app.command("list-audit-log")
     def actions_list_audit_log_get(
         ctx: typer.Context,
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these audit rows (an undo's step and its new row) A list: repeat the flag, or give the values comma-separated, or as JSON."),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
     ) -> None:
         """List Audit Log (GET /api/actions/audit)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = "/api/actions/audit"
             params = {
+                "ids": _list_values(ids),
                 "limit": limit,
             }
             return client.request("GET", endpoint_path, params=params)
