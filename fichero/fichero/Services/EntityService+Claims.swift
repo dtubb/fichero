@@ -145,7 +145,7 @@ extension EntityService {
         try await endpointData(
             path: "/api/multilingual/claims",
             queryItems: [
-                URLQueryItem(name: "language", value: language),
+                URLQueryItem(name: "source_language", value: language),
                 URLQueryItem(name: "limit", value: "\(limit)")
             ]
         )
@@ -169,10 +169,10 @@ extension EntityService {
         )
     }
 
-    func searchMultilingualEntities(query: String, languages: [String] = []) async throws -> Data {
-        var body: [String: Any] = ["query": query]
-        if !languages.isEmpty {
-            body["languages"] = languages
+    func searchMultilingualEntities(query: String, entityType: String? = nil, limit: Int = 20) async throws -> Data {
+        var body: [String: Any] = ["query": query, "limit": limit]
+        if let entityType {
+            body["entity_type"] = entityType
         }
         return try await endpointData(
             path: "/api/multilingual/entities/search",
@@ -181,8 +181,8 @@ extension EntityService {
         )
     }
 
-    func normalizeMultilingualText(_ text: String, language: String? = nil) async throws -> Data {
-        var body: [String: Any] = ["text": text]
+    func normalizeMultilingualText(_ text: String, language: String? = nil, stemming: Bool = false) async throws -> Data {
+        var body: [String: Any] = ["text": text, "stemming": stemming]
         if let language {
             body["language"] = language
         }
@@ -193,15 +193,12 @@ extension EntityService {
         )
     }
 
-    func transliterateMultilingualText(_ text: String, language: String? = nil) async throws -> Data {
-        var body: [String: Any] = ["text": text]
-        if let language {
-            body["language"] = language
-        }
-        return try await endpointData(
+    /// The engine requires the source language (ISO 639-1) and answers 422 without it.
+    func transliterateMultilingualText(_ text: String, language: String) async throws -> Data {
+        try await endpointData(
             path: "/api/multilingual/transliterate",
             method: "POST",
-            jsonBody: body
+            jsonBody: ["text": text, "language": language]
         )
     }
 
