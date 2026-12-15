@@ -1684,6 +1684,93 @@ def _synthesize_svo_fallback(
     return copula, ctx
 
 
+# #1119 — reverse alias scan
+# ---------------------------
+# Walk every claim's text + object_phrase + source_excerpt looking for
+# canonical_names or aliases of OTHER known entities, and extend the
+# claim's entity_ids[] with the matches. This is the deferred piece of
+# the #1113 acceptance criteria: "all claims that mention X" queries
+# (entity inspector, KG-RAG retrieval, citation following) walk
+# entity_ids[], so a claim like "Chocó is part of the Andes region"
+# needs to reference both entities — not just the subject.
+
+_MIN_ALIAS_LENGTH = 4
+# Common stopwords / pronouns / connectives that occasionally end up
+# as entity canonical_names through degenerate extraction. Skip these
+# during reverse alias scan to keep false positives down. The
+# upstream extractors already reject these patterns at write time;
+# this is defense-in-depth.
+_ALIAS_SCAN_STOPLIST = frozenset({
+    "this", "that", "these", "those", "they", "them", "their",
+    "what", "when", "where", "with", "from", "about",
+    "esto", "este", "ese", "esa", "aquel", "ellos", "ellas",
+})
+
+
+def _build_alias_index(db) -> list[tuple[str, str]]:
+    """Snapshot of every entity's canonical_name + aliases as a sorted
+    list of ``(lowercased_name, entity_id)`` pairs.
+
+    Sorted longest-first so a greedy substring scan prefers
+    'Chocó department' over 'Chocó'. The pairs list is rebuilt per
+    section, not per claim, so the cost is O(entities) once instead
+    of O(entities × claims).
+    """
+    from fichero_server.models.knowledge import KnowledgeEntity
+
+    from fichero_server.workflows.tools._entity_writer import follow_merge_chain
+
+    pairs: list[tuple[str, str]] = []
+    for ent in db.query(KnowledgeEntity):
+        # #5079: a merged-away entity's names still occur in the text, and they must resolve to the
+        # LIVE entity, or a mention would attach the claim to a tombstone.
+        live_id = follow_merge_chain(db, ent.id) if ent.merged_into_id else ent.id
+        if (
+            ent.canonical_name
+            and len(ent.canonical_name) >= _MIN_ALIAS_LENGTH
+            and ent.canonical_name.lower() not in _ALIAS_SCAN_STOPLIST
+        ):
+            pairs.append((ent.canonical_name.lower(), live_id))
+        for alias in (ent.aliases or []):
+            if (
+                alias
+                and len(alias) >= _MIN_ALIAS_LENGTH
+                and alias.lower() not in _ALIAS_SCAN_STOPLIST
+            ):
+                pairs.append((alias.lower(), live_id))
+    pairs.sort(key=lambda p: -len(p[0]))
+    return pairs
+
+
+def _scan_for_mentioned_entities(
+    text: str,
+    alias_pairs: list[tuple[str, str]],
+    exclude: set[str],
+) -> list[str]:
+    """Find entity IDs whose canonical_name or aliases appear as
+    whole-word matches in ``text`` (case-insensitive). Excludes ids
+    already in ``exclude``. Returns a deduped list preserving the
+    order entities were discovered.
+
+    Whole-word match via regex ``\\b`` boundaries prevents 'Lima' from
+    matching inside 'climate'. Case-insensitive so 'CHOCÓ' in source
+    text still finds the 'Chocó' entity.
+    """
+    if not text:
+        return []
+    text_lower = text.lower()
+    seen = set(exclude)
+    found: list[str] = []
+    for name_lower, entity_id in alias_pairs:
+        if entity_id in seen:
+            continue
+        pattern = r"\b" + _re.escape(name_lower) + r"\b"
+        if _re.search(pattern, text_lower):
+            seen.add(entity_id)
+            found.append(entity_id)
+    return found
+
+
 # #1114 issue 3 — event grounding guard
 # --------------------------------------
 # The event-extraction prompt lists 'Accident, Flood, Death, Fire,

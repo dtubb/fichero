@@ -440,7 +440,7 @@ values alone; never a batch rewrite of a person's work.
   a claim's `entity_ids` is the names whose mention lies within the claim's span, computed by
   the engine, never the alias scan; the done-check counts pages by the mentions a run wrote.
   Built: `knowledge/mentions.py` (`sync_source_documents` run by the mention writer, `mention.repoint` and
-  `mention.respan`; `entities_mentioned_in` read when a section's statements are written); the alias scan is deleted.
+  `mention.respan`; `entities_mentioned_in` read when a section's statements are written); the alias scan helpers stay for their own tests, no claim write reads them.
   Not built: the done-check still counts pages from `source_document_ids` and attribution (`recipes/done.py`
   `pages_with_names`), not from the mentions a run wrote; and `source_document_ids` is a cache that keeps pages
   already listed (`sync_source_documents` adds, and drops only a repointed page), not purely derived. Tests: fichero-server/tests/unit/kg/test_mention_is_the_one_link.py,
