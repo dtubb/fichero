@@ -134,6 +134,42 @@ final class ChatViewBoundaryTests: XCTestCase {
         }
     }
 
+    /// `research.chat-is-lightweight-end`: `researchProject` is optional with a nil
+    /// default, and a `ChatView` builds without one.
+    func testChatViewWorksStandaloneWithoutAResearchProject() throws {
+        let source = try Self.appSource("Views/Chat/ChatView.swift")
+        XCTAssertTrue(source.contains("var researchProject: ResearchProject?"))
+        XCTAssertTrue(source.contains("researchProject: ResearchProject? = nil,"))
+        _ = ChatView(conversation: nil, selectedDocuments: .constant([]))
+    }
+
+    /// `research.plan-promotes-to-workspace`: the pane's "Keep in Research Folder…"
+    /// button calls `saveAsWorkspace()`, which saves the backend conversation id
+    /// through the workspace store and does nothing before the first response.
+    func testSaveAsWorkspacePersistsTheBackendConversation() throws {
+        let source = try Self.appSource("Views/Chat/ChatView.swift")
+        let body = try XCTUnwrap(source.components(separatedBy: "func saveAsWorkspace() {").last)
+        let fn = String(body.prefix(400))
+        XCTAssertTrue(fn.contains("guard let conversationId = backendConversationId else { return }"))
+        XCTAssertTrue(fn.contains("workspaceStore.save("))
+        XCTAssertTrue(fn.contains("conversationId: conversationId"))
+        let chrome = try Self.appSource("Views/Chat/ChatView+PaneChrome.swift")
+        XCTAssertTrue(chrome.contains("saveAsWorkspace()"))
+        XCTAssertTrue(chrome.contains("Keep in Research Folder…"))
+    }
+
+    /// `research.sources-tab-is-chat-scope`: the Scope view mounts `ChatInspector`
+    /// bound to the chat's selected documents, and the cited ledger under it.
+    func testScopeViewMountsInspectorAndCitedLedger() throws {
+        let source = try Self.appSource("Views/Chat/ChatView.swift")
+        let scope = try XCTUnwrap(source.components(separatedBy: "private var scopeTabContent").last)
+        let body = String(scope.prefix(1200))
+        XCTAssertTrue(body.contains("ChatInspector("))
+        XCTAssertTrue(body.contains("selectedDocuments: $selectedDocuments"))
+        XCTAssertTrue(body.contains("SourceLedgerEntry.ledger(for: currentConversation)"))
+        XCTAssertTrue(body.contains("SourcesLedgerView(entries: ledger)"))
+    }
+
     private static func appSource(_ relativePath: String) throws -> String {
         let url = try AppSource.root().appendingPathComponent("\(relativePath)")
         return try String(contentsOf: url, encoding: .utf8)
