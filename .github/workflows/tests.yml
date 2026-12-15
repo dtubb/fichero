@@ -263,6 +263,9 @@ jobs:
           sudo xcode-select -s "$app/Contents/Developer"
           xcodebuild -version
           echo "available=true" >> "$GITHUB_OUTPUT"
+      # hosted.swift-job-builds-warm: the cache is saved under a new key on EVERY run (the unnamed save step below, `always()`),
+      # because a save that waits for green never happens while the base has known Swift reds. The restore takes the newest
+      # entry of the same Xcode and package set.
       - name: DerivedData and SwiftPM cache
         if: steps.xcode.outputs.available == 'true'
         uses: actions/cache@v5
@@ -270,15 +273,62 @@ jobs:
           path: |
             .ci/DerivedData
             .ci/SourcePackages
-          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-          restore-keys: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-
+          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
+          restore-keys: |
+            swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+            swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-
+      - name: Restore source mtimes for unchanged files
+        # A fresh checkout stamps every file with now, which makes Xcode rebuild everything. The manifest saved with the
+        # DerivedData holds (blob, mtime, path) per tracked file; a file whose blob is unchanged gets its old mtime back.
+        if: steps.xcode.outputs.available == 'true'
+        run: |
+          m=.ci/DerivedData/mtimes.txt
+          if [ -f "$m" ]; then
+            python3 - "$m" <<'PY'
+          import os, subprocess, sys
+          old = {}
+          for line in open(sys.argv[1], encoding="utf-8"):
+              blob, mt, path = line.rstrip("\n").split("\t", 2)
+              old[path] = (blob, int(mt))
+          out = subprocess.run(["git", "ls-files", "-s", "-z"], capture_output=True, check=True).stdout.decode()
+          same = changed = 0
+          for rec in out.split("\0"):
+              if not rec: continue
+              meta, path = rec.split("\t", 1)
+              blob = meta.split()[1]
+              o = old.get(path)
+              if o and o[0] == blob and os.path.exists(path):
+                  os.utime(path, (o[1], o[1]), follow_symlinks=False) if not os.path.islink(path) else None
+                  same += 1
+              else:
+                  changed += 1
+          print(f"mtimes restored for {same} files; {changed} new or changed")
+          PY
+          else
+            echo "no mtime manifest (cold cache)"
+          fi
+      - name: Write the mtime manifest
+        # Written before the build and the tests, so a failing run still saves it with its cache.
+        if: steps.xcode.outputs.available == 'true'
+        run: |
+          mkdir -p .ci/DerivedData
+          git ls-files -s -z | python3 -c '
+          import os, sys
+          out = open(sys.argv[1], "w", encoding="utf-8")
+          for rec in sys.stdin.buffer.read().decode().split("\0"):
+              if not rec: continue
+              meta, path = rec.split("\t", 1)
+              if os.path.isfile(path) and not os.path.islink(path):
+                  out.write(f"{meta.split()[1]}\t{int(os.stat(path).st_mtime)}\t{path}\n")
+          ' .ci/DerivedData/mtimes.txt
       - name: Build (scheme Dev Local, macOS)
         if: steps.xcode.outputs.available == 'true'
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
             -destination 'platform=macOS' -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$PACKAGES" \
-            -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO | tail -n 200
+            -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES | tail -n 200
       - name: Swift unit tests
         if: steps.xcode.outputs.available == 'true'
         run: |
@@ -289,6 +339,7 @@ jobs:
       - name: Minutes and peak memory
         if: always()
         run: |
+          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex"  # not worth caching
           mins=$(( ($(date +%s) - ${SWIFT_JOB_START:-$(date +%s)}) / 60 ))
           mem=$(sort -n "$RUNNER_TEMP/mem_used_mb.txt" 2>/dev/null | tail -1)
           swap=$(sort -n "$RUNNER_TEMP/swap_used_mb.txt" 2>/dev/null | tail -1)
@@ -299,6 +350,16 @@ jobs:
             echo "- peak swap in use: ${swap:-unknown} MB"
             echo "- Xcodes on the image: $(ls -d /Applications/Xcode*.app 2>/dev/null | xargs -n1 basename | tr '\n' ' ')"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # No `name` and no `if: available`: this one runs after a red build or red tests too (`always()`), which is the point. It
+      # saves only when the cache step ran (Xcode found).
+      - if: always() && steps.xcode.outputs.available == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            .ci/DerivedData
+            .ci/SourcePackages
+          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
 
   # hosted.floor-probe-job: started by hand with a floor and a platform. Compiles at that floor and changes no file in the
   # tree: the deployment target is a build setting on the command line, and the client package's `platforms` is edited in this
