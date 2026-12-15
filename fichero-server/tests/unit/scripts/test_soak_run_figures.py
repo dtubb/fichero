@@ -1,7 +1,23 @@
 """`scripts/soak_run.py` figures for `builder worker-measure` (`local.worker.measure`, #7335): the engine tree's CPU % and the run's pages a minute."""
 from __future__ import annotations
 
-from test_soak_run_6732 import _status, sr
+import importlib.util
+import sys
+from pathlib import Path
+
+_SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "soak_run.py"
+_SPEC = importlib.util.spec_from_file_location("soak_run", _SCRIPT)
+assert _SPEC and _SPEC.loader
+sr = importlib.util.module_from_spec(_SPEC)
+sys.modules[_SPEC.name] = sr
+_SPEC.loader.exec_module(sr)  # type: ignore[attr-defined]
+
+
+
+def _status(done, total=100, state="running", loads=0):
+    return {"state": state, "steps": [{"account": {"pages_done": done, "pages_failed": 0, "pages_left": total - done, "pages_total": total},
+                                       "failures_by_kind": {}, "model_loads": loads}]}
+
 
 PS_CPU = "  1     0  1.0\n 10     1  80.5\n 11    10  120.0\n 12     1  50.0\n 13    11  10.5\n"
 

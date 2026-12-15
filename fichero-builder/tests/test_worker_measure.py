@@ -37,6 +37,7 @@ def test_base_and_head_run_on_the_runner_under_its_heavy_lock_and_the_table_name
         assert "/g/heavy.lock" in script and "180" in script, "the runner's heavy lock, waited for at most wait_min"
         assert "scripts/soak_run.py" in script and "/data/pages30" in script and "--limit 30" in script
         assert all(f"--steps {s}" in script for s in ("regions", "segment", "read"))
+        assert f"--every {check_tool.MEASURE_EVERY_S}" in script, "a reading every few seconds, not the soak's 60 s default"
     assert "x4.00" in text and "x1.00" in text, text  # regions 8/2 and read 4/1; segment unchanged
     assert "Apple M4" in text and "10 cores" in text and "16 GB" in text
     row = next(ln for ln in text.splitlines() if ln.startswith("| regions"))

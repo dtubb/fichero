@@ -2495,6 +2495,7 @@ def worker_swift_test(root, cfg: Config, suites: list[str], wait_min: float = 20
 
 
 MEASURE = "worker-measure"
+MEASURE_EVERY_S = 5  # seconds between soak readings: a 30-page run ends within a few readings, so a 60 s default would mis-state its rate by up to 2x
 MEASURE_STEPS = ("regions", "segment", "read")  # scripts/soak_run.py's --steps names
 
 
@@ -2508,7 +2509,7 @@ def _export_ref(root, ref: str, dest) -> None:
 
 def _measure_script(cfg: Config, steps: list[str], pages: int) -> tuple:
     py, folder = _gate_python(cfg, GATE), shlex.quote(cfg.measure_folder)
-    each = "; ".join(f'rm -f m-{s}.out; {py} scripts/soak_run.py {folder} --limit {pages} --steps {s} --out m-{s}.json > m-{s}.out 2>&1; '
+    each = "; ".join(f'rm -f m-{s}.out; {py} scripts/soak_run.py {folder} --limit {pages} --steps {s} --every {MEASURE_EVERY_S} --out m-{s}.json > m-{s}.out 2>&1; '
                      f'echo "MEASURE-STEP {s} $? $(grep \'^FIGURES \' m-{s}.out | tail -1 | cut -c9-)"' for s in steps)
     host = 'echo "MEASURE-HOST $(sysctl -n machdep.cpu.brand_string)|$(sysctl -n hw.ncpu)|$(sysctl -n hw.memsize)"'
     return ("sh", "-c", f"{host}; {each}; true")  # a judged red (exit 1) still has its figures; only a run with no pages is no figure
