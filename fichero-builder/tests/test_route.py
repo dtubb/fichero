@@ -127,6 +127,11 @@ def test_a_runner_outside_its_hours_gives_no_slot_takes_no_route_and_no_swift_ru
     assert n == 2 and why["m4:~/g"] == "outside its hours 21:00-07:00"
     rows = {n: _row(n, at=night) for n in rows}
     assert check_tool.runner_slots(rows, replace(cfg, parallel=8), night + 1, 30.0)[0] == 3
+    loaded = {n: _row(n, at=night, load=99.0) for n in rows}
+    assert check_tool.runner_slots(loaded, replace(cfg, parallel=8), night + 1, 30.0)[0] == 1, "every runner over its load: one ladder"
+    n, why = check_tool.runner_slots(loaded, replace(cfg, parallel=8, slots_min=3), night + 1, 30.0)
+    assert n == 3 and all("load 99" in w for w in why.values()), "#7762: `slots_min` is a floor under the count; the reasons still say why none counts"
+    assert check_tool.runner_slots(loaded, replace(cfg, parallel=2, slots_min=3), night + 1, 30.0)[0] == 2, "`parallel` stays the ceiling"
     rows = {n: _row(n, at=noon, load=9.0 if n != "m4:~/g" else 0.1) for n in rows}
     assert check_tool.where(["swift", "build"], cfg, rows, noon + 1)[0] != "m4:~/g", "the idlest runner, outside its hours, is not picked"
     monkeypatch.setattr(check_tool, "_runner_rows", lambda: {})

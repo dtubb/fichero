@@ -20,7 +20,10 @@ guard_timeout_s = 60
 actions = ["unit"]
 actions_timeout_s = 1500
 min_guards = 20
-parallel = 16  # OWNER 2026-12-03: Swift only on the iMac and M4 Air; runners maxed (was 10; owner 2026-12-01: was 6)
+parallel = 6  # #7762 2026-12-14: the ceiling. With slots_per_runner = 2 the four gate dirs give up to 8; 6 is what the iMac (10 cores, 24 GB) and the Pro at night carry. Was 16: OWNER 2026-12-03 (never reached: the count sat at 1 to 3)
+slots_per_runner = 2  # #7762: two ladders a gate dir: a ladder is mostly light rungs (ready, guards, review) and each gate dir's heavy lock still runs one heavy command at a time. Dec 12-14 rows replayed: mean 5.0 slots (was 1 for 92% of Dec 14)
+slots_min = 3  # #7762: the floor. A loaded iMac (load over runner_max_load) no longer takes the count to 1; 3 is what Dec 10-13 ran at
+runner_hours = { "pro-tester" = "21:00-07:00" }  # owner 2026-12-14: the MacBook Pro is a runner at night, when nobody works on it
 slots_from_runners = true  # #6589 gains-auto (owner 2026-12-01 "be more dynamic"): ladder slots counted from the reachable runners each tick, `parallel` the ceiling
 # Guards the nightly gate runs instead (reasons: pipeline/projects/fichero.toml [ladder.skip]).
 guard_skip = [

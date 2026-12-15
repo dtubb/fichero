@@ -109,6 +109,7 @@ class Config:
     reuse_fix_verdicts: bool = False    # local.check.fix-round-reuses-verdicts: a fix commit keeps the green rungs it cannot change; off = every rung runs
     slots_from_runners: bool = False    # local.flow.check-slots-from-runners: count the ladder slots each tick from the runners' rows, `parallel` a ceiling; off = `parallel`
     slots_per_runner: int = 1           # the slots one [check].remote entry gives while it is fit
+    slots_min: int = 1                  # with slots_from_runners the count never goes under this (#7762): a ladder is mostly light rungs, and each gate dir's heavy lock still runs one heavy command at a time
     runner_hours: dict = field(default_factory=dict)  # {ssh host: "HH:MM-HH:MM"} (#7762): outside its hours the runner takes no new check, build or Swift run; unlisted = always
     runner_max_load: float = 1.0        # 1-minute load per core above this: the runner gives no slot
     runner_min_free_ram_gb: float = 4   # less free memory than this: the runner gives no slot
@@ -201,7 +202,7 @@ def load(root) -> Config:
         remote_guards=c.get("remote_guards", d.remote_guards), guard_inputs=dict(c.get("guard_inputs", {})), guards_by_diff=bool(c.get("guards_by_diff", d.guards_by_diff)), remote_min_free_gb=c.get("remote_min_free_gb", d.remote_min_free_gb), run_keep_h=float(c.get("run_keep_h", d.run_keep_h)),
         rungs=tuple(c.get("rungs", d.rungs)), rung=tuple(dict(x) for x in c.get("rung", d.rung)),
         parallel=max(1, int(c.get("parallel", d.parallel))), auto=_auto_rules(c.get("auto", ())),
-        reuse_fix_verdicts=bool(c.get("reuse_fix_verdicts", d.reuse_fix_verdicts)), reuse_train_greens=bool(c.get("reuse_train_greens", d.reuse_train_greens)), slots_from_runners=bool(c.get("slots_from_runners", d.slots_from_runners)), slots_per_runner=int(c.get("slots_per_runner", d.slots_per_runner)),
+        reuse_fix_verdicts=bool(c.get("reuse_fix_verdicts", d.reuse_fix_verdicts)), reuse_train_greens=bool(c.get("reuse_train_greens", d.reuse_train_greens)), slots_from_runners=bool(c.get("slots_from_runners", d.slots_from_runners)), slots_per_runner=int(c.get("slots_per_runner", d.slots_per_runner)), slots_min=max(1, int(c.get("slots_min", d.slots_min))),
         runner_hours=_runner_hours(c.get("runner_hours", {})),
         runner_max_load=float(c.get("runner_max_load", d.runner_max_load)), runner_min_free_ram_gb=float(c.get("runner_min_free_ram_gb", d.runner_min_free_ram_gb)),
         parallel_builds=bool(c.get("parallel_builds", d.parallel_builds)), parallel_swap_gb=float(c.get("parallel_swap_gb", d.parallel_swap_gb)),
@@ -835,7 +836,8 @@ def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[in
     """local.flow.check-slots-from-runners: the ladders that may run at once, from each runner's latest row (`rows`: runner -> row
     with `at`), and why each counts or not. A runner gives `slots_per_runner` while its row is under three ticks old (the loop's measured interval, #7760), reachable, its
     load per core at most `runner_max_load`, free memory at least `runner_min_free_ram_gb` free disk at least `remote_min_free_gb` and free `/tmp` at least `TMP_MIN_FREE_GB`.
-    `parallel` is a ceiling; no runner counted is one ladder on the loop's machine."""
+    `parallel` is a ceiling and `slots_min` a floor (#7762: on 2026-12-14 one loaded iMac took every slot away, though a ladder is mostly
+    light rungs and a heavy command still waits for its gate dir's own lock); no runner counted and no floor is one ladder on the loop's machine."""
     why = {}
     limit = 3 * min(tick_s, ROUTE_ROW_S / 3)
     for name in _runners(cfg):
@@ -845,7 +847,7 @@ def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[in
         else:
             why[name] = runner_unfit(r, cfg, now) or f"counts {cfg.slots_per_runner}"
     n = sum(cfg.slots_per_runner for w in why.values() if w.startswith("counts"))
-    return max(1, min(n, cfg.parallel)), why
+    return max(1, min(max(n, cfg.slots_min), cfg.parallel)), why
 
 
 def runner_unfit(r: dict, cfg: Config, now: float | None = None) -> str:
