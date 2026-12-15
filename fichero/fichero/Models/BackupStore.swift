@@ -147,6 +147,8 @@ final class BackupStore {
             case .ok(let okResponse):
                 let result = try okResponse.body.json
                 statusMessage = result.note
+                // `undo.steps-end`: the rows the windows' steps name are no longer the project's.
+                WindowSteps.endSteps(forProject: result.libraryPath)
                 return true
             case .unprocessableContent(let error):
                 let detail = try? error.body.json
