@@ -121,6 +121,21 @@ def test_pdf_metadata_empty_info_degrades_to_empty(tmp_path):
     assert extract_from_pdf_metadata(_pdf(tmp_path, {})) == {}
 
 
+def test_pdf_metadata_none_info_no_crash(monkeypatch, tmp_path):
+    # The reader answers None for the info dictionary -> `info = pdf.info() or {}` -> {}.
+    from fichero_server.media.pdf_render import PdfPages
+
+    monkeypatch.setattr(PdfPages, "info", lambda self: None)
+    assert extract_from_pdf_metadata(_pdf(tmp_path, {"Title": "x"})) == {}
+
+
+def test_pdf_metadata_no_info_dictionary_returns_empty(tmp_path):
+    # A PDF whose trailer names no info dictionary at all.
+    path = _pdf(tmp_path, {})
+    path.write_bytes(path.read_bytes().replace(b" /Info 4 0 R", b""))
+    assert extract_from_pdf_metadata(path) == {}
+
+
 def test_pdf_metadata_non_pdf_suffix_returns_empty(tmp_path):
     txt = tmp_path / "notes.txt"
     txt.write_text("hi")

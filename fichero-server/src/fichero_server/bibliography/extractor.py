@@ -48,7 +48,7 @@ def extract_from_pdf_metadata(path: str | Path) -> dict[str, Any]:
 
     try:
         with PdfPages(path) as pdf:
-            info = pdf.info()
+            info = pdf.info() or {}
     except PdfRenderError as exc:
         logger.warning("PDF metadata not read: %s", exc)
         return {}
