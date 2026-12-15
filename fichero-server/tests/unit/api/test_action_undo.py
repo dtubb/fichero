@@ -93,9 +93,9 @@ def _undo(db, audit_id: str):
     )
 
 
-def _audit_log(db, limit: int = 50):
+def _audit_log(db, limit: int = 50, ids: list[str] | None = None):
     return asyncio.run(
-        list_audit_log(limit=limit, db=db, x_fichero_library_path=LIB)
+        list_audit_log(limit=limit, ids=ids, db=db, x_fichero_library_path=LIB)
     )
 
 
@@ -714,6 +714,22 @@ class TestAuditLogEndpoint:
         # the inverse row carries the back-pointer and is itself redoable
         assert by_id[inverse.audit_id].inverse_of == forward.audit_id
         assert by_id[inverse.audit_id].undoable is True
+
+    def test_ids_answer_only_the_named_rows(self, db, spy_emit):
+        """#7238: an undo changes two rows (the step, now undone, and the new inverse row); the app reads those two."""
+        kept = _save_claim(db, text="other")
+        other = registry.invoke(db, "claim.delete", {"claim_id": kept.id}, _ctx())
+        claim = _save_claim(db, text="trace")
+        forward = registry.invoke(db, "claim.delete", {"claim_id": claim.id}, _ctx())
+        inverse = _undo(db, forward.audit_id)
+
+        resp = _audit_log(db, ids=[forward.audit_id, inverse.audit_id, "no-such-row"])
+        assert {e.id for e in resp.items} == {forward.audit_id, inverse.audit_id}
+        assert other.audit_id not in {e.id for e in resp.items}
+        assert resp.count == 2
+        by_id = {e.id: e for e in resp.items}
+        assert by_id[forward.audit_id].undone is True
+        assert by_id[inverse.audit_id].inverse_of == forward.audit_id
 
     def test_limit_is_clamped(self, db, spy_emit):
         c = _save_claim(db, text="one")
