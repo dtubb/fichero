@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 import sys
 
-from _check_floor import require_scan_floor
+from _check_floor import require_reasoned_allowlist, require_scan_floor
 from collections import Counter
 from pathlib import Path
 from _scan_files import scan_rglob
@@ -208,6 +208,7 @@ def main() -> int:
             print(f"  {rel}  ←  {', '.join(names)}")
         return 0
 
+    require_reasoned_allowlist(KNOWN_VIOLATIONS, "dead-file waivers")
     found = scan()
     known = set(KNOWN_VIOLATIONS)
 

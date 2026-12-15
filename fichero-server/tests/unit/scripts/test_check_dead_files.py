@@ -24,6 +24,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import pytest
+
 
 _SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "check_dead_files.py"
 sys.path.insert(0, str(_SCRIPT.parent))
@@ -144,6 +146,13 @@ class TestTheTwoLiveFilesAreNoLongerReported:
         """50 entries, 27 of them one missing rule. A guard whose allowlist is half
         workaround is measuring its own blind spot, not the codebase."""
         assert len(dead.KNOWN_VIOLATIONS) < 30
+
+    def test_main_refuses_a_waiver_with_no_reason(self, monkeypatch):
+        monkeypatch.setattr(dead, "KNOWN_VIOLATIONS", {"Views/A.swift": " "})
+        monkeypatch.setattr(sys, "argv", ["check_dead_files.py"])
+        with pytest.raises(SystemExit) as exc:
+            dead.main()
+        assert exc.value.code == 1
 
 
 def _scan_tree(tmp_path, monkeypatch, files: dict[str, str]) -> dict[str, list[str]]:
