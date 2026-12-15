@@ -141,14 +141,21 @@ the other deleted; Stage 1 does that before anything else is built on the import
   its text; audio, video and HEIC stills with no text carry `no_text_reason`, a sentence
   (`fichero-server/tests/unit/importers/test_ingest_format_fixtures.py`). Transcribing audio is not this spec's
   work; the reason on the page is. *Not built:* the Mac app does not yet show `no_text_reason`.
-- `importer.image-ingest-limit-200-megapixels` — **[PARTIAL]** (#5183) an image up to 200 megapixels imports and
+- `importer.image-ingest-limit-200-megapixels` — **[OK]** (#5183) an image up to 200 megapixels imports and
   opens. *Built:* the limit, and the display-size picture an image of 70 megapixels opens from, its original
-  untouched (`fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`). *Not built:* the cause of the
-  `derivatives: queue stalled` log lines has not been looked into.
+  untouched (`fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`). The `derivatives: queue stalled`
+  lines at 0 of 2 and 0 of 4: a thumbnail that takes longer than the 60-second deadline moved nothing and was not
+  counted as work in flight, so the queue was called stalled; a picture being made is now shown as "Making a page
+  picture" and is a stall only past the 15-minute ceiling an embed has
+  (`fichero-server/tests/unit/importers/test_stall_watchdog_counts_movement_5807.py`,
+  `test_one_long_page_picture_is_work_not_a_stall`). The cause was read from the code and reproduced in that test;
+  the sweep library's own log was not to hand to check it against.
 - `importer.timecoded-transcript-ingest` — **[PARTIAL]** (#975) `.srt`, `.vtt` and `.sbv` files import as timecoded
   segments. *Built:* the loader, and a subtitle file beside an audio or video file of the same name becomes that
-  recording's text and transcript artifact (`fichero-server/tests/unit/loaders/test_transcript_loader.py`).
-  *Not built:* the Inspector's click-to-seek, and the subtitle file still also imports as a document of its own.
+  recording's text and transcript artifact (`fichero-server/tests/unit/loaders/test_transcript_loader.py`); a
+  folder import makes no document of the file a recording took, and a `.json` of the recording's name that holds
+  timecoded segments with their speakers attaches the same way (same test file).
+  *Not built:* the Inspector's click-to-seek.
 - `importer.spreadsheet-import-reachable-from-app` — **[PARTIAL]** (#4210) a spreadsheet of records imports from
   Data ▸ Import…. *Built:* the engine's reader and its action `import.xlsx`
   (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`); File ▸ Import… on a spreadsheet reads it first and
@@ -280,11 +287,12 @@ the other deleted; Stage 1 does that before anything else is built on the import
   as one row that moves, not one event per file. *Built:* the coalescing
   (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`); at 100,000 pages one started and one completed
   row and a progress frame every fifth page.
-- `importer.scale.prepare-pages-counts-what-lands` — **[PARTIAL]** (#3308) the "Prepare pages" row counts a page
+- `importer.scale.prepare-pages-counts-what-lands` — **[OK]** (#3308) the "Prepare pages" row counts a page
   when its thumbnail lands, so the count moves through the whole wait. *Built:* for a page with no text, and for an
   image with text (its embed does not count it again; it stays pending until the embed ends)
-  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`). *Not built:* a PDF's pages are counted as their
-  text is embedded.
+  (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`); a PDF's thumbnail job makes each page's
+  thumbnail and counts the page as it lands, the PDF itself with its own thumbnail, and the embed counts none of them
+  (same test file, `TestAPdfsPagesAreCountedAsTheirPicturesLand`).
 - `importer.scale.five-thousand-pages-budget` — **[PARTIAL]** (#7264) a folder of 5,000 page images linked from a
   solid-state disk is all rows within 5 minutes, shows its first thumbnail within a minute, has every thumbnail
   within 20 minutes, keeps the engine under 1.5 GB and adds under 1 GB to the project. *Built:* the soak script

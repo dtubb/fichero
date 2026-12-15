@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable
 
 from fichero_server.core.timeutil import utc_now
-from fichero_server.models import Document, FileType, Status
+from fichero_server.models import DocType, Document, FileType, Status
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from fichero_server.db import Database
@@ -306,7 +306,7 @@ STALL_SECONDS = 60.0
 #: 233-char page on 2026-10-16 (#5807). While one is running the watchdog says what it is doing and looks again;
 #: past this ceiling with still no finish it is a hang and reports the stall.
 BUSY_CEILING_SECONDS = 900.0
-#: Per library, each embed in flight (the pool runs two at once) -> (label, start). One slot per library let the
+#: Per library, each embed or page picture in flight (the pool runs two at once) -> (label, start). One slot per library let the
 #: first embed to finish clear the mark while the other still ran.
 _busy: dict[str, dict[int, tuple[str, float]]] = {}
 _busy_tokens = itertools.count()
@@ -621,10 +621,17 @@ def _embedding(library: str | None):
     if library is None:
         yield
         return
-    library = _key(library)
     from fichero_server.db.embeddings import embedder_loaded
 
-    label = "Embedding a page" if embedder_loaded() else "Loading the search model"
+    with _in_flight(library, "Embedding a page" if embedder_loaded() else "Loading the search model"):
+        yield
+
+
+@contextlib.contextmanager
+def _in_flight(library: str, label: str):
+    """Mark one piece of this queue's work as in flight under ``label``: while it is younger than
+    ``BUSY_CEILING_SECONDS`` the watchdog shows the label and calls no stall."""
+    library = _key(library)
     token = next(_busy_tokens)
     with _progress_lock:
         _busy.setdefault(library, {})[token] = (label, time.monotonic())
@@ -697,10 +704,8 @@ def _embed_document_tree(
     path. Returns an error summary (never raises) — an embed failure is
     recorded on the document, not allowed to strand it in ``pending``.
 
-    ``library`` opts this tree into PAGE-level progress: the count is declared
-    once the targets are known and ticked as each page lands, so a long book
-    reports "37 of 252" rather than holding the queue at one unfinished
-    document for its entire run.
+    ``library`` keeps the queue's stall deadline moving while a long book embeds. The pages are not counted
+    here: the PDF's thumbnail job counts each as its picture lands (`_pdf_page_pictures`).
     """
     import time as _time
 
@@ -716,11 +721,6 @@ def _embed_document_tree(
         except Exception as exc:
             return f"could not list pages: {type(exc).__name__}: {exc}"
         targets.extend(child for child in children if child.page_content)
-    # Declare the real size before the first page, not after the last. The document itself was counted when it
-    # was queued, and its stage's end ticks it: only its pages are more (#5690: a page with its own text counted
-    # twice, 178 for a 92-page project).
-    if library is not None:
-        _progress_expand(library, sum(1 for t in targets if t is not doc))
     for target in targets:
         if library is not None:
             _progress_touch(library)
@@ -754,13 +754,6 @@ def _embed_document_tree(
             logger.warning(
                 "Deferred embed failed for %s: %s", target.id, exc
             )
-        # Outside the try/except on purpose: a page that FAILED to embed is
-        # still a page the queue is done with. Ticking only on success would
-        # leave the total unreachable and the bar stuck just short of the end
-        # — the same silence this whole change is removing, arrived at from
-        # the other side.
-        if library is not None and target is not doc:
-            _progress_tick(library)
     if targets:
         # chars + rss make the 951s-for-"1 target" case explicable at a
         # glance (the 2026-08-22 Air OOM: one target hid thousands of
@@ -982,7 +975,7 @@ def _thumbnail_stage_body(doc_id: str, library: str, ends_the_page: list[bool]) 
     db, doc = opened
     if not needs_embedding(doc):
         ends_the_page.append(True)
-    elif needs_derivative(doc) and doc.file_type != FileType.pdf and _embed_job_is_open(db, doc_id):
+    elif needs_derivative(doc) and _embed_job_is_open(db, doc_id):
         # A page with text is counted when its thumbnail lands; the embed that follows does not count it again
         # (`importer.scale.prepare-pages-counts-what-lands`). Its status stays `pending` until the embed ends.
         # ponytail: the embed job's row is read when this thumbnail lands; an embed that ends in that instant counts it too.
@@ -1001,7 +994,9 @@ def _thumbnail_stage_body(doc_id: str, library: str, ends_the_page: list[bool]) 
                 raise SourceMissing(source_error)
             return None
         try:
-            thumb = ensure_thumbnail(doc, package_path=Path(library), db=db)
+            # A very large image takes longer than the stall deadline to decode (#5183): work, not a stall.
+            with _in_flight(library, "Making a page picture"):
+                thumb = ensure_thumbnail(doc, package_path=Path(library), db=db)
             if thumb is None:
                 error = "Thumbnail generation produced no image"
         except Exception as exc:
@@ -1009,6 +1004,9 @@ def _thumbnail_stage_body(doc_id: str, library: str, ends_the_page: list[bool]) 
             logger.warning(
                 "Derivative generation failed for %s: %s", doc_id, error
             )
+
+    if doc.file_type == FileType.pdf and not error:
+        _pdf_page_pictures(doc, db, library)
 
     # RE-READ before writing (same guard as the embed stage): never save a
     # stage-start copy over a row deleted while the thumbnail rendered.
@@ -1045,6 +1043,31 @@ def _thumbnail_stage_body(doc_id: str, library: str, ends_the_page: list[bool]) 
             actor="derivatives",
         )
     return thumb
+
+
+def _pdf_page_pictures(pdf: Document, db: "Database", library: str) -> None:
+    """Make the thumbnail of each page of ``pdf`` and count the page as its picture lands
+    (`importer.scale.prepare-pages-counts-what-lands`). The queue was seeded with the PDF alone, so it grows by the
+    pages first. A page whose picture fails is still a page the queue is done with: it is counted, and says why
+    (`derivative_error`, the key a retry selects on).
+    One change event names the pages whose picture landed, not one event a page.
+    """
+    from fichero_server.api.change_stream import emit_change
+    from fichero_server.db.storage import ensure_thumbnail
+
+    pages = [child for child in db.query(Document, parent_id=pdf.id) if child.doc_type == DocType.page]
+    _progress_expand(library, len(pages))
+    landed: list[str] = []
+    # ponytail: each page's thumbnail opens the PDF again; render them from one open file if a long book is slow here.
+    for page in pages:
+        try:
+            if ensure_thumbnail(page, package_path=Path(library), db=db) is not None:
+                landed.append(page.id)
+        except Exception as exc:
+            _record_source_failure(db, page.id, library, f"{type(exc).__name__}: {exc}")
+        _progress_tick(library)
+    if landed:
+        emit_change(library, type="document.updated", document_ids=landed, actor="derivatives")
 
 
 #: What a row blocked on the search model says (the blocker's short words, once; never the long sentence).

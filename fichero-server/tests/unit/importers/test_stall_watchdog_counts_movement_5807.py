@@ -80,6 +80,45 @@ def test_one_long_embed_reports_the_model_loading_not_a_stall(watched, monkeypat
     assert library not in derivatives._busy
 
 
+def _slow_picture(monkeypatch, seconds: float):
+    """A page image whose thumbnail takes `seconds` to make, as a very large image does (#5183)."""
+    from types import SimpleNamespace
+
+    from fichero_server.db import storage
+    from fichero_server.models import FileType
+
+    page = SimpleNamespace(id="big-1", file_type=FileType.image, page_content=None, metadata={}, name="big.tif")
+    gone = SimpleNamespace(get=lambda model, doc_id: None)  # nothing to save afterwards: the wait is what is under test
+    monkeypatch.setattr(derivatives, "_open_stage_db", lambda library, doc_id: (gone, page))
+    monkeypatch.setattr(derivatives, "_source_error", lambda doc, db, library: None)
+    monkeypatch.setattr(storage, "ensure_thumbnail", lambda doc, **kwargs: time.sleep(seconds) or Path("big-1.jpg"))
+
+
+def test_one_long_page_picture_is_work_not_a_stall(watched, monkeypatch):
+    """#5183: `derivatives: queue stalled ... no completion in 60s` at 0 of 2 and 0 of 4 on a library of very large
+    images. One thumbnail that outlasts the deadline moved nothing and was no embed, so the queue was called stalled."""
+    library, warnings = watched
+    shown: list[str | None] = []
+    monkeypatch.setattr(derivatives, "_emit_queue_progress", lambda *a, working=None, **k: shown.append(working))
+    _slow_picture(monkeypatch, 0.8)  # more than two deadlines inside one thumbnail
+
+    derivatives._thumbnail_stage("big-1", library)
+
+    assert warnings == []
+    assert "Making a page picture" in shown
+    assert library not in derivatives._busy
+
+
+def test_a_page_picture_that_never_returns_still_stalls(watched, monkeypatch):
+    library, warnings = watched
+    monkeypatch.setattr(derivatives, "BUSY_CEILING_SECONDS", 0.4)
+    _slow_picture(monkeypatch, 1.0)
+
+    derivatives._thumbnail_stage("big-1", library)
+
+    assert warnings and "stalled at 0 of 3" in warnings[0]
+
+
 def test_an_embed_that_never_returns_still_stalls(watched, monkeypatch):
     library, warnings = watched
     monkeypatch.setattr(derivatives, "BUSY_CEILING_SECONDS", 0.4)
