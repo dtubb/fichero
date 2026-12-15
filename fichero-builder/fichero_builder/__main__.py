@@ -204,6 +204,9 @@ def main(argv=None) -> int:
     wst = sub.add_parser("worker-swift-test", help="a worker's named Swift suites on the iMac tester session ([check].worker_test_remote), in their own tree and derived data, under the runner's heavy lock: --suite Target/Suite [--suite ...]; exit 0 green, 1 red, 2 could not run")
     wst.add_argument("--suite", action="append", default=[]), wst.add_argument("--root", default="."), wst.add_argument("--state", help="where the journal lives")
     wst.add_argument("--wait-min", type=float, default=20.0, help="how long to wait for the runner's lock before saying it is busy")
+    wm = sub.add_parser("worker-measure", help="pages a minute of a worker's tree against the land branch's, on the runner ([check].worker_test_remote, [check].measure_folder) under its heavy lock: --steps regions,segment,read [--pages 30] [--base origin/main] [--wait-min N]; exit 0 measured, 2 could not run (no figure)")
+    wm.add_argument("--steps", default="regions,segment,read"), wm.add_argument("--pages", type=int, default=30), wm.add_argument("--base", default="origin/main"), wm.add_argument("--root", default="."), wm.add_argument("--state", help="where the journal lives")
+    wm.add_argument("--wait-min", type=float, default=20.0, help="how long to wait for the runner's lock before saying it is busy")
     hv = sub.add_parser("heavy", help="run a heavy command (xcodebuild, a full pytest run) under the machine's one-heavy-job lock; waits, and says who holds it after 30 s: builder heavy -- <cmd>")
     hv.add_argument("--state", help="where the journal and the lock live"), hv.add_argument("argv", nargs=argparse.REMAINDER)
     hb = sub.add_parser("heartbeat", help="the loop's watchdog: an alert row when the journal has no `loop` tick for more than --ticks ticks (once per silence); exit 1 while stale")
@@ -431,6 +434,11 @@ def main(argv=None) -> int:
     if a.cmd == "worker-swift-test":
         journal.STATE = Path(a.state) if a.state else journal.STATE
         rc, msg = check_tool.worker_swift_test(a.root, check_tool.load(Path(a.root)), a.suite, a.wait_min)
+        print(msg)
+        return rc
+    if a.cmd == "worker-measure":
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        rc, msg = check_tool.worker_measure(a.root, check_tool.load(Path(a.root)), [x for x in a.steps.split(",") if x], a.pages, a.wait_min, a.base)
         print(msg)
         return rc
     if a.cmd == "daily-builds":
