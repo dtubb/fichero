@@ -77,6 +77,8 @@ def _stable(body: dict) -> dict:
         s["document_id"] = tokens[s["document_id"]]
         s["parent_segment_id"] = token(s.get("parent_segment_id"), "seg")
         s["anchor"]["document_id"] = tokens.get(s["anchor"].get("document_id"), s["anchor"].get("document_id"))
+        if s.get("updated_at"):  # a segment now carries its edit time (#7108): a wall-clock value, made stable like created_at
+            s["updated_at"] = "2026-09-27T12:00:00Z"
         s["box_index"] = per_pass.setdefault(s["pass_id"], 0)
         per_pass[s["pass_id"]] += 1
         out_segments.append(s)
@@ -160,7 +162,7 @@ def test_a_line_s_readings_with_a_correction_are_recorded_for_the_app(db, client
 
     def stable(value):
         if isinstance(value, dict):
-            return {k: ("2026-09-27T12:00:00Z" if k == "created_at" and v else stable(v)) for k, v in value.items()}
+            return {k: ("2026-09-27T12:00:00Z" if k in ("created_at", "updated_at") and v else stable(v)) for k, v in value.items()}
         if isinstance(value, list):
             return [stable(v) for v in value]
         return ids.get(value, value) if isinstance(value, str) else value
@@ -232,7 +234,7 @@ def test_a_line_s_hand_attribution_is_recorded_for_the_app(db, client):
 
     def stable(value):
         if isinstance(value, dict):
-            return {k: ("2026-09-27T12:00:00Z" if k == "created_at" and v else stable(v)) for k, v in value.items()}
+            return {k: ("2026-09-27T12:00:00Z" if k in ("created_at", "updated_at") and v else stable(v)) for k, v in value.items()}
         if isinstance(value, list):
             return [stable(v) for v in value]
         return ids.get(value, value) if isinstance(value, str) else value
@@ -279,7 +281,7 @@ def test_a_line_s_editorial_facts_are_recorded_for_the_app(db, client):
 
     def stable(value):
         if isinstance(value, dict):
-            return {k: ("2026-09-27T12:00:00Z" if k == "created_at" and v else stable(v)) for k, v in value.items()}
+            return {k: ("2026-09-27T12:00:00Z" if k in ("created_at", "updated_at") and v else stable(v)) for k, v in value.items()}
         if isinstance(value, list):
             return [stable(v) for v in value]
         return ids.get(value, value) if isinstance(value, str) else value
@@ -297,7 +299,7 @@ SIGNS_FIXTURE = FIXTURES / "mufi_clm13027-38r.signs.json"
 def _stabilizer(ids: dict):
     def stable(value):
         if isinstance(value, dict):
-            return {k: ("2026-09-27T12:00:00Z" if k == "created_at" and v else stable(v)) for k, v in value.items()}
+            return {k: ("2026-09-27T12:00:00Z" if k in ("created_at", "updated_at") and v else stable(v)) for k, v in value.items()}
         if isinstance(value, list):
             return [stable(v) for v in value]
         return ids.get(value, value) if isinstance(value, str) else value
