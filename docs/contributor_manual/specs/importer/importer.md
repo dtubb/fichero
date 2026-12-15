@@ -314,11 +314,11 @@ the other deleted; Stage 1 does that before anything else is built on the import
   (`fichero-server/tests/unit/importers/test_import_survives_a_quit.py`); the synchronous `import.folder` action, which
   the command line uses, writes its own import row when none is running for the folder and ends it done, cancelled or
   failed (same test file).
-- `importer.resume.held-queue-is-not-stalled` — **[PARTIAL]** (#7245) after a restart the pages that wait for
+- `importer.resume.held-queue-is-not-stalled` — **[OK]** (#7245) after a restart the pages that wait for
   Continue are shown as held, counted from where they were, and never called stalled. *Built:* held, and no
-  stall said (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`). *Not built:* after
-  Continue the count starts at 0 of the held pages, not at the thumbnails already made; the open still reads
-  every pending page whole.
+  stall said (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`); after Continue the count
+  starts at the thumbnails made before the quit, and the open reads of each pending page its id, file type,
+  metadata and whether it has text, not the text (same test file).
 - `importer.resume.no-twin-rows-at-open` — **[OK]** (#7245; related #6209, #6595) opening a project leaves one
   job row per page and stage. *Built:* a waiting, paused or running row is reused
   (`fichero-server/tests/unit/importers/test_held_queue_is_not_stalled.py`); a page whose thumbnail job is done and

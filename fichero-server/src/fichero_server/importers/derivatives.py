@@ -196,8 +196,16 @@ def arm_released_pages(db: "Database", rows: list[dict]) -> None:
     """Continue on the launch alert let these held rows go: the queue's count is armed with the pages they name
     (a page with a thumbnail row and an embed row is one page)."""
     pages = {r["subject"] for r in rows if r["kind"] in (THUMBNAIL_KIND, EMBED_KIND)}
-    if pages:
-        _progress_add(str(Path(db.path).parent), len(pages), db_path=str(db.path))
+    # A page held only for its embed, its thumbnail made before the quit, is already counted: the count starts from
+    # those, and the embed that follows does not count them again. With every thumbnail made there is no count to arm
+    # (the queue ends when its last thumbnail lands).
+    from fichero_server.db import activity_queries
+
+    waits_for_thumbnail = {r["subject"] for r in rows if r["kind"] == THUMBNAIL_KIND}
+    made = activity_queries.subjects_with_done_job(db, THUMBNAIL_KIND, sorted(pages - waits_for_thumbnail))
+    if len(made) < len(pages):
+        _counted_at_thumbnail.update(made)
+        _progress_add(str(Path(db.path).parent), len(pages), db_path=str(db.path), done=len(made))
 
 
 def _library_db(library: str) -> "Database":
@@ -557,12 +565,14 @@ def _disarm_stall_watchdog() -> None:
         _stall_timer = None
 
 
-def _progress_add(library: str, count: int, db_path: str | None = None) -> None:
+def _progress_add(library: str, count: int, db_path: str | None = None, done: int = 0) -> None:
+    """Add `count` pages to the library's queue, `done` of them already counted."""
     library = _key(library)
     with _progress_lock:
         newly_created = library not in _progress
         state = _progress.setdefault(library, {"done": 0, "total": 0, "since": utc_now()})
         state["total"] += count
+        state["done"] += done
         done, total = state["done"], state["total"]
         if db_path and library not in _queue_db_paths:
             _queue_db_paths[library] = db_path
