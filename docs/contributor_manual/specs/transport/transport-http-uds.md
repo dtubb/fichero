@@ -127,7 +127,7 @@ behaviour's text changed.
 
 #### Step 1.7 — the CLI dials over the Unix socket or pinned HTTPS, never unverified HTTP (#4083)
 - Behaviours: `connection.cli-transport-fails-closed`
-- Tests: to write: the CLI refuses a server address it can reach only over HTTP with no pin
+- Tests: fichero-cli/tests/test_cli_refuses_plain_http_7681.py
 - Size: S
 
 The behaviour line is in `compute/targets-and-connection.md`, which has no build order; the step is here because this
