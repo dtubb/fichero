@@ -3,7 +3,8 @@ name: Swift shards
 # Spec: docs/contributor_manual/specs/harness/builder-throughput.md (local.throughput.hosted-swift-beside-the-macs).
 # A whole Swift check on hosted macOS runners, beside the iMac and the Pro: the builder dispatches it on a train candidate
 # (inputs `sha` and `ref`), polls the run and reads the result-* artifacts. Report-only on GitHub: it is never a required check.
-# build: build-for-testing once (DerivedData + SwiftPM cached per `ref`, so a candidate starts warm; source mtimes restored for
+# build: build-for-testing once (DerivedData cached per `ref` and UTC day, saved only by the day's first run, so the cache holds
+#        one entry per ref a day, not one per candidate; SwiftPM cached; a candidate starts warm; source mtimes restored for
 #        unchanged blobs so a warm run is incremental; Xcode compilation caching on), enumerate the tests, split them by suite into
 #        SHARDS shards, upload the Products (tar, symlinks kept) and the shard lists.
 # shard: download the Products, test-without-building on its own shard, upload the .xcresult summary and the failing cases.
@@ -45,6 +46,7 @@ jobs:
       - name: Select Xcode
         run: |
           echo "T_START=$(date +%s)" >> "$GITHUB_ENV"
+          echo "DAY=$(date -u +%Y%m%d)" >> "$GITHUB_ENV"
           app="$(ls -d /Applications/Xcode_${XCODE_MAJOR}*.app | sort -V | tail -1)"
           sudo xcode-select -s "$app/Contents/Developer"
           xcodebuild -version
@@ -59,7 +61,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .ci/DerivedData
-          key: shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
+          key: shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.DAY }}
           restore-keys: |
             shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-
             shards-dd-xcode${{ env.XCODE_MAJOR }}-
@@ -146,11 +148,11 @@ jobs:
           rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex"
           du -sh "$DERIVED" || true
       - name: Save DerivedData
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.dd.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v5
         with:
           path: .ci/DerivedData
-          key: shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
+          key: shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.DAY }}
       - name: Times
         if: always()
         env:
