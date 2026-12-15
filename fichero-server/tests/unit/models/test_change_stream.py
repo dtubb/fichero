@@ -889,7 +889,8 @@ class TestResearchNoteMutationsEmitChange:
         assert len(captured) == 1
         call = captured[0]
         assert call["library_path"] == str(test_package)
-        assert call["type"] == "note.created"
+        assert call["type"] == "research.created"  # a research note emits the research domain (36e0760109)
+        assert call["row_kind"] == "note"
 
     def test_update_research_note_emits_updated(
         self, client, test_package, monkeypatch
@@ -928,7 +929,8 @@ class TestResearchNoteMutationsEmitChange:
         assert len(captured) == 2
         call = captured[-1]
         assert call["library_path"] == str(test_package)
-        assert call["type"] == "note.updated"
+        assert call["type"] == "research.updated"
+        assert call["row_kind"] == "note"
 
 
 class TestDocumentMutationsEmitChange:
@@ -1021,7 +1023,7 @@ class TestActionMutationsEmitChange:
         call = captured[0]
         assert call["library_path"] == str(test_package)
         assert call["type"] == "action.created"
-        assert created["id"] in call["entity_ids"]
+        assert created["id"] in call["action_ids"]
 
     def test_update_action_emits_updated(self, client, db, test_package, monkeypatch):
         captured: list[dict] = []
@@ -1053,7 +1055,7 @@ class TestActionMutationsEmitChange:
         call = captured[-1]
         assert call["library_path"] == str(test_package)
         assert call["type"] == "action.updated"
-        assert created["id"] in call["entity_ids"]
+        assert created["id"] in call["action_ids"]
 
     def test_delete_action_emits_deleted(self, client, db, test_package, monkeypatch):
         captured: list[dict] = []
@@ -1085,7 +1087,7 @@ class TestActionMutationsEmitChange:
         call = captured[-1]
         assert call["library_path"] == str(test_package)
         assert call["type"] == "action.deleted"
-        assert created["id"] in call["entity_ids"]
+        assert created["id"] in call["action_ids"]
 
 
 class TestResearchMutationsEmitChange:
@@ -1109,7 +1111,7 @@ class TestResearchMutationsEmitChange:
         assert [c["type"] for c in captured] == ["research.created", "document.created"]
         for call in captured:
             assert call["library_path"] == str(test_package)
-            assert project["id"] in call["entity_ids"]
+            assert project["id"] in call["research_ids"]  # the mirror event names the project row too (0bd120738b)
 
     def test_patch_project_emits_updated(self, client, db, test_package, monkeypatch):
         captured: list[dict] = []
@@ -1135,7 +1137,7 @@ class TestResearchMutationsEmitChange:
         call = captured[-1]
         assert call["library_path"] == str(test_package)
         assert call["type"] == "document.updated"
-        assert project["id"] in call["entity_ids"]
+        assert project["id"] in call["research_ids"]
 
     def test_delete_project_emits_deleted(self, client, db, test_package, monkeypatch):
         captured: list[dict] = []
@@ -1159,7 +1161,7 @@ class TestResearchMutationsEmitChange:
         call = captured[-1]
         assert call["library_path"] == str(test_package)
         assert call["type"] == "document.deleted"
-        assert project["id"] in call["entity_ids"]
+        assert project["id"] in call["research_ids"]
 
 
 class TestProjectsMutationsEmitChange:
@@ -1182,7 +1184,7 @@ class TestProjectsMutationsEmitChange:
         call = captured[0]
         assert call["library_path"] == str(test_package)
         assert call["type"] == "research.created"
-        assert project["id"] in call["entity_ids"]
+        assert project["id"] in call["research_ids"]
 
     def test_patch_projects_route_emits_updated(
         self, client, test_package, monkeypatch
@@ -1205,7 +1207,7 @@ class TestProjectsMutationsEmitChange:
         call = captured[-1]
         assert call["library_path"] == str(test_package)
         assert call["type"] == "research.updated"
-        assert project["id"] in call["entity_ids"]
+        assert project["id"] in call["research_ids"]
 
     def test_delete_projects_route_emits_deleted(
         self, client, test_package, monkeypatch
@@ -1226,7 +1228,7 @@ class TestProjectsMutationsEmitChange:
         call = captured[-1]
         assert call["library_path"] == str(test_package)
         assert call["type"] == "research.deleted"
-        assert project["id"] in call["entity_ids"]
+        assert project["id"] in call["research_ids"]
 
 
 def _make_artifact(
