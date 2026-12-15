@@ -271,17 +271,24 @@ def _audit_is_reversible(audit: ActionAudit) -> bool:
 @router.get("/audit", response_model=AuditLogResponse)
 async def list_audit_log(
     limit: int = 50,
+    ids: list[str] | None = Query(default=None, description="Only these audit rows (an undo's step and its new row)"),
     db: Database = Depends(get_library_database),
     x_fichero_library_path: str = Depends(require_library_path),
 ) -> AuditLogResponse:
     """Recent action-audit rows, newest first — the UI's undo-stack history.
+
+    With ``ids`` (repeated), only the named rows, newest first; an unknown id matches nothing.
 
     ``before``/``after`` payloads are deliberately omitted (they can be large and
     are only needed server-side for inversion); this returns the lightweight
     actor/action/target/timestamp/undone shape the undo stack reads.
     """
     limit = max(1, min(limit, 500))
-    rows = sorted(db.all(ActionAudit), key=lambda a: a.created_at, reverse=True)[:limit]
+    audits = db.all(ActionAudit)
+    if ids is not None:
+        wanted = set(ids)
+        audits = [a for a in audits if a.id in wanted]
+    rows = sorted(audits, key=lambda a: a.created_at, reverse=True)[:limit]
     items = [
         AuditLogEntry(
             id=a.id,
