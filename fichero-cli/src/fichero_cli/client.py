@@ -611,6 +611,13 @@ class FicheroClient:
                 from fichero_cli.pairing import pinned_context
 
                 verify = pinned_context(self.base_url) or verify  # a host paired by its pin is trusted by it
+        elif transport is None and self.base_url.startswith("http://"):
+            # Never plain HTTP (`connection.cli-transport-fails-closed`, #7681): the key or session token would
+            # cross to a host nobody verified. The server's TCP listener is TLS-only, so nothing is lost.
+            raise FicheroError(
+                f"Refusing {self.base_url}: plain HTTP is neither encrypted nor verified. Use its https:// "
+                "address (`fichero pair` trusts a host by its link), or the app's socket on this Mac."
+            )
         self._client = httpx.Client(
             base_url=self.base_url, timeout=timeout, transport=transport,
             verify=verify,
