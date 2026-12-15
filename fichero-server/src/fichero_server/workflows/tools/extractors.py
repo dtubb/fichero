@@ -25,6 +25,7 @@ from __future__ import annotations
 
 # EntityType import placed here so future authors see the KG mapping next
 # to the section table below.
+from fichero_server.knowledge.mentions import entities_mentioned_in, page_mentions, sync_source_documents
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import EntityType
 
@@ -2383,6 +2384,7 @@ def _speaker_mention(
         for s in entity.source_supports
     ):
         entity.source_supports = [*entity.source_supports, support]
+        sync_source_documents(entity)
         db.save(entity)
     said = {"speaker_char_start": idx, "speaker_char_end": end}
     if support.source_anchor is not None:
@@ -2480,6 +2482,7 @@ def write_mentions(
     else:
         return 0
     entity.source_supports = supports
+    sync_source_documents(entity)
     db.save(entity)
     return on_lines
 
@@ -2559,15 +2562,6 @@ def _write_kg_rows(
         return tied_lines
 
     named_on_page: set[str] = set()
-
-    # Build the alias index ONCE per section (#1119). Cheaper than per-claim;
-    # rebuilt next section so newly-upserted entities are included for the
-    # next batch. Pure-read query — safe to run before the writes start.
-    try:
-        alias_pairs = _build_alias_index(db)
-    except Exception as exc:
-        logger.warning("alias index build failed: %s", exc)
-        alias_pairs = []
 
     # Event grounding guard (#1114 issue 3) — drop items whose event
     # name has no content token in the source text. Operates only on
@@ -3205,20 +3199,12 @@ def _write_kg_rows(
             meta["date_text"] = date_text
             meta["date_normalized"] = normalized
             meta["subject"] = stem
-            # #1119 — reverse alias scan over the claim text + object +
-            # excerpt. Date-style claims have no subject entity (the date
-            # IS the subject), so any entity mention here is purely
-            # secondary; the caller's entity_ids defaults to [].
-            scan_text = " ".join(filter(None, [
-                claim_text, predicate, excerpt or ""
-            ]))
-            mentioned = _scan_for_mentioned_entities(
-                scan_text, alias_pairs, exclude=set()
-            )
+            # Date-style claims have no subject entity (the date IS the subject); the names whose mention
+            # lies in the claim's span are added when the claim is written.
             queue_claim(False,
                 text=claim_text,
                 source_document_id=container_id,
-                entity_ids=mentioned,
+                entity_ids=[],
                 source_excerpt=excerpt,
                 source_page_label=page_label,
                 source_char_start=char_start,
@@ -3283,15 +3269,10 @@ def _write_kg_rows(
                     claim_text = f"[unattributed] {_pred}{_suffix}".strip()
                 else:
                     claim_text = legacy_context or "[unattributed]"
-                mentioned = _scan_for_mentioned_entities(
-                    " ".join(filter(None, [claim_text, excerpt or ""])),
-                    alias_pairs,
-                    exclude=set(),
-                )
                 queue_claim(False,
                     text=claim_text,
                     source_document_id=container_id,
-                    entity_ids=mentioned,
+                    entity_ids=[],
                     source_excerpt=excerpt,
                     source_page_label=page_label,
                     source_char_start=char_start,
@@ -3373,17 +3354,6 @@ def _write_kg_rows(
                            name_spans(page_text, [raw_name, canonical,
                                                   *(aliases if isinstance(aliases, list) else [])]),
                            page_lines(), name=canonical, page_label=page_label)
-        # #1119 — reverse alias scan over claim text + predicate + excerpt.
-        # Subject entity is already in entity_ids; the scan extends with
-        # any OTHER known entities mentioned. Example: "Chocó is part of
-        # the Andes region" — subject is Chocó, scan picks up "Andes
-        # region" too if it's a known entity.
-        scan_text = " ".join(filter(None, [
-            claim_text, predicate, excerpt or ""
-        ]))
-        mentioned = _scan_for_mentioned_entities(
-            scan_text, alias_pairs, exclude={entity_id}
-        )
         # English DISPLAY normalization (#4494 follow-up). The verbatim verb/obj
         # stay the grounding ground truth; these give the surfaces an English
         # rendering on a non-English corpus. Prefer an extractor-supplied
@@ -3409,7 +3379,7 @@ def _write_kg_rows(
         queue_claim(True,
             text=claim_text,
             source_document_id=container_id,
-            entity_ids=[entity_id, *mentioned],
+            entity_ids=[entity_id],
             source_excerpt=excerpt,
             source_page_label=page_label,
             source_char_start=char_start,
@@ -3469,7 +3439,13 @@ def _write_kg_rows(
     object_ids = db.entity_ids_by_lowered_name(
         sorted({k["svo_object"].strip().lower() for _, k in queued if k.get("svo_object")})
     )
+    # A statement's names are those whose mention lies within its span (`kg.one.mention-is-the-link`), read
+    # now that every name of the section has its mentions.
+    page_mention_spans = page_mentions(db, container_id) if container_id and queued else []
     for for_entity, kwargs in queued:
+        kwargs["entity_ids"] = [*kwargs["entity_ids"], *(
+            i for i in entities_mentioned_in(page_mention_spans, kwargs.get("source_char_start"),
+                                             kwargs.get("source_char_end")) if i not in kwargs["entity_ids"])]
         text = (kwargs.get("svo_object") or "").strip().lower()
         claim_id = save_claim(
             db, **kwargs, object_entity_id=object_ids.get(text) if text else None, resolve_object=False

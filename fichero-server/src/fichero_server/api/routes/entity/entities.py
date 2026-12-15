@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.api.library_header import optional_library_path, require_library_path
 from fichero_server.api.change_stream import emit_change
+from fichero_server.knowledge.mentions import sync_source_documents
 from fichero_server.api.auth import action_context, request_actor
 from fichero_server.api.main import (
     document_reader,
@@ -2769,8 +2770,8 @@ def _action_repoint_mention(
             (s.source_char_start, s.source_char_end) != (params.char_start, params.char_end)
             and not (s.model_extra or {}).get("mention_unanchored_reason"))
     ] + [corrected]
-    if params.document_id not in (target.source_document_ids or []):
-        target.source_document_ids = [*(target.source_document_ids or []), params.document_id]
+    sync_source_documents(source, removed_document_id=params.document_id)
+    sync_source_documents(target)
     for entity in (source, target):
         entity.updated_at = utc_now()
         db.save(entity)
@@ -2815,6 +2816,7 @@ def _action_respan_mention(
     supports = list(entity.source_supports)
     supports[index] = corrected
     entity.source_supports = supports
+    sync_source_documents(entity)
     if (start, end) != (params.char_start, params.char_end):
         _refuse_span(entity, params.document_id, params.char_start, params.char_end, ctx.actor)
     entity.updated_at = utc_now()
