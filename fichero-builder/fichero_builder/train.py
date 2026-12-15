@@ -1379,14 +1379,13 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     def hosted_run(cand: str) -> dict:
         """The candidate's whole Swift check on the hosted runners: pushed to its own branch, dispatched, read, the branch deleted."""
-        from fichero_builder import hosted_swift
         cic, h = hosted
         br = f"hosted-swift/{tid}"  # no workflow listens on this prefix: a push must not start tests.yml again
         if err := h.push(cand, br):
             return {"state": "error", "run_id": "", "failing": [], "new": [], "known": [], "tests": 0, "seconds": 0.0, "detail": f"push of {br} failed: {err}"}
         try:
             wait_s = cic.wait_min * 60 if deadline is None else min(cic.wait_min * 60, left() or 0)
-            return hosted_swift.check(h, cand, br, _base_red_cases(base), dispatch_ref=branch, wait_s=wait_s)
+            return hosted_swift.check(h, cand, branch, _base_red_cases(base), dispatch_ref=branch, wait_s=wait_s)
         finally:
             h.delete(br)
 
@@ -1481,12 +1480,15 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                         hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
                     side = threading.Thread(target=hosted_beside, daemon=True, name="hosted-swift")
                     side.start()
-            r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
-                 else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
+            r = None
+            try:
+                r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
+                     else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
+            finally:
+                if side:  # report mode: the hosted verdict goes in its own row beside the Mac's, and never changes the rung; a raising rung still frees the thread
+                    mac["ok"] = r.get("ok") if r else None
+                    mac_done.set()
             ran_on = scfg.build_remote
-            if side:  # report mode: the hosted verdict goes in its own row beside the Mac's, and never changes the rung
-                mac["ok"] = r.get("ok")
-                mac_done.set()
             if name == "build" and (b0 := (r.get("results") or [{}])[0]) and "incremental" in b0:  # the row says how long the build took and whether it reused the kept products
                 facts.last = {**facts.last, "build_s": b0.get("build_s"), "incremental": b0["incremental"]}
             if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote \
