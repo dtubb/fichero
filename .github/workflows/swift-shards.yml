@@ -1,0 +1,282 @@
+name: Swift shards
+
+# Spec: docs/contributor_manual/specs/harness/builder-throughput.md (local.throughput.hosted-swift-beside-the-macs).
+# A whole Swift check on hosted macOS runners, beside the iMac and the Pro: the builder dispatches it on a train candidate
+# (inputs `sha` and `ref`), polls the run and reads the result-* artifacts. Report-only on GitHub: it is never a required check.
+# build: build-for-testing once (DerivedData + SwiftPM cached per `ref`, so a candidate starts warm; source mtimes restored for
+#        unchanged blobs so a warm run is incremental; Xcode compilation caching on), enumerate the tests, split them by suite into
+#        SHARDS shards, upload the Products (tar, symlinks kept) and the shard lists.
+# shard: download the Products, test-without-building on its own shard, upload the .xcresult summary and the failing cases.
+#        The last shard runs FicheroTests minus every suite named in the other shards, so no test is lost to the split.
+run-name: swift-shards ${{ inputs.sha || github.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: the candidate commit to build and test (on the repository)
+        required: true
+      ref:
+        description: the train or branch name the cache is keyed by
+        required: true
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+env:
+  XCODE_MAJOR: '27'
+  SHARDS: '4'
+  CACHE_REF: ${{ inputs.ref || github.ref_name }}
+  CANDIDATE: ${{ inputs.sha || github.sha }}
+
+jobs:
+  build:
+    name: build (once)
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      DERIVED: ${{ github.workspace }}/.ci/DerivedData
+      PACKAGES: ${{ github.workspace }}/.ci/SourcePackages
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.CANDIDATE }}
+      - name: Select Xcode
+        run: |
+          echo "T_START=$(date +%s)" >> "$GITHUB_ENV"
+          app="$(ls -d /Applications/Xcode_${XCODE_MAJOR}*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$app/Contents/Developer"
+          xcodebuild -version
+          sysctl -n hw.ncpu hw.memsize
+      - name: SwiftPM cache
+        uses: actions/cache@v5
+        with:
+          path: .ci/SourcePackages
+          key: shards-spm-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: DerivedData cache
+        id: dd
+        uses: actions/cache/restore@v5
+        with:
+          path: .ci/DerivedData
+          key: shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
+          restore-keys: |
+            shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-
+            shards-dd-xcode${{ env.XCODE_MAJOR }}-
+      - name: Restore source mtimes for unchanged files
+        # A fresh checkout stamps every file with now, which makes Xcode rebuild everything. The manifest saved with the
+        # DerivedData holds (blob, mtime, path) per tracked file; a file whose blob is unchanged gets its old mtime back.
+        run: |
+          echo "T_RESTORED=$(date +%s)" >> "$GITHUB_ENV"
+          m=.ci/DerivedData/mtimes.txt
+          if [ -f "$m" ]; then
+            python3 - "$m" <<'PY'
+          import os, subprocess, sys
+          old = {}
+          for line in open(sys.argv[1], encoding="utf-8"):
+              blob, mt, path = line.rstrip("\n").split("\t", 2)
+              old[path] = (blob, int(mt))
+          out = subprocess.run(["git", "ls-files", "-s", "-z"], capture_output=True, check=True).stdout.decode()
+          same = changed = 0
+          for rec in out.split("\0"):
+              if not rec: continue
+              meta, path = rec.split("\t", 1)
+              blob = meta.split()[1]
+              o = old.get(path)
+              if o and o[0] == blob and os.path.exists(path):
+                  os.utime(path, (o[1], o[1]), follow_symlinks=False) if not os.path.islink(path) else None
+                  same += 1
+              else:
+                  changed += 1
+          print(f"mtimes restored for {same} files; {changed} new or changed")
+          PY
+          else
+            echo "no mtime manifest (cold cache)"
+          fi
+      - name: Build for testing (Dev Local, macOS)
+        run: |
+          set -o pipefail
+          t0=$(date +%s)
+          xcodebuild build-for-testing -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
+            -destination 'platform=macOS' -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$PACKAGES" \
+            -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES | tail -n 120
+          echo "BUILD_SECS=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+      - name: Enumerate and split the tests
+        run: |
+          set -o pipefail
+          xctestrun="$(ls "$DERIVED"/Build/Products/*.xctestrun | head -1)"
+          echo "xctestrun: $xctestrun"
+          mkdir -p shards
+          t0=$(date +%s)
+          xcodebuild test-without-building -xctestrun "$xctestrun" -destination 'platform=macOS' -only-testing:FicheroTests \
+            -enumerate-tests -test-enumeration-style flat -test-enumeration-format text \
+            -test-enumeration-output-path shards/enumerated.txt > shards/enumerate.log 2>&1 || { echo "enumerate failed"; tail -40 shards/enumerate.log; }
+          echo "enumerate took $(( $(date +%s) - t0 ))s"
+          head -5 shards/enumerated.txt 2>/dev/null || true
+          python3 - <<'PY'
+          import os, re, pathlib
+          n = int(os.environ["SHARDS"])
+          suites = set(); tests = 0
+          p = pathlib.Path("shards/enumerated.txt")
+          if p.exists():
+              for line in p.read_text(errors="replace").splitlines():
+                  parts = line.strip().split("/")
+                  if len(parts) >= 2 and parts[0] == "FicheroTests" and parts[1]:
+                      suites.add(parts[1]); tests += 1
+          source = "enumerate"
+          if len(suites) < 50:
+              source = "source-scan"; suites = set()
+              for f in pathlib.Path("fichero/Tests/Unit").rglob("*.swift"):
+                  txt = f.read_text(errors="replace")
+                  suites.update(re.findall(r"^(?:@\w+\s+)*(?:final\s+)?class\s+(\w+)\s*:\s*XCTestCase", txt, re.M))
+                  if "@Test" in txt or "@Suite" in txt:
+                      suites.update(re.findall(r"^(?:@[\w(). \"]+\s+)*(?:struct|final class|class|actor|enum)\s+(\w+)", txt, re.M))
+          ordered = sorted(suites)
+          buckets = [ordered[i::n] for i in range(n)]
+          for i, b in enumerate(buckets[:-1]):
+              pathlib.Path(f"shards/only-{i}.txt").write_text("".join(f"FicheroTests/{s}\n" for s in b))
+          skip = [s for b in buckets[:-1] for s in b]
+          pathlib.Path(f"shards/skip-{n-1}.txt").write_text("".join(f"FicheroTests/{s}\n" for s in skip))
+          msg = f"split source: {source}; suites: {len(ordered)}; enumerated test ids: {tests}; per shard: {[len(b) for b in buckets]}"
+          print(msg)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as s: s.write(f"- {msg}\n")
+          PY
+      - name: Pack the products
+        run: |
+          t0=$(date +%s)
+          du -sh "$DERIVED/Build/Products" || true
+          if command -v zstd >/dev/null; then
+            tar -C "$DERIVED/Build" -cf - Products | zstd -T0 -3 -q -o products.tar.zst
+          else
+            tar -C "$DERIVED/Build" -czf products.tar.zst Products
+          fi
+          ls -lh products.tar.zst
+          echo "PACK_SECS=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: products
+          path: products.tar.zst
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v6
+        with:
+          name: shards
+          path: shards/
+          retention-days: 3
+      - name: Write the mtime manifest
+        run: |
+          git ls-files -s -z | python3 -c '
+          import os, sys
+          out = open(sys.argv[1], "w", encoding="utf-8")
+          for rec in sys.stdin.buffer.read().decode().split("\0"):
+              if not rec: continue
+              meta, path = rec.split("\t", 1)
+              if os.path.isfile(path) and not os.path.islink(path):
+                  out.write(f"{meta.split()[1]}\t{int(os.stat(path).st_mtime)}\t{path}\n")
+          ' "$DERIVED/mtimes.txt"
+          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex"
+          du -sh "$DERIVED" || true
+      - name: Save DerivedData
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v5
+        with:
+          path: .ci/DerivedData
+          key: shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
+      - name: Times
+        if: always()
+        run: |
+          {
+            echo "### build job"
+            echo "- DerivedData cache hit: '${{ steps.dd.outputs.cache-hit }}' (matched key: '${{ steps.dd.outputs.cache-matched-key }}')"
+            echo "- cache restore + checkout: $(( ${T_RESTORED:-0} - ${T_START:-0} ))s"
+            echo "- build-for-testing: ${BUILD_SECS:-?}s"
+            echo "- pack: ${PACK_SECS:-?}s"
+            echo "- job so far: $(( $(date +%s) - ${T_START:-0} ))s"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  shard:
+    name: shard ${{ matrix.shard }}
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      DERIVED: ${{ github.workspace }}/.ci/DerivedData
+    steps:
+      - name: Select Xcode
+        run: |
+          echo "T_START=$(date +%s)" >> "$GITHUB_ENV"
+          app="$(ls -d /Applications/Xcode_${XCODE_MAJOR}*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$app/Contents/Developer"
+      # The source-shape tests read the app's sources (AppSource walks up from #filePath), so the shard needs the checkout
+      # at the same workspace path the build used.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.CANDIDATE }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: products
+      - uses: actions/download-artifact@v7
+        with:
+          name: shards
+          path: shards
+      - name: Unpack
+        run: |
+          mkdir -p "$DERIVED/Build"
+          if command -v zstd >/dev/null && zstd -t -q products.tar.zst 2>/dev/null; then
+            zstd -d -q -c products.tar.zst | tar -C "$DERIVED/Build" -xf -
+          else
+            tar -C "$DERIVED/Build" -xzf products.tar.zst
+          fi
+          rm -f products.tar.zst
+          echo "T_UNPACKED=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Test shard ${{ matrix.shard }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -o pipefail
+          xctestrun="$(ls "$DERIVED"/Build/Products/*.xctestrun | head -1)"
+          if [ -f "shards/only-$SHARD.txt" ]; then
+            sel=(); while IFS= read -r id; do [ -n "$id" ] && sel+=("-only-testing:$id"); done < "shards/only-$SHARD.txt"
+          else
+            sel=(-only-testing:FicheroTests); while IFS= read -r id; do [ -n "$id" ] && sel+=("-skip-testing:$id"); done < "shards/skip-$SHARD.txt"
+          fi
+          echo "selectors: ${#sel[@]}"
+          t0=$(date +%s)
+          rc=0
+          xcodebuild test-without-building -xctestrun "$xctestrun" -destination 'platform=macOS' \
+            -resultBundlePath "shard-$SHARD.xcresult" "${sel[@]}" > "xcodebuild-$SHARD.log" 2>&1 || rc=$?
+          echo "TEST_SECS=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+          grep -E "Failing tests:|^\s+[A-Za-z_]+\.[A-Za-z_]+.*\(\)$|Test run with|Executed [0-9]+ tests|\*\* TEST" "xcodebuild-$SHARD.log" | tail -80
+          echo "exit: $rc"
+          exit $rc
+      - name: Summary
+        if: always()
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          xcrun xcresulttool get test-results summary --path "shard-$SHARD.xcresult" --compact > "summary-$SHARD.json" 2>/dev/null || echo '{}' > "summary-$SHARD.json"
+          xcrun xcresulttool get test-results tests --path "shard-$SHARD.xcresult" --compact > "tests-$SHARD.json" 2>/dev/null || echo '{}' > "tests-$SHARD.json"
+          python3 - "summary-$SHARD.json" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, sys
+          s = json.load(open(sys.argv[1]))
+          print(f"### shard {os.environ['SHARD']}")
+          for k in ("result", "totalTestCount", "passedTests", "failedTests", "skippedTests", "expectedFailures"):
+              print(f"- {k}: {s.get(k)}")
+          print(f"- unpack: {int(os.environ.get('T_UNPACKED',0)) - int(os.environ.get('T_START',0))}s; tests: {os.environ.get('TEST_SECS','?')}s")
+          for f in s.get("testFailures", [])[:60]:
+              print(f"  - FAIL {f.get('testIdentifierString') or f.get('testName')}")
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: result-${{ matrix.shard }}
+          path: |
+            summary-${{ matrix.shard }}.json
+            tests-${{ matrix.shard }}.json
+            xcodebuild-${{ matrix.shard }}.log
+          retention-days: 7

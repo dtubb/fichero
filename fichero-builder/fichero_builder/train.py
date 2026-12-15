@@ -711,6 +711,16 @@ def _test_file(suite: str) -> str:
     return r.stdout.splitlines()[0].removeprefix("HEAD:") if r.returncode == 0 and r.stdout else ""
 
 
+def hosted_swift_setup(pinned, repo) -> tuple | None:
+    """`[ci].hosted_swift` of the pinned rules: (ci cfg, Hosted) when it is "report" or "rung", None when off (local.throughput.hosted-swift-beside-the-macs)."""
+    import tomllib
+
+    from fichero_builder import ci
+    f = Path(pinned) / "harness.toml"
+    cic = ci.load(tomllib.loads(f.read_text())) if f.is_file() else ci.Cfg()
+    return None if cic.hosted_swift == "off" else (cic, ci.Hosted(cic, str(repo)))
+
+
 def swift_base_run(run: Callable[[bool], dict], said: Callable[[], object]) -> dict:
     """The Swift tests on the base. A run that crashed the test host ("Test crashed with signal", no case judged) rebuilds the base clean
     once (`run(True)`: the runner's derived dir emptied) and runs again before the train gives up on it (train 171253)."""
@@ -1285,9 +1295,10 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     False with `infra` and `runner` in its facts (`rung(.., retry=True)` is the second try, on a runner the first one did not use).
     `guard_data`: head -> the guard DATA files the manager approved for that step (queue.guard_data_for), kept as the candidate's copy
     at `guards` (#7728)."""
-    from fichero_builder import check_tool, jail, journal, land_tool
+    from fichero_builder import check_tool, hosted_swift, jail, journal, land_tool, machines
     cfg = check_tool.load(pinned)
     REPO[0] = str(repo)
+    hosted = hosted_swift_setup(pinned, repo)
     base = base or land_tool.resolve_branch(repo, branch)  # a second train's base is the first one's candidate
     n = [0]
 
@@ -1366,6 +1377,19 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             check_tool._state_json_write(TRAIN_GREENS, dict(list(greens.items())[-TRAIN_GREENS_KEPT:]))
         return ok, said
 
+    def hosted_run(cand: str) -> dict:
+        """The candidate's whole Swift check on the hosted runners: pushed to its own branch, dispatched, read, the branch deleted."""
+        from fichero_builder import hosted_swift
+        cic, h = hosted
+        br = f"train/{tid}-swift"
+        if err := h.push(cand, br):
+            return {"state": "error", "run_id": "", "failing": [], "new": [], "known": [], "tests": 0, "seconds": 0.0, "detail": f"push of {br} failed: {err}"}
+        try:
+            wait_s = cic.wait_min * 60 if deadline is None else min(cic.wait_min * 60, left() or 0)
+            return hosted_swift.check(h, cand, br, _base_red_cases(base), dispatch_ref=branch, wait_s=wait_s)
+        finally:
+            h.delete(br)
+
     def rung_once(name, cand, only=(), retry=False):
         facts.last = {}
         check_tool.TRAIN_LIMIT.base = base  # the build keeps one derived dir across trains; the base's project file decides when it is cleaned
@@ -1442,9 +1466,23 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, rows_only=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7); the unit tests need no GUI proof (#6589), only ui-smoke does
+            side = None
+            if name == "swift-tests" and hosted and not only:
+                if hosted[0].hosted_swift == "rung" and hosted_swift.busy(scfg.machines, machines.room):
+                    res_h = hosted_run(cand)  # every Mac's build slots are taken: the hosted run is the rung
+                    hosted_swift.journal_row(res_h, tid, "rung")
+                    return hosted_swift.as_rung(res_h)
+                if hosted[0].hosted_swift == "report":
+                    box: dict = {}
+                    side = (threading.Thread(target=lambda: box.update(hosted_run(cand)), daemon=True, name="hosted-swift"), box)
+                    side[0].start()
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                  else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
             ran_on = scfg.build_remote
+            if side:  # report mode: the hosted verdict beside the Mac's, one row; it never changes the rung
+                side[0].join(max(0.0, (hosted[0].wait_min * 60) if deadline is None else left() or 0))
+                hosted_swift.journal_row(side[1] or {"state": "wait", "run_id": "", "new": [], "known": [], "tests": 0, "seconds": 0.0, "detail": "still running when the Mac finished"},
+                                         tid, "report", r.get("ok"))
             if name == "build" and (b0 := (r.get("results") or [{}])[0]) and "incremental" in b0:  # the row says how long the build took and whether it reused the kept products
                 facts.last = {**facts.last, "build_s": b0.get("build_s"), "incremental": b0["incremental"]}
             if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote \

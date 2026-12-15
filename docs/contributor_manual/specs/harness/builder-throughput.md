@@ -363,6 +363,19 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   where the result is made, so the report counts causes without reading `detail`. Test: owed, in the builder's train
   tests (one train of each cause).
 
+- `local.throughput.hosted-swift-beside-the-macs` [OK] (#7762) — hosted macOS runners are capacity beside the iMac and the Pro, never a
+  replacement. `.github/workflows/swift-shards.yml` (dispatch inputs `sha`, the candidate, and `ref`, the train or branch the cache is keyed
+  by; its push trigger stays for `trial/**`) builds the candidate once (DerivedData cached per `ref`, unchanged files' mtimes restored,
+  compilation cache on), splits the tests into four shards by suite (the last runs everything not named) and uploads `result-N`. The
+  key `[ci].hosted_swift = "off" | "report" | "rung"` (default off, `hosted_swift.py`): `report` runs it beside the swift-tests rung of a
+  train and journals one `ci` row `hosted-swift` (the verdict, the Mac's, `agreed`); `rung` makes it the swift-tests rung when no declared
+  Mac has a free build slot. The candidate is pushed to `train/<id>-swift` and the branch deleted after. The run's failing cases minus the
+  known reds of the base (`base-reds.json`, any spelling of a case) are the train's red; a run still queued or running at `[ci].wait_min`,
+  one that never showed up, a cancelled job, a failed build job or a shard without a result is held (`NOT RUN`), never red.
+  Measured (trial runs 49440687182 cold, 49450210117 and 49453197393 warm): a warm run is about 20 minutes, every test ran (9,498) with the
+  single job's failure set; expect about 3 hosted macOS slots free, not 5. Test: `fichero-builder/tests/test_hosted_swift.py` (a faked gh:
+  the dispatch arguments, the known-red subtraction, a queued or timed-out run is a wait).
+
 ## Later, if the metrics say so
 
 Not built now. Each has the number that would start it, read from `builder throughput` after 48 hours of Phases 0 to 3
@@ -373,6 +386,7 @@ and each adds a moving part.
 |---|---|---|
 | Trains and checks as detached runs that a re-exec adopts by run id | restart cost stays over 5 cut checks or 60 drain minutes a day with `drain_grace_s = 120` | measured cost today is 9 checks and 130 minutes in 5 days; Phase 0 removes the false blocks, and a train already resumes from its record |
 | One train an area at the same time (`local.train.areas-run-at-once`) | a non-Swift step's `train` to `landed` wait is over 30 min at the median behind a Swift train, with green share over 75% | needs the tip watch proven (Phase 2) |
+| Hosted Macs run a whole Swift check beside the iMac and the Pro | built: `local.throughput.hosted-swift-beside-the-macs`, behind `[ci].hosted_swift`; read `hosted-swift` rows' `agreed` and `seconds` before `rung` | warm run about 20 min (trial) |
 | Swift tests in shards on every Mac (`local.throughput.swift-tests-in-shards`) | the swift-tests rung is over 12 min at the median, or Swift trains wait over 10 min for a build tree, and two more Macs are runners | 4 to 8 min a run today; one build host |
 | Train rungs on hosted Linux (`[ci].train = "required"`, `local.ci.train-lands-on-green-checks`) | whole-tests plus security hold a runner over 8 h a day, and seven days of `report` rows agree | the rule that refuses `required` before agreement already exists |
 | A flakiness run for new and changed tests at the check | more than 5 new `flaky` entries a week come from tests under 7 days old | the list (Phase 1) shows whether new tests are the source |
