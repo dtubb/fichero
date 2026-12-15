@@ -87,13 +87,7 @@ extension RegionInteractionLayer {
             let reach = [Double(SelectionStyle.handleSide) / size.width * visible.width,
                          Double(SelectionStyle.handleSide) / size.height * visible.height]
             // An Expand tool takes a press anywhere over the selection; the edge is the one nearest the press on its axis.
-            let tool = windowState?.expandAxis
-            let inside = point[0] >= union[0] && point[0] <= union[0] + union[2]
-                && point[1] >= union[1] && point[1] <= union[1] + union[3]
-            let handle: Int
-            if let tool, inside { handle = BoxResize.expandHandle(at: point, of: union, axis: tool) }
-            else if let grabbed = BoxResize.grab(at: point, of: union, reach: reach) { handle = grabbed }
-            else { return false }
+            guard let handle = pressedHandle(at: point, union: union, reach: reach) else { return false }
             let boxes = picked.map { allBoxes[$0].bbox }
             resizeDrag = BoxResize.Drag(
                 index: picked[0], handle: handle, bbox: boxes[0], indices: picked, origins: boxes, live: boxes, start: point
@@ -114,6 +108,15 @@ extension RegionInteractionLayer {
             }
             return true
         }
+    }
+
+    /// The handle a press at `point` takes: with an Expand tool chosen, the edge nearest the press on its axis for a press
+    /// anywhere over `union`; otherwise the edge or corner grabbed.
+    private func pressedHandle(at point: [Double], union: [Double], reach: [Double]) -> Int? {
+        let inside = point[0] >= union[0] && point[0] <= union[0] + union[2]
+            && point[1] >= union[1] && point[1] <= union[1] + union[3]
+        if let tool = windowState?.expandAxis, inside { return BoxResize.expandHandle(at: point, of: union, axis: tool) }
+        return BoxResize.grab(at: point, of: union, reach: reach)
     }
 
     /// ⇧ fixes one axis by the drag's first direction (`segment-editor.expand-one-axis`); the boxes stay put until then.
