@@ -636,7 +636,8 @@ extension LibraryManager {
         }
     }
 
-    /// Load all data for a library (documents, searches, conversations, workflows)
+    /// Load all data for a library (documents, searches, conversations).
+    /// Workflows and comparisons load when a pane that shows them appears (#5228).
     func loadLibraryData(for library: LibraryReference) async {
         libraryManagerLogger.info("⏱ loadLibraryData entry — library: \(library.displayName)")
         guard !Task.isCancelled else { return }
@@ -706,7 +707,7 @@ extension LibraryManager {
     func loadComparisonHistoryForCurrentLibrary() async {
         guard FeatureManager.shared.isVisible(.modelComparison),
               let library = openLibraries.first(where: { $0.id == currentLibraryId }) else { return }
-        await library.modelComparisonStore.loadHistory()
+        await library.modelComparisonStore.loadHistoryIfNeeded()
     }
 }
 
