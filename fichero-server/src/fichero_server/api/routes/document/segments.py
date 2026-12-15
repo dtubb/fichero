@@ -4800,7 +4800,7 @@ def _invert_cut_words(before, after, ctx: ActionContext):
         return None
     return ("segment.uncut_words", {
         "made": after.get("made", {}), "replaced": after.get("replaced", []),
-        "order_entries": after.get("order_entries", []),
+        "order_entries": after.get("order_entries", []), "reading_ids": after.get("reading_ids", []),
     })
 
 
@@ -4828,6 +4828,7 @@ def _action_cut_words(db: Database, params: SegmentCutWordsParams, ctx: ActionCo
         _lines_are_vertical,
         direction_rungs,
     )
+    from fichero_server.api.routes.document.word_readings import word_reading
     from fichero_server.media import line_cut, line_join
 
     if not params.segment_ids:
@@ -4904,6 +4905,7 @@ def _action_cut_words(db: Database, params: SegmentCutWordsParams, ctx: ActionCo
     from fichero_server.models.geo import inside_polygon
 
     replaced_entries: list[dict] = []
+    word_readings: list[ContentRepresentation] = []
     for row, source_id, source, words in plans:
         children = [child for child in shapes if child.parent_segment_id == row.id and child.kind == "word"]
         machine = [child for child in children if (child.metadata or {}).get("cut_source") in MACHINE_CUT_SOURCES]
@@ -4936,15 +4938,20 @@ def _action_cut_words(db: Database, params: SegmentCutWordsParams, ctx: ActionCo
             db.save(word)
             made[word.id] = word.version
             cut_here.append(word.id)
+            line_reading = db.get(ContentRepresentation, source_id) if source_id else None
+            if line_reading is not None:
+                word_readings.append(word_reading(line_reading, word, line_reading.content[start:end]))
         _words_in_reading_sequence(db, row.pass_id, cut_here)
 
+    db.save_many(word_readings)
     touched = [*made, *replaced]
     spec = ChangeSpec(
         audit_id=audit_id,
         domains=["segment"],
         target_ids=touched,
         before=None,
-        after={"made": made, "replaced": replaced, "order_entries": replaced_entries},
+        after={"made": made, "replaced": replaced, "order_entries": replaced_entries,
+               "reading_ids": [made_reading.id for made_reading in word_readings]},
         emit_type="segment.created",
         segment_ids=touched,
         pass_ids=[rows[0].pass_id],
@@ -5190,6 +5197,8 @@ class SegmentUncutWordsParams(BaseModel):
     #: The machine's words it replaced, brought back with their order entries.
     replaced: list[str] = []
     order_entries: list[SegmentOrderEntryParams] = Field(default_factory=list)
+    #: The words' own readings the cut wrote, withdrawn with them (#7332).
+    reading_ids: list[str] = Field(default_factory=list)
 
 
 @action("segment.uncut_words", SegmentUncutWordsParams, domains=["segment"], undoable=False)
@@ -5217,6 +5226,10 @@ def _action_uncut_words(db: Database, params: SegmentUncutWordsParams, ctx: Acti
             actor=ctx.actor, audit_id=audit_id, sequence=db.next_forwarding_sequence(),
         ))
     remove_segment_entries(db, [word.id for word in made_rows])
+    for reading_id in params.reading_ids:
+        reading = db.get(ContentRepresentation, reading_id)
+        if reading is not None and reading.retracted_at is None:
+            db.save(reading.model_copy(update={"retracted_at": now}))
     restored = []
     for word_id in params.replaced:
         word = db.get(Segment, word_id)
