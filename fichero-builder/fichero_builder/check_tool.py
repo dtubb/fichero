@@ -1559,8 +1559,9 @@ def rerun_files(tree, dirs: tuple, ids: list[str], cfg: Config, timeout_s: float
     `place_anywhere` (local.reds.case-ids-are-placed): such a file is looked for in any dir of the tree (`placed`: {id file: its path
     from the root}, run engine-shaped), and one in no dir at all runs the whole dirs (`whole_for`); nothing is left unplaced."""
     root, runs, unplaced, by_dir, placed = Path(tree), [], [], {}, {}
-    for f in dict.fromkeys(i.split("::")[0] for i in ids):
-        if homes := case_homes(root, dirs, f):
+    homing = tuple(dict.fromkeys([*dirs, *(d for v in cfg.whole_tests.values() for d in ([v] if isinstance(v, str) else v) if not d.endswith(".py"))]))
+    for f in dict.fromkeys(i.split("::")[0] for i in ids):  # a test of any whole-tests dir is placed, not only of the diff's own dirs
+        if homes := case_homes(root, homing, f):
             by_dir.setdefault(homes[0][0], []).append(homes[0][1])
         elif (root / f).is_file():
             by_dir.setdefault("", []).append(f)

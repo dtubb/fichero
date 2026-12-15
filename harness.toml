@@ -210,7 +210,10 @@ daily_tests = [
 # 2026-11-08: the tree-scanning guardrail tests (they import scripts/_scan_files) each run when a batch touches what they scan
 # (the roots each passed to scan_rglob, recorded on a real run); five sat red on integration for hours because no batch edits them.
 [check.whole_tests]
-"fichero-builder/fichero_builder/" = "fichero-builder/tests"
+# velocity-fix/builder-suite-guard: any diff to the builder or to harness.toml runs the whole builder suite (five builder tests sat red on
+# integration for days because a harness.toml edit or a non-code builder file ran none of them)
+"fichero-builder/" = "fichero-builder/tests"
+"harness.toml" = "fichero-builder/tests"
 "docs/reference_manual/tool_references/" = [
   "fichero-server/tests/unit/scripts/test_check_capability_reference_current.py",
 ]
