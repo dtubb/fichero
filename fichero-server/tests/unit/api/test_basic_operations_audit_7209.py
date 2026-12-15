@@ -2,7 +2,8 @@
 
 Create folder, rename, move (into a folder and back to the root), copy, delete to Trash,
 Put Back, Empty Trash, import file and import folder: each one is asked through the route
-the app calls and read back from the database.
+the app calls and read back from the database. The second half runs the same operations through
+`POST /api/actions/invoke` and Undo, and checks the tree stays sound.
 """
 
 from fichero_server.models import DocType, Document
@@ -111,3 +112,172 @@ def test_import_file_makes_a_document_under_the_parent(client, db):
     assert r.status_code in (200, 201), r.text
     items = client.get(f"/api/documents?parent_id={folder['id']}").json()["items"]
     assert [d["name"] for d in items] and all(d["parent_id"] == folder["id"] for d in items)
+
+
+def _doc(db, name, parent=None, order=0, doc_type=DocType.folder):
+    doc = Document(name=name, doc_type=doc_type, parent_id=parent, sort_order=order)
+    db.save(doc)
+    return doc
+
+
+def _invoke(client, action, **params):
+    r = client.post("/api/actions/invoke", json={"name": action, "params": params})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _undo(client, audit_id):
+    r = client.post("/api/actions/audit/undo", json={"audit_ids": [audit_id]})
+    assert r.status_code == 200, r.text
+
+
+def _row(db, doc_id) -> Document:
+    return db.get(Document, doc_id)
+
+
+def test_create_makes_a_row_under_its_parent_and_undo_removes_it(client, db):
+    parent = _doc(db, "Parent")
+    made = _invoke(
+        client, "document.create", name="New", doc_type="folder", parent_id=parent.id
+    )
+    new_id = made["result"]["id"]
+    assert _row(db, new_id).parent_id == parent.id
+    _undo(client, made["audit_id"])
+    row = _row(db, new_id)
+    assert row is None or row.deleted_at is not None
+
+
+def test_rename_changes_the_name_only_and_undo_restores_it(client, db):
+    parent = _doc(db, "Parent")
+    item = _doc(db, "Old", parent.id, 3, DocType.file)
+    done = _invoke(client, "document.update", doc_id=item.id, update={"name": "New"})
+    row = _row(db, item.id)
+    assert (row.name, row.parent_id, row.sort_order) == ("New", parent.id, 3)
+    _undo(client, done["audit_id"])
+    assert _row(db, item.id).name == "Old"
+
+
+def test_duplicate_deep_copies_beside_the_original_and_undo_removes_the_copy(
+    client, db
+):
+    parent = _doc(db, "Parent")
+    folder = _doc(db, "Folder", parent.id)
+    _doc(db, "Inside", folder.id, 0, DocType.file)
+    done = _invoke(client, "document.duplicate", doc_id=folder.id)
+    copy_id = done["result"]["id"]
+    assert copy_id != folder.id
+    assert _row(db, copy_id).parent_id == parent.id
+    assert [c.name for c in db.query(Document, parent_id=copy_id)] == ["Inside"]
+    assert [c.name for c in db.query(Document, parent_id=folder.id)] == ["Inside"], (
+        "original untouched"
+    )
+    _undo(client, done["audit_id"])
+    copy = _row(db, copy_id)
+    assert copy is None or copy.deleted_at is not None
+
+
+def test_delete_trashes_the_subtree_put_back_and_undo_return_it(client, db):
+    folder = _doc(db, "Folder")
+    inside = _doc(db, "Inside", folder.id, 0, DocType.file)
+    done = _invoke(client, "document.delete", doc_id=folder.id)
+    assert (
+        _row(db, folder.id).deleted_at is not None
+        and _row(db, inside.id).deleted_at is not None
+    )
+    r = client.post(f"/api/documents/{folder.id}/restore")
+    assert r.status_code == 200, r.text
+    assert (
+        _row(db, folder.id).deleted_at is None
+        and _row(db, inside.id).deleted_at is None
+    )
+    done = _invoke(client, "document.delete", doc_id=folder.id)
+    _undo(client, done["audit_id"])
+    assert _row(db, folder.id).deleted_at is None
+
+
+def test_move_changes_the_parent_only_and_undo_returns_it(client, db):
+    a, b = _doc(db, "A"), _doc(db, "B")
+    item = _doc(db, "Item", a.id, 2, DocType.file)
+    done = _invoke(client, "document.move", doc_id=item.id, parent_id=b.id)
+    assert _row(db, item.id).parent_id == b.id
+    r = client.get(f"/api/documents/{item.id}/parent")
+    assert r.status_code == 200 and r.json()["id"] == b.id
+    _undo(client, done["audit_id"])
+    assert _row(db, item.id).parent_id == a.id
+
+
+def test_move_into_its_own_subtree_is_refused_and_changes_nothing(client, db):
+    outer = _doc(db, "Outer")
+    inner = _doc(db, "Inner", outer.id)
+    r = client.post(
+        "/api/actions/invoke",
+        json={
+            "name": "document.move",
+            "params": {"doc_id": outer.id, "parent_id": inner.id},
+        },
+    )
+    assert r.status_code == 400, r.text
+    assert _row(db, outer.id).parent_id is None
+
+
+def test_open_reads_the_row_and_its_children_in_order(client, db):
+    folder = _doc(db, "Folder")
+    for i, n in enumerate(["b", "a", "c"]):
+        _doc(db, n, folder.id, i, DocType.file)
+    assert client.get(f"/api/documents/{folder.id}").json()["name"] == "Folder"
+    kids = client.get(f"/api/documents/{folder.id}/children").json()
+    kids = kids["items"]
+    assert [k["name"] for k in kids] == ["b", "a", "c"]
+
+
+def test_open_a_missing_id_is_404(client):
+    assert client.get("/api/documents/not-there").status_code == 404
+
+
+def test_search_with_an_empty_query_answers_with_no_results_and_a_named_query_answers(
+    client, db
+):
+    _doc(db, "Findable", None, 0, DocType.file)
+    r = client.post("/api/search", json={"query": ""})
+    assert r.status_code == 200, r.text
+    assert r.json()["results"] == [], "an empty query returns no results"
+    r = client.post("/api/search", json={"query": "Findable"})
+    assert r.status_code == 200, r.text
+
+
+# ---- database integrity (#7209 item 3): run by the nightly gate, which runs the whole engine suite -------------
+
+
+def _assert_tree_sound(db):
+    rows = db.all(Document)
+    ids = [r.id for r in rows]
+    assert len(ids) == len(set(ids)), "every document id is unique"
+    known = set(ids)
+    orphans = [
+        r.name for r in rows if r.parent_id is not None and r.parent_id not in known
+    ]
+    assert orphans == [], f"a parent_id that names no row: {orphans}"
+    by_id = {r.id: r for r in rows}
+    for r in rows:
+        seen, cur = set(), r
+        while cur.parent_id is not None:
+            assert cur.id not in seen, f"parent cycle through {r.name}"
+            seen.add(cur.id)
+            cur = by_id[cur.parent_id]
+
+
+def test_a_run_of_every_basic_operation_leaves_no_orphan_duplicate_id_or_cycle(
+    client, db
+):
+    a, b = _doc(db, "A"), _doc(db, "B")
+    item = _doc(db, "Item", a.id, 0, DocType.file)
+    inner = _doc(db, "Inner", a.id)
+    _doc(db, "Leaf", inner.id, 0, DocType.file)
+    _invoke(client, "document.update", doc_id=item.id, update={"name": "Renamed"})
+    _invoke(client, "document.move", doc_id=item.id, parent_id=b.id)
+    _invoke(client, "document.duplicate", doc_id=a.id)
+    gone = _invoke(client, "document.delete", doc_id=b.id)
+    _assert_tree_sound(db)
+    _undo(client, gone["audit_id"])
+    _assert_tree_sound(db)
+    assert db.all(Document), "the run leaves rows to check"
