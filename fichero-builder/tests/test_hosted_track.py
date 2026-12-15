@@ -175,3 +175,12 @@ def test_two_non_app_steps_are_below_hosted_min_steps_even_when_an_app_step_wait
 
 def test_with_the_track_off_no_hosted_train_boards(world, monkeypatch):
     assert len(_hosted_world(world, monkeypatch, mode="off")) == 1
+
+
+def test_app_only_waiting_steps_boarded_nowhere_by_the_hosted_track_raise_no_train_stuck_alert(world, monkeypatch):
+    told = []
+    monkeypatch.setattr(queue, "STUCK_TOLD", [""])
+    monkeypatch.setattr(queue, "alert", lambda *a, **k: told.append(a))
+    calls = _hosted_world(world, monkeypatch, app=("3", "4", "5"), waiting=("3", "4", "5"))
+    assert [c for c in calls if c[2]] == []
+    assert not [a for a in told if a[1] == "train-stuck"]
