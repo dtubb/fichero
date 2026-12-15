@@ -34,7 +34,8 @@ def test_every_behaviour_is_in_exactly_one_build_order_step():
     defined, placed, _, _ = _spec()
     assert defined, "no behaviours found"
     assert len(placed) == len(set(placed)), "a behaviour is placed in two steps"
-    assert set(placed) == defined
+    assert defined <= set(placed), "a behaviour of this file is in no step"
+    # The Build order also places ids of the slice files and open issues (#5906); only this file's own are pinned here.
 
 
 def test_behaviour_tests_table_matches_the_behaviours():
