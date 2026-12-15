@@ -1706,7 +1706,7 @@ async def model_candidates(
     period: Optional[str] = None,
     worth_only: bool = False,
     q: Optional[str] = None,
-    bookmark_keys: Optional[list[str]] = Query(default=None, alias="keys", description="Only the cards with these bookmark keys (the key an add by address answers)"),
+    bookmark_keys: Optional[list[str]] = Query(default=None, alias="keys", max_length=50, description="Only the cards with these bookmark keys (the key an add by address answers), 50 at most"),
     library_path: Optional[str] = Depends(optional_library_path),
 ) -> ModelCandidateList:
     """Every candidate for a step's job (a reader's by default; any job a card can name, #5619) for these scripts
@@ -1725,7 +1725,7 @@ async def model_candidates(
     too, the person's to choose with no rule rank: a line step reads Kraken's lines with them, as the bake-off
     counts them. With none, `period` is the open project's saved one (#7085). A card whose script, language, material and
     period all fit the project is never cut by the per-tier cap of `worth_only`; `worth_only=false` is Show All Models, and
-    `q` keeps the candidates whose name, id or short name contains it (any case). `keys` (repeated) keeps the cards with those
+    `q` keeps the candidates whose name, id or short name contains it (any case). `keys` (repeated, 50 at most) keeps the cards with those
     bookmark keys, each as it stands in the whole list (its rank, its place); an unknown key matches nothing. Refused (422), in words, for an unknown
     script, language, material or job."""
     from starlette.concurrency import run_in_threadpool

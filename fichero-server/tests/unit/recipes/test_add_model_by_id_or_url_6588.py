@@ -99,3 +99,10 @@ def test_the_candidates_list_answers_only_the_card_of_a_named_bookmark_key(clien
     assert named["items"] == [i for i in everything if i["bookmark_key"] == key]
     assert [i["bookmark_key"] for i in named["items"]] == [key] and named["count"] == 1
     assert listed(keys=["acme/unknown"])["items"] == []
+
+
+def test_more_than_fifty_keys_are_refused(client, store):
+    """#7239: the `keys` list is bounded; a longer one is refused (422)."""
+    asked = {"scripts": "Latn", "languages": "es", "worth_only": "false"}
+    assert client.get("/api/recipes/candidates", params={**asked, "keys": [f"acme/m{i}" for i in range(50)]}).status_code == 200
+    assert client.get("/api/recipes/candidates", params={**asked, "keys": [f"acme/m{i}" for i in range(51)]}).status_code == 422
