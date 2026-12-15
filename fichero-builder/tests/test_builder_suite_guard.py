@@ -200,3 +200,15 @@ def test_the_suite_runs_with_the_ladders_clean_env_never_the_loops_own(monkeypat
     env = seen["env"]
     assert "CLAUDE_CODE_OAUTH_TOKEN" not in env and env["HOME"] != "/the/loops/home" and env["PYTHONPATH"] == "."
     assert env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] == "1" and seen["cwd"] == ROOT / "fichero-builder"
+
+
+def test_the_suite_runs_under_umask_022_whatever_the_loops_umask(monkeypatch, tmp_path):
+    """Under the loop's umask 002 the journal and folders a test makes were group-writable, and the land tool's ownership checks
+    refused them: every `builder landed` test was red only in the canary. A train's jailed run gets sudo's 022."""
+    import tempfile
+    from fichero_builder import builder_suite
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    seen = {}
+    monkeypatch.setattr(builder_suite.subprocess, "run", lambda argv, **k: seen.update(k) or subprocess.CompletedProcess(argv, 0, "", ""))
+    builder_suite.run_suite(ROOT)
+    assert seen["umask"] == 0o022

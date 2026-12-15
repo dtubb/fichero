@@ -34,7 +34,8 @@ def run_suite(tree) -> tuple[int, str]:
     env = check_tool._env(tree, check_tool.load(Path(tree)), {"PYTHONPATH": "."})
     try:
         r = subprocess.run([sys.executable, "-I", "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE"],
-                           cwd=Path(tree) / "fichero-builder", capture_output=True, text=True, timeout=SUITE_TIMEOUT_S, env=env)
+                           cwd=Path(tree) / "fichero-builder", capture_output=True, text=True, timeout=SUITE_TIMEOUT_S, env=env,
+                           umask=0o022)  # the loop's 002 made the tests' journals group-writable; a jailed train run gets sudo's 022
     except subprocess.TimeoutExpired:
         return 1, f"the suite passed {SUITE_TIMEOUT_S} s"
     return r.returncode, r.stdout + r.stderr
