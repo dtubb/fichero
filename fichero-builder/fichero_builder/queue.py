@@ -5031,7 +5031,8 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         _mark("rules-slots-publish")
         if root:
             _safe(reload_rules, root)  # #6589
-            measured, tick_at = (time.time() - tick_at if tick_at else 0.0), time.time()  # #7760: the real gap between ticks, not the sleep
+            t = time.time()
+            measured, tick_at = (t - tick_at if tick_at else 0.0), t  # #7760: the real gap between ticks, not the sleep
             _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured))
             _safe(check_stall)  # after the probe: it reads the runners' rows
             _safe(machines_tick, root)
