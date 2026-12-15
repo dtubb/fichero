@@ -184,3 +184,19 @@ def test_run_on_base_uses_the_ladders_scratch_tree_and_drops_it(monkeypatch, tmp
     monkeypatch.setattr(builder_suite, "run_suite", lambda tree: (0, "ok"))
     assert builder_suite.run_on_base(tmp_path, "abc") == (0, "ok")
     assert calls == [("make", "abc", False), ("drop", str(tmp_path))]
+
+
+def test_the_suite_runs_with_the_ladders_clean_env_never_the_loops_own(monkeypatch, tmp_path):
+    """The base canary ran the suite with the loop's whole environment: its CLAUDE_CODE_OAUTH_TOKEN and real HOME reached every test
+    (test_worker_cli asserts the token is not in os.environ). It gets the env a train's pytest rung gets."""
+    import tempfile
+    from fichero_builder import builder_suite
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "loop-SECRET")
+    monkeypatch.setenv("HOME", "/the/loops/home")
+    seen = {}
+    monkeypatch.setattr(builder_suite.subprocess, "run", lambda argv, **k: seen.update(k) or subprocess.CompletedProcess(argv, 0, "", ""))
+    assert builder_suite.run_suite(ROOT) == (0, "")
+    env = seen["env"]
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in env and env["HOME"] != "/the/loops/home" and env["PYTHONPATH"] == "."
+    assert env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] == "1" and seen["cwd"] == ROOT / "fichero-builder"
