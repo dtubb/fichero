@@ -44,8 +44,14 @@ jobs:
       MODE: ${{ matrix.mode }}
       SHA: ${{ inputs.sha }}
       BASE: ${{ inputs.base }}
-      FILES: ${{ matrix.mode == 'base' && inputs.owed || inputs.paths }}
+      OWED: ${{ inputs.owed }}
+      PATHS: ${{ inputs.paths }}
     steps:
+      - name: Choose the files of this leg
+        run: |
+          # no `a && b || c` in the expression language: an empty owed list would fall through to paths
+          if [[ "$MODE" == base ]]; then f="$OWED"; else f="$PATHS"; fi
+          echo "FILES=$f" >> "$GITHUB_ENV"
       - name: Check the inputs
         run: |
           for v in "$SHA" "$BASE"; do
