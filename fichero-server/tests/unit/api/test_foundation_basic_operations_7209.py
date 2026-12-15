@@ -141,11 +141,13 @@ def test_search_with_an_empty_query_answers_with_no_results_and_a_named_query_an
 def test_import_of_a_file_makes_one_document_under_the_parent(client, db):
     parent = _doc(db, "Parent")
     r = client.post(
-        f"/api/documents/import?parent_id={parent.id}",
-        files={"file": ("note.txt", b"hello", "text/plain")},
+        f"/api/documents/import-batch?parent_id={parent.id}",
+        files=[("files", ("note.txt", b"hello", "text/plain"))],
     )
-    assert r.status_code in (200, 201), r.text
-    assert _row(db, r.json()["id"]).parent_id == parent.id
+    assert r.status_code == 200, r.text
+    documents = r.json()["documents"]
+    assert len(documents) == 1
+    assert _row(db, documents[0]["id"]).parent_id == parent.id
 
 
 # ---- database integrity (#7209 item 3): run by the nightly gate, which runs the whole engine suite -------------
