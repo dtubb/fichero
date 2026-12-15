@@ -37,11 +37,11 @@ import tomllib
 from concurrent.futures import ThreadPoolExecutor
 import types
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, remote_lane, tip_watch, train, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, jail, journal, land_tool, models, nightly, remote_lane, safety, tip_watch, train, watcher, work, worker_cli
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -305,7 +305,7 @@ def train_overdue() -> list[str]:
                  if t.name.startswith(f"train-{tid}-") and t.ident in frames}  # it joins: the one that hangs is named
         keys = [x["key"] for x in spec]
         res = train.Result(id=tid, steps=keys, again=keys, result="timeout")
-        journal.append("train", id=tid, steps=keys, result="timeout", again=keys, seconds=round(_now() - t0, 1), stack=stack, rung_stacks=rungs,
+        journal.append("train", id=tid, steps=keys, result="timeout", cause="timeout", again=keys, seconds=round(_now() - t0, 1), stack=stack, rung_stacks=rungs,
                        detail=f"the loop timed out the train thread {th.name}: alive past {TRAIN[0].max_run_min:g} min with no verdict")
         alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict (its thread hung; the loop "
               f"timed it out); its {len(keys)} step(s) wait for the next train", str(journal.path()), [])
@@ -1428,6 +1428,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 else:  # no follow helped: back to queued without a row per tick
                     s["state"] = "queued"
                     store(lane)
+                if first and rules_newer_follow(e, getattr(procs, "root", "") or ""):  # local.safe.follow-before-refuse: no alert
+                    return True
                 if first:  # one follow and one alert per head, not one per tick
                     got = _follow_now(getattr(procs, "root", "") or "")
                     alert(lane["id"], s["step"], f"the loop's code refuses the rules ({str(e)[:150]}); the step waits queued (follow: {got or 'none'})", str(journal.path()), [])
@@ -1551,6 +1553,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         try:
             return procs.chain(lane, s, stage_cb)
         except Exception as e:  # noqa: BLE001 - one lane's bug is that lane's error, never the loop's death (2026-11-03: an AttributeError killed it on every ladder)
+            if rules_newer_follow(e, getattr(procs, "root", "") or ""):  # local.safe.follow-before-refuse: the new process checks it
+                return {"ok": False, "kind": "rules-newer", "why": str(e)[:300]}
             journal.append("loop", state="lane-error", lane=lane["id"], step=s["step"], detail=traceback.format_exc()[-1500:])
             return {"ok": False, "kind": "error", "why": f"{type(e).__name__}: {e}", "crash": True}  # the builder's bug: no environment retry
     if back is None and fut is None and s["state"] == "done" and not s.get("train_cleared") and train_on(procs) and procs.premerge is not None:
@@ -1578,7 +1582,11 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     elif chains is None:
         r = chain()
     elif fut is None:
-        if DRAIN[0]:  # new code waits: no new chain starts, so the loop can re-exec between chains
+        if DRAIN[0] and DRAIN_GRACE_S[0] is not None:  # local.safe.drain-has-a-short-clock: queued checks still start under the grace
+            DRAIN_SINCE[0] = DRAIN_SINCE[0] or time.time()
+            if time.time() - DRAIN_SINCE[0] >= DRAIN_GRACE_S[0]:
+                return True  # the re-exec comes at the end of this tick; the check starts on the new code
+        elif DRAIN[0]:  # new code waits: no new chain starts, so the loop can re-exec between chains
             DRAIN_SINCE[0] = DRAIN_SINCE[0] or time.time()
             if time.time() - DRAIN_SINCE[0] < DRAIN_MAX_S:
                 if lane.get("drain_head") != s.get("head"):  # one row per head: the wait is visible (2026-11-11: ux's retry and done sat 5 h with no row)
@@ -1636,6 +1644,11 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if (ran := getattr(f, "head", h0)) != h0:  # the chain ran on an OLDER head: a `builder done` at a newer one cancelled it. It ends silently: no alert, no tell, no finding (manager 2026-11-03)
             journal.append("queue", lane=lane["id"], step=s["step"], state="stale-result", detail=f"the check of {ran[:9]} was cancelled by {h0[:9]}: dropped without a word")
             return True
+    if r.get("kind") == "rules-newer":  # local.safe.follow-before-refuse: the step waits for its check, which the followed code runs
+        s["state"] = "done"
+        s.pop("settling", None)
+        store(lane, expect=(s["step"], h0))
+        return True
     # the ONE claim of the chain's outcome: a compare-and-set of (step, head) under the queue lock. Every write a chain makes to the step
     # is `store(expect=...)` (the stage callbacks above, this claim); after it the step is `settling`, which `builder done` refuses, so no
     # outcome below (landed, blocked, a fix brief) can overwrite a newer head, and no unlocked read decides anything (review -92/-94/-96).
@@ -3863,13 +3876,13 @@ def _choose_area(waiting: list, base_tid: str, procs: Procs) -> tuple[str, list]
     return pick, groups[pick]
 
 
-def _follow_now(root) -> str:
+def _follow_now(root, why: str = "") -> str:
     """One follow of the landed builder code at once (`follow.now` lifts the [loop].follow_min_s hold); the loop then re-execs at its next tick."""
     if not root:
         return ""
     (journal.STATE / "follow.now").touch()
     FOLLOWED_AT[0] = time.time()
-    got = follow_landed(root)
+    got = follow_landed(root, why=why)
     FOLLOWED[0] = FOLLOWED[0] or got.startswith("followed")
     return got
 
@@ -4088,7 +4101,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 # local.speed.train-follows-code-on-a-rules-error: the rules do not load (an unknown key, a bad value): the landed builder code
                 # is followed now, whatever [loop].follow_min_s says, and the train starts once more; a second failure is the one alert below
                 followed = _follow_now(getattr(procs, "root", "") or "")
-                journal.append("train", id=tid, steps=[x["key"] for x in spec], result="rules-error", detail=str(e)[:300], followed=followed)
+                journal.append("train", id=tid, steps=[x["key"] for x in spec], result="rules-error", cause="infra", detail=str(e)[:300], followed=followed)
                 res = procs.train_run(spec, tid, **kw)
             if tid in ABANDONED:  # #7726: the loop timed this train out; what its thread says now changes nothing
                 journal.append("train", id=tid, state="train-late-result", detail=f"{tid} ended after the loop timed it out: its result is ignored")
@@ -4098,13 +4111,14 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 return
             config_error = rules_error(e)
             # 2026-11-28: "PermissionError: [Errno 1] Operation not permitted" said neither where nor what: the row has both now
-            journal.append("train", id=tid, steps=[x["key"] for x in spec], result="error", detail=f"{type(e).__name__}: {e}"[:500],
+            journal.append("train", id=tid, steps=[x["key"] for x in spec], result="error", cause="infra", detail=f"{type(e).__name__}: {e}"[:500],
                            path=str(getattr(e, "filename", "") or ""), traceback=traceback.format_exc()[-3000:])
             alert("-", "train", f"the merge train {tid} could not run: {type(e).__name__}: {e}"[:300], str(journal.path()), [])
             res = train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec], result="error")
         else:
             held = owed_held(res, spec)  # local.train.whole-tests-against-base: a step held for its owed tests is not landed
             journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=[k for k in res.landed if k not in held],
+                           cause=train.cause(res.result, res.why or (res.bisect or [""])[-1], res.base_red),
                            **({"owed_not_run": held} if held else {}),
                            back=res.back, again=res.again, bisect=res.bisect, extra_runs=res.extra_runs, seconds=round(_now() - t0, 1),
                            size=size, left=left, **ar, **({"ci": res.ci} if res.ci else {}), **({"aside": res.aside} if res.aside else {}),
@@ -4119,7 +4133,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 TRAIN_THREAD[0].join(5)
             under = TRAIN_DONE.get(base_tid)
             if under is None or under.back or under.again or under.result not in ("green",):
-                journal.append("train", id=tid, steps=res.steps, result="cancelled", detail=f"cancelled: its base did not land ({base_tid}: "
+                journal.append("train", id=tid, steps=res.steps, result="cancelled", cause="conflict" if under is not None and under.result == "conflict" else ("new-red" if under is not None and under.result == "red" else "infra"), detail=f"cancelled: its base did not land ({base_tid}: "
                                f"{under.result if under else 'no result'})")
                 res = train.Result(id=tid, steps=res.steps, again=list(res.steps), result="cancelled")
         TRAIN_DONE[tid] = res
@@ -4401,7 +4415,9 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
                     cur = next((x for x in load() if x["id"] == lane["id"]), None)
                     if cur is not None:
                         clean_up(cur, procs.cleanup_ref, procs.drop_index)
-        except Exception:  # noqa: BLE001 - the same for the tick's own work on a lane: a row, and the other lanes still tick
+        except Exception as e:  # noqa: BLE001 - the same for the tick's own work on a lane: a row, and the other lanes still tick
+            if rules_newer_follow(e, getattr(procs, "root", "") or ""):  # local.safe.follow-before-refuse
+                continue
             journal.append("loop", state="lane-error", lane=lane["id"], detail=traceback.format_exc()[-1500:])
             out(f"{lane['id']}: lane error (journal row lane-error); the loop goes on")
     _mark("alerts")
@@ -4460,7 +4476,8 @@ WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this proce
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them
 
 
-PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "silent_minutes", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "lanes_max", "lanes_min")  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
+PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "silent_minutes", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "lanes_max", "lanes_min",
+                 "follow_before_refuse", "drain_grace_s", "canary", "canary_min", "good_after_min", "throughput_row")  # #7762 Phase 0  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
 def code_mark(root="") -> tuple:
@@ -4497,6 +4514,8 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
     try:
         cfg = check_tool.load(check_tool.pinned_root(root))
     except (OSError, ValueError, TypeError, tomllib.TOMLDecodeError) as e:  # the running loop keeps the last count and says so, once
+        if rules_newer_follow(e, root):  # local.safe.follow-before-refuse: the last good count stands, no row; the new process counts
+            return work.SLOTS[0]
         if SLOT_WHY[0] != ("refused", str(e)[:200]):
             SLOT_WHY[0] = ("refused", str(e)[:200])
             journal.append("slots", state="slots-cfg-refused", slots=work.SLOTS[0], detail=f"[check] does not read: {e}"[:300])
@@ -4785,6 +4804,78 @@ def apply_loop_cfg(cfg: dict) -> None:
     LANES_MAX[0] = int(cfg.get("lanes_max", 0))
     LANES_MIN[0] = int(cfg.get("lanes_min", 1))
     STACK_DEPTH[0] = min(1, int(cfg.get("stack_depth", 0)))  # one step stacks on one
+    FOLLOW_BEFORE_REFUSE[0] = bool(cfg.get("follow_before_refuse", False))
+    DRAIN_GRACE_S[0] = float(cfg["drain_grace_s"]) if cfg.get("drain_grace_s") is not None else None
+    CANARY[0] = str(cfg.get("canary", "off") or "off")
+    CANARY_MIN[0] = float(cfg.get("canary_min", 30))
+    GOOD_AFTER_MIN[0] = float(cfg.get("good_after_min", 60))
+    THROUGHPUT_ROW[0] = bool(cfg.get("throughput_row", False))
+
+
+# builder throughput Phase 0 (#7762): each [loop] key unset = today's behaviour
+FOLLOW_BEFORE_REFUSE: list = [False]  # local.safe.follow-before-refuse
+DRAIN_GRACE_S: list = [None]  # local.safe.drain-has-a-short-clock: None = DRAIN_MAX_S and today's wait for no chain running
+CANARY: list = ["off"]  # local.safe.canary-reverts: "off", "alert" or "revert"
+CANARY_MIN: list = [30.0]
+GOOD_AFTER_MIN: list = [60.0]  # local.safe.known-good-sha
+THROUGHPUT_ROW: list = [False]  # local.throughput.before-after-report: one `throughput` row at local midnight
+FOLLOW_LOCK = threading.Lock()  # chains in threads may all meet the newer rules at once: one follow at a time
+NEWER_KNOWS = "a NEWER builder knows them"  # check_tool.newer_code_knows's words
+
+
+def rules_newer_follow(e: BaseException, root) -> bool:
+    """local.safe.follow-before-refuse: with [loop].follow_before_refuse, rules that do not load on this code but that the landed
+    builder code knows (check_tool.newer_code_knows said so) are followed first: True when this process followed (or already did) and
+    re-execs at once, so the caller refuses nothing (no lane-error row, no blocked step, no alert, no slots row). False: refuse as today."""
+    if not (FOLLOW_BEFORE_REFUSE[0] and root and rules_error(e) and NEWER_KNOWS in str(e)):
+        return False
+    with FOLLOW_LOCK:
+        if FOLLOWED[0]:
+            return True
+        got = _follow_now(root, why="rules-newer")
+    return got.startswith("followed")
+
+
+WATCH: list = [None]  # this process's safety.Watch: a re-exec opens a new canary window
+
+
+def safety_tick(root, took: float, now: float | None = None) -> list[str]:
+    """One tick of the known-good recorder and the canary; what tripped now. A step waits when a lane's cursor step is `done` or `train`."""
+    if WATCH[0] is None or WATCH[0].root != str(root):
+        WATCH[0] = safety.Watch(root, now=now)
+    waiting = any(x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in ("done", "train") for x in load())
+    return WATCH[0].tick(took, waiting, now=now, mode=CANARY[0], canary_min=CANARY_MIN[0], good_after_min=GOOD_AFTER_MIN[0], alert=alert)
+
+
+THROUGHPUT_THREAD: list = [None]
+
+
+def throughput_row_when_due(today: str = "") -> str:
+    """local.throughput.before-after-report: with [loop].throughput_row, one `throughput` row for yesterday after local midnight,
+    computed on a thread of its own (it reads the day's journal); the state dir's `throughput.last` keeps it to one a day. '' or the day."""
+    if not THROUGHPUT_ROW[0]:
+        return ""
+    today = today or time.strftime("%Y-%m-%d")
+    f = journal.STATE / "throughput.last"
+    try:
+        last = f.read_text().strip()
+    except OSError:
+        last = ""
+    day = (datetime.strptime(today, "%Y-%m-%d").date() - timedelta(days=1)).isoformat()
+    if last >= day or (THROUGHPUT_THREAD[0] is not None and THROUGHPUT_THREAD[0].is_alive()):
+        return ""
+    f.write_text(day + "\n")
+    from fichero_builder import throughput
+    THROUGHPUT_THREAD[0] = threading.Thread(target=_safe, args=(throughput.daily_row, day), daemon=True, name="throughput-row")
+    THROUGHPUT_THREAD[0].start()
+    return day
+
+
+def drain_grace_over(now: float | None = None) -> bool:
+    """local.safe.drain-has-a-short-clock: [loop].drain_grace_s is set and the drain has lasted that long: running chains no longer
+    hold the re-exec (their steps go again from queue.json); unset, False always (today: the re-exec waits for no chain running)."""
+    g = DRAIN_GRACE_S[0]
+    return g is not None and bool(DRAIN_SINCE[0]) and (time.time() if now is None else now) - DRAIN_SINCE[0] >= g
 
 
 def restart_due(mark: tuple, root, chains, builds=(), followed: bool = False) -> bool:
@@ -4793,7 +4884,7 @@ def restart_due(mark: tuple, root, chains, builds=(), followed: bool = False) ->
     After a follow (`followed`) only a dev build holds it: the chains' steps go again from queue.json, and the old process meanwhile
     read the landed rules with older code (2026-11-25 21:2x-21:39, alerts 1938-1948: every check refused "unknown rules" while
     nine busy lanes kept the quiet tick from coming)."""
-    chain_runs = not followed and any(not f.done() for k, f in (chains or {}).items() if k != "pool")
+    chain_runs = not followed and not drain_grace_over() and any(not f.done() for k, f in (chains or {}).items() if k != "pool")
     return code_mark(root) != mark and not chain_runs and not any(t.is_alive() for t in builds) and (not train_running() or check_tool.runner_waiting())
 
 
@@ -4804,8 +4895,11 @@ def train_running() -> bool:
 
 
 def follow_due() -> bool:
-    """Time to compare the loop's checkout with the landed tip: every FOLLOW_S, and only with no train running (after its result)."""
-    return time.time() - FOLLOWED_AT[0] >= FOLLOW_S and not train_running()
+    """Time to compare the loop's checkout with the landed tip: every FOLLOW_S, and only with no train running (after its result).
+    With [loop].follow_before_refuse (#7762, live 2026-12-14: trains ran back to back, so no follow ran from 18:25 and a touched
+    `follow.now` was never read) a running train does not hold the follow: the follow only moves the checkout, and the re-exec still
+    waits for the train (restart_due), while the drain starts no new one."""
+    return time.time() - FOLLOWED_AT[0] >= FOLLOW_S and (FOLLOW_BEFORE_REFUSE[0] or not train_running())
 
 
 def reexec() -> None:  # the tests replace this
@@ -4897,6 +4991,9 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
             journal.append("loop", state="tick", lanes=[f"{x['id']} {x['cursor']}/{len(x['steps'])}" for x in load()], busy=busy,
                            sessions=len(handles),  # the worker sessions this loop holds (#6887)
                            took=round(sum(PHASES.values()), 1), phases={k: round(v, 1) for k, v in PHASES.items() if v >= 1})  # #7762
+        if heartbeat and root:  # local.safe.known-good-sha, local.safe.canary-reverts (#7762)
+            _safe(safety_tick, root, sum(PHASES.values()))
+            _safe(throughput_row_when_due)
         if once or not (busy or forever):
             return 0
         if heartbeat and root and follow_due():  # a landing (or a hand push) of builder code: the loop follows it, never mid-train
@@ -4910,8 +5007,13 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         DRAIN[0] = heartbeat and code_mark(root) != mark  # serial chains never left a gap: stop starting them until it re-execs
         if not DRAIN[0]:
             DRAIN_SINCE[0] = 0.0
+        elif DRAIN_GRACE_S[0] is not None and not DRAIN_SINCE[0]:  # local.safe.drain-has-a-short-clock: the clock starts with the drain
+            DRAIN_SINCE[0] = time.time()
         if heartbeat and restart_due(mark, root, chains, BUILDS, followed=FOLLOWED[0]):
-            journal.append("loop", state="restarted", detail="loop restarted for new code", pid=os.getpid(), argv=sys.argv[1:])
+            cut = sorted(k for k, f in (chains or {}).items() if k != "pool" and not f.done())  # their steps go again from queue.json
+            journal.append("loop", state="restarted", detail="loop restarted for new code" + (f"; cut checks: {', '.join(cut)}" if cut else ""),
+                           pid=os.getpid(), argv=sys.argv[1:], **({"cut": cut} if cut else {}),
+                           **({"drain_s": round(time.time() - DRAIN_SINCE[0])} if DRAIN_SINCE[0] else {}))
             reexec()
             mark = code_mark(root)  # a test's reexec returns
         procs.sleep(tick_s)
@@ -4923,7 +5025,7 @@ FOLLOWED_AT = [0.0]
 FOLLOWED = [False]  # this process followed the landed code: it re-execs at once, never waiting for a quiet tick
 
 
-def follow_landed(root, out=print) -> str:
+def follow_landed(root, out=print, why: str = "") -> str:
     """local.loop.follows-landed-code (2026-11-25 16:42, alerts 1902-1909: a landing added `[check].swift_tests`; the loop's older
     checkout refused every check for 80 minutes until a person updated it). When the land branch's tip changed the builder
     package or harness.toml since the loop's own checkout HEAD: with `[loop].follow_landed = true` the checkout goes to that tip,
@@ -4940,6 +5042,8 @@ def follow_landed(root, out=print) -> str:
     except (OSError, ValueError, KeyError):
         return ""
     tip, head = land_tool.resolve_branch(repo, branch), git("rev-parse", "HEAD").stdout.strip()
+    if safety.pinned():  # local.safe.known-good-sha: `builder rollback` pinned the follow; no newer tip is followed while it stands
+        return _follow_pin(root, repo, head, git, out)
     if not tip or not head or (journal.STATE / "follow.tip").is_file() and (journal.STATE / "follow.tip").read_text().strip() == tip:
         return ""
     # manager 2026-11-27 (four follows in 24 min, each re-exec reset every check queue): at most one follow per [loop].follow_min_s from
@@ -4958,7 +5062,7 @@ def follow_landed(root, out=print) -> str:
         # (restart_due still needs the code on disk to differ from the running code's mark).
         (journal.STATE / "follow.tip").write_text(tip + "\n")  # ponytail: keyed on the local tip; a later origin-only move rows again, once
         at.touch()
-        journal.append("loop", state="followed", detail=f"the loop's checkout is already at the landed {head[:9]} (moved by hand): it re-execs onto it, a running dev build first")
+        journal.append("loop", state="followed", **({"why": why} if why else {}), detail=f"the loop's checkout is already at the landed {head[:9]} (moved by hand): it re-execs onto it, a running dev build first")
         return f"followed {head[:9]} (already there)"
     # the builder's code only: a landing of harness.toml or docs alone changes nothing this process runs (the checkout keeps its
     # own harness.toml), so it is never followed (2026-11-27: a config-only commit restarted the loop and cost a train)
@@ -4991,10 +5095,39 @@ def follow_landed(root, out=print) -> str:
     (Path(root) / "harness.toml").write_text(keep)  # the loop's own rules stay as they were, whatever the checkout did
     if r.returncode:
         return say(f"the update to {tip[:9]} failed: {(r.stderr or r.stdout).strip()[-200:]}")
-    journal.append("loop", state="followed", detail=f"the loop's checkout went from {head[:9]} to the landed {tip[:9]} ({len(changed.stdout.split())} builder file(s)); it re-execs now, a running dev build first")
+    journal.append("loop", state="followed", **({"why": why} if why else {}), detail=f"the loop's checkout went from {head[:9]} to the landed {tip[:9]} ({len(changed.stdout.split())} builder file(s)); it re-execs now, a running dev build first")
     out(f"loop: followed the landed code to {tip[:9]}")
     at.touch()
     return f"followed {tip[:9]}"
+
+
+def _follow_pin(root, repo, head: str, git, out) -> str:
+    """The rollback pin's follow: the checkout goes to the pinned sha (its own harness.toml kept) and the loop re-execs; at the pin, nothing.
+    One `loop-rolled-back` alert naming both shas, at the move."""
+    p = safety.pin()
+    sha = str(p.get("sha", ""))
+    if not sha or not head or head.startswith(sha) or sha.startswith(head):
+        return ""
+    dirty = [ln[3:] for ln in git("status", "--porcelain", "--untracked-files=no").stdout.splitlines() if ln[3:] != "harness.toml"]
+    if dirty:
+        if p.get("told") != head:
+            safety._write(safety.PIN_FILE, {**p, "told": head})
+            alert("-", "loop-rolled-back", f"the rollback to {sha[:9]} did not move the loop's checkout: local changes ({', '.join(dirty[:5])}); update {root} by hand", str(root), [])
+        return ""
+    keep = (Path(root) / "harness.toml").read_text()
+    r = git("fetch", "-q", repo, sha)
+    r = r if r.returncode else git("checkout", "-q", "-f", "--detach", sha)
+    (Path(root) / "harness.toml").write_text(keep)
+    if r.returncode:
+        if p.get("told") != head:
+            safety._write(safety.PIN_FILE, {**p, "told": head})
+            alert("-", "loop-rolled-back", f"the rollback to {sha[:9]} failed: {(r.stderr or r.stdout).strip()[-200:]}", str(root), [])
+        return ""
+    journal.append("loop", state="followed", why="rolled-back", detail=f"the loop's checkout went from {head[:9]} to the rollback pin {sha[:9]}; it re-execs now and follows no newer tip until `builder rollback --release`")
+    alert("-", "loop-rolled-back", f"the loop is rolled back from {head[:9]} to {sha[:9]} ({p.get('why', 'by hand')}); `builder rollback --release` follows the tip again", str(journal.STATE / safety.PIN_FILE), [])
+    out(f"loop: rolled back to {sha[:9]}")
+    (journal.STATE / "follow.at").touch()
+    return f"followed {sha[:9]} (rolled back)"
 
 
 CAP_PARK = re.compile(r"park: today's spend ([\d.]+) USD reached the cap ([\d.]+)")

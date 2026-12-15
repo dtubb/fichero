@@ -247,6 +247,14 @@ def main(argv=None) -> int:
     rs.add_argument("--since", default="", help="an ISO timestamp or date: only rows from then on"), rs.add_argument("--state")
     rs.add_argument("--flow", action="store_true", help="the check flow's targets (local.flow.report): one line each, ok or over; exit 1 when any is over")
     rs.add_argument("--root", default=".", help="where harness.toml's [flow] targets are read")
+    rb = sub.add_parser("rollback", help="pin the loop's follow to the known-good builder sha (builder-good.json) or --to SHA: its next follow moves the checkout there, re-execs and follows no newer tip; --release follows the tip again (local.safe.known-good-sha)")
+    rb.add_argument("--to", default="", help="the builder sha to pin (default: the known-good one)"), rb.add_argument("--release", action="store_true")
+    rb.add_argument("--root", default="", help="the loop's checkout (default: the state dir's live-root)"), rb.add_argument("--state")
+    tp = sub.add_parser("throughput", help="the builder throughput numbers a day and for the window, from the journal files (local.throughput.before-after-report)")
+    tp.add_argument("--since", required=True, help="a date, e.g. 2026-12-10"), tp.add_argument("--until", required=True, help="a date, not included")
+    tp.add_argument("--against", nargs=2, metavar=("SINCE", "UNTIL"), help="a second window printed beside the first, with the change")
+    tp.add_argument("--json", action="store_true"), tp.add_argument("--issues", action="store_true", help="also count issues opened and closed (gh)")
+    tp.add_argument("--state")
     mc = sub.add_parser("machines", help="test machines: `sync <name>` installs the test plugins at the jail venv's exact pins into the machine's gate venv")
     mc.add_argument("action", choices=["sync", "scanners"]), mc.add_argument("machine", nargs="?", default=""), mc.add_argument("--install", action="store_true", help="scanners: install the pinned security scanners where missing first"), mc.add_argument("--root", default=str(Path.cwd())), mc.add_argument("--state")
     ins = sub.add_parser("install", help="copy the newest dev DMG to a [machines] test machine over ssh, install it in ~/Applications there, open it and say whether the app and its engine run")
@@ -609,6 +617,18 @@ def main(argv=None) -> int:
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         return rung_stats.main(a)
+    if a.cmd == "rollback":
+        from fichero_builder import safety
+
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        rc, msg = safety.rollback(a.root or safety.live_root(), a.to, release=a.release)
+        print(msg)
+        return rc
+    if a.cmd == "throughput":
+        from fichero_builder import throughput
+
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        return throughput.main(a)
     if a.cmd == "perf-warnings":
         from fichero_builder import perf_warnings
 

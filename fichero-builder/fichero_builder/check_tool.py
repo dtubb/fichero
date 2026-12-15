@@ -155,6 +155,9 @@ def newer_code_knows(root, keys: list[str]) -> str:
             "code than its pinned rules; update the loop's checkout to the landed commit and it re-execs")
 
 
+_IGNORED_ROLLED_BACK: set = set()  # the [check] keys named once by a `rules` row `ignored-while-rolled-back` in this process
+
+
 def load(root) -> Config:
     """`<root>/harness.toml` [check]; no file = the default Config."""
     f = Path(root) / "harness.toml"
@@ -163,7 +166,12 @@ def load(root) -> Config:
     doc = tomllib.loads(f.read_text())
     c = doc.get("check", {})
     if unknown := sorted(set(c) - {x.name for x in fields(Config)} - {"test_env"} | ({"machines"} & set(c))):  # fail closed (review 3, spec item 2)
-        raise ValueError(f"harness.toml [check]: unknown keys {unknown}" + newer_code_knows(root, unknown))
+        from fichero_builder import safety
+        if not safety.pinned() or "machines" in unknown:
+            raise ValueError(f"harness.toml [check]: unknown keys {unknown}" + newer_code_knows(root, unknown))
+        # local.safe.known-good-sha (#7762): while `builder rollback` pins older code, a key it does not know is left out, one row each
+        safety.ignored_key_row(unknown, _IGNORED_ROLLED_BACK)
+        c = {k: v for k, v in c.items() if k not in unknown}
     if unknown := sorted(set(doc) - KNOWN_TABLES):
         # forward compatible (manager 2026-11-02: a [machines] table stopped the running loop): the loop and the rules file can
         # differ by a batch, so a NEW table is ignored here and named once by `rules_warnings`; a table that is a near-miss of

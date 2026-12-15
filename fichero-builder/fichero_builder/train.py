@@ -152,6 +152,30 @@ class Result:
     why: str = ""                                # infra | interrupted: the reason, one line
 
 
+CAUSES = ("green", "new-red", "base-red", "flaky", "infra", "conflict", "timeout", "restart")
+
+
+def cause(result: str, detail: str = "", base_red: bool = False) -> str:
+    """local.throughput.a-train-row-says-why (#7762): one word for why a train ended as it did, so the report counts causes without
+    reading `detail`: green, new-red, base-red (the base could not answer), flaky, infra, conflict, timeout, restart."""
+    d = (detail or "").lower()
+    if result == "green":
+        return "green"
+    if result == "conflict":
+        return "conflict"
+    if result == "red":
+        return "flaky" if "flaky" in d else "new-red"
+    if result == "unresolved" or base_red:
+        return "base-red"
+    if result == "timeout":
+        return "timeout"
+    if result == "interrupted":
+        return "restart"
+    if result == "cancelled":
+        return "base-red" if ("tree path holds" in d or "base rerun" in d or "base run" in d) else "infra"
+    return "infra"  # error, rules-error, swift-held, infra
+
+
 class OutOfTime(Exception):
     pass
 

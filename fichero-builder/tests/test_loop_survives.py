@@ -305,3 +305,108 @@ def test_a_send_back_of_a_done_step_during_a_drain_still_goes_to_a_session(state
     monkeypatch.setattr(queue, "DRAIN", [True])
     assert queue.answer(aid, "send-back", text="change it")[0] == 0
     assert queue.load()[0]["steps"][0]["state"] == "queued", "only a retry stays done during a drain"
+
+
+NEWER = ("harness.toml [check]: unknown keys ['runner_hours', 'slots_min']: a NEWER builder knows them (the package beside these rules, "
+         "/p/fichero_builder, declares them), so this process runs older code than its pinned rules")
+
+
+def test_follow_before_refuse_a_chain_that_reads_newer_rules_follows_and_the_step_keeps_its_state(state, monkeypatch):
+    """local.safe.follow-before-refuse (#7762; 2026-12-14 20:3x: 15 lane-error rows, 8 steps blocked for a minute): with the key on,
+    a check that meets rules the landed code knows follows once and refuses nothing: no lane-error, no block, no alert; the step waits
+    in `done` for the new process, which checks it."""
+    lane(state)
+    fake = Fake()
+    fake.procs.root = str(state)
+    real, calls, follows = fake.procs.chain, [], []
+
+    def chain(lane_, step, stage):
+        calls.append(step["step"])
+        if len(calls) == 1:
+            stage("checking")
+            raise ValueError(NEWER)
+        return real(lane_, step, stage)
+    fake.procs.chain = chain
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [True])
+    monkeypatch.setattr(queue, "FOLLOWED", [False])
+    monkeypatch.setattr(queue, "_follow_now", lambda root, why="": follows.append(why) or "followed abc1234")
+    monkeypatch.setattr(queue, "count_slots", lambda *a, **k: 0)
+    assert run(fake) == 0
+    assert follows == ["rules-newer"], "one follow, at once"
+    assert not _rows(state) and not [r for r in journal.read() if r["event"] == "alert"], "no lane-error, no alert"
+    assert "blocked" not in [r.get("state") for r in journal.read() if r["event"] == "queue"], "no blocked step"
+    assert calls[:2] == ["1.1", "1.1"], "the same step is checked again (here by the same process; live, by the re-exec'd one)"
+
+
+def test_follow_before_refuse_off_or_a_key_no_code_knows_refuses_as_today(state, monkeypatch):
+    monkeypatch.setattr(queue, "FOLLOWED", [False])
+    monkeypatch.setattr(queue, "_follow_now", lambda root, why="": "followed abc1234")
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [False])
+    assert not queue.rules_newer_follow(ValueError(NEWER), str(state)), "the key unset: today"
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [True])
+    assert not queue.rules_newer_follow(ValueError("harness.toml [check]: unknown keys ['nobody_knows']"), str(state)), "a real error"
+    assert queue.rules_newer_follow(ValueError(NEWER), str(state))
+    monkeypatch.setattr(queue, "_follow_now", lambda root, why="": "")
+    monkeypatch.setattr(queue, "FOLLOWED", [False])
+    assert not queue.rules_newer_follow(ValueError(NEWER), str(state)), "no follow happened (follow_landed off, a dirty checkout): refuse as today"
+
+
+def test_follow_before_refuse_keeps_the_slot_count_and_writes_no_slots_row(state, monkeypatch):
+    from fichero_builder import check_tool, work
+
+    def load(root):
+        raise ValueError(NEWER)
+    monkeypatch.setattr(check_tool, "pinned_root", lambda r: r)
+    monkeypatch.setattr(check_tool, "load", load)
+    monkeypatch.setattr(work, "SLOTS", [3])
+    monkeypatch.setattr(queue, "SLOT_WHY", [None])
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [True])
+    monkeypatch.setattr(queue, "FOLLOWED", [True])
+    assert queue.count_slots(str(state)) == 3
+    assert not [r for r in journal.read() if r["event"] == "slots"], "no slots-cfg-refused row"
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [False])
+    assert queue.count_slots(str(state)) == 3
+    assert [r["state"] for r in journal.read() if r["event"] == "slots"] == ["slots-cfg-refused"], "the key off: today's row"
+
+
+def test_drain_grace_the_re_exec_comes_at_the_grace_with_chains_that_never_all_end(state, monkeypatch):
+    """local.safe.drain-has-a-short-clock: with [loop].drain_grace_s, running chains hold the re-exec only until the grace; unset,
+    they hold it as today (the 900 s cap only stops new chains)."""
+    import time
+    import types
+    busy = types.SimpleNamespace(done=lambda: False)
+    chains = {"pool": object(), "a": busy, "b": busy}
+    mark = ("old",)
+    monkeypatch.setattr(queue, "DRAIN_SINCE", [time.time() - 121])
+    monkeypatch.setattr(queue, "DRAIN_GRACE_S", [None])
+    assert not queue.restart_due(mark, state, chains), "unset: today's wait for no chain running"
+    monkeypatch.setattr(queue, "DRAIN_GRACE_S", [120.0])
+    assert queue.restart_due(mark, state, chains), "past the grace: at once, two chains cut"
+    monkeypatch.setattr(queue, "DRAIN_SINCE", [time.time() - 30])
+    assert not queue.restart_due(mark, state, chains), "under the grace: the chains hold it"
+    apply = dict(drain_grace_s=120)
+    queue.apply_loop_cfg(apply)
+    assert queue.DRAIN_GRACE_S[0] == 120.0
+    queue.apply_loop_cfg({})
+    assert queue.DRAIN_GRACE_S[0] is None
+
+
+def test_drain_grace_under_the_grace_a_queued_check_still_starts(state, monkeypatch):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    queue.add("ext", "/w/ext", "1.1", str(state / "b1.1"), [7], kind="external")
+    fake = Fake()
+    from fichero_builder import __main__ as cli
+    assert cli.main(["done", "ext", "abc123", "--state", str(journal.STATE)]) == 0
+    pool = ThreadPoolExecutor(max_workers=2)
+    chains = {"pool": pool}
+    monkeypatch.setattr(queue, "DRAIN", [True])
+    monkeypatch.setattr(queue, "DRAIN_GRACE_S", [120.0])
+    monkeypatch.setattr(queue, "DRAIN_SINCE", [time.time() - 10])
+    try:
+        queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)
+        assert "ext" in chains, "under the grace the queued check starts"
+        assert not [r for r in journal.read() if r.get("state") in ("drain-held", "drain-expired")]
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
