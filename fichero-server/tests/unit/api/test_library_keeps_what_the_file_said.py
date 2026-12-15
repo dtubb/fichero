@@ -1,6 +1,6 @@
 """What a file said survives the LIBRARY, not only the format harness (#5138).
 
-Acceptance defects 4, 5, 6, 10 and 13 (`acceptance-2026-09-27.md`): the harness round trip passed
+Acceptance-run defects 4, 5, 6, 10 and 13 (2026-09-27, now in `formats-and-training.md`): the harness round trip passed
 for some of these, because it never puts a library in the middle. Each test here imports a real
 file through `format.import` (or the upload route the CLI uses), reads the rows or exports the
 page, and checks against the file read with plain lxml.

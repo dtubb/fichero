@@ -2,7 +2,7 @@
 same as any other.
 
 Spec: `segments-and-geometry.md`, `source.convert.half-done-reads-the-same`;
-`build-notes-readings-cascade-orders.md`, "Slice 8b" → "The master test, for a
+the slice 8b note it was folded from → "The master test, for a
 whole project: every page's seam answer before equals after, but for ids; and
 **at every point in between** (convert half, compare all; convert the rest,
 compare all). Same for `GET /api/artifacts/{id}`, the artifact lists, search, a
