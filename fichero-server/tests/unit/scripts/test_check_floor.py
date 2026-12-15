@@ -11,7 +11,7 @@ import _check_floor  # noqa: E402
 
 
 def test_every_entry_with_a_reason_passes():
-    _check_floor.require_reasoned_allowlist({"a.py": "kept for the plugin loader"}, "dead-file waivers")
+    assert _check_floor.require_reasoned_allowlist({"a.py": "kept for the plugin loader"}, "dead-file waivers") is None
 
 
 def test_an_empty_or_blank_reason_exits_1_naming_the_entry(capsys):
