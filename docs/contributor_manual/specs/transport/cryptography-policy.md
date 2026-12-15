@@ -169,20 +169,17 @@ Every open line names its test, and none of the test files exists yet unless the
 ### The cluster key
 
 - `crypto.ssh.key-type-by-capability` [OK] (#5238) — a new cluster key's type is chosen from what the system
-  `ssh -Q key` and `ssh-keygen` can make, strongest first: the ML-DSA hybrid (named as `ssh -Q key` lists it),
-  ECDSA P-384, RSA 3072, Ed25519. An explicit type may be passed to the make route; the response names the type
-  made and says Ed25519 is the weakest accepted choice. The key's file records its type (`id_mldsa`, `id_ecdsa`,
-  `id_rsa`, `id_ed25519`); an existing `id_ed25519` is still found and never renamed. Test:
+  `ssh-keygen` can make and the cluster accepts, strongest first, and the key's file records its type: the name
+  `id_ed25519` stops being a constant. Built: the type is read from `ssh -Q key`, and an explicit type may be passed
+  to the make route for a cluster that refuses the default. Test: `fichero-server/tests/unit/remote_read/test_cluster_key_type.py`.
+- `crypto.ssh.replace-key` [PARTIAL] (#5238) — the person replaces a cluster's key: Fichero makes the new pair, shows
+  the public half to add at the cluster, tests the connection with it, and only then removes the old pair. A failed
+  test leaves the old key in use and says so. Built: the engine half, `POST /api/hpc/clusters/{cluster_id}/key/replace`
+  and `POST /api/hpc/clusters/{cluster_id}/key/replace/confirm`; the app's button and the CLI and MCP commands are not
+  built. Test: `fichero-server/tests/unit/remote_read/test_cluster_key_type.py`.
+- `crypto.ssh.test-connection-says-the-exchange` [OK] (#5238) — Test Connection reports the key exchange the system
+  `ssh` negotiated with the cluster and whether it is a post-quantum hybrid, read from `ssh`'s own output. Test:
   `fichero-server/tests/unit/remote_read/test_cluster_key_type.py`.
-- `crypto.ssh.replace-key` [PARTIAL] (#5238) — the person replaces a cluster's key:
-  `POST /api/hpc/clusters/{cluster_id}/key/replace` makes the new pair beside the old and returns the public half to
-  add at the cluster; `POST /api/hpc/clusters/{cluster_id}/key/replace/confirm` logs in with the new key on its own
-  connection and only then removes the old pair. A failed login leaves the old key in use and says why; each step is
-  audited. Test: `fichero-server/tests/unit/remote_read/test_cluster_key_type.py`. The app's button and the CLI and
-  MCP commands are the client half, not yet built.
-- `crypto.ssh.test-connection-says-the-exchange` [OK] (#5238) — the live cluster check reports the key exchange the
-  system `ssh` negotiated (read from one `ssh -v` run, nothing forced) and whether it is a post-quantum hybrid (name
-  contains mlkem or sntrup). Test: `fichero-server/tests/unit/remote_read/test_cluster_key_type.py`.
 
 ### The update path
 
