@@ -105,6 +105,7 @@ class Config:
     run_keep_h: float = 8               # a gate dir's `run-*` older than this is swept when the runner is under [loop].disk_floor_gb
     remote_min_free_gb: float = 5       # less free on the remote = unreachable (an alert, the run here)
     parallel: int = 2                   # ladders at once (speed 3), never two whose batches share a file; 1 = one at a time
+    reuse_train_greens: bool = False    # local.train.green-rungs-are-not-run-twice (#7762): a train's Python rung green on the same tree, base, steps and rules is not run again
     reuse_fix_verdicts: bool = False    # local.check.fix-round-reuses-verdicts: a fix commit keeps the green rungs it cannot change; off = every rung runs
     slots_from_runners: bool = False    # local.flow.check-slots-from-runners: count the ladder slots each tick from the runners' rows, `parallel` a ceiling; off = `parallel`
     slots_per_runner: int = 1           # the slots one [check].remote entry gives while it is fit
@@ -200,7 +201,7 @@ def load(root) -> Config:
         remote_guards=c.get("remote_guards", d.remote_guards), guard_inputs=dict(c.get("guard_inputs", {})), guards_by_diff=bool(c.get("guards_by_diff", d.guards_by_diff)), remote_min_free_gb=c.get("remote_min_free_gb", d.remote_min_free_gb), run_keep_h=float(c.get("run_keep_h", d.run_keep_h)),
         rungs=tuple(c.get("rungs", d.rungs)), rung=tuple(dict(x) for x in c.get("rung", d.rung)),
         parallel=max(1, int(c.get("parallel", d.parallel))), auto=_auto_rules(c.get("auto", ())),
-        reuse_fix_verdicts=bool(c.get("reuse_fix_verdicts", d.reuse_fix_verdicts)), slots_from_runners=bool(c.get("slots_from_runners", d.slots_from_runners)), slots_per_runner=int(c.get("slots_per_runner", d.slots_per_runner)),
+        reuse_fix_verdicts=bool(c.get("reuse_fix_verdicts", d.reuse_fix_verdicts)), reuse_train_greens=bool(c.get("reuse_train_greens", d.reuse_train_greens)), slots_from_runners=bool(c.get("slots_from_runners", d.slots_from_runners)), slots_per_runner=int(c.get("slots_per_runner", d.slots_per_runner)),
         runner_hours=_runner_hours(c.get("runner_hours", {})),
         runner_max_load=float(c.get("runner_max_load", d.runner_max_load)), runner_min_free_ram_gb=float(c.get("runner_min_free_ram_gb", d.runner_min_free_ram_gb)),
         parallel_builds=bool(c.get("parallel_builds", d.parallel_builds)), parallel_swap_gb=float(c.get("parallel_swap_gb", d.parallel_swap_gb)),

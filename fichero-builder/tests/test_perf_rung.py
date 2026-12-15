@@ -62,6 +62,13 @@ def test_a_batch_that_touches_no_engine_path_is_not_required():
     assert perf_rung.required(["fichero/fichero/A.swift", "docs/a.md"]).startswith("not required")
     assert perf_rung.required(["fichero-server/src/x.py"]) == ""
     assert perf_rung.required(["pipeline/plan.py"]) == ""
+    # #7762: a unit, integration or contract test and a .md file move no figure; a perf test, the shared conftest, a script or a dependency file do
+    blind = ["fichero-server/tests/unit/api/test_x.py", "fichero-server/tests/integration/test_y.py", "fichero-server/tests/contracts/openapi.json",
+             "fichero-cli/tests/test_z.py", "fichero-mcp/tests/test_w.py", "fichero-server/README.md"]
+    assert perf_rung.required(blind).startswith("not required")
+    for f in ("fichero-server/tests/perf/test_search_workload_perf.py", "fichero-server/tests/conftest.py", "fichero-server/pyproject.toml",
+              "fichero-server/scripts/x.py", "fichero-cli/src/fichero_cli/a.py", "fichero-server/tests/fixtures/a.json"):
+        assert perf_rung.required([*blind, f]) == "", f
 
 
 def test_the_rung_skips_unconfigured_unrequired_and_runnerless_batches_and_stays_green_while_report_only(tmp_path, monkeypatch):

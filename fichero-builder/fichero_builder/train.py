@@ -9,6 +9,7 @@ the conflict and the rest go on. The functions take their git and rung runners a
 the loop uses."""
 from __future__ import annotations
 
+import hashlib
 import math
 import os
 import re
@@ -26,6 +27,9 @@ RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests",
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
         "swift_down_holds_app_only", "swift_probe_min", "size_floor", "by_area", "infra_is_not_red", "python_at_once",
         "overlap_min_green", "gather_min"}
+REUSED_RUNGS = ("guards", "whole-tests", "unit", "security", "perf")  # the rungs with no app build: a green one says the same of the same tree
+TRAIN_GREENS = "train-greens.json"  # {key: {train, rung, ts}}: the green rungs of the last trains, by tree, base, steps and rules
+TRAIN_GREENS_KEPT = 200
 SWIFT_CHAIN = ("build", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
 LONGEST_FIRST = ("whole-tests", "unit", "guards", "security", "perf")  # local.train.python-rungs-at-once: with fewer slots than rungs the longest rungs start first
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
@@ -1121,6 +1125,24 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             check_tool._DEAD[x] = time.time()
 
     def rung(name, cand, only=(), retry=False):
+        """rung_once, or its green of an earlier train on the same tree (local.train.green-rungs-are-not-run-twice, #7762)."""
+        key = ""
+        if cfg.reuse_train_greens and name in REUSED_RUNGS and not only and not retry and not tid.startswith("tip-"):
+            tree_sha = _git(repo, "rev-parse", f"{cand}^{{tree}}").stdout.strip()
+            if tree_sha:
+                key = hashlib.sha256("\n".join((name, base, tree_sha, *sorted(heads_now), repr(cfg), str(scans), area)).encode()).hexdigest()
+        if key and (hit := check_tool._state_json_read(TRAIN_GREENS, {}).get(key)):
+            facts.last = {"reused": hit["train"]}
+            journal.append("train", id=tid, state="rung-reused", rung=name, of=hit["train"], detail=f"{name} was green on the same tree, base, steps and rules in {hit['train']} at {hit['ts']}: not run again")
+            return True, f"{name}: reused: green on the same tree, base, steps and rules in {hit['train']} at {hit['ts']}"
+        ok, said = rung_once(name, cand, only, retry)
+        if key and ok is True and not getattr(facts, "last", {}).get("infra"):
+            greens = check_tool._state_json_read(TRAIN_GREENS, {})
+            greens[key] = {"train": tid, "rung": name, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}
+            check_tool._state_json_write(TRAIN_GREENS, dict(list(greens.items())[-TRAIN_GREENS_KEPT:]))
+        return ok, said
+
+    def rung_once(name, cand, only=(), retry=False):
         facts.last = {}
         check_tool.TRAIN_LIMIT.base = base  # the build keeps one derived dir across trains; the base's project file decides when it is cleaned
         if infra or python_at_once:

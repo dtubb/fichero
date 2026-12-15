@@ -1707,3 +1707,29 @@ def test_the_committed_swift_smoke_names_existing_suites_and_runs_for_a_diff_wit
         assert any(f"class {suite}:" in p.read_text() for p in (root / cfg.swift_test_dir).rglob("*.swift")), ident
     ok, _out, row, ran = _empty_selection_rung(monkeypatch, tmp_path, "fichero/client/ContractIdentity.generated.swift", swift_smoke=cfg.swift_smoke)
     assert ran == [list(cfg.swift_smoke)] and ok is True and row["selection"].startswith("no suite affected: the smoke set")
+
+
+def test_a_python_rung_green_on_the_same_tree_base_steps_and_rules_is_not_run_twice(monkeypatch, tmp_path):
+    """local.train.green-rungs-are-not-run-twice (#7762): with `[check].reuse_train_greens`, a train whose steps ride again on the same
+    base after a train that proved nothing (cancelled, swift-held, timeout) takes its green unit, guards, whole-tests, security and perf
+    rungs from that train; a red is never kept, the Swift rungs always run, and off (the default) every rung runs."""
+    from fichero_builder import check_tool, journal
+    ran, answers = [], [{"ok": True, "results": [{}], "stdout_tail": "3 passed"}]
+
+    def unit(tree, files, cfg, everything=False):
+        ran.append("unit")
+        return dict(answers[0])
+    monkeypatch.setattr(check_tool, "unit", unit)
+    swift = [{"ok": True, "results": [{}], "stdout_tail": "ok"}] * 2
+    rung, head, calls = _real_rung(monkeypatch, tmp_path, list(swift), reuse_train_greens=True)
+    assert rung("unit", head)[0] is True and ran == ["unit"]
+    ok, said = rung("unit", head)
+    assert ok is True and ran == ["unit"] and "reused: green on the same tree" in said, "the second train does not run it again"
+    assert [r["rung"] for r in journal.read() if r.get("state") == "rung-reused"] == ["unit"]
+    assert rung("swift-tests", head)[0] and rung("swift-tests", head)[0] and len(calls) == 2, "the Swift rungs always run"
+    answers[0] = {"ok": False, "results": [{"ok": False, "stdout_tail": "1 failed"}], "stdout_tail": "1 failed"}
+    rung, head, _ = _real_rung(monkeypatch, tmp_path, [], reuse_train_greens=True, guard_timeout_s=61)  # other rules: another key
+    assert rung("unit", head)[0] is False and rung("unit", head)[0] is False and ran == ["unit"] * 3, "a red is never kept"
+    answers[0] = {"ok": True, "results": [{}], "stdout_tail": "3 passed"}
+    rung, head, _ = _real_rung(monkeypatch, tmp_path, [])
+    assert rung("unit", head)[0] and rung("unit", head)[0] and ran == ["unit"] * 5, "off: every rung runs"
