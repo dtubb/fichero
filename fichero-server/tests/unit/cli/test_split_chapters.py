@@ -302,7 +302,7 @@ def test_split_chapters_resolves_a_library_relative_path(tmp_path: Path):
 
 def test_split_chapters_raises_when_the_source_pdf_cannot_be_resolved(tmp_path: Path):
     """An unresolvable path fails loudly instead of falling back to the raw
-    stored string and surfacing as an opaque PyMuPDF error."""
+    stored string and surfacing as an opaque PDF-library error."""
     import pytest
 
     package_path = tmp_path / "book.fichero"
