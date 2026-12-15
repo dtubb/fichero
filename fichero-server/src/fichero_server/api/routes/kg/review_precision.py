@@ -10,11 +10,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from fichero_server.api.main import get_library_database
+from fichero_server.api.main import get_library_database, whole_library_reader_only
 from fichero_server.db import Database
 from fichero_server.knowledge.review_precision import precision_by_maker
 
-router = APIRouter(prefix="/kg")
+router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/kg")
 
 
 class MakerPrecision(BaseModel):
