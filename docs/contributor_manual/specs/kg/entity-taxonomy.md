@@ -154,9 +154,11 @@ Tests are written with the step that builds the line, named here without their f
 - `taxonomy.screen.every-capability-has-a-screen` — **[GAP]** (#7758) a test lists the engine routes of this spec and fails for
   any that has no app control, on Mac, iPad and iPhone (read). Not built: tests `EntityTaxonomyAvailabilityTests.swift`.
 
-## What the person sees (acceptance)
+## What the person sees
 
-On a fixture project with a register that calls one person "gentilhomme" and a house "maison", a historian opens Entities
+Where it opens: the Entities row in the sidebar and the table it opens, grouped by kind (View › Group By › Kind), and the entity card and Claims table.
+
+**Acceptance.** On a fixture project with a register that calls one person "gentilhomme" and a house "maison", a historian opens Entities
 grouped by kind, adds the sub-kind "Guild" under organisation, gives it a field "Patron saint", renames it "Craft guild",
 moves one organisation into it and sees the field on its card and a column in the table; maps "Craft guild" to a Wikidata
 class and exports: the export names that class. They open a statement, set kind "Interpretation" and certainty "Probable",
