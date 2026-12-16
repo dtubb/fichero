@@ -55,6 +55,8 @@ struct DocumentInspectorEntitiesTab: View {
     @State var showStatementQueue = false
     /// Presents the same-person pair review (#5340), dev tier.
     @State var showSamePersonPairs = false
+    /// Presents the graph search (#4604), dev tier.
+    @State var showGraphSearch = false
     @State var dropTargetEntityId: String?
     /// In-place rename state — the id of the entity whose name is being
     /// edited inline, plus the draft text. (#1865)
@@ -141,6 +143,9 @@ struct DocumentInspectorEntitiesTab: View {
                 entityService: entityService,
                 actions: libraryManager?.library(owningService: entityService)?.actionsService
             )
+        }
+        .sheet(isPresented: $showGraphSearch) {
+            GraphSearchSheet(entityService: entityService)
         }
         .onAppear { recomputeGrouped() }
         // Fingerprint, not the array: `.onChange(of: scopedEntities)` deep-

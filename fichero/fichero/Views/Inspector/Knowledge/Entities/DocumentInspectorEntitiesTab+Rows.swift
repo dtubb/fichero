@@ -54,6 +54,16 @@ extension DocumentInspectorEntitiesTab {
                 .help("Same person? Decide the name pairs the engine proposes to merge")
                 .accessibilityLabel("Same person review")
                 .accessibilityIdentifier("kg.same-person.open")
+
+                Button {
+                    showGraphSearch = true
+                } label: {
+                    Image(systemName: "text.magnifyingglass")
+                }
+                .buttonStyle(.plain)
+                .help("Search the graph: names and statements in one field")
+                .accessibilityLabel("Search the graph")
+                .accessibilityIdentifier("kg.graph-search.open")
             }
 
             if entitySelection.count > 1 {
