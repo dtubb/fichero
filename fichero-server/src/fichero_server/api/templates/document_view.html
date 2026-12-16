@@ -254,12 +254,18 @@
         }
 
         /* The page's directions (#5147 Reader half), from the line map's per-line `direction`.
-           A `ttb` page is columns, right to left (CJK); it scrolls inside its own box so the
-           pane never scrolls sideways (#4385). An `rtl` page is `dir="rtl"`. A run whose
+           A `ttb` page is columns, right to left (CJK), and a `ttb-lr` page columns, left to right
+           (Mongolian, #5173); either scrolls inside its own box so the pane never scrolls sideways
+           (#4385). An `rtl` page is `dir="rtl"`. A run whose
            direction differs from the page's is a `<span dir>` isolate, so the Unicode bidi
            algorithm orders it on its own and it never reorders its neighbours. */
         .transcript-page-body[data-direction="ttb"] {
             writing-mode: vertical-rl;
+        }
+        .transcript-page-body[data-direction="ttb-lr"] {
+            writing-mode: vertical-lr;
+        }
+        .transcript-page-body[data-direction^="ttb"] {
             max-height: 70vh;
             overflow-x: auto;
         }
@@ -1200,7 +1206,7 @@ function regionRuleColour(name) {
 // The leading edge of a block: the left for left-to-right text, the right for right-to-left, the top for
 // a vertical column page (its columns start at the top).
 function regionRuleSide(direction) {
-    return direction === "rtl" ? "right" : direction === "ttb" ? "top" : "left";
+    return direction === "rtl" ? "right" : direction === "ttb" || direction === "ttb-lr" ? "top" : "left";
 }
 
 // Each block's span on each page it reaches: from its first line's start to its last line's end, in the
@@ -1230,7 +1236,7 @@ function applyRegionRules() {
         const rect = range.getBoundingClientRect(), page = article.getBoundingClientRect();
         const text = body.getBoundingClientRect();
         if (!rect.width && !rect.height) continue;
-        const direction = body.dataset.direction === "ttb" ? "ttb" : getComputedStyle(body).direction;
+        const direction = body.dataset.direction || getComputedStyle(body).direction;
         const side = regionRuleSide(direction);
         const rule = document.createElement("div");
         rule.className = "region-rule";
@@ -1584,7 +1590,7 @@ function pageBodyMarkup(page) {
     const content = String(page.content ?? "");
     const runs = directionRuns(content, page.lines);
     const base = pageDirection(runs);
-    const attr = base === "rtl" ? ' dir="rtl"' : base === "ttb" ? ' data-direction="ttb"' : "";
+    const attr = base === "rtl" ? ' dir="rtl"' : base === "ttb" || base === "ttb-lr" ? ` data-direction="${base}"` : "";
     const flow = base === "rtl" ? "rtl" : "ltr";
     const empties = (Array.isArray(page.lines) ? page.lines : []).filter((line) => line.char_end === line.char_start);
     const breaks = lineBreaks(content, page.lines);
