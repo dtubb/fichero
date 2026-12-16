@@ -861,3 +861,27 @@ def test_a_pinned_tree_removal_that_fails_names_the_files_another_user_owns(monk
     with pytest.raises(landed.Red) as e:
         landed._remove_worktree(tmp_path, str(tree))
     assert "owned by another user" in str(e.value) and "x.pyc" in str(e.value)
+
+
+def test_blockers_names_foreign_owned_entries(tmp_path, monkeypatch):
+    """#8032: a pinned tree's removal names the files another user owns (a worker's __pycache__), not only git's message."""
+    (tmp_path / "pkg" / "__pycache__").mkdir(parents=True)
+    f = tmp_path / "pkg" / "__pycache__" / "m.pyc"
+    f.write_bytes(b"x")
+    assert landed.blockers(tmp_path) == ""
+    monkeypatch.setattr(os, "getuid", lambda: os.stat(f).st_uid + 1)
+    assert str(f) in landed.blockers(tmp_path)
+
+
+def test_failed_worktree_remove_names_blockers(tmp_path, monkeypatch):
+    (tmp_path / "__pycache__").mkdir()
+    monkeypatch.setattr(landed, "_git", lambda *a: subprocess.CompletedProcess(a, 1, "", "cannot remove"))
+    monkeypatch.setattr(os, "getuid", lambda: os.stat(tmp_path).st_uid + 1)
+    with pytest.raises(landed.Red, match="blocked by: .*__pycache__"):
+        landed._remove_worktree("r", str(tmp_path))
+
+
+def test_no_run_from_a_pinned_tree_writes_bytecode():
+    """#8032: the worker's hook commands and the builder's runs of pinned scripts pass -B."""
+    from fichero_builder import start_tool
+    assert " -B " in start_tool._hook_cmd("/r", "/w", "/s")

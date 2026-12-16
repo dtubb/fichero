@@ -37,6 +37,31 @@ class Red(Exception):
     """A step that stops the landing; its text is the row's detail and the message on stderr."""
 
 
+def blockers(path, limit: int = 5) -> str:
+    """Up to `limit` entries under `path` this user cannot remove: owned by another user, or in a directory it cannot write
+    (#8032: a worker's __pycache__ in a pinned tree). Empty when none."""
+    me, found = os.getuid(), []
+    for d, dirs, files in os.walk(path):
+        for n in [*dirs, *files]:
+            p = os.path.join(d, n)
+            try:
+                st = os.lstat(p)
+            except OSError:
+                continue
+            if st.st_uid != me or not os.access(d, os.W_OK):
+                found.append(f"{p} (uid {st.st_uid})")
+        if len(found) >= limit:
+            break
+    return ", ".join(found[:limit])
+
+
+def _remove_worktree(repo, path: str) -> None:
+    r = _git(repo, "worktree", "remove", "--force", path)
+    if r.returncode:
+        who = blockers(path)
+        raise Red(f"worktree remove {path}: {(r.stderr or r.stdout).strip()[-300:]}" + (f"; blocked by: {who}" if who else ""))
+
+
 def _ok(r: subprocess.CompletedProcess, what: str) -> str:
     if r.returncode:
         raise Red(f"{what}: {(r.stderr or r.stdout).strip()[-300:]}")

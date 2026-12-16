@@ -76,7 +76,7 @@ def start_successor(name, reg, gen, run=subprocess.run):
     """Through harness_start.py only; its refusals come back as a failed result. The name stays the same: FICHERO_BUILDER keys the registry."""
     brief = Path(tempfile.mkdtemp(prefix="handoff-")) / "brief.txt"
     brief.write_text(brief_text(name, reg, gen))
-    argv = [sys.executable, str(HERE / "harness_start.py"), "--worktree", reg["worktree"], "--brief", str(brief),
+    argv = [sys.executable, "-B", str(HERE / "harness_start.py"), "--worktree", reg["worktree"], "--brief", str(brief),
             "--name", name, "--model", reg.get("model", "sonnet")]
     if reg.get("session"):
         argv += ["--session", reg["session"]]
