@@ -3749,7 +3749,7 @@ on the measuring side. Machine: **M4** for everything in this section unless a r
   and iPad simulators for CPU, memory and body counts (simulator timings are recorded but never ratcheted: a simulator
   is not a device). Acceptance: the table loads with ten workloads; one missing a corpus or a budget is refused by name;
   a workload's declared outputs are what the disk reader subtracts. Test (to write):
-  test_perf_sweep (a new test file), case test_the_workload_table_loads_and_refuses_an_undeclared_corpus_or_budget. Built: the `[perf.workloads]` table (W1–W5 pytest and script drivers, W3 is `test_search_workload_perf.py` over `scripts/perf_search_queries.txt`, text queries only) and the `PerfWorkload` selector for W6–W10. Not built: the scripted scenario steps in the view layer, and the simulator runs.
+  test_perf_sweep (a new test file), case test_the_workload_table_loads_and_refuses_an_undeclared_corpus_or_budget. Built: the `[perf.workloads]` table (W1–W5 pytest and script drivers, W3 is `test_search_workload_perf.py` over `scripts/perf_search_queries.txt`, text queries only, plus `test_vector_index_when_large.py` (#6793) on its own 501,000-row table, so W3's `budget_s` is 1200 s) and the `PerfWorkload` selector for W6–W10. Not built: the scripted scenario steps in the view layer, and the simulator runs.
 - `perf-sweep.workload.corpus` [PARTIAL] (#6600; `ruling-2026-11-13-no-archive-names-in-specs`) — every corpus is synthetic
   or openly licensed, and none is the owner's archive material: the generated perf fixture (`scripts/perf_fixture.py`,
   deterministic by seed), the repo's own test fixtures, and at most one open HTR test set from the vetted list the project
