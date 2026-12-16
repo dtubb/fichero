@@ -304,9 +304,9 @@ def put_back(db: Any, doc_id: str, to_folder_id: str | None = None) -> tuple[Put
     a target that is not a live folder outside the item's whole subtree, or a `doc_id` that is not
     in the Trash, raises ValueError before anything changes."""
     from fichero_server.api.routes.document.documents import (
-        _descendant_document_ids,
         _document_or_404,
         _get_document_row,
+        _move_would_create_cycle,
         restore_documents_impl,
     )
     from fichero_server.importers.sources_folder import SOURCES_FOLDER_NAME, ensure_sources_folder
@@ -331,8 +331,8 @@ def put_back(db: Any, doc_id: str, to_folder_id: str | None = None) -> tuple[Put
             raise ValueError(f"No folder {to_folder_id}")
         if target.deleted_at is not None:
             raise ValueError(f"{target.name} is in the Trash")
-        # The whole subtree, live rows too: `ids` holds only what went to the Trash with the item.
-        if target.id in _descendant_document_ids(db, root.id, include_deleted=True):
+        # Up from the target through trashed ancestors too: a live folder can sit under the item.
+        if _move_would_create_cycle(db, root.id, target.id, include_deleted=True):
             raise ValueError(f"{target.name} cannot be put back inside itself")
         into_sources, folder_in_trash = False, None
 

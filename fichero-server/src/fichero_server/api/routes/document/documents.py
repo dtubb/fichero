@@ -3029,20 +3029,24 @@ def _reject_if_document_read_only(doc: Document, operation: str) -> None:
         )
 
 
-def _move_would_create_cycle(db: Database, doc_id: str, parent_id: str) -> bool:
+def _move_would_create_cycle(
+    db: Database, doc_id: str, parent_id: str, *, include_deleted: bool = False
+) -> bool:
     """True when re-parenting ``doc_id`` under ``parent_id`` forms a cycle.
 
     Walks the target parent's ancestor chain; if ``doc_id`` appears, the target
     sits inside the document being moved and the move would detach the subtree
     from the root — after which orphan cleanup would silently delete it. The
     walk is bounded so a pre-existing malformed (cyclic) chain terminates.
+    ``include_deleted`` walks through ancestors in the Trash too (Put Back: the
+    document being placed is itself in the Trash).
     """
     current: str | None = parent_id
     guard = 0
     while current is not None and guard <= 10_000:
         if current == doc_id:
             return True
-        row = _get_document_row(db, current)
+        row = _get_document_row(db, current, include_deleted=include_deleted)
         current = row.parent_id if row is not None else None
         guard += 1
     return False
