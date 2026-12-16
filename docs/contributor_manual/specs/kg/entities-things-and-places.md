@@ -12,7 +12,7 @@
 > Design-led (Testing Constitution). **Status: DRAFT 2026-12-15** (from the owner's direction of 2026-12-15 on #7819,
 > paraphrased below; second pass the same day, with the owner's thirty-one rulings written in and the findings of an
 > independent review fixed; a fourth pass the same day wrote in "From the page to a statement" after the critical
-> review of the extraction and paragraph plan, with rulings R41 to R44, and "Making sense of it: views"; the owner approves). This is the **umbrella** spec for entities: it gives the one picture and
+> review of the extraction and paragraph plan, with rulings R41 to R48, "Making sense of it: views" and "Automatically, and where you look"; the owner approves). This is the **umbrella** spec for entities: it gives the one picture and
 > the one build order, and it owns only the lines no other spec owns. Every line a child spec owns stays in that
 > child, with its id, its tag and its tests; this file points at it and never restates it. Nothing here is built
 > unless tagged [OK], and nothing built is specified here as new.
@@ -114,11 +114,15 @@ taken; three were changed (R7, R14, R15).
 | R38 | **The tidy-ups are done:** the two card lines reworded, the two knowledge lanes leave `rotate:`, the two empty milestones are listed to close. | `kg/kg-entities-and-statements.md`; `roadmap.yaml`; the GitHub plan |
 | R39 | **Alpha 1's Suggested shows the suggestions already built;** the new predictor replaces them later. | `etp.screen.suggested-shows-what-is-built`, Step 1.14; Alpha order rows 25, 89 and 90 |
 | R40 | **Sensitive, and nobody there to ask: hold.** The outside look-up (or the export, or the answer) is skipped for that item, and the item goes on a "Waiting for You" list. | `etp.rights.sensitive-by-default-asks-first`, `etp.authority.nothing-restricted-is-sent-unasked`, `etp.rights.seen-and-set-in-the-app` |
-| #7822 | **The paragraph says who says so** (owner's review of real output, 2026-12-15: "En 1736, sanó a un niño enfermo" stated as fact). Attribution, disagreement, agency that is not a person's as the source states it, the tables for French, Portuguese, Italian, German, Latin and Arabic, and lives in more than one language: first queued as four steps in the lane `kg-paragraph`; **restructured the same day** after the critical review: the extraction that feeds the paragraph is designed in "From the page to a statement" and its steps are Alpha rows 22.1 to 22.41, above the paragraph. | "Lives of everything", the parts table; "From the page to a statement"; Alpha order rows 22.8, 22.22, 22.25 and 26; Alpha 1's acceptance |
+| #7822 | **The paragraph says who says so** (owner's review of real output, 2026-12-15: "En 1736, sanó a un niño enfermo" stated as fact). Attribution, disagreement, agency that is not a person's as the source states it, the tables for French, Portuguese, Italian, German, Latin and Arabic, and lives in more than one language: first queued as four steps in the lane `kg-paragraph`; **restructured the same day** after the critical review: the extraction that feeds the paragraph is designed in "From the page to a statement" and its steps are Alpha rows 22.1 to 22.69, above the paragraph. | "Lives of everything", the parts table; "From the page to a statement"; Alpha order rows 22.8, 22.22, 22.25 and 26; Alpha 1's acceptance |
 | R41 | **No human experts are available; this corrects R33.** Before 1.0 the CIDOC-CRM and Linked Art mapping and the Local Contexts handling each get **two independent AI reviews** (two separate sessions, neither shown the other's findings), and **machine validation in the tests**: the Linked Art JSON-LD shapes and the CIDOC-CRM RDFS. (The owner, 21:05: none available; the manager's ruling on how.) | `etp.ld.mapping-is-expert-reviewed-before-1-0`, Step 4.13 |
 | R42 | **A matrix made elsewhere is read from a table of relations (CSV edge list) and from Graphviz DOT**, which matrix programs widely export; another format when a user brings a file. This settles R36's "most-used program". (The owner had no view; the manager's ruling.) | `etp.arch.matrix-imports`, Step 8.9 |
+| R48 | **Automatic, and where you look.** "Should we be able to do lots of this automatically in the UX?" Yes. Adding sources runs the project's default knowledge recipe in the background (transcribe, extract, review, check, write), on a local model unless a cloud model was chosen and under the cap, with progress and an estimate; a re-run does only what changed and keeps every decision; a project setting says run everything automatically (the default), extraction only, or ask first. The results are where a person looks: the document's Inspector, an Overview page for every folder that updates as runs finish, the entity's page, and search. One review queue holds everything that needs a person, decided in bulk and undoable. A finished folder is announced with its counts. The Recipe Designer is optional: the defaults work unopened. | "Automatically, and where you look"; `etp.auto.*`, `etp.review.one-queue-for-what-needs-a-person`; Steps 11.60 to 11.67 |
+| R47 | **A model may add a category when nothing fits; this supersedes the ruling of 2026-11-30 that a model proposes no category.** "It can invent if need be, or it's allowed to." Reuse comes first (the project's tree, then the starter trees it accepted); a new category is made only when neither fits, under the best parent, named in the project's language, marked "made by <model>, <date>, because <reason>" with the items that prompted it. It is usable at once and shown with a "proposed" mark; the person can accept, rename, merge, move or delete it (its members go back to the sources' word), all undoable and kept in the category's history. A project setting: models may add categories freely (the default), only with my approval, or never. Kinds stay the closed list. A person is never in a tree of things. | "Extraction speaks the taxonomy"; `etp.taxonomy.a-model-may-add-a-category-when-nothing-fits`; `kg/ontological-layer.md` (dated note; `ontology.things.categories-are-the-historians`); Steps 11.42, 11.68, 11.44 |
+| R46 | **The six pages of the Temporalidades in the gold set go in the public repository** (decided by the manager, to whom the owner left it), labelled "uncorrected machine transcription", credited "Transcription: Fichero project (machine-read)", cited AGN Bogotá, Temporalidades SC.57 with signature and folio, with no personal name. | `etp.extract.gold-set-spans-domains-and-languages`; Step 11.7 |
+| R45 | **The paragraph's frame: CLDR is the base; Grammatical Framework is a measured spike** (decided by the manager, to whom the owner left it; it settles #7822 point 17). CLDR gives dates, lists, numbers and plural rules for about a hundred languages, is maintained and already shipped, is freely licensed, and fits "the frame only, the source's words untouched". Grammatical Framework is adopted for a language only where the bake-off shows it helps. | `etp.para.the-frame-comes-from-published-locale-data`; Step 11.24 |
 | R44 | **Deterministic views.** "We also want deterministic graphs, tables, etc. Ways to visualize this information. Make sense of data." Every view is derived from the statement graph by a query, with no model, and every cell, point, node and edge opens its statements and their words on the page: tables for each kind of event, charts, a pivot, the network, the timeline, the map, the matrix, the life of an entity and a view of disagreements; saved, placed on the canvas, and exported as an image, as CSV and as the SPARQL that made them. Built on what exists; nothing dropped. | "Making sense of it: views"; Steps 11.32 to 11.39; Alpha order rows 22.35 to 22.41 and 73.1 |
-| R43 | **Extraction is by a model, into a richer statement shape, and a review model second-guesses it; Fichero is a general tool.** "Don't hand do stuff for any one source. Use models. Extract. Review. But we need richer kg." "We're making a generic tool." No hand-written rules or formulae for a source or a genre are the base of extraction. A model extracts events with roles, who says so, modality, denials, dates with precision and calendar, status and occupation as worded, things with quantity, material and condition, valuations as attestations, kinship, the hierarchy of places, the name as written, and the document's kind, folio and signatures; a review model, one call a page, keeps, fixes or rejects each statement with a reason. Genres are **guidance** in the prompt, on an open list a project extends (as strands are, R31), and coverage in the gold set; never code. Deterministic code is kept only for checks that hold for every source: grounding by offsets, reading dates, amounts and their arithmetic, the living-person check, and who proposed and reviewed. The parser tier that ships stays as an optional, cheap proposer. The gold set measures and is never turned into rules; it spans several domains and languages, the owner's own pages one part of it. A model on this Mac by default, a cloud model when the person chooses; what fits on a Mac with 8 GB is said. Nothing in the shape, the prompts or the paragraph assumes the owner's own corpora. **Language agnostic** ("Language agnostic."): extraction, review, the shape, the checks and the paragraph work for any language and script (Latin, Arabic and other right-to-left scripts, Chinese, Japanese and Korean, Cyrillic, Greek, Devanagari); the structure stored is language-neutral and the source's words stay as written in their own script; no code is English-only. And it is **in Fichero, the knowledge graph and the Recipe Designer** ("get it into fichero and the kg and recipe designer stuff"): the path is a recipe a person sees and changes, stage by stage, tries on a sample page, and compares. | "From the page to a statement"; Steps 11.1 to 11.31; Alpha order rows 22.1 to 22.41 |
+| R43 | **Extraction is by a model, into a richer statement shape, and a review model second-guesses it; Fichero is a general tool.** "Don't hand do stuff for any one source. Use models. Extract. Review. But we need richer kg." "We're making a generic tool." No hand-written rules or formulae for a source or a genre are the base of extraction. A model extracts events with roles, who says so, modality, denials, dates with precision and calendar, status and occupation as worded, things with quantity, material and condition, valuations as attestations, kinship, the hierarchy of places, the name as written, and the document's kind, folio and signatures; a review model, one call a page, keeps, fixes or rejects each statement with a reason. Genres are **guidance** in the prompt, on an open list a project extends (as strands are, R31), and coverage in the gold set; never code. Deterministic code is kept only for checks that hold for every source: grounding by offsets, reading dates, amounts and their arithmetic, the living-person check, and who proposed and reviewed. The parser tier that ships stays as an optional, cheap proposer. The gold set measures and is never turned into rules; it spans several domains and languages, the owner's own pages one part of it. A model on this Mac by default, a cloud model when the person chooses; what fits on a Mac with 8 GB is said. Nothing in the shape, the prompts or the paragraph assumes the owner's own corpora. **Language agnostic** ("Language agnostic."): extraction, review, the shape, the checks and the paragraph work for any language and script (Latin, Arabic and other right-to-left scripts, Chinese, Japanese and Korean, Cyrillic, Greek, Devanagari); the structure stored is language-neutral and the source's words stay as written in their own script; no code is English-only. And it is **in Fichero, the knowledge graph and the Recipe Designer** ("get it into fichero and the kg and recipe designer stuff"): the path is a recipe a person sees and changes, stage by stage, tries on a sample page, and compares. | "From the page to a statement"; Steps 11.1 to 11.31; Alpha order rows 22.1 to 22.69 |
 
 **R8 and R26 read together.** A label informs and never restricts. An item a label covers is, by default,
 *sensitive*, and sensitive means one thing only: **before it leaves the project, Fichero asks a person.** The
@@ -134,8 +138,10 @@ evidence, which may be a page, a region of a map, a point on a 3D model, a find 
 (f) ask any of this in SPARQL and export it in open standards; and (g) see and set whose it is and what may leave.
 The engine owns the records (`fichero-server/src/fichero_server/models/knowledge.py`, `models/node_prototypes.py`,
 `models/rights.py`, `knowledge/places.py`, `knowledge/triples.py`); the app shows them in the homes that exist (the
-Entities table, the Inspector, the Reader's life page, the map views). No model writes a kind, a category, a
-transaction, a link of a chain or a rights label: a model may propose, labelled, and a person decides.
+Entities table, the Inspector, the Reader's life page, the map views). No model writes a kind, a
+transaction, a link of a chain or a rights label: a model may propose, labelled, and a person decides. A
+category is the one thing a model may add, when nothing in the project's trees fits and the project allows it
+(R47), marked as the model's until a person decides.
 
 ## What the person sees
 
@@ -236,7 +242,7 @@ every kind": record, page, band, relations, chain; `ontology.life.one-model-for-
 | Part | Owner |
 |---|---|
 | The record (mentions add up; same-entity links are proposals a person decides) | `kg/people-and-lives.md` section A; a thing's own reasons, `things.record.*` |
-| The page (sections of sourced lines; no model prose) | `kg/people-and-lives.md` section C and I; as text, `kg/kg-paragraph-realisation.md`. **The paragraph says who says so** (#7822): what a source states is attributed to it ("según el libro de milagros, sanó a un niño"), never stated as fact; agency that is not a person's is always attributed (R11); where sources disagree the paragraph says so in one sentence; names are said once and then shortened without guessing a gender; and it is written from tables for Spanish and English, and for French, Portuguese, Italian, German, Latin and Arabic, including a life whose sources are in more than one language. These are that spec's lines (its Stages 2 and 3; doubt as attribution is its Step 2.4, #6839), first queued as #7822's four steps; this spec restates none of them and puts them in the Alpha order (row 26). What the paragraph needs from extraction before it can do this (a statement that holds who says so, a label for each source, attribution that survives a person's confirmation) is "From the page to a statement", Alpha rows 22.1 to 22.41 |
+| The page (sections of sourced lines; no model prose) | `kg/people-and-lives.md` section C and I; as text, `kg/kg-paragraph-realisation.md`. **The paragraph says who says so** (#7822): what a source states is attributed to it ("según el libro de milagros, sanó a un niño"), never stated as fact; agency that is not a person's is always attributed (R11); where sources disagree the paragraph says so in one sentence; names are said once and then shortened without guessing a gender; and it is written from tables for Spanish and English, and for French, Portuguese, Italian, German, Latin and Arabic, including a life whose sources are in more than one language. These are that spec's lines (its Stages 2 and 3; doubt as attribution is its Step 2.4, #6839), first queued as #7822's four steps; this spec restates none of them and puts them in the Alpha order (row 26). What the paragraph needs from extraction before it can do this (a statement that holds who says so, a label for each source, attribution that survives a person's confirmation) is "From the page to a statement", Alpha rows 22.1 to 22.69 |
 | Transactions (sale, gift, bequest, pawn, loan, theft, loss, move, valuation) as events with roles | `kg.card.transaction-is-an-event-with-roles` (`kg/kg-entities-and-statements.md`, section L); the seeded kinds, `things.transaction.*` |
 | The chain (who held it, in order, recorded passages and gaps, forks where sources disagree, three strands: owner, keeper, place) | `things.chain.*` (`kg/things-and-their-lives.md`) |
 | Suggestions (a likely link, a lost record, an inferred date), never drawn as fact | `kg/kg-predictions.md` |
@@ -491,15 +497,22 @@ document says it (provider, model, the reviewer).
   Latin, and Greek or Chinese, through the same path).
 - `etp.statement.an-event-with-roles-is-the-shape` — **[GAP]** (#7819) an act with more than two participants is
   one event and one statement per role, joined by the event's id; each role has its own span, the role as the
-  source words it and, where the project has one, the project's role. A statement with one subject and one
-  object needs no event. No stored statement is reshaped: an old triple reads as the two-role case. An
-  adverbial ("before the notary", "in the city of", "on the tenth of March") is a role, a place or a date of
-  the event and is never an object. Roles are the project's open list, seeded with the general ones (who
-  did it, to whom or what, who received, from whom, **for whom or to whose account** (a beneficiary: rents
-  "belonging to the college"), before whom, who witnessed, who appraised, with what, where); a role the list
-  lacks is kept in the source's words and offered to the project, never dropped. *Use:* "sales with their seller, buyer, thing, price and notary" is one
-  question, not five joins on guesswork. *RDF:* the rows "Role in an event" and "An event and the statement
-  that states it". *Test:* test_event_roles_shape.py.
+  source words it and, where the project has one, the project's role. A statement with one subject and one object
+  needs no event. No stored statement is reshaped: an old triple reads as the two-role case. An adverbial
+  ("before the notary", "in the city of", "on the tenth of March") is a role, a place or a date of the event and
+  is never an object. Roles are the project's open list, seeded with the general ones (who did it, to whom or
+  what, who received, from whom, **for whom or to whose account** (a beneficiary: rents "belonging to the
+  college"), before whom, who witnessed, who appraised, with what, where); a role the list lacks is kept in the
+  source's words and offered to the project, never dropped. Each kind of event has its roles as a list of
+  **language-neutral ids** with labels in each language, seeded generally and extended by the project, so one
+  role has one id wherever it occurs (a run that wrote "signatories" on one page and "agent" on the next, and
+  "other" for the rest, is what this prevents). Kinds of event are likewise the project's open list of ids with
+  labels, seeded with common ones, among them petition, request, order, deposit, withdrawal, payment, receipt,
+  delivery, appointment and certification beside the life events and the transactions; an act that fits none is
+  "other" with the source's verb, and is offered to the project as a new kind (found 2026-12-15: a petition came
+  out as "other" four times). *Use:* "sales with their seller, buyer, thing, price and notary" is one question,
+  not five joins on guesswork. *RDF:* the rows "Role in an event" and "An event and the statement that states
+  it". *Test:* test_event_roles_shape.py.
 - `etp.statement.who-says-so-is-a-named-field` — **[GAP]** (#7819) a statement that a voice inside the document
   makes (a witness, a party, "it is said", "according to", a thing heard from another) carries that voice in
   `speaker_name`, `speaker_entity_id` and an `attribution_chain` step with the role reporter, each with its
@@ -538,15 +551,18 @@ document says it (provider, model, the reviewer).
   `kg.card.person-first-wording-in-every-view-and-export`). *Use:* every person a source calls by one word,
   between two dates, found by that word. *RDF:* `fichero:sourcesWord` on the statement, as today's row "The
   sources' own word". *Test:* test_status_as_worded.py.
-- `etp.statement.a-person-listed-as-property-is-never-a-link-of-a-chain` — **[GAP]** (#7819; owner 2026-12-15,
-  on `kg.card.enslavement-is-an-event-the-source-asserts`) a source may list people among goods, with a price.
-  Each is a person, with the role "the person held" in an event the source asserts, the status as the source
-  words it, and a record that the source listed them as property. Such a person is never the thing of a
-  transaction, never the object in a chain of ownership, custody or location, never given a category of thing,
-  and their price is in no sum of goods. This holds when a source sells them at auction: the sale is the
-  source's event, the person is the person held with the status in the source's quoted words, and the
-  paragraph says it of a person (in Spanish, "se remató a <name>, «<status as written>», por <amount>"), in
-  the person-first wording of `kg.card.person-first-wording-in-every-view-and-export`. *Use:* the people of an estate are found as people, with what the
+- `etp.statement.a-person-listed-as-property-is-never-a-link-of-a-chain` — **[GAP]** (#7819; owner 2026-12-15, on
+  `kg.card.enslavement-is-an-event-the-source-asserts`) a source may list people among goods, with a price. Each
+  is a person, with the role "the person held" in an event the source asserts, the status as the source words it,
+  and a record that the source listed them as property. Such a person is never the thing of a transaction, never
+  the object in a chain of ownership, custody or location, never given a category of thing, and their price is in
+  no sum of goods. This holds when a source sells them at auction: the sale is the source's event, the person is
+  the person held with the status in the source's quoted words, and the paragraph says it of a person (in
+  Spanish, "se remató a <name>, «<status as written>», por <amount>"), in the person-first wording of
+  `kg.card.person-first-wording-in-every-view-and-export`. The role has its own id, `person_held`, in every kind
+  of event; a model's answer that puts a person in a thing's role is corrected to it by the write path, and every
+  list by role shows such a person under "person held", never under the thing sold (found 2026-12-15: a list by
+  role showed people under "auction: object"). *Use:* the people of an estate are found as people, with what the
   source did to them said as the source's act. *RDF:* the event's role is the person held (a property-class
   role); no `crm:P24_transferred_title_of` is written with a person as its object. *Test:*
   test_person_listed_as_property.py.
@@ -570,13 +586,15 @@ document says it (provider, model, the reviewer).
 These are the only deterministic code in the path, and each is the same for every language, genre and project.
 
 - `etp.extract.grounding-is-a-verbatim-slice-with-offsets` — **[GAP]** (#7819) a span is grounded only when its
-  offsets cut exactly its text out of the stored reading it names, and all the spans of one statement lie
-  inside one passage (a sentence, an entry or a line group, by the segment). A span with no offsets, a span
-  whose words are found only scattered over the page, a name found only inside a longer word, and a verb span
-  that leaves out the negating word of its clause are refused, each with a reason that is logged and counted.
-  This replaces the share-of-words test. *Use:* a name on the page can no longer be joined to a verb from
-  another sentence. *RDF:* the row "The words a statement rests on". *Test:* test_grounding_by_offsets.py (the
-  review's cases: a pairing nowhere said, a wrong object, a short name inside a long one, an inverted denial).
+  offsets cut exactly its text out of the stored reading it names, and all the spans of one statement lie inside
+  one passage (a sentence, an entry or a line group, by the segment). A span with no offsets, a span whose words
+  are found only scattered over the page, a name found only inside a longer word, and a verb span that leaves out
+  the negating word of its clause are refused, each with a reason that is logged and counted. This replaces the
+  share-of-words test. A span, and every value kept as written, is stored raw, with the reading's line breaks and
+  end-of-line hyphens as they are; a line is joined only when it is shown, with a mark for the break if the
+  reader asks for one. *Use:* a name on the page can no longer be joined to a verb from another sentence. *RDF:*
+  the row "The words a statement rests on". *Test:* test_grounding_by_offsets.py (the review's cases: a pairing
+  nowhere said, a wrong object, a short name inside a long one, an inverted denial).
 - `etp.extract.old-spelling-matches-and-is-never-rewritten` — **[GAP]** (#7819) when a model returns a span whose
   letters differ from the page only by case, accents, spacing, a line-end hyphen, an abbreviation mark or a
   listed historical variant of the passage's language (for Spanish, u and v, b and v, i and y and j, c and z
@@ -599,15 +617,19 @@ These are the only deterministic code in the path, and each is the same for ever
 - `etp.extract.amounts-and-totals-are-cross-checked` — **[GAP]** (#7819; the fact cross-check that is built;
   `structured.schema.amount-with-compound-units`) one reader turns an amount or a measure as written into its
   **parts**, each a number and a unit of one unit system (3,051 pesos, 1 real and 25½ maravedís; pounds,
-  shillings and pence; any system a project declares, with its ratios as data), keeps the words as written,
-  and gives the total in the system's smallest unit where the ratios are known; it never converts into
-  another system, and it tells a price for each from a price for all. An amount is never one number and one
-  unit when the source gives more. Where a source gives an amount both in words and in figures, and where a page gives a
-  total, a deterministic check compares them and says, on the statements concerned, "words and figure differ"
-  or "the lines do not add up to the total", with the two readings; it corrects nothing and prefers neither.
-  *Use:* an account whose words say one sum and whose figures say another is flagged for the historian, who
-  sees that either the clerk or the transcription erred. *RDF:* `fichero:crossCheck` on the statement, with the
-  check's name and its two values. *Test:* test_amount_cross_checks.py.
+  shillings and pence; any system a project declares, with its ratios as data), keeps the words as written, and
+  gives the total in the system's smallest unit where the ratios are known; it never converts into another
+  system, and it tells a price for each from a price for all. An amount is never one number and one unit when the
+  source gives more. Where a source gives an amount both in words and in figures, and where a page gives a total,
+  a deterministic check compares them and says, on the statements concerned, "words and figure differ" or "the
+  lines do not add up to the total", with the two readings; it corrects nothing and prefers neither. Where a line
+  gives a price for each and a number of things, the line's total is that product, and is compared with the
+  line's own total where the source states one. The lines of a page or a section are added and compared with
+  **the document's own stated total**, wherever it stands; where the document states none, nothing is compared
+  and no total is written: the sum is offered as "computed, not stated". *Use:* an account whose words say one
+  sum and whose figures say another is flagged for the historian, who sees that either the clerk or the
+  transcription erred. *RDF:* `fichero:crossCheck` on the statement, with the check's name and its two values.
+  *Test:* test_amount_cross_checks.py.
 - `etp.extract.a-living-person-is-not-sent-unasked` — **[GAP]** (#7819; R30) before any text leaves this Mac for
   a model that is not on it, the extraction, review and translation steps ask one check, per page: a person is
   treated as living when a source naming them is dated within 100 years of today and no death is recorded,
@@ -618,9 +640,11 @@ These are the only deterministic code in the path, and each is the same for ever
   an oral historian's interviews are not posted to a service by a recipe. *RDF:* none (it is a gate, not
   data); its holds are counted in the run's record. *Test:* test_living_person_check_in_extraction.py.
 - `etp.extract.provenance-says-proposer-reviewer-and-reason` — **[GAP]** (#7819) every statement says who or what
-  proposed it (rule tier, model, prompt version), who or what reviewed it, the review's verdict and its reason
-  in a sentence. A model's review never sets the state a person's confirmation sets, is never drawn with the
-  mark of a person's review, and never counts as a second source. *RDF:* the row "The act of stating it", with
+  proposed it (rule tier, model, prompt version), who or what reviewed it, the review's verdict and its reason in
+  a sentence. A model's review never sets the state a person's confirmation sets, is never drawn with the mark of
+  a person's review, and never counts as a second source. Every reason, of a review and of a check, is stored as
+  a **code from a list** that no language owns, with the text beside it as it was written; a screen or a report
+  shows the code's label in the reader's language. *RDF:* the row "The act of stating it", with
   `prov:wasAssociatedWith` for each and `fichero:reviewVerdict`, `fichero:reviewReason`. *Test:*
   test_statement_provenance_of_review.py.
 - `etp.extract.once-only-events-that-disagree-are-proposed` — **[GAP]** (#7819) a project has a seeded, editable
@@ -653,21 +677,29 @@ These are the only deterministic code in the path, and each is the same for ever
   the rows "Relation between entities", "Place: names over time" and `crm:P89_falls_within`. *Test:*
   test_extraction_people_and_places.py.
 - `etp.extract.things-as-worded-and-valuations` — **[GAP]** (#7819) the schema carries, for a thing: how many,
-  what it is called, its material, its measurements with their units, its condition and its marks as worded,
-  how and by whom it was dated, who holds it and under what number; and a valuation as an attestation (R24):
-  the amount as written, the number and unit, each or in all, by whom and when. A line of an inventory, an
-  auction, a catalogue or a finds register is read this way by the model, with no rule for its layout, and
-  feeds the same entries and cards as `../source/structured-data.md` gives rows. *Use:* "two saws, one in good
-  order, the other broken and mended" are two things with two conditions and two prices. *RDF:* the rows "Card
-  field (attribute)" and "Attestation: valuation, inventory line", with `fichero:quantity` and
-  `fichero:conditionAsWritten`. *Test:* test_extraction_things_and_valuations.py.
+  what it is called, its material, its measurements with their units, its condition and its marks as worded, how
+  and by whom it was dated, who holds it and under what number; and a valuation as an attestation (R24): the
+  amount as written, the number and unit, each or in all, by whom and when. A line of an inventory, an auction, a
+  catalogue or a finds register is read this way by the model, with no rule for its layout, and feeds the same
+  entries and cards as `../source/structured-data.md` gives rows. Each thing also has a **headword**: the noun
+  the source uses for it, in the source's language and in the singular, without number words, articles or
+  "another" ("casulla", "machete", "bulto"; for "diecisiete hachas viejas", "hacha"). The model gives it; a check
+  refuses one that is a number word, an article or a word not in the span. Indexes, the glossary and every
+  grouping by term use the headword and the variants as written, never the first word of the line (found
+  2026-12-15: grouping by first word gave "diecisiete", "veinte" and "otro" as terms). *Use:* "two saws, one in
+  good order, the other broken and mended" are two things with two conditions and two prices. *RDF:* the rows
+  "Card field (attribute)" and "Attestation: valuation, inventory line", with `fichero:quantity` and
+  `fichero:conditionAsWritten`, `fichero:headword`. *Test:* test_extraction_things_and_valuations.py.
 - `etp.extract.the-documents-own-facts-give-the-source-a-label` — **[GAP]** (#7819) for each document the
   extraction gives what the document says of itself: what kind of writing it is, in the source's word and as a
-  genre of the project's list; its date and place; who drew it up, certified it or copied it; its folio or
-  page; who signed. From these the engine composes a short label for the source in each table language ("the
-  will of 1748", "the context sheet for trench 3"), which the paragraph uses to attribute. A document with
-  none of these is "a source" or "another", as today. *Use:* "according to her will" in place of "one source".
-  *RDF:* the row "What a document says of itself". *Test:* test_document_facts_and_source_label.py.
+  genre of the project's list; its date and place; who drew it up, certified it or copied it; its folio or page;
+  who signed. From these the engine composes a short label for the source in each table language ("the will of
+  1748", "the context sheet for trench 3"), which the paragraph uses to attribute. A document with none of these
+  is "a source" or "another", as today. The kind of writing is stored as the id of a genre on the project's list,
+  with labels in each language, beside the source's own word; it is never a phrase in one language (found
+  2026-12-15: a Spanish inventory was labelled in English in a calendar). *Use:* "according to her will" in place
+  of "one source". *RDF:* the row "What a document says of itself". *Test:*
+  test_document_facts_and_source_label.py.
 - `etp.extract.genres-are-guidance-on-an-open-list` — **[GAP]** (#7819; R43) a project has a list of genres:
   seeded with common ones (deed, will, register of baptisms, marriages and burials, testimony in a lawsuit,
   letter, inventory or auction, account, a reply or report by an official, a certification, an excavation
@@ -704,10 +736,13 @@ These are the only deterministic code in the path, and each is the same for ever
 - `etp.extract.mentions-in-one-document-are-linked-as-proposals` — **[GAP]** (#7819) within a document, a short
   or repeated mention ("the said Pedro", "her will", "the pin") is linked to the entity it means as a proposal
   with its reason and span; only a form that matches exactly one entity named on that page is linked without
-  asking. Two names that differ by spelling, a dropped particle or one surname are never merged by the
-  extractor: they are a proposed pair for `people.record.*` (Alpha row 24). *Use:* a life gains the statements
-  that named its subject by a short form, and two people of one name stay two until a person says otherwise.
-  *Test:* test_mentions_linked_as_proposals.py.
+  asking. Two names that differ by spelling, a dropped particle or one surname are never merged by the extractor:
+  they are a proposed pair for `people.record.*` (Alpha row 24). The proposals run across the whole document and
+  then the folder (and the project when asked), never page by page: two wordings of one estate on two folios, or
+  a person named in full once and by a short form later, are a proposed pair, with the evidence shown (the two
+  forms as written, their folios, what they share and where they differ) and a reason code. *Use:* a life gains
+  the statements that named its subject by a short form, and two people of one name stay two until a person says
+  otherwise. *Test:* test_mentions_linked_as_proposals.py.
 - `etp.extract.a-changed-extractor-keeps-what-was-decided` — **[GAP]** (#7819) when the schema, the prompt, a
   model or a check changes, statements already stored are kept; a new run writes new proposals beside them,
   matched to old ones by their spans; a statement a person confirmed, corrected or rejected is never replaced,
@@ -774,7 +809,9 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   that is neither Latin nor Arabic (Greek, Cyrillic, Chinese or Devanagari); transcriptions as written, not
   modernised. Each page records its source, its licence and who transcribed it. A third of the pages are
   **held out**: no worker, prompt or test reads them, and only the scorer's totals for them are reported. Pages
-  with living people are invented. The owner's own pages are one part among these. Only public-domain,
+  with living people are invented. Six pages of a real archive are one part among these (R46): they are in the
+  repository labelled "uncorrected machine transcription", credited "Transcription: Fichero project
+  (machine-read)", and cited by archive, series, signature and folio; no person's name stands in the credit. Only public-domain,
   invented and expressly permitted pages are sent to a cloud model. *Test:* test_gold_set_coverage.py.
 - `etp.extract.statements-are-scored-part-by-part` — **[GAP]** (#7824) one scorer compares a system's statements
   for a page with the gold ones and reports, by language and by genre: statements found and missed, and for
@@ -826,32 +863,19 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   repeated name in English as it does in Spanish, guessing no gender; joins the same object said twice as
   "in 1724 and in 1726"; prints a document's date as "as of"; and puts a statement that dates the thing with
   the dates. *Test:* test_paragraph_repairs.py.
-- `etp.para.the-frame-comes-from-published-locale-data` — **[GAP]** (#7822, point 17) the words Fichero adds
-  around a statement (list joining, date phrases, "according to", plural forms) come, for every language, from
-  published locale data (Unicode CLDR), which covers the owner's six languages and right-to-left text and is
-  deterministic; the statement's own words are placed, never inflected. The reader chooses the language of the frame; the
-  tables are data, seeded for several languages from published resources, with a general fallback for any
-  other language that still joins, dates and shortens; no sentence is composed by English-only code. Grammatical Framework's resource
-  grammars are measured in a spike against a stated bar (it must do, for French, Latin and Arabic, something
-  the locale data cannot, and its runtime must ship in the app) before any step builds on them. *Test:*
+- `etp.para.the-frame-comes-from-published-locale-data` — **[GAP]** (#7822, point 17; R45) the words Fichero adds
+  around a statement (list joining, date phrases, numbers, "according to", plural forms) come, for every
+  language, from **published locale data, Unicode CLDR, which is the base** (R45): each language's table is
+  generated from it and then holds only the few phrases CLDR lacks. The reasons: it covers about a hundred
+  languages and right-to-left text where a resource grammar covers a few dozen, thinly for Latin and Arabic; it
+  is maintained by the Unicode Consortium and already ships in the operating system and in Python's libraries, so
+  there is no runtime to carry; its licence allows shipping; and it fits the rule that only the frame is
+  generated, because the statement's own words are placed and never inflected. The reader chooses the language of
+  the frame; a language with no table of its own still joins, dates and shortens from CLDR; no sentence is
+  composed by English-only code. **Grammatical Framework is a measured spike** (Step 11.24): it is adopted for a
+  language only where the bake-off shows it does something the locale data cannot (agreement or case in the
+  frame's own words) and its runtime ships in the app; nothing waits for it. *Test:*
   test_paragraph_frame_from_locale_data.py.
-- `etp.lang.one-design-for-translation` — **[GAP]** (#7162, #7825) there is one design: a translation is a
-  record on the statement (`kg.lang.translation-is-a-field-on-the-statement`), written by the
-  `translate-statements` step, and the translated paragraph is composed from those records
-  (`kg.para.two-paragraphs`); nothing is cached by paragraph. #7825 adds only what that design lacked: the
-  second paragraph is labelled "Translation · machine · from <language>" with a way back; a name stays as
-  written; an institution is glossed once; a term of the period may keep the original in brackets; each
-  translated sentence opens the same passage, highlighted in the original; a translation is never matched by
-  search and is exported only as a labelled, language-tagged note with its provenance when the project asks;
-  and the step passes the living-person check. The English fields written at extraction (`verb_en`,
-  `object_en`) become such records, marked machine (`kg/kg-entities-and-statements.md` Step 9.2). A paragraph
-  whose frame is in the reader's language around quoted source words is only the fallback for a statement
-  with no translation. *RDF:* a translation is `fichero:translation`, a language-tagged literal on the
-  statement with `prov:wasGeneratedBy`. *Test:* test_translation_one_design.py.
-- `etp.screen.the-translated-paragraph-is-labelled` — **[GAP]** (#7825, #7820) in the Reader the paragraph can be
-  read in the original or in translation; the translation always carries its label ("Translation · machine ·
-  from Spanish", or "corrected by" a person), never replaces the original, and each of its sentences opens the
-  same passage, highlighted in the original. *Test:* TranslatedParagraphReaderTests.swift.
 
 **A question a historian can now ask** (to ship as an example in the console with Step 11.9; written against the
 rows above, to be run by the step that adds them): everyone a source says could not sign, with the page.
@@ -870,6 +894,94 @@ SELECT ?person ?words ?page WHERE {
   ?relation rdfs:label "signed"@en .
 }
 ```
+
+### A statement keeps its versions
+
+A review model's fix, a person's edit and a re-run all change a statement. None overwrites it (#7972): the
+earlier wording stays, with who or what changed it and why, so a fix can be seen, doubted and undone, and a
+methods section can say what the models did.
+
+- `etp.statement.every-change-is-a-revision` — **[GAP]** (#7972) every change to a statement, by a review model,
+  a person, a re-extraction or a re-anchoring, writes a revision: the whole earlier shape, who or what made the
+  change (the model and prompt version, or the person), the verdict and the reason (code and text), and the time.
+  One path writes statements and it always writes a revision. Going back to an earlier version is itself a
+  revision, audited and undoable. A rejected or deprecated statement keeps its whole history. Only the current
+  version is exported unless earlier ones are asked for. *Use:* "the model read 3,501; the review made it 3,051
+  because the figures and the total agree; a person confirmed" can be read, and reversed. *RDF:*
+  `prov:wasRevisionOf` from each version to the one before, each a `prov:Entity` with its `prov:wasGeneratedBy`;
+  the current version alone is the `rdf:Statement`. *Test:* test_statement_revisions.py.
+- `etp.statement.evidence-is-re-anchored-when-the-transcription-changes` — **[GAP]** (#7972) a span names the
+  reading it was cut from. When a newer reading of the page replaces it, each span is looked for again in the new
+  text, exactly and then by the spelling tolerance; found, the statement gets a revision with the new place; not
+  found, or found with different words, the statement is marked "its evidence changed" and waits for a person,
+  with both readings. A span is never moved silently and a statement is never dropped because its page was
+  corrected. *Use:* correcting a transcription does not orphan what was already confirmed on it. *RDF:* the new
+  `oa:TextPositionSelector` on the new reading; `fichero:evidenceChanged` on a statement that waits. *Test:*
+  test_statement_reanchoring.py.
+- `etp.screen.a-statements-history-is-seen-and-reverted` — **[GAP]** (#7981, #7972, #7820) a statement's row in
+  the Inspector has History: its versions in order, each with what changed (the old value and the new), who or
+  what made it (a model drawn as a machine, a person by name), the verdict, the reason in the reader's language,
+  and the time; Revert to This Version, which is undoable; and a mark on a statement whose evidence changed,
+  which opens both readings side by side. Identifiers `inspector.statement.history`,
+  `inspector.statement.history.version.<n>`, `inspector.statement.history.revert`. *Use:* trust in a fix comes
+  from seeing it. *Test:* StatementHistoryTests.swift.
+
+### Extraction speaks the taxonomy
+
+The entity taxonomy is three lists (`kg/ontological-layer.md`, "The entity taxonomy, in one place"): the
+**kinds**, closed; the **categories**, which are the project's trees; and the **sources' own words**, always
+kept. An extraction that writes "Thing > Tool" speaks none of them (#7973). The owner's ruling of 2026-12-15
+(R47) changes one thing in that picture: a model may add a category when nothing fits.
+
+- `etp.extract.speaks-the-taxonomy` — **[GAP]** (#7973; R47) a model gives an entity's kinds only from the closed
+  list (person, place, organisation, event, document, object, building, land, image, nature, spiritual being), or
+  none; an animal is nature, a saint is a spiritual being, and a statue of a saint is an image that shows one;
+  any other word is refused by the path that writes, with a reason code. A model's kind is a proposal until a
+  person accepts it, and no model adds a kind. For a category the model is given the project's trees and must
+  choose by id: first a category the project has, then one of a starter vocabulary the project accepted; only
+  when neither fits may it name a new one (the next line). A membership is written with its span, its reason and
+  what proposed it, and is marked proposed until a person decides. The review model may reject a membership or
+  choose another category. Every thing keeps the sources' word and its headword whatever category it gets, and a
+  thing that fits nothing has its word and no category. A person is never placed in a tree of things. Views and
+  the paragraph group by category at any level of the tree ("3 chasubles, 4 albs: liturgical vestments"), saying
+  how many of a group's members are still proposed. *Use:* a project's own tree fills as its pages are read, in
+  its own terms. *RDF:* `crm:P2_has_type` to the category for an accepted membership; a proposed one as the row
+  "A proposed value"; `fichero:sourcesWord`. *Test:* test_extraction_speaks_the_taxonomy.py.
+- `etp.taxonomy.a-model-may-add-a-category-when-nothing-fits` — **[GAP]** (#7982, #7973; R47) when no category of
+  the project's trees or of its accepted starter trees fits, a model may make one: placed under the best-fitting
+  parent, named in the project's language, and marked "made by <model>, <date>, because <reason>" with the items
+  that prompted it. A category of the same name under the same parent is reused, never made twice. It is usable
+  at once, in grouping, views and the paragraph, and is always shown with a "proposed" mark and its members
+  counted as proposed. The person may accept it (it is then theirs), rename it, merge it into another, move it,
+  or delete it, whereupon its members go back to the sources' word; each act is undoable and is kept in the
+  category's history, and a category a person deleted is not made again by the next run. A project setting says
+  whether models may add categories **freely** (the default), **only with my approval** (the category waits in
+  the review queue and groups nothing until accepted) or **never** (the sources' word stands). No model renames,
+  moves, merges or deletes a category a person made or accepted; no model adds a kind; a person is never in a
+  tree of things. *Use:* a project that never built a tree for tools still sees its tools together, and decides
+  whether the grouping is right. *RDF:* a model-made category is a `skos:Concept` with `prov:wasAttributedTo` the
+  model and `fichero:proposedCategory` until accepted; it is left out of an export of accepted values unless
+  asked for. *Test:* test_model_made_categories.py.
+- `etp.taxonomy.starter-trees-from-a-vocabulary-are-offered` — **[GAP]** (#7983, #7973) a project may start its
+  trees from a published vocabulary: chosen branches of the Getty Art & Architecture Thesaurus's Objects facet
+  (costume, furnishings, tools and equipment, containers, visual works) ship as a dated snapshot with its
+  attribution and its labels in the languages it has; they are offered at setup ("Describe what you want") and
+  under Knowledge › Categories, and nothing is brought in unasked. A branch a person picks becomes categories of
+  the project's tree, each linked to its address in the vocabulary, and the person may rename, prune and extend
+  them; the import is one audited batch with one undo. The same import reads a project's own list and any
+  vocabulary given as SKOS. *Use:* "lighting devices › candlesticks" on the first day, and an export other
+  collections can read. *RDF:* `la:equivalent` (and `skos:exactMatch`) from the category to the vocabulary's
+  address. *Test:* test_starter_trees_from_a_vocabulary.py, StarterTreesOfferTests.swift.
+- `etp.screen.proposed-memberships-and-categories-are-reviewed-in-bulk` — **[GAP]** (#7984, #7973, #7820; R47)
+  under a category in Knowledge › Categories, its proposed members are rows (the sources' word, the entity, the
+  words on the page, the reason, what proposed it); a person selects many and accepts, refuses or moves them, as
+  one audited batch with one undo. A category a model made shows its mark and its "made by" line, with Accept,
+  Rename, Merge Into, Move and Delete, and its History. The setting "Models may add categories" is here and in
+  the project's settings. Accepted and refused memberships are training rows
+  (`proto.taxonomy.accepted-memberships-are-training-rows`). Identifiers `kg.categories.proposed`,
+  `kg.categories.proposed.row.<id>`, `kg.categories.proposed.accept`, `kg.categories.model-made.<id>`,
+  `kg.categories.models-may-add`, `kg.categories.starter`. *Use:* forty proposed candlesticks accepted in one
+  sitting. *Test:* MembershipsBulkReviewTests.swift.
 
 ## Making sense of it: views
 
@@ -964,6 +1076,280 @@ view is whose, what is in the app today, and the few lines the new shape adds. N
   that made it, with Fichero's own functions marked (R21). Every export passes the gate for what leaves and
   is one audit row. *Use:* a figure in a publication comes with the query that reproduces it. *Test:*
   test_view_export_carries_its_query.py, KGViewSaveAndCanvasTests.swift.
+
+### Deterministic outputs
+
+The things a historian used to make by hand from a body of sources, each made here from the same graph by a
+query, with no model, each entry opening the statements and the words on the page it rests on, in any language
+and script. They come in this order: the indexes, the calendar, the glossary and the quality report first; then
+comparisons, price series, flows and the tagged TEI; then the rest. A run of the first four over a reviewed set
+of pages on 2026-12-15 is what found the headword, the role ids, the reason codes and the cross-page proposals
+written above.
+
+| Output | Built on | Line |
+|---|---|---|
+| Indexes of persons, places, things and subjects | the index as a genre of reading (`kg/kg-readable-representation.md`, #4653) | `etp.out.indexes` |
+| A calendar of documents (regesta) | the regest, the same spec | `etp.out.calendar-of-documents` |
+| A concordance and glossary of the sources' terms | `explore.corpus.keyword-in-context`; `../explore/concepts-and-terms.md` | `etp.out.concordance-and-glossary` |
+| "What needs your eye" | the checks of "The checks that hold for every source" | `etp.out.what-needs-your-eye` |
+| Two records compared over time | a thing is its mentions (`kg/things-and-their-lives.md`, #7381) | `etp.out.comparison-of-two-records-over-time` |
+| Price series | `etp.view.charts-count-and-sum-with-units-and-show-disagreement` | `etp.out.price-series` |
+| Flows of ownership and custody | `explore.count.flows`; the chain (`kg/things-and-their-lives.md`, #7383) | `etp.out.flows-of-ownership-and-custody` |
+| TEI with names, dates and measures tagged | `source.format.tei-out` (#4945, #7791) | `etp.out.tei-tagged-from-statements` |
+| People by role | the event tables | `etp.out.lists-of-people-by-role` |
+| A citation for each statement | `cite.record.archival-form`, `cite.record.style-is-per-project` (#7694) | `etp.out.a-citation-for-each-statement` |
+| Catalogue records | `etp.ld.linked-art-profile` (Step 4.12) | `etp.out.catalogue-records` |
+| A data package | `profile.bundle.is-an-ro-crate` (`../export/open-standards-profile.md`, #4946) | `etp.out.data-package` |
+
+- `etp.out.indexes` — **[GAP]** (#7985) an index of persons, of places, of things and of subjects (categories):
+  one entry for each entity under its preferred form, a thing under its headword, the forms as written grouped
+  beneath, a "see" entry from each variant, and the references by document and folio, each opening its mention or
+  statement. People the sources do not name are entered under the source's words for them. Two entries joined
+  only by a proposal are never merged: they refer to each other as "perhaps the same as". Sorting follows the
+  reader's locale, for any script. *Use:* the index a historian would have made on cards. *Test:*
+  test_out_indexes.py.
+- `etp.out.calendar-of-documents` — **[GAP]** (#7986) a calendar of documents: for each document, in order of
+  date, its date as written and normalised, its place, its kind of writing by the project's label in the reader's
+  language, who drew it up, its signature and folio, and then a sentence for each of its principal events
+  composed from the event's roles by the paragraph's own phrases, every clause opening its statements. A document
+  not yet read for events has its own facts and says so; an undated one comes last and is counted. No model
+  writes a summary. *Use:* the regesta of a volume the day it is read. *Test:* test_out_calendar_of_documents.py.
+- `etp.out.concordance-and-glossary` — **[GAP]** (#7987) every term the sources use for a thing, a status, an
+  occupation, a condition, a unit or a kind of writing: grouped by headword with its variants as written (a
+  grouping by spelling is a proposal a person may split), each occurrence with a line of context, its document,
+  folio and date, the first and last date it is seen, its count, and the category a person accepted for things so
+  called, or none. A status word is quoted and never becomes a category of people by this route. A definition is
+  never generated; a person may write one, kept as theirs. *Use:* what "almirez" meant in these papers, from
+  every place it stands. *Test:* test_out_glossary.py.
+- `etp.out.what-needs-your-eye` — **[GAP]** (#7988) one report of what a person should look at, by reason and by
+  document: lines that do not add up to the document's stated total; words and figure that differ; a priced
+  list's item with no price; an event of a dated kind with no date; a thing with only the sources' word; a person
+  unnamed; spans a check refused; statements a review fixed or rejected; statements whose evidence changed;
+  proposals by age. Each row opens its statements, carries a reason code shown in the reader's language, and
+  leaves the report when its cause is resolved, never by being hidden. The report corrects nothing. *Use:* the
+  clerk's slip between 3,501 in words and 3,051 in figures is at the top of the list. *Test:*
+  test_out_quality_report.py.
+- `etp.screen.indexes-calendar-glossary-and-report` — **[GAP]** (#7989, #7820) the four are forms of the table
+  view: Index (of persons, places, things, subjects), Calendar of Documents, Glossary and What Needs Your Eye,
+  each searched and filtered, each reference opening its statements and their words on the page. Identifiers
+  `kg.out.index`, `kg.out.calendar`, `kg.out.glossary`, `kg.out.needs-your-eye`. *Use:* seen the day the first
+  folder is read. *Test:* KGOutputsFirstFourTests.swift.
+- `etp.out.comparison-of-two-records-over-time` — **[GAP]** (#8003) two records of the same things at two dates
+  (an inventory and a later inventory or auction) are compared: the things in both, joined only by same-thing
+  links a person accepted, with condition, number and value side by side as written and normalised; the things
+  only in the earlier ("not listed later", never "lost" unless a source says so); the things only in the later;
+  and the pairs only proposed as the same, apart. Every row opens both statements. *Use:* what left an estate
+  between 1767 and 1779, and what was sold for less than it was valued at. *Test:*
+  test_out_compare_two_records.py.
+- `etp.out.price-series` — **[GAP]** (#7991) for a category at a chosen level, by year or decade: the number of
+  prices, the median, the quartiles and the range, with valuations and sale prices kept apart and a price for
+  each kept apart from a price for all. Within one unit system amounts are brought to one unit by the system's
+  own ratios. **Between systems, or across a change in a coin, an amount is converted only by a rate the project
+  declares, with its dates and its source**, and the series says which rate it used; with no rate, two systems
+  are two series. Outliers are marked by a stated rule and never removed; fewer than ten prices is said. A price
+  put on a person is in no series of goods. Nothing is adjusted for inflation and nothing is estimated. *Use:*
+  what a candlestick was valued at, decade by decade, with the three that stand far out one click from their
+  folios. *Test:* test_out_price_series.py.
+- `etp.out.flows-of-ownership-and-custody` — **[GAP]** (#8004) for a strand (ownership, custody, or one the
+  project added) and a period: the flows from holder to holder, or between groups of holders, each a count of
+  things and, where priced, sums by unit; a gap is a flow to "no record"; a fork is counted in both branches and
+  marked; each flow opens the statements of its links. A person is never a thing that flows. No link is inferred.
+  *Use:* where a college's goods went after it was closed, as a flow diagram whose every band is documents.
+  *Test:* test_out_flows.py.
+- `etp.screen.comparisons-series-and-flows` — **[GAP]** (#8005, #7820) Compare Two Records is a table in three
+  parts with the proposed matches apart; the price series is a line of medians with its range as a band and its
+  outliers as marked points; the flows are a flow diagram with its table form. Nothing is told by colour alone.
+  Identifiers `kg.out.compare`, `kg.out.prices`, `kg.out.flows`. *Test:* KGCompareSeriesFlowsTests.swift.
+- `etp.out.tei-tagged-from-statements` — **[GAP]** (#8000) the transcription is exported as TEI in which the
+  spans of accepted statements are tagged `persName`, `placeName`, `objectName`, `date` (with its normalised
+  value and calendar) and `measure` (with quantity and unit), each pointing to its entity's address and its
+  statement; a true overlap of spans is written stand-off. Proposals are tagged only when asked, and marked.
+  Outside the tags the transcription's characters are unchanged, in any script and direction; the file is valid
+  TEI and passes the gate for what leaves. *Use:* an edition's markup comes from the reading already done.
+  *Test:* test_out_tei_from_statements.py.
+- `etp.out.lists-of-people-by-role` — **[GAP]** (#7992) for a role and a kind of event: the people who fill it,
+  with their first and last dates, places, the count of events, the status words used of them and the documents;
+  people the sources do not name are listed apart; two people of one name stay two rows unless a person merged
+  them; a person sold is under "person held". *Use:* every witness of a notary's register, counted. *Test:*
+  test_out_people_by_role.py.
+- `etp.out.a-citation-for-each-statement` — **[GAP]** (#8001) every statement has a citation of its source
+  (archive, series, signature, folio or page, date; the time on a recording; the point on a model) in the
+  project's style, Chicago unless the project chose another, through the citation renderer that exists, and as
+  CSL data; it travels with every export of statements and is on Copy Citation. *Use:* a footnote from any fact.
+  *Test:* test_out_statement_citations.py.
+- `etp.out.catalogue-records` — **[GAP]** (#8002) a thing has a catalogue record made from the graph, as one
+  Linked Art document (its names, its types from accepted categories with their vocabulary addresses, its
+  materials and measurements, the provenance events that are stated, and the sources' words about it), checked by
+  machine against the published shapes; a person has a record of names as written, the events they have roles in
+  and their ties. What the profile cannot say is left out and counted; proposals are not in a record. *Use:* a
+  museum or a repository can take the record as it is. *Test:* test_out_catalogue_records.py.
+- `etp.out.data-package` — **[GAP]** (#8006) a data package for deposit: the table of each saved view as CSV and
+  XLSX with statement ids, the graph as Turtle and JSON-LD, the query that made each table, and a README of
+  provenance: the sources cited, the models and prompt versions that proposed and reviewed, what people
+  confirmed, what was withheld and why, the licence, the mapping's version. It is a layer of the open bundle,
+  described as an RO-Crate by the bundle's own writer, and the same project state gives the same files byte for
+  byte. *Use:* the data behind a publication, citable and re-runnable. *Test:* test_out_data_package.py.
+- `etp.screen.the-exports-are-in-the-export-menu` — **[GAP]** (#8007, #7820) File › Export has TEI with Names and
+  Dates, Citations, Catalogue Records and Data Package, each through the export sheet that exists, with the
+  report of what is withheld first; a statement has Copy Citation. Identifiers `export.tei`, `export.citations`,
+  `export.catalogue-records`, `export.data-package`. *Test:* KGOutputsExportMenuTests.swift.
+
+### More of the graph
+
+"Presumably we can show other stuff of the graph too" (owner, 2026-12-15). Yes; each of these is deterministic,
+opens its statements and sources, and assumes no language. The network, its measures and its exports are
+`../explore/networks.md`'s (`explore.network.*`, #5551), and the neighbourhood and Find Path routes are built;
+what follows reads the event shape and adds the forms that are missing. Flows are above. They come after the
+first wave of views; the clusters, the sequences and the small multiples are after Alpha.
+
+- `etp.view.a-graph-is-explored-from-one-entity` — **[GAP]** (#7996) starting from one entity, its neighbours
+  through events and ties are shown and each can be expanded in turn, filtered by kind of entity, kind of event,
+  role and period; every edge names the rule that made it (`explore.network.edge-rule-is-named`) and opens its
+  statements; what was placed stays where it is as more is added. *Test:*
+  test_graph_explore_paths_cooccurrence.py.
+- `etp.view.paths-between-two-entities` — **[GAP]** (#7996) "how are these connected" gives the shortest path
+  between two entities and then a stated number more, each step an edge with its statements, over accepted
+  statements by default and over proposals too when asked, marked. When there is none it says "no path within
+  these sources", with the length and the edges it searched; it never draws a guessed link. *Test:*
+  test_graph_explore_paths_cooccurrence.py.
+- `etp.view.co-occurrence-in-a-document-or-an-event` — **[GAP]** (#7996) the pairs of entities named in the same
+  document, or holding roles in the same event, with their counts and the documents; a co-occurrence is kept
+  apart from a stated tie and is never drawn as one. *Test:* test_graph_explore_paths_cooccurrence.py.
+- `etp.screen.the-graph-is-explored-in-the-app` — **[GAP]** (#7997, #7820) the graph view has Explore from Here,
+  expansion of a node, the filters, How Are These Connected on two selected entities (the paths listed and
+  drawn), and Appears With (a table marked as not a stated tie); every node and edge is also in a table.
+  Identifiers `kg.graph.explore`, `kg.graph.expand.<id>`, `kg.graph.paths`, `kg.graph.cooccurrence`. *Test:*
+  KGGraphExplorerTests.swift.
+- `etp.view.clusters-and-centrality-are-named-methods` — **[GAP]** (#8008) clusters and measures of centrality
+  are computed by named, deterministic methods on a stated set of edges, with the method, its parameters, the
+  edges used and the nodes left out shown beside the result (`explore.network.measures-are-named`); the same
+  graph gives the same answer. A measure is a count of the record and is never worded as a finding about a
+  person. *Test:* test_graph_measures_named.py.
+- `etp.view.family-trees-and-hierarchies` — **[GAP]** (#7998) a family tree is drawn from kinship as the sources
+  state it, by the project's own list of relations, each link opening its statements, a reported or disputed link
+  drawn as such, two candidate parents both shown and no kin inferred; the same form shows a place within a place
+  with its dates, an office within an institution, and the category tree with its counts. Nothing assumes one
+  culture's kinship. *Test:* test_trees_and_hierarchies.py.
+- `etp.view.the-usual-order-of-events-and-what-breaks-it` — **[GAP]** (#8009) for the events about one thing,
+  person, case or document: the order of their kinds; across many, the most frequent order with its count, and
+  the cases that differ, with where. Undated events are left out and counted. A case is said to differ from the
+  usual order and is never called an error. *Test:* test_event_sequences.py.
+- `etp.view.coverage-on-the-archives-own-structure` — **[GAP]** (#7993) on the archive's own tree (fonds, series,
+  folder, document, folio): what is transcribed, extracted, reviewed by a model and decided by a person, as
+  counts and shares at each level. *Use:* "folios 14 to 58 are read; 31 were reviewed by a person". *Test:*
+  test_coverage_provenance_gaps.py.
+- `etp.view.who-proposed-changed-and-confirmed` — **[GAP]** (#7993) how many statements each model and prompt
+  version proposed, how many a review kept, fixed or rejected and for which reasons, and how many a person
+  confirmed, changed or rejected, by folder and by period; copied as a table for a methods section. *Test:*
+  test_coverage_provenance_gaps.py.
+- `etp.view.uncertainty-and-gaps` — **[GAP]** (#7993) lists of statements with no date, place or amount where
+  their kind expects one; resting on one source; on a span a check flagged or a passage the transcription marks
+  unclear; only reported; or disputed. None of it is a score of a source's truth. *Test:*
+  test_coverage_provenance_gaps.py.
+- `etp.view.the-projects-vocabulary-in-use` — **[GAP]** (#7994) the project's kinds, categories, kinds of event,
+  roles, relation types, units and genres, each with how many entities or statements use it, how many of those
+  are proposed, the sources' terms filed under it, and what is defined and unused; the role and event words the
+  lists lacked are shown for adding. It fills the one table of `ontology.browse.is-a-table-of-what-is-used`.
+  *Test:* test_vocabulary_in_use.py.
+- `etp.view.small-multiples-and-two-collections-compared` — **[GAP]** (#8010) any count is repeated as small
+  panels by folder, period, place or category on one scale, with the number in each; two sets (folders, periods,
+  saved views, or two projects the person may read, each through its own gate) are compared side by side as
+  counts and shares with the difference. Across projects a category is matched by a shared vocabulary address or
+  a mapping the person makes, never by its label alone. *Test:* test_small_multiples_and_compare_collections.py.
+- `etp.screen.trees-sequences-measures-and-multiples` — **[GAP]** (#8011, #7820) the tree form, the sequence
+  strips, the measures panel with its method in words, and Small Multiples and Compare With on a chart, each with
+  a table form. Identifiers `kg.tree`, `kg.sequence`, `kg.graph.measures`, `kg.chart.multiples`,
+  `kg.chart.compare`. *Test:* KGTreesSequencesMultiplesTests.swift.
+- `etp.screen.coverage-provenance-gaps-and-vocabulary` — **[GAP]** (#7995, #7820) Coverage as the archive's tree
+  with a bar at each level; Provenance as a table and a stacked bar with Copy as Table; Gaps as lists; Vocabulary
+  as the one table with the sources' terms under each entry; every count opens what it counts. Identifiers
+  `kg.coverage`, `kg.provenance`, `kg.gaps`, `kg.vocabulary`. *Test:* KGCoverageVocabularyTests.swift.
+
+## Automatically, and where you look
+
+**The owner's rule (R48).** "Should we be able to do lots of this automatically in the UX?" Yes. A person adds
+sources and, without designing anything, finds them read, extracted, reviewed and checked, with the results
+where they already look and one list of what needs them. The Recipe Designer stays the place to see and change
+the pipeline (`etp.recipe.knowledge-pipeline-is-five-stages`); nobody has to open it.
+
+- `etp.auto.adding-sources-runs-the-knowledge-recipe` — **[GAP]** (#7974; R48) adding sources queues the
+  project's default knowledge recipe for them in the background: transcribe where needed, extract, review, the
+  generic checks, write. A new project has a default recipe, so nothing must be designed first. It runs on a
+  local model unless the project chose a cloud model, and then only under the cap (`ai.where.cloud-spend-cap`);
+  the living-person check and the rights gate stand before anything is sent, and a page they hold is done locally
+  or put on Waiting for You. The run is an ordinary run: it can be paused, resumed and cancelled, and what it
+  finished stays. A project setting says: **run everything automatically** (the default), **extraction only**, or
+  **ask first** (nothing is queued; the person is offered the run with its estimate). *Use:* a tester drops in a
+  folder and comes back to statements. *Test:* test_auto_run_on_added_sources.py.
+- `etp.auto.a-rerun-does-only-what-changed-and-keeps-what-was-decided` — **[GAP]** (#7980; R48) a run works only
+  on what changed: a new page, a corrected transcription, or a model the person chose to run again with. An
+  unchanged page costs nothing. On a corrected page the evidence is re-anchored first
+  (`etp.statement.evidence-is-re-anchored-when-the-transcription-changes`) and only the changed passages are read
+  again; what a person decided is kept and compared, never replaced, and every replaced proposal is a revision.
+  *Use:* fixing one line does not undo an afternoon's confirming. *Test:* test_auto_rerun_is_incremental.py.
+- `etp.screen.the-run-is-seen-set-and-announced` — **[GAP]** (#7975, #7820; R48) a folder being worked shows its
+  progress, and the Activity window shows the stage, the pages done, the time left, where it runs and what it has
+  cost (`activity.run.where-and-estimate`), with Pause, Resume and Cancel. The setting "Knowledge runs:
+  Automatically / Extraction only / Ask first" is in the project's settings. When a folder's run finishes, a
+  notification, if the person allows them (`settings.general.notify-recipe-finished`), and a line in the Activity
+  window give its counts and how many items need their eye, and open the folder's Overview or the review queue.
+  Identifiers `kg.run.progress.<folder>`, `kg.run.pause`, `kg.run.cancel`, `settings.project.knowledge-runs`,
+  `kg.run.finished.<folder>`. *Test:* KGAutoRunTests.swift.
+- `etp.auto.every-folder-has-an-overview` — **[GAP]** (#7976; R48) every folder, and the project, has an overview
+  made from the graph with no model: its counts (documents; pages read, extracted and reviewed; statements by
+  state), its calendar of documents, index, glossary, valuations as a table and a chart, what needs your eye,
+  people by role, map and timeline. Each section is the head of a view with its query; a section whose view is
+  not built is absent, and one with no data says so. It is made again when a run finishes or a decision is made
+  in the folder. *Use:* what is in this box, an hour after it was scanned. *Test:* test_folder_overview.py.
+- `etp.screen.the-folder-overview-page` — **[GAP]** (#7977, #7820; R48) selecting a folder offers Overview beside
+  its contents: the sections as cards in a fixed order, each with See All, each row, bar and pin opening its
+  statements and their words on the page; "Updating" while a run is going, and "Not read yet" with Run when
+  nothing has been extracted. Search finds everything the Overview shows. Identifiers `kg.overview`,
+  `kg.overview.section.<name>`, `kg.overview.section.<name>.see-all`. *Use:* Alpha 1's first sight of the graph.
+  *Test:* KGFolderOverviewTests.swift.
+- `etp.screen.results-are-where-the-document-is` — **[GAP]** (#7990, #7820; R48) a document's Inspector has a
+  Knowledge section: its calendar entry as a summary line, its paragraph, its statements, and a badge with the
+  number of items that need a person's eye, which opens them; a document not yet read says so, with Run. An
+  entity's page shows its life, its paragraph, its history and its links (`kg/people-and-lives.md`; Alpha rows 23
+  to 26). Identifiers `inspector.knowledge`, `inspector.knowledge.regest`, `inspector.knowledge.badge`. *Test:*
+  KGInspectorResultsTests.swift.
+- `etp.review.one-queue-for-what-needs-a-person` — **[GAP]** (#7978; R48) everything that waits for a person is
+  in one queue: failed checks, proposed categories and memberships, proposals that two mentions are one entity,
+  disagreements, statements whose evidence changed, predictions, and what is held on Waiting for You. Each item
+  has a kind and a reason as codes, what proposed it, and the statements it concerns. A person decides many at
+  once (accept, refuse, fix), as one audited batch with one undo, through each item's own action, so a fix is a
+  revision. An item leaves when it is decided or its cause is gone. The statement review queue that is built
+  (`kg.claim.review-queue`, #372) is part of it. *Use:* twenty minutes in one list leave a folder better. *Test:*
+  test_review_queue.py.
+- `etp.screen.the-review-queue` — **[GAP]** (#7979, #7820; R48) Knowledge › Needs Your Eye, with its count:
+  filtered by kind of item and by folder, each row showing what is proposed, why (in the reader's language), by
+  what, and the words on the page beside it; Accept, Refuse and Fix on one or many, by keyboard too; Undo undoes
+  the batch. Identifiers `kg.queue`, `kg.queue.filter.kind`, `kg.queue.row.<id>`, `kg.queue.accept`,
+  `kg.queue.refuse`, `kg.queue.fix`. *Test:* KGReviewQueueTests.swift.
+
+### Predictions
+
+A run over a reviewed set of pages on 2026-12-15 showed which predictions can be trusted to a rule and which
+cannot. They feed the Suggested section (`etp.screen.suggested-shows-what-is-built`) and the one review queue.
+The learned predictor (`kg/kg-predictions.md`; link prediction with the models that are built; Alpha rows 89
+and 90) keeps its lines and feeds the same two places once a graph is large enough to train on.
+
+- `etp.predict.structural-predictions-are-deterministic-and-reasoned` — **[GAP]** (#7999) three predictions are
+  made by stated rules, with no model: that two entities on different pages are the same (the same kind and
+  similar names, with the words they share and the words that differ); what an unreadable unit is, from the other
+  prices for each on the same page when they agree; and who a missing official is, from those who sign the same
+  folio or the neighbouring acts. Each shows its evidence, its method and its score, is listed in the review
+  queue and in Suggested, and counts for nothing in any view, total or export until a person accepts it; a
+  refusal is remembered. *Use:* "perhaps the same estate: five of six words shared, both places" is offered, and
+  the historian says yes. *RDF:* a prediction is the row "A proposed value" with its method and score; nothing is
+  exported as stated. *Test:* test_structural_predictions.py.
+- `etp.predict.meaning-is-never-predicted-from-spelling-alone` — **[GAP]** (#7999) what an unidentified term is,
+  or which category it belongs to, is never proposed from the likeness of its spelling to another word (a run
+  proposed a hut for a kind of wood, and an axe for "another of the same"). A proposal of meaning comes from the
+  review model reading the passage, or from a dictionary or vocabulary the project added, and says which; where
+  nothing fits and the project allows it, a category may be made (R47). Words that mean "another" or "the said",
+  in any language, point to the thing of the line before, or are left unresolved. *Test:*
+  test_meaning_not_from_spelling.py.
 
 ## Places
 
@@ -1468,6 +1854,7 @@ entity by today's class and by the new one.
 | Agent that is not a person | exported as the source's proposition (the statement), never as `crm:P14_carried_out_by` | R11; "Problems", 9 |
 | Relation between entities | a statement whose predicate is the project's relation type, a property under the project's base address (`<base>/relation/<name>`) with `owl:inverseOf` its inverse; kinship also as the matching `schema:` property | |
 | An event and the statement that states it | the event `fichero:statedBy` each statement it rests on, so every event opens its page | |
+| An earlier version of a statement | each version a `prov:Entity`; `prov:wasRevisionOf` to the one before; `prov:wasGeneratedBy` the act (a model's review, a person's edit, a re-anchoring) with its reason code; the current version alone is the `rdf:Statement`; earlier versions are exported only when asked (#7972) | `etp.statement.every-change-is-a-revision` |
 | The words a statement rests on | each span an `oa:Annotation` (motivation `oa:identifying`) whose target has `oa:hasSource` the reading (the transcription and its level, a version that does not change) and two selectors: an `oa:TextPositionSelector` (`oa:start`, `oa:end`, in characters) and an `oa:TextQuoteSelector` (`oa:exact`, `oa:prefix`, `oa:suffix`); the statement `fichero:restsOn` each, with `fichero:spanPart` saying which part it is (subject, role, date, speaker, status, amount) | the text is never altered; `fichero:matchedBy` says exact or by spelling tolerance |
 | A voice inside the document (who says so) | the voice's own act of saying: a `crm:E13_Attribute_Assignment` `crm:P14_carried_out_by` the speaker (a person or a group), with `fichero:attributionRole` (asserter, reporter, recorder, editor, translator) and `fichero:order` in the chain; the statement `fichero:saidBy` the speaker as a short path for queries | apart from the row "The act of stating it", which is Fichero's or the historian's act; an unnamed voice ("they say") is an unnamed group |
 | How it is said; whether it is denied | `fichero:modality` one of `fichero:stated`, `fichero:reported`, `fichero:hearsay`, `fichero:conditional`, `fichero:intended`, `fichero:obliged`; `fichero:polarity` `fichero:affirmed` or `fichero:denied` | an event is written as a CIDOC-CRM event only for a stated, affirmed statement; any other stays the source's proposition, as R11 does for agency |
@@ -2431,7 +2818,7 @@ Each is a contradiction or a gap found while putting the specs together, or by t
     per clause" with "other adverbials into qualifiers"; the statement has no place for a role or a second
     participant, while `kg.card.transaction-is-an-event-with-roles` (Alpha row 53) says a sale is an event with
     roles. The extractor and its gold set would have been built to a shape the plan replaces. *Fixed (R43):*
-    the shape is written first (Step 11.1) and everything else in rows 22.1 to 22.41 is built to it.
+    the shape is written first (Step 11.1) and everything else in rows 22.1 to 22.69 is built to it.
 27. **Four homes for "who says so", and none used.** The record has `speaker_*`, `attribution_chain`,
     `claim_speaker` and `scribe_name`; the extractor folded reported, hedged and speculated into "tentative",
     and the paragraph read "tentative" as doubt ("apparently"), which hides the speaker. *Fixed:*
@@ -2452,7 +2839,7 @@ Each is a contradiction or a gap found while putting the specs together, or by t
     statement). *Fixed:* `etp.lang.one-design-for-translation`; #7825 is the label, the gloss and the Reader's
     toggle, on #7162's design.
 32. **Three of the four issues were in no row of the order,** so Alpha 1 would have shipped the paragraph the
-    owner had just rejected over the triples the owner had just rejected. *Fixed:* rows 22.1 to 22.41.
+    owner had just rejected over the triples the owner had just rejected. *Fixed:* rows 22.1 to 22.69.
 33. **The first answer to the review was rules for each genre; the owner ruled against it.** The review
     proposed formulae for each kind of document as the free tier. *Ruled (R43):* no; a model extracts, a
     model reviews, genres are guidance on an open list, and code checks only what is true of every source.
@@ -2461,9 +2848,8 @@ Each is a contradiction or a gap found while putting the specs together, or by t
 34. **"Deterministic, on Grammatical Framework" against "statements keep their source's words".** A resource
     grammar earns its cost by inflecting words it knows; a statement's words are quoted, so what is left to
     generate is list joining, date phrases and a few prepositions, which published locale data gives for every
-    language. *Placed, and asked:* Step 11.24 builds the frame from locale data and measures Grammatical
-    Framework against a stated bar; the owner's ruling on #7822 that point 17 builds on it stands until the
-    owner reads the spike ("Still open", 4).
+    language. *Ruled (R45):* CLDR is the base; Grammatical Framework is a measured spike (Step 11.24), adopted
+    for a language only where the bake-off shows it helps.
 35. **A rule was given both "happened twice" and "the sources disagree" to tell apart.** The same subject, verb
     and object at two dates is a repeat for a sale and a disagreement for a birth, and nothing wrote a
     `contradicts` link but a person and the predictor. *Fixed:* `etp.extract.once-only-events-that-disagree-are-proposed`;
@@ -2543,10 +2929,10 @@ two lanes (R1), the engine lane and the app lane each take the next row whose wa
 
 **Alpha has no fixed date** (R22). **Alpha 1** ships when the first taxonomy and knowledge screens are in the app:
 kinds (row 12), cards (row 22), the paragraph (row 23) and Suggested (row 25: the suggestions already built, R39). **Rows 22.1 to
-22.41 were added on 2026-12-15, after the critical review, and sit above the paragraph** (R43): they are what
+22.69 were added on 2026-12-15, after the critical review, and sit above the paragraph** (R43): they are what
 makes a statement worth reading as prose. They are numbered under 22 so that no other row's number, and no
 sentence of this spec that cites one, changes. Row 23 still waits for nothing: the Reader's wiring is built early
-and shows whatever the engine gives, which improves as rows 22.1 to 22.41 land; it is not a claim that the
+and shows whatever the engine gives, which improves as rows 22.1 to 22.69 land; it is not a claim that the
 paragraph is right before they do. The builder runs them in nine lanes (the checks, the gold set, the
 translation, the recipe's two halves and the views' two halves beside the extraction and the paragraph), each taking the next row whose waits are met. The rest of Alpha
 follows in two more cuts, and **rights come before anything leaves** (R25): rows 27 to 32 are above the first
@@ -2618,6 +3004,34 @@ export (row 37).
 | 22.39 | The network, the timeline and the map read the shape: edges are kinds of event, dates are spans at their precision, places keep their hierarchy and uncertainty | Step 11.36 here (#7968) | 22.35 |  |
 | 22.40 | The network, timeline and map in the app draw what the shape holds, and every node, edge, bar and pin opens its statements | Step 11.37 here (#7969) | 22.39 | who is joined to whom through sales and baptisms, in a chosen period |
 | 22.41 | The disagreement view: rival statements side by side, each with its source and its words, and the checks that failed | Step 11.38 here (#7970) | 22.5, 22.18, 22.36 | where the sources disagree, in one place, never averaged away |
+| 22.42 | Every change to a statement is a revision, never an overwrite; evidence is re-anchored when the transcription changes | Step 11.40 here (#7972) | 22.1 | a model's fix and a person's edit can both be seen and undone |
+| 22.43 | Adding sources runs the project's default knowledge recipe in the background: local by default, cloud only when chosen and under the cap, with a setting for how much runs unasked | Step 11.60 here (#7974) | 22.20, 22.30 | a folder dropped in is read, extracted, reviewed and checked without opening the Recipe Designer |
+| 22.44 | The automatic run in the app: progress and estimate, the setting, and a notification when a folder is done with its counts and what needs your eye | Step 11.62 here (#7975) | 22.43 | "Tena 1770: 8 pages read, 212 statements, 9 need your eye" |
+| 22.45 | Every folder has an overview, generated from the graph: its calendar, index, glossary, valuations, quality report, people by role, map and timeline, each section present once its step has landed | Step 11.63 here (#7976) | 22.35 |  |
+| 22.46 | The folder's Overview page in the app: opened from the folder, updating as runs finish, every line opening its statements and their words on the page | Step 11.64 here (#7977) | 22.36, 22.45 | a tester adds a folder, waits, and sees what is in it without building anything |
+| 22.47 | One queue of what needs a person: failed checks, proposed categories and memberships, same-entity proposals, disagreements and changed evidence, with decisions in bulk | Step 11.65 here (#7978) | 22.15, 22.17 |  |
+| 22.48 | The review queue in the app: Knowledge › Needs Your Eye, filtered by kind and folder, each item beside its words on the page, accept or fix many at once | Step 11.66 here (#7979) | 22.2, 22.47 | one place to spend twenty minutes and leave the folder better |
+| 22.49 | A re-run does only what changed (a new page, a corrected transcription, a better model) and keeps every decision, re-anchoring evidence | Step 11.61 here (#7980) | 22.19, 22.42, 22.43 | correcting one line of a transcription re-reads that page, and what was confirmed on it stays confirmed |
+| 22.50 | A statement's history in the Inspector: its versions side by side, who made each and why, and revert | Step 11.41 here (#7981) | 22.2, 22.42 | "proposed by one model: 3,501 · fixed by another: 3,051, the figures and the total agree · confirmed by a person" |
+| 22.51 | Extraction speaks the taxonomy: kinds from the closed list, the project's categories first, the sources' word always kept | Step 11.42 here (#7973) | 11, 12, 14, 22.9, 22.15 | a chasuble lands under liturgical vestments if the project has that branch; its own word, "casulla", stays beside it either way |
+| 22.52 | A model may add a category when nothing fits: reused first, placed under the best parent, named in the project's language, marked as a model's, and the person's to accept, rename, merge, move or delete | Step 11.68 here (#7982) | 22.51 | a project with no tree for tools gets "herramientas" with its nine members, marked proposed, and its historian keeps, renames or deletes it |
+| 22.53 | Starter trees offered from a published vocabulary: branches of the Getty AAT's Objects facet, picked, renamed, pruned and extended by the person | Step 11.43 here (#7983) | 15 | a project starts with "lighting devices › candlesticks" instead of an empty tree, if it wants to |
+| 22.54 | Proposed memberships and model-made categories reviewed in bulk: accept, rename, merge, move or delete, many at once, each opening its words | Step 11.44 here (#7984) | 22.51, 22.52 | forty proposed candlesticks are accepted in one sitting; "herramientas de labranza", made by a model, is renamed and kept |
+| 22.55 | Indexes of persons, places, things and subjects, with folio references and the variants of each name grouped | Step 11.45 here (#7985) | 22.10, 22.35 |  |
+| 22.56 | A calendar of documents (regesta): one entry per document, generated from its own facts and its events | Step 11.46 here (#7986) | 22.12, 22.35 |  |
+| 22.57 | A concordance and glossary of the sources' own terms: each with its contexts, its variants, its dates and the category a person accepted | Step 11.47 here (#7987) | 14, 22.10, 22.35 |  |
+| 22.58 | "What needs your eye": a report of failed totals, words against figures, missing prices and dates, unidentified items, refused spans and changed evidence | Step 11.48 here (#7988) | 22.3, 22.5, 22.35 |  |
+| 22.59 | The indexes, the calendar of documents, the glossary and "What Needs Your Eye" in the app, every entry opening its source | Step 11.49 here (#7989) | 22.36, 22.55, 22.56, 22.57, 22.58 | an index a historian would have made by hand, a calendar of the volume, the sources' vocabulary, and a worklist |
+| 22.60 | A document's results in its Inspector: its calendar entry, its paragraph, its statements and a quality badge | Step 11.67 here (#7990) | 22.2, 22.56, 22.58 | select a document and read what it says, in one line and in full |
+| 22.61 | Price series by category and year: medians and ranges in one unit, outliers flagged, conversion only by a stated rate | Step 11.51 here (#7991) | 22.37 |  |
+| 22.62 | Lists of people by role: every notary, witness, godparent, appraiser or buyer, with dates, places and the documents that name them | Step 11.55 here (#7992) | 22.10, 22.35 | the witnesses of a notary's register, counted |
+| 22.63 | Coverage on the archive's own structure, who proposed, changed and confirmed, and where the record is uncertain or silent | Step 11.74 here (#7993) | 22.15, 22.35 |  |
+| 22.64 | The project's vocabulary in use: kinds, categories, kinds of event and roles with their counts and the sources' terms behind each | Step 11.75 here (#7994) | 11, 22.35 |  |
+| 22.65 | Coverage, provenance, gaps and the vocabulary in use, in the app, each count opening what it counts | Step 11.78 here (#7995) | 22.36, 22.63, 22.64 | "folios 14 to 58: all read, 31 reviewed by a person"; a paragraph of method with real numbers |
+| 22.66 | The graph explored from one entity, paths between two, and co-occurrence in a document or an event, as data with the statements behind every edge | Step 11.69 here (#7996) | 22.39 |  |
+| 22.67 | The graph explorer in the app: start from an entity, expand, filter, ask how two are connected, and see who appears together | Step 11.71 here (#7997) | 22.40, 22.66 | "how is the notary connected to the hacienda?" answered with the documents that say so |
+| 22.68 | Family trees from stated kinship, and hierarchies: a place in a place, an office in an institution, the category tree | Step 11.72 here (#7998) | 14, 22.39 |  |
+| 22.69 | Structural predictions by stated rules, with their reasoning: the same entity across pages, an unreadable unit from the page's other prices, a missing official from the co-signers; meaning is never predicted from spelling alone | Step 11.79 here (#7999) | 22.5, 22.17, 22.47 | "perhaps the same estate (0.82: same kind, names share five of six words)"; "reales, because every other per-unit price on this page is in reales" |
 | 23 | **The paragraph** drawn in the Reader | `kg/kg-paragraph-realisation.md` Step 4.1 (#4838); its Steps 1.1 to 1.3 are built (#6846, #6835, #6836 closed). The Reader's wiring: it draws whatever the engine gives | nothing | an entity read as prose, every clause opening its statement |
 | 24 | A link is a proposal with reasons; the person decides | `kg/people-and-lives.md` Step 1.3 (#7003) | 9 | "are these two the same" is a decision |
 | 25 | **Suggested** in the Inspector, showing the suggestions that are built (R39) | Step 1.14 here | nothing | a likely link or fact, labelled as a suggestion, decided where the entity is |
@@ -2635,6 +3049,9 @@ export (row 37).
 | 35 | Statements carry their provenance; imported facts say their source | Step 4.3 here | 33 | |
 | 36 | The endpoint answers the project's own people only | Step 4.5 here | 30 | |
 | 37 | **Export** the graph and the tables, with what was withheld; Export Knowledge Graph in the File menu | Step 4.6 here; `kg/kg-enrichment.md` Step 1.2 (#4827) | 31, 32, 34, 35 | the taxonomy exported, rights applied |
+| 37.1 | TEI of the transcription with persName, placeName, objectName, date and measure tagged from the statements | Step 11.54 here (#8000) | 22.10, 22.11, 30 |  |
+| 37.2 | A citation for each statement, in the project's style, and as CSL data | Step 11.56 here (#8001) | 22.12, 30 |  |
+| 37.3 | Catalogue records from the graph: a Linked Art record for a thing, and a record for a person | Step 11.57 here (#8002) | 22.11, 33, 37 |  |
 | 38 | The image and the candlestick as fixtures | Step 3.5 here | 12, 14 | |
 | 39 | One of every record type is found by a query | Step 4.7 here | 34, 35, 38 | |
 | 40 | The graph measured at 500,000 statements; its age said | Step 4.4 here | 34 | (R5: the number the store is ruled on) |
@@ -2651,8 +3068,11 @@ export (row 37).
 | 50 | Types and category trees edited in the Entities table, grouped by kind, with their counts | `kg/ontological-layer.md` Step 1.4 (#7380) | 12, 14, 49 | the historian's own taxonomy, edited where it is used |
 | 51 | Statement kinds and certainty levels in the Entities table | Step 1.6 here | 50 | "sworn testimony" and "hearsay", counted |
 | 52 | A thing is its mentions; same-thing reasons | `kg/things-and-their-lives.md` Step 1.1 (#7381) | 9, 10, 24 | the candlestick's three mentions joined |
+| 52.1 | Two records compared over time: an inventory against a later one or an auction, what is in both, what is gone, what was sold, what changed condition or value | Step 11.50 here (#8003) | 22.11, 22.35, 52 |  |
 | 53 | Transaction kinds seeded, with roles | the same, Step 1.2 (#7382) | 19, 52 | sale, gift, bequest, pawn, move |
 | 54 | The chain as data: links, gaps, forks, three strands | the same, Step 2.1 (#7383) | 53 | |
+| 54.1 | Flows of ownership and custody: from whom to whom, how much, in a period, as data for a flow diagram | Step 11.52 here (#8004) | 22.35, 54 |  |
+| 54.2 | The comparison, the price series and the flows drawn in the app, each mark opening its statements | Step 11.53 here (#8005) | 22.38, 22.61, 52.1, 54.1 | what left an estate between two inventories; what candlesticks cost by decade; where a college's things went |
 | 55 | Events for every kind | Step 3.1 here | 53 | a church has a beginning and an end |
 | 56 | Strands as an open list; a chain for an added strand | Step 3.3 here | 54 | "use", and a project's own questions |
 | 57 | One model of a life for every kind | `kg/ontological-layer.md` Step 1.2 (#7378) | 11, 48, 54 | |
@@ -2673,6 +3093,8 @@ export (row 37).
 | 72 | Results as rows that open | Step 10.5 here | 71 | |
 | 73 | Show Query, Save, Run Again, Export Results | Step 10.6 here; `kg/kg-store-and-query.md` Steps 5.2 and 5.3 (#7549) | 30, 72 | |
 | 73.1 | A view is saved, placed on the canvas and exported as an image, as CSV and as the SPARQL that made it | Step 11.39 here (#7971) | 73, 22.36, 22.38 | a chart in a chapter can be re-run and checked by someone else |
+| 73.2 | A data package: the tables of the views as CSV and XLSX, the graph as RDF, and a README of provenance | Step 11.58 here (#8006) | 37, 73.1 |  |
+| 73.3 | The exports in the app: TEI, citations, catalogue records and the data package under File › Export, each saying first what is withheld | Step 11.59 here (#8007) | 32, 37.1, 37.2, 37.3, 73.2 | a researcher hands a repository a package it can keep |
 | 74 | Ask shows its search before it runs | Step 10.7 here | 71 | |
 | 75 | Counts and spans | Step 10.8 here | 60, 70 | |
 | 76 | Gaps in chains | Step 10.9 here | 60, 70 | "things with gaps in their chain", asked in the search field |
@@ -2690,6 +3112,10 @@ export (row 37).
 | 88 | The click-around walk of Alpha's acceptance | Step 4.10 here | 32, 37, 46, 58, 61, 66, 73 | |
 | 89 | One predictor per project; training; reasons; decide with undo | `kg/kg-predictions.md` Steps 1.1 to 1.4 (#7365 to #7368); they wait, outside this table, for `kg/kg-store-and-query.md` Stage 2 and `../compute/correct-measure-distil.md` Steps 1.1 to 2.2 | 24 | |
 | 90 | The predictor's suggestions replace the built ones in the Suggested section, with no change of screen | the same, Step 2.1 (#7369) | 25, 89 | a measured band in words on every suggestion |
+| 90.1 | Clusters and centrality by named, deterministic methods, with their parameters shown | Step 11.70 here (#8008) | 22.66, 90 |  |
+| 90.2 | Sequences: the usual order of kinds of event in a process, and the cases that break it | Step 11.73 here (#8009) | 22.35, 90 |  |
+| 90.3 | Small multiples, and two collections compared: the same view for each folder, period or project, on one scale | Step 11.76 here (#8010) | 22.37, 90 |  |
+| 90.4 | Family trees and hierarchies, sequences, clusters and small multiples drawn in the app | Step 11.77 here (#8011) | 22.38, 22.68, 90, 90.2, 90.3 | a family as the sources state it; the usual course of a lawsuit and the three that ran otherwise |
 
 **After Alpha**, in this order: a source can be the thing (Step 3.2); the published site's static RDF (Step
 4.11); the Linked Art profile (Step 4.12); the outside sources in the owner's order (Stage 6, each adapter a
@@ -3447,7 +3873,10 @@ script that is neither Latin nor Arabic where the step reads text. Engine before
 built beside the extraction (11.1, 11.9 to 11.13, 11.15 to 11.17, 11.19, 11.20) and the paragraph and app steps
 (11.2, 11.8, 11.14, 11.22, 11.24, 11.26); the recipe's stages and their pages in the Recipe Designer (11.27 to
 11.31) follow the checks and the review; the views (11.32 to 11.39, "Making sense of it: views") follow the first
-extraction.
+extraction. Steps 11.40 to 11.79 are the fifth pass: a statement's versions (11.40, 11.41), the taxonomy in
+extraction (11.42 to 11.44, 11.68), the deterministic outputs (11.45 to 11.59), the automatic run, the folder's
+Overview and the one review queue (11.60 to 11.67), more of the graph (11.69 to 11.78) and the structural
+predictions (11.79).
 
 #### Step 11.1 — The statement shape: evidence and reading, roles in an event, who says so, modality, a denial, the date as written (#7937)
 - Behaviours: `etp.statement.evidence-and-reading-are-two-layers`, `etp.statement.an-event-with-roles-is-the-shape`, `etp.statement.who-says-so-is-a-named-field`, `etp.statement.modality-is-its-own-value`, `etp.statement.a-denial-is-kept-and-is-not-a-rejection`
@@ -3756,6 +4185,326 @@ Fichero Server and app (a small route and a table); beside the search question "
 
 Fichero Server and app; on the saved-view record (ruled 2026-10-04, #5063: it stores the question and re-runs on open) and Show Query (Step 10.6).
 
+#### Step 11.40 — Every change to a statement is a revision, never an overwrite; evidence is re-anchored when the transcription changes (#7972)
+- Behaviours: `etp.statement.every-change-is-a-revision`, `etp.statement.evidence-is-re-anchored-when-the-transcription-changes`
+- Tests: test_statement_revisions.py, test_statement_reanchoring.py
+- Depends on: 11.1
+- Size: M
+
+Fichero Server (#7972). The history's screen is Step 11.41.
+
+#### Step 11.41 — A statement's history in the Inspector: its versions side by side, who made each and why, and revert (#7981)
+- Behaviours: `etp.screen.a-statements-history-is-seen-and-reverted`
+- Tests: StatementHistoryTests.swift
+- Depends on: 11.40, 11.2
+- Size: S
+
+App, on Step 11.40.
+
+#### Step 11.42 — Extraction speaks the taxonomy: kinds from the closed list, the project's categories first, the sources' word always kept (#7973)
+- Behaviours: `etp.extract.speaks-the-taxonomy`
+- Tests: test_extraction_speaks_the_taxonomy.py
+- Depends on: 11.9, 11.15
+- Size: M
+
+Fichero Server (#7973; `kg/ontological-layer.md`, "The entity taxonomy, in one place"). Needs the kinds as one answer (#7377, #7379) and the category trees (`../source/structured-data.md` Step 2.2); the trees are edited where #7380 puts them.
+
+#### Step 11.43 — Starter trees offered from a published vocabulary: branches of the Getty AAT's Objects facet, picked, renamed, pruned and extended by the person (#7983)
+- Behaviours: `etp.taxonomy.starter-trees-from-a-vocabulary-are-offered`
+- Tests: test_starter_trees_from_a_vocabulary.py, StarterTreesOfferTests.swift
+- Depends on: nothing
+- Size: M
+
+Fichero Server and app (#7973, part 2). On the starter trees of `../source/structured-data.md` Step 2.6 (R29). A pinned snapshot ships as data; the live Getty adapter is Step 6.4.
+
+#### Step 11.44 — Proposed memberships and model-made categories reviewed in bulk: accept, rename, merge, move or delete, many at once, each opening its words (#7984)
+- Behaviours: `etp.screen.proposed-memberships-and-categories-are-reviewed-in-bulk`
+- Tests: MembershipsBulkReviewTests.swift
+- Depends on: 11.42, 11.68
+- Size: M
+
+App (#7973, part 4, and R47); accepted and refused memberships are training rows (`proto.taxonomy.accepted-memberships-are-training-rows`). The same rows appear in the one review queue (Step 11.66).
+
+#### Step 11.45 — Indexes of persons, places, things and subjects, with folio references and the variants of each name grouped (#7985)
+- Behaviours: `etp.out.indexes`
+- Tests: test_out_indexes.py
+- Depends on: 11.32, 11.10
+- Size: M
+
+Fichero Server. The index as a genre of reading is `kg/kg-readable-representation.md`'s (#4653); this is its data from the statement shape.
+
+#### Step 11.46 — A calendar of documents (regesta): one entry per document, generated from its own facts and its events (#7986)
+- Behaviours: `etp.out.calendar-of-documents`
+- Tests: test_out_calendar_of_documents.py
+- Depends on: 11.32, 11.12
+- Size: M
+
+Fichero Server. The regest as a genre is `kg/kg-readable-representation.md`'s (#4653); composed by the paragraph's tables, no model.
+
+#### Step 11.47 — A concordance and glossary of the sources' own terms: each with its contexts, its variants, its dates and the category a person accepted (#7987)
+- Behaviours: `etp.out.concordance-and-glossary`
+- Tests: test_out_glossary.py
+- Depends on: 11.32, 11.10
+- Size: M
+
+Fichero Server. Beside `explore.corpus.keyword-in-context` and `../explore/concepts-and-terms.md`, whose lines stay theirs.
+
+#### Step 11.48 — "What needs your eye": a report of failed totals, words against figures, missing prices and dates, unidentified items, refused spans and changed evidence (#7988)
+- Behaviours: `etp.out.what-needs-your-eye`
+- Tests: test_out_quality_report.py
+- Depends on: 11.32, 11.5, 11.3
+- Size: M
+
+Fichero Server. Gathers what the checks already flag; decides nothing.
+
+#### Step 11.49 — The indexes, the calendar of documents, the glossary and "What Needs Your Eye" in the app, every entry opening its source (#7989)
+- Behaviours: `etp.screen.indexes-calendar-glossary-and-report`
+- Tests: KGOutputsFirstFourTests.swift
+- Depends on: 11.45, 11.46, 11.47, 11.48, 11.33
+- Size: M
+
+App, on Steps 11.45 to 11.48, as forms of the table view of Step 11.33.
+
+#### Step 11.50 — Two records compared over time: an inventory against a later one or an auction, what is in both, what is gone, what was sold, what changed condition or value (#8003)
+- Behaviours: `etp.out.comparison-of-two-records-over-time`
+- Tests: test_out_compare_two_records.py
+- Depends on: 11.32, 11.11
+- Size: M
+
+Fichero Server. Rests on a thing being its mentions (`kg/things-and-their-lives.md` Step 1.1, #7381): only accepted same-thing links join two lines.
+
+#### Step 11.51 — Price series by category and year: medians and ranges in one unit, outliers flagged, conversion only by a stated rate (#7991)
+- Behaviours: `etp.out.price-series`
+- Tests: test_out_price_series.py
+- Depends on: 11.34
+- Size: M
+
+Fichero Server; on the counts of Step 11.34.
+
+#### Step 11.52 — Flows of ownership and custody: from whom to whom, how much, in a period, as data for a flow diagram (#8004)
+- Behaviours: `etp.out.flows-of-ownership-and-custody`
+- Tests: test_out_flows.py
+- Depends on: 11.32
+- Size: M
+
+Fichero Server. `explore.count.flows` owns the diagram; this is its data from chains (`kg/things-and-their-lives.md` Step 2.1, #7383).
+
+#### Step 11.53 — The comparison, the price series and the flows drawn in the app, each mark opening its statements (#8005)
+- Behaviours: `etp.screen.comparisons-series-and-flows`
+- Tests: KGCompareSeriesFlowsTests.swift
+- Depends on: 11.50, 11.51, 11.52, 11.35
+- Size: M
+
+App, on Steps 11.50 to 11.52.
+
+#### Step 11.54 — TEI of the transcription with persName, placeName, objectName, date and measure tagged from the statements (#8000)
+- Behaviours: `etp.out.tei-tagged-from-statements`
+- Tests: test_out_tei_from_statements.py
+- Depends on: 11.10, 11.11
+- Size: M
+
+Fichero Server. TEI out is the source model's (`source.format.tei-out`, #4945, #7791); this adds the tags the statements give. Passes the gate for what leaves (Step 2.4).
+
+#### Step 11.55 — Lists of people by role: every notary, witness, godparent, appraiser or buyer, with dates, places and the documents that name them (#7992)
+- Behaviours: `etp.out.lists-of-people-by-role`
+- Tests: test_out_people_by_role.py
+- Depends on: 11.32, 11.10
+- Size: S
+
+Fichero Server, shown in the event tables of Step 11.33 (a 'by role' grouping; no new screen).
+
+#### Step 11.56 — A citation for each statement, in the project's style, and as CSL data (#8001)
+- Behaviours: `etp.out.a-citation-for-each-statement`
+- Tests: test_out_statement_citations.py
+- Depends on: 11.12
+- Size: S
+
+Fichero Server. Citation rendering is `../source/citations-and-bibliography.md`'s (`cite.record.archival-form`, `cite.record.style-is-per-project`; #7694); this gives every statement one.
+
+#### Step 11.57 — Catalogue records from the graph: a Linked Art record for a thing, and a record for a person (#8002)
+- Behaviours: `etp.out.catalogue-records`
+- Tests: test_out_catalogue_records.py
+- Depends on: 11.11
+- Size: M
+
+Fichero Server. The Linked Art profile is `etp.ld.linked-art-profile` (Step 4.12); this is the single record. Offered below the Release tier until Step 4.13's reviews (R41).
+
+#### Step 11.58 — A data package: the tables of the views as CSV and XLSX, the graph as RDF, and a README of provenance (#8006)
+- Behaviours: `etp.out.data-package`
+- Tests: test_out_data_package.py
+- Depends on: 11.39
+- Size: M
+
+Fichero Server. A layer of the open bundle (`profile.bundle.is-an-ro-crate`, `../export/open-standards-profile.md`); passes the gate and is one audit row.
+
+#### Step 11.59 — The exports in the app: TEI, citations, catalogue records and the data package under File › Export, each saying first what is withheld (#8007)
+- Behaviours: `etp.screen.the-exports-are-in-the-export-menu`
+- Tests: KGOutputsExportMenuTests.swift
+- Depends on: 11.54, 11.56, 11.57, 11.58
+- Size: S
+
+App, on Steps 11.54 and 11.56 to 11.58; the withheld report and the asks-first sheet are Step 2.7's.
+
+#### Step 11.60 — Adding sources runs the project's default knowledge recipe in the background: local by default, cloud only when chosen and under the cap, with a setting for how much runs unasked (#7974)
+- Behaviours: `etp.auto.adding-sources-runs-the-knowledge-recipe`
+- Tests: test_auto_run_on_added_sources.py
+- Depends on: 11.27, 11.20
+- Size: M
+
+Fichero Server (R48). On the recipe stages of Step 11.27 and the run estimate of Step 11.20; the run is an ordinary run in the Activity window, under the spend cap (`ai.where.cloud-spend-cap`, `designer.budget.run-cap`).
+
+#### Step 11.61 — A re-run does only what changed (a new page, a corrected transcription, a better model) and keeps every decision, re-anchoring evidence (#7980)
+- Behaviours: `etp.auto.a-rerun-does-only-what-changed-and-keeps-what-was-decided`
+- Tests: test_auto_rerun_is_incremental.py
+- Depends on: 11.60, 11.40, 11.19
+- Size: M
+
+Fichero Server (R48). On Step 11.19 (a changed extractor keeps what was decided) and Step 11.40 (revisions and re-anchoring).
+
+#### Step 11.62 — The automatic run in the app: progress and estimate, the setting, and a notification when a folder is done with its counts and what needs your eye (#7975)
+- Behaviours: `etp.screen.the-run-is-seen-set-and-announced`
+- Tests: KGAutoRunTests.swift
+- Depends on: 11.60
+- Size: M
+
+App (R48), on Step 11.60. Uses the Activity window and the notification setting that exist (`settings.general.notify-recipe-finished`, `activity.run.where-and-estimate`).
+
+#### Step 11.63 — Every folder has an overview, generated from the graph: its calendar, index, glossary, valuations, quality report, people by role, map and timeline, each section present once its step has landed (#7976)
+- Behaviours: `etp.auto.every-folder-has-an-overview`
+- Tests: test_folder_overview.py
+- Depends on: 11.32
+- Size: M
+
+Fichero Server (R48). Composes the views and outputs that exist; makes nothing of its own.
+
+#### Step 11.64 — The folder's Overview page in the app: opened from the folder, updating as runs finish, every line opening its statements and their words on the page (#7977)
+- Behaviours: `etp.screen.the-folder-overview-page`
+- Tests: KGFolderOverviewTests.swift
+- Depends on: 11.63, 11.33
+- Size: M
+
+App (R48), on Step 11.63. Alpha 1 shows it.
+
+#### Step 11.65 — One queue of what needs a person: failed checks, proposed categories and memberships, same-entity proposals, disagreements and changed evidence, with decisions in bulk (#7978)
+- Behaviours: `etp.review.one-queue-for-what-needs-a-person`
+- Tests: test_review_queue.py
+- Depends on: 11.15, 11.17
+- Size: M
+
+Fichero Server (R48). Gathers proposals that exist under one list; `kg.claim.review-queue` (#372) and the Waiting for You list keep their lines and feed it.
+
+#### Step 11.66 — The review queue in the app: Knowledge › Needs Your Eye, filtered by kind and folder, each item beside its words on the page, accept or fix many at once (#7979)
+- Behaviours: `etp.screen.the-review-queue`
+- Tests: KGReviewQueueTests.swift
+- Depends on: 11.65, 11.2
+- Size: M
+
+App (R48), on Step 11.65. Mounts or replaces the unmounted `ClaimReviewQueueSheet` (`kg.claim.review-queue`, #372): read it first and reuse what fits.
+
+#### Step 11.67 — A document's results in its Inspector: its calendar entry, its paragraph, its statements and a quality badge (#7990)
+- Behaviours: `etp.screen.results-are-where-the-document-is`
+- Tests: KGInspectorResultsTests.swift
+- Depends on: 11.46, 11.48, 11.2
+- Size: S
+
+App (R48). The entity's page (life, paragraph, history, links) is `kg/people-and-lives.md`'s and rows 23 to 26; this step adds only the document's side.
+
+#### Step 11.68 — A model may add a category when nothing fits: reused first, placed under the best parent, named in the project's language, marked as a model's, and the person's to accept, rename, merge, move or delete (#7982)
+- Behaviours: `etp.taxonomy.a-model-may-add-a-category-when-nothing-fits`
+- Tests: test_model_made_categories.py
+- Depends on: 11.42
+- Size: M
+
+Fichero Server (R47, the owner's ruling of 2026-12-15, which supersedes the 2026-11-30 rule that a model proposes no category; #7973). Kinds stay the closed list. People are never in a tree of things.
+
+#### Step 11.69 — The graph explored from one entity, paths between two, and co-occurrence in a document or an event, as data with the statements behind every edge (#7996)
+- Behaviours: `etp.view.a-graph-is-explored-from-one-entity`, `etp.view.paths-between-two-entities`, `etp.view.co-occurrence-in-a-document-or-an-event`
+- Tests: test_graph_explore_paths_cooccurrence.py
+- Depends on: 11.36
+- Size: M
+
+Fichero Server. The network is `../explore/networks.md`'s (`explore.network.*`, #5551); the neighbourhood and Find Path routes exist. This reads the event shape and adds filters and co-occurrence.
+
+#### Step 11.70 — Clusters and centrality by named, deterministic methods, with their parameters shown (#8008)
+- Behaviours: `etp.view.clusters-and-centrality-are-named-methods`
+- Tests: test_graph_measures_named.py
+- Depends on: 11.69
+- Size: M
+
+Fichero Server. `explore.network.measures-are-named` and `explore.network.layout-is-a-method` own the rule; this computes over the event shape.
+
+#### Step 11.71 — The graph explorer in the app: start from an entity, expand, filter, ask how two are connected, and see who appears together (#7997)
+- Behaviours: `etp.screen.the-graph-is-explored-in-the-app`
+- Tests: KGGraphExplorerTests.swift
+- Depends on: 11.69, 11.37
+- Size: M
+
+App, on Step 11.69 and the graph view of Step 11.37.
+
+#### Step 11.72 — Family trees from stated kinship, and hierarchies: a place in a place, an office in an institution, the category tree (#7998)
+- Behaviours: `etp.view.family-trees-and-hierarchies`
+- Tests: test_trees_and_hierarchies.py
+- Depends on: 11.36
+- Size: M
+
+Fichero Server. Ties are `kg/people-and-lives.md`'s; the place hierarchy is "Places" here; the category tree is `../source/structured-data.md`'s.
+
+#### Step 11.73 — Sequences: the usual order of kinds of event in a process, and the cases that break it (#8009)
+- Behaviours: `etp.view.the-usual-order-of-events-and-what-breaks-it`
+- Tests: test_event_sequences.py
+- Depends on: 11.32
+- Size: M
+
+Fichero Server.
+
+#### Step 11.74 — Coverage on the archive's own structure, who proposed, changed and confirmed, and where the record is uncertain or silent (#7993)
+- Behaviours: `etp.view.coverage-on-the-archives-own-structure`, `etp.view.who-proposed-changed-and-confirmed`, `etp.view.uncertainty-and-gaps`
+- Tests: test_coverage_provenance_gaps.py
+- Depends on: 11.32, 11.15
+- Size: M
+
+Fichero Server. `people.view.archive-shape-and-gaps` and `etp.search.gaps-in-chains` keep their lines.
+
+#### Step 11.75 — The project's vocabulary in use: kinds, categories, kinds of event and roles with their counts and the sources' terms behind each (#7994)
+- Behaviours: `etp.view.the-projects-vocabulary-in-use`
+- Tests: test_vocabulary_in_use.py
+- Depends on: 11.32
+- Size: S
+
+Fichero Server. The one table of `ontology.browse.is-a-table-of-what-is-used` is its home; this fills it from the statement shape.
+
+#### Step 11.76 — Small multiples, and two collections compared: the same view for each folder, period or project, on one scale (#8010)
+- Behaviours: `etp.view.small-multiples-and-two-collections-compared`
+- Tests: test_small_multiples_and_compare_collections.py
+- Depends on: 11.34
+- Size: M
+
+Fichero Server. `explore.corpus.compare-two-sets` and `explore.saved.compare-two` keep their lines.
+
+#### Step 11.77 — Family trees and hierarchies, sequences, clusters and small multiples drawn in the app (#8011)
+- Behaviours: `etp.screen.trees-sequences-measures-and-multiples`
+- Tests: KGTreesSequencesMultiplesTests.swift
+- Depends on: 11.72, 11.73, 11.76, 11.35
+- Size: M
+
+App, on Steps 11.70, 11.72, 11.73 and 11.76 (the measures where landed).
+
+#### Step 11.78 — Coverage, provenance, gaps and the vocabulary in use, in the app, each count opening what it counts (#7995)
+- Behaviours: `etp.screen.coverage-provenance-gaps-and-vocabulary`
+- Tests: KGCoverageVocabularyTests.swift
+- Depends on: 11.74, 11.75, 11.33
+- Size: M
+
+App, on Steps 11.74 and 11.75.
+
+#### Step 11.79 — Structural predictions by stated rules, with their reasoning: the same entity across pages, an unreadable unit from the page's other prices, a missing official from the co-signers; meaning is never predicted from spelling alone (#7999)
+- Behaviours: `etp.predict.structural-predictions-are-deterministic-and-reasoned`, `etp.predict.meaning-is-never-predicted-from-spelling-alone`
+- Tests: test_structural_predictions.py, test_meaning_not_from_spelling.py
+- Depends on: 11.17, 11.5, 11.65
+- Size: M
+
+Fichero Server. Feeds Suggested and the one review queue; the learned predictor (`kg/kg-predictions.md`, PyKEEN link prediction, Alpha rows 89 and 90) keeps its lines and feeds the same places for larger graphs.
+
 ## Acceptance
 
 **Alpha 1** (R22) is met when a historian opens an entity and reads its kinds in whose words, changes a kind with
@@ -3769,7 +4518,10 @@ in words is a date; an account whose words and figures differ is flagged with bo
 is a thing; the interview was never sent to a cloud model; the five stages are in the Recipe Designer, and a
 sample page tried there shows what was extracted beside what the review kept, fixed and rejected, with nothing
 written; the valuations are a table with a column for each role and totals by unit, a chart by category and
-decade whose bars open their statements, and the places where the sources disagree are side by side; and each of these is found by a SPARQL query (rows
+decade whose bars open their statements, and the places where the sources disagree are side by side; a folder added to the project is read, extracted,
+reviewed and checked without the Recipe Designer being opened, its Overview page shows its calendar of
+documents, its index and what needs a person's eye, and one review queue holds what waits for them (rows 22.43
+to 22.48); and each of these is found by a SPARQL query (rows
 22.1 to 22.22).
 
 **Alpha** is met when a historian, on four of the six worked examples (the image, the candlestick, the house, the
@@ -3832,6 +4584,15 @@ light (Stage 9); a matrix made elsewhere is read from a table of relations (Step
 `inspector.comments.add`, `inspector.statement.said-by`, `inspector.statement.how`, `inspector.statement.denied`,
 `inspector.statement.event-roles`, `inspector.statement.date-as-written`, `inspector.statement.status-as-written`,
 `inspector.statement.reviewed-by`, `kg.genres.list`, `kg.genres.add`, `kg.genres.row.<id>`, `inspector.document.genre`,
+`inspector.statement.history`, `inspector.statement.history.revert`, `kg.categories.proposed`,
+`kg.categories.model-made.<id>`, `kg.categories.models-may-add`, `kg.categories.starter`, `kg.out.index`,
+`kg.out.calendar`, `kg.out.glossary`, `kg.out.needs-your-eye`, `kg.out.compare`, `kg.out.prices`, `kg.out.flows`,
+`export.tei`, `export.citations`, `export.catalogue-records`, `export.data-package`, `kg.run.progress.<folder>`,
+`settings.project.knowledge-runs`, `kg.run.finished.<folder>`, `kg.overview`, `kg.overview.section.<name>`,
+`inspector.knowledge`, `inspector.knowledge.badge`, `kg.queue`, `kg.queue.row.<id>`, `kg.queue.accept`,
+`kg.queue.refuse`, `kg.queue.fix`, `kg.graph.explore`, `kg.graph.paths`, `kg.graph.cooccurrence`, `kg.tree`,
+`kg.sequence`, `kg.graph.measures`, `kg.chart.multiples`, `kg.coverage`, `kg.provenance`, `kg.gaps`,
+`kg.vocabulary`,
 `kg.eventtable`, `kg.eventtable.kind`, `kg.eventtable.cell.<row>.<column>`, `kg.eventtable.totals`, `kg.eventtable.export`,
 `kg.chart`, `kg.chart.measure`, `kg.chart.by`, `kg.pivot`, `kg.pivot.cell.<r>.<c>`, `kg.disagreements`,
 `kg.disagreements.row.<id>`, `kg.view.save`, `kg.view.add-to-canvas`, `kg.view.export`,
@@ -3850,8 +4611,8 @@ shortened by the app. In the matrix and the viewers nothing is told by colour al
 ## Questions for the owner
 
 The thirty questions of the first two drafts and the nine of the second pass were answered on 2026-12-15 and
-are "Owner rulings 2026-12-15" above (R1 to R40); R41 to R44 followed the same evening. Two are open after the
-fourth pass (4 and 5 below).
+are "Owner rulings 2026-12-15" above (R1 to R40); R41 to R48 followed the same day. None is open after the
+fifth pass (4 and 5 below were ruled by R45 and R46).
 
 **Still open after the third pass** (facts to settle, each with what this spec does meanwhile; none blocks a row
 of the Alpha order):
@@ -3865,17 +4626,8 @@ of the Alpha order):
    stored, cited and exported, and says in words that it cannot be drawn. If too many fail, the alternative is
    Adobe's file-format plug-ins for OpenUSD (which read glTF), a much heavier dependency that would need its own
    approval.
-4. **Grammatical Framework for the paragraph's frame** (#7822, point 17). The owner ruled that the tables for
-   more languages build on published grammar work (Grammatical Framework, SimpleNLG, Wikidata Lexemes). The
-   review found that, because a statement keeps its source's words, the frame needs only list joining, date
-   phrases and plural forms, which Unicode CLDR publishes for every language, Arabic included; and that
-   Grammatical Framework brings a compiled runtime and thin grammars for Latin and Arabic. *What the spec
-   does:* Step 11.24 builds the frame from CLDR (published work, deterministic, so within the ruling's intent)
-   and measures Grammatical Framework as a spike against a stated bar; nothing is built on it before the owner
-   reads the result. *Recommend:* CLDR now; Grammatical Framework only if the spike passes.
-5. **The owner's own pages in the gold set, in a public repository.** The owner allowed a few pages of the
-   Temporalidades transcriptions, with hand-checked statements, into the gold set (relayed by the manager,
-   2026-12-15). The repository is public, and the pages are machine transcriptions not yet corrected. *What
-   the spec does:* `etp.extract.gold-set-spans-domains-and-languages` records source, licence and transcriber
-   for each page, and Step 11.7's brief commits those pages only once the manager confirms the permission
-   covers a public repository. *Recommend:* confirm, and say how the transcription is to be credited.
+4. **Grammatical Framework for the paragraph's frame** (#7822, point 17). *Ruled (R45, 2026-12-15):* CLDR is
+   the base; Grammatical Framework is a measured spike, adopted only where the bake-off shows it helps.
+5. **Pages of a real archive in the gold set, in a public repository.** *Ruled (R46, 2026-12-15):* they go in,
+   labelled "uncorrected machine transcription", credited "Transcription: Fichero project (machine-read)" and
+   cited by archive, series, signature and folio.

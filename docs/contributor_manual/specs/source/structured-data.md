@@ -451,6 +451,12 @@ person's, with the model that proposed them recorded. This is the ONE stated exc
 2026-11-30), and the one way a model's proposal reaches a tree of categories: whole, in front of the person, before the project has it. After that the tree is the person's and no
 run changes it (`../source/attributes-and-prototypes.md`, section 8).
 
+> **Superseded in part, 2026-12-15 (R47 of `../kg/entities-things-and-places.md`).** A run may now ADD a category
+> of things when nothing in the project's trees fits and the project's setting allows it (freely, by default;
+> only with approval; or never). It is marked as the model's and shown as proposed until a person accepts,
+> renames, merges, moves or deletes it. No run renames, moves, merges or deletes a category a person made or
+> accepted (`etp.taxonomy.a-model-may-add-a-category-when-nothing-fits`).
+
 **Ways out.** The table of entries is the catalogue table with `rows: entries` (`../ui/catalogue-table.md`); the
 spreadsheet is the catalogue workbook with an entries sheet and one sheet per kind of card
 (`catalogue-export.md`); counts, the cross-table, the map, the timeline and the network are the Explore set's views

@@ -331,7 +331,11 @@ material) stay lists on a `select` field (`structured.schema.vocabulary-with-map
   be OFFERED there to pick from; none is applied unasked. That plan is the ONE stated exception to the rule of
   2026-11-21 that a model proposes no classes; nowhere else does a run create, rename, move, merge or retire a
   category (`ontology.model-proposes-no-kind`). Afterwards the person edits the tree through the audited
-  classification actions, each undoable.
+  classification actions, each undoable. **Superseded in part on 2026-12-15 (R47 of
+  `../kg/entities-things-and-places.md`):** a model may add a category of things when nothing fits and the
+  project's setting allows it, marked as the model's and proposed until a person accepts, renames, merges, moves
+  or deletes it; and branches of a published vocabulary are offered as starter trees
+  (`etp.taxonomy.starter-trees-from-a-vocabulary-are-offered`).
 - **Edits keep what rests on them.** Renaming keeps the key. Moving a category changes which fields its members
   inherit: a value of a field the new parent chain does not declare is kept on the entity and shown as "no longer
   asked", never dropped. Merging two categories repoints their members and children in one action and remembers the
@@ -503,10 +507,14 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   entity in a category the person made is proposed by a labelled method (a person's own mapping of a source word to
   a category, applied by rule; or a model, with the words it read, which answers "cannot tell" and proposes nothing
   where it cannot); a proposal is labelled, is in no count and no export of accepted values, and becomes a
-  membership only when a person accepts it; the source's word is kept beside the category; no method creates,
-  renames, moves, merges or retires a category, the one stated exception being a setup plan a person accepts
-  (`structured.setup.plan-is-accepted-or-edited-before-anything-runs`). *Test (to write):* test_category_proposals.py
-  (a model's account is refused on writing a category to a tree).
+  membership only when a person accepts it; the source's word is kept beside the category; no method
+  renames, moves, merges or retires a category, and none creates one except in a setup plan a person accepts
+  (`structured.setup.plan-is-accepted-or-edited-before-anything-runs`) and, by the owner's ruling of 2026-12-15
+  (R47), a model when nothing fits and the project's setting allows it
+  (`etp.taxonomy.a-model-may-add-a-category-when-nothing-fits`: marked as the model's, shown as proposed, its
+  members counted as proposed). *Test (to write):* test_category_proposals.py
+  (a model's account is refused on writing a category to a tree where the project's setting is "never", and on
+  renaming, moving, merging or retiring one under any setting).
 - `proto.taxonomy.several-categories-fields-merged` — **[GAP]** (#5365 → #NEW-18) an entity holds a set of
   memberships, each with its state, maker, basis and citation; its card is the fields of its kind and of every
   category it is accepted in, a key declared by two of them shown once with the declaration that won named; a query
