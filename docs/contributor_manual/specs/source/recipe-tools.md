@@ -234,23 +234,24 @@ the tool's category.
 
 ### D. Where a person meets a tool
 
-- `recipe-tools.surface.tools-section-and-page` — **[OK]** (#6052) the recipe library (the workflow list,
-  `fichero/fichero/Views/Workflow/Library/`) has a Tools section listing every tool the build offers, one titled
-  section per group, and a row opens the tool's page (`RecipeToolPageView`): its name, one sentence, what it takes and
-  makes, the kind of model it needs, whether it is tested and its own instructions; all of it read from
-  `GET /api/workflows/tools/grouped`, with no table of tools in the app. The engine answer carries `model_kind`
-  (none, text, vision or speech). No pane of the main window lists tools. Not on the page: the installed models that
-  fit a kind, and the release state (`recipe-tools.card.the-server-says-the-state`). *Tests:*
-  `fichero/Tests/Unit/general/Views/Workflow/RecipesToolsSectionTests.swift`,
-  `fichero-server/tests/unit/api/test_routes_workflows.py` (`test_tools_answers_name_the_kind_of_model`).
-- `recipe-tools.surface.run-alone-from-the-bar-and-the-menu` — **[PARTIAL]** (#6052, #6069) a tool can be run alone
-  on the selection from the library's tool page and from the recipe menu in the menu bar; one the selection cannot
-  feed is dimmed with help that names the missing ingredient; the run is one row in the Activity window; Edit
-  Instructions… opens the tool's page. *Built:* the tool's page, which Edit Instructions… would open. *Not built:*
-  Run Alone itself, its dimming and its menu item: no engine route runs one tool on a selection as an Activity job,
-  and the app does not fake one. Acceptance: with a page that has no lines selected, Clean Up Text is dimmed and its
-  help reads "Needs a reading"; with a read page it runs and the Activity window shows one row named for the tool.
-  *Test:* to write with the route, RunAToolAloneTests (fichero/Tests/Unit/general/Views/Workflow/).
+- `recipe-tools.surface.tools-section-and-page` — **[OK]** (#6052) the Recipes window's sidebar has a Tools section
+  listing every tool the build offers, in its groups, and a tool's page shows its name, one sentence, ingredients,
+  what it makes, the kind of model it needs with the models that fit, its release state and its own instructions; all
+  of it read from the tools answers, with no table of tools in the app. No pane of the main window lists tools.
+  Acceptance: the page of Transcribe Audio names a speech model and lists the installed ones; a tool added to the
+  registry appears in the section with no app change. *Test:*
+  `fichero/Tests/Unit/general/Views/Workflow/RecipesToolsSectionTests.swift`. *Built:* the section is in the recipe library
+  (the workflow list, `fichero/fichero/Views/Workflow/Library/`) and a row opens the tool's page (`RecipeToolPageView`),
+  read from `GET /api/workflows/tools/grouped`; the engine answer carries `model_kind`
+  (`test_tools_answers_name_the_kind_of_model`). *Not built:* the installed models that fit a kind, and the release
+  state (`recipe-tools.card.the-server-says-the-state`).
+- `recipe-tools.surface.run-alone-from-the-bar-and-the-menu` — **[PARTIAL]** (#6052, #6069) a tool can be run alone on the
+  selection from the run bar and from the selection's context menu; one the selection cannot feed is dimmed with help
+  that names the missing ingredient; the run is one row in the Activity window; Edit Instructions… opens the tool's
+  page. Acceptance: with a page that has no lines selected, Clean Up Text is dimmed and its help reads "Needs a
+  reading"; with a read page it runs and the Activity window shows one row named for the tool. *Test:* to write, RunAToolAloneTests (fichero/Tests/Unit/general/Views/Workflow/). *Built:* the tool's page in the recipe
+  library, which Edit Instructions… would open. *Not built:* Run Alone, its dimming and its menu item: no engine route
+  runs one tool on a selection as an Activity job, and the app does not fake one.
 
 ## Build order
 
