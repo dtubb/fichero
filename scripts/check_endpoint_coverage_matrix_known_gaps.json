@@ -2413,21 +2413,5 @@
     "surface": "Segment editor and Reader context menus; Inspector",
     "action": "reading.ground_truth",
     "surface_home": "drafted"
-  },
-  "GET /api/terms/vocabulary": {
-    "class": "app-todo",
-    "area": "explore",
-    "why": "the sources' own words (#7017): engine first, reached through the generated CLI and MCP; the Library view mode and the concordance that call it are not built",
-    "spec": "docs/contributor_manual/specs/explore/concepts-and-terms.md",
-    "surface": "Library view mode; the concordance sheet",
-    "surface_home": "drafted"
-  },
-  "GET /api/terms/concordance": {
-    "class": "app-todo",
-    "area": "explore",
-    "why": "the sources' own words (#7017): engine first, reached through the generated CLI and MCP; the Library view mode and the concordance that call it are not built",
-    "spec": "docs/contributor_manual/specs/explore/concepts-and-terms.md",
-    "surface": "Library view mode; the concordance sheet",
-    "surface_home": "drafted"
   }
 }
