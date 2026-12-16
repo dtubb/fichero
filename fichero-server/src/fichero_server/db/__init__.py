@@ -3462,7 +3462,7 @@ class Database(DatabaseEmbeddingMixin):
     @staticmethod
     def _research_task_from_document(doc: Any) -> BaseModel:
         """Hydrate a ResearchTask view-model from its document node."""
-        from fichero_server.models.research import ResearchTask, TaskStatus
+        from fichero_server.models.research import LeadOutcome, ResearchTask, TaskStatus
 
         if doc.prototype_key != _RESEARCH_TASK_PROTOTYPE_KEY:
             raise ValueError(f"Document {doc.id} is not a research task node")
@@ -3486,6 +3486,16 @@ class Database(DatabaseEmbeddingMixin):
         assigned_to = attrs.get("assigned_to")
         if assigned_to is not None and not isinstance(assigned_to, str):
             raise ValueError(f"Research task {doc.id} has invalid assigned_to payload")
+        milestone = attrs.get("milestone", "")
+        if not isinstance(milestone, str):
+            raise ValueError(f"Research task {doc.id} has invalid milestone payload")
+        outcome_value = attrs.get("outcome")
+        try:
+            outcome = None if outcome_value is None else LeadOutcome(outcome_value)
+        except ValueError as exc:
+            raise ValueError(
+                f"Research task {doc.id} has invalid outcome payload: {outcome_value!r}"
+            ) from exc
         metadata = attrs.get("metadata", {})
         if not isinstance(metadata, dict):
             raise ValueError(f"Research task {doc.id} has invalid metadata payload")
@@ -3508,6 +3518,8 @@ class Database(DatabaseEmbeddingMixin):
             status=status,
             priority=priority,
             assigned_to=assigned_to,
+            milestone=milestone,
+            outcome=outcome,
             metadata=metadata,
             created_at=doc.created_at,
             updated_at=doc.updated_at,
@@ -5676,6 +5688,8 @@ class Database(DatabaseEmbeddingMixin):
             "status": task.status.value,
             "priority": task.priority,
             "assigned_to": task.assigned_to,
+            "milestone": task.milestone,
+            "outcome": task.outcome.value if task.outcome is not None else None,
             "metadata": task.metadata,
             "completed_at": task.completed_at,
         })

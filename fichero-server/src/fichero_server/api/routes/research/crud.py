@@ -22,6 +22,8 @@ from fichero_server.models.research import (
     ResearchStep,
     ResearchTask,
     StepStatus,
+    STEP_TOOL_RANK,
+    LeadOutcome,
     StepTool,
     TaskStatus,
 )
@@ -535,6 +537,7 @@ class TaskCreateRequest(BaseModel):
     description: str = ""
     priority: int = 0
     assigned_to: str | None = None
+    milestone: str = ""
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -544,6 +547,8 @@ class TaskUpdateRequest(BaseModel):
     status: TaskStatus | None = None
     priority: int | None = None
     assigned_to: str | None = None
+    milestone: str | None = None
+    outcome: LeadOutcome | None = None
     metadata: dict[str, Any] | None = None
 
 
@@ -556,6 +561,7 @@ def create_task_impl(
         description=request.description,
         priority=request.priority,
         assigned_to=request.assigned_to,
+        milestone=request.milestone,
         metadata=request.metadata,
     )
     db.save(task)
@@ -580,6 +586,15 @@ def update_task_impl(
         task.priority = request.priority
     if request.assigned_to is not None:
         task.assigned_to = request.assigned_to
+    if request.milestone is not None:
+        task.milestone = request.milestone
+    if request.outcome is not None:
+        if task.outcome is not None and task.outcome != request.outcome:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Lead already ended as {task.outcome.value}; it has one outcome",
+            )
+        task.outcome = request.outcome
     if request.metadata is not None:
         task.metadata = request.metadata
     task.updated_at = utc_now()
@@ -717,6 +732,20 @@ def create_step_impl(
     return step
 
 
+def _refuse_pass_before_its_dependency(db: Database, step: ResearchStep) -> None:
+    """A pass is done only after every earlier-kind pass of its lead is completed or skipped."""
+    rank = STEP_TOOL_RANK[step.tool.value]
+    for other in db.query(ResearchStep, task_id=step.task_id):
+        if STEP_TOOL_RANK[other.tool.value] < rank and other.status not in (
+            StepStatus.completed,
+            StepStatus.skipped,
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Pass {other.label!r} ({other.tool.value}) must be done before {step.tool.value}",
+            )
+
+
 def update_step_impl(
     db: Database, step_id: str, request: StepUpdateRequest
 ) -> ResearchStep:
@@ -728,6 +757,8 @@ def update_step_impl(
     if request.description is not None:
         step.description = request.description
     if request.status is not None:
+        if request.status == StepStatus.completed:
+            _refuse_pass_before_its_dependency(db, step)
         step.status = request.status
         if request.status == StepStatus.completed:
             step.completed_at = utc_now()

@@ -91316,6 +91316,15 @@
         "title": "LayerChangeRequest",
         "description": "Layers and languages to add to the project (or, with `remove`, to take out)."
       },
+      "LeadOutcome": {
+        "type": "string",
+        "enum": [
+          "found",
+          "not_found",
+          "requested"
+        ],
+        "title": "LeadOutcome"
+      },
       "LeftAsItWas": {
         "properties": {
           "artifact_type": {
@@ -106918,6 +106927,15 @@
             "nullable": true,
             "title": "Assigned To"
           },
+          "milestone": {
+            "type": "string",
+            "title": "Milestone",
+            "default": ""
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/LeadOutcome",
+            "nullable": true
+          },
           "metadata": {
             "additionalProperties": true,
             "type": "object",
@@ -116832,7 +116850,9 @@
           "web_search",
           "browser_navigate",
           "document_fetch",
-          "local_search"
+          "local_search",
+          "import",
+          "read_and_tag"
         ],
         "title": "StepTool"
       },
@@ -117448,6 +117468,11 @@
             "nullable": true,
             "title": "Assigned To"
           },
+          "milestone": {
+            "type": "string",
+            "title": "Milestone",
+            "default": ""
+          },
           "metadata": {
             "additionalProperties": true,
             "type": "object",
@@ -117726,6 +117751,15 @@
             "type": "string",
             "nullable": true,
             "title": "Assigned To"
+          },
+          "milestone": {
+            "type": "string",
+            "nullable": true,
+            "title": "Milestone"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/LeadOutcome",
+            "nullable": true
           },
           "metadata": {
             "additionalProperties": true,

@@ -16450,7 +16450,7 @@ def register_generated_openapi_commands(
         label: str = typer.Option(..., '--label', help='Label.'),
         order_index: Optional[int] = typer.Option(None, '--order-index', help='Order Index. Default: 0.'),
         task_id: str = typer.Option(..., '--task-id', help='Task Id.'),
-        tool: str = typer.Option(..., '--tool', help='StepTool. One of: web_search, browser_navigate, document_fetch, local_search.'),
+        tool: str = typer.Option(..., '--tool', help='StepTool. One of: web_search, browser_navigate, document_fetch, local_search, import, read_and_tag.'),
     ) -> None:
         """Create Step (POST /api/research/steps)."""
         def op_call(client: FicheroClient) -> Any:
@@ -16469,7 +16469,7 @@ def register_generated_openapi_commands(
                 "label": {'type': 'string', 'title': 'Label', 'x-cli-required': True},
                 "order_index": {'type': 'integer', 'title': 'Order Index', 'default': 0, 'x-cli-required': False},
                 "task_id": {'type': 'string', 'title': 'Task Id', 'x-cli-required': True},
-                "tool": {'type': 'string', 'enum': ['web_search', 'browser_navigate', 'document_fetch', 'local_search'], 'title': 'StepTool', 'x-cli-required': True},
+                "tool": {'type': 'string', 'enum': ['web_search', 'browser_navigate', 'document_fetch', 'local_search', 'import', 'read_and_tag'], 'title': 'StepTool', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -16513,6 +16513,7 @@ def register_generated_openapi_commands(
         assigned_to: Optional[str] = typer.Option(None, '--assigned-to', help='Assigned To.'),
         description: Optional[str] = typer.Option(None, '--description', help='Description. Default: "".'),
         metadata: Optional[str] = typer.Option(None, '--metadata', help='Metadata. JSON.'),
+        milestone: Optional[str] = typer.Option(None, '--milestone', help='Milestone. Default: "".'),
         name: str = typer.Option(..., '--name', help='Name.'),
         plan_id: str = typer.Option(..., '--plan-id', help='Plan Id.'),
         priority: Optional[int] = typer.Option(None, '--priority', help='Priority. Default: 0.'),
@@ -16525,6 +16526,7 @@ def register_generated_openapi_commands(
                 "assigned_to": assigned_to,
                 "description": description,
                 "metadata": metadata,
+                "milestone": milestone,
                 "name": name,
                 "plan_id": plan_id,
                 "priority": priority,
@@ -16532,6 +16534,7 @@ def register_generated_openapi_commands(
                 "assigned_to": {'type': 'string', 'nullable': True, 'title': 'Assigned To', 'x-cli-required': False},
                 "description": {'type': 'string', 'title': 'Description', 'default': '', 'x-cli-required': False},
                 "metadata": {'additionalProperties': True, 'type': 'object', 'title': 'Metadata', 'x-cli-required': False},
+                "milestone": {'type': 'string', 'title': 'Milestone', 'default': '', 'x-cli-required': False},
                 "name": {'type': 'string', 'title': 'Name', 'x-cli-required': True},
                 "plan_id": {'type': 'string', 'title': 'Plan Id', 'x-cli-required': True},
                 "priority": {'type': 'integer', 'title': 'Priority', 'default': 0, 'x-cli-required': False},
@@ -16558,7 +16561,9 @@ def register_generated_openapi_commands(
         assigned_to: Optional[str] = typer.Option(None, '--assigned-to', help='Assigned To.'),
         description: Optional[str] = typer.Option(None, '--description', help='Description.'),
         metadata: Optional[str] = typer.Option(None, '--metadata', help='Metadata. JSON.'),
+        milestone: Optional[str] = typer.Option(None, '--milestone', help='Milestone.'),
         name: Optional[str] = typer.Option(None, '--name', help='Name.'),
+        outcome: Optional[str] = typer.Option(None, '--outcome', help='LeadOutcome. One of: found, not_found, requested.'),
         priority: Optional[int] = typer.Option(None, '--priority', help='Priority.'),
         status: Optional[str] = typer.Option(None, '--status', help='TaskStatus. One of: pending, in_progress, completed, blocked, cancelled.'),
     ) -> None:
@@ -16570,14 +16575,18 @@ def register_generated_openapi_commands(
                 "assigned_to": assigned_to,
                 "description": description,
                 "metadata": metadata,
+                "milestone": milestone,
                 "name": name,
+                "outcome": outcome,
                 "priority": priority,
                 "status": status,
             }, {
                 "assigned_to": {'type': 'string', 'nullable': True, 'title': 'Assigned To', 'x-cli-required': False},
                 "description": {'type': 'string', 'nullable': True, 'title': 'Description', 'x-cli-required': False},
                 "metadata": {'additionalProperties': True, 'type': 'object', 'nullable': True, 'title': 'Metadata', 'x-cli-required': False},
+                "milestone": {'type': 'string', 'nullable': True, 'title': 'Milestone', 'x-cli-required': False},
                 "name": {'type': 'string', 'nullable': True, 'title': 'Name', 'x-cli-required': False},
+                "outcome": {'type': 'string', 'enum': ['found', 'not_found', 'requested'], 'title': 'LeadOutcome', 'x-cli-required': False},
                 "priority": {'type': 'integer', 'nullable': True, 'title': 'Priority', 'x-cli-required': False},
                 "status": {'type': 'string', 'enum': ['pending', 'in_progress', 'completed', 'blocked', 'cancelled'], 'title': 'TaskStatus', 'x-cli-required': False},
             }, required=True)

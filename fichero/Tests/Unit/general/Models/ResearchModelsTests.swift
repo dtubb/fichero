@@ -100,6 +100,31 @@ final class ResearchModelsTests: XCTestCase {
         XCTAssertEqual(ResearchStepTool.localSearch.label, "Local Search")
     }
 
+    func testPassKindsImportAndReadAndTagUseTheEngineWireValues() {
+        XCTAssertEqual(ResearchStepTool.importRecords.rawValue, "import")
+        XCTAssertEqual(ResearchStepTool.readAndTag.rawValue, "read_and_tag")
+        XCTAssertEqual(ResearchStepTool.importRecords.label, "Import")
+        XCTAssertEqual(ResearchStepTool.readAndTag.label, "Read and Tag")
+    }
+
+    func testLeadOutcomeWireValuesAndLabels() {
+        XCTAssertEqual(ResearchLeadOutcome.allCases.map(\.rawValue), ["found", "not_found", "requested"])
+        XCTAssertEqual(ResearchLeadOutcome.notFound.label, "Not Found")
+    }
+
+    func testTaskDecodesMilestoneAndOutcome() throws {
+        let json = Data("""
+        {"id": "t", "plan_id": "p", "name": "n", "description": "", "status": "pending", "priority": 0,
+         "milestone": "Colonial period", "outcome": "not_found",
+         "created_at": "2026-05-10T10:00:00Z", "updated_at": "2026-05-10T10:00:00Z"}
+        """.utf8)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let task = try decoder.decode(ResearchTask.self, from: json)
+        XCTAssertEqual(task.milestone, "Colonial period")
+        XCTAssertEqual(task.outcome, .notFound)
+    }
+
     func testStepToolDecodesFromWireRawValue() throws {
         let decoded = try JSONDecoder().decode(ResearchStepTool.self,
                                          from: Data("\"web_search\"".utf8))

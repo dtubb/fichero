@@ -7777,7 +7777,7 @@ def fichero_research_create_step(
     label: Annotated[str, Field(description='Label.')],
     order_index: Annotated[Optional[int], Field(description='Order Index. Default: 0.')] = None,
     task_id: Annotated[str, Field(description='Task Id.')],
-    tool: Annotated[str, Field(description='StepTool. One of: web_search, browser_navigate, document_fetch, local_search.')],
+    tool: Annotated[str, Field(description='StepTool. One of: web_search, browser_navigate, document_fetch, local_search, import, read_and_tag.')],
 ) -> Any:
     'Create Step\n\nRoute: POST /api/research/steps (toolset `research`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/research/steps", json=_rt.body({"config": config, "description": description, "label": label, "order_index": order_index, "task_id": task_id, "tool": tool}))
@@ -7802,12 +7802,13 @@ def fichero_research_create_task(
     assigned_to: Annotated[Optional[str], Field(description='Assigned To.')] = None,
     description: Annotated[Optional[str], Field(description='Description. Default: "".')] = None,
     metadata: Annotated[Optional[dict[str, Any]], Field(description='Metadata.')] = None,
+    milestone: Annotated[Optional[str], Field(description='Milestone. Default: "".')] = None,
     name: Annotated[str, Field(description='Name.')],
     plan_id: Annotated[str, Field(description='Plan Id.')],
     priority: Annotated[Optional[int], Field(description='Priority. Default: 0.')] = None,
 ) -> Any:
     'Create Task\n\nRoute: POST /api/research/tasks (toolset `research`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/research/tasks", json=_rt.body({"assigned_to": assigned_to, "description": description, "metadata": metadata, "name": name, "plan_id": plan_id, "priority": priority}))
+    return _rt.call("POST", "/api/research/tasks", json=_rt.body({"assigned_to": assigned_to, "description": description, "metadata": metadata, "milestone": milestone, "name": name, "plan_id": plan_id, "priority": priority}))
 
 
 def fichero_research_get_task(
@@ -7824,12 +7825,14 @@ def fichero_research_update_task(
     assigned_to: Annotated[Optional[str], Field(description='Assigned To.')] = None,
     description: Annotated[Optional[str], Field(description='Description.')] = None,
     metadata: Annotated[Optional[dict[str, Any]], Field(description='Metadata.')] = None,
+    milestone: Annotated[Optional[str], Field(description='Milestone.')] = None,
     name: Annotated[Optional[str], Field(description='Name.')] = None,
+    outcome: Annotated[Optional[str], Field(description='LeadOutcome. One of: found, not_found, requested.')] = None,
     priority: Annotated[Optional[int], Field(description='Priority.')] = None,
     status: Annotated[Optional[str], Field(description='TaskStatus. One of: pending, in_progress, completed, blocked, cancelled.')] = None,
 ) -> Any:
     'Update Task\n\nRoute: PATCH /api/research/tasks/{task_id} (toolset `research`; changes data, as the agent account when one exists).'
-    return _rt.call("PATCH", f"/api/research/tasks/{task_id}", json=_rt.body({"assigned_to": assigned_to, "description": description, "metadata": metadata, "name": name, "priority": priority, "status": status}))
+    return _rt.call("PATCH", f"/api/research/tasks/{task_id}", json=_rt.body({"assigned_to": assigned_to, "description": description, "metadata": metadata, "milestone": milestone, "name": name, "outcome": outcome, "priority": priority, "status": status}))
 
 
 def fichero_research_list_steps(
