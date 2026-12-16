@@ -29,7 +29,7 @@ def _git(repo, *args) -> subprocess.CompletedProcess:
 
 def as_worker(j: jail.Jail, script: str) -> subprocess.CompletedProcess:
     """`script` as the jail user from the workroot (the same boundary `builder work` crosses); a test replaces it."""
-    return subprocess.run([j.sudo, "-n", "-H", "-u", j.user, "sh", "-c", f"cd {shlex.quote(j.workroot)} && {script}"],
+    return subprocess.run([j.sudo, "-n", "-H", "-u", j.user, "sh", "-c", f"cd {shlex.quote(j.workroot)} && PYTHONDONTWRITEBYTECODE=1 && export PYTHONDONTWRITEBYTECODE && {script}"],
                           capture_output=True, text=True, cwd="/")  # the owner's cwd is unreadable to the worker: getcwd failed (2026-11-02)
 
 
@@ -41,6 +41,29 @@ def _ok(r: subprocess.CompletedProcess, what: str) -> str:
     if r.returncode:
         raise Red(f"{what}: {(r.stderr or r.stdout).strip()[-300:]}")
     return r.stdout.strip()
+
+
+def foreign_files(path, limit: int = 5) -> list[str]:
+    """Files under `path` owned by another user: what makes `worktree remove` fail when the worker left a __pycache__ there (#8032)."""
+    me, out = os.getuid(), []
+    for root, dirs, files in os.walk(path):
+        for n in dirs + files:
+            p = os.path.join(root, n)
+            try:
+                if os.lstat(p).st_uid != me:
+                    out.append(p)
+            except OSError:
+                continue
+            if len(out) >= limit:
+                return out
+    return out
+
+
+def _remove_worktree(repo, path) -> None:
+    r = _git(repo, "worktree", "remove", "--force", path)
+    if r.returncode and (who := foreign_files(path)):
+        r.stderr = f"{(r.stderr or '').strip()[-200:]}; files owned by another user block it: {', '.join(who)}"
+    _ok(r, f"worktree remove {path}")
 
 
 def pinned_worktrees(repo) -> dict[str, str]:
@@ -98,7 +121,7 @@ def pin(repo, sha: str, pinned_dir: Path, keep_others: bool = False, keep: set |
     held = {name} if keep_others else {name, *(pins_in_use() if keep is None else keep), *_newest_pins(repo, KEEP_NEWEST_PINS)}
     for b, path in ({} if keep_others else pinned_worktrees(repo)).items():
         if b not in held:
-            _ok(_git(repo, "worktree", "remove", "--force", path), f"worktree remove {path}")
+            _remove_worktree(repo, path)
     for b in ([] if keep_others else _git(repo, "branch", "--list", "pinned-*", "--format=%(refname:short)").stdout.split()):
         if b not in held:
             _ok(_git(repo, "branch", "-D", b), f"branch -D {b}")

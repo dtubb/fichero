@@ -838,3 +838,26 @@ def test_a_push_that_errors_and_did_not_go_through_is_still_refused(world, monke
     assert world.go("--push") == 1
     assert "RPC failed" in capsys.readouterr().err and rows()[-1]["step"] == "push" and rows()[-1]["ok"] is False
     assert _g(world.origin, "rev-parse", "integration") != world.sha
+
+
+def test_the_worker_script_and_every_jailed_argv_write_no_bytecode(monkeypatch, tmp_path):
+    """#8032: a __pycache__ the worker leaves in a pinned tree blocks the owner's removal of it."""
+    from fichero_builder.jail import Jail
+    jailed = Jail(user="u", workroot=str(tmp_path)).argv(["true"], env={})
+    seen = {}
+    monkeypatch.setattr(landed.subprocess, "run", lambda argv, **k: seen.setdefault("argv", argv) and subprocess.CompletedProcess(argv, 0, "", ""))
+    landed.as_worker(types.SimpleNamespace(sudo="sudo", user="w", workroot="/wr"), "true")
+    assert "PYTHONDONTWRITEBYTECODE=1" in seen["argv"][-1]
+    assert "PYTHONDONTWRITEBYTECODE=1" in jailed
+
+
+def test_a_pinned_tree_removal_that_fails_names_the_files_another_user_owns(monkeypatch, tmp_path):
+    """#8032: the red says which files block the removal, not only that git failed."""
+    tree = tmp_path / "pinned-aaaaaaa"
+    (tree / "__pycache__").mkdir(parents=True)
+    (tree / "__pycache__" / "x.pyc").write_text("")
+    monkeypatch.setattr(landed.os, "getuid", lambda: os.lstat(tree).st_uid + 1)  # every file now looks foreign
+    monkeypatch.setattr(landed, "_git", lambda repo, *a: subprocess.CompletedProcess(a, 1, "", "Directory not empty"))
+    with pytest.raises(landed.Red) as e:
+        landed._remove_worktree(tmp_path, str(tree))
+    assert "owned by another user" in str(e.value) and "x.pyc" in str(e.value)
