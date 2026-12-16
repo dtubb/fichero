@@ -16,6 +16,8 @@
 # narrows); plus each line of ROOTS_FILE, which the app's "Allow" on a refused library adds to. Every start (the app, dev_engine.sh, by hand) comes here,
 # so all get the same roots. Model store is the shared ~/Library/Application Support/Fichero.
 # The engine starts through `python -m fichero_server` (main()); its output is appended to the log, never truncated.
+# Each run of this script appends one line there first: start or stop, the checkout, the caller's pid and program
+# name (never its arguments), the app's pid and what became of the previous engine (#6532).
 # Log: ~/code/fichero-worktrees/.devlogs/dev_engine.log
 set -u
 ROOT=${0:A:h:h}
@@ -31,7 +33,7 @@ for candidate in "${FICHERO_PYTHON_BIN:-}" "$ROOT/fichero-server/.venv/bin/pytho
 done
 if [ -z "$PY" ]; then
   print -r -- "start_dev_local_engine.sh: no working Python (tried FICHERO_PYTHON_BIN, fichero-server/.venv," \
-    "../fichero-gate/venv). Set FICHERO_PYTHON_BIN to the engine venv's python." | tee "$LOG" >&2
+    "../fichero-gate/venv). Set FICHERO_PYTHON_BIN to the engine venv's python." | tee -a "$LOG" >&2
   exit 1
 fi
 [ "${1:-}" = "--print-python" ] && { print -r -- "$PY"; exit 0; }
@@ -43,13 +45,20 @@ ROOTS_FILE="$HOME/Fichero Dev Test/allowed_library_roots"
 [ -f "$ROOTS_FILE" ] && while IFS= read -r extra; do [ -n "$extra" ] && ROOTS="$ROOTS:$extra"; done < "$ROOTS_FILE"
 [ "${1:-}" = "--print-roots" ] && { print -r -- "$ROOTS"; exit 0; }
 PIDFILE="$SOCK.pid"  # the engine this script started on this socket, not other lanes' engines
-old=$(cat "$PIDFILE" 2>/dev/null)
+old=$(cat "$PIDFILE" 2>/dev/null); previous="none"
 # Only a process whose command line is a fichero_server engine is signalled: a stale pid file's number may belong to anything.
 if [ -n "$old" ] && kill -0 "$old" 2>/dev/null && ps -o command= -p "$old" | grep -qF -- "-m fichero_server"; then
   kill "$old"; for i in {1..15}; do kill -0 "$old" 2>/dev/null || break; sleep 1; done
   kill -0 "$old" 2>/dev/null && { kill -9 "$old"; sleep 2; }   # SIGTERM can be ignored while it drains
+  previous="pid $old, stopped by this run"
+elif [ -n "$old" ]; then
+  previous="pid $old, not running as an engine before this run"
 fi
 rm -f "$PIDFILE"
+# One line per run, so a restart nobody remembers asking for names its caller (#6532).
+[ "${1:-}" = "--stop" ] && act=stop || act=start
+print -r -- "$(date '+%Y-%m-%d %H:%M:%S') start_dev_local_engine: $act from $ROOT; caller pid $PPID ($(ps -o comm= -p $PPID));" \
+  "app pid ${FICHERO_PARENT_PID:-none}; previous engine: $previous" >> "$LOG"
 [ "${1:-}" = "--stop" ] && exit 0
 rm -f "$SOCK"; mkdir -p "${SOCK:h}"  # the container tmp exists only once a sandboxed build has run on this Mac
 PYTHONPATH="$ROOT/fichero-server/src" "$PY" -m fichero_server.security.real_data_guard "$BASE" || exit 1  # never real data

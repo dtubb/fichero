@@ -65,8 +65,8 @@ extension ArtifactService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ArtifactServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ArtifactServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ArtifactServiceError.refused(statusCode, payload)
         }
     }
 
@@ -103,8 +103,8 @@ extension ArtifactService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ArtifactServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ArtifactServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ArtifactServiceError.refused(statusCode, payload)
         }
     }
 
