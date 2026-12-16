@@ -23,7 +23,7 @@ struct ModelsTreeView: View {
                 HStack(spacing: 4) {
                     if let model = node.model {
                         Image(systemName: ModelsWindowModel.mark(for: model))
-                            .foregroundStyle(ModelsWindowModel.isBroken(model) ? .red : .secondary)
+                            .foregroundStyle(ModelsWindowModel.isBroken(model) ? Color.red : Color.secondary)
                             .accessibilityIdentifier("models.row.mark")
                         if ModelsWindowModel.showsActiveDot(model) {
                             Circle().fill(.green).frame(width: 7, height: 7).accessibilityIdentifier("models.row.active-dot")

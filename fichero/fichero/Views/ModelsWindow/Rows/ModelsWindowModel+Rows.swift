@@ -27,11 +27,11 @@ extension ModelsWindowModel {
     /// The Inspector's lines about the place (`models.place.egress-from-the-address`, `models.row.credit-and-limits`): where
     /// its data goes, its credit and its calls in flight; "—" where the answer has none.
     static func placeLines(for row: ActivityModelEntry, in places: [ActivityModelEntry.SetUp]) -> [InspectorLine] {
-        let place = place(of: row, in: places)
+        let here = place(of: row, in: places)
         return [
-            InspectorLine(label: "Data goes to", value: place?.egressWords ?? "—"),
-            InspectorLine(label: "Credit", value: place?.creditWords ?? "—"),
-            InspectorLine(label: "Calls", value: place?.limitsWords ?? "—")
+            InspectorLine(label: "Data goes to", value: here?.egressWords ?? "—"),
+            InspectorLine(label: "Credit", value: here?.creditWords ?? "—"),
+            InspectorLine(label: "Calls", value: here?.limitsWords ?? "—")
         ]
     }
 
