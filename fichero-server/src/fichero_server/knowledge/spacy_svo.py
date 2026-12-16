@@ -704,20 +704,14 @@ _DETERMINERS = frozenset({
 })
 
 
-def link_mentions(
-    proposals: list[ProposedTriple], aliases: dict[str, str] | None = None
-) -> list[ProposedTriple]:
+def link_mentions(proposals: list[ProposedTriple]) -> list[ProposedTriple]:
     """Link the mentions of one document: a repeat of a name takes its first form; a definite short form
     ("la cofradía", "the pin", "the said Pedro") whose words are all in exactly one named mention of this
-    document takes that name.
-
-    ``aliases`` is the KG alias index (folded name -> canonical name). A match in it is never written over the
-    text: it is a proposal in ``meta["alias_proposals"]`` (role, text as written, candidate, reason), for a
-    person to decide. Two names that merely resemble each other are never merged here. The input is not changed.
+    document takes that name. Two names that merely resemble each other are never merged here, and the
+    knowledge graph is not consulted. The input is not changed.
     """
     from fichero_server.knowledge.svo_quality import fold
 
-    aliases = aliases or {}
     named: dict[str, str] = {}
     for proposal in proposals:
         for role in ("subject", "object"):
@@ -737,17 +731,10 @@ def link_mentions(
                 return next(iter(candidates))
         return text
 
-    linked = []
-    for p in proposals:
-        found = [
-            {"role": role, "text": getattr(p, role), "candidate": aliases[fold(getattr(p, role))],
-             "reason": "the text is a name or alias of a stored entity"}
-            for role in ("subject", "object")
-            if getattr(p, role) and aliases.get(fold(getattr(p, role)), getattr(p, role)) != getattr(p, role)
-        ]
-        meta = {**p.meta, "alias_proposals": found} if found else p.meta
-        linked.append(dataclasses.replace(p, subject=resolve(p.subject), object=resolve(p.object) if p.object else "", meta=meta))
-    return linked
+    return [
+        dataclasses.replace(p, subject=resolve(p.subject), object=resolve(p.object) if p.object else "")
+        for p in proposals
+    ]
 
 
 # ---------------------------------------------------------------------------
