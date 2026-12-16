@@ -929,6 +929,7 @@ extension DocumentService {
         guard case .ok(let done)? = try? await client.api.readPageCheckedApiPagesDocumentIdCheckedGet(
                 path: .init(documentId: documentId)),
               let answer = try? done.body.json else { return nil }
-        return PageNamesChecked.State(checked: answer.checked, by: answer.by, at: answer.at, cleared: answer.cleared)
+        return PageNamesChecked.State(
+            checked: answer.checked, markedBy: answer.by, markedAt: answer.at, cleared: answer.cleared)
     }
 }

@@ -37,9 +37,10 @@ private final class NamesCheckedEngine: URLProtocol {
 
 @Suite("A page marked checked for names, the app's half (#5545)", .serialized)
 struct PageNamesCheckedTests {
-    private let marked = PageNamesChecked.State(checked: true, by: "ana", at: "2026-12-14T09:30:00+00:00", cleared: nil)
+    private let marked = PageNamesChecked.State(
+        checked: true, markedBy: "ana", markedAt: "2026-12-14T09:30:00+00:00", cleared: nil)
     private let cleared = PageNamesChecked.State(
-        checked: false, by: "ana", at: "2026-12-14T09:30:00+00:00",
+        checked: false, markedBy: "ana", markedAt: "2026-12-14T09:30:00+00:00",
         cleared: "the page's text changed after the mark (ana, 2026-12-14T09:30:00+00:00); check it again")
 
     private func client() -> FicheroClient {
@@ -62,7 +63,7 @@ struct PageNamesCheckedTests {
     func readerLine() throws {
         #expect(PageNamesChecked.readerLine(for: nil) == nil)
         #expect(PageNamesChecked.readerLine(
-            for: PageNamesChecked.State(checked: false, by: nil, at: nil, cleared: nil)) == nil)
+            for: PageNamesChecked.State(checked: false, markedBy: nil, markedAt: nil, cleared: nil)) == nil)
         let line = try #require(PageNamesChecked.readerLine(for: marked))
         #expect(line.hasPrefix("Names checked by ana, "))
         #expect(PageNamesChecked.readerLine(for: cleared) == "Names check cleared: the text changed")
@@ -99,10 +100,12 @@ struct PageNamesCheckedTests {
     func markIsOneUndoStep() async {
         let steps = WindowSteps()
         let actions = ActionsService(client: client())
-        await PageNamesChecked.toggle(documentId: "p1", isMarked: false, actions: actions, steps: steps, afterChange: {})
+        await PageNamesChecked.toggle(
+            documentId: "p1", isMarked: false, actions: actions, steps: steps, afterChange: {})
         #expect(steps.canUndo)
         #expect(steps.undoName == "Mark Names Checked")
-        await PageNamesChecked.toggle(documentId: "p1", isMarked: true, actions: actions, steps: steps, afterChange: {})
+        await PageNamesChecked.toggle(
+            documentId: "p1", isMarked: true, actions: actions, steps: steps, afterChange: {})
         #expect(steps.undoName == "Clear Names Checked Mark")
     }
 }

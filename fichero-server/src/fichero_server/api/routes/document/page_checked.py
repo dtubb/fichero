@@ -12,16 +12,14 @@ from typing import Optional
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
-from fichero_server.actions.registry import ActionContext, ChangeSpec, action
+from fichero_server.actions.page_mark import MARK_WRITERS, PageMarkParams, mark_spec, marked_page
+from fichero_server.actions.registry import ActionContext, action
 from fichero_server.api.main import get_library_database
 from fichero_server.db import Database
 from fichero_server.knowledge.page_checked import PageMark, Work, checked_state, new_mark, put_mark, stored_mark
-from fichero_server.models import ActionAudit, Document
-
-# The audit rows whose `before.previous` an undo may restore: the two writers of a mark.
-MARK_WRITERS = ("page.mark_checked", "page.unmark_checked")
+from fichero_server.models import ActionAudit
 
 router = APIRouter(prefix="/pages")
 
@@ -34,20 +32,6 @@ class PageCheckedState(BaseModel):
     cleared: Optional[str] = None
 
 
-def _page(db: Database, document_id: str) -> Document:
-    document = db.get(Document, document_id)
-    if document is None:
-        raise HTTPException(status_code=404, detail=f"Document not found: {document_id}")
-    return document
-
-
-class PageMarkParams(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    document_id: str
-    work: Work
-
-
 class PageRestoreMarkParams(PageMarkParams):
     #: The mark as it was before (None: there was none).
     previous: Optional[PageMark] = None
@@ -55,35 +39,15 @@ class PageRestoreMarkParams(PageMarkParams):
     audit_id: str
 
 
-def _spec(document: Document, work: str, previous: dict | None, audit_id: str | None = None) -> ChangeSpec:
-    return ChangeSpec(
-        domains=["document"], target_ids=[document.id], before={"previous": previous},
-        after={"document_id": document.id, "work": work, **({"audit_id": audit_id} if audit_id else {})},
-        audit_id=audit_id, emit_type="document.updated",
-        document_ids=[document.id],
-    )
-
-
 @action("page.mark_checked", PageMarkParams, domains=["document"], undoable=True,
         invert=lambda before, after, ctx: ("page.restore_checked", {**after, "previous": before["previous"]})
         if after else None)
 def _action_mark(db: Database, params: PageMarkParams, ctx: ActionContext):
     """Every name (or statement) on this page is confirmed or placed, and what is left is not one."""
-    document = _page(db, params.document_id)
+    document = marked_page(db, params.document_id)
     previous = stored_mark(document, params.work)
     put_mark(db, document, params.work, new_mark(db, document, ctx.actor or None))
-    return checked_state(db, document, params.work), _spec(document, params.work, previous, uuid4().hex)
-
-
-@action("page.unmark_checked", PageMarkParams, domains=["document"], undoable=True,
-        invert=lambda before, after, ctx: ("page.restore_checked", {**after, "previous": before["previous"]})
-        if after else None)
-def _action_unmark(db: Database, params: PageMarkParams, ctx: ActionContext):
-    """A person takes the mark away; undo puts it back."""
-    document = _page(db, params.document_id)
-    previous = stored_mark(document, params.work)
-    put_mark(db, document, params.work, None)
-    return checked_state(db, document, params.work), _spec(document, params.work, previous, uuid4().hex)
+    return checked_state(db, document, params.work), mark_spec(document, params.work, previous, uuid4().hex)
 
 
 def _recorded_before(db: Database, params: PageRestoreMarkParams, previous: dict | None) -> bool:
@@ -97,13 +61,13 @@ def _recorded_before(db: Database, params: PageRestoreMarkParams, previous: dict
 
 @action("page.restore_checked", PageRestoreMarkParams, domains=["document"], undoable=False)
 def _action_restore(db: Database, params: PageRestoreMarkParams, ctx: ActionContext):
-    document = _page(db, params.document_id)
+    document = marked_page(db, params.document_id)
     wanted = params.previous.model_dump() if params.previous else None
     if not _recorded_before(db, params, wanted):
         raise HTTPException(status_code=422, detail="previous is not a mark this page had: restore through undo")
     previous = stored_mark(document, params.work)
     put_mark(db, document, params.work, wanted)
-    return checked_state(db, document, params.work), _spec(document, params.work, previous)
+    return checked_state(db, document, params.work), mark_spec(document, params.work, previous)
 
 
 @router.get("/{document_id}/checked", response_model=PageCheckedState)
@@ -111,4 +75,4 @@ def read_page_checked(document_id: str, work: Work = "names",
                       db: Database = Depends(get_library_database)) -> PageCheckedState:
     """Whether this page's names (or statements) are checked now, who marked it and when, and, once a correction of the
     reading changed the text under the mark, the words saying so (`kg.teach.page-is-marked-by-a-person`, #5545)."""
-    return PageCheckedState(**checked_state(db, _page(db, document_id), work))
+    return PageCheckedState(**checked_state(db, marked_page(db, document_id), work))
