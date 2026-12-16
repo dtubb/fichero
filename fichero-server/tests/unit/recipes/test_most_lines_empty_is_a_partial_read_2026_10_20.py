@@ -45,7 +45,7 @@ def test_the_empty_lines_of_a_mostly_empty_page_are_unread_with_the_reason_in_wo
 
     def saved(box):
         return segment_from_box(document_id="d", artifact_id="a", box_index=0, box=box, rendition_id=None,
-                                pass_provenance_kind=ProvenanceKind.workflow, updated_at=None).metadata
+                                pass_provenance_kind=ProvenanceKind.workflow).metadata
 
     empty = saved(next(b for b in boxes if not b.text))
     assert "read_no_writing" not in empty
@@ -85,7 +85,7 @@ def test_the_reason_the_segment_saves_is_the_one_the_run_matches():
                          source="kraken-htr",
                          metadata={"polygon_px": [[0, 0], [9, 0], [9, 3]], "page_read_mostly_nothing": True})
     saved = segment_from_box(document_id="d", artifact_id="a", box_index=0, box=box, rendition_id=None,
-                             pass_provenance_kind=ProvenanceKind.workflow, updated_at=None)
+                             pass_provenance_kind=ProvenanceKind.workflow)
     assert saved.metadata["unread_reason"] == MOSTLY_NOTHING_FOR_PAGE
 
 

@@ -92,7 +92,6 @@ from fichero_server.models.segments import (
     Segment,
     SegmentPass,
     SegmentPassChoice,
-    SegmentRead,
     derive_pass_provenance_kind,
     primary_live_segment_id,
     resolve_segment,
@@ -484,7 +483,7 @@ def _counting_at_level(level: str) -> Any:
 
 
 def counting_answers(
-    db: Database, rows: list[Segment] | list[SegmentRead], kind: str = "transcription", level: str | None = None,
+    db: Database, rows: list[Segment], kind: str = "transcription", level: str | None = None,
 ) -> dict[str, tuple[ReadingRead, CountingAnswer | None]]:
     """Each row's COUNTING reading AND why it counts, for a row with any reading of `kind` (#6451). Where NONE counts the answer is
     None and the reading is the newest person's (else the newest), so a label can name it ("N readings, none chosen").
@@ -500,11 +499,6 @@ def counting_answers(
     segment id (indexed) -- not a request per segment, which is what a caller had to do before,
     and not a whole document's readings for one page of a library listing. A row with no
     reading of `kind` is absent.
-
-    A row whose words still live in its result -- a provisional row (`SegmentRead` with a ``legacy:`` id) or a converted
-    row that recorded its box -- also counts those words (`provisional_readings`), as the page text does
-    (`_readings_for_live_rows`), so a row names the same reading, basis and reader before its page converts and after
-    (`source.convert.half-done-reads-the-same`, #8025).
     """
     ids = [row.id for row in rows]
     if not ids:
@@ -515,20 +509,6 @@ def counting_answers(
         rep_rows.setdefault(rep_row.segment_id, []).append(rep_row)
         if matches_kind_filter(rep_row, kind):
             by_segment.setdefault(rep_row.segment_id, []).append(_reading_read_from_row(rep_row))
-    kinds: list[str] | None = None
-    artifact_memo: dict[str, Artifact | None] = {}
-    passes: dict[str, SegmentPass | None] = {}
-    for row in rows:
-        located = _result_box_of(db, row, passes, artifact_memo)
-        if located[0] is None:
-            continue
-        # Looked up only for a row with result words: a page of stored rows alone never reads the kinds table (#8025).
-        kinds = reading_kinds(db) if kinds is None else kinds
-        found = [
-            i for i in provisional_readings(db, row.id, allowed_kinds=kinds, located=located) if matches_kind_filter(i, kind)
-        ]
-        if found:
-            by_segment[row.id] = without_provisional_twins(by_segment.get(row.id, []) + found)
     if not by_segment:
         return {}
     rule = project_record_rule(db)
@@ -615,39 +595,29 @@ def _readings_for_live_rows(
             by_segment[rep_row.segment_id].append(_reading_read_from_row(rep_row))
     kinds = reading_kinds(db)
     passes: dict[str, SegmentPass | None] = {}
+
+    def artifact(artifact_id: str) -> Artifact | None:
+        if artifact_id not in artifact_memo:
+            artifact_memo[artifact_id] = db.get(Artifact, artifact_id)
+        return artifact_memo[artifact_id]
+
     for row in rows:
-        located = _result_box_of(db, row, passes, artifact_memo)
-        if located[1] is None:
+        box_index = row.metadata.get("box_index")
+        if not isinstance(box_index, int) or isinstance(box_index, bool):
             continue
-        by_segment[row.id].extend(provisional_readings(db, row.id, allowed_kinds=kinds, located=located))
+        if row.pass_id not in passes:
+            passes[row.pass_id] = db.get(SegmentPass, row.pass_id)
+        pass_row = passes[row.pass_id]
+        if pass_row is None or not pass_row.source_artifact_id:
+            continue
+        by_segment[row.id].extend(
+            provisional_readings(
+                db, row.id, allowed_kinds=kinds, artifact_memo=artifact_memo,
+                located=(artifact(pass_row.source_artifact_id), box_index),
+            )
+        )
         by_segment[row.id] = without_provisional_twins(by_segment[row.id])
     return by_segment
-
-
-def _result_box_of(
-    db: Database,
-    row: Segment | SegmentRead,
-    passes: dict[str, SegmentPass | None],
-    artifact_memo: dict[str, Artifact | None],
-) -> tuple[Artifact | None, int | None]:
-    """`_artifact_and_box` for a row already in hand: each pass and artifact fetched once per caller (`passes`, `artifact_memo`),
-    never the row again. A provisional row's id names both; a converted row recorded its box (`metadata["box_index"]`).
-    A result of another document has no box here (#4958): its words are never this row's."""
-    if row.id.startswith(LEGACY_ID_PREFIX):
-        artifact, box_index = _artifact_and_box(db, row.id, artifact_memo)
-        return (artifact, box_index) if artifact is not None and artifact.document_id == row.document_id else (None, None)
-    box_index = row.metadata.get("box_index")
-    if not isinstance(box_index, int) or isinstance(box_index, bool):
-        return None, None
-    if row.pass_id not in passes:
-        passes[row.pass_id] = db.get(SegmentPass, row.pass_id)
-    pass_row = passes[row.pass_id]
-    if pass_row is None or not pass_row.source_artifact_id:
-        return None, None
-    if pass_row.source_artifact_id not in artifact_memo:
-        artifact_memo[pass_row.source_artifact_id] = db.get(Artifact, pass_row.source_artifact_id)
-    artifact = artifact_memo[pass_row.source_artifact_id]
-    return (artifact, box_index) if artifact is not None and artifact.document_id == row.document_id else (None, None)
 
 
 class ReadingMeasures:

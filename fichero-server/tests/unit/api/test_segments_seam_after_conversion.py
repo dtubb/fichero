@@ -153,9 +153,8 @@ class TestConversionChangesNothingYouCanSeeThroughTheSeam:
             # `version` differs in exactly one way: a provisional box has no row to version,
             # and the row it becomes starts at 1 (#5152).
             assert b.pop("version") is None and a.pop("version") == 1
-            # `updated_at` is the result's date before conversion and the date conversion stamps on the row, the
-            # same one, so it is compared like the rest (#8025).
-            assert b["updated_at"] is not None
+            # `updated_at` likewise (#7074-3b): no row, no time; the converted row has one.
+            assert b.pop("updated_at") is None and a.pop("updated_at")
             added_index = a["metadata"].pop("box_index")
             added_page = a["metadata"].pop("page_index", None)
             assert added_index == b["box_index"]

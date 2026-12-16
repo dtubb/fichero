@@ -417,13 +417,12 @@ class ScopedSegmentListResponse(BaseModel):
     document_ids: list[str]
 
 
-def _with_texts(db: Database, rows: list[Segment] | list[SegmentRead], reads: list[SegmentRead]) -> list[SegmentRead]:
+def _with_texts(db: Database, rows: list[Segment], reads: list[SegmentRead]) -> list[SegmentRead]:
     """Each read's `text`: its counting transcription, for the whole list in one batch (#5139).
 
     Every real segment used to read `text: null` -- a caller could list 4,525 shapes and read
     none of them without one readings request each. A converted row whose words still come from
-    its artifact keeps them; a stored reading is the answer otherwise. A provisional page's reads are their
-    own rows here (`counting_answers` counts their result's words), so they carry the same label (#8025).
+    its artifact keeps them; a stored reading is the answer otherwise.
     """
     from fichero_server.api.routes.document.segment_readings import counting_answers
 
@@ -1093,7 +1092,7 @@ def list_document_segments(
             # with no segments behind it, so it is skipped rather than
             # returned with a dangling reference.
             continue
-        by_pass.append((pass_read, _with_texts(db, artifact_segments, artifact_segments)))
+        by_pass.append((pass_read, artifact_segments))
 
     # Sort key as a string, not the datetime itself: `created_at` may be
     # `None` (no honest fallback exists), and comparing `None` against a
