@@ -730,7 +730,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   statements, and where there are none the figure reads "precision only". The error table names: a wrong subject, a
   wrong object, a wrong verb, an invented statement, a statement about a date or a role as if it were a person
   (`kg.statements.grounded` already refuses the ungrounded ones before scoring). `kg.statements.measured` and
-  `kg.compare.relations-candidates-on-the-check-set` use this scorer and no other. *Test (to write):*
+  `kg.compare.relations-candidates-on-the-check-set` use this scorer and no other. *Test:*
   test_statements_set_and_scorer.py (five curated and two rejected claims on a fixture page: a candidate repeating a
   rejected claim loses precision; a page not marked gives precision only). *Built:* `knowledge/statements_scorer.score_statements` over statements given as spans, verb and
   optional entity ids, with the curated, rejected and marked pages passed in; tested by
@@ -938,7 +938,7 @@ Order: the writers; the job kind beside `train-on-this-mac` with the gentle call
 
 #### Step 8.5 — statements: the set from curated and rejected claims, the scorer (#5545, #5637)
 - Behaviours: `kg.teach.statements-set-and-scorer`
-- Tests: fichero-server/tests/unit/knowledge/test_svo_quality.py, test_statements_set_and_scorer.py (not yet written)
+- Tests: fichero-server/tests/unit/knowledge/test_svo_quality.py, fichero-server/tests/unit/kg/test_statements_set_and_scorer.py
 - Depends on: 8.3
 - Size: M
 
