@@ -301,8 +301,10 @@ def put_back(db: Any, doc_id: str, to_folder_id: str | None = None) -> tuple[Put
     """Restore a trashed item and what was deleted with it; returns the answer and the root's
     parent before (for the record). Lands in Sources when its own folder cannot take it. With
     `to_folder_id` (the item was dragged out of the Trash onto a folder) it lands in that folder;
-    a target that is not a live folder outside the item raises ValueError before anything changes."""
+    a target that is not a live folder outside the item's whole subtree, or a `doc_id` that is not
+    in the Trash, raises ValueError before anything changes."""
     from fichero_server.api.routes.document.documents import (
+        _descendant_document_ids,
         _document_or_404,
         _get_document_row,
         restore_documents_impl,
@@ -322,12 +324,15 @@ def put_back(db: Any, doc_id: str, to_folder_id: str | None = None) -> tuple[Put
 
     target = None
     if to_folder_id is not None:
+        if root.deleted_at is None:
+            raise ValueError(f"{root.name} is not in the Trash")
         target = _get_document_row(db, to_folder_id, include_deleted=True)
         if target is None or target.doc_type != DocType.folder:
             raise ValueError(f"No folder {to_folder_id}")
         if target.deleted_at is not None:
             raise ValueError(f"{target.name} is in the Trash")
-        if target.id in ids:
+        # The whole subtree, live rows too: `ids` holds only what went to the Trash with the item.
+        if target.id in _descendant_document_ids(db, root.id, include_deleted=True):
             raise ValueError(f"{target.name} cannot be put back inside itself")
         into_sources, folder_in_trash = False, None
 

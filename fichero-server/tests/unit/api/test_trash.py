@@ -253,9 +253,36 @@ class TestPutBack:
 
         for target in (gone.id, page.id, "no-such-folder", folder.id):
             dragged = folder if target == folder.id else page
-            with pytest.raises(Exception):
+            with pytest.raises(ValueError):
                 registry.invoke(db, "document.restore", {"doc_id": dragged.id, "to_folder_id": target}, _ctx())
             assert db.get(Document, dragged.id).deleted_at is not None
+
+    def test_a_drop_on_a_live_folder_inside_the_item_is_refused(self, db):
+        """The trashed set leaves live descendants out; the whole subtree is what the item cannot enter."""
+        outer = _doc(db, "Letters", kind=DocType.folder)
+        inner = _doc(db, "1936", outer, kind=DocType.folder)
+        _delete(db, outer)
+        _put_back(db, inner)
+        live = db.get(Document, inner.id)
+        live.parent_id = outer.id
+        db.save(live)
+
+        with pytest.raises(ValueError, match="inside itself"):
+            registry.invoke(db, "document.restore", {"doc_id": outer.id, "to_folder_id": inner.id}, _ctx())
+
+        after = db.get(Document, outer.id)
+        assert (after.deleted_at is not None, after.parent_id) == (True, None)
+
+    def test_a_folder_named_for_an_item_that_is_not_in_the_trash_is_refused(self, db):
+        """`to_folder_id` is where a trashed item is put back, not a second way to move a live one."""
+        outer = _doc(db, "Letters", kind=DocType.folder)
+        inner = _doc(db, "1936", outer, kind=DocType.folder)
+        maps = _doc(db, "Maps", kind=DocType.folder)
+
+        for target in (inner.id, maps.id):
+            with pytest.raises(ValueError, match="not in the Trash"):
+                registry.invoke(db, "document.restore", {"doc_id": outer.id, "to_folder_id": target}, _ctx())
+            assert db.get(Document, outer.id).parent_id is None
 
     def test_a_put_back_into_a_dropped_on_folder_is_taken_back_to_the_trash(self, db):
         from fichero_server.actions.undo import undo_set
