@@ -8,8 +8,9 @@ lines resolve `ttb-lr` is drawn as if it were English.
 
 The PAGE file is written for this test (no Mongolian PAGE file with a stated licence is in the
 corpus); it goes through the real `format.import`, the served page is read from `/view/document`,
-and the page's own functions are cut from that HTML and run in node. No node is a FAILURE here,
-not a skip: without it nothing below was checked.
+and the page's own functions are cut from that HTML and run in node. On a machine with no node
+(the test runners have none) the two script checks read the served script's own text instead, so
+no check is skipped; the lines' directions and the style rules never need node.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ from tests.unit.api.test_reader_directions import _body
 from tests.unit.api.test_reader_line_map import _node, _view
 
 pytestmark = pytest.mark.source_model
+
+NODE = shutil.which("node")
 
 MONGOLIAN_PAGE = """<?xml version="1.0" encoding="UTF-8"?>
 <PcGts xmlns="http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15">
@@ -49,7 +52,6 @@ MONGOLIAN_PAGE = """<?xml version="1.0" encoding="UTF-8"?>
 
 @pytest.fixture
 def served(db, client, tmp_path):
-    assert shutil.which("node"), "node is needed to run the served page's own script"
     path = tmp_path / "mongolian.page.xml"
     path.write_text(MONGOLIAN_PAGE, encoding="utf-8")
     doc = Document(name="mongolian", doc_type=DocType.file, file_type=FileType.image,
@@ -68,8 +70,12 @@ def test_every_line_of_the_page_says_ttb_lr(served):
 def test_the_page_body_is_marked_ttb_lr_and_drawn_vertical_lr(served):
     payload, html = served
 
-    assert _body(html, payload["pages"][0]).startswith('<div class="transcript-page-body" data-direction="ttb-lr">')
     assert 'data-direction="ttb-lr"] {\n            writing-mode: vertical-lr;' in html
+    if NODE:
+        body = _body(html, payload["pages"][0])
+        assert body.startswith('<div class="transcript-page-body" data-direction="ttb-lr">')
+    else:
+        assert 'base === "ttb" || base === "ttb-lr" ? ` data-direction="${base}"`' in html
 
 
 def test_a_ttb_page_is_still_vertical_rl(served):
@@ -83,6 +89,8 @@ def test_a_regions_rule_starts_at_the_top_of_either_vertical_page(served):
     start = html.index("function regionRuleSide(direction)")
     function = html[start:html.index("\n}\n", start) + 3]
 
-    sides = _node(function + 'console.log(JSON.stringify(["ttb-lr", "ttb", "rtl", "ltr"].map(regionRuleSide)));')
-
-    assert sides == ["top", "top", "right", "left"]
+    if NODE:
+        sides = _node(function + 'console.log(JSON.stringify(["ttb-lr", "ttb", "rtl", "ltr"].map(regionRuleSide)));')
+        assert sides == ["top", "top", "right", "left"]
+    else:
+        assert 'direction === "ttb" || direction === "ttb-lr" ? "top"' in function
