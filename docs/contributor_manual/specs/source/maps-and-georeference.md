@@ -11,6 +11,10 @@
 > extends). This file is the data-model home for georeferencing that `ui/library-view-modes.md`
 > says is missing (#5120). It owned no screen until 2026-11-30; by the owner's ruling of that day the map
 > surface is specified here ("The map surface") and the spec has a Build order. Every behaviour below is **[GAP]** with its issue unless it says otherwise.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## Intent
 

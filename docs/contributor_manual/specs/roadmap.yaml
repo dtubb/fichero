@@ -16,13 +16,22 @@
 # The phases were cut on 2026-11-28 and build-order.md was ordered on 2026-12-01, so some phases hold milestones from tiers that
 # build-order.md puts earlier or later (roadmap/questions.yaml, question 53). Where the two disagree build-order.md wins: on
 # 2026-12-08 the five tier 1 foundations (observable-data-layer, transport-http-uds, audited-action-layer, importer,
-# undo-trash-rollback) moved to phase-1, and remote-compute leads phase-4's list as build-order.md's tier 4 places it. `things` holds the planned milestones of
-# build-order.md's tier 6 that are not on GitHub yet.
-rotate: [kg-store-and-query, kg-readable-representation, canvas-organize, read-any-hand]
+# undo-trash-rollback) moved to phase-1, and remote-compute leads phase-4's list as build-order.md's tier 4 places it. `knowledge` holds the knowledge-graph
+# milestones of build-order.md's tier 6 and the planned ones not on GitHub yet.
+# 2026-12-15 (owner, #7819): the knowledge graph and the entity taxonomy come early, worked on for Alpha. The twelve knowledge
+# milestones left `after-1.0` for the phase `knowledge`, beside the Alpha phases; the phase `things` is folded into it; the planned
+# milestone `entity-taxonomy` is replaced by `entities-things-and-places` (spec kg/entities-things-and-places.md, whose Alpha order
+# sequences the steps across the child specs). The 1.0 summary (`targets:`) says the same: knowledge is worked from Alpha.
+# 2026-12-15, later the same day (owner's rulings R1 and R22 of kg/entities-things-and-places.md): the knowledge work has two lanes,
+# one on Fichero Server and one on the app; and Alpha 1 has no fixed date: it ships when the first taxonomy and knowledge screens
+# land (kinds, cards, the paragraph, Suggested: rows 12, 22, 23, 25 and 26 of that spec's Alpha order). phase-1's `ends:` is kept as the
+# date `builder eta` measures against, no longer a release date. The two knowledge lanes left `rotate:` on 2026-12-15 (owner
+# ruling R38 of that spec): they have two lanes of their own.
+rotate: [canvas-organize, read-any-hand]
 phases:
   - id: phase-1
     title: Solid ground
-    ends: 2026-12-20
+    ends: 2026-12-20  # owner 2026-12-15 (R22): not a release date any more. Alpha 1 ships when this exit holds AND the first taxonomy and knowledge screens are in the app (phase `knowledge`, exit, first sentence)
     release: Alpha 1
     lanes: 6
     exit: "Open a folder of page photos, run Find Regions, Find Lines and Read on 200 pages, quit and relaunch mid-run and it resumes; watch Run, Step, File and Tool in Activity with no wrong spinner; fix lines in the segment editor and the edited lines re-read; pick Alpha in Settings and get the Alpha build."
@@ -30,10 +39,14 @@ phases:
     milestones: [observable-data-layer, transport-http-uds, audited-action-layer, importer, undo-trash-rollback, code-organization, source-model, recipes-run, activity, segment-representations]  # code-organization: owner 2026-12-06, tier 1 (the Swift core module first); its lane id is the manager's to add. The five tier 1 foundations before it: manager 2026-12-08, from phases 4 and 5, where build-order.md's tier 1 never had them
     planned: [segments-and-geometry, segment-editor, release-channels]
     document: ["manual: your-first-project", "manual: correcting-a-page", "video: core-loop-private"]
-  - id: things
-    title: Structured data and entity cards
-    exit: "Cut a run of inventory pages into entries, see each entry as a row of the kind's columns with its lines cited, export the table as a spreadsheet, and open an entity card for a person, a thing or a place whose fields the project's attributes define, every value one click from its segment."
-    planned: [entity-taxonomy, structured-data, attributes-and-prototypes, kg-entities-and-statements]  # entity-taxonomy: build-order.md's tier 1 plans it directly after source-model (owner 2026-12-10, #7493); not on GitHub yet
+  - id: knowledge
+    title: Entities, things and places, beside the Alpha phases
+    beside: true
+    release: Alpha
+    lanes: 2  # owner 2026-12-15 (R1): one on Fichero Server, one on the app
+    exit: "For Alpha 1 (no fixed date, owner 2026-12-15): open an entity and read its kinds in whose words, read and edit its card, read its paragraph, and decide a suggestion. For Alpha, on four of the six worked examples of kg/entities-things-and-places.md (a devotional image, a candlestick, a house, a person; the book and the archaeological find follow with their stages): open an entity of any kind and read its kinds in whose words, its categories and its card, every value one click from its segment; read its life and its chain with the gaps; see it on the map; find it from the search field and open the search as SPARQL; mark it sensitive, be asked before it leaves, and export it as RDF with its rights applied and the export audited. Also (the phase `things`, folded in): cut a run of inventory pages into entries, see each entry as a row of the kind's columns with its lines cited, export the table as a spreadsheet, and open an entity card for a person, a thing or a place whose fields the project's attributes define."
+    milestones: [kg-readable-representation, kg-store-and-query, reconstruct-the-record, kg-rendering, kg-confidence-and-provenance, people-and-lives, ontological-layer, things-and-their-lives, kg-tables, kg-entity-inspector, kg-enrichment, kg-predictions]  # owner 2026-12-15 (#7819): early, for Alpha; in build-order.md's order (its lines 21 to 32)
+    planned: [entities-things-and-places, structured-data, attributes-and-prototypes, kg-entities-and-statements]  # entities-things-and-places: the umbrella spec's own steps (replaces the planned entity-taxonomy of 2026-12-10, #7493); not on GitHub yet
   - id: phase-2
     title: One vocabulary, one loop
     ends: 2027-01-24
@@ -77,7 +90,7 @@ phases:
     title: After 1.0
     lanes: 6
     exit: "Each area gets its own Beta."
-    milestones: [kg-readable-representation, kg-store-and-query, reconstruct-the-record, kg-rendering, kg-confidence-and-provenance, people-and-lives, ontological-layer, things-and-their-lives, kg-tables, kg-entity-inspector, kg-enrichment, kg-predictions, research-operations, concepts-and-terms, hermeneutic-layer, explore]
+    milestones: [research-operations, concepts-and-terms, hermeneutic-layer, explore]  # the knowledge-graph milestones moved to the phase `knowledge` on 2026-12-15 (#7819)
   - id: builder
     title: The builder, beside every phase
     beside: true
@@ -267,22 +280,32 @@ targets:
       harness/spec-pipeline.md: "Builder"
   - id: knowledge-and-research
     title: "Beta and Alpha: Knowledge and research"
-    at_1_0: "beta (knowledge), alpha (the Research window)"
-    milestones: [kg-tables, kg-readable-representation, kg-entity-inspector, kg-enrichment, kg-confidence-and-provenance, kg-rendering, kg-store-and-query, kg-interactions, kg-lenses, hermeneutic-layer, research]
+    at_1_0: "beta (knowledge, worked from Alpha: owner 2026-12-15, #7819), alpha (the Research window)"
+    milestones: [kg-tables, kg-readable-representation, kg-entity-inspector, kg-enrichment, kg-confidence-and-provenance, kg-rendering, kg-store-and-query, kg-interactions, kg-lenses, hermeneutic-layer, research, people-and-lives, ontological-layer, things-and-their-lives, kg-predictions, reconstruct-the-record]
     specs:
       kg/hermeneutic-layer.md: hermeneutic-layer
       kg/kg-confidence-and-provenance.md: kg-confidence-and-provenance
+      kg/entities-things-and-places.md: null
+      kg/entities-things-and-places-1-picture-and-statements.md: null
+      kg/entities-things-and-places-2-views-and-automatic.md: null
+      kg/entities-things-and-places-3-places-evidence-linked-data-rights.md: null
+      kg/entities-things-and-places-4-build-order.md: null
       kg/kg-enrichment.md: kg-enrichment
       kg/kg-entities-and-statements.md: null
       kg/kg-entity-inspector.md: kg-entity-inspector
       kg/kg-interactions.md: kg-interactions
       kg/kg-paragraph-realisation.md: kg-readable-representation
+      kg/kg-predictions.md: kg-predictions
       kg/kg-readable-representation.md: kg-readable-representation
       kg/kg-rendering.md: kg-rendering
       kg/kg-store-and-query.md: kg-store-and-query
       kg/kg-tables.md: kg-tables
+      kg/ontological-layer.md: ontological-layer
+      kg/people-and-lives.md: people-and-lives
       kg/project-gazetteer-and-names.md: null
+      kg/reconstruct-the-record.md: reconstruct-the-record
       kg/review-names-and-statements.md: null
+      kg/things-and-their-lives.md: things-and-their-lives
       ui/research-agent.md: null
       ui/research.md: research
   - id: sharing-and-devices
@@ -298,7 +321,7 @@ targets:
   - id: after-1.0
     title: "After 1.0"
     at_1_0: "dev or alpha"
-    milestones: [research-operations, people-and-lives, ontological-layer, things-and-their-lives, kg-predictions, concepts-and-terms, reconstruct-the-record, explore, iiif, automation, applescript, docs-citations-bibliography, "Mac App Store — Sandbox & Distribution", "Later (post-release)", "cand 14"]
+    milestones: [research-operations, concepts-and-terms, explore, iiif, automation, applescript, docs-citations-bibliography, "Mac App Store — Sandbox & Distribution", "Later (post-release)", "cand 14"]
     specs:
       docs/docs-citations-bibliography.md: docs-citations-bibliography
       explore/concepts-and-terms.md: concepts-and-terms
@@ -311,11 +334,6 @@ targets:
       explore/tables-and-counts.md: explore
       explore/time.md: explore
       export/public-site.md: null
-      kg/kg-predictions.md: kg-predictions
-      kg/ontological-layer.md: ontological-layer
-      kg/people-and-lives.md: people-and-lives
-      kg/reconstruct-the-record.md: reconstruct-the-record
-      kg/things-and-their-lives.md: things-and-their-lives
       source/attributes-and-prototypes.md: null
       source/catalogue-export.md: null
       source/cataloguing.md: null
@@ -368,7 +386,8 @@ gaps:
     - {spec: harness/github-ci.md, why: "declares `harness`, which the plan's 11.2 does not list", target: quality, proposed: "test-environment-contract"}
     - {spec: harness/surfaces-from-openapi.md, why: "declares `SwiftUI/Engine - OpenAPI`, which the plan's 11.2 does not list", target: quality, proposed: "version-and-contract-integrity (target release-and-channels) if its issues are contract drift; else keep the bucket"}
     - {spec: kg/kg-entities-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
-    - {spec: kg/project-gazetteer-and-names.md, why: "declares `project-gazetteer-and-names`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-enrichment"}
+    - {spec: kg/entities-things-and-places.md, why: "declares `entities-things-and-places`, planned in the phase `knowledge` and not on GitHub yet", target: knowledge-and-research, proposed: "entities-things-and-places (to be created; replaces the planned entity-taxonomy)"}
+    - {spec: kg/project-gazetteer-and-names.md, why: "a pointer since 2026-12-15: folded into kg/entities-things-and-places.md, whose milestone it names", target: knowledge-and-research, proposed: "entities-things-and-places"}
     - {spec: kg/review-names-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
     - {spec: release/platform-floor-and-ci.md, why: "declares `platform-floor-and-ci`, which the plan's 11.2 does not list", target: release-and-channels, proposed: "release-and-versioning"}
     - {spec: source/acceptance-2026-09-27.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: a dated acceptance run"}
