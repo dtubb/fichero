@@ -244,6 +244,9 @@ AUTO_RULES = {
     "allowlist-entries-only-removed": "a pinned guard's allowlist (a top-level literal named KNOWN/ALLOW/BASELINE/EXEMPT/DEBT, or a "
                                       "known-gaps/allowlist JSON) that only lost entries or had an entry's int count cut, every other statement identical, makes the guard "
                                       "stricter: not a pinned-file refusal, and the ladder judges with head's copy of that file (2026-11-14)",
+    "baseline-ints-only-lowered": "a pinned guard's *_baseline.json, or a top-level literal named BASELINE in a pinned guard, whose only change "
+                                  "is integer counts cut to a smaller non-negative int (no key added, removed or renamed, nothing else edited) "
+                                  "makes the guard stricter: the ladder judges with head's copy of that file (#8030)",
     "guard-data-added-routes": "a guard-data stop on a *_known_gaps.json keyed by routes resolves itself when the batch only ADDS entries "
                                "(no key removed, no existing text changed), each added key is a route in [check].routes_file at head, and "
                                "each added reason names an issue (#N) or a step",
@@ -5208,17 +5211,24 @@ def stricter_files(root, since: str, head: str, cfg: Config, pinned, rows: bool 
     whose head copy is the PINNED copy with allowlist entries removed (review: compared with the lane's merge base, an older guard minus
     an entry would have replaced a newer pinned one). The ladder lays head's copy of exactly these over the pinned ones; `rows`: one
     `auto` row each (the ladder's call only, never the presubmit's or the precheck's)."""
-    if "allowlist-entries-only-removed" not in cfg.auto:
+    removed, lowered = "allowlist-entries-only-removed" in cfg.auto, "baseline-ints-only-lowered" in cfg.auto
+    if not (removed or lowered):
         return ()
     from fichero_builder import autofix
     out = []
     for _s, _m, f in _changes(root, since, head, "--diff-filter=M"):
         src = Path(pinned) / f
         if f.startswith(cfg.check_paths) and f.endswith((".py", ".json")) and src.is_file() and not src.is_symlink():
-            if autofix.allowlist_only_removed(f, src.read_text(errors="replace"), "\n".join(_lines(root, "show", f"{head}:{f}") or [])):
-                if rows:
-                    journal.append("auto", rule="allowlist-entries-only-removed", head=head, file=f, detail="the pinned copy with only allowlist entries removed: the guard is stricter; head's copy judges")
-                out.append(f)
+            was, now = src.read_text(errors="replace"), "\n".join(_lines(root, "show", f"{head}:{f}") or [])
+            if removed and autofix.allowlist_only_removed(f, was, now):
+                rule, detail = "allowlist-entries-only-removed", "the pinned copy with only allowlist entries removed: the guard is stricter; head's copy judges"
+            elif lowered and autofix.baseline_only_lowered(f, was, now):
+                rule, detail = "baseline-ints-only-lowered", "the pinned copy with only a baseline's integer counts cut: the guard is stricter; head's copy judges"
+            else:
+                continue
+            if rows:
+                journal.append("auto", rule=rule, head=head, file=f, detail=detail)
+            out.append(f)
     return tuple(out)
 
 
