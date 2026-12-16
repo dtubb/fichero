@@ -1690,7 +1690,10 @@ async def provider_model_candidates(q: str = "") -> ProviderModelSearch:
     from fichero_server.recipes.provider_search import search_provider_catalogs
     from fichero_server.security.provider_keys import has_api_key
 
-    found = await search_provider_catalogs(q, {"openrouter": ("OpenRouter", live_openrouter_models)}, has_api_key)
+    from fichero_server.recipes import discovery
+
+    found = await search_provider_catalogs(
+        q, {"openrouter": ("OpenRouter", live_openrouter_models)}, has_api_key, online=discovery.egress_allowed())
     return ProviderModelSearch(**found)
 
 
