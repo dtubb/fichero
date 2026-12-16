@@ -184,11 +184,21 @@ Surfaces: `EntitiesLibraryContent` / `EntitiesTableView`, `ClaimsLibraryContent`
   triages contradicting claims. Not named before this pass. → #1677 is the broader ask: a
   review UI covering EVERY workflow stage (transcript → imported entities → merge → KG →
   ontology), of which contradiction triage is one stage.
-- `kg.claim.review-queue` — **[GAP]** (#4828, → #372) `ClaimReviewQueueSheet`, a review queue
-  for unreviewed claims. Not named before this pass. → #372 is the original ask (queue with
-  `unreviewed → shortlisted → curated/rejected` transitions, filter by person/topic, batch or
-  single-item) — `ClaimReviewQueueSheet` exists but is unreachable since the browser retired,
-  same as this behavior's own [GAP] tag says.
+- `kg.claim.review-queue` — **[OK]** (#4828, → #372) The Entities tab of the Inspector has a
+  checklist button (dev tier) that opens "Statements to Check": `StatementReviewQueueSheet`,
+  driven by `StatementReviewQueueModel`.
+  *What the person sees:* a picker over the engine's four queues (To Check, Shortlisted,
+  Accepted, Rejected), a filter on the statement's text or the names it is about, and per row
+  Accept, Reject, Shortlist and Edit…. A decision is the audited `claim.transition` as one
+  window step, so Edit › Undo moves the statement back; the row leaves the list and the count
+  goes down. While the queue is read the list says it is asking the server; an empty queue says
+  "Nothing in <queue>."; a filter that keeps nothing says so; a failed read shows the reason; a
+  refused decision or a failed Edit… open is an alert and the row stays.
+  *Acceptance:* `StatementReviewQueueModelTests`. Known limit: only the first 100 rows of a
+  queue are read (the route's `limit` default); paging is not built.
+  The older entity-scoped `ClaimReviewQueueSheet` (opened from the entity detail's Queue
+  button) stays until `one-path.app.claim-review-sheets` (#7174) removes it; its source is read
+  by `ClaimStoreRoutingTests`.
 - `kg.entity.kind-chart` — **[GAP]** (#4828) `EntityKindChartView`, entity counts by kind. Not
   named before this pass.
 - `kg.claim.speaker-comparison` — **[GAP]** (#4828) `SpeakerComparisonView`, claims compared
