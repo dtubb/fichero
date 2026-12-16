@@ -10,4 +10,12 @@ struct ModelsCardEditTests {
         #expect(ModelsCardEditSection.value("memory_gb", typed: "lots") == nil)
         #expect(ModelsCardEditSection.value("note", typed: "Mine") as? String == "Mine")
     }
+
+    @Test("the words an edit is read back as go to the engine as lists and numbers, so Undo's PUT is accepted")
+    func undoSendsTheEnginesKinds() {
+        let sent = ModelsCatalogStore.fields(["languages": "es, pt", "memory_gb": "5.0", "note": "Mine"])
+        #expect(sent["languages"] as? [String] == ["es", "pt"])
+        #expect(sent["memory_gb"] as? Double == 5.0)
+        #expect(sent["note"] as? String == "Mine")
+    }
 }

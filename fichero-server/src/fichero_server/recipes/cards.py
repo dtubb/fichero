@@ -134,6 +134,16 @@ def _write_edits(edits: dict[str, dict]) -> None:
     tmp.replace(path)
 
 
+MAX_TEXT, MAX_WORDS = 2000, 50
+
+
+def _check_size(name: str, value) -> None:
+    """A correction is a few words, never a document."""
+    if isinstance(value, str) and len(value) > MAX_TEXT or isinstance(value, list) and (
+            len(value) > MAX_WORDS or any(isinstance(v, str) and len(v) > MAX_TEXT for v in value)):
+        raise ValueError(f"{name!r} is too long: at most {MAX_TEXT} characters, and {MAX_WORDS} words in a list")
+
+
 def set_card_edit(card_id: str, fields: dict) -> dict:
     """Keep the person's corrections to a published card, beside it. KeyError for a card the seed does not hold,
     ValueError (in words) for a field that is not editable or a value of the wrong kind."""
@@ -141,6 +151,7 @@ def set_card_edit(card_id: str, fields: dict) -> dict:
         raise KeyError(card_id)
     clean: dict = {}
     for name, value in fields.items():
+        _check_size(name, value)
         kind = EDITABLE_FIELDS.get(name)
         if kind is None:
             raise ValueError(f"{name!r} is not a field of a card that can be edited; choose from {', '.join(EDITABLE_FIELDS)}")
@@ -195,11 +206,26 @@ def published_card(card_id: str) -> Card | None:
     return next((c for c in published_seed_cards() if c.id == card_id), None)
 
 
-def all_seed_cards() -> tuple[Card, ...]:
-    """Every seed card with the person's corrections applied (`models.card.editable`): the runner and the recipe
-    designer read this one list, so an edit reaches both."""
+def _edits_stamp() -> tuple:
+    """Which edits file the cached list was built from: its path, inode, size and time (a write replaces the file)."""
+    path = _edits_path()
+    try:
+        st = path.stat()
+    except OSError:
+        return (str(path), None)
+    return (str(path), st.st_ino, st.st_size, st.st_mtime_ns)
+
+
+@lru_cache(maxsize=4)
+def _applied(stamp: tuple) -> tuple[Card, ...]:
     edits = card_edits()
     return tuple(_edited(c, edits[c.id]) if c.id in edits else c for c in published_seed_cards())
+
+
+def all_seed_cards() -> tuple[Card, ...]:
+    """Every seed card with the person's corrections applied (`models.card.editable`): the runner and the recipe
+    designer read this one list, so an edit reaches both. Rebuilt only when the edits file changed."""
+    return _applied(_edits_stamp())
 
 
 @lru_cache(maxsize=1)
