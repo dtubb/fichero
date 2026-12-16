@@ -14,8 +14,8 @@ struct ReadableEntry: Decodable, Equatable {
     struct Sentence: Decodable, Equatable {
         let text: String
         let claimIds: [String]
-        let start: Int
-        let clauses: [Clause]
+        let start: Int?
+        let clauses: [Clause]?
 
         init(text: String, claimIds: [String], start: Int = 0, clauses: [Clause] = []) {
             self.text = text
@@ -24,26 +24,17 @@ struct ReadableEntry: Decodable, Equatable {
             self.clauses = clauses
         }
 
-        init(from decoder: Decoder) throws {
-            let fields = try decoder.container(keyedBy: CodingKeys.self)
-            text = try fields.decode(String.self, forKey: .text)
-            claimIds = try fields.decode([String].self, forKey: .claimIds)
-            start = try fields.decodeIfPresent(Int.self, forKey: .start) ?? 0
-            clauses = try fields.decodeIfPresent([Clause].self, forKey: .clauses) ?? []
-        }
-
-        private enum CodingKeys: String, CodingKey { case text, claimIds, start, clauses }
-
         /// The sentence text cut at its clauses: each piece with the first statement of the clause it is, nil for
         /// text outside any clause. A clause that does not sit inside the sentence is ignored.
         var pieces: [(text: String, claimId: String?)] {
             let scalars = Array(text.unicodeScalars)
+            let origin = start ?? 0
             var out: [(text: String, claimId: String?)] = []
             var cursor = 0
-            let ordered = clauses.sorted { $0.start < $1.start }
+            let ordered = (clauses ?? []).sorted { $0.start < $1.start }
             for clause in ordered {
-                let lower = clause.start - start
-                let upper = clause.end - start
+                let lower = clause.start - origin
+                let upper = clause.end - origin
                 guard let claimId = clause.claimIds.first, lower >= cursor, upper > lower, upper <= scalars.count
                 else { continue }
                 if lower > cursor { out.append((Self.string(scalars[cursor..<lower]), nil)) }
@@ -54,7 +45,7 @@ struct ReadableEntry: Decodable, Equatable {
             return out
         }
 
-        private static func string(_ slice: ArraySlice<Unicode.Scalar>) -> String {
+        static func string(_ slice: ArraySlice<Unicode.Scalar>) -> String {
             var view = String.UnicodeScalarView()
             view.append(contentsOf: slice)
             return String(view)
