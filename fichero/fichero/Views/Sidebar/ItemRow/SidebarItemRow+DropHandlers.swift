@@ -204,6 +204,7 @@ extension SidebarItemRow {
         // Sampled ONCE at the drop moment: ⌥-drop copies document payloads,
         // ⌘⌥-drop makes aliases at the target (Finder modifier grammar).
         let modifiersAtDrop = SidebarDropModifiers.current()
+        if targetKind == .document, putBackIfDraggedOutOfTrash(itemIDs, onto: targetFolder) { return true }
         // Another project's items onto this folder: a transfer (move, ⌥ copy, ⌘⌥ refused), not a move here
         // (#2397, `transfer.app.drop-checks-project`).
         if targetKind == .document, windowState.projectTransfer.beginIfAcrossProjects(
@@ -241,6 +242,17 @@ extension SidebarItemRow {
             skips: skips
         )
         sidebarRowLogger.debug(" ========== DROP COMPLETED ==========")
+        return true
+    }
+
+    /// Dragged out of this project's Trash onto a folder: Put Back with that folder as the place, one ⌘Z step
+    /// (`safety.trash.put-back`). False for a drag of live documents, which the caller moves.
+    private func putBackIfDraggedOutOfTrash(_ itemIDs: [String], onto targetFolder: SidebarItem) -> Bool {
+        guard let library else { return false }
+        let trashed = library.trashStore.draggedOut(itemIDs)
+        guard !trashed.isEmpty else { return false }
+        let folderId = extractActualId(from: targetFolder.id)
+        Task { await library.trashStore.putBack(trashed, into: folderId, steps: windowState.steps) }
         return true
     }
 

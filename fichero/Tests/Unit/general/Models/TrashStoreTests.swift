@@ -17,6 +17,8 @@ import Testing
 private final class TrashMockURLProtocol: URLProtocol {
     nonisolated(unsafe) static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
     nonisolated(unsafe) static var requests: [String] = []
+    /// Each request's JSON body, in the order of `requests` (empty for a request without one).
+    nonisolated(unsafe) static var bodies: [[String: Any]] = []
     override static func canInit(with request: URLRequest) -> Bool {
         let path = request.url?.path ?? ""
         return path.hasPrefix("/api/documents/trash") || path.hasSuffix("/restore") || path == "/api/actions/invoke"
@@ -26,6 +28,9 @@ private final class TrashMockURLProtocol: URLProtocol {
         guard let handler = TrashMockURLProtocol.requestHandler else {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)); return }
         TrashMockURLProtocol.requests.append("\(request.httpMethod ?? "") \(request.url?.path ?? "")")
+        TrashMockURLProtocol.bodies.append(
+            (try? JSONSerialization.jsonObject(with: request.bodyOrStream())) as? [String: Any] ?? [:]
+        )
         do { let (response, data) = try handler(request)
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data); client?.urlProtocolDidFinishLoading(self)
@@ -90,6 +95,7 @@ struct TrashStoreTests {
     /// `listing` is what GET /api/documents/trash answers, each time it is asked.
     private func makeStore(listing: @escaping () -> String) -> TrashStore {
         TrashMockURLProtocol.requests = []
+        TrashMockURLProtocol.bodies = []
         TrashMockURLProtocol.requestHandler = { request in
             let path = request.url?.path ?? ""
             switch (request.httpMethod ?? "GET", path) {
@@ -262,6 +268,38 @@ struct TrashStoreTests {
         await store.putBack(["page"], steps: steps)
 
         #expect(steps.undoName == "Put Back Item")
+        let params = TrashMockURLProtocol.bodies.last?["params"] as? [String: Any]
+        #expect(params?["doc_id"] as? String == "page")
+        #expect(params?["to_folder_id"] == nil)  // the engine picks the place
+    }
+
+    @Test("safety.trash.put-back: dragged out of the Trash onto a folder is the same step, with that folder as the place")
+    func putBackOntoAFolderIsTheSameStepWithThatFolder() async {
+        // WHY: a drag out of the Trash says where the item goes; the engine must be told, and ⌘Z must take
+        // the whole drag back in one press like any Put Back.
+        let store = makeStore { TrashJSON.list([TrashJSON.folder, TrashJSON.moved]) }
+        await store.load()
+        let steps = WindowSteps()
+
+        await store.putBack(store.draggedOut(["doc:page", "doc:folder"]), into: "maps", steps: steps)
+
+        let sent = zip(TrashMockURLProtocol.requests, TrashMockURLProtocol.bodies)
+            .filter { $0.0 == "POST /api/actions/invoke" }.map { $0.1["params"] as? [String: Any] }
+        #expect(sent.count == 2)
+        // The parsed body, not its text: the generated client's encoder chooses the spacing and the key order.
+        #expect(sent.map { $0?["to_folder_id"] as? String } == ["maps", "maps"])
+        #expect(steps.undoName == "Put Back 2 Items")
+        #expect(store.entries.isEmpty)
+    }
+
+    @Test("safety.trash.put-back: only this Trash's own items count as dragged out of it, in the Trash's order")
+    func onlyThisTrashsItemsAreDraggedOut() async {
+        // WHY: the same drop on a folder moves a live document; it is a Put Back only for what this Trash lists.
+        let store = makeStore { TrashJSON.list([TrashJSON.folder, TrashJSON.moved]) }
+        await store.load()
+
+        #expect(store.draggedOut(["page", "doc:live", "note:page", "doc:folder"]) == ["folder", "page"])
+        #expect(store.draggedOut(["doc:live"]).isEmpty)
     }
 
     @Test("safety.trash.empty-names-moved-items: Empty Trash asks first, naming the moved items, then empties")
