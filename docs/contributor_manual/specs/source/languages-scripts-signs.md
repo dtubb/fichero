@@ -293,8 +293,9 @@ Language and script
 Direction
 - `source.dir.per-segment` — **[PARTIAL]** (→ #4938; the line/column succession clause is
   **[GAP]** → #5087) direction is set per segment: four straight directions, alternating
-  (`boustrophedon`), or follows the baseline. **The six values, the cascade and the refusals are
-  built**: `tests/unit/llm/test_direction_cascade.py::TestTheVocabulary::test_the_six_directions_a_manuscript_needs`
+  (`boustrophedon`), or follows the baseline. **The values (seven with `ttb-lr`, `source.dir.ttb-lr`),
+  the cascade and the refusals are
+  built**: `tests/unit/llm/test_direction_cascade.py::TestTheVocabulary::test_the_seven_directions_a_manuscript_needs`
   names them, `::TestItWalksTheSameRungs` walks the same four rungs language does,
   `::TestTheDerivation` works a direction out from the script and reports `level=derived-from-script`
   so a derived answer is never mistaken for a chosen one, and
@@ -332,12 +333,31 @@ Direction
   right-to-left line read from PAGE XML is not reordered on the way in
   (`tests/unit/formats/test_pagexml_read.py`). Bidi is a DISPLAY rule, and the test that matters is
   the one asserting the engine does nothing.
-- `source.dir.ttb-lr` — **[GAP]** (#5173) the direction vocabulary has `ttb-lr` beside `ttb`: `ttb`
+- `source.dir.ttb-lr` — **[PARTIAL]** (#5173) the direction vocabulary has `ttb-lr` beside `ttb`: `ttb`
   is vertical with columns advancing right to left (Chinese, Japanese, Korean; `vertical-rl`), and
   `ttb-lr` is vertical with columns advancing left to right (Mongolian, Manchu, Phags-pa;
   `vertical-lr`). A PAGE file's `textLineOrder` maps into it on import; the direction cascade
   derives it from the script (Mongolian script gives `ttb-lr`) when nothing is stated; the write
   path accepts it and the Reader lays it out. (Ruled 2026-10-04.)
+  **Built 2026-12-15 (engine):** `ttb-lr` is in `language_policy.DIRECTIONS`, so `segment.update` and
+  `source_setting.set` accept it and the Inspector's direction row lists it; the cascade derives it
+  from `Mong` and `Phag`, and Set Up's default for them is that derivation; inside one line it is
+  top to bottom (`layout_order.line_axis`: the proposed baseline, the estimated cut, the line join)
+  (`fichero-server/tests/unit/llm/test_direction_ttb_lr_5173.py`). PAGE's `readingDirection="top-to-bottom"`
+  with a `textLineOrder` of `left-to-right`, on the element or nearest above it, reads as `ttb-lr`
+  and is written back as the two attributes; a line alone in `ttb-lr` under a region that states
+  nothing is reported in the loss report
+  (`fichero-server/tests/unit/formats/test_pagexml_text_line_order_5173.py`). TEI writes it as
+  `writing-mode: vertical-lr` and reads that back
+  (`fichero-server/tests/unit/formats/test_tei_ttb_lr_5173.py`). The served Reader page draws a
+  page whose lines resolve `ttb-lr` as `vertical-lr`
+  (`fichero-server/tests/unit/api/test_reader_lays_out_ttb_lr_5173.py`, the page's own script run
+  in node).
+  **Why PARTIAL:** every test file is written for its test: the corpus has no Mongolian page with a
+  stated licence, so no real file has been read; the app's own direction list
+  (`SegmentEdit.directions`, the Edit › Segments menu) does not offer `ttb-lr`; the description of
+  `Document.direction` in the contract still lists six values; and the layout has not been seen in the
+  running app.
 - `source.dir.reader-lays-out` — **[PARTIAL]** (#4938) the Reader lays text out in its direction, and
   falls back to reading order plus the shape on the image where it cannot. **App work, and honestly
   untested** — `test_direction_cascade.py` says so in its own header rather than implying coverage.

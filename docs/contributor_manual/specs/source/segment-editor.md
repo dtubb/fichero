@@ -941,7 +941,8 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   Syriac). A direction stated on a source comes from the Library's right-click or the Inspector (89bde37b4).
   Matrix on real corpus files:
   `acceptance-2026-09-27.md` § Directions in the Reader. **Still PARTIAL:** columns that advance
-  left to right (Mongolian) cannot be said yet (#5173; ruled 2026-10-04 to be `ttb-lr`, see
+  left to right (Mongolian) are `ttb-lr` in the engine and the served Reader page since 2026-12-15, on
+  files written for the tests only and not in the app's own direction list (#5173, see
   `languages-scripts-signs.md` `source.dir.ttb-lr`); "a direction the platform cannot lay out is
   labelled" is not built; not run on the screen.
   **Was 2026-12-06 (#7232):** the Reader's re-read no longer comes from a `didChange` post and `SegmentChangeObserver`: the engine's change event reaches `SegmentStore` and the Reader patches that page when the store's revision for it moves (`DocumentKGWebPaneCoordinatorMacOS.followSegmentStore`; `ImportedPageDrawsItsBoxesTests.testADirectionSetItsUndoAndItsRedoLeaveTheReReadToTheStore`).
