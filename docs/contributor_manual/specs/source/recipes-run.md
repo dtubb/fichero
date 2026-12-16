@@ -218,6 +218,8 @@ or lost is started again and skips every step and page it finished
 pages (`activity.recipe-run.stop-reaches-its-step`, `fichero-server/tests/unit/jobs/test_cancel_recipe_run_5609.py`).
 
 - `recipes-run.journey.resume-after-quit` — **[OK]** (#5357; `activity.run.quit-pauses` owns it; pinned by
+  `fichero-server/tests/unit/workflows/test_quit_pauses_runs_5357.py`, `fichero-server/tests/unit/workflows/test_quit_paused_runs_resume_5357.py`
+  `test_launch_resumes_nothing__continue_resumes_only_the_chosen_runs_the_quit_paused`, and for no page twice
   `fichero-server/tests/unit/jobs/test_durable_5357.py`) a quit mid-run leaves the run paused with its
   checkpoint; the next open lists it paused and Resume carries on without a page done twice.
 - `recipes-run.journey.resume-after-crash` — **[PARTIAL]** (#5357, #6203) a crash or kill mid-run: the
@@ -225,9 +227,8 @@ pages (`activity.recipe-run.stop-reaches-its-step`, `fichero-server/tests/unit/j
   its step's run the stop cut off now says "Interrupted: the engine stopped at HH:MM, before this run finished; its
   recipe run carries on from its checkpoint" and offers no Read Again of its own, the recipe run reading the pages
   not done itself (`fichero-server/tests/unit/jobs/test_run_account_5555.py`, the resume-after-crash test). Left:
-  that step run is still ended and a new one reads the rest, not the same run resumed from its LangGraph checkpoint
-  (`activity.durable.lease-not-fail` (P), `compute.run.interrupted-on-start`); the dead process's thumbnail claims
-  are requeued (#6203, section 8 below).
+  the dead process's thumbnail claims (#6203, section 8 below). The step run resumed from its LangGraph checkpoint
+  rather than ended is built since #6732 (below; `jobs.continue_after_quit`).
   *Seen in the dogfood (23:26Z):* the interrupted run resumed itself at once and fanned its 58 pages out
   again (ruling 2: resume at once, gently; `recipes-run.restart.resumes-at-once-gently`).
   **Since #6584 (owner 2026-11-13) the open starts nothing:** the run is paused, "Stopped when Fichero quit", and carries on
@@ -235,18 +236,17 @@ pages (`activity.recipe-run.stop-reaches-its-step`, `fichero-server/tests/unit/j
   with 4 of 5 pages' lines found, the run came back paused, its step run ended "Interrupted … its recipe run carries on
   from its checkpoint", and Continue found lines on the 1 page left and went on to Read; a QUIT mid-step did the step
   twice (`recipes-run.restart.continue-adopts-the-paused-step`, section 14).
-  *Red on 2026-11-20, both runs of two:* `test_start_stop_restart_resumes.py`
-  (`test_lost_with_the_engine_then_resumed_skips_what_is_done_and_finishes`) and
-  `test_every_stage_resumes_after_a_stop_1134.py`
-  (`test_catalogue_lost_with_the_engine_then_resumed_describes_each_folder_once`): each stands in for a restart with
-  `jobs.resume`, then presses Retry on the run's row, and the run stays paused, "Stopped when Fichero quit". They were
-  written for the resume-by-itself rule; either Retry on a row the open paused must let it go, as Continue does, or the
-  tests press Continue. Until one is done these two pins of this section do not hold.
+  *Was red on 2026-11-20:* the two restart tests pressed Retry on a row the open paused; both now press the launch
+  alert's Continue (`/api/activity/stopped-at-quit/continue`) after `jobs.resume`: `test_start_stop_restart_resumes.py`
+  (`test_lost_with_the_engine_then_resumed_skips_what_is_done_and_finishes`) and `test_every_stage_resumes_after_a_stop_1134.py`
+  (`test_catalogue_lost_with_the_engine_then_resumed_describes_each_folder_once`); not run here.
   *Changed 2026-11-21 (#6732, owner: interrupted runs resume from the launch alert; replaces ruling 2's "at once"):* the
   open holds the recipe run and its step run paused, starts nothing, and the launch alert lists the recipe run once;
   its Continue lets the recipe's row go, and the recipe adopts the held step run (`awaiting`) and resumes it from its
   checkpoint, so the same run ends done and no page is read twice. A step run whose resume fails ends failed, and the
-  recipe does not wait on it. *Test:* `fichero-server/tests/unit/recipes/test_held_recipe_continues_from_the_alert_6732.py`,
+  recipe does not wait on it. *Test:* `fichero-server/tests/unit/recipes/test_held_recipe_continues_from_the_alert_6732.py`
+  (`test_continue_on_a_held_recipe_resumes_its_step_run_and_the_recipe_goes_to_waiting`,
+  `test_a_step_run_that_cannot_resume_is_failed_so_the_recipe_does_not_park_for_ever`),
   `fichero-server/tests/unit/recipes/test_every_stage_resumes_after_a_stop_1134.py`.
 - `recipes-run.journey.run-again-on-what-was-missed` — **[PARTIAL]** (#6170; `source.recipe.run-again-on-what-was-missed` (P)
   owns it) after a restart, a crash or a Stop the recipe says what it did not finish and offers one action,
@@ -495,7 +495,9 @@ replaces the Kraken figure before #6212 is coded.
   across three restarts (dogfood on a test box: 81 of 95 thumbnails, the 14 missing pages never made).
   Built: the reopen puts every claim no live thread runs back to waiting, and a running thumbnail row no thread runs is
   requeued by the next scan (`requeue_orphaned_first`), so the hold lifts. Left: the real kill-and-restart run on the M4
-  that shows `Make thumbnails` reaching N of N. Test: fichero-server/tests/unit/jobs/test_thumbnail_claims_requeued_after_crash.py.
+  that shows `Make thumbnails` reaching N of N. Tests: fichero-server/tests/unit/jobs/test_thumbnail_claims_requeued_after_crash.py,
+  fichero-server/tests/unit/jobs/test_thumbnail_claims_requeued_6203.py
+  (`test_a_running_claim_no_thread_runs_goes_back_to_waiting_without_a_reopen`, `test_the_scan_that_holds_heavy_work_requeues_the_claim_nobody_runs`).
   **SUPERSEDED in part (owner 2026-11-13 night, #6584):** the claims a dead process left go back to PAUSED ("Stopped when Fichero
   quit"), not to waiting, and run when the person says so in the launch alert (`ui/activity-pane.md`
   `activity.launch.nothing-starts-one-alert`, open question 3 on exempting the automatic kinds); the file-exists half and
@@ -687,10 +689,10 @@ The behaviours:
 - `recipes-run.steps.no-empty-done` — **[OK]** (#6673) a step that had nothing to work on for a page (no
   lines to tie, no reading to correct) never counts the page as done; the summary gives each step's done,
   waiting and failed pages with the cause of each failure in words. Tests: `fichero-server/tests/unit/recipes/test_a_page_waits_for_its_inputs_6673.py`.
-- `recipes-run.kraken.no-silent-line-loss` — **[OK]** (#6673) a line whose polygon Kraken cannot build keeps
+- `recipes-run.kraken.no-silent-line-loss` — **[PARTIAL]** (#6673) a line whose polygon Kraken cannot build keeps
   its baseline with a box drawn round it, so it is still read; the count of such lines is kept on the page's
   run and shown in the summary ("3 lines had no outline; boxed from their baselines"). No line Kraken found
-  is dropped without a word. Tests: `fichero-server/tests/unit/llm/test_kraken_line_without_outline_is_boxed_6673.py`. Built: the count is on the page's call log and the geometry's `lines_without_outline`.
+  is dropped without a word. Tests: `fichero-server/tests/unit/llm/test_kraken_line_without_outline_is_boxed_6673.py`. Built: the line is boxed and read, and the count is on the page's call log and the geometry's `lines_without_outline` (`llm/kraken_runtime.py` `boxed_lines`, `_say_boxed`). Owed: the run's summary does not carry the count (`recipes/run_view.py` reads no call-log note).
 - `recipes-run.kraken.line-cap-said` — **[OK]** (#6752) Kraken's line finder drops skeletons past 400 endpoints, so a
   dense page comes back with 181-202 lines whatever its height. A page that comes back with 180 or more lines says so on
   its call log ("202 lines found; Kraken stops at about 200 per page, so a dense page may have lost lines"). Tests:
@@ -780,11 +782,11 @@ The behaviours this adds:
   `api/routes/system/activity.py` `list_stopped_at_quit`, `continue_after_quit` (adds the paused workflow runs);
   `recipes/runner.py` records the run a recipe waits on (`awaiting`) only in `_park`, a person's pause; a quit leaves none.
   *Built:* `fichero-server/tests/unit/recipes/test_continue_adopts_the_paused_step_6807.py`.
-- `recipes-run.restart.run-row-counts-pages-after-restart` — **[OK]** (#6584, → #6807) after a restart the
+- `recipes-run.restart.run-row-counts-pages-after-restart` — **[PARTIAL]** (#6584, → #6807) after a restart the
   run's row and its live row keep the page count they had: measured, the run's row read "4 of 5" before the
   kill and "5 of 11" after Continue (every step run's total added up), the live row "0 of 0", and the run's step
   list said Find Lines `running` while the run was paused.
-  *Built:* `fichero-server/tests/unit/recipes/test_continue_adopts_the_paused_step_6807.py`, the last test.
+  *Built:* the step list ties the step to the run the quit paused and says `paused`, in the status and in Activity's tree (`fichero-server/tests/unit/recipes/test_continue_adopts_the_paused_step_6807.py`, `test_a_recipe_run_the_quit_stopped_names_its_paused_step_run_and_says_the_step_is_paused`). *Owed:* no test pins the run's row reading N of N pages after Continue (never the sum of its step runs' totals) or the live row's count.
 - `recipes-run.order.embed-waits-for-kraken-never-fails` — **[OK]** (#6186, #6808;
   `fichero-server/tests/unit/execution/test_embed_waits_for_kraken.py`) a page's embed that meets
   Kraken reading waits and runs afterwards; it never ends failed. Measured before the fix: 6 of 22 `make-a-vector`
@@ -864,7 +866,7 @@ The behaviours this adds:
 - `recipes-run.control.waiting-names-the-run-in-words` — **[OK]** (#6091, → #6811) a run that waits for
   another says which in a person's words (its folder or its start time). Measured: "Waiting for the recipe
   run <the run's id> to finish: recipe runs go one at a time".
-  *Built:* the waiting words name the run by folder or start time (`fichero-server/tests/unit/recipes/test_start_on_chosen_pages.py`).
+  *Built:* the waiting words name the run by folder or start time (`recipes/runner.py` `_run_in_words`; `fichero-server/tests/unit/recipes/test_a_step_with_no_job_does_not_borrow_a_download_2026_10_20.py`, `test_a_run_still_waiting_says_what_it_waits_for`, `test_a_run_waiting_for_a_folders_run_names_the_folder`).
 - `recipes-run.engine.runs-list-answers-while-a-run-goes` — **[PARTIAL]** (#6178, → #6812) the list of runs and one
   run's status answer inside a second while a run reads. Measured over 20 polls during a 5-page reading, 7 runs
   in the project: `GET /api/recipes/project/runs` median 1.3 s, a tenth of them 14 s or more, the worst 20.2 s;
@@ -1299,6 +1301,14 @@ and `recipes/run_view.py` (a redo run's summary and `missed` from this run's own
 - test (to write): `test_not_sure_guess_is_bounded.py` in fichero-server/tests/unit/recipes/ (the quick read works on a
   reduced picture with a deadline per page and says "could not tell" past it; it runs as a row a person can see; a
   thumbnail queued beside it finishes inside its bound)
+
+#### Step 5.8 — The run's summary says how many lines were boxed from their baselines (#6673)
+- Behaviours: `recipes-run.kraken.no-silent-line-loss`
+- Tests: fichero-server/tests/unit/llm/test_kraken_line_without_outline_is_boxed_6673.py
+- Size: S
+
+Engine only: `recipes/run_view.py` reads the count the page's call log already carries (`llm/kraken_runtime.py`
+`_say_boxed`) and puts it in the run's summary.
 
 ### Stage 6 — What the audit of 2026-11-21 filed (the 2026-11-19 runner measure and the review's leftovers)
 
