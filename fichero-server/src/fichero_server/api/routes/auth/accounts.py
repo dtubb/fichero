@@ -1300,6 +1300,8 @@ def migrate_owner(
 ) -> FirstRunResponse:
     """Give an existing owner row its first key, once (multiuser.migrate-owner).
 
+    An owner whose only clients are P-256 counts as keyless (only live ML-DSA-65 clients count), so the app's new key is registered.
+
     Same guards as first-run. The key goes to the owner row only, never to another person."""
     _require_local_launch(request, x_fichero_launch_secret, body.public_key_pem)
     with _first_run_lock:
