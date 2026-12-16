@@ -216,6 +216,7 @@ daily_tests = [
   "fichero-server/tests/unit/workflows/test_a_new_result_is_a_pass_at_once.py",
   "fichero-server/tests/unit/workflows/test_routed_workflow_round_trip_3949.py",
   "fichero-server/tests/unit/workflows/test_spacy_never_blocks_the_loop.py",
+  "fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py",
 ]
 
 # 2026-11-08: the tree-scanning guardrail tests (they import scripts/_scan_files) each run when a batch touches what they scan
@@ -289,6 +290,7 @@ daily_tests = [
   "fichero-server/tests/unit/security/test_security_guardrails.py",
   "fichero-server/tests/unit/transfer/test_every_id_field_is_classified.py",
   "fichero-server/tests/unit/workflows/test_a_new_result_is_a_pass_at_once.py",
+  "fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py",
   "fichero-server/tests/unit/workflows/test_spacy_never_blocks_the_loop.py",
 ]
 "fichero-server/src/fichero_server/api/" = [
