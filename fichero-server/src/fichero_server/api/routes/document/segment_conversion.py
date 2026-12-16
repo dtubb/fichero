@@ -645,7 +645,7 @@ def _convert_one(db: Any, artifact: Artifact) -> tuple[SegmentPass, list[Segment
     # refuses non-contiguous indexes), and a dense page is 20,000 rows -- placing
     # each one by searching its siblings would be quadratic on exactly the page
     # where conversion is already the slowest thing the app does. The ORDER is
-    # the same order `_segment_order_key` gives, which reads `box_index` first.
+    # the same order `segment_order_key` gives, which reads `box_index` first.
     from fichero_server.api.routes.document.reading_orders import ensure_as_written_order, seeded_entries
 
     order = ensure_as_written_order(

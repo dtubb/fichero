@@ -564,7 +564,7 @@ def _clamped_rect(rect: list[float]) -> list[float]:
 
 
 #: Where a segment stands in the file it was imported from (#5137): the order the page's text
-#: and its export follow. `segment_readings._segment_order_key` reads it.
+#: and its export follow. `segment_readings.segment_order_key` reads it.
 FILE_POSITION = "file_position"
 
 

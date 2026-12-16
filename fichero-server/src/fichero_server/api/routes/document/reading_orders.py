@@ -12,7 +12,7 @@ because answering from a default would be the engine choosing a scholarly
 reading and not saying so.
 
 `as-written` is PAGE order (ruled 2026-09-26) and its sequence comes from
-`segment_readings._segment_order_key`, IMPORTED. This module owns no sort of its
+`segment_readings.segment_order_key`, IMPORTED. This module owns no sort of its
 own: a third rule beside that one and `segments._segment_row_sort_key` is the
 drift both of their docstrings warn about, and one of the two had a defect found
 by enumerating them (`a79b901d8`).
@@ -31,7 +31,7 @@ from fichero_server.api.errors import ErrorDetail as _RefusalBody
 from fichero_server.api.auth import action_context
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.main import get_library_database, get_library_database_for_write
-from fichero_server.api.routes.document.segment_readings import _segment_order_key
+from fichero_server.api.routes.document.segment_readings import segment_order_key
 from fichero_server.api.routes.document.segments import provenance_kind_from_ctx
 from fichero_server.db import Database
 from fichero_server.models import Segment
@@ -262,7 +262,7 @@ def place_in_page_order(db: Database, order: ReadingOrder, segment: Segment) -> 
     line drawn late at the end of an order that claims to be the order the source
     was written in.
 
-    The sort is `_segment_order_key`, IMPORTED. Returns None when the segment is
+    The sort is `segment_order_key`, IMPORTED. Returns None when the segment is
     already in the order, so a caller can be called twice without checking.
     """
     if any(row.segment_id == segment.id for row in db.query(ReadingOrderEntry, order_id=order.id)):
@@ -299,14 +299,14 @@ def _page_order_slot(
         row for row in entries_in_sequence(db, order.id, parent_entry_id=parent_entry_id) if row.id != skip_entry_id
     ]
 
-    key = _segment_order_key(segment)
+    key = segment_order_key(segment)
     previous_position: float | None = None
     following_position: float | None = None
     for row in entries:
         sibling = db.get(Segment, row.segment_id)
         if sibling is None:
             continue
-        if _segment_order_key(sibling) <= key:
+        if segment_order_key(sibling) <= key:
             previous_position = row.position
         else:
             following_position = row.position
@@ -382,7 +382,7 @@ def _action_order_create(
         ]
         # PAGE order, imported. See the module docstring for why this module
         # holds no sort of its own.
-        rows.sort(key=_segment_order_key)
+        rows.sort(key=segment_order_key)
         db.save_many(seeded_entries(order.id, rows))
         seeded = len(rows)
 
@@ -1937,7 +1937,7 @@ def _segment_number(db: Database, segment: Segment, cache: dict[str, list[Segmen
     if segment.document_id not in cache:
         cache[segment.document_id] = sorted(
             (row for row in db.query(Segment, document_id=segment.document_id) if row.deleted_at is None),
-            key=_segment_order_key,
+            key=segment_order_key,
         )
     same_kind = [row for row in cache[segment.document_id] if row.kind == segment.kind]
     return next((i for i, row in enumerate(same_kind, 1) if row.id == segment.id), 0)
