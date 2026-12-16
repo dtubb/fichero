@@ -287,9 +287,6 @@ targets:
       kg/kg-confidence-and-provenance.md: kg-confidence-and-provenance
       kg/entities-things-and-places.md: null
       kg/entities-things-and-places-1-picture-and-statements.md: null
-      kg/entities-things-and-places-2-views-and-automatic.md: null
-      kg/entities-things-and-places-3-places-evidence-linked-data-rights.md: null
-      kg/entities-things-and-places-4-build-order.md: null
       kg/kg-enrichment.md: kg-enrichment
       kg/kg-entities-and-statements.md: null
       kg/kg-entity-inspector.md: kg-entity-inspector
@@ -387,7 +384,7 @@ gaps:
     - {spec: harness/surfaces-from-openapi.md, why: "declares `SwiftUI/Engine - OpenAPI`, which the plan's 11.2 does not list", target: quality, proposed: "version-and-contract-integrity (target release-and-channels) if its issues are contract drift; else keep the bucket"}
     - {spec: kg/kg-entities-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
     - {spec: kg/entities-things-and-places.md, why: "declares `entities-things-and-places`, planned in the phase `knowledge` and not on GitHub yet", target: knowledge-and-research, proposed: "entities-things-and-places (to be created; replaces the planned entity-taxonomy)"}
-    - {spec: kg/project-gazetteer-and-names.md, why: "a pointer since 2026-12-15: folded into kg/entities-things-and-places.md, whose milestone it names", target: knowledge-and-research, proposed: "entities-things-and-places"}
+    - {spec: kg/project-gazetteer-and-names.md, why: "to be folded into kg/entities-things-and-places.md when its part 3 lands (owner 2026-12-15); its eight behaviours stay defined here until then", target: knowledge-and-research, proposed: "entities-things-and-places"}
     - {spec: kg/review-names-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
     - {spec: release/platform-floor-and-ci.md, why: "declares `platform-floor-and-ci`, which the plan's 11.2 does not list", target: release-and-channels, proposed: "release-and-versioning"}
     - {spec: source/acceptance-2026-09-27.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: a dated acceptance run"}
