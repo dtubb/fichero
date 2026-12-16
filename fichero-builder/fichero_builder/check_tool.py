@@ -2257,6 +2257,18 @@ def tree_cpu(host: str, derived: str) -> tuple[float, list[int]] | None:
     return cpu, pids
 
 
+STALE_TEST_PROCS = ("testmanagerd", "xctest")  # #8028: the tester user's own daemon and test runner a killed or host-less run leaves behind
+REAP_TEST_HOST = "for p in " + " ".join(STALE_TEST_PROCS) + "; do pgrep -u $(id -u) -x $p | xargs kill -9 >/dev/null 2>&1; done; true"
+
+
+def reap_test_host(host: str, why: str) -> bool:
+    """#8028: ends the ssh user's own stale testmanagerd and xctest processes on `host` (pgrep -u its uid, matched by exact name: never
+    another user's), so the next Swift run or canary starts a fresh one. One `swift-test-host-reaped` row. False when the ssh failed."""
+    ok = _ssh(host.partition(":")[0], REAP_TEST_HOST, 30, probe=True).returncode == 0
+    journal.append("check", state="swift-test-host-reaped", runner=host, ok=ok, why=why)
+    return ok
+
+
 def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> None:
     """While a Swift run is out on `host`: one look at its process tree every IDLE_POLL_S. A tree under IDLE_CPU_PCT for IDLE_KILL_S is
     killed and the reason put in `hit`; no process yet (a lock wait) marks the run waiting but is never killed."""
@@ -2276,6 +2288,7 @@ def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> No
             if pids and time.time() - since >= IDLE_KILL_S:
                 if _ssh(host, "kill -9 " + " ".join(map(str, pids)), 30, probe=True).returncode:
                     continue  # nothing was killed: no stuck report; the next look tries again
+                reap_test_host(host, "a stalled Swift run was killed")
                 hit["why"] = f"its process tree on {host} stayed under {IDLE_CPU_PCT:g}% CPU for {IDLE_KILL_S / 60:g} min ({len(pids)} process(es) killed)"
                 return
     finally:
@@ -4309,6 +4322,7 @@ def _swift_canary_run(root, cfg: Config, host: str) -> dict:
         else:
             m = HUNG.search(said) or COULD_NOT_RUN.search(said)
             out.update(fit=False, why=f"the test host did not run a case: {m.group(0) if m else said.strip()[-200:] or 'no output'}")
+            reap_test_host(host, "the canary's test host ran no case")
     return out
 
 

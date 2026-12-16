@@ -158,3 +158,41 @@ def test_a_train_that_only_waits_for_its_runner_does_not_block_the_reexec(state,
         assert queue.restart_due(mark, state, None)
     finally:
         check_tool.RUNNER_IDLE.clear()
+
+
+def test_the_reap_script_ends_only_the_ssh_users_own_testmanagerd_and_xctest_by_exact_name(tmp_path):
+    """#8028: run the real script against a fake process list (fake pgrep and kill on PATH): a pid is killed only when pgrep -u <uid> -x <name> lists it."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    procs = {("501", "testmanagerd"): "11", ("501", "xctest"): "12", ("502", "testmanagerd"): "99", ("501", "xctestrun-helper"): "98"}
+    (bin_ / "pgrep").write_text("#!/bin/sh\n[ \"$1\" = -u ] && [ \"$3\" = -x ] || exit 2\n" + "".join(
+        f"[ \"$2 $4\" = \"{u} {n}\" ] && echo {p}\n" for (u, n), p in procs.items()) + "exit 0\n")
+    (bin_ / "id").write_text("#!/bin/sh\necho 501\n")
+    (bin_ / "kill").write_text(f"#!/bin/sh\necho \"$@\" >> {tmp_path}/killed\n")
+    for f in bin_.iterdir():
+        f.chmod(0o755)
+    r = subprocess.run(["/bin/sh", "-c", check_tool.REAP_TEST_HOST], env={"PATH": f"{bin_}:/usr/bin:/bin"}, capture_output=True)
+    assert r.returncode == 0
+    killed = {p for ln in (tmp_path / "killed").read_text().splitlines() for p in ln.replace("-9", "").split()}
+    assert killed == {"11", "12"}, "the other user's testmanagerd and a longer name are left alone"
+
+
+def test_a_killed_stalled_run_reaps_the_stale_test_host_over_ssh(state, monkeypatch):
+    monkeypatch.setattr(check_tool, "IDLE_POLL_S", 0.01)
+    monkeypatch.setattr(check_tool, "IDLE_KILL_S", 0.02)
+    sent = []
+
+    def ssh(host, script, timeout_s, stdin=None, probe=False):
+        sent.append((host, script))
+        return subprocess.CompletedProcess([], 0, b"7 0.0 xcb -derivedDataPath /g/derived\n" if script.startswith("ps") else b"", b"")
+    monkeypatch.setattr(check_tool, "_ssh", ssh)
+    stop, hit = threading.Event(), {}
+    t = threading.Thread(target=check_tool._watch_idle, args=("imac", "/g/derived", stop, hit))
+    t.start()
+    t.join(1)
+    stop.set()
+    t.join(5)
+    assert "killed" in hit["why"]
+    scripts = [s for _, s in sent]
+    assert scripts.index(check_tool.REAP_TEST_HOST) > scripts.index("kill -9 7")
+    assert any(r.get("state") == "swift-test-host-reaped" and r["ok"] for r in journal.read())
