@@ -293,10 +293,9 @@ Language and script
 Direction
 - `source.dir.per-segment` — **[PARTIAL]** (→ #4938; the line/column succession clause is
   **[GAP]** → #5087) direction is set per segment: four straight directions, alternating
-  (`boustrophedon`), or follows the baseline. **The values (seven with `ttb-lr`, `source.dir.ttb-lr`),
-  the cascade and the refusals are
+  (`boustrophedon`), or follows the baseline. **The six values, the cascade and the refusals are
   built**: `tests/unit/llm/test_direction_cascade.py::TestTheVocabulary::test_the_seven_directions_a_manuscript_needs`
-  names them, `::TestItWalksTheSameRungs` walks the same four rungs language does,
+  names them (seven since `ttb-lr`, `source.dir.ttb-lr`), `::TestItWalksTheSameRungs` walks the same four rungs language does,
   `::TestTheDerivation` works a direction out from the script and reports `level=derived-from-script`
   so a derived answer is never mistaken for a chosen one, and
   `tests/unit/api/test_many_languages_per_page.py::TestTheWritePathRefusesWhatTheReadPathWouldNotUnderstand::test_a_direction_outside_the_six_is_refused`
