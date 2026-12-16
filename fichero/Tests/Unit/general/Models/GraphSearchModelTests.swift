@@ -52,7 +52,7 @@ final class GraphSearchModelTests: XCTestCase {
     func testAFailedSearchSaysWhyAndClearsTheRows() async {
         var fail = false
         let data = answer
-        let model = GraphSearchModel(fetch: { if fail { throw URLError(.cannotConnectToHost) }; return data })
+        let model = GraphSearchModel(fetch: { _ in if fail { throw URLError(.cannotConnectToHost) }; return data })
         model.query = "ana"
         await model.search()
         fail = true
