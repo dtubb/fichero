@@ -70,9 +70,14 @@ struct StatementReviewQueueSheet: View {
             Button("Reject") { Task { await model.move(item, to: .rejected) } }
             Button("Shortlist") { Task { await model.move(item, to: .shortlisted) } }
             Button("Edit…") { Task {
-                if let claim = try? await entityService.getClaim(item.claimId) { editing = EditingClaim(claim: claim) }
+                do {
+                    editing = EditingClaim(claim: try await entityService.getClaim(item.claimId))
+                } catch {
+                    model.decisionError = "Couldn't open this statement to edit: \(error.localizedDescription)"
+                }
             } }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("kg.statement-queue.row.\(item.claimId)")
     }
 
