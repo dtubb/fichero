@@ -4686,17 +4686,25 @@ def rules_mark(root) -> tuple:
         return ("unreadable",)
 
 
+# #7762: the Procs fields a rules reread leaves alone: each holds state of the running loop (the watchdog's loop_start, the nightly's runners,
+# the jobs' schedules, the tip watch's closure over the pinned copy), so a change of what they read waits for a restart.
+KEEP_ON_REREAD = frozenset({"watchdog", "nightly", "nightly_runners", "nightly_spawn", "deps", "deps_cfg", "deps_lock", "gh_watch",
+                            "gh_watch_s", "worker_cli", "uv_prune", "tip_env", "swift_canary"})
+
+
 def reread_rules(procs: Procs, root) -> None:
     """#7762: the rules the loop read once (`[check]`, `[jail]`, `[train]`, `[models]`, `[loop].tell`, ...) are read again from
-    harness.toml and the procs' fields take the new values, so a rules-only edit costs no drain and no re-exec. A file that does not
-    load keeps what the loop has and says so in one `loop` row."""
+    harness.toml and the procs' rules-dependent fields take the new values (not KEEP_ON_REREAD), so a rules-only edit costs no drain and
+    no re-exec. A file that does not load changes nothing, shared settings included (`real_procs` sets them only after it loaded), and
+    says so in one `loop` row."""
     try:
         new = real_procs(root)
     except Exception as e:  # noqa: BLE001 - a bad edit is a row, never the loop's death
         journal.append("loop", state="rules-reread-refused", detail=str(e)[:300])
         return
     for f in fields(Procs):
-        setattr(procs, f.name, getattr(new, f.name))
+        if f.name not in KEEP_ON_REREAD:
+            setattr(procs, f.name, getattr(new, f.name))
     journal.append("loop", state="rules-reread", detail="harness.toml changed: the rules were read again in place")
 
 
@@ -6023,9 +6031,8 @@ def real_procs(root) -> Procs:
     repo, branch = rules["check"]["engine_repo"], rules["land"]["branch"]
     ncfg = nightly.load(rules)
     mdl = models.load(root)
-    load_cfg(root)
-    TRAIN[0] = train.load(rules)  # a bad [train] refuses the start
-    TIP[0] = tip_watch.load(rules)
+    train_cfg = train.load(rules)  # a bad [train] refuses the start
+    tip_cfg = tip_watch.load(rules)
     models.for_role(mdl, "builder")  # a missing builder role still refuses the start; its model is read live at each start (model_for)
     reviewer = models.for_role(mdl, "reviewer").model
     reviewer_fast = models.for_role(mdl, "reviewer_fast").model if "reviewer_fast" in mdl else reviewer
@@ -6423,7 +6430,7 @@ def real_procs(root) -> Procs:
             train.drop_refs(repo, tid)
             train_record(tid).unlink(missing_ok=True)
 
-    return Procs(start=start, alive=lambda h: h.poll() is None, send=send, model_of=model_of, builder_moved=builder_moved,
+    procs = Procs(start=start, alive=lambda h: h.poll() is None, send=send, model_of=model_of, builder_moved=builder_moved,
                  handoff_of=lambda lane: handoff_newer(j, lane) if (j := jail.load(root)) else "",
                  park_cleared=park_cleared, watched=lambda lane: run_alive(jail.load(root), lane.get("feed", "")), thin=thin_snapshots, autofix=lambda lane, step, findings, skip: work.autofix(ns(lane), step["step"], findings, Path(step["brief"]).read_text(), skip), free_gb=lambda: shutil.disk_usage(rules.get("jail", {}).get("workroot") or str(root)).free / 1e9,
                  drop_index=drop_index, premerge=premerge, deps=deps_job(root), deps_cfg=deps_cfg(root), deps_lock=deps_lock_job(root), gh_watch=gh_watch_job(root)[0], gh_watch_s=gh_watch_job(root)[1], uv_prune=(lambda: as_worker("uv cache prune")) if rules.get("jail", {}).get("user") else None, worker_cli=worker_cli_job(root, rules, mdl), rebase=lambda lane: work.do_rebase(ns(lane), branch), row=row, chain=chain,
@@ -6446,6 +6453,9 @@ def real_procs(root) -> Procs:
                  tip_env=lambda: tip_watch.real_env(repo, branch, work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch)),
                                                     TIP[0].every_min * 60, load, front_step, lambda m: alert("-", "tip", m, str(journal.path()), []),
                                                     **tip_whole(root, ncfg, branch)))
+    load_cfg(root)  # the shared settings change only here, after everything above loaded (#7762): a refused load leaves the old ones
+    TRAIN[0], TIP[0] = train_cfg, tip_cfg
+    return procs
 
 
 def tip_whole(root, ncfg, branch: str) -> dict:
