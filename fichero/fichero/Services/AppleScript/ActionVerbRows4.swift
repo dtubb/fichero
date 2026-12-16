@@ -3,6 +3,9 @@
 #if os(macOS)
 enum ActionVerbRows4 {
     static let rows: [String: String] = [
+        "segment uncombine": "segment.uncombine",
+        "segment uncut words": "segment.uncut_words",
+        "segment undelete": "segment.undelete",
         "segment ungroup region": "segment.ungroup_region",
         "segment unmerge": "segment.unmerge",
         "segment unmerge rows": "segment.unmerge_rows",
