@@ -12,7 +12,6 @@ struct WordsModeView: View {
 
     @State private var vocabulary: Components.Schemas.VocabularyResponse?
     @State private var errorText: String?
-    @State private var sortOrder = [KeyPathComparator(\WordsRow.count, order: .reverse)]
     @State private var concordanceTerm: WordsRow?
 
     var body: some View {
@@ -24,7 +23,8 @@ struct WordsModeView: View {
                 if vocabulary.linesRead == 0 {
                     ContentUnavailableView("No lines are read in this folder yet", systemImage: "text.word.spacing")
                 } else {
-                    table(vocabulary)
+                    WordsTable(heading: Self.heading(vocabulary), rows: vocabulary.terms.map(WordsRow.init),
+                               onCount: { concordanceTerm = $0 })
                 }
             } else {
                 ProgressView("Counting the words of this folder…")
@@ -38,34 +38,6 @@ struct WordsModeView: View {
                                  concordanceTerm = nil
                                  onOpenDocument(id)
                              })
-        }
-    }
-
-    private func table(_ vocabulary: Components.Schemas.VocabularyResponse) -> some View {
-        let rows = vocabulary.terms.map(WordsRow.init).sorted(using: sortOrder)
-        return VStack(alignment: .leading, spacing: 0) {
-            Text(Self.heading(vocabulary))
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-            Table(rows, sortOrder: $sortOrder) {
-                TableColumn("Term", value: \.term)
-                TableColumn("Count", value: \.count) { row in
-                    Button("\(row.count)") { concordanceTerm = row }
-                        .buttonStyle(.borderless)
-                        .help("Show the \(row.count) lines this count counts")
-                }
-                TableColumn("Per 1,000 words", value: \.ratePerThousand) { row in
-                    Text(row.ratePerThousand, format: .number.precision(.fractionLength(1)))
-                }
-                TableColumn("Documents", value: \.documents) { row in Text("\(row.documents)") }
-                TableColumn("First", value: \.firstSort) { row in Text(Self.year(row.firstJdn)) }
-                TableColumn("Last", value: \.lastSort) { row in Text(Self.year(row.lastJdn)) }
-                TableColumn("Unevenness", value: \.unevennessSort) { row in
-                    Text(row.unevenness.map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "–")
-                }
-            }
         }
     }
 
@@ -106,7 +78,9 @@ struct WordsRow: Identifiable, Hashable {
     var firstSort: Int { firstJdn ?? Int.min }
     var lastSort: Int { lastJdn ?? Int.min }
     var unevennessSort: Double { unevenness ?? -1 }
+}
 
+extension WordsRow {
     init(_ term: Components.Schemas.VocabularyTerm) {
         self.term = term.term
         self.count = term.count
@@ -115,6 +89,42 @@ struct WordsRow: Identifiable, Hashable {
         self.firstJdn = term.firstJdn
         self.lastJdn = term.lastJdn
         self.unevenness = term.unevenness
+    }
+}
+
+/// The vocabulary table under its heading; a row's count calls `onCount`.
+struct WordsTable: View {
+    let heading: String
+    let rows: [WordsRow]
+    let onCount: (WordsRow) -> Void
+
+    @State private var sortOrder = [KeyPathComparator(\WordsRow.count, order: .reverse)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(heading)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+            Table(rows.sorted(using: sortOrder), sortOrder: $sortOrder) {
+                TableColumn("Term", value: \.term)
+                TableColumn("Count", value: \.count) { row in
+                    Button("\(row.count)") { onCount(row) }
+                        .buttonStyle(.borderless)
+                        .help("Show the \(row.count) lines this count counts")
+                }
+                TableColumn("Per 1,000 words", value: \.ratePerThousand) { row in
+                    Text(row.ratePerThousand, format: .number.precision(.fractionLength(1)))
+                }
+                TableColumn("Documents", value: \.documents) { row in Text("\(row.documents)") }
+                TableColumn("First", value: \.firstSort) { row in Text(WordsModeView.year(row.firstJdn)) }
+                TableColumn("Last", value: \.lastSort) { row in Text(WordsModeView.year(row.lastJdn)) }
+                TableColumn("Unevenness", value: \.unevennessSort) { row in
+                    Text(row.unevenness.map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "–")
+                }
+            }
+        }
     }
 }
 
@@ -170,4 +180,20 @@ struct ConcordanceSheet: View {
             }
         }
     }
+}
+
+#Preview("Words table — letters 1893") {
+    WordsTable(
+        heading: "Counted: the transcription reading · 412 lines read · 3,870 words",
+        rows: [
+            WordsRow(term: "rain", count: 14, ratePerThousand: 3.6, documents: 5, firstJdn: 2_412_465,
+                     lastJdn: 2_412_810, unevenness: 0.42),
+            WordsRow(term: "archive", count: 9, ratePerThousand: 2.3, documents: 3, firstJdn: 2_412_500,
+                     lastJdn: 2_412_700, unevenness: 0.81),
+            WordsRow(term: "noon", count: 4, ratePerThousand: 1.0, documents: 4, firstJdn: nil, lastJdn: nil,
+                     unevenness: nil)
+        ],
+        onCount: { _ in }
+    )
+    .frame(width: 760, height: 320)
 }
