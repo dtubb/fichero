@@ -110,13 +110,12 @@ final class ModelsCatalogStore {
     private func put(_ cardId: String, _ fields: [String: Any]) async -> Bool {
         do {
             let body = Components.Schemas.CardEditRequest(
-                id: cardId, fields: .init(additionalProperties: try OpenAPIObjectContainer(unvalidatedValue: fields)))
+                id: cardId, fields: .init(additionalProperties: try OpenAPIObjectContainer(unvalidatedValue: fields.compactMapValues { $0 as? any Sendable })))
             switch try await client.api.putCardEditApiRecipesCardsEditPut(body: .json(body)) {
             case .ok(let answer):
                 edits[cardId] = Self.view(try answer.body.json)
                 errorMessage = nil
                 return true
-            case .notFound: errorMessage = "Fichero does not ship this card, so it cannot be edited."
             case .unprocessableContent: errorMessage = "The engine would not keep these edits; check the fields."
             case .undocumented(let code, _): errorMessage = "Could not save the edit to \(Self.editRoute) (HTTP \(code))."
             }
