@@ -92,6 +92,60 @@ def allowlist_only_removed(path: str, before: str, after: str) -> bool:
     return False
 
 
+BASELINE_NAME = re.compile(r"BASELINE", re.I)
+
+
+def _lowered(old, new) -> int | None:
+    """How many ints went down between two parsed JSON values of the same shape (same keys, same list lengths, every non-int equal);
+    None when anything else differs or any int went up (bools are not ints here)."""
+    isint = lambda v: isinstance(v, int) and not isinstance(v, bool)  # noqa: E731
+    if isint(old) and isint(new):
+        return None if new > old else int(new < old)
+    if isinstance(old, dict) and isinstance(new, dict) and old.keys() == new.keys():
+        parts = [_lowered(old[k], new[k]) for k in old]
+    elif isinstance(old, list) and isinstance(new, list) and len(old) == len(new):
+        parts = [_lowered(a, b) for a, b in zip(old, new, strict=True)]
+    else:
+        return 0 if type(old) is type(new) and old == new else None
+    return None if None in parts else sum(parts)
+
+
+def _py_baseline_lowered(before: str, after: str) -> bool:
+    try:
+        a, b = ast.parse(before), ast.parse(after)
+    except SyntaxError:
+        return False
+    if len(a.body) != len(b.body):
+        return False
+    lowered = 0
+    for x, y in zip(a.body, b.body, strict=True):
+        if ast.dump(x) == ast.dump(y):
+            continue
+        ax, ay = _assign(x), _assign(y)
+        if not ax or not ay or ax[:2] != ay[:2] or not BASELINE_NAME.search(ax[0]):
+            return False
+        try:
+            n = _lowered(ast.literal_eval(ax[2]), ast.literal_eval(ay[2]))
+        except ValueError:
+            return False
+        if not n:
+            return False
+        lowered += n
+    return lowered > 0
+
+
+def baseline_only_lowered(path: str, before: str, after: str) -> bool:
+    """#8030: the file's only change is one or more integer values of a baseline mapping going DOWN (a ratchet count cut: stricter). A .json:
+    same keys and values everywhere but ints that went down. A .py: the only changed top-level statements are assignments to a BASELINE-named
+    dict literal changed the same way. A raised value, an added/removed/renamed key or any other edit is not this. `before` is the PINNED copy."""
+    if path.endswith(".json"):
+        try:
+            return bool(_lowered(json.loads(before), json.loads(after)))
+        except ValueError:
+            return False
+    return path.endswith(".py") and _py_baseline_lowered(before, after)
+
+
 STALE_HEAD = re.compile(r"(drop from the set|now clean; remove them|remove from)\b[^\n]*:\s*$", re.I)
 
 

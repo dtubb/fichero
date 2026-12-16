@@ -5180,7 +5180,8 @@ def stricter_files(root, since: str, head: str, cfg: Config, pinned, rows: bool 
     for _s, _m, f in _changes(root, since, head, "--diff-filter=M"):
         src = Path(pinned) / f
         if f.startswith(cfg.check_paths) and f.endswith((".py", ".json")) and src.is_file() and not src.is_symlink():
-            if autofix.allowlist_only_removed(f, src.read_text(errors="replace"), "\n".join(_lines(root, "show", f"{head}:{f}") or [])):
+            was, now = src.read_text(errors="replace"), "\n".join(_lines(root, "show", f"{head}:{f}") or [])
+            if autofix.allowlist_only_removed(f, was, now) or autofix.baseline_only_lowered(f, was, now):  # #8030: a ratchet baseline's ints cut
                 if rows:
                     journal.append("auto", rule="allowlist-entries-only-removed", head=head, file=f, detail="the pinned copy with only allowlist entries removed: the guard is stricter; head's copy judges")
                 out.append(f)

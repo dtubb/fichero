@@ -520,3 +520,22 @@ def test_a_requirements_red_runs_the_guards_fix_and_may_change_only_requirements
     res = work.autofix(a, "1.1", REQ_RED, "")
     assert res["rows"][0]["class"] == "requirements-regen" and res["rows"][0]["files"] == ["fichero-server/requirements.txt"]
     assert (w / "fichero-server" / "requirements.txt").read_text() == "fastapi\nlxml>=5\n" and _g(w, "status", "--porcelain") == ""
+
+
+def test_a_baseline_with_only_ints_lowered_is_stricter_and_nothing_else_is():
+    """#8030: a ratchet baseline's counts cut are stricter (head's copy judges); a raised count or any other edit is not."""
+    js, py = "scripts/check_x_baseline.json", "scripts/check_x.py"
+    base = '{"a": {"n": 5, "why": "x"}, "b": 2}'
+    assert autofix.baseline_only_lowered(js, base, '{"a": {"n": 3, "why": "x"}, "b": 2}')
+    assert autofix.baseline_only_lowered("scripts/other_counts.json", base, '{"a": {"n": 5, "why": "x"}, "b": 0}')
+    assert not autofix.baseline_only_lowered(js, base, base), "no change"
+    assert not autofix.baseline_only_lowered(js, base, '{"a": {"n": 6, "why": "x"}, "b": 2}'), "a raised value"
+    assert not autofix.baseline_only_lowered(js, base, '{"a": {"n": 3, "why": "x"}, "b": 3}'), "one lowered, one raised"
+    assert not autofix.baseline_only_lowered(js, base, '{"a": {"n": 3, "why": "reworded"}, "b": 2}'), "a lowered value plus another edit"
+    assert not autofix.baseline_only_lowered(js, base, '{"a": {"n": 3, "why": "x"}}'), "a key removed"
+    assert not autofix.baseline_only_lowered(js, '{"a": true}', '{"a": false}'), "a bool is not a count"
+    counts = "import sys\nBASELINE = {'a.swift': 3, 'b.swift': 2}\nLIMIT = 9\n"
+    assert autofix.baseline_only_lowered(py, counts, counts.replace("'a.swift': 3", "'a.swift': 1"))
+    assert not autofix.baseline_only_lowered(py, counts, counts.replace("'a.swift': 3", "'a.swift': 4")), "raised"
+    assert not autofix.baseline_only_lowered(py, counts, counts.replace("'a.swift': 3", "'a.swift': 1").replace("LIMIT = 9", "LIMIT = 1")), "lowered plus another edit"
+    assert not autofix.baseline_only_lowered(py, counts.replace("BASELINE", "LIMITS"), counts.replace("BASELINE", "LIMITS").replace("3", "1")), "not a baseline name"
