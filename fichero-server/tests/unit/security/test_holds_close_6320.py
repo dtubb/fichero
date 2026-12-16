@@ -464,6 +464,13 @@ def test_o1_one_restricted_page_does_not_turn_off_the_knowledge_views_for_someon
     assert table.status_code == 200, (table.status_code, table.text[:200])
 
 
+def test_review_precision_counts_the_whole_library_so_a_page_gated_reader_is_refused(project, four):
+    """#5545: `/api/kg/review-precision` tallies every name and statement, so a caller with a deny on a folder gets 403."""
+    assert _all_refused(four, "GET", "/api/kg/review-precision", None, who=("alice", "bob"))
+    owner = _as(project.harness, "owner")
+    assert owner.get("/api/kg/review-precision").status_code == 200
+
+
 def test_h5_a_query_name_no_route_declares_is_not_a_target(project, four):
     """#6325 H5: `?x_id=<A>` opened the library level to a person shared folder A. It names no id the route reads, so it changes nothing."""
     for method, path in (("POST", "/api/workflows"), ("POST", "/api/projects"), ("POST", "/api/search/reindex"), ("POST", "/api/storage/regenerate-missing"),

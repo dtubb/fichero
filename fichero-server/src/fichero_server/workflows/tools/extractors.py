@@ -2399,6 +2399,12 @@ def _speaker_mention(
 NAME_NOT_WRITTEN = "the name is not written in the page text"
 
 
+def not_on_page_sentence(not_on_page: int, returned: int) -> str:
+    """The share of a run's names the page does not write, in words ("2 of 10 not on the page"); a maker that
+    rewrites spellings teaches nothing, so the share is said on the run, never hidden."""
+    return f"{not_on_page} of {returned} not on the page"
+
+
 def name_spans(text: str, forms: Any) -> list[tuple[int, int]]:
     """Every place one of `forms` is written in `text`, exactly and as whole words; the longest form wins
     where two overlap. A model's name that the page does not write is not looked for loosely."""

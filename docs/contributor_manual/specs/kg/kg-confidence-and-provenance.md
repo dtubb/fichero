@@ -544,6 +544,9 @@ paid model was used).
 
 ### K. Teaching the names, statements and linking models: the set, the labels, the scorers, the trainers (#5536, #5545, #6385, #6386)
 
+Rule (owner ruling 2026-12-14, #7758): a `kg.teach` behaviour is not done until a person can reach it in the app, so every
+`kg.teach` behaviour names its app half, in its own line or in a step of the build order.
+
 Moved here from `kg-entities-and-statements.md` section J on 2026-11-21, with its Stage 8, so the guard and the milestone tool read
 its behaviours and steps in one spec; every id is kept. The ids named here outside `kg.teach.*` (`kg.names.measured`,
 `kg.statements.measured`, `kg.resolve.folder-pass`) and the Stages 6 and 7 are that spec's.
@@ -600,6 +603,15 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   8 verified and 2 rejected names, one unreviewed: 0.80 on 10 for the first, "not reviewed" for the second). Built: tested by fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py:
   `knowledge/review_precision.precision_by_maker`; the prompt version is read from the attribution step when it carries
   one (none does until `kg.names.prompt-is-versioned`), else it is absent.
+  *What the person sees* (#7758): in the Models & Providers window, under All Models beside the models table, a
+  block "Names a person reviewed": one line per maker (provider, model, prompt version) and kind of name with the share
+  a person verified of the reviewed ("80% of 10 reviewed"), and the words "of the reviewed, not of all" on every
+  figure; a maker with none of its names reviewed reads "not reviewed", with no figure. The engine answers
+  `GET /api/kg/review-precision` and the app words it without counting. Built: `ReviewedNames` and
+  `ModelsReviewedNamesView`, tested by `fichero/Tests/Unit/general/Models/ReviewedNamesTests.swift` (8 verified and 2
+  rejected read 80% of 10; an unreviewed maker reads "not reviewed") and the route by
+  fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py; the Swift is not compiled by the worker
+  that wrote it.
 - `kg.teach.page-is-checked-for-names` — **[OK]** (#5545) engine. A page counts as ground truth for names
   only when a person has marked its names checked: every name on it is confirmed or placed and what is left is not a
   name. A tagger learns "not a name" from every word that carries no label, so a page with three confirmed names of
@@ -621,7 +633,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   and its undo; the mark is read through a read route that this opener is the one caller of (a route no app code
   calls is a gap in the endpoint coverage matrix). *What the person sees:* the page menu entry, and on the page a
   line "Names checked by <who>, <when>" or the cleared words. Test: not yet written.
-- `kg.teach.names-set-from-corrections` — **[GAP]** (#5536) engine. One builder writes the names set from the
+- `kg.teach.names-set-from-corrections` — **[OK]** (#5536) engine. One builder writes the names set from the
   checked pages: for each page its standing text (`actions/page_text_cache.standing_text`) and its mentions as spans
   (start, end, kind, entity) from the one mention reader (`export_service.record_mentions`), leaving out names a
   person rejected and spans a person took away, and never including a name with no place on the page (an unanchored
@@ -632,8 +644,12 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   beside it: the pass each page's text came from, counts per kind and per split, and what was left out and why. The
   same pages and rulings give the same file. *Test (to write):* test_names_set_from_corrections.py (a fixture project
   with two folders: spans read back at their offsets; a rejected name and a refused span absent; an unanchored name
-  counted; no document on both sides of the split; a second build is byte-identical).
-- `kg.teach.one-set-three-writers` — **[GAP]** (#5536, #6385) engine. Every trainer reads that one file through a
+  counted; no document on both sides of the split; a second build is byte-identical). Built: tested by
+  fichero-server/tests/unit/kg/test_names_set_from_corrections.py: `knowledge/names_set.build_names_set` and
+  `write_names_set` (`names.jsonl` and `manifest.json`); the split is by the page's folder; a page whose standing
+  text differs from its page text is left out and counted, because the spans count in the page text; one text class
+  (`page_text`); the raw reading is not built (`kg.teach.one-set-three-writers`).
+- `kg.teach.one-set-three-writers` — **[PARTIAL]** (#5536, #6385) engine. Every trainer reads that one file through a
   writer, and no trainer has a set of its own: spaCy's binary documents (a span that does not fall on token edges is
   dropped and counted on the manifest, never silently); chat lines for a language model (the page as the question, the
   names as a list of exact text and kind as the answer, the prompt the registry's versioned one,
@@ -641,15 +657,23 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   classes are written when the page has both (the corrected reading and the raw reading it was corrected from, the
   spans carried across by `actions/highlight_reanchor`'s re-anchoring), because the model will run on raw readings.
   *Test (to write):* test_names_set_writers.py (the three forms of one fixture set agree on every span that survives;
-  the dropped count is on the manifest).
+  the dropped count is on the manifest). *Built:* `knowledge/names_writers.write_writers` writes `spacy/<split>.spacy`, `chat.jsonl` and `bio.jsonl` beside
+  `names.jsonl` through one alignment against the blank tokenizer, so the three agree on every span that survives;
+  the dropped count is on the manifest under `writers`; the chat lines say the prompt version is absent
+  (`chat_prompt_version` on the manifest, null on each line) because the names prompt is not versioned yet. *Not
+  built:* the raw reading's text class (`names_set.TEXT_CLASS` is `page_text` only) and the prompt version. *Test:*
+  fichero-server/tests/unit/kg/test_names_set_writers.py (the three forms of one fixture set agree on every span that
+  survives; the dropped count is on the manifest).
 - `kg.teach.teacher-names-must-stand-on-the-page` — **[PARTIAL]** (#5488, #5337) engine. A teacher's name becomes a
   lesson only where its text is found on the page as written; one that is not is kept unanchored with its reason and
   never enters a set, and the share a teacher lost this way is on its run and its card, because a teacher that
-  rewrites spellings teaches nothing. Built: the anchoring and the reason (`write_mentions`, `NAME_NOT_WRITTEN`). Not
-  built: the share per run, and a teacher run for names as a step with a sample (`distill.loop.teacher-any-step`).
+  rewrites spellings teaches nothing. Built: the anchoring and the reason (`write_mentions`, `NAME_NOT_WRITTEN`), and the share per run
+  (`names_not_on_page_said` on Extract Entities' summary, tested by
+  fichero-server/tests/unit/workflows/test_teacher_names_grounded_share.py). Not built: the share on the step's card,
+  and a teacher run for names as a step with a sample (`distill.loop.teacher-any-step`).
   *Test (to write):* test_teacher_names_grounded_share.py (a fake teacher returns ten names, two respelled: eight
   mentions, two unanchored, "2 of 10 not on the page" on the run).
-- `kg.teach.names-scorer` — **[GAP]** (#5545) engine. One function scores names for every candidate, in the bake-off
+- `kg.teach.names-scorer` — **[OK]** (#5545) engine. One function scores names for every candidate, in the bake-off
   and after training (`training.eval.names-precision-recall` is this line's figure): a predicted mention is right when
   its start, its end and its kind all match a checked one; precision, recall and F1 per kind and over all, each with
   the number of checked mentions it rests on, and a kind with fewer than 20 checked mentions reads "too few to judge"
@@ -657,16 +681,16 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   boundary habit is told from a miss. The spread of F1 over three held-out splits is the names noise band, as the
   readers' is (`training.regression.noise-band-one-number`). *Test (to write):* test_names_scorer.py (a perfect, a
   boundary-off-by-one, a wrong-kind and an empty prediction each give their known figures; a kind with five
-  mentions reads too few).
-- `kg.teach.names-error-table` — **[GAP]** (#5545) engine. With every names score comes a table of what went wrong,
+  mentions reads too few). Built: tested by fichero-server/tests/unit/kg/test_names_scorer.py: `knowledge/names_scorer.score_names` and `noise_band`; `ranking_f1` is the strict F1 over the judged kinds only.
+- `kg.teach.names-error-table` — **[OK]** (#5545) engine. With every names score comes a table of what went wrong,
   each row with its count and three examples a person can open on the page: the wrong kind (the right stretch, named a
   place when it is a person); the wrong boundary (a title or an office taken into the name, a surname cut); invented
   (a stretch that overlaps no checked name: a role, a common noun, a date); missed entirely; and, for a language
   model, a name it returned that is not written on the page. The table is per kind and per text class, kept with the
   run, and is what the step card shows under the figures (`training.errors.*` in
   `compute/training-and-evaluation.md` is the readers' form of the same idea). *Test (to write):*
-  test_names_error_table.py (one fixture page with one error of each kind: five rows of one, each with its example).
-- `kg.teach.spacy-trained-on-this-mac` — **[GAP]** (#5536) engine. The names trainer for a tagger is spaCy, trained
+  test_names_error_table.py (one fixture page with one error of each kind: five rows of one, each with its example). Built: tested by fichero-server/tests/unit/kg/test_names_error_table.py: the table comes from `score_names` (`errors.table` over all kinds, `errors.by_kind`, up to three examples a row); the step card showing it is not built.
+- `kg.teach.spacy-trained-on-this-mac` — **[PARTIAL]** (#5536) engine. The names trainer for a tagger is spaCy, trained
   whole on this Mac as a job in the local machine-learning lane (`compute.tune.on-this-mac`), from the language's
   stock pipeline when one is installed and from an empty one otherwise, with the project's kinds as its labels; it
   stops on the validation pages, not on a fixed count of passes; the pipeline it writes lands in the model store as a
@@ -676,7 +700,16 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   passes it and a person takes it (`distill.gate.one-rule`). The same script runs as a Hugging Face Job and on a
   cluster with no change (`compute.tune.one-trainer-three-places`); it needs no accelerator. *Test (to write):*
   test_spacy_names_trainer.py (a twelve-page fixture set trains on CPU in the test, the pipeline loads from the store
-  by its pin, its card holds set, base and scores; a set under the threshold is refused in words).
+  by its pin, its card holds set, base and scores; a set under the threshold is refused in words). *Built:* `training/spacy_names_local.py` (kind
+  `train-names-on-this-mac`, model `spacy:train`, `Gentle` at every batch): trains in process on CPU from the stock
+  pipeline or an empty one, stops on the validation F-score with patience, lands `<name>-<SPACY_PIPELINE_VERSION>`
+  in the model store with `card.json` (set sha, base, seed, scores, held-out scores); `start` refuses a set under
+  5000 training words, or with no validation page holding a name, in words. *Not built:* an action or route that
+  starts it (it would need entries in the pinned known-gap files), so `recipes/train_offers.WAYS` still lists the way
+  as "not available yet", now saying the trainer exists; resuming a stopped job (it starts again); the Hugging Face
+  Job and cluster places. *Test:* fichero-server/tests/unit/kg/test_spacy_names_trainer.py (a twelve-page fixture set
+  trains on CPU in the test, the pipeline loads from the store by its pin, its card holds set, base and scores; a
+  small set is refused in words).
 - `kg.teach.extractor-lora-on-this-mac` — **[GAP]** (#5240, #6385; → #6795 "A small language model taught to find
   names and statements: LoRA with mlx-lm on this Mac, the same set as a PEFT job elsewhere") engine. A small open
   language model is taught to answer the names prompt (and, from the statements set, the statements prompt) by an
@@ -689,7 +722,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   costlier student. *Test (to write):* test_extractor_lora_set_and_landing.py (a recording stand-in for the trainer:
   the chat lines it is given match the set; the adapter it returns lands with a card; an answer naming a string not
   on the page is dropped before scoring).
-- `kg.teach.statements-set-and-scorer` — **[GAP]** (#5545, #5637, #6386) engine. The statements set is the claims a
+- `kg.teach.statements-set-and-scorer` — **[PARTIAL]** (#5545, #5637, #6386) engine. The statements set is the claims a
   person curated on pages marked checked for statements, each as subject, verb and object with their spans and the
   entities they resolve to; rejected claims are kept as counted wrong answers. A predicted statement is right when its
   subject and object fall on the checked statement's spans (or resolve to the same entities) and its verb is the same
@@ -699,7 +732,11 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   (`kg.statements.grounded` already refuses the ungrounded ones before scoring). `kg.statements.measured` and
   `kg.compare.relations-candidates-on-the-check-set` use this scorer and no other. *Test (to write):*
   test_statements_set_and_scorer.py (five curated and two rejected claims on a fixture page: a candidate repeating a
-  rejected claim loses precision; a page not marked gives precision only).
+  rejected claim loses precision; a page not marked gives precision only). *Built:* `knowledge/statements_scorer.score_statements` over statements given as spans, verb and
+  optional entity ids, with the curated, rejected and marked pages passed in; tested by
+  fichero-server/tests/unit/kg/test_statements_set_and_scorer.py. `statements_set(db)` reads the curated and rejected claims by page, matched by entity ids and verb (a claim stores no subject or object span). *Not built:*
+  the "checked for statements" mark on a page, the `repeats_rejected` row's examples, and the callers
+  (`kg.statements.measured`, `kg.compare.relations-candidates-on-the-check-set`).
 - `kg.teach.linking-set-and-scorer` — **[GAP]** (#6386, #6280) engine. The linking set is read from decisions that
   already exist: every merge a person made is a pair that is one thing; every split, undone merge and rejected
   proposal is a pair that is two; every authority link a person confirmed is a name with its record
@@ -712,13 +749,13 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   figure. Teaching an embedder on these pairs is the vectors row of `compute/distillation.md` and is not scheduled before the scorer
   shows the stock embedder losing to the rules. *Test (to write):* test_linking_set_and_scorer.py (three merges, one
   split and one rejected proposal: five pairs with their truth; a resolver proposing the split pair loses precision).
-- `kg.teach.cheapest-as-good-is-offered` — **[GAP]** (#5941, #6385) engine. For each of the three steps the
+- `kg.teach.cheapest-as-good-is-offered` — **[PARTIAL]** (#5941, #6385) engine. For each of the three steps the
   candidates measured on the same held-out pages are listed with score, the seconds a page takes here, the memory
   they hold and the cost of the whole project, and the one offered is the cheapest whose score is within the noise
   band of the best (the readers' rule, `recipes/bakeoff.recommend`, with the names scorer in place of CER); the
   sentence says so ("as good as the hosted model on 40 pages, free, 0.02 s a page"). A person may choose any other.
   *Test (to write):* test_names_cheapest_as_good.py (a tagger within the band of a hosted model is offered; one
-  outside it is listed, not offered).
+  outside it is listed, not offered). *Built:* for names, tested by fichero-server/tests/unit/kg/test_names_cheapest_as_good.py: `knowledge/names_scorer.offer` through `recipes/bakeoff.recommend`. *Not built:* the statements and linking steps' candidates (Steps 8.5 and 8.6) and the project cost per candidate from a run.
 - `kg.teach.runs-anywhere-and-is-published` — **[GAP]** (#5971, #5240) engine. A trained tagger is a folder that runs
   wherever the engine runs, the remote runner included; an adapter runs under MLX on a Mac and under transformers
   elsewhere, and its card names both builds (`compute.engine.same-card-resolves-by-platform`). Publishing either to
@@ -870,6 +907,13 @@ the trainer its Step 6.2 starts. Each step is one builder step of at most 25 fil
 
 - test: `test_precision_from_review_decisions.py` in fichero-server/tests/unit/knowledge/ (per maker and kind: verified, rejected, merged and the precision on the reviewed, with its count; an unreviewed maker reads "not reviewed"; the same for curated and rejected statements)
 
+#### Step 8.1-ux — the precision from the review decisions, in the Models window (#7758, #5545)
+- Behaviours: `kg.teach.precision-from-review-decisions` (its *What the person sees*)
+- Tests: fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py, fichero/Tests/Unit/general/Models/ReviewedNamesTests.swift
+- Size: S
+
+- test: the route answers the engine's rows with "of the reviewed, not of all" on each; the view model reads 8 verified and 2 rejected as 80% of 10 and an unreviewed maker as "not reviewed"
+
 #### Step 8.2 — a page marked checked for names; the names set, one file with a manifest (#5545, #5536)
 - Behaviours: `kg.teach.page-is-checked-for-names`, `kg.teach.names-set-from-corrections`, `kg.teach.teacher-names-must-stand-on-the-page`
 - Tests: fichero-server/tests/unit/workflows/test_entity_reject_survives_reimport.py, fichero-server/tests/unit/knowledge/test_page_checked_for_names.py, test_names_set_from_corrections.py (not yet written), test_teacher_names_grounded_share.py (not yet written)
@@ -880,13 +924,13 @@ Order: the mark as a route with its audit row and its clearing when the page's t
 
 #### Step 8.3 — the names scorer and its error table, through the one comparison path (#5545)
 - Behaviours: `kg.teach.names-scorer`, `kg.teach.names-error-table`, `kg.teach.cheapest-as-good-is-offered`
-- Tests: test_names_scorer.py (not yet written), test_names_error_table.py (not yet written), test_names_cheapest_as_good.py (not yet written)
+- Tests: fichero-server/tests/unit/kg/test_names_scorer.py, test_names_error_table.py, test_names_cheapest_as_good.py
 - Depends on: 8.2
 - Size: M
 
 #### Step 8.4 — the set's three writers and the spaCy trainer as a job on this Mac (#5536)
 - Behaviours: `kg.teach.one-set-three-writers`, `kg.teach.spacy-trained-on-this-mac`
-- Tests: fichero-server/tests/unit/knowledge/test_one_spacy_pipeline_per_model_5370.py, test_names_set_writers.py (not yet written), test_spacy_names_trainer.py (not yet written)
+- Tests: fichero-server/tests/unit/knowledge/test_one_spacy_pipeline_per_model_5370.py, fichero-server/tests/unit/kg/test_names_set_writers.py, fichero-server/tests/unit/kg/test_spacy_names_trainer.py
 - Depends on: 8.3
 - Size: M
 

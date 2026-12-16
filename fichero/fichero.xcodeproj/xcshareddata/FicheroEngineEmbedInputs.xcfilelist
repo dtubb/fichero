@@ -137,6 +137,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/pykeen.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/rebuild.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/render.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/review.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/review_precision.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/search.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/sparql.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/triangulation.py
@@ -369,6 +370,9 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/implied_gaps.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/jsonld_context.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/linked_places.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/merge_history.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/names_scorer.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/names_set.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/names_writers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/namespaces.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/ner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/page_checked.py
@@ -383,6 +387,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/renderer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/review_precision.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/spacy_ner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/spacy_svo.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/statements_scorer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_cleanup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_quality.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/trash_visibility.py
@@ -800,6 +805,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/training/reasons.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/reasons_ab.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/reasons_job.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/resumable.py
+$(SRCROOT)/../fichero-server/src/fichero_server/training/spacy_names_local.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/start_sheet.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/tune_places.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/vision_bases.py

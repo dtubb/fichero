@@ -10926,6 +10926,17 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("get-review-precision")
+    def kg_get_review_precision_get(
+        ctx: typer.Context,
+    ) -> None:
+        """Get Review Precision (GET /api/kg/review-precision)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/kg/review-precision"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("propose-entity-merge-candidates-from-co-occurrence-overlap", hidden=True)
     @target_app.command("graph-candidates")
     def kg_graph_candidates_get(

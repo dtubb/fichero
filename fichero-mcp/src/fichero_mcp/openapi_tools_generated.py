@@ -5183,6 +5183,12 @@ def fichero_knowledge_graph_render_paragraph(
     return _rt.call("POST", "/api/kg/render/paragraph", json=_rt.body({"claim_ids": claim_ids, "style": style}))
 
 
+def fichero_knowledge_graph_get_review_precision(
+) -> Any:
+    'Get Review Precision\n\nPer maker (provider, model, prompt version) and per kind: how much of what a person reviewed they verified.\n\nRoute: GET /api/kg/review-precision (toolset `knowledge-graph`; reads).'
+    return _rt.call("GET", "/api/kg/review-precision")
+
+
 def fichero_knowledge_graph_candidates(
     *,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
@@ -10512,6 +10518,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_knowledge_graph_sparql_query", "knowledge-graph", "POST", "/api/kg/query/sparql", fichero_knowledge_graph_sparql_query),
     GeneratedTool("fichero_knowledge_graph_rebuild_kg", "knowledge-graph", "POST", "/api/kg/rebuild", fichero_knowledge_graph_rebuild_kg),
     GeneratedTool("fichero_knowledge_graph_render_paragraph", "knowledge-graph", "POST", "/api/kg/render/paragraph", fichero_knowledge_graph_render_paragraph),
+    GeneratedTool("fichero_knowledge_graph_get_review_precision", "knowledge-graph", "GET", "/api/kg/review-precision", fichero_knowledge_graph_get_review_precision),
     GeneratedTool("fichero_knowledge_graph_candidates", "knowledge-graph", "GET", "/api/kg/review/graph-candidates", fichero_knowledge_graph_candidates),
     GeneratedTool("fichero_knowledge_graph_list_labels", "knowledge-graph", "GET", "/api/kg/review/labels", fichero_knowledge_graph_list_labels),
     GeneratedTool("fichero_knowledge_graph_list_pairs", "knowledge-graph", "GET", "/api/kg/review/pairs", fichero_knowledge_graph_list_pairs),

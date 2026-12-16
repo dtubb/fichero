@@ -213,7 +213,14 @@ struct ModelsPaneView: View {
             } else {
                 ContentUnavailableView("Open a project to find models for its steps.", systemImage: "magnifyingglass")
             }
-        case .table: table
+        case .table:
+            VStack(spacing: 0) {
+                table
+                if item == .allModels {
+                    Divider()
+                    ModelsReviewedNamesView(client: (libraryManager.openLibraries.first ?? libraryManager.globalLibrary)?.ficheroClient)
+                }
+            }
         }
     }
 }
