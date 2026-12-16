@@ -6943,6 +6943,39 @@ def fichero_recipes_bookmark_candidate(
     return _rt.call("POST", "/api/recipes/candidates/bookmark", json=_rt.body({"key": key}))
 
 
+def fichero_recipes_provider_model_candidates(
+    *,
+    q: Annotated[Optional[str], Field(description='Q')] = None,
+) -> Any:
+    'Provider Model Candidates\n\nThe window\'s search over the model lists of the cloud providers that are set up (`models.search.includes-provider-catalogs`,\nOpenRouter first): cards with provider, price per page and Usable ("Needs a key at OpenRouter" with no key).\n\nRoute: GET /api/recipes/candidates/provider-models (toolset `recipes`; reads).'
+    return _rt.call("GET", "/api/recipes/candidates/provider-models", params={"q": q})
+
+
+def fichero_recipes_revert_card_edit(
+    *,
+    id: Annotated[str, Field(description='Id')],
+) -> Any:
+    'Revert Card Edit\n\nRevert: let the corrections go, so the published card is the one read again.\n\nRoute: DELETE /api/recipes/cards/edit (toolset `recipes`; changes data, as the agent account when one exists).'
+    return _rt.call("DELETE", "/api/recipes/cards/edit", params={"id": id})
+
+
+def fichero_recipes_get_card_edit(
+    *,
+    id: Annotated[str, Field(description='Id')],
+) -> Any:
+    "Get Card Edit\n\nA card beside the person's corrections to it (`models.card.editable`).\n\nRoute: GET /api/recipes/cards/edit (toolset `recipes`; reads)."
+    return _rt.call("GET", "/api/recipes/cards/edit", params={"id": id})
+
+
+def fichero_recipes_put_card_edit(
+    *,
+    fields: Annotated[dict[str, Any], Field(description='name (short_name), note, languages, scripts, handwriting_scripts, material, licence, cer_published, memory_gb; a list field set to null means any.')],
+    id: Annotated[str, Field(description="the card's id.")],
+) -> Any:
+    "Put Card Edit\n\nKeep the person's corrections to a card; the published card stays. 404 for a card Fichero does not ship, 422 in words\nfor a field that cannot be edited or a value of the wrong kind.\n\nRoute: PUT /api/recipes/cards/edit (toolset `recipes`; changes data, as the agent account when one exists)."
+    return _rt.call("PUT", "/api/recipes/cards/edit", json=_rt.body({"fields": fields, "id": id}))
+
+
 def fichero_recipes_chain_risk(
     *,
     jobs: Annotated[str, Field(description='Jobs')],
@@ -10793,6 +10826,10 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_recipes_add_candidate_by_address", "recipes", "POST", "/api/recipes/candidates/add", fichero_recipes_add_candidate_by_address),
     GeneratedTool("fichero_recipes_remove_candidate_bookmark", "recipes", "DELETE", "/api/recipes/candidates/bookmark", fichero_recipes_remove_candidate_bookmark),
     GeneratedTool("fichero_recipes_bookmark_candidate", "recipes", "POST", "/api/recipes/candidates/bookmark", fichero_recipes_bookmark_candidate),
+    GeneratedTool("fichero_recipes_provider_model_candidates", "recipes", "GET", "/api/recipes/candidates/provider-models", fichero_recipes_provider_model_candidates),
+    GeneratedTool("fichero_recipes_revert_card_edit", "recipes", "DELETE", "/api/recipes/cards/edit", fichero_recipes_revert_card_edit),
+    GeneratedTool("fichero_recipes_get_card_edit", "recipes", "GET", "/api/recipes/cards/edit", fichero_recipes_get_card_edit),
+    GeneratedTool("fichero_recipes_put_card_edit", "recipes", "PUT", "/api/recipes/cards/edit", fichero_recipes_put_card_edit),
     GeneratedTool("fichero_recipes_chain_risk", "recipes", "GET", "/api/recipes/chain-risk", fichero_recipes_chain_risk),
     GeneratedTool("fichero_recipes_check", "recipes", "POST", "/api/recipes/check", fichero_recipes_check),
     GeneratedTool("fichero_recipes_accept_unpriced_cloud_model", "recipes", "POST", "/api/recipes/cloud/accept-unpriced", fichero_recipes_accept_unpriced_cloud_model),

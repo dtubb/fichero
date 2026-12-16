@@ -1615,6 +1615,85 @@ def _compared_by_default(library_path: str, step_id: str) -> set[str]:
         return set()
 
 
+class CardEditRequest(BaseModel):
+    """The person's corrections to one published card."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(description="the card's id")
+    fields: dict[str, Any] = Field(description="name (short_name), note, languages, scripts, handwriting_scripts, material, "
+                                               "licence, cer_published, memory_gb; a list field set to null means any")
+
+
+class CardEditView(BaseModel):
+    id: str
+    published: dict[str, Any] = Field(description="the card's editable fields as published")
+    edit: dict[str, Any] = Field(description="the person's corrections, empty when none")
+    card: dict[str, Any] = Field(description="the card as the runner and the recipe designer read it, edits applied")
+
+
+def _card_edit_view(card_id: str) -> CardEditView:
+    from fichero_server.recipes import cards
+
+    published = cards.published_card(card_id)
+    if published is None:
+        raise HTTPException(status_code=404, detail=f"{card_id} is not a card Fichero ships")
+    edit = cards.card_edits().get(card_id, {})
+
+    def fields(card: Any) -> dict[str, Any]:
+        return {name: sorted(v) if isinstance(v := getattr(card, name), frozenset) else v for name in cards.EDITABLE_FIELDS}
+
+    read = next(c for c in cards.all_seed_cards() if c.id == card_id)
+    return CardEditView(id=card_id, published=fields(published), edit=edit, card=fields(read))
+
+
+@router.get("/cards/edit", response_model=CardEditView)
+async def get_card_edit(id: str) -> CardEditView:
+    """A card beside the person's corrections to it (`models.card.editable`)."""
+    return _card_edit_view(id)
+
+
+@router.put("/cards/edit", response_model=CardEditView, dependencies=[Depends(editor_or_owner_only)])
+async def put_card_edit(request: CardEditRequest) -> CardEditView:
+    """Keep the person's corrections to a card; the published card stays. 404 for a card Fichero does not ship, 422 in words
+    for a field that cannot be edited or a value of the wrong kind."""
+    from fichero_server.recipes import cards
+
+    try:
+        cards.set_card_edit(request.id, request.fields)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"{request.id} is not a card Fichero ships") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _card_edit_view(request.id)
+
+
+@router.delete("/cards/edit", response_model=CardEditView, dependencies=[Depends(editor_or_owner_only)])
+async def revert_card_edit(id: str) -> CardEditView:
+    """Revert: let the corrections go, so the published card is the one read again."""
+    from fichero_server.recipes import cards
+
+    _card_edit_view(id)  # 404 for a card Fichero does not ship
+    cards.revert_card_edit(id)
+    return _card_edit_view(id)
+
+
+class ProviderModelSearch(BaseModel):
+    cards: list[dict[str, Any]] = Field(description="a card per model: provider, price_per_page, usable, usable_words")
+    sources: list[dict[str, Any]] = Field(description="a row per provider asked, saying whether it answered and why not")
+
+
+@router.get("/candidates/provider-models", response_model=ProviderModelSearch)
+async def provider_model_candidates(q: str = "") -> ProviderModelSearch:
+    """The window's search over the model lists of the cloud providers that are set up (`models.search.includes-provider-catalogs`,
+    OpenRouter first): cards with provider, price per page and Usable ("Needs a key at OpenRouter" with no key)."""
+    from fichero_server.api.routes.ai.provider_models import _live_openrouter_models
+    from fichero_server.recipes.provider_search import search_provider_catalogs
+    from fichero_server.security.provider_keys import has_api_key
+
+    found = await search_provider_catalogs(q, {"openrouter": ("OpenRouter", _live_openrouter_models)}, has_api_key)
+    return ProviderModelSearch(**found)
+
+
 class BookmarkRequest(BaseModel):
     """A found card, by the key the kept list files it under."""
 
@@ -2079,7 +2158,7 @@ async def get_project_setup(db: Database = Depends(get_library_database)) -> Pro
 
 def _project_setup_view(db: Database) -> ProjectSetupView:
     from fichero_server.recipes.project import read_start
-    from fichero_server.recipes.start import plan_start
+    from fichero_server.recipes.start import plan_start, step_names
 
     library = _library(db)
     setup = read_project_setup(library)
