@@ -377,9 +377,9 @@ def _action_accept_pair(
     pair_before_snapshot = (
         pair_before.model_dump(mode="json") if pair_before is not None else None
     )
-    from uuid import uuid4
+    from fichero_server.knowledge.audit_record import new_audit_id
 
-    audit_id = uuid4().hex
+    audit_id = new_audit_id()
     result, record = accept_pair_impl(db, params.pair_id, ctx.actor, audit_id)
     spec = ChangeSpec(
         domains=["entity", "claim"],

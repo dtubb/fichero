@@ -48,3 +48,24 @@ async def test_the_refresh_route_accepts_wikipedia_and_stays_opt_in(tmp_path, mo
         assert result.count == 1 and result.items[0]["authority_id"] == "Q42"
     finally:
         db.conn.close()
+
+
+@pytest.mark.asyncio
+async def test_the_same_item_from_wikidata_and_wikipedia_is_one_candidate(monkeypatch):
+    from fichero_server.models.knowledge import AuthoritySnapshot
+
+    async def wikidata(query, limit):
+        return [AuthoritySnapshot(authority="wikidata", authority_id="Q42", label="Douglas Adams",
+                                  aliases=["DNA"], type="human", source_url="https://www.wikidata.org/wiki/Q42")]
+
+    async def wikipedia(query, limit):
+        return [AuthoritySnapshot(authority="wikidata", authority_id="Q42", label="Douglas Adams",
+                                  description="English author.", source_url="https://en.wikipedia.org/wiki/Douglas_Adams")]
+
+    monkeypatch.setattr(curation, "_fetch_wikidata_snapshots", wikidata)
+    monkeypatch.setattr(curation, "_fetch_wikipedia_snapshots", wikipedia)
+    found = await curation._fetch_authority_snapshots("Douglas Adams", 5, ["wikidata", "wikipedia"])
+    assert len(found) == 1
+    assert found[0].aliases == ["DNA"] and found[0].type == "human"
+    assert found[0].source_url == "https://www.wikidata.org/wiki/Q42"
+    assert found[0].description == "English author."
