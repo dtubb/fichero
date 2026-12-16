@@ -527,7 +527,9 @@ def test_a_baseline_with_only_ints_lowered_is_stricter_and_nothing_else_is():
     js, py = "scripts/check_x_baseline.json", "scripts/check_x.py"
     base = '{"a": {"n": 5, "why": "x"}, "b": 2}'
     assert autofix.baseline_only_lowered(js, base, '{"a": {"n": 3, "why": "x"}, "b": 2}')
-    assert autofix.baseline_only_lowered("scripts/other_counts.json", base, '{"a": {"n": 5, "why": "x"}, "b": 0}')
+    assert autofix.baseline_only_lowered(js, base, '{"a": {"n": 5, "why": "x"}, "b": 0}')
+    assert not autofix.baseline_only_lowered("scripts/perf_corpus.json", base, '{"a": {"n": 1, "why": "x"}, "b": 0}'), "a workload file, not a baseline"
+    assert not autofix.baseline_only_lowered(js, base, '{"a": {"n": 5, "why": "x"}, "b": -1}'), "below zero"
     assert not autofix.baseline_only_lowered(js, base, base), "no change"
     assert not autofix.baseline_only_lowered(js, base, '{"a": {"n": 6, "why": "x"}, "b": 2}'), "a raised value"
     assert not autofix.baseline_only_lowered(js, base, '{"a": {"n": 3, "why": "x"}, "b": 3}'), "one lowered, one raised"
@@ -539,3 +541,20 @@ def test_a_baseline_with_only_ints_lowered_is_stricter_and_nothing_else_is():
     assert not autofix.baseline_only_lowered(py, counts, counts.replace("'a.swift': 3", "'a.swift': 4")), "raised"
     assert not autofix.baseline_only_lowered(py, counts, counts.replace("'a.swift': 3", "'a.swift': 1").replace("LIMIT = 9", "LIMIT = 1")), "lowered plus another edit"
     assert not autofix.baseline_only_lowered(py, counts.replace("BASELINE", "LIMITS"), counts.replace("BASELINE", "LIMITS").replace("3", "1")), "not a baseline name"
+
+
+def test_stricter_files_takes_a_lowered_baseline_only_when_its_own_rule_is_opted_in_and_journals_it_by_name(world):
+    """#8030: `baseline-ints-only-lowered` is opted in by its own name; its row names it, not `allowlist-entries-only-removed`."""
+    lane, pinned = world / "lane", world / "pinned"
+    for d in (lane, pinned):
+        (d / "scripts" / "check_x_baseline.json").write_text('{"a": 3, "b": 2}')
+    _g(lane, "add", "."), _g(lane, "commit", "-qm", "baseline")
+    _g(lane, "push", "-q", "origin", "HEAD:integration")
+    (lane / "scripts" / "check_x_baseline.json").write_text('{"a": 1, "b": 2}')
+    _g(lane, "commit", "-qam", "lower a")
+    cfg = check_tool.load(pinned)
+    assert check_tool.stricter_files(lane, "origin/integration", "HEAD", cfg, pinned) == (), "not opted in"
+    (pinned / "harness.toml").write_text((pinned / "harness.toml").read_text().replace('auto = ["allowlist-entries-only-removed"]', 'auto = ["baseline-ints-only-lowered"]'))
+    cfg = check_tool.load(pinned)
+    assert check_tool.stricter_files(lane, "origin/integration", "HEAD", cfg, pinned, rows=True) == ("scripts/check_x_baseline.json",)
+    assert [r["rule"] for r in journal.read() if r.get("event") == "auto"] == ["baseline-ints-only-lowered"]

@@ -100,7 +100,7 @@ def _lowered(old, new) -> int | None:
     None when anything else differs or any int went up (bools are not ints here)."""
     isint = lambda v: isinstance(v, int) and not isinstance(v, bool)  # noqa: E731
     if isint(old) and isint(new):
-        return None if new > old else int(new < old)
+        return None if new > old or new < 0 else int(new < old)
     if isinstance(old, dict) and isinstance(new, dict) and old.keys() == new.keys():
         parts = [_lowered(old[k], new[k]) for k in old]
     elif isinstance(old, list) and isinstance(new, list) and len(old) == len(new):
@@ -126,7 +126,7 @@ def _py_baseline_lowered(before: str, after: str) -> bool:
             return False
         try:
             n = _lowered(ast.literal_eval(ax[2]), ast.literal_eval(ay[2]))
-        except ValueError:
+        except (ValueError, TypeError, SyntaxError, RecursionError):
             return False
         if not n:
             return False
@@ -135,10 +135,10 @@ def _py_baseline_lowered(before: str, after: str) -> bool:
 
 
 def baseline_only_lowered(path: str, before: str, after: str) -> bool:
-    """#8030: the file's only change is one or more integer values of a baseline mapping going DOWN (a ratchet count cut: stricter). A .json:
+    """#8030: the file's only change is one or more integer values of a baseline mapping going DOWN (a ratchet count cut: stricter). A `*_baseline.json`:
     same keys and values everywhere but ints that went down. A .py: the only changed top-level statements are assignments to a BASELINE-named
     dict literal changed the same way. A raised value, an added/removed/renamed key or any other edit is not this. `before` is the PINNED copy."""
-    if path.endswith(".json"):
+    if path.endswith("_baseline.json"):  # by kind of file, as ALLOWLIST_JSON: another .json (a perf corpus's args) is a workload, not a ratchet
         try:
             return bool(_lowered(json.loads(before), json.loads(after)))
         except ValueError:
