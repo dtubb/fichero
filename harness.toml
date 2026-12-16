@@ -216,6 +216,7 @@ daily_tests = [
   "fichero-server/tests/unit/workflows/test_a_new_result_is_a_pass_at_once.py",
   "fichero-server/tests/unit/workflows/test_routed_workflow_round_trip_3949.py",
   "fichero-server/tests/unit/workflows/test_spacy_never_blocks_the_loop.py",
+  "fichero-server/tests/unit/workflows/test_tool_catalogue_contract.py",
 ]
 
 # 2026-11-08: the tree-scanning guardrail tests (they import scripts/_scan_files) each run when a batch touches what they scan
@@ -225,6 +226,9 @@ daily_tests = [
 # integration for days because a harness.toml edit or a non-code builder file ran none of them)
 "fichero-builder/" = "fichero-builder/tests"
 "harness.toml" = "fichero-builder/tests"
+"docs/contributor_manual/specs/" = [
+  "fichero-server/tests/unit/workflows/test_tool_catalogue_contract.py",
+]
 "docs/reference_manual/tool_references/" = [
   "fichero-server/tests/unit/scripts/test_check_capability_reference_current.py",
 ]
