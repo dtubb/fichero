@@ -84,6 +84,14 @@ row with its counts, Pause, Resume and Cancel. (4) The review list, group "Propo
 what matched, decided one by one or with Accept All Strong…. (5) Settings › Knowledge: the sources and the
 external-enrichment switch. (6) File › Export › Knowledge Graph…: RDF and JSON-LD.
 
+**The link sheet (one entity).** From the card's authority link, the sheet searches Wikidata, VIAF, the Library of
+Congress and Wikipedia for the entity's name. Each candidate shows its name, its source and id, and one evidence line
+in words: "Same name", "Matches an alias" or "Different name: check it is the same one", with "; from the Wikipedia
+article" added when the match came from an article. A Wikipedia article is offered as the Wikidata item it is about;
+one item found by both sources is one candidate. A linked candidate shows Undo, which takes the link back and restores
+a rejection the link had withdrawn. If Undo fails, the sheet says "Couldn't take the link back:" with the reason and
+the link stays.
+
 **Step by step (bulk).** Select people in the Entities table; choose Look Up in Authorities…; a sheet names the
 sources that serve those kinds, how many names will be sent, what is sent (the name and its dates, never a page),
 and the limits; Start. The row in Activity counts names done and matches found. When it ends, the review list
