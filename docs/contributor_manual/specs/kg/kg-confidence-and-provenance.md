@@ -730,7 +730,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   statements, and where there are none the figure reads "precision only". The error table names: a wrong subject, a
   wrong object, a wrong verb, an invented statement, a statement about a date or a role as if it were a person
   (`kg.statements.grounded` already refuses the ungrounded ones before scoring). `kg.statements.measured` and
-  `kg.compare.relations-candidates-on-the-check-set` use this scorer and no other. *Test:*
+  `kg.compare.relations-candidates-on-the-check-set` use this scorer and no other. *Test (to write):*
   test_statements_set_and_scorer.py (five curated and two rejected claims on a fixture page: a candidate repeating a
   rejected claim loses precision; a page not marked gives precision only). *Built:* `knowledge/statements_scorer.score_statements` over statements given as spans, verb and
   optional entity ids, with the curated, rejected and marked pages passed in; tested by
