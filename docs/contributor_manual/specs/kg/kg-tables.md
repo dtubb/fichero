@@ -194,7 +194,7 @@ Surfaces: `EntitiesLibraryContent` / `EntitiesTableView`, `ClaimsLibraryContent`
   goes down. While the queue is read the list says it is asking the server; an empty queue says
   "Nothing in <queue>."; a filter that keeps nothing says so; a failed read shows the reason; a
   refused decision or a failed Edit… open is an alert and the row stays.
-  *Acceptance:* `StatementReviewQueueModelTests`. Known limit: only the first 100 rows of a
+  *Acceptance:* `fichero/Tests/Unit/general/Models/StatementReviewQueueModelTests.swift`. Known limit: only the first 100 rows of a
   queue are read (the route's `limit` default); paging is not built.
   The older entity-scoped `ClaimReviewQueueSheet` (opened from the entity detail's Queue
   button) stays until `one-path.app.claim-review-sheets` (#7174) removes it; its source is read
