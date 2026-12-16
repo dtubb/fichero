@@ -168,7 +168,7 @@
     "reason": "a stable id derived from a pane name, not a secret"
   },
   {
-    "file": "fichero/fichero/Models/ReplaceKeyModel.swift",
+    "file": "fichero/fichero/Models/ModelsWindow/ReplaceKeyModel.swift",
     "pattern": "ed25519",
     "count": 1,
     "reason": "Replace Key names the engine's Ed25519 key type in words; the engine makes it only when the cluster's ssh can make nothing stronger"
