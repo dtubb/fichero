@@ -381,15 +381,12 @@ final class ProviderAPIServiceKeyPersistenceTests: XCTestCase {
         XCTAssertEqual(occurrences, 2, "both setAPIKey and deleteAPIKey must check the remote-engine guard")
     }
 
-    /// keys.remote-engine-not-app-business (#4820): the remote-engine guard precedes the key read.
-    func testSupplyProviderKeysToEngineGuardsBeforeReadingKeys() throws {
+    func testSupplyProviderKeysToEngineGuardsBeforeReadingKeys() throws { // keys.remote-engine-not-app-business (#4820)
         let src = try appSource("Services/EngineLifecycleController+ProviderKeys.swift")
         let guardAt = try XCTUnwrap(src.range(of: "guard !EngineConfig.engineProvisioningStrategy().connectsToRemoteHost else {"))
         let readAt = try XCTUnwrap(src.range(of: "ProviderKeyStore.keysForEngineSupply()"))
-        XCTAssertLessThan(guardAt.lowerBound, readAt.lowerBound)
-        let afterGuard = src[guardAt.upperBound...]
-        let returnAt = try XCTUnwrap(afterGuard.range(of: "return\n"))
-        XCTAssertLessThan(returnAt.lowerBound, readAt.lowerBound, "the guard must return before any key is read")
+        let returnAt = try XCTUnwrap(src[guardAt.upperBound...].range(of: "return\n"))
+        XCTAssertLessThan(returnAt.lowerBound, readAt.lowerBound)
     }
 
     /// The engine and the Keychain must receive the IDENTICAL trimmed value —
