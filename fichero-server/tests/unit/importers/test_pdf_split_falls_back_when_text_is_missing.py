@@ -106,7 +106,6 @@ STILL_ON_PYMUPDF = {
     "api/routes/document/segments.py",
     "importers/ingest.py",
     "importers/pdf_annotations.py",
-    "workflows/tools/book_structure.py",
     "workflows/tools/vision_base.py",
 }
 
