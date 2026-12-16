@@ -67,4 +67,14 @@ final class ViewDisplayModeTests: XCTestCase {
         XCTAssertEqual(ViewDisplayMode.table.label, "Table")
         XCTAssertEqual(ViewDisplayMode.columns.label, "Columns")
     }
+
+    /// A sidebar change lays the library out by the mode's own layout, except that Space lays out as Canvas.
+    func testSidebarChangeLayoutFollowsTheModeSpaceAsCanvas() {
+        for mode in ViewDisplayMode.allCases where mode != .space {
+            XCTAssertEqual(ContentView.libraryLayout(for: mode), mode.libraryLayout, "\(mode)")
+        }
+        XCTAssertEqual(ContentView.libraryLayout(for: .space), .canvas)
+        XCTAssertEqual(ContentView.libraryLayout(for: .words), .words)
+        XCTAssertEqual(ContentView.libraryLayout(for: .workspace), .canvas)
+    }
 }
