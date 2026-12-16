@@ -518,8 +518,9 @@ document says it (provider, model, the reviewer).
   and a record that the source listed them as property. Such a person is never the thing of a transaction, never
   the object in a chain of ownership, custody or location, never given a category of thing, and their price is in
   no sum of goods. This holds when a source sells them at auction: the sale is the source's event, the person is
-  the person held with the status in the source's quoted words, and the paragraph says it of a person (in
-  Spanish, "se remató a <name>, «<status as written>», por <amount>"), in the person-first wording of
+  the person held with the status in the source's quoted words, and the paragraph says it of a person without
+  a verb of goods, quoting the source's verb as the source's (in Spanish, "<name>, «<status as written>», figura
+  en la venta por <amount>; el documento dice «<source's verb>»"), in the person-first wording of
   `kg.card.person-first-wording-in-every-view-and-export`. The role has its own id, `person_held`, in every kind
   of event; a model's answer that puts a person in a thing's role is corrected to it by the write path, and every
   list by role shows such a person under "person held", never under the thing sold (found 2026-12-15: a list by
@@ -967,8 +968,9 @@ kept. An extraction that writes "Thing > Tool" speaks none of them (#7973). The 
   the project's trees or of its accepted starter trees fits, a model may make one: placed under the best-fitting
   parent, named in the project's language, and marked "made by <model>, <date>, because <reason>" with the items
   that prompted it. A category of the same name under the same parent is reused, never made twice. It is usable
-  at once, in grouping, views and the paragraph, and is always shown with a "proposed" mark and its members
-  counted as proposed. The person may accept it (it is then theirs), rename it, merge it into another, move it,
+  at once, in grouping, views and the paragraph, and is always shown with a "model-made" mark (the model,
+  the date and the reason), and its members count as members at once, each marked model-made the same way until
+  a person decides (per the owner, 2026-12-15: usable at once). The person may accept it (it is then theirs), rename it, merge it into another, move it,
   or delete it, whereupon its members go back to the sources' word; each act is undoable and is kept in the
   category's history, and a category a person deleted is not made again by the next run. A project setting says
   whether models may add categories **freely** (the default), **only with my approval** (the category waits in
