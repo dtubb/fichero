@@ -433,7 +433,7 @@ def propose_triples(
                 "never auto-bound to a prior subject (kg-readable review)",
                 skipped_no_subject, language,
             )
-        return link_mentions(out)
+        return out
 
     for token in doc:
         if token.pos_ not in ("VERB", "AUX"):
@@ -707,16 +707,13 @@ _DETERMINERS = frozenset({
 def link_mentions(
     proposals: list[ProposedTriple], aliases: dict[str, str] | None = None
 ) -> list[ProposedTriple]:
-    """Make the mentions of one document one entity, deterministically.
+    """Link the mentions of one document: a repeat of a name takes its first form; a definite short form
+    ("la cofradía", "the pin", "the said Pedro") whose words are all in exactly one named mention of this
+    document takes that name.
 
-    ``aliases`` is the KG alias index: accent- and case-folded name -> canonical name. In order:
-
-    1. a subject or object spelled as an earlier named one (case, accents, spacing aside) takes its first form;
-    2. a name in the alias index takes its canonical form;
-    3. a definite short form ("la cofradía", "the pin", "the said Pedro") whose words are all in exactly one
-       named mention of this document, or in one alias, takes that name.
-
-    Two names that merely resemble each other are never merged here. The input is not changed.
+    ``aliases`` is the KG alias index (folded name -> canonical name). A match in it is never written over the
+    text: it is a proposal in ``meta["alias_proposals"]`` (role, text as written, candidate, reason), for a
+    person to decide. Two names that merely resemble each other are never merged here. The input is not changed.
     """
     from fichero_server.knowledge.svo_quality import fold
 
@@ -726,29 +723,31 @@ def link_mentions(
         for role in ("subject", "object"):
             if proposal.meta.get(f"{role}_named"):
                 text = getattr(proposal, role)
-                named.setdefault(fold(text), aliases.get(fold(text), text))
+                named.setdefault(fold(text), text)
 
     def resolve(text: str) -> str:
         key = fold(text)
         if key in named:
             return named[key]
-        if key in aliases:
-            return aliases[key]
         words = key.split()
         if words and words[0] in _DETERMINERS:
             content = [w for w in words if w not in _DETERMINERS]
-            if content:
-                if " ".join(content) in aliases:
-                    return aliases[" ".join(content)]
-                candidates = {name for k, name in named.items() if all(w in k.split() for w in content)}
-                if len(candidates) == 1:
-                    return next(iter(candidates))
+            candidates = {name for k, name in named.items() if content and all(w in k.split() for w in content)}
+            if len(candidates) == 1:
+                return next(iter(candidates))
         return text
 
-    return [
-        dataclasses.replace(p, subject=resolve(p.subject), object=resolve(p.object) if p.object else "")
-        for p in proposals
-    ]
+    linked = []
+    for p in proposals:
+        found = [
+            {"role": role, "text": getattr(p, role), "candidate": aliases[fold(getattr(p, role))],
+             "reason": "the text is a name or alias of a stored entity"}
+            for role in ("subject", "object")
+            if getattr(p, role) and aliases.get(fold(getattr(p, role)), getattr(p, role)) != getattr(p, role)
+        ]
+        meta = {**p.meta, "alias_proposals": found} if found else p.meta
+        linked.append(dataclasses.replace(p, subject=resolve(p.subject), object=resolve(p.object) if p.object else "", meta=meta))
+    return linked
 
 
 # ---------------------------------------------------------------------------
