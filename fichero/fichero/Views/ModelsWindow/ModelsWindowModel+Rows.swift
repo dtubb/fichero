@@ -39,11 +39,4 @@ extension ModelsWindowModel {
     static func unloadWords(freed: [String]) -> String {
         freed.isEmpty ? "No idle model was loaded, so nothing was freed." : "Freed \(freed.joined(separator: ", "))."
     }
-
-    /// The Trained here lines of one trained model (`models.trained.are-rows`, `models.ground-truth.counts`).
-    static func trainedLines(_ model: ActivityModelEntry.Trained) -> [InspectorLine] {
-        [InspectorLine(label: "Name", value: model.name), InspectorLine(label: "Kind", value: model.kind),
-         InspectorLine(label: "Size", value: model.sizeWords),
-         InspectorLine(label: "Trained on", value: model.groundTruthWords)]
-    }
 }

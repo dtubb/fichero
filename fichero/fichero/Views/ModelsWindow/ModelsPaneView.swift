@@ -209,7 +209,7 @@ struct ModelsPaneView: View {
         case .candidates(let list):
             if let store {
                 VStack(spacing: 0) {
-                    ModelsStoreNote(store: store)
+                    ModelsStoreNotice(error: store.errorMessage, notice: store.notice)
                     ModelCandidatesListView(store: store, list: list, search: search, item: item ?? .usableNow,
                                             expansion: $expansion, setup: libraryManager.openLibraries.first?.recipeSetupStore)
                 }
@@ -219,7 +219,7 @@ struct ModelsPaneView: View {
         case .table:
             VStack(spacing: 0) {
                 table
-                if let store { ModelsStoreNote(store: store) }
+                if let store { ModelsStoreNotice(error: store.errorMessage, notice: store.notice) }
                 if item == .allModels, ReviewedNames.isShown(on: FeatureManager.shared.activeBuildTier) {
                     Divider()
                     ModelsReviewedNamesView(client: (libraryManager.openLibraries.first ?? libraryManager.globalLibrary)?.ficheroClient)
@@ -364,7 +364,7 @@ extension ModelsPaneView {
     private var rowInspector: some View {
         Form {
             if selection.count == 1, let row = ModelsWindowModel.selectedRow(selection.first, in: rows) {
-                ModelsRowLines(row: row, trained: answer.trained, places: answer.places) {
+                ModelsRowLinesSection(row: row, trained: answer.trained, places: answer.places) {
                     openWindow(id: ActivityWindowSelectionState.monitorWindowID)
                 }
             } else {

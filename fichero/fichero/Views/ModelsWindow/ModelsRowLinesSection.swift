@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The Inspector's lines for one selected row: its own, its place's (where its data goes, credit, calls) or its trained
 /// counts, and Show in Activity while it is in use or failed (#6588).
-struct ModelsRowLines: View {
+struct ModelsRowLinesSection: View {
     let row: ActivityModelEntry
     let trained: [ActivityModelEntry.Trained]
     let places: [ActivityModelEntry.SetUp]
@@ -25,15 +25,15 @@ struct ModelsRowLines: View {
     }
 }
 
-/// The store's refusal in red, else what the last Unload gave back.
-struct ModelsStoreNote: View {
-    let store: ModelsWindowStore
-
-    var body: some View {
-        if let message = store.errorMessage {
-            Text(message).foregroundStyle(.red).padding(6)
-        } else if let notice = store.notice {
-            Text(notice).foregroundStyle(.secondary).padding(6)
-        }
+#Preview("A cloud row with its place") {
+    Form {
+        ModelsRowLinesSection(
+            row: ActivityModelEntry(id: "c", name: "claude", place: .cloud, provider: "Anthropic", usingNow: ["kraken-lines"]),
+            trained: [],
+            places: [ActivityModelEntry.SetUp(place: .cloud, provider: "Anthropic", egress: .provider, callsInFlight: 2,
+                                              callsCap: 4)],
+            showInActivity: {})
     }
+    .formStyle(.grouped)
+    .frame(width: 320, height: 420)
 }
