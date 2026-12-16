@@ -167,11 +167,16 @@ rather than defaulting to the pessimistic prior.
   canonicalization choke point exists. `ftfy` is declared and used locally in the date extractor
   only. Building this must apply to NEW writes at the storage boundary, per constraint 3 above —
   never a batch rewrite of existing rows without an explicit, separate sign-off.
-- `histnorm.dual-field-model-not-built` — **[GAP]** (#3312, #3321) no `normalized_content`/
+- `histnorm.dual-field-model-not-built` — **[PARTIAL]** (#3312, #3321) no `normalized_content`/
   search-index column exists; `page_content` is the only text field, serving as both the
   diplomatic source and (folded at query time, not stored) the search target. Constraint 1 is
   honored today only incidentally (nothing has touched the field), not by a deliberate diplomatic/
   normalized separation.
+  Built: a regularised transcription is a reading of its own, stored apart from the text as written
+  (`fichero-server/src/fichero_server/models/readings.py`, `normalized_text` reads as transcription, level regularised).
+  Tests: `fichero-server/tests/unit/api/test_normalized_text_is_a_level.py::TestOldRowsReadAsATranscriptionAtALevel::test_it_counts_at_its_level_beside_the_line_as_written_never_over_it`.
+  Not built: a stored, folded search-index column; search still folds each row at query time
+  (`_fold_for_search` in `fichero-server/src/fichero_server/db/__init__.py`).
 - `histnorm.fuzzy-search` — **[OK]** (b1c3a8e-equivalent — verified by reading
   `db/__init__.py:5143-5397` directly) `use_fuzzy_match` is implemented: when the exact folded
   full-text scan is requested, the fuzzy path runs `_fuzzy_contains_any_term` over folded text
@@ -186,19 +191,27 @@ rather than defaulting to the pessimistic prior.
 
 ### B. Historical dates
 
-- `histnorm.dates.jdn-core` — **[PARTIAL]** (implemented and tested, 34 tests in
+- `histnorm.dates.jdn-core` — **[OK]** (implemented and tested, 34 tests in
   `test_histdate.py`; #3322, #3314 still open pending close) Gregorian, Julian (with the 1752 Britain
   cutover), French Republican, Hebrew, and Islamic calendar conversion to a Julian Day Number
   range (`jdn`/`jdn_end`), via `convertdate`/`jdcal`, never hand-rolled; regnal-year and
   Chinese-era-name tables; explicit-undated detection distinct from nothing-found.
   `Document.date_original`/`date_jdn`/`date_jdn_end`/`date_meta` store the range and its
   metadata, never collapsing to one guessed point.
+  Built: `fichero-server/src/fichero_server/histdate.py`. Tests: `fichero-server/tests/unit/workflows/test_histdate.py::TestGoldenConversions`,
+  `fichero-server/tests/unit/workflows/test_histdate.py::TestRangeSemantics::test_imprecise_dates_are_ranges`,
+  `fichero-server/tests/unit/workflows/test_histdate.py::TestHonestAbsence::test_resolve_distinguishes_the_three_states`,
+  `fichero-server/tests/unit/workflows/test_histdate.py::TestColumnsPersist::test_date_fields_round_trip_through_model_dump`.
 - `histnorm.dates.wired-at-import` — **[PARTIAL]** (#3322) import-carried dates (sidecar,
   manifest) are applied automatically and non-destructively (`apply_import_date`, never
   overwrites an existing date); parsing a date out of the document's OWN transcribed text
   (`date_extract` workflow tool) is built and tested but not wired into any default workflow, so
   it runs only when a workflow author adds it — not automatically at every import the way
   segmentation and embeddings are.
+  Built: `apply_import_date` (`fichero-server/src/fichero_server/importers/ingest.py`); the shipped workflow
+  `fichero-server/src/fichero_server/resources/default_workflows/work_out_dates.json` runs `date_extract` when a person runs it.
+  Tests: `fichero-server/tests/unit/importers/test_manifest_folder_drop.py::test_apply_import_date_never_overwrites_and_stays_honest`.
+  Not built: reading a date out of a page's own text at import, with no run asked for.
 - `histnorm.dates.whole-project-one-run` — **[OK]** (#5518) "Work Out Dates" runs over a
   whole project (a multi-volume diary's about 4,300 pages) as ONE run: its Files step passes page
   references (`documents_as: "refs"`), the date tool loads each page by id, and its own output
@@ -288,10 +301,14 @@ rather than defaulting to the pessimistic prior.
   range, a cover's span is the range its later pages are kept inside. Pinned:
   `test_diary_dates_5557.py::test_a_cover_range_is_the_volume_span_not_its_first_day`,
   `test_diary_dates_5557.py::test_a_cover_range_is_the_volume_span_when_the_name_gives_none`.
-- `histnorm.dates.search-and-sort` — **[PARTIAL]** (implemented and tested,
+- `histnorm.dates.search-and-sort` — **[OK]** (implemented and tested,
   `test_dataset_query.py`; → #3309, #3322 still open pending close) `date_jdn_from`/
   `date_jdn_to` filters and JDN-based sort exist in `db/__init__.py` and `dataset_query.py`;
   undated documents fall back to `created_at`, matching the documented fallback rule.
+  Built: `document_date_sort_key` (`fichero-server/src/fichero_server/histdate.py`), the filters in `fichero-server/src/fichero_server/db/__init__.py`.
+  Tests: `fichero-server/tests/unit/search/test_scoped_search_finds_everything_in_scope.py::test_written_date_search_finds_every_matching_page_in_the_range`,
+  `fichero-server/tests/unit/workflows/test_histdate.py::TestOneOrderingEverywhere::test_key_orders_jdn_then_precision_then_fallback`,
+  `fichero-server/tests/unit/api/test_dataset_query.py::TestDatasetQuery::test_paged_sort_by_date_nulls_last`.
 - `histnorm.dates.adopt-standards-format` — **[GAP]** (#4364, moved onto this milestone
   2026-09-19) the built date model above is real and tested, but it is entirely hand-rolled
   (custom `HistoricalDate`/`date_meta` JSON), not the `undate`/EDTF standard #4364 asks the
@@ -322,18 +339,27 @@ rather than defaulting to the pessimistic prior.
 
 ### D. Paleography rendering
 
-- `histnorm.render.no-bundled-fonts` — **[GAP]** (#3324, #3315) no paleographic or CJK-extension fonts
+- `histnorm.render.no-bundled-fonts` — **[PARTIAL]** (#3324, #3315) no paleographic or CJK-extension fonts
   are bundled; rare glyphs depend on the system cascade and may render as `.notdef` boxes. The
   semantic-fonts rule (`.title`/`.body`, never a raw point size) does not forbid this — a
   diplomatic-view face is a deliberate, scoped exception, the same way a serif/mono case already
   is elsewhere in the app; it is simply not built.
-- `histnorm.render.rtf-hex-escape-leak` — **[PARTIAL]** (fixed and tested, distinct bug; → #4666
+  Built: the engine ships and serves seven fallback fonts (Junicode for medieval Latin and MUFI, Noto
+  for Syriac, Mongolian, Coptic and Cherokee; `fichero-server/src/fichero_server/api/routes/system/fonts.py`,
+  `fichero-server/src/fichero_server/resources/fonts/`, #5210), and the app registers them
+  (`BundledFonts`, loaded in `fichero/fichero/Views/Library/Workspace/LibraryWorkspaceRoot.swift`).
+  Tests: `fichero-server/tests/unit/api/test_bundled_fonts.py::test_every_mufi_letter_on_clm_13027_38r_has_a_bundled_font`,
+  `fichero/Tests/Unit/general/Models/BundledFontsTests.swift::testAMufiLetterFindsJunicodeThroughTheCascade`.
+  Not built: a font for the CJK Extension B to I ranges; a diplomatic-view face.
+- `histnorm.render.rtf-hex-escape-leak` — **[OK]** (fixed and tested, distinct bug; → #4666
   still open pending close) RTF hex escapes (`\'f1`) leaking into stored KG statements as literal
   text (reading as "ca\\'f1istin" for "cañistin") are decoded before they reach a row
   (`loaders/rtf_text.py`, `decode_rtf_hex_escapes`/`to_plain_text`), tested against a real
   17th-century-corpus fixture (`test_rtf_escapes_never_reach_rows.py`). Stated precisely so it is
   not mistaken for progress on `histnorm.render.no-bundled-fonts` above — the two are different
   bugs in the same general "unicode/RTF mojibake" class, and only one of them is fixed.
+  Built: `fichero-server/src/fichero_server/loaders/rtf_text.py`. Tests:
+  `fichero-server/tests/unit/loaders/test_rtf_escapes_never_reach_rows.py::TestSourceConversion::test_the_stored_page_becomes_prose`.
 - `histnorm.render.charset-pinning-audit` — **[GAP]** (#3324) no regression test pins that served
   HTML/text carries `charset=utf-8` for paleographic/CJK-extension fixtures end to end; the
   2026-07-06 review's own read of the code judged this LIKELY fine (Starlette's `FileResponse`
@@ -376,38 +402,63 @@ rather than defaulting to the pessimistic prior.
 
 ### F. Translation
 
-- `histnorm.translate.searchable` — **[PARTIAL]** (implemented and tested,
+- `histnorm.translate.searchable` — **[OK]** (implemented and tested,
   `test_translation_embedding.py`; #3325 still open pending close) translation artifacts embed
   with `embedding_scope="translation"` and are found by search; deleting the artifact removes its
   vectors (no stale entries).
-- `histnorm.translate.audited-action` — **[PARTIAL]** (implemented and tested,
+  Built: `fichero-server/src/fichero_server/workflows/tools/translate.py`. Tests:
+  `fichero-server/tests/unit/workflows/test_translation_embedding.py::TestEmbedArtifactContent::test_embed_artifact_content_creates_scoped_vectors`,
+  `fichero-server/tests/unit/workflows/test_translation_embedding.py::TestTranslationArtifactDeletion::test_delete_translation_artifact_removes_vectors`.
+- `histnorm.translate.audited-action` — **[OK]** (implemented and tested,
   `test_translation_embedding.py`'s `TestArtifactTranslateAction`,
   `DocumentInspectorTests.testArtifactsTranslateActionLivesInInspectorMiniToolbar`; #3325 still
   open pending close) `artifact.translate` is a registered, undoable, UI-reachable action — not
   workflow-only, closing the "can't translate without authoring a workflow" gap the review named.
-- `histnorm.translate.entity-labels` — **[GAP]** (#3325, #3316) no entity-label translation/alias
+  Built: `fichero-server/src/fichero_server/api/routes/document/artifacts.py`,
+  `fichero/fichero/Views/Inspector/Artifacts/ArtifactsInspectorPane+Translate.swift`. Tests:
+  `fichero-server/tests/unit/workflows/test_translation_embedding.py::TestArtifactTranslateAction::test_translate_action_is_registered`,
+  `fichero/Tests/Unit/general/Views/Inspector/DocumentInspectorTests.swift::testArtifactsTranslateActionLivesInInspectorMiniToolbar`.
+- `histnorm.translate.entity-labels` — **[PARTIAL]** (#3325, #3316) no entity-label translation/alias
   mechanism exists; `KnowledgeEntity.aliases` could carry a language-tagged translated name (no
   schema change needed) but nothing writes one.
-- `histnorm.translate.representations-picker` — **[GAP]** (#3325) no single menu switches
+  Built: an entity holds names that each state a language and a script, written by the audited
+  `entity.add_name` action and read into `aliases` (`fichero-server/src/fichero_server/api/routes/entity/entities.py`,
+  `EntityName` in `fichero-server/src/fichero_server/models/knowledge.py`).
+  Tests: `fichero-server/tests/unit/api/test_places_over_time.py::test_each_name_keeps_its_language_script_dates_and_source`.
+  Not built: translating a label; no action or tool writes a translated name.
+- `histnorm.translate.representations-picker` — **[PARTIAL]** (#3325) no single menu switches
   between a document's source image, its diplomatic transcription, and its translation
   versions with provenance shown per representation; today's UI is a translate action plus a
   target-language picker, not a representation switcher. The plan's own note that a prior
   attempt at this (`RepresentationStore`) was built and then removed as dead code (0 call sites,
   since closed) is the standing lesson: wire it into an existing surface (the Inspector's
   Artifacts pane, already the translate action's home) rather than resurrecting that store.
+  Built: the Reader's menu switches between the text representations a page has (transcript,
+  translation, diplomatic) and lists the versions by run, with the workflow and when it ran
+  (`fichero/fichero/Views/Reader/Page/Lenses/ReaderArtifactMenu.swift`); the immersive reader's menu
+  switches the page image, the diplomatic text and each translation
+  (`fichero/fichero/Views/Reader/Page/Immersive/ImmersiveReaderView+Controls.swift`).
+  Tests: `fichero/Tests/Unit/general/Views/Reader/ReaderRepresentationTests.swift::availableTypesFiltersAndOrders`,
+  `fichero/Tests/Unit/general/Views/Reader/ReaderArtifactMenuByRunTests.swift::testRunHeaderNamesTheWorkflowAndWhenItRan`.
+  Not built: one menu that holds the page image beside the text representations and shows each
+  one's provenance; the immersive reader's menu shows none and no test pins it.
 
 ### G. Transliteration/romanization (a standalone ask, not sequenced into the six)
 
-- `histnorm.transliteration.romanization` — **[GAP]** (#3326) no derived romanized/
+- `histnorm.transliteration.romanization` — **[PARTIAL]** (#3326) no derived romanized/
   transliterated form exists alongside the diplomatic text; `anyascii` (declared, unused) is the
   natural candidate once phase 4's cross-script work above (#3323) picks it up — the two issues
   should very likely become one delivery, not two, since both need the same library for related
   ends (cross-script matching vs. display), but that decision belongs to Pass 2 triage, not
   asserted here.
+  Built: a place to keep one: the `transliteration` reading kind (`fichero-server/src/fichero_server/models/readings.py`) and a
+  name's `romanized` form (`EntityName` in `fichero-server/src/fichero_server/models/knowledge.py`).
+  Tests: `fichero-server/tests/unit/workflows/test_names_match_romanized_forms_6236.py::test_a_romanized_form_only_the_validator_adds_still_matches`.
+  Not built: anything that derives a romanized form from the text; `anyascii` is still unused.
 
 ### H. Future direction, explicitly deferred (not this milestone's gap to close)
 
-- `histnorm.future.cascading-attribute-resolution` — **[GAP]** (#5518) **NOT NOW, ratified future direction.**
+- `histnorm.future.cascading-attribute-resolution` — **[PARTIAL]** (#5518, #4938) **NOT NOW, ratified future direction.**
   **2026-09-19: no longer deferred.** The maintainer ruled that settings cascade (a folder
   inside a project can differ); the design now lives in `languages-scripts-signs.md`. What
   follows is the earlier note, kept for the record.
@@ -418,6 +469,92 @@ rather than defaulting to the pessimistic prior.
   get the "loove" character-coverage/tiering fit right first — see `histnorm.language.*` above
   and #4637's coverage-tier design) — recorded here as the destination this milestone's
   per-language-table work is walking toward, not a behavior to build now.
+  Built: the cascade, defined as `source.lang.cascade` in `languages-scripts-signs.md`
+  (`fichero-server/src/fichero_server/llm/language_policy.py`).
+  Tests: `fichero-server/tests/unit/llm/test_language_cascade_levels.py::TestTheLevelIsTheRungTheAnswerCameFrom`.
+  Not built: what `source.lang.cascade-walks-the-parent-segments` in `languages-scripts-signs.md` still lists (#4938).
+
+## Build order
+
+The steps cover every behaviour above that is not `[OK]`, and `histnorm.one-shared-fold` from
+"Triaged from the backlog" below.
+
+### Stage 1 — Loose ends in what is built
+
+#### Step 1.1 — The model-installed check answers for the language asked, never for English (#4914)
+- Behaviours: `histnorm.language.no-silent-english-entity-model`
+- Tests: fichero-server/tests/unit/kg/test_spacy_ner.py (extended), fichero-server/tests/unit/api/test_nlp_draft_import.py (extended)
+- Size: S
+
+#### Step 1.2 — Served text and HTML state UTF-8 for rare-glyph pages (#3324)
+- Behaviours: `histnorm.render.charset-pinning-audit`
+- Tests: fichero-server/tests/unit/api/ (to write: test_served_text_states_utf8)
+- Size: S
+
+### Stage 2 — One fold, canonical writes, stored search text
+
+#### Step 2.1 — Search, entity matching and the multilingual fold call one shared fold (#3320)
+- Behaviours: `histnorm.one-shared-fold`
+- Tests: fichero-server/tests/unit/search/test_search_scoring.py (extended), fichero-server/tests/unit/workflows/test_entity_writer.py (extended), fichero-server/tests/unit/llm/test_multilingual.py (extended)
+- Size: M
+
+#### Step 2.2 — New page text is canonicalised once, where it is stored (#3320)
+- Behaviours: `histnorm.no-content-canonicalization`
+- Tests: fichero-server/tests/unit/db/ (to write: test_page_text_is_canonical_on_write)
+- Depends on: 2.1
+- Size: M
+
+#### Step 2.3 — The folded search text is stored for new writes and search reads it (#3321)
+- Behaviours: `histnorm.dual-field-model-not-built`
+- Tests: fichero-server/tests/unit/search/test_fuzzy_match_wiring.py (extended), fichero-server/tests/unit/search/ (to write: test_stored_search_text)
+- Depends on: 2.1, 2.2
+- Size: M
+
+### Stage 3 — Dates
+
+#### Step 3.1 — A new page's own text is read for its date at import (#3322)
+- Behaviours: `histnorm.dates.wired-at-import`
+- Tests: fichero-server/tests/unit/importers/test_manifest_folder_drop.py (extended), fichero-server/tests/unit/workflows/test_histdate.py (extended)
+- Size: M
+
+#### Step 3.2 — A stored date leaves and is shown as EDTF (#4364)
+- Behaviours: `histnorm.dates.adopt-standards-format`
+- Tests: fichero-server/tests/unit/workflows/test_histdate.py (extended), fichero-server/tests/unit/api/test_dataset_query.py (extended)
+- Size: M
+
+### Stage 4 — Languages and scripts
+
+#### Step 4.1 — Language detection uses a real detector, declared as a dependency (#3311)
+- Behaviours: `histnorm.language.detection-heuristic-only`
+- Tests: fichero-server/tests/unit/llm/test_multilingual.py (extended)
+- Size: M
+
+#### Step 4.2 — A romanised form is derived, and cross-script name pairs are offered for review
+- Behaviours: `histnorm.transliteration.romanization`, `histnorm.entities.cross-script-candidates`
+- Tests: fichero-server/tests/unit/llm/test_multilingual.py (extended), fichero-server/tests/unit/api/test_routes_multilingual.py (extended), fichero-server/tests/unit/workflows/test_names_match_romanized_forms_6236.py (extended)
+- Size: M
+
+#### Step 4.3 — The language cascade's remaining rungs, as `languages-scripts-signs.md` lists them (#4938)
+- Behaviours: `histnorm.future.cascading-attribute-resolution`
+- Tests: fichero-server/tests/unit/llm/test_language_cascade_levels.py (extended)
+- Size: S
+
+### Stage 5 — Fonts and translation
+
+#### Step 5.1 — Fonts for the CJK extension ranges and a diplomatic-view face (#3324)
+- Behaviours: `histnorm.render.no-bundled-fonts`
+- Tests: fichero-server/tests/unit/api/test_bundled_fonts.py (extended), fichero/Tests/Unit/general/Models/BundledFontsTests.swift (extended)
+- Size: M
+
+#### Step 5.2 — An entity's name can be translated and kept as a language-tagged name (#3325)
+- Behaviours: `histnorm.translate.entity-labels`
+- Tests: fichero-server/tests/unit/api/test_places_over_time.py (extended), fichero-server/tests/unit/workflows/test_translation_embedding.py (extended)
+- Size: M
+
+#### Step 5.3 — One Reader menu holds the page image and each text representation, with its provenance (#3325)
+- Behaviours: `histnorm.translate.representations-picker`
+- Tests: fichero/Tests/Unit/general/Views/Reader/ReaderRepresentationTests.swift (extended)
+- Size: M
 
 ## Design-first epics (2026-09-08 briefs) — sequenced after this spec, not folded into it
 
