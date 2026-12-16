@@ -2257,6 +2257,18 @@ def tree_cpu(host: str, derived: str) -> tuple[float, list[int]] | None:
     return cpu, pids
 
 
+REAP_TEST_HOST = "for p in testmanagerd xctest; do pgrep -u $(id -u) -x $p | xargs kill -9 >/dev/null 2>&1; done; true"
+STALE_TEST_HOSTS: set = set()  # runners whose last Swift run was killed or whose canary ran no case: the next test script there reaps first
+
+
+def mark_test_host_stale(host: str, why: str) -> None:
+    """#8028: the next test script on `host` (bare ssh host or `host:path`) starts by ending the ssh user's own stale testmanagerd and
+    xctest (pgrep -u its uid, exact names), INSIDE the account's test-host lock: a reap sent after the lock is free could kill another
+    gate dir's live run. One `swift-test-host-stale` row."""
+    STALE_TEST_HOSTS.add(host.partition(":")[0])
+    journal.append("check", state="swift-test-host-stale", runner=host, why=why)
+
+
 def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> None:
     """While a Swift run is out on `host`: one look at its process tree every IDLE_POLL_S. A tree under IDLE_CPU_PCT for IDLE_KILL_S is
     killed and the reason put in `hit`; no process yet (a lock wait) marks the run waiting but is never killed."""
@@ -2276,6 +2288,7 @@ def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> No
             if pids and time.time() - since >= IDLE_KILL_S:
                 if _ssh(host, "kill -9 " + " ".join(map(str, pids)), 30, probe=True).returncode:
                     continue  # nothing was killed: no stuck report; the next look tries again
+                mark_test_host_stale(host, "a stalled Swift run was killed")
                 hit["why"] = f"its process tree on {host} stayed under {IDLE_CPU_PCT:g}% CPU for {IDLE_KILL_S / 60:g} min ({len(pids)} process(es) killed)"
                 return
     finally:
@@ -2380,6 +2393,9 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     lock = (f"build-slot-{BUILD_SLOT[0]}.lock" if BUILD_SLOT[0] is not None  # declared machines: the heavy lock is per build slot (#6887)
             else "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock")  # side by side: the iOS compile has its own lock file
     script = f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}"
+    if (name in ("ui", WORKER_TEST) or b[-1] in ("test", "test-without-building")) and host in STALE_TEST_HOSTS:
+        STALE_TEST_HOSTS.discard(host)
+        script = f"{REAP_TEST_HOST}; {script}"  # #8028: runs under the locks below, so no other gate dir's live test host is there
     if cfg.build_lock_per_runner and (name in ("ui", WORKER_TEST) or b[-1] in ("test", "test-without-building")):
         # #7762: the test host is the app (TEST_HOST), one bundle id, one app-support folder and one GUI session per account: two gate dirs of
         # one account compile side by side but run their tests one at a time, under a lock beside the gate dirs (the account's, not a gate's)
@@ -4309,6 +4325,7 @@ def _swift_canary_run(root, cfg: Config, host: str) -> dict:
         else:
             m = HUNG.search(said) or COULD_NOT_RUN.search(said)
             out.update(fit=False, why=f"the test host did not run a case: {m.group(0) if m else said.strip()[-200:] or 'no output'}")
+            mark_test_host_stale(host, "the canary's test host ran no case")
     return out
 
 

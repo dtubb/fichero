@@ -310,6 +310,24 @@ def test_with_a_lock_per_build_runner_a_test_run_also_holds_the_accounts_test_ho
     assert "test-host.lock" not in dict(fake.argvs)["test"][-1], "off: as before"
 
 
+def test_a_stale_runner_reaps_its_test_host_first_inside_the_locks_and_only_once(tmp_path, monkeypatch):
+    """#8028: the reap is part of the locked test script (after the locks are taken, so no other gate dir's live run is there)."""
+    fake = Fake(monkeypatch, tmp_path)
+    cfg = check_tool.replace(_two(tmp_path), build_remote=f"imac:{LOGICAL}", build_tree="")
+    test = ("xcb", "-scheme", "S", "-derivedDataPath", "derived", "test-without-building")
+    check_tool.STALE_TEST_HOSTS.clear()
+    check_tool.mark_test_host_stale(f"imac:{LOGICAL}", "a canary ran no case")
+    assert check_tool._remote_build(tmp_path, cfg, test, "test", reuse=False)["ok"]
+    outer = shlex.split(dict(fake.argvs)["test"][-1])
+    innermost = shlex.split(outer[4])[4]
+    assert innermost.startswith(check_tool.REAP_TEST_HOST), "the reap is the start of the script run under both locks"
+    assert not check_tool.STALE_TEST_HOSTS
+    assert all(check_tool.REAP_TEST_HOST not in x for x in fake.ssh_scripts), "never its own ssh"
+    fake.argvs.clear()
+    assert check_tool._remote_build(tmp_path, cfg, test, "test", reuse=False)["ok"]
+    assert check_tool.REAP_TEST_HOST not in dict(fake.argvs)["test"][-1], "once"
+
+
 def test_with_a_lock_per_build_runner_the_mac_and_ios_builds_each_hold_their_own_trees_lock(tmp_path, monkeypatch):
     """#7762: side by side with `build_lock_per_runner`, no lock spans both builds; each compile runs under the lock of its own runner
     entry and tree, and the plain build lock stays free for nobody to wait on."""
