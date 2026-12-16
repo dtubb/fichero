@@ -339,11 +339,6 @@ echo "[6/6] Compress to final DMG"
 hdiutil convert "$DMG_RW" -format UDZO -o "$DMG_PATH"
 rm -f "$DMG_RW"
 
-# Sign the disk image itself (not only the app inside) so `spctl -a -t open --context context:primary-signature`
-# accepts the container, and sign it before notarytool submit (#4704).
-codesign --force --sign "$DEV_IDENTITY" --timestamp "$DMG_PATH"
-codesign --verify --strict "$DMG_PATH"
-
 # Write release manifest
 {
   echo "app_path=$APP_PATH"
