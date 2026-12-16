@@ -103,16 +103,21 @@ recipe, step, tool, instructions and ingredients.
 - `recipe-tools.catalogue.offered-means-runnable` — **[OK]** (#4322) the tools answers list only a tool that has an
   implementation, directly or through its alias, so a step can never be given a tool that stops the whole recipe when
   it is built. *Test:* `fichero-server/tests/unit/workflows/test_palette_executable_contract.py`.
-- `recipe-tools.catalogue.no-definition-without-an-implementation` — **[GAP]** (#4322) a definition with no
+- `recipe-tools.catalogue.no-definition-without-an-implementation` — **[PARTIAL]** (#4322) a definition with no
   implementation is not in the registry: each of the 16 placeholders is either given its implementation or deleted,
   and the filter that hides them goes with the last one (question 1 says which are wanted). Acceptance: the count of
-  registered definitions equals the count of runnable ones. *Test:* to write in
-  `fichero-server/tests/unit/workflows/test_palette_executable_contract.py` (the known-unimplemented set is empty).
-- `recipe-tools.catalogue.every-tool-has-an-owning-line` — **[GAP]** (#4322) every registered tool is named, by its
+  registered definitions equals the count of runnable ones. *Built:* a test fails for any definition with no
+  implementation that is not in the shrink-only baseline, and for a baseline entry that is now fine. *Left:* the 16
+  placeholders in the baseline's `no_implementation` list, each to be implemented or deleted. *Test:*
+  `fichero-server/tests/unit/workflows/test_tool_catalogue_contract.py` (baseline `tool_catalogue_baseline.json`).
+- `recipe-tools.catalogue.every-tool-has-an-owning-line` — **[PARTIAL]** (#4322) every registered tool is named, by its
   registry name, in a behaviour line or a catalogue table of one spec. The 27 the review found unnamed are named in
   section C below; the 52 definitions the review did not count are not yet checked. Acceptance: a scan of the registry
   against `docs/contributor_manual/specs/` finds no tool name absent from every spec, and a new tool with no line
-  fails. *Test:* to write, test_every_tool_is_named_in_a_spec (`fichero-server/tests/unit/workflows/`).
+  fails. *Built:* test_every_tool_is_named_in_a_spec scans every registered name against all spec files; a new tool
+  with no line fails, and so does a baseline entry that is now named. *Left:* the 24 names in the baseline's
+  `unnamed_in_specs` list (the entity extract and cleanup tools and `consistency-check`), each to get its line.
+  *Test:* `fichero-server/tests/unit/workflows/test_tool_catalogue_contract.py`.
 
 ### B. What a tool says about itself
 
