@@ -31,8 +31,8 @@ final class MissingLibraryNotice {
         of path: String,
         volumesRoot: String = "/Volumes",
         isDirectory: (String) -> Bool = {
-            var d: ObjCBool = false
-            return FileManager.default.fileExists(atPath: $0, isDirectory: &d) && d.boolValue
+            var isDir: ObjCBool = false
+            return FileManager.default.fileExists(atPath: $0, isDirectory: &isDir) && isDir.boolValue
         }
     ) -> Cause {
         let parts = URL(fileURLWithPath: path).pathComponents
@@ -151,25 +151,6 @@ extension View {
             }
         } message: {
             Text(MissingLibraryNotice.shared.current.map { MissingLibraryNotice.shared.message(for: $0) } ?? "")
-        }
-    }
-}
-
-/// The sidebar row for a library that is not there: the same sentence as the alert, with Look Again for a drive.
-struct MissingLibraryRow: View {
-    let path: String
-
-    var body: some View {
-        let notice = MissingLibraryNotice.shared
-        VStack(alignment: .leading, spacing: 4) {
-            Label(
-                URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent,
-                systemImage: "exclamationmark.triangle"
-            )
-            Text(notice.message(for: path)).font(.caption).foregroundStyle(.secondary)
-            if case .driveNotConnected = notice.cause(of: path) {
-                Button("Look Again") { notice.lookAgain() }.buttonStyle(.link)
-            }
         }
     }
 }
