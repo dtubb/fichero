@@ -65,3 +65,20 @@ def test_the_graph_metrics_count_no_knowledge_resting_only_on_the_trash(db, clie
         counts = (body["entity_count"], body["claim_count"], body["annotation_count"], body["note_count"])
         assert counts == ((4, 2, 2, 2) if live else (2, 1, 1, 1))
         assert body["avg_claims_per_entity"] == 1.0
+
+
+def test_statements_by_language_leave_a_trashed_pages_statement_out(db, client):
+    k = _Knowledge(db)
+    for live in k.each_state():
+        body = client.get("/api/multilingual/claims", params={"source_language": "fr"}).json()
+        assert {c["id"] for c in body["claims"]} == ({k.gone.id, k.kept.id} if live else {k.kept.id})
+        assert body["total"] == (2 if live else 1)
+
+
+def test_entities_by_language_leave_a_trashed_pages_entities_out(db, client):
+    k = _Knowledge(db)
+    everyone = {k.zebra.id, k.okapi.id, k.giraffe.id, k.gnu.id}
+    for live in k.each_state():
+        body = client.get("/api/multilingual/entities", params={"language": "fr"}).json()
+        assert {e["id"] for e in body["entities"]} == (everyone if live else {k.giraffe.id, k.gnu.id})
+        assert body["total"] == (4 if live else 2)

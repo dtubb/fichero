@@ -1,6 +1,4 @@
 {
-  "ai/multilingual.py::get_claims_by_language": "reads KnowledgeClaim without the Trash seam, so a trashed document's rows still show here (#5406)",
-  "ai/multilingual.py::get_entities_by_language": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
   "document/documents.py::list_document_geo": "reads KnowledgeClaim without the Trash seam, so a trashed document's rows still show here (#5406)",
   "document/inspector.py::document_outline": "reads Annotation, Artifact, KnowledgeClaim without the Trash seam, so a trashed document's rows still show here (#5406)",
   "document/inspector.py::document_rollup": "reads Artifact, KnowledgeClaim, Note without the Trash seam, so a trashed document's rows still show here (#5406)",
