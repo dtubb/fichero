@@ -279,12 +279,11 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   (synchronized root, `AGENTS.md` rule 10); a move is `git mv`; `scripts/add-swift-file.rb` and
   `scripts/remove-swift-file.rb` are for the test targets and for a `membershipExceptions` entry, never a hand edit of
   `project.pbxproj`. Test: fichero-server/tests/unit/scripts/test_check_xcode_registration.py.
-- `code-org.size.python-file` [GAP] — A Python module is under 1,500 lines (ruled by the owner 2026-11-14: 1,500, as a
+- `code-org.size.python-file` [PARTIAL] — A Python module is under 1,500 lines (ruled by the owner 2026-11-14: 1,500, as a
   ratchet); a generated module (`*_generated.py`) is exempt; the gate is a ratchet (no module grows past its own count, the count of modules over the line never rises).
   Today 84 non-generated modules are over 1,000 and 8 over 3,000 (`db/__init__.py` 8,503; `workflows/tools/vision_base.py`
   6,430; `api/routes/document/segments.py` 6,150; `execution/jobs.py` 5,554; `llm/__init__.py` 5,119). A package
-  `__init__.py` re-exports and holds no logic beyond 200 lines. Test (to write): `check_python_file_size_ratchet`, baseline
-  json beside the swiftlint one (#2566).
+  `__init__.py` re-exports and holds no logic beyond 200 lines. Built: `check_python_file_size_ratchet` holds each module over the line to its baselined length, fails a new module over the line, and baselines a package `__init__.py` over 200 lines the same way; a module that shrinks fails until the baseline is lowered (#7541). Test: fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py; `check_python_file_size_ratchet --self-test`.
   Measured 2026-12-06: 84 over 1,000, 49 over 1,500, 13 over 3,000; the Builder's own `queue.py` (5,822) and
   `check_tool.py` (4,496) and the CLI's `__main__.py` (4,787) are among them, so the ratchet covers the four products
   from its first run (the table "Measured again").
@@ -969,7 +968,7 @@ Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py, 
 
 #### Step 1.3 — the ratchets
 - Behaviours: `code-org.ratchet.swift-compiler-warnings`, `code-org.ratchet.python-type-warnings`, `code-org.size.python-file`, `code-org.dead.no-unused-python`, `code-org.dead.no-unused-files-swift`
-- Tests: (to write) `check_swift_compiler_warning_ratchet`, `check_pyright_ratchet`, `check_python_file_size_ratchet`, `check_vulture_ratchet`, `check_periphery_ratchet`; fichero-builder/tests/test_build_check.py for the build-rung post-step
+- Tests: (to write) `check_swift_compiler_warning_ratchet`, `check_pyright_ratchet`, `check_python_file_size_ratchet` (built, #7541), `check_vulture_ratchet`, `check_periphery_ratchet`; fichero-builder/tests/test_build_check.py for the build-rung post-step
 - Depends on: 1.1
 - Size: M
 
