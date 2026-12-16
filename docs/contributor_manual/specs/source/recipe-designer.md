@@ -119,10 +119,13 @@ Every step, with each name a person can meet for it today:
 | `find-documents-in-a-folder` | Organise | Find documents in a folder | none (a card) | Running find-documents-in-a-folder |
 | `split-into-entries` | Organise | Split into entries | none (a card) | Running split-into-entries |
 | `find-names-tag-words` | Names | Find names | Extract Entities | Finding names |
-| `find-statements` | Statements | Find statements | Extract SVO → Claims | Finding statements |
+| `find-statements` | Statements | Find statements | Extract SVO → Claims (the retired, code name) | Finding statements |
 | `work-out-dates` | Dates & Times | Work out dates | Work Out Dates | Running work-out-dates |
 | `make-a-vector` | Search | Make vectors for search | none (the embed job) | Making vectors for search |
 | `describe-for-the-catalogue` | Catalogue | Describe for the catalogue | none (a card) | Running describe-for-the-catalogue |
+
+No string a person reads says "SVO": the workflow's old name `Extract SVO → Claims` is the retired or code name only
+(R52 in `kg/entities-things-and-places-1-picture-and-statements.md`; `test_no_svo_in_user_facing_strings.py`).
 
 Every surface, with the layer it shows:
 
@@ -925,6 +928,25 @@ again, is what the shipped "Translate the Reviewed Transcription" workflow alrea
   *Tests (to write):* `test_translate_measure_is_chrf` in fichero-server/tests/unit/recipes/.
 
 How the run behaves is `recipes-run.md`'s (`recipes-run.translate.*`).
+
+### 6c. The Statements recipe (#8024; R51, R52)
+
+The designer shows the knowledge recipe as the **Statements** recipe, in four stages: Find statements, Check
+statements (second opinion), Check the write-ups, and Ask me. The umbrella owns the lines; this section only points
+to them and does not copy them: `etp.recipe.the-statements-recipe-in-plain-words` and
+`etp.screen.the-statements-recipe-and-its-options` in `kg/entities-things-and-places-2-views-and-automatic.md`
+("The Statements recipe, in plain words"), and R51 and R52 in
+`kg/entities-things-and-places-1-picture-and-statements.md`.
+
+The designer shows seven options, each with help text and its default, and each is a setting the engine already
+has, not a second one: what to look for (all), second opinion (local), check the write-ups (biographies),
+corrections (always ask), new categories (freely), language of the write-ups (both) and when to run (every import).
+
+**The review stage.** "Check the write-ups" is the render, review, repair loop
+(`etp.recipe.outputs-are-reviewed-and-findings-become-graph-fixes`): a model reads the biographies and other
+write-ups against their sources, and each finding becomes a typed graph fix that goes to Ask me, or is applied
+when the corrections option allows it. In the designer it shows as a stage card with its option ("check the
+write-ups"), and its findings are counted on the folder's progress line.
 
 ### 7. On every stage page: candidates found, filtered, then ranked by one rule
 
