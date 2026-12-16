@@ -186,8 +186,8 @@ and a new file for the rollback. Serves: reliable.
 - `local.safe.rules-only-edit-no-drain` [GAP] (#7762) — a change to `harness.toml` alone (no `fichero_builder` source
   changed) starts no drain and no re-exec: the loop reads the rules again in place at the next tick (the `[check]`,
   `[jail]`, `[train]`, `[models]`, `[loop].tell` ... it read once at its start), one `loop` row `rules-reread`; a file
-  that does not load keeps the rules in force, changes no shared setting (`[queue]`, `[train]`, `[tip]` are set only
-  after the whole file loaded) and writes one `loop` row `rules-reread-refused`. The reread leaves the loop's own
+  that does not load leaves the procs as they were and writes one `loop` row `rules-reread-refused`. `[queue]`, `[train]`
+  and `[tip]` are read on every tick by `reload_rules`, each with its own `*-cfg-refused` row, apart from this reread. The reread leaves the loop's own
   parts as they are (`queue.KEEP_ON_REREAD`: the watchdog with its `loop_start`, the nightly's runners, the `deps`,
   `gh_watch` and worker-cli jobs, the tip watch's closure): a change of what those read waits for a restart. Only a
   changed source re-execs. Test: `test_loop_survives` (a rules-only edit: no drain, no re-exec, one re-read; a code change with a live

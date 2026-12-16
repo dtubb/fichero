@@ -4695,8 +4695,9 @@ KEEP_ON_REREAD = frozenset({"watchdog", "nightly", "nightly_runners", "nightly_s
 def reread_rules(procs: Procs, root) -> None:
     """#7762: the rules the loop read once (`[check]`, `[jail]`, `[train]`, `[models]`, `[loop].tell`, ...) are read again from
     harness.toml and the procs' rules-dependent fields take the new values (not KEEP_ON_REREAD), so a rules-only edit costs no drain and
-    no re-exec. A file that does not load changes nothing, shared settings included (`real_procs` sets them only after it loaded), and
-    says so in one `loop` row."""
+    no re-exec. A file that does not load leaves the procs as they were and `real_procs` sets `[queue]`, `[train]` and `[tip]` only after
+    the whole file loaded, so this reread changes none of them; it says so in one `loop` row. `reload_rules` reads those three sections
+    on every tick on its own, each with its own `*-cfg-refused` row, so a refused file can still change them through that path."""
     try:
         new = real_procs(root)
     except Exception as e:  # noqa: BLE001 - a bad edit is a row, never the loop's death
