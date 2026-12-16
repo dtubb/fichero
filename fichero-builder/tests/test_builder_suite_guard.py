@@ -40,7 +40,7 @@ import subprocess  # noqa: E402
 import pytest  # noqa: E402
 
 
-from fichero_builder import builder_suite, queue  # noqa: E402
+from fichero_builder import builder_suite, journal, queue  # noqa: E402
 
 RED = "FAILED tests/test_a.py::test_x - assert 0\nFAILED tests/test_b.py::test_y\n1 failed"
 
@@ -308,3 +308,32 @@ def test_a_whole_tests_run_drops_a_dotted_plugin_whose_package_is_not_installed(
     cfg = check_tool.Config(pytest_plugins=("no_such_pkg_8091.pytest_plugin", "no_such_plugin_8091", "pytest_timeout"))
     argv = check_tool.pytest_argv(tmp_path, ["tests/test_x.py"], cfg, package="pkg")
     assert "no_such_pkg_8091.pytest_plugin" not in argv and "no_such_plugin_8091" not in argv
+
+
+def test_a_run_naming_no_case_is_run_again_and_a_repeat_is_an_environment_fault_not_a_base_red(tmp_path, monkeypatch):
+    """#8033: `builder-suite: no result` twice in a row queued a base-reds step though the suite passed by hand."""
+    root = _repo(tmp_path)
+    steps, alerts = _lane(monkeypatch, tmp_path)
+    calls = []
+    r = builder_suite.canary(root, lambda sha: calls.append(sha) or (2, "usage error: boom"))
+    assert len(calls) == 2, "re-run once"
+    assert r["env_fault"] and r["new"] == [] and steps == []
+    assert len(alerts) == 1 and alerts[0][0] == "builder-suite-env-fault" and "exit 2 then 2" in alerts[0][1] and "usage error: boom" in alerts[0][1]
+    row = [ln for ln in (journal.STATE / "journal.jsonl").read_text().splitlines() if "env_fault" in ln][-1]
+    assert '"exit_codes": [2, 2]' in row
+    assert builder_suite.canary(root, lambda sha: calls.append(sha) or (0, ""))["ran"] is False, "the sha is judged once"
+
+
+def test_a_no_result_run_that_passes_on_the_rerun_opens_nothing(tmp_path, monkeypatch):
+    root = _repo(tmp_path)
+    steps, alerts = _lane(monkeypatch, tmp_path)
+    runs = iter([(2, "boom"), (0, "5 passed")])
+    r = builder_suite.canary(root, lambda sha: next(runs))
+    assert r["new"] == [] and steps == [] and alerts == []
+
+
+def test_a_no_result_run_whose_rerun_names_a_case_is_that_base_red(tmp_path, monkeypatch):
+    root = _repo(tmp_path)
+    steps, alerts = _lane(monkeypatch, tmp_path)
+    runs = iter([(2, "boom"), (1, RED)])
+    assert builder_suite.canary(root, lambda sha: next(runs))["new"] == ["tests/test_a.py::test_x", "tests/test_b.py::test_y"] and len(steps) == 1

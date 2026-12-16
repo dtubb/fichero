@@ -98,8 +98,21 @@ def canary(root, runner: Callable[[str], tuple[int, str]] | None = None) -> dict
     last = _state(CANARY_STATE)
     if last.get("sha") == sha:
         return {"ran": False, "sha": sha, "new": []}
-    rc, out = (runner or (lambda s: run_on_base(root, s)))(sha)
+    run = runner or (lambda s: run_on_base(root, s))
+    rc, out = run(sha)
     failed = failing_cases(rc, out)
+    if failed == [NO_RESULT]:  # #8033: a red run naming no case is often the environment; once more before it counts
+        first = (rc, out[-300:])
+        rc, out = run(sha)
+        failed = failing_cases(rc, out)
+        if failed == [NO_RESULT]:
+            _keep(CANARY_STATE, {"sha": sha, "failing": last.get("failing", [])})  # this sha is judged once; the known reds stay known
+            why = (f"the builder suite gave no result on origin/{branch} at {sha[:9]} twice (exit {first[0]} then {rc}): an environment fault, "
+                   f"not a base red. Output tail: {out[-300:]!r}")
+            queue.alert("-", "builder-suite-env-fault", why[:600], str(journal.STATE / "journal.jsonl"), [])
+            journal.append("builder-suite", part="canary", sha=sha, failed=0, new=[], step="", env_fault=True, exit_codes=[first[0], rc],
+                           tails=[first[1], out[-300:]])
+            return {"ran": True, "sha": sha, "new": [], "step": "", "env_fault": True}
     new = sorted(set(failed) - set(last.get("failing", [])))
     _keep(CANARY_STATE, {"sha": sha, "failing": failed})
     step = ""
