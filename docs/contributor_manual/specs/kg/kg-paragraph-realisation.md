@@ -343,6 +343,12 @@ Doubt is decided in this order, and the first rule that fits is the only one use
 | 5 | one document, and it is tentative or its measured band is low | ", al parecer," / ", apparently," and "(una sola fuente)" / "(one source only)" | `one_source_unsure` |
 | 6 | anything else | said plainly | `none` |
 
+> **Note, 2026-12-15 (the umbrella, `kg/entities-things-and-places.md`, `etp.para.attributed-by-default-and-on-confirmation`;
+> #7822).** "Said plainly" in rows 2, 4 and 6 means *said without a hedge*. It does not mean said without its
+> source: every clause is attributed to its source, and to its speaker where it has one, unless the project
+> lists its kind of statement as plain record. A person's confirmation removes the hedge and the mark
+> "proposed", never the attribution. No behaviour line below changes; the umbrella's Step 11.22 builds it.
+
 - `kg.para.doubt-is-attribution` — **[OK]** (#4751, → #6839) rule 5: a single-source statement
   that is tentative, or whose confidence has the source `measured` and falls in the engine's
   low band, is never said as plain fact; it takes the table's hedge and its one-source words.
@@ -726,6 +732,10 @@ the behaviour's words before the change. Stages 1 to 3 change the engine only.
 
 Needs Steps 9.1 and 9.2 of `kg-entities-and-statements.md` (the translation record and the
 Step that fills it). Engine only; the app draws both under `kg.lang.shown-together`.
+
+> **Note, 2026-12-15.** #7825 (a translation beside the paragraph) is merged into this design: there is one,
+> the record on the statement; #7825 adds the label, the gloss and the Reader's toggle
+> (`etp.lang.one-design-for-translation`, the umbrella's Steps 11.25 and 11.26). Nothing is cached by paragraph.
 
 ## Test matrix (legs this surface touches)
 

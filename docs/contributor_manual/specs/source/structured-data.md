@@ -19,6 +19,10 @@
 > `source/source-model.md` (segments, readings, the anchor; attribute values that cite),
 > `compute/distillation.md`, `compute/remote-compute.md`, `compute/hpc-runner-acenet.md`,
 > `ai/where-models-run.md`, `export/exporter.md`, `kg/project-gazetteer-and-names.md`.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## Intent
 
@@ -446,6 +450,12 @@ no category, no recipe and no reading exists; accepting writes them in one audit
 person's, with the model that proposed them recorded. This is the ONE stated exception to the rule of 2026-11-21 that a model proposes no classes (ruled by the owner,
 2026-11-30), and the one way a model's proposal reaches a tree of categories: whole, in front of the person, before the project has it. After that the tree is the person's and no
 run changes it (`../source/attributes-and-prototypes.md`, section 8).
+
+> **Superseded in part, 2026-12-15 (R47 of `../kg/entities-things-and-places.md`).** A run may now ADD a category
+> of things when nothing in the project's trees fits and the project's setting allows it (freely, by default;
+> only with approval; or never). It is marked as the model's and shown as proposed until a person accepts,
+> renames, merges, moves or deletes it. No run renames, moves, merges or deletes a category a person made or
+> accepted (`etp.taxonomy.a-model-may-add-a-category-when-nothing-fits`).
 
 **Ways out.** The table of entries is the catalogue table with `rows: entries` (`../ui/catalogue-table.md`); the
 spreadsheet is the catalogue workbook with an entries sheet and one sheet per kind of card

@@ -19,6 +19,12 @@
 > 10), is worked beside tier 1 from 2026-12-08, not after it, so Alpha 1 (20 December: Find Regions, Find Lines and Read
 > on 200 pages) can be met. Tier 1 keeps its lanes. `source-model` stays in tier 1 and does not hold Alpha 1. Tiers 3 to
 > 7 keep the rule.
+>
+> A second exception (owner ruling 2026-12-15, #7819): the knowledge graph and the entity taxonomy come early and are worked on
+> for Alpha. Tier 6's knowledge milestones (lines 21 to 32) are worked beside tiers 1 to 5 from 2026-12-15, in their own lanes
+> (`roadmap.yaml`, phase `knowledge`), not after tier 5. Their order by step, across milestones, is the table "The Alpha order"
+> of kg/entities-things-and-places.md, the umbrella spec for entities, things and places; this file still orders the milestones.
+> Alpha 1 has no fixed date (owner ruling 2026-12-15): it ships when the first taxonomy and knowledge screens land.
 
 ## Format
 
@@ -44,7 +50,7 @@ Counts recounted 2026-12-03 (milestone audit; eleven lines changed); the lines w
 
 ## Tiers
 
-- tier 1 · the source model and the engine under it: documents, pages, the segment store, attributes and kinds; launch, the transport, audited writes, live updates, undo and trash, getting pages in; how the code is laid out, with the Swift core module that lets unit tests run without the app · planned: entity-taxonomy (directly after source-model, beside tiers 2 to 5; owner 2026-12-10)
+- tier 1 · the source model and the engine under it: documents, pages, the segment store, attributes and kinds; launch, the transport, audited writes, live updates, undo and trash, getting pages in; how the code is laid out, with the Swift core module that lets unit tests run without the app · planned: entities-things-and-places (the umbrella spec's own steps, beside tiers 1 to 5; owner 2026-12-15, #7819; it replaces entity-taxonomy, planned 2026-12-10 and never created)
 - tier 2 · the runner and Activity: the job queue, recipe runs, pause and resume, the Activity pane · planned: none
 - tier 3 · segments: geometry, readings and the segment editor · planned: segments-and-geometry, segment-editor (their issues sit on source-model meanwhile)
 - tier 4 · reading and learning: read any hand, the readers, ground truth scored on the marked pages; the learning loop (correct, measure, train, keep only if better) and the places it trains · planned: none
@@ -303,6 +309,21 @@ engine-startup-lifecycle, importer and undo-trash-rollback (verdicts file 2). Th
 | workflows | in order 20 | ui/workflows.md | yes | 23 | 9 | 53 | - | no | no | no lane |
 | write-layer | MISSING | ui/write-layer.md | no | 5 | 0 | 7 | - | no | no | no lane |
 | xcode-build-configs | MISSING | testing/xcode-build-configs.md | no | 6 | 0 | 4 | - | no | no | no lane |
+
+Placed 2026-12-15 (from the owner's direction of that day, paraphrased: put the entity work on one good spec that builds on what
+is built, consolidates specs, milestones and issues and has a good build order; 3D models, archaeological data and library
+entries; SPARQL and export; rights and permissions of cultural property; the graph searched from the search field; #7819):
+kg/entities-things-and-places.md, the umbrella spec. It keeps the entity taxonomy in kg/ontological-layer.md and every child
+spec's lines where they are, folds kg/project-gazetteer-and-names.md in with its ids unchanged, and adds lines of its own (ids
+etp.*) for lives of every kind, the track of a thing on a map, 3D models, archaeological data, library entries, the data model
+as RDF, outside sources behind one interface, searching the graph, rights on entities and statements, and a screen for every
+capability. Its milestone, entities-things-and-places, is not on GitHub yet, so by this file's format it is named in tier 1's
+planned list and has no In order line and no row in the table above; it replaces the planned entity-taxonomy, whose four steps
+of source/structured-data.md (2.1, 2.2, 2.5, 2.6) are rows 13 to 16 of the umbrella's Alpha order: all four stay early, beside
+the taxonomy, as the owner ruled on 2026-12-10 (#7493) and again on 2026-12-15 (R29 of that spec).
+No In order line moved and no count changed: the knowledge milestones keep lines 21 to 32 and are worked early by the second
+exception at the head of this file. The safety rule of 2026-12-11 for the entity work stands: no change to the segment store
+or to the runner's contracts, tests first, nothing turned off.
 
 ## In order
 

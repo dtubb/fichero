@@ -6,6 +6,10 @@
 > tests enforce it; code makes them pass. One line per behavior, each cited by its
 > pinning test. Status: APPROVED — creative director ratified; first-wave CRUD + filters shipped.
 > Tags: [OK] today · [MISSING] not built · [PARTIAL] exists elsewhere, not in the table.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## Intent (the design)
 
