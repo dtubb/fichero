@@ -24,6 +24,21 @@ _OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 _OPENAI_URL = "https://api.openai.com/v1/models"
 _ANTHROPIC_URL = "https://api.anthropic.com/v1/models"
 
+# provider_type -> (models-list URL, human label for the success message).
+# All seven speak the same OpenAI-compatible wire format for this one call —
+# `Authorization: Bearer`, GET a models list, 200/401/else — so one probe
+# function replaces seven near-identical elif blocks (#4816). URLs match the
+# bases `fichero_server.llm._OPENAI_COMPATIBLE_BASE_URLS` uses for real calls.
+BEARER_PROBE_TARGETS: dict[str, tuple[str, str]] = {
+    "mistral": ("https://api.mistral.ai/v1/models", "Mistral"),
+    "together": ("https://api.together.xyz/v1/models", "Together"),
+    "deepseek": ("https://api.deepseek.com/v1/models", "DeepSeek"),
+    "xai": ("https://api.x.ai/v1/models", "xAI"),
+    "perplexity": ("https://api.perplexity.ai/models", "Perplexity"),
+    "fireworks": ("https://api.fireworks.ai/inference/v1/models", "Fireworks"),
+    "cohere": ("https://api.cohere.com/v1/models", "Cohere"),
+}
+
 
 def _answer(provider: str, account: str, note: str, **more: Any) -> dict[str, Any]:
     from datetime import datetime, timezone
@@ -37,7 +52,6 @@ def _rate_headers(headers: Any) -> dict[str, str]:
 
 
 def _models_request(provider: str) -> tuple[str, dict[str, str]]:
-    from fichero_server.api.routes.ai.provider_keys import _BEARER_PROBE_TARGETS
     from fichero_server.llm import get_api_key
 
     key = get_api_key(provider) or ""
@@ -47,8 +61,8 @@ def _models_request(provider: str) -> tuple[str, dict[str, str]]:
         return _OPENAI_URL, {"Authorization": f"Bearer {key}"}
     if provider == "google":
         return "https://generativelanguage.googleapis.com/v1beta/models", {"x-goog-api-key": key}
-    if provider in _BEARER_PROBE_TARGETS:
-        return _BEARER_PROBE_TARGETS[provider][0], {"Authorization": f"Bearer {key}"}
+    if provider in BEARER_PROBE_TARGETS:
+        return BEARER_PROBE_TARGETS[provider][0], {"Authorization": f"Bearer {key}"}
     raise KeyError(provider)
 
 

@@ -20,6 +20,7 @@ from fichero_server.api.routes.auth.accounts import _require_owner_or_bootstrap
 # then the environment. The keychain's own reader cannot see a key the app has just supplied.
 from fichero_server.llm import get_api_key
 from fichero_server.llm.providers import get_provider_info
+from fichero_server.workflows.provider_account import BEARER_PROBE_TARGETS as _BEARER_PROBE_TARGETS
 from fichero_server.security.keychain import (
     set_api_key,
     delete_api_key,
@@ -279,20 +280,6 @@ class ConnectionTestResponse(BaseModel):
     verified: bool | None = None
 
 
-# provider_type -> (models-list URL, human label for the success message).
-# All seven speak the same OpenAI-compatible wire format for this one call —
-# `Authorization: Bearer`, GET a models list, 200/401/else — so one probe
-# function replaces seven near-identical elif blocks (#4816). URLs match the
-# bases `fichero_server.llm._OPENAI_COMPATIBLE_BASE_URLS` uses for real calls.
-_BEARER_PROBE_TARGETS: dict[str, tuple[str, str]] = {
-    "mistral": ("https://api.mistral.ai/v1/models", "Mistral"),
-    "together": ("https://api.together.xyz/v1/models", "Together"),
-    "deepseek": ("https://api.deepseek.com/v1/models", "DeepSeek"),
-    "xai": ("https://api.x.ai/v1/models", "xAI"),
-    "perplexity": ("https://api.perplexity.ai/models", "Perplexity"),
-    "fireworks": ("https://api.fireworks.ai/inference/v1/models", "Fireworks"),
-    "cohere": ("https://api.cohere.com/v1/models", "Cohere"),
-}
 
 
 async def _probe_bearer_models(
