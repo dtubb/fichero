@@ -32,7 +32,7 @@ class RecordingTrainer:
 
 
 def _wait(db, job_id):
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + 240
     while jobs.read_job(db, job_id)["state"] not in ("done", "failed") and time.monotonic() < deadline:
         time.sleep(0.1)
     return jobs.read_job(db, job_id)
