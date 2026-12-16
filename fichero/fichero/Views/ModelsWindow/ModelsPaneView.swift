@@ -11,6 +11,7 @@ struct ModelsPaneView: View {
     var ownWindow = false
     @Environment(LibraryManager.self) private var libraryManager
     @Environment(AppState.self) private var appState
+    @Environment(\.openWindow) private var openWindow
     @State private var answer = ActivityModelsAnswer()
     @State private var item: ModelsWindowModel.Item? = .usableNow
     @State private var search = ""
@@ -209,6 +210,7 @@ struct ModelsPaneView: View {
             if let store {
                 VStack(spacing: 0) {
                     if let message = store.errorMessage { Text(message).foregroundStyle(.red).padding(6) }
+                    else if let notice = store.notice { Text(notice).foregroundStyle(.secondary).padding(6) }
                     ModelCandidatesListView(store: store, list: list, search: search, item: item ?? .usableNow,
                                             expansion: $expansion, setup: libraryManager.openLibraries.first?.recipeSetupStore)
                 }
@@ -218,6 +220,7 @@ struct ModelsPaneView: View {
         case .table:
             VStack(spacing: 0) {
                 table
+                if let message = store?.errorMessage { Text(message).foregroundStyle(.red).padding(6) }
                 if item == .allModels, ReviewedNames.isShown(on: FeatureManager.shared.activeBuildTier) {
                     Divider()
                     ModelsReviewedNamesView(client: (libraryManager.openLibraries.first ?? libraryManager.globalLibrary)?.ficheroClient)
@@ -300,10 +303,14 @@ extension ModelsPaneView {
         let shown = workFilter.rows(rows)
         return ModelsTreeView(
             item: item ?? .allModels, rows: shown, selection: $selection, expansion: $expansion,
-            openProvider: { name in
-                if let row = providers?.rows.first(where: { $0.name == name }) { item = .providerPage(row.type) }
-            },
-            press: { verb, rows in Task { await store?.press(verb, rows: rows) } }
+            openProvider: openProviderPage,
+            press: { verb, rows in
+                switch verb {
+                case "Add Key…", "Open provider page": if let name = rows.first?.provider { openProviderPage(name) }
+                case "Retry": openWindow(id: ActivityWindowSelectionState.monitorWindowID)
+                default: Task { await store?.press(verb, rows: rows) }
+                }
+            }
         )
         .overlay {
             if shown.isEmpty {
@@ -351,11 +358,26 @@ extension ModelsPaneView {
         }
     }
 
+    private func openProviderPage(_ name: String) {
+        if let row = providers?.rows.first(where: { $0.name == name }) { item = .providerPage(row.type) }
+    }
+
     private var rowInspector: some View {
         Form {
             if selection.count == 1, let row = ModelsWindowModel.selectedRow(selection.first, in: rows) {
                 ForEach(ModelsWindowModel.inspectorLines(for: row), id: \.label) { line in
                     LabeledContent(line.label, value: line.value)
+                }
+                if let trained = answer.trained.first(where: { $0.id == row.id }) {
+                    LabeledContent("Trained on", value: trained.groundTruthWords)
+                } else {
+                    ForEach(ModelsWindowModel.placeLines(for: row, in: answer.places), id: \.label) { line in
+                        LabeledContent(line.label, value: line.value)
+                    }
+                }
+                if !row.usingNow.isEmpty || row.lastFailed != nil {
+                    Button("Show in Activity") { openWindow(id: ActivityWindowSelectionState.monitorWindowID) }
+                        .accessibilityIdentifier("models.inspector.show-in-activity")
                 }
             } else {
                 Text("Select a model or a place.").foregroundStyle(.secondary)
