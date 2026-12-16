@@ -307,6 +307,9 @@ struct EntityDigestContent: View {
 
                 // 4. Source Annotations (Detailed provenance)
                 provenanceSection
+
+                // 5. Suggested links (#7369): the link-suggestion model's guesses, dev tier.
+                SuggestedLinksSection(entity: entity, entityService: entityService)
             }
             .padding(32)
         }
