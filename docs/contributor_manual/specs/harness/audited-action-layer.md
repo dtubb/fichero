@@ -197,8 +197,7 @@ Earlier documents, now folded in or kept as the manual:
   it and the row ends done or failed (`fichero-server/tests/unit/api/test_routes_kg_rebuild.py`,
   `test_routes_kg_pykeen.py`, `test_routes_kg_predictions_apply.py`). The three are not undoable, each
   with its reason at its registration. Run from any other door (`POST /api/actions/invoke`, MCP,
-  AppleScript) each of the three is refused with a 409 and writes no job row and no audit row, and
-  none has an AppleScript verb
+  AppleScript) each of the three is refused with a 409 and writes no job row and no audit row
   (`test_a_job_start_action_run_from_another_door_is_refused_and_leaves_no_row`). Each route still answers with the work's result, so the request
   lasts as long as the work: training whose request returns at once is `kg.predict.training-is-a-job`
   in `kg/kg-predictions.md` (#7366), which also removes the apply route (#7365). The guard finds 0
