@@ -53,7 +53,7 @@ final class RecipesToolsSectionTests: XCTestCase {
             CategoryTools(category: "empty", displayName: "Empty", tools: []),
             CategoryTools(category: "llm", displayName: "Language", tools: [
                 tool("z", display: "Z", sortOrder: 2), tool("y", display: "Y", sortOrder: 1)
-            ]),
+            ])
         ]
         let groups = RecipeToolsSection.groups(from: categories)
         XCTAssertEqual(groups.map(\.title), ["Audio", "Language"])
