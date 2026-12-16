@@ -56,3 +56,18 @@ def test_a_bad_edit_is_refused_in_words(bare, store):
     kind = bare.put("/api/recipes/cards/edit", json={"id": CARD, "fields": {"memory_gb": "lots"}})
     assert kind.status_code == 422 and "a number" in kind.json()["detail"]
     assert cards.card_edits() == {}
+
+
+def test_a_very_long_edit_is_refused_in_words(bare, store):
+    r = bare.put("/api/recipes/cards/edit", json={"id": CARD, "fields": {"note": "x" * 5000}})
+    assert r.status_code == 422 and "too long" in r.json()["detail"]
+    assert cards.card_edits() == {}
+
+
+def test_the_list_the_rules_read_follows_the_edit_and_the_revert(bare, store):
+    before = cards.all_seed_cards()
+    assert cards.all_seed_cards() is before  # no edit file change: the same list
+    bare.put("/api/recipes/cards/edit", json={"id": CARD, "fields": {"note": "Mine"}})
+    assert cards.all_seed_cards() is not before and _seen().note == "Mine"
+    bare.delete("/api/recipes/cards/edit", params={"id": CARD})
+    assert _seen().note == next(c for c in before if c.id == CARD).note

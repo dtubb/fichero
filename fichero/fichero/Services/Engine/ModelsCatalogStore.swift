@@ -56,7 +56,7 @@ final class ModelsCatalogStore {
                 guard let id = value["model_id"] as? String else { return nil }
                 let provider = value["provider"] as? String ?? ""
                 let price = (value["price_per_page"] as? Double).map { String(format: "$%.4f per page", $0) }
-                return ProviderCard(id: "\(provider)|\(id)", name: value["full_name"] as? String ?? id, provider: provider,
+                return ProviderCard(id: "\(provider)|\(id)", name: value["name"] as? String ?? id, provider: provider,
                                     price: price, usableWords: value["usable_words"] as? String ?? "",
                                     usable: value["usable"] as? Bool ?? false)
             }
@@ -90,7 +90,7 @@ final class ModelsCatalogStore {
         guard await put(cardId, fields) else { return }
         undoManager?.registerUndo(withTarget: self) { store in
             Task { @MainActor in
-                if before.isEmpty { await store.revertNow(cardId) } else { _ = await store.put(cardId, before.mapValues { $0 as Any }) }
+                if before.isEmpty { await store.revertNow(cardId) } else { _ = await store.put(cardId, Self.fields(before)) }
             }
         }
         undoManager?.setActionName("Edit Card")
@@ -102,7 +102,7 @@ final class ModelsCatalogStore {
         await revertNow(cardId)
         guard !before.isEmpty else { return }
         undoManager?.registerUndo(withTarget: self) { store in
-            Task { @MainActor in _ = await store.put(cardId, before.mapValues { $0 as Any }) }
+            Task { @MainActor in _ = await store.put(cardId, Self.fields(before)) }
         }
         undoManager?.setActionName("Revert Card")
     }
@@ -134,6 +134,14 @@ final class ModelsCatalogStore {
             }
         } catch {
             if !error.isCancellationError { errorMessage = "Could not revert the card: \(error.localizedDescription)" }
+        }
+    }
+
+    /// The engine's values for the words a card's edit was read back as: a list field a list, a number field a number, so the
+    /// PUT that undoes an edit is accepted (a field whose words are not a number is left out).
+    nonisolated static func fields(_ words: [String: String]) -> [String: Any] {
+        words.reduce(into: [:]) { result, pair in
+            if let value = ModelsCardEditSection.value(pair.key, typed: pair.value) { result[pair.key] = value }
         }
     }
 
