@@ -435,10 +435,16 @@ values alone; never a batch rewrite of a person's work.
   `upsert_entity` with a page scope, the list rows and table cells read the entity routes, and a
   migration turns each existing artifact's names into page-scoped PROPOSALS once, then retires
   the artifact and the app store that reads it (owner ruling 2026-10-29).
-- `kg.one.mention-is-the-link` — **[GAP]** (#5488, #4932, #1562) a name's tie to a page is one
+- `kg.one.mention-is-the-link` — **[PARTIAL]** (#5488, #4932, #1562) a name's tie to a page is one
   record, the mention on a segment stretch; `source_document_ids` is derived from the mentions;
   a claim's `entity_ids` is the names whose mention lies within the claim's span, computed by
   the engine, never the alias scan; the done-check counts pages by the mentions a run wrote.
+  Built: `knowledge/mentions.py` (`sync_source_documents` run by the mention writer, `mention.repoint` and
+  `mention.respan`; `entities_mentioned_in` read when a section's statements are written); the alias scan helpers stay for their own tests, no claim write reads them.
+  Not built: the done-check still counts pages from `source_document_ids` and attribution (`recipes/done.py`
+  `pages_with_names`), not from the mentions a run wrote; and `source_document_ids` is a cache that keeps pages
+  already listed (`sync_source_documents` adds, and drops only a repointed page), not purely derived. Tests: fichero-server/tests/unit/kg/test_mention_is_the_one_link.py,
+  fichero-server/tests/unit/kg/test_entity_ids_from_mentions_not_alias_scan.py.
 - `kg.one.mention-links-segments-and-translations` — **[GAP]** (#5488; owner 2026-11-11: "link from an entity to the segments, or even the entity to the translation". Code: `KnowledgeClaim` anchors to a document and character offsets; its `source_segment_id` is not a Segment id; no mention row keys a segment or a reading) a mention names the segments it lies on (ordered segment ids with character ranges in each one's reading) and may lie on a TRANSLATION reading, resolved to source segments through `reading_alignments` (`source.editor.translation-aligned-by-clause-to-line-ranges`, #6463); the entity's page lists its mentions with the segment's picture, and a click selects the segment everywhere. *Test:* `test_mention_links_segments_and_translations.py` (not yet written).
 - `kg.one.names-not-aliases` — **[GAP]** (#1688) `names` (each form with language and script)
   is the record of a name's forms; `aliases` is derived from it until it is dropped; adding or
