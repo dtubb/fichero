@@ -148,8 +148,10 @@ extension PreviewMarkupToolsRow {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(armed ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
-            .help("\(name) — drag over the selected segments to grow or shrink them along one axis (\(vertical ? "V" : "H"))")
-            .accessibilityLabel(name)
+            .help(vertical
+                ? "Expand Vertically — drag over the selected segments to grow or shrink them vertically (V)"
+                : "Expand Horizontally — drag over the selected segments to grow or shrink them horizontally (H)")
+            .accessibilityLabel(vertical ? "Expand Vertically" : "Expand Horizontally")
             .accessibilityIdentifier("segmentEditor.tool.\(vertical ? "expandVertically" : "expandHorizontally")")
         }
     }
