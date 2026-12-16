@@ -14,11 +14,12 @@ from pathlib import Path
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
+from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.api.auth import request_actor
 from fichero_server.api.main import whole_library_reader_only, get_library_database_for_write
-from fichero_server.api.routes.kg import long_job
 from fichero_server.db import Database
+from fichero_server.knowledge import long_job
+from fichero_server.knowledge.long_job import RebuildRequest
 
 logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/kg")
@@ -33,19 +34,6 @@ router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/k
 # reset, when it exists, is an audited `kg.reset` action that touches only
 # machine-made/uncurated rows by default, snapshots first, is confirmable
 # and undoable as one step, and is owner-only in a shared library.
-
-
-class RebuildRequest(BaseModel):
-    """Toggle which derived stores get refreshed."""
-    vectors: bool = True
-    triples: bool = True
-
-
-# Not undoable: the derived stores are rebuilt from the canonical rows, which the rebuild does not change.
-@action("kg.rebuild", RebuildRequest, domains=["job"], undoable=False)
-def _action_start_rebuild(db: Database, params: RebuildRequest, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
-    """Start a rebuild of the derived stores: the job's row and the audit row that names it (`long_job`)."""
-    return long_job.start(db, long_job.REBUILD_KIND, "kg", params)
 
 
 class RebuildResponse(BaseModel):

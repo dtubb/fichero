@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from fichero_server.actions.registry import ActionContext
 from fichero_server.actions.undo import undo_set
 from fichero_server.api.routes.kg import pykeen as routes
+from fichero_server.knowledge import prediction_verdict
 from fichero_server.knowledge.pykeen_inference import (
     PredictionResult, PredictionType, PyKEENInference, StoredPrediction, TrainingResult, TrainingStatus,
 )
@@ -97,7 +98,7 @@ def test_a_verdict_on_a_stored_prediction_writes_one_audit_row_that_holds_it(db,
     """audit.every-mutating-route-uses-the-registry (#4831): the verdict and notes are on the ActionAudit row, with the actor."""
     inference = PyKEENInference()
     inference.store_prediction(_prediction())
-    monkeypatch.setattr(routes, "get_inference", lambda: inference)
+    monkeypatch.setattr(prediction_verdict, "get_inference", lambda: inference)
     before = len(db.all(ActionAudit))
 
     answered = _verify(db, "prediction-1", True, "reviewed")
@@ -114,7 +115,7 @@ def test_a_verdict_on_a_stored_prediction_writes_one_audit_row_that_holds_it(db,
 def test_undoing_a_verdict_puts_the_earlier_verdict_and_notes_back(db, monkeypatch):
     inference = PyKEENInference()
     inference.store_prediction(_prediction())
-    monkeypatch.setattr(routes, "get_inference", lambda: inference)
+    monkeypatch.setattr(prediction_verdict, "get_inference", lambda: inference)
     _verify(db, "prediction-1", True, "reviewed")
     _verify(db, "prediction-1", False, None)  # no notes: the earlier notes stay, as the route always did
     second = max((row for row in db.all(ActionAudit) if row.action_name == "pykeen.verify_prediction"), key=lambda row: row.created_at)
@@ -127,7 +128,7 @@ def test_undoing_a_verdict_puts_the_earlier_verdict_and_notes_back(db, monkeypat
 
 
 def test_a_verdict_on_an_unknown_prediction_is_404_and_writes_no_row(db, monkeypatch):
-    monkeypatch.setattr(routes, "get_inference", lambda: PyKEENInference())
+    monkeypatch.setattr(prediction_verdict, "get_inference", lambda: PyKEENInference())
     before = len(db.all(ActionAudit))
 
     with pytest.raises(HTTPException) as caught:

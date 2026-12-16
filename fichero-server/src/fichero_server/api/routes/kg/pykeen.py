@@ -12,8 +12,9 @@ from pydantic import BaseModel
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
 from fichero_server.api.auth import request_actor
 from fichero_server.api.main import whole_library_reader_only, get_library_database, get_library_database_for_write
-from fichero_server.api.routes.kg import long_job
 from fichero_server.db import Database
+from fichero_server.knowledge import long_job
+from fichero_server.knowledge.prediction_verdict import VerifyPredictionRequest
 from fichero_server.knowledge.pykeen_inference import (
     StoredPrediction,
     TrainingResult,
@@ -42,19 +43,6 @@ class TrainResponse(BaseModel):
     path: str
     trained: bool
     reason: str | None = None
-
-
-class TrainParams(BaseModel):
-    model: str = "TransE"
-    embedding_dim: int = 64
-    num_epochs: int = 50
-
-
-# Not undoable: training writes a model file beside the project and no library row.
-@action("pykeen.train", TrainParams, domains=["job"], undoable=False)
-def _action_start_training(db: Database, params: TrainParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
-    """Start a link-model training: the job's row and the audit row that names it (`long_job`)."""
-    return long_job.start(db, long_job.TRAIN_KIND, params.model, params)
 
 
 @router.post(
@@ -155,11 +143,6 @@ async def predict(
 class DeleteModelResponse(BaseModel):
     deleted: bool
     model_id: str
-
-
-class VerifyPredictionRequest(BaseModel):
-    verified: bool
-    notes: str | None = None
 
 
 class PredictionReviewDecision(BaseModel):
@@ -354,59 +337,6 @@ async def get_stored_prediction(prediction_id: str) -> StoredPrediction:
     if prediction is None:
         raise HTTPException(status_code=404, detail=f"Prediction {prediction_id} not found")
     return prediction
-
-
-class VerifyPredictionParams(VerifyPredictionRequest):
-    prediction_id: str
-
-
-class RestorePredictionParams(BaseModel):
-    """Params for `pykeen.restore_prediction`: the stored prediction as it was, the idiom of `pykeen.restore_review`."""
-
-    snapshot: dict
-
-
-@action("pykeen.restore_prediction", RestorePredictionParams, domains=["claim"], undoable=False)
-def _action_restore_prediction(
-    db: Database, params: RestorePredictionParams, ctx: ActionContext
-) -> tuple[dict, ChangeSpec]:
-    restored = StoredPrediction.model_validate(params.snapshot)
-    get_inference().store_prediction(restored)
-    after = restored.model_dump(mode="json")
-    return after, ChangeSpec(domains=["claim"], target_ids=[restored.prediction_id], after=after)
-
-
-def _invert_verify_prediction(
-    before: dict | None, after: dict | None, ctx: ActionContext
-) -> tuple[str, dict] | None:
-    if not before:
-        return None
-    return ("pykeen.restore_prediction", {"snapshot": before})
-
-
-@action(
-    "pykeen.verify_prediction",
-    VerifyPredictionParams,
-    domains=["claim"],
-    undoable=True,
-    invert=_invert_verify_prediction,
-)
-def _action_verify_prediction(
-    db: Database, params: VerifyPredictionParams, ctx: ActionContext
-) -> tuple[dict, ChangeSpec]:
-    """A person's verdict and notes on a stored prediction. The prediction lives in the PyKEEN inference store the engine
-    process holds, not in the library; its audit row holds the verdict before and after."""
-    inference = get_inference()
-    prediction = inference.get_prediction(params.prediction_id)
-    if prediction is None:
-        raise HTTPException(status_code=404, detail=f"Prediction {params.prediction_id} not found")
-    before = prediction.model_dump(mode="json")
-    prediction.verified = params.verified
-    if params.notes:
-        prediction.notes = params.notes
-    inference.store_prediction(prediction)
-    after = prediction.model_dump(mode="json")
-    return after, ChangeSpec(domains=["claim"], target_ids=[prediction.prediction_id], before=before, after=after)
 
 
 @router.patch(

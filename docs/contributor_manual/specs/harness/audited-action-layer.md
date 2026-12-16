@@ -192,7 +192,7 @@ Earlier documents, now folded in or kept as the manual:
   (`fichero-server/tests/unit/api/test_routes_kg_pykeen.py`,
   `test_undoing_a_verdict_puts_the_earlier_verdict_and_notes_back`). `rebuild_kg`, `train` and
   `apply_prediction_run` start the job-shaped actions `kg.rebuild`, `pykeen.train` and
-  `kg.predictions.apply` (`api/routes/kg/long_job.py`). The action writes the job's row and the audit
+  `kg.predictions.apply` (`knowledge/long_job.py`). The action writes the job's row and the audit
   row that holds the job id and the request, in one transaction; the route then does the work outside
   it and the row ends done or failed (`fichero-server/tests/unit/api/test_routes_kg_rebuild.py`,
   `test_routes_kg_pykeen.py`, `test_routes_kg_predictions_apply.py`). The three are not undoable, each

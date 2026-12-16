@@ -18,11 +18,11 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
+from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.api.auth import request_actor
 from fichero_server.api.main import whole_library_reader_only, get_library_database, get_library_database_for_write
-from fichero_server.api.routes.kg import long_job
 from fichero_server.db import Database
+from fichero_server.knowledge import long_job
 from fichero_server.models.knowledge import (
     ClaimRelationType,
     KnowledgeClaim,
@@ -197,19 +197,6 @@ def list_prediction_runs(
         runs = [r for r in runs if r.status == status]
     runs.sort(key=lambda r: r.trained_at, reverse=True)
     return KGPredictionListResponse(items=runs[:limit], count=len(runs[:limit]))
-
-
-class ApplyPredictionRunParams(BaseModel):
-    run_id: str
-    min_confidence: float = 0.7
-    max_links: int = 100
-
-
-# Not undoable: the job saves the links after this row is written, so the row holds no list of them to take back.
-@action("kg.predictions.apply", ApplyPredictionRunParams, domains=["job"], undoable=False)
-def _action_start_apply(db: Database, params: ApplyPredictionRunParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
-    """Start the applying of a prediction run: the job's row and the audit row that names it (`long_job`)."""
-    return long_job.start(db, long_job.APPLY_KIND, params.run_id, params)
 
 
 @router.post("/{run_id}/apply", response_model=ApplyPredictionsResponse)

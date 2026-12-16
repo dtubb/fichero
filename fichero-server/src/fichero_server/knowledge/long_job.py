@@ -23,7 +23,7 @@ from typing import Iterator
 
 from pydantic import BaseModel
 
-from fichero_server.actions.registry import ActionRefused, ChangeSpec
+from fichero_server.actions.registry import ActionContext, ActionRefused, ChangeSpec, action
 from fichero_server.db import Database
 
 REBUILD_KIND = "kg-rebuild"
@@ -80,3 +80,42 @@ def running(db: Database, kind: str, job_id: str) -> Iterator[None]:
         jobs.end_own_row(db, job_id, "failed", jobs.failed_reason(kind, exc))
         raise
     jobs.end_own_row(db, job_id, "done")
+
+
+class RebuildRequest(BaseModel):
+    """Toggle which derived stores get refreshed."""
+    vectors: bool = True
+    triples: bool = True
+
+
+# Not undoable: the derived stores are rebuilt from the canonical rows, which the rebuild does not change.
+@action("kg.rebuild", RebuildRequest, domains=["job"], undoable=False)
+def _action_start_rebuild(db: Database, params: RebuildRequest, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    """Start a rebuild of the derived stores: the job's row and the audit row that names it (`long_job`)."""
+    return start(db, REBUILD_KIND, "kg", params)
+
+
+class TrainParams(BaseModel):
+    model: str = "TransE"
+    embedding_dim: int = 64
+    num_epochs: int = 50
+
+
+# Not undoable: training writes a model file beside the project and no library row.
+@action("pykeen.train", TrainParams, domains=["job"], undoable=False)
+def _action_start_training(db: Database, params: TrainParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    """Start a link-model training: the job's row and the audit row that names it (`long_job`)."""
+    return start(db, TRAIN_KIND, params.model, params)
+
+
+class ApplyPredictionRunParams(BaseModel):
+    run_id: str
+    min_confidence: float = 0.7
+    max_links: int = 100
+
+
+# Not undoable: the job saves the links after this row is written, so the row holds no list of them to take back.
+@action("kg.predictions.apply", ApplyPredictionRunParams, domains=["job"], undoable=False)
+def _action_start_apply(db: Database, params: ApplyPredictionRunParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    """Start the applying of a prediction run: the job's row and the audit row that names it (`long_job`)."""
+    return start(db, APPLY_KIND, params.run_id, params)
