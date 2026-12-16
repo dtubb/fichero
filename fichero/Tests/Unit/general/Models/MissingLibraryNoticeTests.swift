@@ -52,4 +52,16 @@ struct MissingLibraryNoticeTests {
         let notice = MissingLibraryNotice()
         #expect(notice.message(for: "/Libraries/Gone.fichero").contains("was moved or deleted"))
     }
+
+    @Test("Look Again on the first of two missing libraries postpones only that one: the second's alert shows")
+    func lookAgainKeepsTheNextAlert() {
+        let first = "/Volumes/NoSuchDriveOne/Libraries/A.fichero"
+        let second = "/Volumes/NoSuchDriveTwo/Libraries/B.fichero"
+        let notice = MissingLibraryNotice()
+        notice.report(first)
+        notice.report(second)
+        notice.lookAgainFromAlert()
+        #expect(notice.postponed == [first])
+        #expect(notice.current == second && notice.isShowing)
+    }
 }

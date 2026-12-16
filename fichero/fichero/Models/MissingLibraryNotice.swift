@@ -71,6 +71,14 @@ final class MissingLibraryNotice {
         if let path = current { postponed.insert(path) }
     }
 
+    /// The alert's Look Again: look, then postpone only the library the alert was about, and only if it is still missing,
+    /// so a library that opened does not leave the next one's alert postponed.
+    func lookAgainFromAlert() {
+        let asked = current
+        lookAgain()
+        if let asked, paths.contains(asked) { postponed.insert(asked) }
+    }
+
     #if os(macOS)
     private var mountObserver: NSObjectProtocol?
 
@@ -138,10 +146,7 @@ extension View {
         ) {
             if let path = MissingLibraryNotice.shared.current,
                case .driveNotConnected = MissingLibraryNotice.shared.cause(of: path) {
-                Button("Look Again") {
-                    MissingLibraryNotice.shared.lookAgain()
-                    MissingLibraryNotice.shared.postpone()
-                }
+                Button("Look Again") { MissingLibraryNotice.shared.lookAgainFromAlert() }
                 Button("Later", role: .cancel) { MissingLibraryNotice.shared.postpone() }
             } else {
                 #if os(macOS)
