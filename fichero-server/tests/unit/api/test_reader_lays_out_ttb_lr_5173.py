@@ -14,7 +14,6 @@ not a skip: without it nothing below was checked.
 
 from __future__ import annotations
 
-import json
 import shutil
 
 import pytest
