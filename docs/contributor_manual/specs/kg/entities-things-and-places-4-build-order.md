@@ -30,10 +30,10 @@ two lanes (R1), the engine lane and the app lane each take the next row whose wa
 
 **Alpha has no fixed date** (R22). **Alpha 1** ships when the first taxonomy and knowledge screens are in the app:
 kinds (row 12), cards (row 22), the paragraph (row 23) and Suggested (row 25: the suggestions already built, R39). **Rows 22.1 to
-22.73 were added on 2026-12-15, after the critical review, and sit above the paragraph** (R43): they are what
+22.80 were added on 2026-12-15, after the critical review, and sit above the paragraph** (R43): they are what
 makes a statement worth reading as prose. They are numbered under 22 so that no other row's number, and no
 sentence of this spec that cites one, changes. Row 23 still waits for nothing: the Reader's wiring is built early
-and shows whatever the engine gives, which improves as rows 22.1 to 22.73 land; it is not a claim that the
+and shows whatever the engine gives, which improves as rows 22.1 to 22.80 land; it is not a claim that the
 paragraph is right before they do. The builder runs them in nine lanes (the checks, the gold set, the
 translation, the recipe's two halves and the views' two halves beside the extraction and the paragraph), each taking the next row whose waits are met. The rest of Alpha
 follows in two more cuts, and **rights come before anything leaves** (R25): rows 27 to 32 are above the first
@@ -137,6 +137,13 @@ export (row 37).
 | 22.71 | The Graph Health page: what an existing graph holds, what fails which check, and what waits undecided, with Run Again | Step 11.81 here (#8013) | 22.36, 22.70 | "18 statements over 14 of 858 pages; 11 have a date as their subject; 6 proposals were never decided" |
 | 22.72 | One view-data endpoint for each built-in view, one JSON shape each, cached and recomputed when the graph changes; the who-did-what matrix and the flow of kinds through acts | Step 11.82 here (#8015) | 22.35 |  |
 | 22.73 | Read the Graph in the app, first the network with its entity panel: every statement of the selected entity, with folio and quote, opening the page | Step 11.83 here (#8016) | 22.72 | click a name in the network and read everything the sources say of it, each line one click from its page |
+| 22.74 | What prose needs of the shape: gender only from the source's words, name parts and a short form, a reading beside a garbled span, an inherited date range, and generic groups marked | Step 11.85 here (#8018) | 22.1, 22.12, 22.15 |  |
+| 22.75 | A biography of any entity, made from the graph in sentences: by document in date order, each sentence with its source number, attributed, and quoting the source where no phrase fits | Step 11.86 here (#4750) | 22.1, 22.24 | a page a historian can read and check: who she was called, what each document says of her, with whom she appears, and the list of sources |
+| 22.76 | The biography at the head of every entity's page, with a language switch, every sentence opening its source, and Copy and export as Markdown, DOCX and TEI | Step 11.87 here (#8019) | 22.75 | open a person and read their life as the documents tell it; copy it into a chapter with its notes |
+| 22.77 | A graph-fix proposal is checked before anyone sees it: its evidence is a verbatim slice of the page, its operation is one of the list, and what it names exists | Step 11.88 here (#8020) | 22.3 |  |
+| 22.78 | Render, review, repair: a review model reads each deterministic output beside its pages, and every finding caused by the graph becomes a typed, evidenced fix proposal in the review queue | Step 11.89 here (#8021) | 22.30, 22.42, 22.47, 22.75, 22.77 | reading a biography shows that two estates are one and that a sale has no buyer; the graph is offered both fixes, with the words that prove them |
+| 22.79 | Graph-fix proposals in the app: in the review queue with their evidence and the sentence that prompted them, the Review Outputs stage in the Recipe Designer, and the setting for accepting them | Step 11.90 here (#8022) | 22.31, 22.48, 22.78 | "Merge these two estates? Both are 'the hacienda of … and its annex'; f. 28v and f. 57r" with Accept |
+| 22.80 | A flagged sentence of a biography or a paragraph carries a mark: click it for the finding, the source's words and the proposed fix, accept or reject there, and the text is drawn again; Check This Biography; the Overview shows how much has been reviewed | Step 11.91 here (#8023) | 22.76, 22.78 | reading a biography, a historian fixes the graph without leaving the page |
 | 23 | **The paragraph** drawn in the Reader | `kg/kg-paragraph-realisation.md` Step 4.1 (#4838); its Steps 1.1 to 1.3 are built (#6846, #6835, #6836 closed). The Reader's wiring: it draws whatever the engine gives | nothing | an entity read as prose, every clause opening its statement |
 | 24 | A link is a proposal with reasons; the person decides | `kg/people-and-lives.md` Step 1.3 (#7003) | 9 | "are these two the same" is a decision |
 | 25 | **Suggested** in the Inspector, showing the suggestions that are built (R39) | Step 1.14 here | nothing | a likely link or fact, labelled as a suggestion, decided where the entity is |
@@ -979,10 +986,10 @@ script that is neither Latin nor Arabic where the step reads text. Engine before
 built beside the extraction (11.1, 11.9 to 11.13, 11.15 to 11.17, 11.19, 11.20) and the paragraph and app steps
 (11.2, 11.8, 11.14, 11.22, 11.24, 11.26); the recipe's stages and their pages in the Recipe Designer (11.27 to
 11.31) follow the checks and the review; the views (11.32 to 11.39, "Making sense of it: views") follow the first
-extraction. Steps 11.40 to 11.84 are the fifth pass: a statement's versions (11.40, 11.41), the taxonomy in
+extraction. Steps 11.40 to 11.91 are the fifth pass: a statement's versions (11.40, 11.41), the taxonomy in
 extraction (11.42 to 11.44, 11.68), the deterministic outputs (11.45 to 11.59), the automatic run, the folder's
 Overview and the one review queue (11.60 to 11.67), more of the graph (11.69 to 11.78) the structural
-predictions (11.79) the health of a graph that exists (11.80, 11.81) and the two built-in sets of views (11.82 to 11.84).
+predictions (11.79) the health of a graph that exists (11.80, 11.81) the two built-in sets of views (11.82 to 11.84) the biography (11.85 to 11.87) and render, review, repair (11.88 to 11.91).
 
 #### Step 11.1 — The statement shape: evidence and reading, roles in an event, who says so, modality, a denial, the date as written (#7937)
 - Behaviours: `etp.statement.evidence-and-reading-are-two-layers`, `etp.statement.an-event-with-roles-is-the-shape`, `etp.statement.who-says-so-is-a-named-field`, `etp.statement.modality-is-its-own-value`, `etp.statement.a-denial-is-kept-and-is-not-a-rejection`
@@ -1649,3 +1656,59 @@ App (R49). Native SwiftUI (a graph canvas and Swift Charts), not a web view. Alp
 - Size: M
 
 App (R49), on Step 11.82's data; native. If the seven exceed the step, ship page-and-statements and the matrix first and say so in DONE.
+
+#### Step 11.85 — What prose needs of the shape: gender only from the source's words, name parts and a short form, a reading beside a garbled span, an inherited date range, and generic groups marked (#8018)
+- Behaviours: `etp.statement.gender-is-recorded-only-from-the-sources-words`, `etp.statement.names-have-parts-and-a-short-form`, `etp.statement.a-garbled-span-has-a-reading-beside-it`, `etp.statement.an-undated-document-inherits-a-range-marked-inherited`, `etp.statement.a-generic-group-is-kept-and-marked`
+- Tests: test_shape_for_prose.py
+- Depends on: 11.1, 11.12, 11.15
+- Size: M
+
+Fichero Server (R50; five lessons of the biography prototype). Fields on entities, spans and documents; the extraction and review prompts fill them.
+
+#### Step 11.86 — A biography of any entity, made from the graph in sentences: by document in date order, each sentence with its source number, attributed, and quoting the source where no phrase fits (#4750)
+- Behaviours: `etp.out.a-biography-is-made-from-the-graph`, `etp.out.a-category-summary-for-a-class-of-things`
+- Tests: test_biography_renderer.py, test_category_summary.py
+- Depends on: 11.1
+- Size: M
+
+Also waits for `kg/kg-paragraph-realisation.md` Step 2.1 (Alpha row 22.24). Fichero Server (R50). On the paragraph renderer and its language tables (`kg/kg-paragraph-realisation.md`; `kg/people-and-lives.md` owns the life page); no model. Owned by #4750 (`kg.read.biography`, `kg/kg-readable-representation.md`): a biography route and `EntityDigestView` exist (#1352) and are built on, not replaced; #5008 (a date where the subject should be) is fixed by reading roles.
+
+#### Step 11.87 — The biography at the head of every entity's page, with a language switch, every sentence opening its source, and Copy and export as Markdown, DOCX and TEI (#8019)
+- Behaviours: `etp.screen.the-biography-heads-the-entity-page`
+- Tests: KGBiographyEntityPageTests.swift
+- Depends on: 11.86
+- Size: M
+
+App (R50), on Step 11.86. Alpha 1 shows it, beside the network's entity panel (Step 11.83) where that has landed.
+
+#### Step 11.88 — A graph-fix proposal is checked before anyone sees it: its evidence is a verbatim slice of the page, its operation is one of the list, and what it names exists (#8020)
+- Behaviours: `etp.extract.a-graph-fix-proposal-is-checked-before-it-is-shown`
+- Tests: test_graph_fix_proposal_checks.py
+- Depends on: 11.3
+- Size: S
+
+Fichero Server (R51). The proposal record and its deterministic validation; the loop that makes proposals is Step 11.89.
+
+#### Step 11.89 — Render, review, repair: a review model reads each deterministic output beside its pages, and every finding caused by the graph becomes a typed, evidenced fix proposal in the review queue (#8021)
+- Behaviours: `etp.recipe.outputs-are-reviewed-and-findings-become-graph-fixes`
+- Tests: test_render_review_repair_loop.py
+- Depends on: 11.88, 11.86, 11.27, 11.40, 11.65
+- Size: M
+
+Fichero Server (R51). A recipe stage, "Review outputs", after Extract and Review, part of the default automatic run (R48). Generic: no rule for any corpus.
+
+#### Step 11.90 — Graph-fix proposals in the app: in the review queue with their evidence and the sentence that prompted them, the Review Outputs stage in the Recipe Designer, and the setting for accepting them (#8022)
+- Behaviours: `etp.screen.graph-fix-proposals-are-seen-and-decided`
+- Tests: KGGraphFixProposalsTests.swift
+- Depends on: 11.89, 11.66, 11.28
+- Size: M
+
+App (R51), on Step 11.89, in the queue of Step 11.66 and the Designer pages of Step 11.28.
+
+#### Step 11.91 — A flagged sentence of a biography or a paragraph carries a mark: click it for the finding, the source's words and the proposed fix, accept or reject there, and the text is drawn again; Check This Biography; the Overview shows how much has been reviewed (#8023)
+- Behaviours: `etp.screen.a-flagged-sentence-is-fixed-where-it-is-read`
+- Tests: KGOutputMarksInlineTests.swift
+- Depends on: 11.89, 11.87
+- Size: M
+
+App (R51), on Step 11.89 and the biography of Step 11.87. Alpha 1 shows the marks on biographies.

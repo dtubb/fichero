@@ -1492,7 +1492,7 @@ Each is a contradiction or a gap found while putting the specs together, or by t
     per clause" with "other adverbials into qualifiers"; the statement has no place for a role or a second
     participant, while `kg.card.transaction-is-an-event-with-roles` (Alpha row 53) says a sale is an event with
     roles. The extractor and its gold set would have been built to a shape the plan replaces. *Fixed (R43):*
-    the shape is written first (Step 11.1) and everything else in rows 22.1 to 22.73 is built to it.
+    the shape is written first (Step 11.1) and everything else in rows 22.1 to 22.80 is built to it.
 27. **Four homes for "who says so", and none used.** The record has `speaker_*`, `attribution_chain`,
     `claim_speaker` and `scribe_name`; the extractor folded reported, hedged and speculated into "tentative",
     and the paragraph read "tentative" as doubt ("apparently"), which hides the speaker. *Fixed:*
@@ -1513,7 +1513,7 @@ Each is a contradiction or a gap found while putting the specs together, or by t
     statement). *Fixed:* `etp.lang.one-design-for-translation`; #7825 is the label, the gloss and the Reader's
     toggle, on #7162's design.
 32. **Three of the four issues were in no row of the order,** so Alpha 1 would have shipped the paragraph the
-    owner had just rejected over the triples the owner had just rejected. *Fixed:* rows 22.1 to 22.73.
+    owner had just rejected over the triples the owner had just rejected. *Fixed:* rows 22.1 to 22.80.
 33. **The first answer to the review was rules for each genre; the owner ruled against it.** The review
     proposed formulae for each kind of document as the free tier. *Ruled (R43):* no; a model extracts, a
     model reviews, genres are guidance on an open list, and code checks only what is true of every source.
