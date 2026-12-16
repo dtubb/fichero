@@ -234,7 +234,7 @@ the tool's category.
 
 ### D. Where a person meets a tool
 
-- `recipe-tools.surface.tools-section-and-page` — **[OK]** (#6052) the Recipes window's sidebar has a Tools section
+- `recipe-tools.surface.tools-section-and-page` — **[PARTIAL]** (#6052) the Recipes window's sidebar has a Tools section
   listing every tool the build offers, in its groups, and a tool's page shows its name, one sentence, ingredients,
   what it makes, the kind of model it needs with the models that fit, its release state and its own instructions; all
   of it read from the tools answers, with no table of tools in the app. No pane of the main window lists tools.
@@ -288,7 +288,7 @@ source view for audio and video (`source/audio-and-video-sources.md`).
 
 #### Step 3.1 — The Tools section and a tool's page (#6052)
 - Behaviours: `recipe-tools.surface.tools-section-and-page`
-- Tests: RecipesToolsSectionTests (fichero/Tests/Unit/general/Views/Workflow/, to write)
+- Tests: RecipesToolsSectionTests (fichero/Tests/Unit/general/Views/Workflow/)
 - Depends on: 2.1, 2.2
 - Size: M
 
