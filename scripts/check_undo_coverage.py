@@ -81,12 +81,6 @@ NON_UNDO_MUTATIONS = {
     "POST /api/images/batch-prepare/preview": (
         "a read: it renders three pages with the correction applied and writes no row, so there is nothing to undo; the "
         "write is image.batch_prepare, which is audited and undone from its audit row"),
-    "POST /api/hpc/clusters/{cluster_id}/key/replace": (
-        "a security action, audited, not undone by Edit › Undo: it makes a second key beside the first and the old key "
-        "stays in use (crypto.ssh.replace-key, #5238)"),
-    "POST /api/hpc/clusters/{cluster_id}/key/replace/confirm": (
-        "a security action, audited, not undone by Edit › Undo: the old key is removed only after the new one logged "
-        "in, so taking it back would lock the person out (crypto.ssh.replace-key, #5238)"),
 }
 
 
