@@ -4212,7 +4212,7 @@ Fichero Server (#7973; `kg/ontological-layer.md`, "The entity taxonomy, in one p
 #### Step 11.43 — Starter trees offered from a published vocabulary: branches of the Getty AAT's Objects facet, picked, renamed, pruned and extended by the person (#7983)
 - Behaviours: `etp.taxonomy.starter-trees-from-a-vocabulary-are-offered`
 - Tests: test_starter_trees_from_a_vocabulary.py, StarterTreesOfferTests.swift
-- Depends on: nothing
+- Depends on: 
 - Size: M
 
 Fichero Server and app (#7973, part 2). On the starter trees of `../source/structured-data.md` Step 2.6 (R29). A pinned snapshot ships as data; the live Getty adapter is Step 6.4.
@@ -4220,10 +4220,10 @@ Fichero Server and app (#7973, part 2). On the starter trees of `../source/struc
 #### Step 11.44 — Proposed memberships and model-made categories reviewed in bulk: accept, rename, merge, move or delete, many at once, each opening its words (#7984)
 - Behaviours: `etp.screen.proposed-memberships-and-categories-are-reviewed-in-bulk`
 - Tests: MembershipsBulkReviewTests.swift
-- Depends on: 11.42, 11.68
+- Depends on: 11.42
 - Size: M
 
-App (#7973, part 4, and R47); accepted and refused memberships are training rows (`proto.taxonomy.accepted-memberships-are-training-rows`). The same rows appear in the one review queue (Step 11.66).
+Also waits for Step 11.68, which has the later number (Alpha row 22.54 waits for rows 22.51 and 22.52). App (#7973, part 4, and R47); accepted and refused memberships are training rows (`proto.taxonomy.accepted-memberships-are-training-rows`). The same rows appear in the one review queue (Step 11.66).
 
 #### Step 11.45 — Indexes of persons, places, things and subjects, with folio references and the variants of each name grouped (#7985)
 - Behaviours: `etp.out.indexes`
