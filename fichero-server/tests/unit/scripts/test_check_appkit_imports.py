@@ -109,3 +109,13 @@ def test_no_reason_is_pasted_across_the_allowlist():
     counts = Counter(_mod.KNOWN_VIOLATIONS.values())
     pasted = {reason: n for reason, n in counts.items() if n > 1 and "looks removable" not in reason}
     assert pasted == {}, pasted
+
+
+def test_main_refuses_a_waiver_with_no_reason(monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(_mod, "KNOWN_VIOLATIONS", {"some::key": " "})
+    monkeypatch.setattr(sys, "argv", ["check_appkit_imports.py"])
+    with pytest.raises(SystemExit) as exc:
+        _mod.main()
+    assert exc.value.code == 1
