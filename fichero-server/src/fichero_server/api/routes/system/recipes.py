@@ -1686,11 +1686,11 @@ class ProviderModelSearch(BaseModel):
 async def provider_model_candidates(q: str = "") -> ProviderModelSearch:
     """The window's search over the model lists of the cloud providers that are set up (`models.search.includes-provider-catalogs`,
     OpenRouter first): cards with provider, price per page and Usable ("Needs a key at OpenRouter" with no key)."""
-    from fichero_server.api.routes.ai.provider_models import _live_openrouter_models
+    from fichero_server.api.routes.ai.provider_models import live_openrouter_models
     from fichero_server.recipes.provider_search import search_provider_catalogs
     from fichero_server.security.provider_keys import has_api_key
 
-    found = await search_provider_catalogs(q, {"openrouter": ("OpenRouter", _live_openrouter_models)}, has_api_key)
+    found = await search_provider_catalogs(q, {"openrouter": ("OpenRouter", live_openrouter_models)}, has_api_key)
     return ProviderModelSearch(**found)
 
 
@@ -2158,7 +2158,7 @@ async def get_project_setup(db: Database = Depends(get_library_database)) -> Pro
 
 def _project_setup_view(db: Database) -> ProjectSetupView:
     from fichero_server.recipes.project import read_start
-    from fichero_server.recipes.start import plan_start, step_names
+    from fichero_server.recipes.start import plan_start
 
     library = _library(db)
     setup = read_project_setup(library)

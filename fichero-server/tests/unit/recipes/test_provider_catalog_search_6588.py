@@ -48,7 +48,7 @@ def test_a_refusing_provider_is_named_and_the_others_still_answer():
 def test_the_route_asks_openrouters_list(bare, monkeypatch):  # noqa: F811
     from fichero_server.api.routes.ai import provider_models
 
-    monkeypatch.setattr(provider_models, "_live_openrouter_models", _list)
+    monkeypatch.setattr(provider_models, "live_openrouter_models", _list)
     r = bare.get("/api/recipes/candidates/provider-models", params={"q": "qwen"})
     assert r.status_code == 200, r.text
     assert [c["model_id"] for c in r.json()["cards"]] == ["qwen/qwen-2.5-vl"]
