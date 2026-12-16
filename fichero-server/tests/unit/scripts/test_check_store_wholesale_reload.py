@@ -220,6 +220,18 @@ def test_real_allowlist_holds_only_by_design_entries():
     assert [(e["file"], e["method"]) for e in real if e["class"] != "by-design"] == []
 
 
+def test_stale_single_item_verb_entry_fails(tmp_path, capsys):
+    """A stale entry fails for being stale: a by-design entry on a single-item verb, with a reason that names
+    the list-identity axis, is refused once its method no longer occurs."""
+    _write(tmp_path, STORE_WITH_CORRECT_SPLICE)  # no findings at all
+    _mod.ALLOWLIST_PATH.write_text(json.dumps([
+        {"file": "fichero/fichero/Models/Gone.swift", "method": "delete",
+         "class": "by-design", "reason": "by-design: this replaces the list because the SCOPE changed"},
+    ]), encoding="utf-8")
+    assert _mod.check() == 1
+    assert "no longer occurs" in capsys.readouterr().out
+
+
 def test_missing_class_field_fails(tmp_path):
     _write(tmp_path, STORE_WITH_RELOAD_ON_DELETE)
     _mod.ALLOWLIST_PATH.write_text(json.dumps([
