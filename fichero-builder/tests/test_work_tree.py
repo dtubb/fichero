@@ -433,3 +433,19 @@ def test_the_check_range_starts_at_origins_tip_when_the_local_land_branch_is_beh
     g("commit", "-q", "--allow-empty", "-m", "not on the head")
     g("update-ref", "refs/remotes/origin/integration", g("rev-parse", "HEAD"))
     assert work.check_since(a, str(r), "integration", head) == old, "an origin tip the head does not hold is not the base"
+
+
+def test_a_retired_or_dropped_step_head_is_not_another_lanes_unlanded_work(tmp_path, monkeypatch):
+    """#7821: a step the manager retired or dropped keeps its head as retired_head and no other lane is told to refuse its commits."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    (tmp_path / "b").write_text("b")
+    queue.add("kg", "/w/kg", "2.3", str(tmp_path / "b"), [1])
+    queue.add("training", "/w/t", "1b", str(tmp_path / "b"), [2])
+    queue.add("training", "/w/t", "1c", str(tmp_path / "b"), [3])
+    lanes = queue.load()
+    a, b = lanes[1]["steps"][0], lanes[1]["steps"][1]
+    a.update(state="retired", retired_head="aaa1")
+    b.update(state="dropped", head="bbb2")
+    queue.save(lanes)
+    assert queue.other_heads("kg") == []

@@ -3712,9 +3712,10 @@ def held_alert() -> None:
 
 
 def other_heads(lane_id: str) -> list[tuple[str, str]]:
-    """[(lane/step, head)] of every OTHER lane's step that has a head and has not landed: commits a step of this lane must never hold."""
+    """[(lane/step, head)] of every OTHER lane's step that has a head and has not landed: commits a step of this lane must never hold.
+    A retired or dropped step is not work in flight (#7821): its head stays on the step as `retired_head`, which this skips."""
     return [(f"{x['id']}/{st['step']}", st["head"]) for x in load() if x["id"] != lane_id for st in x["steps"]
-            if st.get("head") and st["state"] not in ("landed", "parked")]
+            if st.get("head") and st["state"] not in ("landed", "parked", "retired", "dropped")]
 
 
 def told_at_done(lane: dict, s: dict, procs: Procs) -> None:
