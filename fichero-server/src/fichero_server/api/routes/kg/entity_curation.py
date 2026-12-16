@@ -319,7 +319,7 @@ def search_entities_semantic_impl(
     return KGGraphListResponse(items=items, count=len(items))
 
 
-def _new_audit_id() -> str:
+def new_audit_id() -> str:
     from uuid import uuid4
 
     return uuid4().hex
@@ -1819,7 +1819,7 @@ def _action_merge_entities(
     touched = [params.absorbing_entity_id, *params.absorbed_entity_ids]
     before = _snapshot_entities(db, touched)
     record, entity_ids, repointed_claim_ids = merge_entities_impl(db, params, ctx.actor)
-    audit_id = _new_audit_id()
+    audit_id = new_audit_id()
     after = {
         "audit_id": audit_id,
         "record": record,
@@ -1850,7 +1850,7 @@ def _action_unmerge_entities(
 ) -> tuple[dict, ChangeSpec]:
     undo = undo_entity_operation_impl(db, params.audit_id, ctx.actor)
     entity_ids = [undo["target_entity_id"], *undo["source_entity_ids"]]
-    audit_id = _new_audit_id()
+    audit_id = new_audit_id()
     spec = ChangeSpec(
         domains=["entity", "claim"],
         target_ids=entity_ids,
@@ -1885,7 +1885,7 @@ def _action_split_entity(
 ) -> tuple[dict, ChangeSpec]:
     record = split_entity_impl(db, params, ctx.actor)
     entity_ids = [record["target_entity_id"], *record["source_entity_ids"]]
-    audit_id = _new_audit_id()
+    audit_id = new_audit_id()
     spec = ChangeSpec(
         domains=["entity"],
         target_ids=entity_ids,
@@ -1944,7 +1944,7 @@ def _action_unlink_authority(
     if entity is not None:
         entity.updated_at = now
         db.save(entity)
-    audit_id = _new_audit_id()
+    audit_id = new_audit_id()
     record = _record(EntityMergeOperationType.authority_link, [], params.entity_id,
                      {"authority_unlink": params.model_dump(mode="json")}, ctx.actor, now)
     spec = ChangeSpec(
@@ -1973,7 +1973,7 @@ def _action_link_authority(
     from fichero_server.api.routes.document.segments import provenance_kind_from_ctx
 
     record = link_authority_impl(db, params, ctx.actor, provenance_kind_from_ctx(ctx))
-    audit_id = _new_audit_id()
+    audit_id = new_audit_id()
     spec = ChangeSpec(
         domains=["entity"],
         target_ids=[params.entity_id],
