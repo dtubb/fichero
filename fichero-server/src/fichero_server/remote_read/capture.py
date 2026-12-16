@@ -65,13 +65,13 @@ async def capture_step(db: Any, card: dict[str, Any], documents: list[str], *,
     """The step's vision calls on `documents`, as batch requests; nothing is called, kept or registered."""
     from langgraph.checkpoint.memory import InMemorySaver
 
-    from fichero_server.api.routes.workflow_execution.core import _validate_workflow_for_execution
+    from fichero_server.api.routes.workflow_execution.core import validate_workflow_for_execution
     from fichero_server.workflows.runtime import build_initial_state, create_compiled_app_with_checkpointer, to_workflow_def
 
     from fichero_server.workflows.validation import apply_run_model_override
 
     workflow, request = step_workflow(db, card, documents)
-    _validate_workflow_for_execution(workflow, request, db)  # the same preflight as the real run
+    validate_workflow_for_execution(workflow, request, db)  # the same preflight as the real run
     workflow = workflow.model_copy(deep=True)
     apply_run_model_override(workflow.nodes, request.provider_override, request.model_override)  # as the run body does
     app = create_compiled_app_with_checkpointer(to_workflow_def(workflow), checkpointer=InMemorySaver(),

@@ -891,10 +891,10 @@ def _validate_step_workflow(workflow, request, db) -> None:
     """Same preflight as a direct run — including run-eligibility of the
     step's provider/model override (#3804)."""
     from fichero_server.api.routes.workflow_execution.core import (  # noqa: PLC0415
-        _validate_workflow_for_execution,
+        validate_workflow_for_execution,
     )
 
-    _validate_workflow_for_execution(workflow, request, db)
+    validate_workflow_for_execution(workflow, request, db)
 
 
 async def _record_step_run_accepted(db, thread_id: str, workflow, request) -> None:
