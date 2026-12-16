@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import fichero
+@testable import Fichero
 
 /// recipe-tools.surface.tools-section-and-page: the section and the page read only the tools answers.
 final class RecipesToolsSectionTests: XCTestCase {
