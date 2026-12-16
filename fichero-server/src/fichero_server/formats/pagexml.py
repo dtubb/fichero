@@ -116,6 +116,49 @@ DIRECTIONS_OUT = {
 }
 DIRECTIONS_IN = {value: key for key, value in DIRECTIONS_OUT.items()}
 
+#: `ttb-lr` (#5173) is PAGE's `readingDirection="top-to-bottom"` with `textLineOrder="left-to-right"`:
+#: vertical lines whose columns succeed left to right. Only a `Page` and a `TextRegion` have a
+#: `textLineOrder`; a line, word or glyph takes the one stated nearest above it.
+TTB_LR = "ttb-lr"
+LINE_ORDER_ELEMENTS = ("Page", "TextRegion")
+
+
+def _line_order(element: Any) -> str | None:
+    """The `textLineOrder` stated on the element or, failing that, nearest above it."""
+    while element is not None:
+        if element.get("textLineOrder"):
+            return element.get("textLineOrder")
+        element = element.getparent()
+    return None
+
+
+def _direction_in(element: Any) -> str | None:
+    """The element's `readingDirection` as a direction; None when it states none or one PAGE does not list."""
+    direction = DIRECTIONS_IN.get(element.get("readingDirection") or "")
+    if direction == "ttb" and _line_order(element) == "left-to-right":
+        return TTB_LR
+    return direction
+
+
+def _direction_out(element: Any, direction: str, report: LossReport, lost: str) -> None:
+    """Write a direction on an element; `lost` says why when PAGE cannot hold it."""
+    mapped = DIRECTIONS_OUT.get("ttb" if direction == TTB_LR else direction)
+    if not mapped:
+        report.note("direction", 1, lost)
+        return
+    element.set("readingDirection", mapped)
+    if direction != TTB_LR:
+        return
+    if _tag(element) in LINE_ORDER_ELEMENTS:
+        element.set("textLineOrder", "left-to-right")
+    elif _line_order(element) != "left-to-right":
+        report.note(
+            "direction",
+            1,
+            "PAGE XML has a textLineOrder on a Page and a TextRegion only, and nothing above this "
+            "segment states left-to-right: its 'ttb-lr' is written as top-to-bottom",
+        )
+
 
 # ---------------------------------------------------------------------------
 # PAGE XML's own closed vocabularies, READ FROM THE VENDORED SCHEMA
@@ -365,7 +408,7 @@ def read(data: bytes) -> SourcePage:
     )
     page.language = _language_in(page_el.get("primaryLanguage"))
     page.script = _script_in(page_el.get("primaryScript"))
-    page.direction = DIRECTIONS_IN.get(page_el.get("readingDirection") or "")
+    page.direction = _direction_in(page_el)
 
     page.producer = _stated_maker(root)
     # What the file says it is (#4952): Fichero's own metadata items, read back so a renamed file
@@ -439,7 +482,7 @@ def read(data: bytes) -> SourcePage:
         )
         direction = element.get("readingDirection")
         if direction:
-            segment.direction = DIRECTIONS_IN.get(direction)
+            segment.direction = _direction_in(element)
             if segment.direction is None:
                 # An unrecognised direction is KEPT rather than dropped
                 # (`keeps-unrecognised`): a file that says something we cannot map
@@ -614,15 +657,7 @@ def write(page: SourcePage, report: LossReport) -> bytes:
     if page_script:
         page_el.set("primaryScript", page_script)
     if page.direction:
-        mapped = DIRECTIONS_OUT.get(page.direction)
-        if mapped:
-            page_el.set("readingDirection", mapped)
-        else:
-            report.note(
-                "direction",
-                1,
-                f"PAGE XML has no readingDirection for {page.direction!r}",
-            )
+        _direction_out(page_el, page.direction, report, f"PAGE XML has no readingDirection for {page.direction!r}")
 
     # An order with nothing in it is not written: PAGE's schema requires a group to hold at least one
     # reference, and a page of a person's regions alone exported invalid and stopped the corrected-page count.
@@ -723,16 +758,11 @@ def write(page: SourcePage, report: LossReport) -> bytes:
         if script:
             element.set("script" if element_name == "Glyph" else "primaryScript", script)
         if segment.direction:
-            mapped = DIRECTIONS_OUT.get(segment.direction)
-            if mapped:
-                element.set("readingDirection", mapped)
-            else:
-                report.note(
-                    "direction",
-                    1,
-                    f"PAGE XML has no readingDirection for {segment.direction!r} "
-                    "(alternating and follows-baseline are Fichero's own)",
-                )
+            _direction_out(
+                element, segment.direction, report,
+                f"PAGE XML has no readingDirection for {segment.direction!r} "
+                "(alternating and follows-baseline are Fichero's own)",
+            )
         if segment.orientation is not None and element_name == "TextRegion":
             element.set("orientation", orientation_to_file(segment.orientation))
         if segment.foreign.get(ORDER_NOTE):
