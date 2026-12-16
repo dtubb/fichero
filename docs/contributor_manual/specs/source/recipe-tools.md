@@ -116,7 +116,7 @@ recipe, step, tool, instructions and ingredients.
   against `docs/contributor_manual/specs/` finds no tool name absent from every spec, and a new tool with no line
   fails. *Built:* test_every_tool_is_named_in_a_spec scans every registered name against all spec files; a new tool
   with no line fails, and so does a baseline entry that is now named. *Left:* the 24 names in the baseline's
-  `unnamed_in_specs` list (the entity extract and cleanup tools and `consistency-check`), each to get its line.
+  `unnamed_in_specs` list (the entity extract and cleanup tools and the hyphenated consistency check), each to get its line.
   *Test:* `fichero-server/tests/unit/workflows/test_tool_catalogue_contract.py`.
 
 ### B. What a tool says about itself

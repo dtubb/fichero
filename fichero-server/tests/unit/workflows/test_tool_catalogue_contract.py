@@ -33,20 +33,18 @@ def _unnamed(names: list[str]) -> set[str]:
     }
 
 
-def _check(found: set[str], baseline: dict[str, str], what: str) -> None:
-    new = found - baseline.keys()
-    assert not new, f"{what}: not in the baseline, fix them: {sorted(new)}"
-    fixed = baseline.keys() - found
-    assert not fixed, f"{what}: fixed, delete from the baseline: {sorted(fixed)}"
-
-
 def test_every_definition_has_an_implementation():
+    base = BASELINE["no_implementation"]
     missing = {n for n in _names() if not is_tool_executable(n)}
-    _check(missing, BASELINE["no_implementation"], "definition without an implementation")
+    assert not missing - base.keys(), f"not in the baseline, fix them: {sorted(missing - base.keys())}"
+    assert not base.keys() - missing, f"fixed, delete from the baseline: {sorted(base.keys() - missing)}"
 
 
 def test_every_tool_is_named_in_a_spec():
-    _check(_unnamed(_names()), BASELINE["unnamed_in_specs"], "tool named in no spec")
+    base = BASELINE["unnamed_in_specs"]
+    unnamed = _unnamed(_names())
+    assert not unnamed - base.keys(), f"not in the baseline, fix them: {sorted(unnamed - base.keys())}"
+    assert not base.keys() - unnamed, f"named now, delete from the baseline: {sorted(base.keys() - unnamed)}"
 
 
 def test_a_tool_with_no_line_is_caught():
