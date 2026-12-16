@@ -28,4 +28,28 @@ struct MissingLibraryNoticeTests {
         notice.remove()
         #expect(notice.current == nil)
     }
+
+    @Test("a library on a drive that is not mounted names the drive and offers Look Again, not Locate")
+    func unmountedDrive() {
+        let path = "/Volumes/NoSuchDriveXyz/Libraries/Box.fichero"
+        let cause = MissingLibraryNotice.cause(of: path, volumesRoot: "/Volumes", isDirectory: { _ in false })
+        #expect(cause == .driveNotConnected(volume: "NoSuchDriveXyz"))
+        let notice = MissingLibraryNotice()
+        notice.report(path)
+        #expect(
+            notice.message(for: path)
+                == "The drive \u{201C}NoSuchDriveXyz\u{201D} is not connected. Connect it and Fichero will open this library."
+        )
+        notice.postpone()
+        #expect(!notice.isShowing && notice.paths == [path])
+    }
+
+    @Test("a deleted folder on a mounted drive says it was moved or deleted")
+    func deletedFolder() {
+        let path = "/Volumes/Files/Libraries/Gone.fichero"
+        #expect(MissingLibraryNotice.cause(of: path, volumesRoot: "/Volumes", isDirectory: { _ in true }) == .movedOrDeleted)
+        #expect(MissingLibraryNotice.cause(of: "/Libraries/Gone.fichero") == .movedOrDeleted)
+        let notice = MissingLibraryNotice()
+        #expect(notice.message(for: "/Libraries/Gone.fichero").contains("was moved or deleted"))
+    }
 }
