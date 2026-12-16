@@ -464,7 +464,10 @@ def _audit_key(app_db: AppDatabase, cluster_id: str, action: str, **params: str)
                                                params=params, created_at=datetime.now(timezone.utc)))
 
 
-@router.post("/clusters/{cluster_id}/key/replace", response_model=HpcPublicKey)
+@router.post("/clusters/{cluster_id}/key/replace", response_model=HpcPublicKey, responses={
+    400: {"model": ErrorDetail, "description": "The cluster id or the key type asked for is not one the engine accepts."},
+    404: {"model": ErrorDetail, "description": "No cluster with this id."},
+    409: {"model": ErrorDetail, "description": "The cluster has no key to replace yet."}})
 async def start_replace_cluster_key(
     cluster_id: str,
     body: HpcMakeKey | None = None,
@@ -488,7 +491,9 @@ async def start_replace_cluster_key(
     return HpcPublicKey(cluster_id=cluster_id, public_key=made.public_key, key_type=made.key_type, note=made.note)
 
 
-@router.post("/clusters/{cluster_id}/key/replace/confirm", response_model=HpcPublicKey)
+@router.post("/clusters/{cluster_id}/key/replace/confirm", response_model=HpcPublicKey, responses={
+    404: {"model": ErrorDetail, "description": "No cluster with this id."},
+    409: {"model": ErrorDetail, "description": "No new key is waiting, or it could not log in; the old key stays in use."}})
 async def finish_replace_cluster_key(
     cluster_id: str,
     _owner: None = Depends(_require_owner_or_bootstrap),
