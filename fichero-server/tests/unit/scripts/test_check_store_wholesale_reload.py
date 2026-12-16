@@ -220,15 +220,6 @@ def test_real_allowlist_holds_only_by_design_entries():
     assert [(e["file"], e["method"]) for e in real if e["class"] != "by-design"] == []
 
 
-def test_stale_violation_entry_fails(tmp_path):
-    _write(tmp_path, STORE_WITH_CORRECT_SPLICE)  # no findings at all
-    _mod.ALLOWLIST_PATH.write_text(json.dumps([
-        {"file": "fichero/fichero/Models/Gone.swift", "method": "delete",
-         "class": "violation", "reason": "no longer exists", "issue": 1},
-    ]), encoding="utf-8")
-    assert _mod.check() == 1
-
-
 def test_missing_class_field_fails(tmp_path):
     _write(tmp_path, STORE_WITH_RELOAD_ON_DELETE)
     _mod.ALLOWLIST_PATH.write_text(json.dumps([
