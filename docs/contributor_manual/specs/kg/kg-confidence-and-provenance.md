@@ -938,7 +938,7 @@ Order: the writers; the job kind beside `train-on-this-mac` with the gentle call
 
 #### Step 8.5 — statements: the set from curated and rejected claims, the scorer (#5545, #5637)
 - Behaviours: `kg.teach.statements-set-and-scorer`
-- Tests: fichero-server/tests/unit/knowledge/test_svo_quality.py, test_statements_set_and_scorer.py (not yet written)
+- Tests: fichero-server/tests/unit/knowledge/test_svo_quality.py, fichero-server/tests/unit/kg/test_statements_set_and_scorer.py
 - Depends on: 8.3
 - Size: M
 
