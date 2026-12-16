@@ -39,17 +39,25 @@ struct AuthorityCandidate: Identifiable, Hashable {
         // Whole sentences, one catalog key each, so a translator sees and orders every one.
         if label == name.lowercased() {
             return fromArticle
-                ? LocalizedStringResource("Same name; from the Wikipedia article", comment: "Why a match is offered: same name as the entity, found in a Wikipedia article")
-                : LocalizedStringResource("Same name", comment: "Why a match is offered: same name as the entity")
+                ? LocalizedStringResource(
+                    "Same name; from the Wikipedia article",
+                    comment: "Why a match is offered: the entity's name, found in a Wikipedia article")
+                : LocalizedStringResource("Same name", comment: "Why a match is offered: the entity's name")
         }
         if aliases.contains(where: { $0.lowercased() == label }) {
             return fromArticle
-                ? LocalizedStringResource("Matches an alias; from the Wikipedia article", comment: "Why a match is offered: one of the entity's aliases, found in a Wikipedia article")
-                : LocalizedStringResource("Matches an alias", comment: "Why a match is offered: one of the entity's aliases")
+                ? LocalizedStringResource(
+                    "Matches an alias; from the Wikipedia article",
+                    comment: "Why a match is offered: an alias of the entity, found in a Wikipedia article")
+                : LocalizedStringResource("Matches an alias", comment: "Why a match is offered: an alias of the entity")
         }
         return fromArticle
-            ? LocalizedStringResource("Different name: check it is the same one; from the Wikipedia article", comment: "Why a match is offered: a different name, found in a Wikipedia article; the person should check it")
-            : LocalizedStringResource("Different name: check it is the same one", comment: "Why a match is offered: a different name; the person should check it")
+            ? LocalizedStringResource(
+                "Different name: check it is the same one; from the Wikipedia article",
+                comment: "Why a match is offered: a different name, found in a Wikipedia article; to be checked")
+            : LocalizedStringResource(
+                "Different name: check it is the same one",
+                comment: "Why a match is offered: a different name; to be checked")
     }
 }
 
