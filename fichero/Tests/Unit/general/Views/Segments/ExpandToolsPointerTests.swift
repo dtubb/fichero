@@ -15,7 +15,7 @@ final class ExpandToolsPointerTests: XCTestCase {
         var moves: [(Int, [Double])] = []
     }
 
-    private func drag(tool: SegmentTool, from start: (Double, Double), to end: (Double, Double)) async throws -> [Double] {
+    private func drag(tool: SegmentFlagTool, from start: (Double, Double), to end: (Double, Double)) async throws -> [Double] {
         let commits = Commits()
         let selection = RegionSelection()
         selection.select(0, artifactId: "art", documentId: "page", in: [line])
