@@ -222,9 +222,13 @@ set to none.
   only when the event is truly of its kind and every role it needs is filled; otherwise the source's verb is kept
   and the clause quoted. Every sentence says who asserts it and whether it is conditional, claimed or reported;
   an amount a statement has is always given; a date says where it comes from; a quotation is a whole clause; and
-  an entity of which the sources say nothing but its name is given one line saying so. *Use:* a page a historian
-  can read, check line by line and cite. *RDF:* the biography writes no data; each sentence carries the ids of
-  its statements. *Test:* test_biography_renderer.py.
+  an entity of which the sources say nothing but its name is given one line saying so. An institution's biography
+  is of its property and its money: what belongs to it, what is owed to it and by whom, and what was seized from
+  it and by whom (relation types on the project's list), with its share of a total where the source states the
+  total, marked as computed. A biography opens with a sentence of its document's context where the facts make
+  sense only inside it, and where accounts repeat over years it links to the table by year. *Use:* a page a
+  historian can read, check line by line and cite. *RDF:* the biography writes no data; each sentence carries the
+  ids of its statements. *Test:* test_biography_renderer.py.
 - `etp.out.a-category-summary-for-a-class-of-things` — **[GAP]** (#4750; R50) a class of things is not an entity
   and has no biography: for a headword or a category ("chasubles") there is a category summary, made from the
   graph with no model: how many things, in how many documents, the colours, materials and conditions as the
@@ -313,9 +317,10 @@ written above.
   own ratios. **Between systems, or across a change in a coin, an amount is converted only by a rate the project
   declares, with its dates and its source**, and the series says which rate it used; with no rate, two systems
   are two series. Outliers are marked by a stated rule and never removed; fewer than ten prices is said. A price
-  put on a person is in no series of goods. Nothing is adjusted for inflation and nothing is estimated. *Use:*
-  what a candlestick was valued at, decade by decade, with the three that stand far out one click from their
-  folios. *Test:* test_out_price_series.py.
+  put on a person is in no series of goods. Nothing is adjusted for inflation and nothing is estimated. The same
+  series gives the income of one entity by year from repeated accounts, linked from its biography. *Use:* what a
+  candlestick was valued at, decade by decade, with the three that stand far out one click from their folios.
+  *Test:* test_out_price_series.py.
 - `etp.out.flows-of-ownership-and-custody` — **[GAP]** (#8004) for a strand (ownership, custody, or one the
   project added) and a period: the flows from holder to holder, or between groups of holders, each a count of
   things and, where priced, sums by unit; a gap is a flow to "no record"; a fork is counted in both branches and
@@ -493,6 +498,37 @@ the pipeline (`etp.recipe.knowledge-pipeline-is-five-stages`); nobody has to ope
   what, and the words on the page beside it; Accept, Refuse and Fix on one or many, by keyboard too; Undo undoes
   the batch. Identifiers `kg.queue`, `kg.queue.filter.kind`, `kg.queue.row.<id>`, `kg.queue.accept`,
   `kg.queue.refuse`, `kg.queue.fix`. *Test:* KGReviewQueueTests.swift.
+
+### The Statements recipe, in plain words
+
+**The owner's rule (R52).** "We can't call it that. But need good UX." The recipe a person sees is the
+**Statements** recipe. "SVO" appears in no screen, help page or menu; the code may keep its names.
+
+| Stage, as a person reads it | What it is |
+|---|---|
+| 1. Find statements | extraction (`etp.extract.a-model-extracts-into-the-shape`) |
+| 2. Check statements (second opinion) | the review by page (`etp.extract.a-review-model-judges-each-statement-by-page`) and the generic checks |
+| 3. Check the write-ups | render, review, repair (`etp.recipe.outputs-are-reviewed-and-findings-become-graph-fixes`) |
+| 4. Ask me | the one review queue (`etp.review.one-queue-for-what-needs-a-person`) |
+
+- `etp.recipe.the-statements-recipe-in-plain-words` — **[GAP]** (#8024; R52) the knowledge recipe is named
+  Statements wherever a person reads it, and its stages are Find statements, Check statements (second opinion),
+  Check the write-ups, and Ask me. Its options, with their defaults: **what to look for** (people, places,
+  things, money, dates; all); **second opinion** (off, a local model, a cloud model under the cap; local);
+  **check the write-ups** (off, biographies, or biographies with paragraphs and the calendar; biographies);
+  **corrections** (always ask me, or apply when the confidence is at least 0.9 and ask otherwise; always ask);
+  **new categories** (freely, with my approval, never; freely); **language of the write-ups** (the source's,
+  mine, both; both); **when to run** (every import, or when I ask; every import). Each option is the setting the
+  engine already has under R47, R48 and R51, not a second one; "extraction only" is second opinion off with the
+  write-ups off. No string a person reads says "SVO". *Use:* a historian sets up the reading of a box of papers
+  by answering seven plain questions, or none. *Test:* test_no_svo_in_user_facing_strings.py.
+- `etp.screen.the-statements-recipe-and-its-options` — **[GAP]** (#8024, #7820; R52) the Recipe Designer shows
+  the Statements recipe as its four stages with the seven options, each with help text and its default; and every
+  folder being read has a progress line, in the Activity window and on the folder, of the form "<folder>: 9 pages
+  read, 134 statements, 23 corrections waiting". Identifiers `designer.statements`,
+  `designer.statements.look-for.<what>`, `designer.statements.second-opinion`, `designer.statements.write-ups`,
+  `designer.statements.corrections`, `designer.statements.new-categories`, `designer.statements.language`,
+  `designer.statements.when`, `kg.run.line.<folder>`. *Test:* KGStatementsRecipeTests.swift.
 
 ### Render, review, repair
 
