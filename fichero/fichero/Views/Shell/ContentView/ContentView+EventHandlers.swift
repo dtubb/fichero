@@ -108,6 +108,62 @@ extension ContentView {
         }
     }
 
+    /// A UI verb (AppleScript, App Intent; #5453 `openapi.ui.verbs-are-the-click`), done through the
+    /// method its click calls.
+    func applyUIVerb(_ action: UIVerbRequest.Action) {
+        switch action {
+        case .select(let ids):
+            // The Library's selection, as clicking (and ⌘-clicking) its rows writes it.
+            sidebarMode = .library
+            showSidebar = true
+            browserSelection = Set(ids)
+        case .showPane(let pane):
+            showPane(pane)
+        case .showInspectorTab(let tab):
+            // The toolbar's Inspector button, then the tab's own selection (the scene storage it writes).
+            showInspectorSidebar = true
+            previewEditorTab = tab
+        }
+    }
+
+    /// The Activity popover's Show (`activity.window.is-the-pane-plus-inspector`): an Activity pane already in this window
+    /// takes the focus and true; false when there is none, and the caller opens the Activity window.
+    func revealActivityPane() -> Bool {
+        guard activePaneList.kinds.contains(.activity) else { return false }
+        focusedPane = .activity
+        paneFocusHint = .activity
+        return true
+    }
+
+    private func showPane(_ pane: UIPane) {
+        switch pane {
+        case .library, .preview, .reader, .chat, .segments:
+            guard let kind = pane.paneKind else { return }
+            // The View menu's and the toolbar's one visibility path (library, preview, reader).
+            if let content = ContentPane.allCases.first(where: { $0.paneKind == kind }) {
+                setPaneVisible(content, true)
+                return
+            }
+            // A pane menu's choice: added to the pane list when absent, then the list's save funnel.
+            let next = activePaneList.settingVisible(kind, true)
+            if next != activePaneList {
+                activePaneList = next
+                paneListDidChange()
+            }
+        case .inspector:
+            // The toolbar's Inspector button.
+            showInspectorSidebar = true
+        case .activity:
+            #if os(macOS)
+            // The Activity popover's "Open Activity".
+            openWindow(id: ActivityWindowSelectionState.monitorWindowID)
+            #else
+            sidebarMode = .activity
+            showSidebar = true
+            #endif
+        }
+    }
+
     /// Handles typed source-open requests from inspector/KG/search surfaces.
     ///
     /// `.reader` requests NAVIGATE: they show the inspector and focus it, and no
@@ -183,62 +239,6 @@ extension ContentView {
                 object: nil,
                 userInfo: info
             )
-        }
-    }
-
-    /// A UI verb (AppleScript, App Intent; #5453 `openapi.ui.verbs-are-the-click`), done through the
-    /// method its click calls.
-    func applyUIVerb(_ action: UIVerbRequest.Action) {
-        switch action {
-        case .select(let ids):
-            // The Library's selection, as clicking (and ⌘-clicking) its rows writes it.
-            sidebarMode = .library
-            showSidebar = true
-            browserSelection = Set(ids)
-        case .showPane(let pane):
-            showPane(pane)
-        case .showInspectorTab(let tab):
-            // The toolbar's Inspector button, then the tab's own selection (the scene storage it writes).
-            showInspectorSidebar = true
-            previewEditorTab = tab
-        }
-    }
-
-    /// The Activity popover's Show (`activity.window.is-the-pane-plus-inspector`): an Activity pane already in this window
-    /// takes the focus and true; false when there is none, and the caller opens the Activity window.
-    func revealActivityPane() -> Bool {
-        guard activePaneList.kinds.contains(.activity) else { return false }
-        focusedPane = .activity
-        paneFocusHint = .activity
-        return true
-    }
-
-    private func showPane(_ pane: UIPane) {
-        switch pane {
-        case .library, .preview, .reader, .chat, .segments:
-            guard let kind = pane.paneKind else { return }
-            // The View menu's and the toolbar's one visibility path (library, preview, reader).
-            if let content = ContentPane.allCases.first(where: { $0.paneKind == kind }) {
-                setPaneVisible(content, true)
-                return
-            }
-            // A pane menu's choice: added to the pane list when absent, then the list's save funnel.
-            let next = activePaneList.settingVisible(kind, true)
-            if next != activePaneList {
-                activePaneList = next
-                paneListDidChange()
-            }
-        case .inspector:
-            // The toolbar's Inspector button.
-            showInspectorSidebar = true
-        case .activity:
-            #if os(macOS)
-            // The Activity popover's "Open Activity".
-            openWindow(id: ActivityWindowSelectionState.monitorWindowID)
-            #else
-            sidebarMode = .activity
-            showSidebar = true
-            #endif
         }
     }
 }

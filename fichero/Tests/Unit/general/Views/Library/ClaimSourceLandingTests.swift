@@ -167,6 +167,21 @@ struct ClaimSourceLandingTests {
         #expect(guardScope.contains("focusedPane = .inspector"))
     }
 
+    /// The scans above read a fixed window after `func handleOpenClaimSource() {`. A function placed after the
+    /// handler in the same file falls inside that window: `applyUIVerb`'s `sidebarMode = .library` did, and the
+    /// sidebar-mode guard went red on a handler that writes no sidebar mode (#6952).
+    @Test("the claim-source handler's scan window holds no other function")
+    func handlerScanWindowHoldsNoOtherFunction() throws {
+        let handler = try Self.contentViewSources()
+        let body = try #require(
+            handler.components(separatedBy: "func handleOpenClaimSource() {")
+                .dropFirst().first
+        )
+        let window = String(body.prefix(4000))
+        let fileEnd = window.range(of: "\nimport ") ?? (window.endIndex..<window.endIndex)
+        #expect(!window[..<fileEnd.lowerBound].contains("func "))
+    }
+
     /// `kg.read.span-reuses-existing-location-resolver` — both destinations
     /// share the SAME `revealResolvedSource` call, which shares the SAME
     /// `locationService.resolve` inside it (pinned separately below) — so a

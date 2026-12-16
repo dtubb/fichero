@@ -266,6 +266,25 @@ func applyLibraryItemDropOperation(
 }
 
 extension SidebarItemRow {
+    /// ⌥-drag copy executor for drops ONTO a folder: the ⌥-dragged ids copied as one batch (#6543); how many copies
+    /// were made. A failure is shown in words.
+    func copyDroppedItems(_ ids: [String], folderId: String) async -> Int {
+        guard !ids.isEmpty else { return 0 }
+        guard let library else {
+            DragDropLog.refused("sidebar-row-copy", reason: "no library bound to this window (folder \(folderId))")
+            return 0
+        }
+        let outcome = await copyLibraryItemsIntoFolder(
+            ids, folderId: folderId, library: library, steps: windowState.steps
+        )
+        await library.documentStore.refresh()
+        if let reason = outcome.failure {
+            sidebarRowLogger.error("⌥-copy failed: \(reason)")
+            sidebarState.dropErrorMessage = reason
+        }
+        return outcome.done
+    }
+
     /// ⌘⌥-drag alias executor for drops ONTO a folder.
     @discardableResult
     func aliasDocumentIntoFolder(documentId: String, folderId: String) async -> Bool {
