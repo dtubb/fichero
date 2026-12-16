@@ -1840,7 +1840,9 @@ DERIVATION_VERSION = 19
 #: chosen. No result carried a flag before #5522, so no cached page's text changes.
 #: Bumped to 19 for #6665: a page read in a named order that nests its lines under a region's entry came back
 #: with empty text; `document_text` now walks the whole order, so those pages derive their text and are re-read once.
-DERIVATION_SOURCE_SHA256 = "828bae121d778ce274dfd1d9b61d7786c0d11ba37af82662c214eff27ae04fb5"
+#: Re-pinned without a bump for #8027: `_segment_order_key` is renamed `segment_order_key`, the same sort under a public
+#: name; no page derives different text.
+DERIVATION_SOURCE_SHA256 = "b59736ed349f347122a8670eea186b2a0417d06c5dbc7d3cb91bd6698d6dd8b9"
 
 
 def derivation_source_digest() -> str:
