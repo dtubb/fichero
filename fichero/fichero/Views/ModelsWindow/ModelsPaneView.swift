@@ -5,15 +5,16 @@ import SwiftUI
 /// the one table and the Inspector, drawn from `ModelsWindowModel` over the engine's one models answer. It decides nothing:
 /// the sections, the order, the badges and the Inspector's lines are the model's.
 struct ModelsPaneView: View {
-    /// True in the Models & Providers window: its toolbar leads with Activity's run controls and ends with the search, at the
-    /// top right. The pane mounted in the shell window keeps its bottom field and no run controls, because there the one
-    /// toolbar search and the run controls are ContentView's (#3163).
+    /// True in the Models & Providers window: its toolbar leads with Activity's run controls and its search field sits at the
+    /// top of the detail, always shown (`models.search.is-the-finder`). The pane mounted in the shell window keeps its bottom
+    /// field and no run controls, because there the one toolbar search and the run controls are ContentView's (#3163).
     var ownWindow = false
     @Environment(LibraryManager.self) private var libraryManager
     @Environment(AppState.self) private var appState
     @State private var answer = ActivityModelsAnswer()
     @State private var item: ModelsWindowModel.Item? = .usableNow
     @State private var search = ""
+    @State private var catalog: ModelsCatalogStore?
     /// The verbs over the first open project's engine; nil until a project is open.
     @State private var store: ModelsWindowStore?
     /// The provider rows of the sidebar, from the first open project's engine.
@@ -44,6 +45,9 @@ struct ModelsPaneView: View {
         return ids
     }
 
+    /// Where the search field sits: at the top of the window's own detail, at the bottom of the pane in the shell window.
+    nonisolated static func searchFieldEdge(ownWindow: Bool) -> VerticalEdge { ownWindow ? .top : .bottom }
+
     var body: some View {
         NavigationSplitView {
             ModelsSidebar(item: $item, groups: sidebarGroups, places: places, providers: providers,
@@ -65,14 +69,12 @@ struct ModelsPaneView: View {
             // The pane is also mounted in the shell window, whose one toolbar search is ContentView's: the filter is the
             // pane's own bottom field, never a second `.searchable` (#3163).
             content
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if !ownWindow {
-                        PaneFilterBar {
-                            PaneFilterField(text: $search, prompt: "Search models", accessibilityID: "models.search") {
-                                Text("Nothing to filter yet")
-                            }
-                            .frame(maxWidth: 260)
+                .safeAreaInset(edge: Self.searchFieldEdge(ownWindow: ownWindow), spacing: 0) {
+                    PaneFilterBar {
+                        PaneFilterField(text: $search, prompt: "Search models", accessibilityID: "models.search") {
+                            Text("Nothing to filter yet")
                         }
+                        .frame(maxWidth: ownWindow ? .infinity : 260)
                     }
                 }
                 .inspector(isPresented: $showsInspector) { inspector.inspectorColumnWidth(min: 240, ideal: 300, max: 420) }
@@ -86,7 +88,6 @@ struct ModelsPaneView: View {
         .toolbar {
             if ownWindow { ToolbarItem(placement: .navigation) { ActivityRunControlsBar() } }
         }
-        .modifier(ToolbarSearch(enabled: ownWindow, text: $search))
         .background {
             Color.clear.sheet(isPresented: $addsModel) {
                 ModelsAddByAddressSheet(store: store) { addsModel = false; item = .bookmarked }
@@ -180,6 +181,7 @@ struct ModelsPaneView: View {
             // The one search (`models.search.reaches-online-for-the-words`): what is here, at the providers and online.
             ModelsSearchResultsPage(search: search, rows: ModelsWindowModel.search(answer.models, query: search),
                                 finder: store?.finder, activity: libraryManager.openLibraries.first?.activityStore,
+                                catalog: catalog,
                                 selection: $selectedCard)
         } else {
             itemContent
@@ -285,6 +287,7 @@ extension ModelsPaneView {
         guard let library = libraryManager.openLibraries.first else { return }
         let made = ModelsWindowStore(client: library.ficheroClient, finder: library.modelFinderStore)
         store = made
+        catalog = ModelsCatalogStore(client: library.ficheroClient)
         let madeProviders = ModelsProvidersStore(service: library.providerService)
         providers = madeProviders
         await madeProviders.load()
@@ -334,6 +337,8 @@ extension ModelsPaneView {
     /// The selected card's one action: a model not on this Mac yet offers its download, as Settings' button does; a search
     /// result through the finder, which follows the download in Activity.
     @ViewBuilder private func cardAction(_ card: ModelsCard) -> some View {
+        // A card Fichero ships can be corrected (`models.card.editable`): the engine keeps the edit beside the published card.
+        if let id = card.candidateId, let catalog { ModelsCardEditSection(cardId: id, store: catalog) }
         if case .download(let size) = card.state, let id = card.candidateId,
            let candidate = store?.finder.candidates.first(where: { $0.id == id }) {
             Button(size.isEmpty ? "Download" : "Download \(size)") { Task { await store?.finder.download(candidate) } }
@@ -369,20 +374,6 @@ extension ModelsPaneView {
         let gate = FeatureManager.shared.isSettingsModelsTabEnabled
         sidebarGroups = ModelsWindowModel.sidebar(answer.models, modelsTabEnabled: gate, otherMacs: [])
         rows = item.map { ModelsWindowModel.search(ModelsWindowModel.rows($0, in: answer.models), query: search) } ?? []
-    }
-}
-
-/// `.searchable` in the toolbar only where asked: a `.searchable` cannot be switched off by a flag.
-private struct ToolbarSearch: ViewModifier {
-    let enabled: Bool
-    @Binding var text: String
-
-    func body(content: Content) -> some View {
-        if enabled {
-            content.searchable(text: $text, placement: .toolbar, prompt: "Search models")
-        } else {
-            content
-        }
     }
 }
 

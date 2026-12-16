@@ -1,0 +1,154 @@
+import FicheroAPIClient
+import Foundation
+import Observation
+import OpenAPIRuntime
+
+/// The Models window's two newer engine routes (#6588): the one search over the cloud providers' model lists
+/// (`models.search.includes-provider-catalogs`, `GET /api/recipes/candidates/provider-models`) and a card's editing
+/// (`models.card.editable`, `GET`/`PUT`/`DELETE /api/recipes/cards/edit`). It works out nothing: the cards, their provider,
+/// price and "Usable" words are the engine's; an edit is checked by the engine, which answers a refusal in words.
+@MainActor
+@Observable
+final class ModelsCatalogStore {
+    /// A cloud provider's model as a card line: the engine's words, shown as they came.
+    struct ProviderCard: Identifiable, Equatable {
+        let id: String
+        let name: String
+        let provider: String
+        let price: String?
+        let usableWords: String
+        let usable: Bool
+    }
+
+    /// One card's editable fields, as published and as the person edited them.
+    struct EditView: Equatable {
+        var published: [String: String]
+        var edit: [String: String]
+        var card: [String: String]
+    }
+
+    /// The engine's route, named in a failure line.
+    nonisolated static let editRoute = "/api/recipes/cards/edit"
+
+    /// What the last search found: the cards, and why a provider did not answer, in the engine's words.
+    struct ProviderSearch: Equatable {
+        var cards: [ProviderCard] = []
+        var notes: [String] = []
+    }
+
+    private(set) var providerSearch = ProviderSearch()
+    private(set) var edits: [String: EditView] = [:]
+    var errorMessage: String?
+
+    private let client: FicheroClient
+
+    init(client: FicheroClient) { self.client = client }
+
+    // MARK: The search
+
+    func searchProviders(_ words: String) async {
+        do {
+            let response = try await client.api.providerModelCandidatesApiRecipesCandidatesProviderModelsGet(query: .init(q: words))
+            guard case .ok(let answer) = response else { providerSearch = ProviderSearch(); return }
+            let found = try answer.body.json
+            let foundCards = found.cards.compactMap { card -> ProviderCard? in
+                let value = card.value
+                guard let id = value["model_id"] as? String else { return nil }
+                let provider = value["provider"] as? String ?? ""
+                let price = (value["price_per_page"] as? Double).map { String(format: "$%.4f per page", $0) }
+                return ProviderCard(id: "\(provider)|\(id)", name: value["full_name"] as? String ?? id, provider: provider,
+                                    price: price, usableWords: value["usable_words"] as? String ?? "",
+                                    usable: value["usable"] as? Bool ?? false)
+            }
+            let refusals = found.sources.compactMap { source -> String? in
+                let value = source.value
+                return (value["answered"] as? Bool) == false ? value["why"] as? String : nil
+            }
+            providerSearch = ProviderSearch(cards: foundCards, notes: refusals)
+        } catch {
+            if error.isCancellationError { return }
+            providerSearch = ProviderSearch(notes: ["Could not read the providers' model lists: \(error.localizedDescription)"])
+        }
+    }
+
+    // MARK: Editing a card
+
+    func load(_ cardId: String) async {
+        do {
+            if case .ok(let answer) = try await client.api.getCardEditApiRecipesCardsEditGet(query: .init(id: cardId)) {
+                edits[cardId] = Self.view(try answer.body.json)
+            }
+        } catch {
+            if !error.isCancellationError { errorMessage = "Could not read this card's edits: \(error.localizedDescription)" }
+        }
+    }
+
+    /// Keeps the person's corrections (`fields`: text, a list of words or a number each). The step is undoable: Undo puts
+    /// back what the card was edited to before, or reverts it when it had no edit.
+    func save(_ cardId: String, fields: [String: Any], undoManager: UndoManager?) async {
+        let before = edits[cardId]?.edit ?? [:]
+        guard await put(cardId, fields) else { return }
+        undoManager?.registerUndo(withTarget: self) { store in
+            Task { @MainActor in
+                if before.isEmpty { await store.revertNow(cardId) } else { _ = await store.put(cardId, before.mapValues { $0 as Any }) }
+            }
+        }
+        undoManager?.setActionName("Edit Card")
+    }
+
+    /// Revert: the published card is read again. Undo puts the edit back.
+    func revert(_ cardId: String, undoManager: UndoManager?) async {
+        let before = edits[cardId]?.edit ?? [:]
+        await revertNow(cardId)
+        guard !before.isEmpty else { return }
+        undoManager?.registerUndo(withTarget: self) { store in
+            Task { @MainActor in _ = await store.put(cardId, before.mapValues { $0 as Any }) }
+        }
+        undoManager?.setActionName("Revert Card")
+    }
+
+    private func put(_ cardId: String, _ fields: [String: Any]) async -> Bool {
+        do {
+            let body = Components.Schemas.CardEditRequest(
+                id: cardId, fields: try OpenAPIObjectContainer(unvalidatedValue: fields.mapValues { $0 as Any? }))
+            switch try await client.api.putCardEditApiRecipesCardsEditPut(body: .json(body)) {
+            case .ok(let answer):
+                edits[cardId] = Self.view(try answer.body.json)
+                errorMessage = nil
+                return true
+            case .notFound: errorMessage = "Fichero does not ship this card, so it cannot be edited."
+            case .unprocessableContent: errorMessage = "The engine would not keep these edits; check the fields."
+            case .undocumented(let code, _): errorMessage = "Could not save the edit to \(Self.editRoute) (HTTP \(code))."
+            }
+        } catch {
+            if !error.isCancellationError { errorMessage = "Could not save the edit: \(error.localizedDescription)" }
+        }
+        return false
+    }
+
+    private func revertNow(_ cardId: String) async {
+        do {
+            if case .ok(let answer) = try await client.api.revertCardEditApiRecipesCardsEditDelete(query: .init(id: cardId)) {
+                edits[cardId] = Self.view(try answer.body.json)
+                errorMessage = nil
+            }
+        } catch {
+            if !error.isCancellationError { errorMessage = "Could not revert the card: \(error.localizedDescription)" }
+        }
+    }
+
+    private nonisolated static func view(_ answer: Components.Schemas.CardEditView) -> EditView {
+        func words(_ container: OpenAPIRuntime.OpenAPIObjectContainer) -> [String: String] {
+            container.value.compactMapValues { value in
+                switch value {
+                case let text as String: text
+                case let list as [Any?]: list.compactMap { $0 as? String }.joined(separator: ", ")
+                case let number as Double: String(number)
+                case let number as Int: String(number)
+                default: nil
+                }
+            }
+        }
+        return EditView(published: words(answer.published), edit: words(answer.edit), card: words(answer.card))
+    }
+}
