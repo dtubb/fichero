@@ -34,6 +34,38 @@ extension DocumentInspectorEntitiesTab {
             .help("Reconcile duplicate entities — choose a scope (folder or project)")
             .accessibilityLabel("Reconcile entities")
 
+            if FeatureManager.shared.activeBuildTier == .dev {
+                Button {
+                    showStatementQueue = true
+                } label: {
+                    Image(systemName: "checklist")
+                }
+                .buttonStyle(.plain)
+                .help("Statements to check: accept, reject, shortlist or edit the engine's queue")
+                .accessibilityLabel("Statements to check")
+                .accessibilityIdentifier("kg.statement-queue.open")
+
+                Button {
+                    showSamePersonPairs = true
+                } label: {
+                    Image(systemName: "person.2.badge.gearshape")
+                }
+                .buttonStyle(.plain)
+                .help("Same person? Decide the name pairs the engine proposes to merge")
+                .accessibilityLabel("Same person review")
+                .accessibilityIdentifier("kg.same-person.open")
+
+                Button {
+                    showGraphSearch = true
+                } label: {
+                    Image(systemName: "text.magnifyingglass")
+                }
+                .buttonStyle(.plain)
+                .help("Search the graph: names and statements in one field")
+                .accessibilityLabel("Search the graph")
+                .accessibilityIdentifier("kg.graph-search.open")
+            }
+
             if entitySelection.count > 1 {
                 bulkActionMenu(title: "Approve", systemImage: "checkmark.circle", action: .approve)
                 bulkActionMenu(title: "Reject", systemImage: "xmark.circle", action: .reject)

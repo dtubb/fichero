@@ -262,13 +262,14 @@ extension EntityService {
         try await endpointData(path: "/api/kg/review/pairs/\(pairId)/reject", method: "POST")
     }
 
-    func searchKnowledgeGraph(_ query: String, limit: Int = 25) async throws -> Data {
+    /// `types` narrows the hit kinds (`entity`, `claim`, `note`, `annotation`); empty asks for all four.
+    func searchKnowledgeGraph(_ query: String, limit: Int = 25, types: [String] = []) async throws -> Data {
         try await endpointData(
             path: "/api/kg/search",
             queryItems: [
                 URLQueryItem(name: "q", value: query),
                 URLQueryItem(name: "limit", value: "\(limit)")
-            ]
+            ] + types.map { URLQueryItem(name: "types", value: $0) }
         )
     }
 

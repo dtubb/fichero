@@ -532,9 +532,14 @@ paid model was used).
   annotations by lower-cased substring, then with accents and punctuation set aside, then with old
   spellings set aside; an entity also by the names of the cached authority records it is `same_as`;
   each hit says which, `matched_by`), `GET /api/kg/entity-curation/semantic` (names by
-  vector), `GET /api/kg/claim-search` (statements by vector), SPARQL with examples. Not built: one route that
-  merges the vector searches with it; the app calls none of the mixed search (`EntityService.searchKnowledgeGraph`
-  has no caller), only the MCP and CLI tools do.
+  vector), `GET /api/kg/claim-search` (statements by vector), SPARQL with examples. The app's door (dev tier): a
+  button in the Inspector's Entities tab opens "Search the Graph" (`GraphSearchSheet`, `GraphSearchModel`): one field,
+  Return searches, names and statements are their own sections of rows, a name opens its mentions and a statement opens
+  its page line (`ClaimSourceNavigationState`). It says it is asking the server while it waits, "Nothing found." when
+  the answer is empty and the reason, with Try Again, when the search fails; a statement with no page says so in an
+  alert. Notes and annotations are left out of this screen. Acceptance:
+  `fichero/Tests/Unit/general/Models/GraphSearchModelTests.swift`. Not built: one route that
+  merges the vector searches with it; the screen reads only the first 50 rows and shows no filters.
 - `kg.search.filters-are-the-lens` — **[PARTIAL]** (#4604, #5032) a search narrows by type, decision
   state, minimum confidence, maker, date range (reading the qualifier values, bounded ones
   included when the range overlaps), place (a place name or a region) and folder, and its
