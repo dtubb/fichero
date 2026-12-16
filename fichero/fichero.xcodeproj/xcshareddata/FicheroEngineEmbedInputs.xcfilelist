@@ -860,6 +860,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/workflows/land_tool.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/library_sync.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/library_sync_db.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/library_sync_io.py
+$(SRCROOT)/../fichero-server/src/fichero_server/workflows/model_actions.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/model_comparison.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/model_hold.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/ner/__init__.py
