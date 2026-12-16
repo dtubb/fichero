@@ -34,6 +34,18 @@ extension DocumentInspectorEntitiesTab {
             .help("Reconcile duplicate entities — choose a scope (folder or project)")
             .accessibilityLabel("Reconcile entities")
 
+            if FeatureManager.shared.activeBuildTier == .dev {
+                Button {
+                    showStatementQueue = true
+                } label: {
+                    Image(systemName: "checklist")
+                }
+                .buttonStyle(.plain)
+                .help("Statements to check: accept, reject, shortlist or edit the engine's queue")
+                .accessibilityLabel("Statements to check")
+                .accessibilityIdentifier("kg.statement-queue.open")
+            }
+
             if entitySelection.count > 1 {
                 bulkActionMenu(title: "Approve", systemImage: "checkmark.circle", action: .approve)
                 bulkActionMenu(title: "Reject", systemImage: "xmark.circle", action: .reject)

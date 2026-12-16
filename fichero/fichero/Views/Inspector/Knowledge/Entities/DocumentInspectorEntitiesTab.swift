@@ -39,6 +39,7 @@ struct DocumentInspectorEntitiesTab: View {
     /// The window's step stack: a merge is one undoable step in this window (#5658); declared after the pinned reads
     /// above so the #4703 allowlist's line pins stay true.
     @Environment(WindowSteps.self) var windowSteps: WindowSteps?
+    @Environment(LibraryManager.self) var libraryManager: LibraryManager?
     /// Shared with the KG tab: aggregate across a folder's children when on.
     @AppStorage("inspector.scope.includeChildren") var includeChildren = false
 
@@ -50,6 +51,8 @@ struct DocumentInspectorEntitiesTab: View {
     @State var actionMessage: String?
     /// Presents the user-driven reconciliation scope picker + merge (#3318).
     @State var showReconcile = false
+    /// Presents the statement review queue (#4828), dev tier.
+    @State var showStatementQueue = false
     @State var dropTargetEntityId: String?
     /// In-place rename state — the id of the entity whose name is being
     /// edited inline, plus the draft text. (#1865)
@@ -124,6 +127,12 @@ struct DocumentInspectorEntitiesTab: View {
         .task(id: "\(documentId)-\(includeChildren)") { await loadScopedEntities() }
         .sheet(isPresented: $showReconcile) {
             EntityReconciliationSheet(documentId: documentId)
+        }
+        .sheet(isPresented: $showStatementQueue) {
+            StatementReviewQueueSheet(
+                entityService: entityService,
+                actions: libraryManager?.library(owningService: entityService)?.actionsService
+            )
         }
         .onAppear { recomputeGrouped() }
         // Fingerprint, not the array: `.onChange(of: scopedEntities)` deep-
