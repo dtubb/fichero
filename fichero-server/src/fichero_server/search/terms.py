@@ -50,18 +50,18 @@ def words_of(text: str) -> list[tuple[str, str]]:
     return [(token, key) for token in unicodedata.normalize("NFC", text).split() if (key := normalise(token))]
 
 
-def _unevenness(per_document: list[int]) -> float | None:
-    """The Gini coefficient of the term's counts over the dated documents of the set (0: even, towards 1: all in one).
+def _unevenness(used: list[int], dated: int) -> float | None:
+    """The Gini coefficient of the term's counts over the `dated` documents of the set (0: even, towards 1: all in
+    one), read from `used`, its non-zero counts in the dated documents: the zero documents take the lowest ranks.
     None when fewer than two documents are dated."""
-    n = len(per_document)
-    if n < 2:
+    if dated < 2:
         return None
-    total = sum(per_document)
+    total = sum(used)
     if total == 0:
         return None
-    ordered = sorted(per_document)
-    weighted = sum((i + 1) * value for i, value in enumerate(ordered))
-    return round((2 * weighted) / (n * total) - (n + 1) / n, 6)
+    zeros = dated - len(used)
+    weighted = sum((zeros + i + 1) * value for i, value in enumerate(sorted(used)))
+    return round((2 * weighted) / (dated * total) - (dated + 1) / dated, 6)
 
 
 def vocabulary(
@@ -82,7 +82,6 @@ def vocabulary(
             by_document[key][line.document_id] += 1
             forms[key].add(written)
     dates = {line.document_id: line.date_jdn for line in lines if line.date_jdn is not None}
-    dated_documents = sorted(dates)
     rows = []
     for key, count in counts.items():
         if count < min_count:
@@ -96,7 +95,7 @@ def vocabulary(
             "documents": len(used),
             "first_jdn": min(attested) if attested else None,
             "last_jdn": max(attested) if attested else None,
-            "unevenness": _unevenness([used.get(d, 0) for d in dated_documents]),
+            "unevenness": _unevenness([c for d, c in used.items() if d in dates], len(dates)),
             "forms": sorted(forms[key]),
             "lines": {"term": key},
         })

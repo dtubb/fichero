@@ -87,3 +87,16 @@ def test_the_unevenness_of_a_term_in_one_document_is_the_most_uneven():
     lines = [terms.Line("a", "d1", None, "x x x", 1, 0), terms.Line("b", "d2", None, "y", 2, 1)]
     row = {r["term"]: r for r in terms.vocabulary(lines)["terms"]}["x"]
     assert row["unevenness"] == pytest.approx(0.5)
+
+
+def test_unevenness_reads_only_the_documents_that_use_the_term():
+    """The zero documents take the lowest ranks, so the Gini is computed from the non-zero counts and how many
+    documents are dated: the same number as the Gini over the whole list with its zeros."""
+    def dense(per_document):
+        n, total = len(per_document), sum(per_document)
+        ordered = sorted(per_document)
+        return round(2 * sum((i + 1) * v for i, v in enumerate(ordered)) / (n * total) - (n + 1) / n, 6)
+
+    for used, dated in (([3], 2), ([1, 1], 2), ([5, 1, 2], 10), ([4], 1000)):
+        assert terms._unevenness(used, dated) == dense(used + [0] * (dated - len(used)))
+    assert terms._unevenness([3], 1) is None
