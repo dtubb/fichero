@@ -452,3 +452,59 @@ def test_a_runner_row_is_fresh_for_three_measured_ticks_not_three_nominal_ones(t
     probe = {k: v for k, v in _fit("air:~/g").items() if k != "at"}
     n = queue.count_slots(tmp_path, probe=lambda n: dict(probe), now=time.time() + 120, measured_s=150.0)
     assert [r for r in journal.read() if r["event"] == "slots"][-1]["runners"]["air:~/g"] == "counts 1" and n == 1
+
+
+def test_a_heavy_rung_names_the_ladder_of_its_own_thread(state, monkeypatch):
+    """#7816: two ladders run in two threads; each one's heavy wait label carries its own key."""
+    import threading
+    seen = {}
+
+    class Rec:
+        def __init__(self, what):
+            seen[threading.current_thread().name] = what
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    monkeypatch.setattr(journal, "heavy", Rec)
+
+    def run(key):
+        check_tool._KEY[0] = key
+        check_tool._heavy("a heavy rung")(lambda: None)()
+    ts = [threading.Thread(target=run, args=(k,), name=k) for k in ("train a", "lane/1")]
+    [t.start() for t in ts]
+    [t.join(5) for t in ts]
+    assert seen == {"train a": "a heavy rung for train a", "lane/1": "a heavy rung for lane/1"}
+
+
+def test_a_train_waiting_on_the_build_lock_held_by_the_daily_builds_says_so(state, tmp_path):
+    """#7816: the wait row names the holder and says the daily builds hold it."""
+    import threading
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
+    held, release = threading.Event(), threading.Event()
+
+    def daily():
+        check_tool._KEY[0] = "daily-builds"
+        with check_tool.build_lock(cfg, train=False):
+            held.set()
+            release.wait(10)
+    d = threading.Thread(target=daily)
+    d.start()
+    assert held.wait(5)
+
+    def train():
+        check_tool._KEY[0] = "train t7"
+        with check_tool.build_lock(cfg):
+            pass
+    tr = threading.Thread(target=train)
+    tr.start()
+    for _ in range(100):
+        if any(r.get("state") == "build-lock-wait" for r in journal.read()):
+            break
+        time.sleep(0.05)
+    release.set()
+    d.join(5), tr.join(5)
+    (row,) = [r for r in journal.read() if r.get("state") == "build-lock-wait"]
+    assert row["rung"] == "train t7" and "daily-builds" in row["holder"] and "the daily builds" in row["detail"]

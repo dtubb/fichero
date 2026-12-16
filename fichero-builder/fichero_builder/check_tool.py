@@ -1513,7 +1513,7 @@ def _heavy(what: str, local_only: bool = False):
             cfg = next((x for x in (*a, *k.values()) if isinstance(x, Config)), None)
             if local_only and cfg is not None and _runners(cfg):
                 return fn(*a, **k)
-            with journal.heavy(what):
+            with journal.heavy(f"{what} for {_KEY[0]}" if _KEY[0] else what):  # #7816: a waiting rung names its own ladder (the key is per thread)
                 return fn(*a, **k)
         return wrapped
     return deco
@@ -2581,10 +2581,14 @@ def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
     Never on this Mac (the owner's): no remote = nothing runs."""
     if not cfg.build_remote:
         return []
-    out = []
-    for name, argv in {**({"ios": tuple(cfg.build_ios)} if cfg.build_ios else {}), **cfg.daily_builds}.items():
-        r = _remote_build(root, cfg, tuple(argv), name)
-        out.append((name, r))  # an env red (could not run there) is kept, so the verb says why
+    out, was = [], _KEY[0]
+    _KEY[0] = was or "daily-builds"  # #7816: the build lock file names its holder
+    try:
+        for name, argv in {**({"ios": tuple(cfg.build_ios)} if cfg.build_ios else {}), **cfg.daily_builds}.items():
+            r = _remote_build(root, cfg, tuple(argv), name)
+            out.append((name, r))  # an env red (could not run there) is kept, so the verb says why
+    finally:
+        _KEY[0] = was
     return out
 
 BUILD_YIELD_S = 2.0  # a lane's build rung that took the build lock while a train waits for it lets go and tries again this much later
@@ -2650,6 +2654,14 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
     lp.parent.mkdir(parents=True, exist_ok=True)
     train = str(_KEY[0]).startswith("train ") if train is None else train
     with open(lp, "a") as f:
+        if train and wait_s is None:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(f, fcntl.LOCK_UN)
+            except BlockingIOError:  # #7816: say who holds it (daily-builds, another ladder), once, before the wait
+                holder = lp.read_text().strip() or "?"
+                journal.append("check", state="build-lock-wait", rung=str(_KEY[0]), holder=holder,
+                               detail=f"{_KEY[0]} waits for the build lock held by {holder}" + (" (the daily builds)" if "daily-builds" in holder else ""))
         if wait_s is not None:
             t0 = time.time()
             while True:
@@ -2686,6 +2698,9 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                     said = True
                     journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first")
                 time.sleep(BUILD_YIELD_S)
+        f.truncate(0)  # who holds it, for the next one who waits (append mode: the write lands at the start of the emptied file)
+        f.write(f"{os.getpid()} {_KEY[0] or 'unnamed'}")
+        f.flush()
         yield
 
 
@@ -4294,11 +4309,31 @@ def _swift_canary_run(root, cfg: Config, host: str) -> dict:
     return out
 
 
+def _swift_fault_at(host: str) -> float:
+    """When the machine's (the host before ':') last swift-tests row with a runner was NOT RUN for a runner fault; 0.0 when its last such row is not one."""
+    last = None
+    for r in journal.rows():
+        if r.get("event") == "check" and r.get("rung") == "swift-tests" and (r.get("runner") or "").partition(":")[0] == host.partition(":")[0]:
+            last = r
+    if not last or last.get("state") != "not-run" or not last.get("runner_fault"):
+        return 0.0
+    try:
+        return time.mktime(time.strptime(last.get("ts", "")[:19], "%Y-%m-%dT%H:%M:%S"))
+    except ValueError:
+        return 0.0
+
+
 def _swift_canary_record(host: str, out: dict) -> dict:
     """The canary's result kept, journaled and alerted; a fit one while Swift is down ends the down fact."""
+    kept = False
     with _CANARY_LOCK:  # the runners' canaries finish in parallel threads: one read-modify-write at a time
-        _state_json_write(SWIFT_CANARY, {**swift_canary_read(), host: out})
-    journal.append("check", state="swift-canary", rung="swift-canary", runner=host, fit=out["fit"], why=out["why"], cases=out["cases"])
+        old = swift_canary_read()
+        # local.check.swift-canary (#7815): a canary that did not run (fit None) says nothing of the runner, so it never replaces a fit
+        # record newer than the machine's last runner fault; the attempt is still journaled
+        kept = out["fit"] is None and (old.get(host) or {}).get("fit") is True and (old[host].get("at") or 0) > _swift_fault_at(host)
+        if not kept:
+            _state_json_write(SWIFT_CANARY, {**old, host: out})
+    journal.append("check", state="swift-canary", rung="swift-canary", runner=host, fit=out["fit"], why=out["why"], cases=out["cases"], kept_fit=kept or None)
     if out["fit"] is False:
         _rung_alert(f"swift-canary-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"the Swift canary says {host} is unfit: {out['why']}")
     elif out["fit"] and host.partition(":")[0] not in swift_benched() and not swift_held_lately():  # a canary runs where the route lets no

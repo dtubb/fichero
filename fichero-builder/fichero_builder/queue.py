@@ -36,7 +36,7 @@ import traceback
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 import types
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
@@ -469,7 +469,8 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
             journal.append("queue", lane=lane_id, step=target["step"], state="part-added", detail=f"part {n} (#{issues[0]}) joined from {step}")
             return target["step"]
         lane["steps"].append({"step": step, "brief": str(brief), "issues": list(issues), "waits": list(waits or []), "state": "queued",
-                              "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now(), **({"triage_only": True} if triage_only else {})})
+                              "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now(), **({"triage_only": True} if triage_only else {}),
+                              **({"milestone": milestone} if milestone else {})})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
     journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}")
     return ""
@@ -2421,6 +2422,19 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
             why = f"{a['lane']} {a['step']} asked: {s['waiting'][:200]}: send-back needs the answer (--text)"
             journal.append("alert-answer", id=alert_id, action=action, ok=False, detail=why)
             return 1, f"REFUSED: {why}"
+        if action == "make-worker":  # #7762: the lane's worktree is under the worker root: its steps start as a worker's
+            workroot = ""
+            with contextlib.suppress(OSError, KeyError, tomllib.TOMLDecodeError):
+                workroot = tomllib.loads((Path(cwd or ".") / "harness.toml").read_text()).get("jail", {}).get("workroot", "")
+            wt = os.path.realpath(lane["worktree"])
+            if not workroot or not (wt + "/").startswith(os.path.realpath(workroot) + "/"):
+                why = f"{a['lane']}'s worktree {lane['worktree']} is not under the worker root {workroot or '(none set)'}"
+                journal.append("alert-answer", id=alert_id, action=action, ok=False, detail=why)
+                return 1, f"REFUSED: {why}"
+            lane.update(kind="worker", fresh=True)
+            for k in ("pane", "no_session", "no_pane_told"):
+                lane.pop(k, None)
+            save(lanes)
         if action == "dispatch":  # #6500: the loop runs this lane from now on, as [loop].dispatch would
             lane["dispatch"] = True
             save(lanes)
@@ -3496,6 +3510,58 @@ def idle_alert(chains: dict | None) -> None:
         alert("-", "idle-queue", why, str(journal.STATE / "journal.jsonl"), [])
 
 
+NO_PANE_S = 30 * 60  # an external lane's queued cursor step with no registered pane this long is one alert
+LATE_START_S = 2 * 3600  # a step whose start_after is more than this ahead is shown in why_waiting and listed once a day
+
+
+def external_pane_alert(now: float | None = None) -> list[str]:
+    """#7762 (2026-12-15: three external lanes' queued land steps sat 8 h, "no registered pane", because the loop never sends an
+    external lane): an external lane of ours, not paused or held, whose cursor step has been queued over NO_PANE_S with no registered
+    pane is ONE alert naming it, actions `make-worker` and `park`; `no_pane_told` on the lane keeps it to one a step. The lanes named."""
+    t = _now() if now is None else now
+    told = []
+    with journal.Lock("queue"):
+        lanes = load()
+        for x in lanes:
+            if not _ours(x) or x.get("kind") != "external" or x.get("pane") or x.get("no_session") or x.get("paused") or x.get("hold") or x["cursor"] >= len(x["steps"]):
+                continue
+            st = x["steps"][x["cursor"]]
+            if st["state"] != "queued" or t - st.get("entered_at", t) < NO_PANE_S or x.get("no_pane_told") == st["step"]:
+                continue
+            x["no_pane_told"] = st["step"]
+            told.append(x["id"])
+            alert(x["id"], st["step"], f"{x['id']}: step {st['step']} has been queued {(t - st['entered_at']) / 3600:.1f} h and no session is registered on it; "
+                  "make it a managed worker lane (its tree is under the worker root) or park it", str(journal.STATE / "queue.json"), ["make-worker", "park"])
+        if told:
+            save(lanes)
+    return told
+
+
+def late_starts(lanes: list[dict], now: float | None = None) -> list[tuple]:
+    """(lane, step, start_after) of every unlanded step whose `start_after` is more than LATE_START_S ahead."""
+    t = _now() if now is None else now
+    return [(x["id"], s["step"], s["start_after"]) for x in lanes for s in x["steps"]
+            if s["state"] in ("queued", "sent") and s.get("start_after", 0) - t > LATE_START_S]
+
+
+def late_start_alert(today: str = "", now: float | None = None) -> list[tuple]:
+    """#7762 (36 steps carried a 16.6 h `start_after` overnight, unseen): one alert a day listing the steps whose start is more than
+    LATE_START_S ahead; the state dir's `late-start.last` keeps it to one a day. The steps listed."""
+    late = late_starts(load(), now)
+    today = today or time.strftime("%Y-%m-%d")
+    f = journal.STATE / "late-start.last"
+    try:
+        last = f.read_text().strip()
+    except OSError:
+        last = ""
+    if not late or last == today:
+        return []
+    f.write_text(today + "\n")
+    shown = ", ".join(f"{a}/{b} at {time.strftime('%H:%M', time.localtime(c))}" for a, b, c in late[:12]) + (f" and {len(late) - 12} more" if len(late) > 12 else "")
+    alert("-", "late-start", f"{len(late)} step(s) wait on a start more than {LATE_START_S // 3600} h ahead: {shown}", str(journal.STATE / "queue.json"), [])
+    return late
+
+
 def park_alert() -> None:
     """#6851: a cap parks every running worker in the same tick; the alert is one row listing the lanes. Only `kill-window` ever
     stops a worker here, so a park leaves the tmux server and the other sessions alone."""
@@ -3647,9 +3713,10 @@ def held_alert() -> None:
 
 
 def other_heads(lane_id: str) -> list[tuple[str, str]]:
-    """[(lane/step, head)] of every OTHER lane's step that has a head and has not landed: commits a step of this lane must never hold."""
+    """[(lane/step, head)] of every OTHER lane's step that has a head and has not landed: commits a step of this lane must never hold.
+    A retired or dropped step is not work in flight (#7821): its head stays on the step as `retired_head`, which this skips."""
     return [(f"{x['id']}/{st['step']}", st["head"]) for x in load() if x["id"] != lane_id for st in x["steps"]
-            if st.get("head") and st["state"] not in ("landed", "parked")]
+            if st.get("head") and st["state"] not in ("landed", "parked", "retired", "dropped")]
 
 
 def told_at_done(lane: dict, s: dict, procs: Procs) -> None:
@@ -3712,6 +3779,7 @@ def train_waits(lane: dict, s: dict) -> bool:
 
 TRAIN_THREAD: list = [None]  # the first train in flight
 FIRST_TID: list = [""]
+PROBE_TID: list = [""]  # local.train.swift-down-probe-train: the id of the probe train (an app step alone) the last pick boarded
 SECOND: dict = {}  # local.train.second-train-on-the-first: {"tid", "thread", "base"} of a train started on the first one's candidate
 TRAIN_DONE: dict = {}  # tid -> its Result, for the second train to read the first's outcome
 TRAIN_STARTED: dict = {}  # tid -> (start time, spec): the loop's own deadline for a train thread (#7726)
@@ -3902,9 +3970,9 @@ def _save_areas(seen: list) -> None:
         save(lanes)
 
 
-def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False) -> tuple | None:
+def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False, beside: bool = False) -> tuple | None:
     """The steps the next train takes, with their `train_id` set: (tid, spec, size, left, area); None when none is due. `area` is ""
-    with `[train].by_area` off."""
+    with `[train].by_area` off. `beside`: a probe train runs, so none boards beside it."""
     touches_app = procs.touches_app if procs else (lambda lane, step: True)
     waiting = _under_first([(x, s) for x, s in _waiting_for_train()
                             if not s.get("train_id") and not s.get("train_wait_land") and s.get("owed_wait_until", 0) <= _now()])  # a step another train holds is not taken twice; a held one is rebased first
@@ -3934,9 +4002,10 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False)
             alert("-", "train-stuck", why, str(journal.STATE / "journal.jsonl"), [])
     # local.train.swift-down-probe-train (2026-12-05 10:44-14:35: 18 steps waited, every one an app step or after one, and only a train
     # carrying an app step runs Swift): the oldest app step boards alone as a probe, on a timer or when nothing else can board
-    if held_waiting and not base_tid and (why := check_tool.swift_probe_train_due(TRAIN[0].swift_probe_min, len(waiting), len(held_waiting))):
+    if held_waiting and not base_tid and not beside and (why := check_tool.swift_probe_train_due(TRAIN[0].swift_probe_min, len(waiting), len(held_waiting))):
         tid, spec = _board(held_waiting[:1], base_tid)
         check_tool.swift_probe_train_boarded(tid, spec[0]["key"], why)
+        PROBE_TID[0] = tid
         return tid, spec, 1, len(held) - 1 + len(waiting), ""
     area, seen = "", []
     if TRAIN[0].by_area and not hosted:
@@ -4155,7 +4224,11 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     _train_memory()
     _size_by_hand()
     first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and FIRST_TID[0] not in ABANDONED
-    base_tid, hpick = "", None
+    base_tid, hpick, beside = "", None, False
+    if first and FIRST_TID[0] == PROBE_TID[0] and (check_tool.swift_down() or {}).get("down") and not (SECOND.get("thread") and SECOND["thread"].is_alive()):
+        # local.train.swift-down-probe-train (#7815: 9 steps with no Swift path waited behind a probe that cannot land): they board a train of
+        # their own beside it, on no base, since the probe is doomed while the fact stands and a second train on its candidate would be cancelled
+        first, beside = False, True
     if first:
         hpick = _hosted_track(procs)
     if hpick:  # local.throughput.hosted-train-track: boarded, on the running train's candidate
@@ -4171,25 +4244,26 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         lanes, requeued = load(), False
         for x in lanes:  # a train a restart cut short: its steps wait again
             for st in x["steps"]:
-                if not first and st["state"] == "train" and "train_back" not in st and st.get("train_id") not in RESUME and (old := st.pop("train_id", None)):
+                if not first and not beside and st["state"] == "train" and "train_back" not in st and st.get("train_id") not in RESUME and (old := st.pop("train_id", None)):
                     train_record(old).unlink(missing_ok=True)
                     requeued = True
                     journal.append("queue", lane=x["id"], step=st["step"], state="train-requeued", detail="the train that held it did not finish: it waits for the next one")
         if requeued:
             save(lanes)
     resume = None
-    if not first and RESUME:  # a train a restart cut off goes on from its candidate before any new one starts
+    if not first and not beside and RESUME:  # a train a restart cut off goes on from its candidate before any new one starts
         tid, resume = next(iter(RESUME.items()))
         RESUME.pop(tid)
         spec, size, left, area = resume["steps"], len(resume["steps"]), 0, ""
         journal.append("train", state="train-resumed", id=tid, steps=[x["key"] for x in spec], detail=f"{tid} starts again on its candidate")
-    elif (pick := hpick[1] if hpick else _pick_train(base_tid, procs)) is None:
+    elif (pick := hpick[1] if hpick else _pick_train(base_tid, procs, beside=beside)) is None:
         return
     else:
         tid, spec, size, left, area = pick
     kw = {**({"base": cand} if base_tid else {}), **({"hosted": True} if hpick else {}), **({"resume": resume} if resume else {}), **({"area": area} if area else {})}
     ar = {"area": area} if area else {}
     TRAIN_STARTED[tid] = (_now(), spec)
+    journal.append("train-start", id=tid, state="started", steps=[x["key"] for x in spec], area=area, detail=f"{tid} starts with {len(spec)} step(s)")  # #7816: every train, not only the probe; its own event, since rows of event `train` are one per train, at its end
 
     def run_it():
         t0 = _now()
@@ -4267,6 +4341,9 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             return "" if u is None or (u.result == "green" and not u.back and not u.again) else f"its base {b} did not land ({u.result})"
         train.CANCEL[tid] = base_failed
         SECOND.update(tid=tid, base=base_tid, thread=threading.Thread(target=run_it, name="merge-train-2", daemon=True))
+        SECOND["thread"].start()
+    elif beside:
+        SECOND.update(tid=tid, base="", thread=threading.Thread(target=run_it, name="merge-train-2", daemon=True))
         SECOND["thread"].start()
     elif chains is None:
         FIRST_TID[0], FIRST_AREA[0] = tid, area
@@ -4527,6 +4604,8 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
             out(f"{lane['id']}: lane error (journal row lane-error); the loop goes on")
     _mark("alerts")
     _safe(idle_alert, chains)
+    _safe(external_pane_alert)
+    _safe(late_start_alert)
     _safe(park_alert)
     _safe(held_alert)
     _safe(disk_floor_alerts, procs)
@@ -4586,20 +4665,48 @@ PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only",
 
 
 def code_mark(root="") -> tuple:
-    """What the running loop's code is: each fichero_builder source's name, size and mtime, and (#6466) the rules the loop reads once, at
-    its start: harness.toml minus the `[loop]` keys of PER_TICK_KEYS (#6589: those are read at every tick, so editing them restarts
-    nothing). An edit to any other rule (`check.*`, `jail.*`, `loop.tell`, `intake_*`, `lanes`, ...) re-execs the loop at a quiet tick."""
+    """What the running loop's code is: each fichero_builder source's name, size and mtime. Only a change here re-execs the loop
+    (#7762: a rules edit alone re-reads the rules in place, see rules_mark). `root` is accepted for the callers that pass the loop's
+    checkout and is not read."""
     pkg = Path(__file__).resolve().parent
-    mark = [(f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in pkg.glob("*.py")]
+    return tuple(sorted((f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in pkg.glob("*.py")))
+
+
+def rules_mark(root) -> tuple:
+    """What the loop's once-read rules are (#6466): harness.toml minus the `[loop]` keys of PER_TICK_KEYS (#6589: those are read at
+    every tick). A change makes the loop rebuild its procs from the file in place (`reread_rules`): no drain, no re-exec (#7762)."""
     f = Path(root) / "harness.toml" if root else None
-    if f is not None and f.is_file():
-        try:
-            cfg = tomllib.loads(f.read_text())
-            cfg["loop"] = {k: v for k, v in cfg.get("loop", {}).items() if k not in PER_TICK_KEYS}
-            mark.append(("harness.toml", hashlib.sha256(json.dumps(cfg, sort_keys=True, default=str).encode()).hexdigest(), 0))
-        except (OSError, tomllib.TOMLDecodeError):
-            mark.append(("harness.toml", "unreadable", 0))
-    return tuple(sorted(mark))
+    if f is None or not f.is_file():
+        return ()
+    try:
+        cfg = tomllib.loads(f.read_text())
+        cfg["loop"] = {k: v for k, v in cfg.get("loop", {}).items() if k not in PER_TICK_KEYS}
+        return (hashlib.sha256(json.dumps(cfg, sort_keys=True, default=str).encode()).hexdigest(),)
+    except (OSError, tomllib.TOMLDecodeError):
+        return ("unreadable",)
+
+
+# #7762: the Procs fields a rules reread leaves alone: each holds state of the running loop (the watchdog's loop_start, the nightly's runners,
+# the jobs' schedules, the tip watch's closure over the pinned copy), so a change of what they read waits for a restart.
+KEEP_ON_REREAD = frozenset({"watchdog", "nightly", "nightly_runners", "nightly_spawn", "deps", "deps_cfg", "deps_lock", "gh_watch",
+                            "gh_watch_s", "worker_cli", "uv_prune", "tip_env", "swift_canary"})
+
+
+def reread_rules(procs: Procs, root) -> None:
+    """#7762: the rules the loop read once (`[check]`, `[jail]`, `[train]`, `[models]`, `[loop].tell`, ...) are read again from
+    harness.toml and the procs' rules-dependent fields take the new values (not KEEP_ON_REREAD), so a rules-only edit costs no drain and
+    no re-exec. A file that does not load leaves the procs as they were and `real_procs` sets `[queue]`, `[train]` and `[tip]` only after
+    the whole file loaded, so this reread changes none of them; it says so in one `loop` row. `reload_rules` reads those three sections
+    on every tick on its own, each with its own `*-cfg-refused` row, so a refused file can still change them through that path."""
+    try:
+        new = real_procs(root)
+    except Exception as e:  # noqa: BLE001 - a bad edit is a row, never the loop's death
+        journal.append("loop", state="rules-reread-refused", detail=str(e)[:300])
+        return
+    for f in fields(Procs):
+        if f.name not in KEEP_ON_REREAD:
+            setattr(procs, f.name, getattr(new, f.name))
+    journal.append("loop", state="rules-reread", detail="harness.toml changed: the rules were read again in place")
 
 
 RUNNERS: dict = {}  # runner -> its latest `runner` row (with `at`), written by the probe thread
@@ -5020,6 +5127,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
     DRAIN[0] = False  # a fresh process (a re-exec included) runs the code on disk
     root = getattr(procs, "root", "") or ""
     mark = code_mark(root)
+    rmark = rules_mark(root)
     if heartbeat:
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(line_buffering=True)  # #6466: under launchd a block-buffered loop.log is hours behind
@@ -5114,6 +5222,9 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
                 FOLLOWED[0] = FOLLOWED[0] or follow_landed(root, out).startswith("followed")
             except Exception:  # noqa: BLE001 - following is housekeeping, never the loop's death
                 journal.append("loop", state="follow-error", detail=traceback.format_exc()[-1000:])
+        if heartbeat and root and rules_mark(root) != rmark:  # #7762: a rules-only edit is read in place
+            rmark = rules_mark(root)
+            reread_rules(procs, root)
         # new code (soak 2026-11-02: a hand restart is a defect): between ticks, nothing in flight, the loop execs itself, same args.
         # ponytail: a live worker session holds the restart off (a restart would lose its handle); it runs at the next quiet tick
         DRAIN[0] = heartbeat and code_mark(root) != mark  # serial chains never left a gap: stop starting them until it re-execs
@@ -5921,9 +6032,8 @@ def real_procs(root) -> Procs:
     repo, branch = rules["check"]["engine_repo"], rules["land"]["branch"]
     ncfg = nightly.load(rules)
     mdl = models.load(root)
-    load_cfg(root)
-    TRAIN[0] = train.load(rules)  # a bad [train] refuses the start
-    TIP[0] = tip_watch.load(rules)
+    train_cfg = train.load(rules)  # a bad [train] refuses the start
+    tip_cfg = tip_watch.load(rules)
     models.for_role(mdl, "builder")  # a missing builder role still refuses the start; its model is read live at each start (model_for)
     reviewer = models.for_role(mdl, "reviewer").model
     reviewer_fast = models.for_role(mdl, "reviewer_fast").model if "reviewer_fast" in mdl else reviewer
@@ -6321,7 +6431,7 @@ def real_procs(root) -> Procs:
             train.drop_refs(repo, tid)
             train_record(tid).unlink(missing_ok=True)
 
-    return Procs(start=start, alive=lambda h: h.poll() is None, send=send, model_of=model_of, builder_moved=builder_moved,
+    procs = Procs(start=start, alive=lambda h: h.poll() is None, send=send, model_of=model_of, builder_moved=builder_moved,
                  handoff_of=lambda lane: handoff_newer(j, lane) if (j := jail.load(root)) else "",
                  park_cleared=park_cleared, watched=lambda lane: run_alive(jail.load(root), lane.get("feed", "")), thin=thin_snapshots, autofix=lambda lane, step, findings, skip: work.autofix(ns(lane), step["step"], findings, Path(step["brief"]).read_text(), skip), free_gb=lambda: shutil.disk_usage(rules.get("jail", {}).get("workroot") or str(root)).free / 1e9,
                  drop_index=drop_index, premerge=premerge, deps=deps_job(root), deps_cfg=deps_cfg(root), deps_lock=deps_lock_job(root), gh_watch=gh_watch_job(root)[0], gh_watch_s=gh_watch_job(root)[1], uv_prune=(lambda: as_worker("uv cache prune")) if rules.get("jail", {}).get("user") else None, worker_cli=worker_cli_job(root, rules, mdl), rebase=lambda lane: work.do_rebase(ns(lane), branch), row=row, chain=chain,
@@ -6344,6 +6454,9 @@ def real_procs(root) -> Procs:
                  tip_env=lambda: tip_watch.real_env(repo, branch, work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch)),
                                                     TIP[0].every_min * 60, load, front_step, lambda m: alert("-", "tip", m, str(journal.path()), []),
                                                     **tip_whole(root, ncfg, branch)))
+    load_cfg(root)  # the shared settings change only here, after everything above loaded (#7762): a refused load leaves the old ones
+    TRAIN[0], TIP[0] = train_cfg, tip_cfg
+    return procs
 
 
 def tip_whole(root, ncfg, branch: str) -> dict:

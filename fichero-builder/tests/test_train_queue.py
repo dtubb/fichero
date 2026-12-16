@@ -1791,3 +1791,51 @@ def test_a_due_train_with_room_waits_gather_min_for_the_steps_in_their_checks(wo
     with pytest.raises(ValueError, match="gather_min"):
         train.load({"train": {"gather_min": 99}})
     assert train.load({"train": {"gather_min": 5}}).gather_min == 5
+
+
+def test_steps_with_no_swift_path_board_a_train_beside_the_running_probe_while_swift_is_down(world, monkeypatch):
+    """local.train.swift-down-probe-train (#7815: 9 steps that touch no Swift waited behind a probe train, the second train refused while
+    Swift was down): they ride a train of their own, on no base, while the probe runs."""
+    import threading
+    for k in ("FIRST_TID", "PROBE_TID", "TRAIN_THREAD"):
+        monkeypatch.setattr(queue, k, [None] if k == "TRAIN_THREAD" else [""], raising=False)
+    monkeypatch.setattr(queue, "SECOND", {})
+    t = _app_world(world, ["1", "2", "3"], {"1"}, train.Cfg(min_steps=1, swift_probe_min=20))
+    gate, ran = threading.Event(), []
+    inner = t.fake.procs.train_run
+
+    def run(spec, tid, base=""):
+        ran.append(([x["key"] for x in spec], base))
+        if [x["key"] for x in spec] == ["l1/1"]:
+            gate.wait(10)  # the probe train is still running
+        return inner(spec, tid)
+    t.fake.procs.train_run = run
+    check_tool.swift_down_set("imac:~/g", "hung", "train-0")
+    _down_since(25)
+    lanes = queue.load()
+    for x in lanes[1:]:
+        x["steps"][0]["state"] = "wait"  # only the app step waits for now
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, {})
+    for _ in range(100):
+        if ran:
+            break
+        time.sleep(0.05)
+    assert ran == [(["l1/1"], "")], "the probe boards alone"
+    lanes = queue.load()
+    for x in lanes[1:]:
+        x["steps"][0]["state"] = "train"
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, {})
+    queue.SECOND["thread"].join(10)
+    gate.set()
+    queue.TRAIN_THREAD[0].join(10)
+    assert [r[0] for r in ran[1:]] == [["l2/2", "l3/3"]] and ran[1][1] == "", "the steps with no Swift path ride beside the probe, on no base"
+
+
+def test_every_train_writes_a_started_row_with_its_id_steps_and_area(world):
+    """#7816: only a swift-probe train said it started; a plain train showed up in the journal only when it ended."""
+    t = Trained(*world, ["1", "2", "3", "4"])
+    t.go()
+    (row,) = [r for r in journal.read() if r["event"] == "train-start"]
+    assert row["steps"] == t.trains[0] and row["id"] and "area" in row

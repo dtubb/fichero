@@ -13,7 +13,7 @@ import re
 import tempfile
 import time
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable
 
 from fichero_builder import ci, journal
 
@@ -35,7 +35,7 @@ def norm(case: str) -> str:
     return ".".join(parts[-2:])
 
 
-def busy(machines, room: Callable) -> bool:
+def busy(machines: Iterable, room: Callable[[object, str], bool]) -> bool:
     """Every declared Mac has no free build slot. With no declared machine there is nothing to say busy about: False."""
     return bool(machines) and not any(room(m, "build") for m in machines)
 
@@ -56,18 +56,29 @@ def read_results(dest: str | Path) -> tuple[list[str], int, int]:
     return sorted({c for c in failing if c}), total, shards
 
 
-def judge(failing: list[str], known) -> tuple[list[str], list[str]]:
-    """(new, known) failing cases: a case on the known-reds list (any spelling) is not the candidate's."""
+def judge(failing: list[str], known: Iterable[str], suites: Iterable[str] | None) -> tuple[list[str], list[str], list[str]]:
+    """(new, known, outside) failing cases. A case on the known-reds list (any spelling) is not the candidate's. With `suites` (the train's
+    `-only-testing` ids, `Target/Suite` or `Target/Suite/test`) a case of a suite outside them is `outside`: the run covers the whole plan but
+    the base reds only the suites the base ran, so such a case is not judged. `None` is the whole plan: every case is judged."""
     skip = {norm(k) for k in known}
-    return [c for c in failing if norm(c) not in skip], [c for c in failing if norm(c) in skip]
+    picked = None if suites is None else {(i.split("/") + [""])[1] or i for i in suites}
+    out = [c for c in failing if picked is not None and norm(c).split(".")[0] not in picked]
+    rest = [c for c in failing if c not in out]
+    return [c for c in rest if norm(c) not in skip], [c for c in rest if norm(c) in skip], out
 
 
-def check(h: ci.Hosted, sha: str, ref: str, known=(), *, dispatch_ref: str, wait_s: float, start_s: float = START_S, poll_s: float = POLL_S,
-          clock=time.time, sleep=time.sleep) -> dict:
+def empty(state: str, detail: str) -> dict:
+    """A result with no run read: the shape `check` answers."""
+    return {"state": state, "run_id": "", "failing": [], "new": [], "known": [], "outside": [], "tests": 0, "seconds": 0.0, "detail": detail}
+
+
+def check(h: ci.Hosted, sha: str, ref: str, known: Iterable[str] = (), suites: Iterable[str] | None = None, *, dispatch_ref: str, wait_s: float,
+          clock: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep) -> dict:
     """Dispatch the workflow on `sha`, wait up to `wait_s`, read the result. {state: green|red|wait|error, run_id, failing, new, known,
-    tests, seconds, detail}. `dispatch_ref` is the branch that carries the workflow file; `ref` keys the cache."""
+    outside, tests, seconds, detail}. `dispatch_ref` is the branch that carries the workflow file; `ref` keys the cache; `suites` is the
+    train's selection (see `judge`)."""
     t0 = clock()
-    out = {"state": "wait", "run_id": "", "failing": [], "new": [], "known": [], "tests": 0, "seconds": 0.0, "detail": ""}
+    out = empty("wait", "")
 
     def done(state: str, detail: str) -> dict:
         return {**out, "state": state, "detail": detail, "seconds": round(clock() - t0, 1)}
@@ -76,10 +87,10 @@ def check(h: ci.Hosted, sha: str, ref: str, known=(), *, dispatch_ref: str, wait
         while not out["run_id"]:
             if run := next((r for r in h.runs(WORKFLOW) if r["title"] == run_title(sha)), None):
                 out["run_id"] = str(run["id"])
-            elif clock() - t0 > min(start_s, wait_s):
-                return done("wait", f"the dispatched run of {sha[:9]} did not show up in {min(start_s, wait_s):g} s")
+            elif clock() - t0 > min(START_S, wait_s):
+                return done("wait", f"the dispatched run of {sha[:9]} did not show up in {min(START_S, wait_s):g} s")
             else:
-                sleep(poll_s)
+                sleep(POLL_S)
         while True:
             jobs = h.jobs(out["run_id"])
             if jobs and all(j["status"] == "completed" for j in jobs) and any(j["name"].startswith("shard") for j in jobs):
@@ -88,7 +99,7 @@ def check(h: ci.Hosted, sha: str, ref: str, known=(), *, dispatch_ref: str, wait
                 return done("error", f"run {out['run_id']}: the build job ended {next(j['conclusion'] for j in jobs if j['name'].startswith('build'))}")
             if clock() - t0 > wait_s:
                 return done("wait", f"run {out['run_id']} still {'running' if any(j['status'] == 'in_progress' for j in jobs) else 'queued'} after {wait_s:g} s")
-            sleep(poll_s)
+            sleep(POLL_S)
         if any(j["conclusion"] in ci.INFRA for j in jobs):
             return done("error", f"run {out['run_id']}: a job ended {next(j['conclusion'] for j in jobs if j['conclusion'] in ci.INFRA)}")
         with tempfile.TemporaryDirectory(prefix="hosted-swift-") as d:
@@ -100,9 +111,10 @@ def check(h: ci.Hosted, sha: str, ref: str, known=(), *, dispatch_ref: str, wait
     want = sum(j["name"].startswith("shard") for j in jobs)
     if shards < want:
         return done("error", f"run {out['run_id']}: {shards} of {want} shards left a readable result")
-    new, hit = judge(failing, known)
-    out.update(failing=failing, new=new, known=hit, tests=tests)
-    return done("red" if new else "green", f"run {out['run_id']}: {tests} tests, {len(failing)} failing, {len(hit)} on the known-reds list")
+    new, hit, outside = judge(failing, known, suites)
+    out.update(failing=failing, new=new, known=hit, outside=outside, tests=tests)
+    return done("red" if new else "green", f"run {out['run_id']}: {tests} tests, {len(failing)} failing, {len(hit)} on the known-reds list, "
+                f"{len(outside)} outside the selected suites")
 
 
 def as_rung(res: dict) -> tuple[bool | None, str]:
@@ -115,7 +127,7 @@ def as_rung(res: dict) -> tuple[bool | None, str]:
     return None, f"swift-tests: NOT RUN: {head}"
 
 
-def journal_row(res: dict, tid: str, mode: str, local_ok=None) -> None:
+def journal_row(res: dict, tid: str, mode: str, local_ok: bool | None = None) -> None:
     """One `hosted-swift` row: the hosted verdict next to the Mac's (`local` True/False/None) and whether they agree."""
     green = {"green": True, "red": False}.get(res["state"])
     journal.append("ci", state="hosted-swift", train=tid, mode=mode, result=res["state"], run=res["run_id"], seconds=res["seconds"], tests=res["tests"],

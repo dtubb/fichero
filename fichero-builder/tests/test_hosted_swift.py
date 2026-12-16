@@ -130,3 +130,27 @@ def test_the_journal_row_says_whether_the_hosted_verdict_agreed_with_the_macs(tm
     hosted_swift.journal_row(res, "t1", "report", True)
     row = [r for r in journal.read() if r.get("state") == "hosted-swift"][-1]
     assert row["agreed"] is True and row["mode"] == "report" and row["known"] == 1
+
+
+def test_a_red_in_a_suite_the_train_did_not_select_is_outside_never_new():
+    # the run covers the whole plan, the base reds only the train's selected suites: a red elsewhere is not judged
+    sums = {0: summary(["FooTests/testNew()"]), 1: summary(["OtherTests/testBaseRed()"]), 2: summary(), 3: summary()}
+    h = ci.Hosted(ci.Cfg(repo="o/r"), ".", run=FakeGh([DONE], sums))
+    clock = Clock()
+    res = hosted_swift.check(h, SHA, "integration", (), suites=["FicheroTests/FooTests"], dispatch_ref="integration", wait_s=3600.0,
+                             clock=clock, sleep=clock.sleep)
+    assert res["state"] == "red" and res["new"] == ["FooTests/testNew()"] and res["outside"] == ["OtherTests/testBaseRed()"]
+    h = ci.Hosted(ci.Cfg(repo="o/r"), ".", run=FakeGh([DONE], {0: summary(["OtherTests/testBaseRed()"]), 1: summary(), 2: summary(), 3: summary()}))
+    res = hosted_swift.check(h, SHA, "integration", (), suites=["FicheroTests/FooTests"], dispatch_ref="integration", wait_s=3600.0,
+                             clock=clock, sleep=clock.sleep)
+    assert res["state"] == "green" and res["new"] == [] and "1 outside the selected suites" in res["detail"]
+
+
+def test_with_no_selection_the_whole_plan_is_judged():
+    assert hosted_swift.judge(["OtherTests/testX()"], (), None) == (["OtherTests/testX()"], [], [])
+
+
+def test_the_check_has_no_start_or_poll_parameter_and_download_no_pattern():
+    import inspect
+    assert not {"start_s", "poll_s"} & set(inspect.signature(hosted_swift.check).parameters)
+    assert "pattern" not in inspect.signature(ci.Hosted.download).parameters

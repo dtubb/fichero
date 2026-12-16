@@ -159,5 +159,7 @@ def why_waiting(lanes: list[dict], t: float | None = None) -> list[dict]:
         s = x["steps"][x["cursor"]]
         v = queue.state_view(x, s, t)
         if v["state"] in ("queued", "train", "blocked", "red", "fixing", "done-not-landed") or v["flags"]:
-            out.append({"lane": x["id"], "step": s["step"], "state": v["state"], "why": v["why"], "age_s": int(v["age_s"]), "flags": v["flags"]})
+            late = s.get("start_after", 0) - (queue._now() if t is None else t)
+            why = v["why"] + (f"; starts after {time.strftime('%Y-%m-%d %H:%M', time.localtime(s['start_after']))}" if late > queue.LATE_START_S else "")  # #7762
+            out.append({"lane": x["id"], "step": s["step"], "state": v["state"], "why": why, "age_s": int(v["age_s"]), "flags": v["flags"]})
     return out

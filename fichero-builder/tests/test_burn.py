@@ -199,3 +199,14 @@ def test_console_roadmap_carries_the_burn_counts(state, monkeypatch):
     console._ROADMAP_BUSY.acquire()
     console.roadmap_refresh()
     assert console._ROADMAP["data"]["burn"]["m1"]["open"] == 1
+
+
+def test_a_lane_without_milestone_reads_it_from_its_steps_and_a_lane_with_none_says_so(state):
+    """#7769: six burn lanes stopped silently after burn-1 because the lane had no `milestone`."""
+    added = []
+    lane = {"id": "burn-m1", "steps": [{"step": "burn-1", "milestone": "m1"}]}
+    new = burn.continue_lane(lane, "burn-1", root=state, workroot=str(state / "w"), add=lambda *a, **k: added.append((a, k)), listing=lambda m, **k: [issue(7, "tiny")])
+    assert new == "burn-2" and added[0][1]["milestone"] == "m1"
+    bare = {"id": "burn-m2", "steps": [{"step": "burn-1"}]}
+    assert burn.continue_lane(bare, "burn-1", root=state, workroot=str(state), add=lambda *a, **k: 1 / 0, listing=lambda m, **k: [issue(1)]) == ""
+    assert [r["state"] for r in journal.read_cached() if r.get("event") == "burn"][-1] == "no-milestone"
