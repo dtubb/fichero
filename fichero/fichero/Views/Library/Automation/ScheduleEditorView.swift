@@ -66,6 +66,7 @@ struct ScheduleEditorView: View {
         .onAppear {
             populateFromExisting()
         }
+        .task { await workflowStore.loadWorkflowsIfNeeded() }
     }
 
     // MARK: - Form Panel

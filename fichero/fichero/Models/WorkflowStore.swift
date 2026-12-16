@@ -16,6 +16,8 @@ final class WorkflowStore: ChangeEventConsumer {
     var isSaving = false
     var isConnected = false
     var error: Error?
+    /// True once `loadWorkflows` has read the list; a failed or cancelled load leaves it false so the next ask retries (#5228).
+    var workflowsLoaded = false
 
     /// Cached backend tool metadata, keyed by lowercased tool name. Populated
     /// by `loadWorkflows()` so the canvas's `WorkflowNodeView` can render the

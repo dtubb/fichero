@@ -16,6 +16,13 @@ extension WorkflowStore {
         }
     }
 
+    /// Loads the list when nothing has read it yet. The launch no longer loads workflows (#5228), so a surface that
+    /// reads `workflows` (the document Run Workflow menu, the workflow bar) asks through this when it appears.
+    func loadWorkflowsIfNeeded() async {
+        guard !workflowsLoaded, !isLoading else { return }
+        await loadWorkflows()
+    }
+
     func loadWorkflows() async {
         isLoading = true
         error = nil
@@ -85,6 +92,7 @@ extension WorkflowStore {
                 )
             }
             isConnected = true
+            workflowsLoaded = true
         } catch {
             // Superseded/cancelled load is not a failure — keep state and skip
             // logging, but still clear `isLoading` below.

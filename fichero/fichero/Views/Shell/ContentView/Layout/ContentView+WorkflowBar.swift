@@ -112,6 +112,8 @@ extension ContentView {
             // On BOTH bars: labels follow the toolbar when only one is shown.
             .background { ToolbarTextModeSync(showsLabels: $showWorkflowBarLabels) }
             .task(id: chainCostKey) { await refreshChainCostCeiling() }
+            // The launch no longer loads workflows (#5228); a restored bar loads them when it appears.
+            .task { await workflowStore.loadWorkflowsIfNeeded() }
             // Warm the folder subject's children so the "Everything inside" row
             // can state an accurate count (Daniel, 2026-09-06).
             .task(id: workflowBarFolderSubject?.id) { await prefetchFolderScopeChildren() }

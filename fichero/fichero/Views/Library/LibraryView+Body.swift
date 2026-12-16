@@ -101,6 +101,11 @@ extension LibraryView {
             // so a cache loaded by the menu itself always rendered one open
             // stale (Ann, 2026-08-24: newly added provider missing on first
             // right-click).
+            // The launch no longer loads workflows (#5228); the Run Workflow item reads these two lists.
+            .task {
+                await activeLibraryReference?.workflowStore.loadWorkflowsIfNeeded()
+                await libraryManager.globalLibrary?.workflowStore.loadWorkflowsIfNeeded()
+            }
             .task {
                 await workflowRunProviderCache.ensureLoaded(providerService: appState.providerService)
             }
