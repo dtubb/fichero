@@ -48,7 +48,29 @@ def test_a_refusing_provider_is_named_and_the_others_still_answer():
 def test_the_route_asks_openrouters_list(bare, monkeypatch):  # noqa: F811
     from fichero_server.api.routes.ai import provider_models
 
+    from fichero_server.recipes import discovery
+
     monkeypatch.setattr(provider_models, "live_openrouter_models", _list)
+    monkeypatch.setattr(discovery, "egress_allowed", lambda: True)
     r = bare.get("/api/recipes/candidates/provider-models", params={"q": "qwen"})
     assert r.status_code == 200, r.text
     assert [c["model_id"] for c in r.json()["cards"]] == ["qwen/qwen-2.5-vl"]
+
+
+def test_offline_no_fetch_is_made_and_the_offline_row_comes_back(bare, monkeypatch):  # noqa: F811
+    from fichero_server.api.routes.ai import provider_models
+    from fichero_server.recipes import discovery
+
+    async def _must_not_run():
+        raise AssertionError("an offline engine reached the provider")
+
+    monkeypatch.setattr(provider_models, "live_openrouter_models", _must_not_run)
+    monkeypatch.setattr(discovery, "egress_allowed", lambda: False)
+    r = bare.get("/api/recipes/candidates/provider-models", params={"q": "qwen"})
+    assert r.status_code == 200, r.text
+    assert r.json()["cards"] == []
+    assert r.json()["sources"] == [{"source": "openrouter", "name": "OpenRouter", "answered": False,
+                                    "why": "this engine works offline"}]
+    out = asyncio.run(search_provider_catalogs("qwen", {"a": ("A", _must_not_run), "b": ("B", _must_not_run)},
+                                               lambda kind: True, online=False))
+    assert out["cards"] == [] and [s["why"] for s in out["sources"]] == ["this engine works offline"] * 2

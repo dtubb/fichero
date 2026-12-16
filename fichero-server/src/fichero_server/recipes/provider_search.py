@@ -19,15 +19,19 @@ def price_per_page(model: dict[str, Any]) -> float | None:
 
 async def search_provider_catalogs(
     words: str, providers: dict[str, tuple[str, Callable[[], Awaitable[list[dict]]]]], has_key: Callable[[str], bool],
+    *, online: bool = True,
 ) -> dict[str, Any]:
     """Cards for the models whose id or name holds `words` (any case), from each provider's own list.
 
     `providers` is {type: (display name, fetch)}. A provider whose list could not be read is one `sources` row saying why,
-    never dropped; a provider with no key still lists its cards, `usable` false, saying "Needs a key at <Provider>"."""
+    never dropped; an engine that works offline (`online` false) asks none and says so for each; a provider with no key still lists its cards, `usable` false, saying "Needs a key at <Provider>"."""
     wanted = words.strip().lower()
     cards: list[dict[str, Any]] = []
     sources: list[dict[str, Any]] = []
     for kind, (name, fetch) in providers.items():
+        if not online:
+            sources.append({"source": kind, "name": name, "answered": False, "why": "this engine works offline"})
+            continue
         try:
             models = await fetch()
         except Exception as exc:  # noqa: BLE001 -- any refusal is named in `sources`, the other providers still answer
