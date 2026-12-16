@@ -24,11 +24,11 @@ private final class TermsMockURLProtocol: URLProtocol {
 @MainActor
 @Suite(.serialized)
 struct TermsOperationsTests {
-    private func makeService(json: String, expectedPath: String) -> ResearchService {
+    private func makeService(json: String, expectedPath: String, status: Int = 200) -> ResearchService {
         TermsMockURLProtocol.requestHandler = { request in
             #expect(request.url?.path == expectedPath)
             let response = HTTPURLResponse(
-                url: request.url!, statusCode: 200, httpVersion: nil,
+                url: request.url!, statusCode: status, httpVersion: nil,
                 headerFields: ["Content-Type": "application/json"]
             )!
             return (response, Data(json.utf8))
@@ -71,5 +71,24 @@ struct TermsOperationsTests {
         #expect(concordance.count == 5)
         #expect(concordance.rows.count == 1)
         #expect(concordance.rows[0].segmentId == "s1")
+    }
+
+    @Test("a refused set throws the engine's own words, which the Words view shows")
+    func refusalKeepsTheEngineText() async throws {
+        defer { TermsMockURLProtocol.requestHandler = nil }
+        let json = """
+        {"detail":"nope is not a live document of this project"}
+        """
+        let service = makeService(json: json, expectedPath: "/api/terms/vocabulary", status: 404)
+        do {
+            _ = try await service.loadVocabulary(folderId: "nope")
+            Issue.record("a 404 must throw")
+        } catch let error as APIError {
+            guard case .httpError(let statusCode, let message) = error else {
+                Issue.record("expected httpError, got \(error)"); return
+            }
+            #expect(statusCode == 404)
+            #expect(message == "nope is not a live document of this project")
+        }
     }
 }

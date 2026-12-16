@@ -308,6 +308,7 @@ extension ContentView {
         case .timeline: return .timeline
         case .calendar: return .calendar
         case .geoMap: return .geoMap
+        case .words: return .words
         case .canvas, .space, .workspace: return .canvas
         }
     }

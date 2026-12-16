@@ -35,13 +35,15 @@ enum ViewDisplayMode: String, CaseIterable, Identifiable {
     case timeline = "Timeline"
     case calendar = "CalendarGrid"
     case geoMap = "GeoMap"
+    /// The folder's terms counted from its read lines (`terms.vocabulary.table-of-any-set`, #7017).
+    case words = "Words"
     /// Legacy persisted alias: decode/normalize to `.canvas`, never present as
     /// a live selectable mode (#3199).
     case workspace = "Workspace"
 
     /// User-selectable cases: the coherent live view-mode set (#3081/#3199).
     static var selectableCases: [ViewDisplayMode] {
-        [.icon, .list, .table, .columns, .grid, .cards, .timeline, .calendar, .geoMap, .canvas, .space]
+        [.icon, .list, .table, .columns, .grid, .cards, .timeline, .calendar, .geoMap, .words, .canvas, .space]
     }
 
     var id: String { rawValue }
@@ -59,7 +61,7 @@ enum ViewDisplayMode: String, CaseIterable, Identifiable {
     var group: Group {
         switch self {
         case .icon, .list, .table, .columns: .browse
-        case .grid, .cards, .timeline, .calendar, .geoMap: .dataset
+        case .grid, .cards, .timeline, .calendar, .geoMap, .words: .dataset
         case .canvas, .space, .workspace: .canvas
         }
     }
@@ -77,6 +79,7 @@ enum ViewDisplayMode: String, CaseIterable, Identifiable {
         case Self.timeline.rawValue: .timeline
         case Self.calendar.rawValue: .calendar
         case Self.geoMap.rawValue: .geoMap
+        case Self.words.rawValue: .words
         // The short-lived combined "Data" mode (29090f32f) decodes to cards.
         case "Dataset": .cards
         default: nil
@@ -98,6 +101,7 @@ enum ViewDisplayMode: String, CaseIterable, Identifiable {
         case .timeline: .timeline
         case .calendar: .calendar
         case .geoMap: .geoMap
+        case .words: .words
         case .space: .space
         case .canvas, .workspace: .canvas
         }
@@ -132,6 +136,7 @@ enum ViewDisplayMode: String, CaseIterable, Identifiable {
         case .timeline: "chart.bar.xaxis"
         case .calendar: "calendar"
         case .geoMap: "mappin.and.ellipse"
+        case .words: "textformat.abc"
         case .canvas: "map"
         case .space: "cube.transparent"
         case .workspace: "square.stack.3d.up"
@@ -149,6 +154,7 @@ enum ViewDisplayMode: String, CaseIterable, Identifiable {
         case .timeline: "Entries by their date attribute"
         case .calendar: "Month grid over the date attribute"
         case .geoMap: "Pins from the geo attribute"
+        case .words: "The terms of the read lines, counted"
         case .canvas: "Canvas / node map"
         case .space: "3D space view"
         case .workspace: "Workspace collection view"

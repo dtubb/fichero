@@ -1,5 +1,6 @@
 import FicheroAPIClient
 import Foundation
+import OpenAPIRuntime
 
 extension ResearchService {
     // MARK: - The sources' own words (#7017)
@@ -13,8 +14,11 @@ extension ResearchService {
         let response = try await client.api.termsVocabulary(
             .init(query: .init(folderId: folderId, kind: kind, limit: limit))
         )
-        guard case .ok(let okResponse) = response else { throw ServiceError.unexpectedResponse }
-        return try okResponse.body.json
+        switch response {
+        case .ok(let okResponse): return try okResponse.body.json
+        case .unprocessableContent: throw ServiceError.unexpectedResponse
+        case .undocumented(let statusCode, let payload): throw await Self.refusal(statusCode, payload)
+        }
     }
 
     /// Every occurrence of `term` in its line. `count` is the total; `limit` and `offset` page the rows.
@@ -28,7 +32,16 @@ extension ResearchService {
         let response = try await client.api.termsConcordance(
             .init(query: .init(term: term, folderId: folderId, window: window, limit: limit, offset: offset))
         )
-        guard case .ok(let okResponse) = response else { throw ServiceError.unexpectedResponse }
-        return try okResponse.body.json
+        switch response {
+        case .ok(let okResponse): return try okResponse.body.json
+        case .unprocessableContent: throw ServiceError.unexpectedResponse
+        case .undocumented(let statusCode, let payload): throw await Self.refusal(statusCode, payload)
+        }
+    }
+
+    /// The engine's own words for a refusal (a folder that is not a document is a 404 with its `detail`).
+    private static func refusal(_ statusCode: Int, _ payload: UndocumentedPayload) async -> APIError {
+        let message = await EngineErrorDetail.message(from: payload) ?? "The engine refused with HTTP \(statusCode)."
+        return APIError.httpError(statusCode: statusCode, message: message)
     }
 }

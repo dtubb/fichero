@@ -151,6 +151,8 @@ extension LibraryView {
                 datasetModeView(.calendar)
             case .geoMap:
                 datasetModeView(.map)
+            case .words:
+                wordsModeView
             case .canvas, .workspace:
                 canvasModeView
             case .space:

@@ -101,7 +101,7 @@ struct PaneListLibraryLayoutTests {
 
     @Test("a layout the pane-config field doesn't recognize converts to nil, not a guess")
     func unrecognisedLayoutsConvertToNil() {
-        for layout: LibraryLayout in [.grid, .cards, .timeline, .calendar, .geoMap] {
+        for layout: LibraryLayout in [.grid, .cards, .timeline, .calendar, .geoMap, .words] {
             #expect(LibraryLayoutSection.paneLayoutRawValue(for: layout) == nil)
         }
     }
