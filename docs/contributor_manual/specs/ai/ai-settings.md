@@ -586,11 +586,12 @@ the value from the original migration, unaffected by anything Settings has done 
   problem above visible (it works correctly, from a stale source). No Swift test exercises
   `supplyProviderKeysToEngine()` directly; `ProviderKeyStoreTests.swift` only covers the
   underlying `ProviderKeyStore` primitives it calls, not the connect-time supply loop itself.
-- `keys.remote-engine-not-app-business` — **[OK]** (#4820, implemented, pinned) a remote
+- `keys.remote-engine-not-app-business` — **[PARTIAL]** (#4820, implemented, unpinned) a remote
   engine's provider keys are that host's own configuration; the app must never push its local
   Keychain keys to one. `supplyProviderKeysToEngine()` guards this explicitly
   (`guard !EngineConfig.engineProvisioningStrategy().connectsToRemoteHost else { return }`,
-  `EngineLifecycleController+ProviderKeys.swift:28-31`).
+  `EngineLifecycleController+ProviderKeys.swift:28-31`) — real code, but no test asserts the
+  guard actually short-circuits for a remote-configured engine.
   Built: `ProviderAPIServiceKeyPersistenceTests.testSupplyProviderKeysToEngineGuardsBeforeReadingKeys` pins that the guard
   returns and that it precedes the key read.
 
