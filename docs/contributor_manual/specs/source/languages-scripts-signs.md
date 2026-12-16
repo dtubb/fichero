@@ -352,6 +352,11 @@ Direction
   page whose lines resolve `ttb-lr` as `vertical-lr`
   (`fichero-server/tests/unit/api/test_reader_lays_out_ttb_lr_5173.py`, the page's own script run
   in node).
+  **Built 2026-12-16, app:** the app draws a `ttb-lr` line as a column wherever it draws `ttb` as one:
+  the label on the image, the Inspector's Edit… field, the Reader's row, the magnifier strip, the
+  Segments row and its arrow (`SegmentLabel.isVertical`; `SegmentLabelTests`,
+  `InspectorEditReadingTests`, `PreviewVerticalPageTests`, `SegmentsPaneTests`, `SegmentsFilterTests`,
+  written and not run on the machine that wrote them).
   **Not built:** every test file is written for its test: the corpus has no Mongolian page with a
   stated licence, so no real file has been read; the app's own direction list
   (`SegmentEdit.directions`, the Edit › Segments menu) does not offer `ttb-lr`; the description of
