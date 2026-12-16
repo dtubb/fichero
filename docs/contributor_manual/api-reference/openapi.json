@@ -117920,6 +117920,11 @@
             "type": "string",
             "nullable": true,
             "title": "Anchors At"
+          },
+          "model_kind": {
+            "type": "string",
+            "title": "Model Kind",
+            "default": "none"
           }
         },
         "type": "object",

@@ -103,16 +103,21 @@ recipe, step, tool, instructions and ingredients.
 - `recipe-tools.catalogue.offered-means-runnable` — **[OK]** (#4322) the tools answers list only a tool that has an
   implementation, directly or through its alias, so a step can never be given a tool that stops the whole recipe when
   it is built. *Test:* `fichero-server/tests/unit/workflows/test_palette_executable_contract.py`.
-- `recipe-tools.catalogue.no-definition-without-an-implementation` — **[GAP]** (#4322) a definition with no
+- `recipe-tools.catalogue.no-definition-without-an-implementation` — **[PARTIAL]** (#4322) a definition with no
   implementation is not in the registry: each of the 16 placeholders is either given its implementation or deleted,
   and the filter that hides them goes with the last one (question 1 says which are wanted). Acceptance: the count of
-  registered definitions equals the count of runnable ones. *Test:* to write in
-  `fichero-server/tests/unit/workflows/test_palette_executable_contract.py` (the known-unimplemented set is empty).
-- `recipe-tools.catalogue.every-tool-has-an-owning-line` — **[GAP]** (#4322) every registered tool is named, by its
+  registered definitions equals the count of runnable ones. *Built:* a test fails for any definition with no
+  implementation that is not in the shrink-only baseline, and for a baseline entry that is now fine. *Left:* the 16
+  placeholders in the baseline's `no_implementation` list, each to be implemented or deleted. *Test:*
+  `fichero-server/tests/unit/workflows/test_tool_catalogue_contract.py` (baseline `tool_catalogue_baseline.json`).
+- `recipe-tools.catalogue.every-tool-has-an-owning-line` — **[PARTIAL]** (#4322) every registered tool is named, by its
   registry name, in a behaviour line or a catalogue table of one spec. The 27 the review found unnamed are named in
   section C below; the 52 definitions the review did not count are not yet checked. Acceptance: a scan of the registry
   against `docs/contributor_manual/specs/` finds no tool name absent from every spec, and a new tool with no line
-  fails. *Test:* to write, test_every_tool_is_named_in_a_spec (`fichero-server/tests/unit/workflows/`).
+  fails. *Built:* test_every_tool_is_named_in_a_spec scans every registered name against all spec files; a new tool
+  with no line fails, and so does a baseline entry that is now named. *Left:* the 24 names in the baseline's
+  `unnamed_in_specs` list (the entity extract and cleanup tools and the hyphenated consistency check), each to get its line.
+  *Test:* `fichero-server/tests/unit/workflows/test_tool_catalogue_contract.py`.
 
 ### B. What a tool says about itself
 
@@ -134,10 +139,10 @@ recipe, step, tool, instructions and ingredients.
 - `recipe-tools.card.kind-of-model` — **[PARTIAL]** (#6029, #4322) a tool says which kind of model it needs: none, a
   text model, a model that reads images, a speech model, a line and region reader, or an embedding model, so the
   designer lists the models that fit and the check before a run names what is missing. *Built:* `uses_llm` and
-  `requires_generative_model`, and the refusal of a recognition-only reader before the run. *Not built:* the kind
-  itself; a tool in the llm category that uses no model (`language_identification`, `detect_ai_text`, `kg_writer`)
-  says so only by a flag. Acceptance: the answer for Transcribe Audio names a speech model, and for OCR Cleanup none.
-  *Test:* to write, test_a_tool_names_its_kind_of_model (`fichero-server/tests/unit/workflows/`).
+  `requires_generative_model`, and the refusal of a recognition-only reader before the run; the tools answers carry
+  `model_kind` (none, text, vision or speech). *Not built:* the line and region reader and the embedding model as
+  kinds, and the list of models that fit; `model_kind` is a free string, not an enum. Acceptance: the answer for Transcribe Audio names a speech model, and for OCR Cleanup none.
+  *Test:* `fichero-server/tests/unit/api/test_routes_workflows.py` (`test_tools_answers_name_the_kind_of_model`).
 - `recipe-tools.card.release-state-is-applied` — **[BROKEN]** (#4322) a tool below the build's tier is not offered.
   `features.yaml` gives ten groups of tools a tier, and the notes on eight of them say the group is not shipped, but
   only the agents and MCP flags are read by the palette: a dev-tier transform, logic, output, search or video tool,
@@ -229,19 +234,24 @@ the tool's category.
 
 ### D. Where a person meets a tool
 
-- `recipe-tools.surface.tools-section-and-page` — **[GAP]** (#6052) the Recipes window's sidebar has a Tools section
+- `recipe-tools.surface.tools-section-and-page` — **[PARTIAL]** (#6052) the Recipes window's sidebar has a Tools section
   listing every tool the build offers, in its groups, and a tool's page shows its name, one sentence, ingredients,
   what it makes, the kind of model it needs with the models that fit, its release state and its own instructions; all
   of it read from the tools answers, with no table of tools in the app. No pane of the main window lists tools.
   Acceptance: the page of Transcribe Audio names a speech model and lists the installed ones; a tool added to the
-  registry appears in the section with no app change. *Test:* to write, RecipesToolsSectionTests
-  (fichero/Tests/Unit/general/Views/Workflow/).
-- `recipe-tools.surface.run-alone-from-the-bar-and-the-menu` — **[GAP]** (#6052, #6069) a tool can be run alone on the
+  registry appears in the section with no app change. *Test:*
+  `fichero/Tests/Unit/general/Views/Workflow/RecipesToolsSectionTests.swift`. *Built:* the section is in the recipe library
+  (the workflow list, `fichero/fichero/Views/Workflow/Library/`) and a row opens the tool's page (`RecipeToolPageView`),
+  read from `GET /api/workflows/tools/grouped`; the engine answer carries `model_kind`
+  (`test_tools_answers_name_the_kind_of_model`). *Not built:* the installed models that fit a kind, and the release
+  state (`recipe-tools.card.the-server-says-the-state`).
+- `recipe-tools.surface.run-alone-from-the-bar-and-the-menu` — **[PARTIAL]** (#6052, #6069) a tool can be run alone on the
   selection from the run bar and from the selection's context menu; one the selection cannot feed is dimmed with help
   that names the missing ingredient; the run is one row in the Activity window; Edit Instructions… opens the tool's
   page. Acceptance: with a page that has no lines selected, Clean Up Text is dimmed and its help reads "Needs a
-  reading"; with a read page it runs and the Activity window shows one row named for the tool. *Test:* to write,
-  RunAToolAloneTests (fichero/Tests/Unit/general/Views/Workflow/).
+  reading"; with a read page it runs and the Activity window shows one row named for the tool. *Test:* to write, RunAToolAloneTests (fichero/Tests/Unit/general/Views/Workflow/). *Built:* the tool's page in the recipe
+  library, which Edit Instructions… would open. *Not built:* Run Alone, its dimming and its menu item: no engine route
+  runs one tool on a selection as an Activity job, and the app does not fake one.
 
 ## Build order
 
@@ -278,7 +288,7 @@ source view for audio and video (`source/audio-and-video-sources.md`).
 
 #### Step 3.1 — The Tools section and a tool's page (#6052)
 - Behaviours: `recipe-tools.surface.tools-section-and-page`
-- Tests: RecipesToolsSectionTests (fichero/Tests/Unit/general/Views/Workflow/, to write)
+- Tests: RecipesToolsSectionTests (fichero/Tests/Unit/general/Views/Workflow/)
 - Depends on: 2.1, 2.2
 - Size: M
 

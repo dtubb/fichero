@@ -20,6 +20,9 @@ struct WorkflowListView: View {
     @State var isManagingDefaults = false
     @State private var showResetDefaultsConfirmation = false
     @State var templateOperationMessage: String?
+    /// The Tools section's data: the engine's grouped tools answer (`recipe-tools.surface.tools-section-and-page`).
+    @State var toolCategories: [CategoryTools] = []
+    @State var shownTool: ToolInfo?
     @State var workflowToRename: WorkflowSidebarItem?
     @State var renameDraft: String = ""
     let featureManager = FeatureManager.shared
@@ -43,6 +46,10 @@ struct WorkflowListView: View {
             .task {
                 guard !Task.isCancelled else { return }
                 await loadWorkflows()
+            }
+            .task { await loadToolCategories() }
+            .sheet(item: $shownTool) { tool in
+                RecipeToolPageView(tool: tool)
             }
             .onChange(of: executionObserver.workflowCompletedCount) { _, _ in
                 Task { await loadWorkflows() }

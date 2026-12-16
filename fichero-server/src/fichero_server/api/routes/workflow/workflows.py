@@ -131,6 +131,8 @@ class ToolResponse(BaseModel):
     # scripts/check_tool_outputs_declared.py refuses.
     writes: list[str] = []
     anchors_at: str | None = None
+    # The kind of model the tool needs (`recipe-tools.card.kind-of-model`): none | text | vision | speech.
+    model_kind: str = "none"
 
 
 class CategoryToolsResponse(BaseModel):
@@ -438,6 +440,14 @@ def _port_to_response(port: PortDef) -> PortResponse:
     )
 
 
+def _model_kind(tool: ToolDef) -> str:
+    """none for a tool that uses no model; speech for the audio category; vision for a tool that reads images
+    (the vision and video categories); text for every other model tool."""
+    if not tool.uses_llm:
+        return "none"
+    return {"audio": "speech", "vision": "vision", "video": "vision"}.get(tool.category, "text")
+
+
 def _tool_to_response(tool: ToolDef) -> ToolResponse:
     """Convert ToolDef to API response."""
     return ToolResponse(
@@ -463,6 +473,7 @@ def _tool_to_response(tool: ToolDef) -> ToolResponse:
         parallelism=tool.parallelism,
         writes=list(tool.writes),
         anchors_at=tool.anchors_at,
+        model_kind=_model_kind(tool),
     )
 
 
