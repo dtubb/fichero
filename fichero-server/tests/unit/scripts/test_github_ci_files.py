@@ -318,6 +318,12 @@ def test_dependabot_swift_entry_ignores_the_generator_versions_above_the_package
     assert ignore["versions"] == [">=1.13.0"]
 
 
+def test_dependabot_swift_entry_ignores_generator_majors():
+    doc = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
+    swift = next(u for u in doc["updates"] if u["package-ecosystem"] == "swift")
+    assert {"dependency-name": "swift-openapi-generator", "update-types": ["version-update:semver-major"]} in swift["ignore"]
+
+
 def test_dependabot_uv_entry_ignores_duckdb_majors_while_duckdb_is_pinned_below_2():
     doc = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
     uv = next(u for u in doc["updates"] if u["package-ecosystem"] == "uv" and u["directory"] == "/fichero-server")
