@@ -64,4 +64,35 @@ struct MissingLibraryNoticeTests {
         #expect(notice.postponed == [first])
         #expect(notice.current == second && notice.isShowing)
     }
+
+    @Test("a library whose drive comes back is opened and leaves the list, not turned into moved-or-deleted")
+    func driveComesBack() {
+        let path = "/Volumes/DriveXyz/Libraries/Box.fichero"
+        var mounted = false
+        var opened: [URL] = []
+        let notice = MissingLibraryNotice(
+            pathExists: { _ in mounted },
+            isDirectory: { _ in mounted },
+            open: { opened.append($0) }
+        )
+        notice.report(path)
+        #expect(notice.cause(of: path) == .driveNotConnected(volume: "DriveXyz"))
+        notice.lookAgain()
+        #expect(opened.isEmpty && notice.paths == [path])
+        mounted = true
+        notice.lookAgain()
+        #expect(opened == [URL(fileURLWithPath: path)])
+        #expect(notice.paths.isEmpty && !notice.isShowing)
+    }
+
+    @Test("a drive that returns without the folder now says moved or deleted")
+    func driveBackFolderGone() {
+        let path = "/Volumes/DriveXyz/Libraries/Box.fichero"
+        var driveMounted = false
+        let notice = MissingLibraryNotice(pathExists: { _ in false }, isDirectory: { _ in driveMounted }, open: { _ in })
+        notice.report(path)
+        driveMounted = true
+        notice.lookAgain()
+        #expect(notice.cause(of: path) == .movedOrDeleted && notice.paths == [path])
+    }
 }

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from fichero_server.media.enhance.bleed_through import _darkness, _paper
+from fichero_server.media.enhance.bleed_through import darkness_under_paper, paper_estimate
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -26,7 +26,7 @@ def tile_contrast(image: Image.Image) -> list[float]:
     import numpy as np
 
     rgb = np.asarray(image.convert("RGB"))
-    dark = _darkness(rgb, _paper(rgb, _WINDOW_DIVISOR))
+    dark = darkness_under_paper(rgb, paper_estimate(rgb, _WINDOW_DIVISOR))
     ink_level = float(np.percentile(dark, 99.5))
     if ink_level <= 8.0:
         return [0.0] * (TILES * TILES)
