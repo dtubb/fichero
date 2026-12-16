@@ -240,11 +240,6 @@ struct ActivityModelEntry: Equatable, Identifiable, Sendable {
             let shown = parts.compactMap { key, label in groundTruth[key].map { "\($0.formatted()) \(label)" } }
             return shown.isEmpty ? "—" : shown.joined(separator: " · ")
         }
-
-        /// "2.1 GB", "—" when nothing measures it.
-        var sizeWords: String {
-            sizeBytes.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? "—"
-        }
     }
 
     /// The tree: place › provider › its models, places in their order. Every place set up is in it with its
