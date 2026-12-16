@@ -78,7 +78,7 @@ authority URIs; and the static site's place and name pages.
   the stated rule (the confirmed authority's label, else the most frequent form), shown beside it.
 - `gazetteer.links-proposed-confirmed` — **[GAP]** (#5380) authority links are proposed with their
   evidence and confirmed by a person; a confirmed link can be undone; met when the same holds for people and bodies and a person
-  can do it in the app; a proposed link is never exported.
+  can do it in the Entities window; a proposed link is never exported.
 - `gazetteer.enrichment-kept-apart` — **[GAP]** (#5380) facts fetched from Wikidata or a gazetteer are
   claims sourced to it and the fetch date, in their own layer, never overwriting what the pages say;
   disagreements stand side by side, marked.
