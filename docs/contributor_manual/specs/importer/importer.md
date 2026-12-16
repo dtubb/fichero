@@ -175,10 +175,13 @@ the other deleted; Stage 1 does that before anything else is built on the import
   come through pypdf, pictures through pypdfium2, the dependency is gone from the lock, and a guard fails the
   build if `fitz` or `pymupdf` is imported again.
   *Built:* a PDF's info dictionary (title, author, subject, keywords, creation date) is read through pypdfium2
-  (`PdfPages.info`; `fichero-server/tests/unit/bibliography/test_bibliography_extractor.py`); the eight modules
+  (`PdfPages.info`; `fichero-server/tests/unit/bibliography/test_bibliography_extractor.py`); a page's text layer
+  is read through pypdfium2 (`PdfPages.text`) by the page-text repair and by `PDFLoader`, which also takes its
+  page count and info dictionary there (`fichero-server/tests/unit/workflows/test_metadata_tools_never_write_page_text.py`,
+  `fichero-server/tests/unit/loaders/test_loaders_untested_symbols.py`); the six modules
   that still import PyMuPDF are a written list a test holds to, which fails for a module added or a listed module
   that stops (`test_no_other_engine_module_imports_pymupdf` in
-  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`). *Not built:* those eight
+  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`). *Not built:* those six
   modules, and the dependency's removal. pypdf is in neither the engine's dependencies nor its lock (only the app
   bundle lists it), so a read moved to pypdf needs it added there first; tests also build their PDFs with PyMuPDF.
 - `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
