@@ -389,6 +389,7 @@ check_docs_publication = ["docs", "docs/assets", "docs/contributor_manual", "doc
 check_duplicate_paths = ["fichero-server/src", "fichero-server/tests", "scripts"]
 check_emit_change_coverage = ["fichero-server/src", "fichero/fichero", "scripts"]
 check_endpoint_coverage_matrix = ["fichero-cli/src", "fichero-server/tests", "fichero/fichero", "scripts"]
+check_route_has_app_half = ["fichero-cli/src", "fichero-server/tests", "fichero/fichero", "scripts"]
 check_engine_version_stamp = ["fichero/fichero", "fichero/fichero.xcodeproj", "scripts"]
 check_environment_forwarding = ["fichero/fichero", "scripts"]
 check_feature_flags = ["fichero/fichero", "scripts"]
