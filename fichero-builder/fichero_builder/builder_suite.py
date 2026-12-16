@@ -32,11 +32,12 @@ def run_suite(tree) -> tuple[int, str]:
     SUITE_TIMEOUT_S under load. The env is the ladder's (`check_tool._env`: a scratch HOME, no token), never the loop's own: its
     CLAUDE_CODE_OAUTH_TOKEN reached every test."""
     from fichero_builder import check_tool
-    cfg = check_tool.load(Path(tree))
+    tree = Path(tree).resolve()  # pytest_argv resolves its `-c` from the package dir: a relative tree doubled the package in it
+    cfg = check_tool.load(tree)
     env = check_tool._env(tree, cfg, {"PYTHONPATH": "."})
     try:
-        r = subprocess.run(check_tool.pytest_argv(Path(tree), [str(Path(tree) / "fichero-builder" / "tests")], cfg, package="fichero-builder"),
-                           cwd=Path(tree) / "fichero-builder", capture_output=True, text=True, timeout=SUITE_TIMEOUT_S, env=env,
+        r = subprocess.run(check_tool.pytest_argv(tree, [str(tree / "fichero-builder" / "tests")], cfg, package="fichero-builder"),
+                           cwd=tree / "fichero-builder", capture_output=True, text=True, timeout=SUITE_TIMEOUT_S, env=env,
                            umask=0o022)  # the loop's 002 made the tests' journals group-writable; a jailed train run gets sudo's 022
     except subprocess.TimeoutExpired:
         return 1, f"the suite passed {SUITE_TIMEOUT_S} s"

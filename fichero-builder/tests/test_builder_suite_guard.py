@@ -216,6 +216,20 @@ def test_the_suite_runs_as_a_trains_whole_tests_rung_with_its_test_workers(monke
     assert seen["env"][check_tool.WORKERS_ENV] == str(cfg.pytest_workers)
 
 
+def test_a_relative_tree_runs_the_same_command_as_its_absolute_path(monkeypatch, tmp_path):
+    """pytest_argv resolves its `-c` from the package dir it runs in: a relative tree named `fichero-builder/fichero-builder/pyproject.toml`
+    and pytest stopped with a usage error, one more `builder-suite: no result`."""
+    import tempfile
+    from fichero_builder import builder_suite
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    argvs = []
+    monkeypatch.setattr(builder_suite.subprocess, "run", lambda argv, **k: argvs.append(argv) or subprocess.CompletedProcess(argv, 0, "", ""))
+    builder_suite.run_suite(ROOT)
+    monkeypatch.chdir(ROOT.parent)
+    builder_suite.run_suite(ROOT.name)
+    assert argvs[0] == argvs[1]
+
+
 def test_the_suite_runs_under_umask_022_whatever_the_loops_umask(monkeypatch, tmp_path):
     """Under the loop's umask 002 the journal and folders a test makes were group-writable, and the land tool's ownership checks
     refused them: every `builder landed` test was red only in the canary. A train's jailed run gets sudo's 022."""
