@@ -97,3 +97,20 @@ def test_open_converts_older_rows_once_and_keeps_ids(tmp_path):
         assert (third.get(Document, "old-research").updated_at, third.get(Document, "old-agent").updated_at) == stamps
     finally:
         third.close()
+
+
+def test_folder_made_with_the_research_survives_reopen_with_no_second_row(tmp_path):
+    path = tmp_path / "lib.duckdb"
+    first = Database(path)
+    first.save(ResearchProject(id="new-research", name="Letters"))
+    first.close()
+
+    second = Database(path)
+    try:
+        folder = second.get(Document, "new-research")
+        assert folder.prototype_key == "research_workspace"
+        assert _legacy_row_count(second) == 0
+        assert second.get(ResearchProject, "new-research").name == "Letters"
+        assert [p.id for p in second.all(ResearchProject)] == ["new-research"]
+    finally:
+        second.close()
