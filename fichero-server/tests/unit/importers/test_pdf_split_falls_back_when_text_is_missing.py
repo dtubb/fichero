@@ -13,6 +13,7 @@ every scan would train everyone to ignore the warning that matters.
 """
 from __future__ import annotations
 
+from _scan_files import scan_rglob
 from fichero_server.importers.ingest import _choose_pdf_page_records
 
 
@@ -121,7 +122,7 @@ def test_no_other_engine_module_imports_pymupdf():
 
     root = Path(fichero_server.__file__).parent
     found = set()
-    for source in root.rglob("*.py"):
+    for source in scan_rglob(root, "*.py"):
         for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                 [node.module or ""] if isinstance(node, ast.ImportFrom) else []
