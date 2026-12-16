@@ -154,26 +154,3 @@ def concordance(
         rows.sort(key=lambda r: (r["order"], r["position"]), reverse=descending)
     return {"term": key, "window": window, "count": len(rows), "rows": rows, "waits_for": ["the writer field (sort by writer)"]}
 
-
-def lines_of(db: Any, document_ids: list[str], *, kind: str = "transcription", level: str | None = None) -> list[Line]:
-    """The lines of each document's working pass that have a counting reading of `kind` (at `level`), in document order and
-    each page's reading order, with that reading's text. A line with none is not here: it is a page "not read" to the
-    count, never an empty string."""
-    from fichero_server.api.routes.document.segment_readings import counting_readings, ordered_lines, working_pass
-    from fichero_server.models import Document
-
-    documents = {d.id: d for d in db.query_in(Document, "id", sorted(document_ids))}
-    out: list[Line] = []
-    order = 0
-    for document_id in sorted(documents, key=lambda i: (documents[i].sequence or 0, documents[i].name, i)):
-        pass_id = working_pass(db, document_id).pass_id
-        if not pass_id:
-            continue
-        rows = ordered_lines(db, pass_id)
-        texts = counting_readings(db, rows, kind, level)
-        for row in rows:
-            if row.id in texts:
-                out.append(Line(row.id, document_id, row.anchor.page_id, texts[row.id].content,
-                                documents[document_id].date_jdn, order))
-                order += 1
-    return out

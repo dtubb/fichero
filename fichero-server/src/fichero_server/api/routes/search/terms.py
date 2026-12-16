@@ -69,9 +69,32 @@ class ConcordanceResponse(BaseModel):
     waits_for: list[str]
 
 
-def _lines(db: Database, http: Request, library_path: str, folder_id: str, kind: str, level: str | None) -> list[Any]:
-    from fichero_server.search import terms
+def _lines_of(db: Any, document_ids: list[str], *, kind: str = "transcription", level: str | None = None) -> list[Any]:
+    """The lines of each document's working pass that have a counting reading of `kind` (at `level`), in document order and
+    each page's reading order, with that reading's text. A line with none is not here: it is a page "not read" to the
+    count, never an empty string."""
+    from fichero_server.api.routes.document.segment_readings import counting_readings, ordered_lines, working_pass
+    from fichero_server.models import Document
+    from fichero_server.search.terms import Line
 
+    documents = {d.id: d for d in db.query_in(Document, "id", sorted(document_ids))}
+    out: list[Line] = []
+    order = 0
+    for document_id in sorted(documents, key=lambda i: (documents[i].sequence or 0, documents[i].name, i)):
+        pass_id = working_pass(db, document_id).pass_id
+        if not pass_id:
+            continue
+        rows = ordered_lines(db, pass_id)
+        texts = counting_readings(db, rows, kind, level)
+        for row in rows:
+            if row.id in texts:
+                out.append(Line(row.id, document_id, row.anchor.page_id, texts[row.id].content,
+                                documents[document_id].date_jdn, order))
+                order += 1
+    return out
+
+
+def _lines(db: Database, http: Request, library_path: str, folder_id: str, kind: str, level: str | None) -> list[Any]:
     if folder_id:
         scope = documents_under(db, folder_id)
         if not scope:
@@ -79,7 +102,7 @@ def _lines(db: Database, http: Request, library_path: str, folder_id: str, kind:
     else:
         scope = documents_under(db, None)
     assert_library_reads_every(http, library_path, [folder_id or None], lambda: scope)
-    return terms.lines_of(db, scope, kind=kind, level=level)
+    return _lines_of(db, scope, kind=kind, level=level)
 
 
 @router.get("/vocabulary", response_model=VocabularyResponse, operation_id="terms_vocabulary")
