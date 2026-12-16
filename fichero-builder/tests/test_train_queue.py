@@ -1831,3 +1831,11 @@ def test_steps_with_no_swift_path_board_a_train_beside_the_running_probe_while_s
     gate.set()
     queue.TRAIN_THREAD[0].join(10)
     assert [r[0] for r in ran[1:]] == [["l2/2", "l3/3"]] and ran[1][1] == "", "the steps with no Swift path ride beside the probe, on no base"
+
+
+def test_every_train_writes_a_started_row_with_its_id_steps_and_area(world):
+    """#7816: only a swift-probe train said it started; a plain train showed up in the journal only when it ended."""
+    t = Trained(*world, ["1", "2", "3", "4"])
+    t.go()
+    (row,) = [r for r in journal.read() if r["event"] == "train-start"]
+    assert row["steps"] == t.trains[0] and row["id"] and "area" in row

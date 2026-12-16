@@ -4263,6 +4263,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     kw = {**({"base": cand} if base_tid else {}), **({"hosted": True} if hpick else {}), **({"resume": resume} if resume else {}), **({"area": area} if area else {})}
     ar = {"area": area} if area else {}
     TRAIN_STARTED[tid] = (_now(), spec)
+    journal.append("train-start", id=tid, state="started", steps=[x["key"] for x in spec], area=area, detail=f"{tid} starts with {len(spec)} step(s)")  # #7816: every train, not only the probe; its own event, since rows of event `train` are one per train, at its end
 
     def run_it():
         t0 = _now()
