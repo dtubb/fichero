@@ -2,7 +2,7 @@
 
 > Named Models and Providers by the owner (2026-11-19; it was Models and Compute). The file name and the `models.*` ids stay.
 
-> Milestone: ai-settings (until the hygiene in `reviews/2026-11-18-runner-reliability-plan.md` renames it; the window's
+> Milestone: ai-settings (until the hygiene in "Issue triage" in `../compute/runner-reliability.md` renames it; the window's
 > issues are filed there and in `activity`)
 > Manual: TBD — a "Models and Providers" section: what the window shows (every model and place, what is installed and
 > loaded, what each costs, what is running on it now), what you can do there (download, unload, delete, add a key, add a
