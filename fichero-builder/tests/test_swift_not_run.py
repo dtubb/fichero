@@ -903,11 +903,10 @@ def test_a_canary_that_did_not_run_keeps_a_fit_record_newer_than_the_runner_faul
     assert [r for r in check_tool.journal.rows() if r.get("state") == "swift-canary"][-1]["fit"] is None, "the attempt is journaled"
 
 
-def test_a_canary_whose_test_host_ran_no_case_reaps_the_stale_test_host_over_ssh(state, monkeypatch):
+def test_a_canary_whose_test_host_ran_no_case_marks_the_runner_stale_for_the_next_test_script(state, monkeypatch):
     """#8028: the next canary or run must not meet the old testmanagerd."""
     check_tool._built_set("m4:~/g", {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+    check_tool.STALE_TEST_HOSTS.clear()
     _canary_run(monkeypatch, "Could not launch FicheroTests", code=65)
-    sent = []
-    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: (sent.append((host, script)), subprocess.CompletedProcess([], 0, b"", b""))[1])
     assert check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")["fit"] is False
-    assert ("m4", check_tool.REAP_TEST_HOST) in sent
+    assert check_tool.STALE_TEST_HOSTS == {"m4"}

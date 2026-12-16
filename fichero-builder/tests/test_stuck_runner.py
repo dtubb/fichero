@@ -177,13 +177,14 @@ def test_the_reap_script_ends_only_the_ssh_users_own_testmanagerd_and_xctest_by_
     assert killed == {"11", "12"}, "the other user's testmanagerd and a longer name are left alone"
 
 
-def test_a_killed_stalled_run_reaps_the_stale_test_host_over_ssh(state, monkeypatch):
+def test_a_killed_stalled_run_marks_the_runner_stale_and_sends_no_ssh_of_its_own_reap(state, monkeypatch):
     monkeypatch.setattr(check_tool, "IDLE_POLL_S", 0.01)
     monkeypatch.setattr(check_tool, "IDLE_KILL_S", 0.02)
+    check_tool.STALE_TEST_HOSTS.clear()
     sent = []
 
     def ssh(host, script, timeout_s, stdin=None, probe=False):
-        sent.append((host, script))
+        sent.append(script)
         return subprocess.CompletedProcess([], 0, b"7 0.0 xcb -derivedDataPath /g/derived\n" if script.startswith("ps") else b"", b"")
     monkeypatch.setattr(check_tool, "_ssh", ssh)
     stop, hit = threading.Event(), {}
@@ -192,7 +193,6 @@ def test_a_killed_stalled_run_reaps_the_stale_test_host_over_ssh(state, monkeypa
     t.join(1)
     stop.set()
     t.join(5)
-    assert "killed" in hit["why"]
-    scripts = [s for _, s in sent]
-    assert scripts.index(check_tool.REAP_TEST_HOST) > scripts.index("kill -9 7")
-    assert any(r.get("state") == "swift-test-host-reaped" and r["ok"] for r in journal.read())
+    assert "killed" in hit["why"] and check_tool.STALE_TEST_HOSTS == {"imac"}
+    assert check_tool.REAP_TEST_HOST not in sent, "a reap after the lock is free could kill another gate dir's live test host"
+    assert any(r.get("state") == "swift-test-host-stale" for r in journal.read())
