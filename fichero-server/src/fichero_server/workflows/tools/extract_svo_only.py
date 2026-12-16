@@ -167,6 +167,25 @@ def ground_date_items(date_items: list[dict], page_text: str | None) -> list[dic
     return kept
 
 
+def review_config(inputs: dict[str, Any]) -> LLMConfig | None:
+    """The model that reviews a page's statements (#7824), or None when the recipe has no review stage on.
+
+    On by ``review`` or by naming a ``review_provider``. The model is this Mac's local one unless the recipe chose
+    another (a cloud model is chosen, never defaulted to; its cost is the recipe's, under the recipe's cloud cap)."""
+    provider = str(inputs.get("review_provider") or "").strip()
+    if not (inputs.get("review") or provider):
+        return None
+    if provider:
+        model = str(inputs.get("review_model") or "").strip()
+        if not model:
+            raise ValueError("the review stage names a provider but no model")
+        return LLMConfig(provider=provider, model=model, temperature=0.0)
+    from fichero_server.llm.local_model_choice import default_local_model
+
+    return LLMConfig(provider="omlx", model=default_local_model().model_id, temperature=0.0)
+
+
+
 def _attach_date_subjects(
     date_items: list[dict], entity_by_norm: dict[str, tuple[str, _EntityOnly]],
 ) -> tuple[list[dict], list[dict]]:
@@ -332,6 +351,8 @@ async def extract_svo_only(
     claims_extracted = 0
     parser = (getattr(llm_config, "provider", "") or "").lower() == SPACY_PROVIDER
     left_out: list[dict[str, str]] = []
+    reviewer = review_config(inputs)
+    review_counts: dict[str, int] = defaultdict(int)
 
     async def start(item: tuple[int, dict[str, Any]]) -> dict[str, Any]:
         """Everything this page asks a model, started together and awaited together: its dates and its claims
@@ -516,6 +537,22 @@ async def extract_svo_only(
 
         if pre["page_claims"] is not None:
             page_claims = pre["page_claims"]
+            if reviewer is not None and page_claims:
+                from fichero_server.knowledge.statement_review import review_page
+
+                def refused(claim: dict[str, Any]) -> str | None:
+                    """The proposal checks, run on a fix: its subject is a page entity and its words are the page's."""
+                    if entity_by_norm.get(normalize_name(claim.get("subject", ""))) is None:
+                        return "its subject is not an entity of the page"
+                    return claim_rejection(claim.get("subject", ""), claim.get("verb", ""),
+                                           claim.get("object", ""), record["text"])
+
+                page_claims, review_rejected = await review_page(
+                    record["text"], page_claims, reviewer,
+                    proposed_by=f"{getattr(llm_config, 'provider', '')}:{getattr(llm_config, 'model', '')}",
+                    check=refused)
+                for claim in [*page_claims, *review_rejected]:
+                    review_counts[claim["review"]["verdict"]] += 1
             claims_by_entity: dict[str, list[dict]] = defaultdict(list)
             for page_claim in page_claims:
                 hit = entity_by_norm.get(normalize_name(page_claim.get("subject", "")))
@@ -557,6 +594,7 @@ async def extract_svo_only(
                         "claim_type": page_claim.get("claim_type", ""),
                         "date_normalized": date,
                         "claim_location": place,
+                        **({"review": page_claim["review"]} if page_claim.get("review") else {}),
                     }
                 )
 
@@ -572,6 +610,9 @@ async def extract_svo_only(
                 items = _build_entity_items_for_section(entity, section_key, claim_list)
                 if not items:
                     continue
+                for item, claim in zip(items, claim_list):  # the builder keeps the order, one item per claim
+                    if claim.get("review"):
+                        item["review"] = claim["review"]
                 _write_kg_rows(
                     db,
                     _SECTION_BY_KEY[section_key],
@@ -614,6 +655,8 @@ async def extract_svo_only(
         # from a good run unless the run says what it did (#2092).
         "languages_used": dict(languages_used),
     }
+    if review_counts:
+        summary["review"] = dict(review_counts)
     if left_out:
         summary["left_out"] = left_out
     return {"summary": summary, "count": len(records)}
