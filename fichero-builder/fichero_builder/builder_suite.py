@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import subprocess
 import sys
 import threading
@@ -29,13 +28,21 @@ NO_RESULT = "builder-suite: no result"
 
 
 def run_suite(tree) -> tuple[int, str]:
-    """The whole builder suite in `tree` (its fichero-builder dir is the cwd, as a train runs it): (exit code, the output)."""
+    """The whole builder suite in `tree` (its fichero-builder dir is the cwd, as a train runs it): (exit code, the output). The env is
+    the ladder's (`check_tool._env`: a scratch HOME, no token), never the loop's own: its CLAUDE_CODE_OAUTH_TOKEN reached every test."""
+    from fichero_builder import check_tool
+    cfg = check_tool.load(Path(tree))
+    env = check_tool._env(tree, cfg, {"PYTHONPATH": "."})
     try:
         r = subprocess.run([sys.executable, "-I", "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider", "--tb=no", "-rfE"],
-                           cwd=Path(tree) / "fichero-builder", capture_output=True, text=True, timeout=SUITE_TIMEOUT_S,
-                           env={**os.environ, "PYTHONPATH": "."})
+                           cwd=Path(tree) / "fichero-builder", capture_output=True, text=True, timeout=SUITE_TIMEOUT_S, env=env,
+                           umask=0o022)  # the loop's 002 made the tests' journals group-writable; a jailed train run gets sudo's 022
     except subprocess.TimeoutExpired:
         return 1, f"the suite passed {SUITE_TIMEOUT_S} s"
+    finally:  # the scratch HOME (and base) _env made, as check_tool._local removes a rung's
+        for d in (env["HOME"], env.get(cfg.base_path_env or "")):
+            if d:
+                check_tool._remove_scratch(d)
     return r.returncode, r.stdout + r.stderr
 
 

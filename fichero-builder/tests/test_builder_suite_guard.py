@@ -184,3 +184,53 @@ def test_run_on_base_uses_the_ladders_scratch_tree_and_drops_it(monkeypatch, tmp
     monkeypatch.setattr(builder_suite, "run_suite", lambda tree: (0, "ok"))
     assert builder_suite.run_on_base(tmp_path, "abc") == (0, "ok")
     assert calls == [("make", "abc", False), ("drop", str(tmp_path))]
+
+
+def test_the_suite_runs_with_the_ladders_clean_env_never_the_loops_own(monkeypatch, tmp_path):
+    """The base canary ran the suite with the loop's whole environment: its CLAUDE_CODE_OAUTH_TOKEN and real HOME reached every test
+    (test_worker_cli asserts the token is not in os.environ). It gets the env a train's pytest rung gets."""
+    import tempfile
+    from fichero_builder import builder_suite
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "loop-SECRET")
+    monkeypatch.setenv("HOME", "/the/loops/home")
+    seen = {}
+    monkeypatch.setattr(builder_suite.subprocess, "run", lambda argv, **k: seen.update(k) or subprocess.CompletedProcess(argv, 0, "", ""))
+    assert builder_suite.run_suite(ROOT) == (0, "")
+    env = seen["env"]
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in env and env["HOME"] != "/the/loops/home" and env["PYTHONPATH"] == "."
+    assert env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] == "1" and seen["cwd"] == ROOT / "fichero-builder"
+
+
+def test_the_suite_runs_under_umask_022_whatever_the_loops_umask(monkeypatch, tmp_path):
+    """Under the loop's umask 002 the journal and folders a test makes were group-writable, and the land tool's ownership checks
+    refused them: every `builder landed` test was red only in the canary. A train's jailed run gets sudo's 022."""
+    import tempfile
+    from fichero_builder import builder_suite
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    seen = {}
+    monkeypatch.setattr(builder_suite.subprocess, "run", lambda argv, **k: seen.update(k) or subprocess.CompletedProcess(argv, 0, "", ""))
+    builder_suite.run_suite(ROOT)
+    assert seen["umask"] == 0o022
+
+
+def test_the_suites_scratch_home_is_removed_after_each_run(monkeypatch, tmp_path):
+    """The canary runs hourly and the live-edit watch on every harness.toml edit; each made a check-home- (and check-base-) folder
+    that nothing removed. They are gone after the run, as a ladder rung's are, and after a run that timed out."""
+    import tempfile
+    from fichero_builder import builder_suite, check_tool
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    base_env = check_tool.load(ROOT).base_path_env
+    for outcome in ("ran", "timed out"):
+        seen = {}
+
+        def run(argv, **k):
+            seen.update(k)
+            assert Path(k["env"]["HOME"]).is_dir()
+            if outcome == "timed out":
+                raise subprocess.TimeoutExpired(argv, 1)
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        monkeypatch.setattr(builder_suite.subprocess, "run", run)
+        builder_suite.run_suite(ROOT)
+        made = [seen["env"]["HOME"], *([seen["env"][base_env]] if base_env and seen["env"].get(base_env) else [])]
+        assert [d for d in made if Path(d).exists()] == [], outcome
