@@ -27,6 +27,10 @@ struct StatementReviewQueueSheet: View {
         .padding()
         .frame(minWidth: 560, minHeight: 420)
         .task { await start() }
+        .alert("Couldn't decide", isPresented: Binding(
+            get: { model?.decisionError != nil }, set: { if !$0 { model?.decisionError = nil } })) {
+            Button("OK") { model?.decisionError = nil }
+        } message: { Text(model?.decisionError ?? "") }
         .sheet(item: $editing) { wrapped in
             EditClaimSheet(claim: wrapped.claim) { _ in Task { await model?.load() } }
         }
