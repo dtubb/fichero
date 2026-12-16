@@ -17,16 +17,8 @@ import Testing
 private final class TrashMockURLProtocol: URLProtocol {
     nonisolated(unsafe) static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
     nonisolated(unsafe) static var requests: [String] = []
-    /// Each request's body as text, in the order of `requests` (a URLProtocol sees the body as a stream).
-    nonisolated(unsafe) static var bodies: [String] = []
-    private static func body(of request: URLRequest) -> String {
-        guard let stream = request.httpBodyStream else { return String(bytes: request.httpBody ?? Data(), encoding: .utf8) ?? "" }
-        stream.open()
-        defer { stream.close() }
-        var buffer = [UInt8](repeating: 0, count: 65_536)  // ponytail: one read; these bodies are under 1 KB
-        let read = stream.read(&buffer, maxLength: buffer.count)
-        return String(bytes: buffer.prefix(max(read, 0)), encoding: .utf8) ?? ""
-    }
+    /// Each request's JSON body, in the order of `requests` (empty for a request without one).
+    nonisolated(unsafe) static var bodies: [[String: Any]] = []
     override static func canInit(with request: URLRequest) -> Bool {
         let path = request.url?.path ?? ""
         return path.hasPrefix("/api/documents/trash") || path.hasSuffix("/restore") || path == "/api/actions/invoke"
@@ -36,7 +28,9 @@ private final class TrashMockURLProtocol: URLProtocol {
         guard let handler = TrashMockURLProtocol.requestHandler else {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)); return }
         TrashMockURLProtocol.requests.append("\(request.httpMethod ?? "") \(request.url?.path ?? "")")
-        TrashMockURLProtocol.bodies.append(Self.body(of: request))
+        TrashMockURLProtocol.bodies.append(
+            (try? JSONSerialization.jsonObject(with: request.bodyOrStream())) as? [String: Any] ?? [:]
+        )
         do { let (response, data) = try handler(request)
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data); client?.urlProtocolDidFinishLoading(self)
@@ -274,7 +268,9 @@ struct TrashStoreTests {
         await store.putBack(["page"], steps: steps)
 
         #expect(steps.undoName == "Put Back Item")
-        #expect(!TrashMockURLProtocol.bodies.contains { $0.contains("to_folder_id") })  // the engine picks the place
+        let params = TrashMockURLProtocol.bodies.last?["params"] as? [String: Any]
+        #expect(params?["doc_id"] as? String == "page")
+        #expect(params?["to_folder_id"] == nil)  // the engine picks the place
     }
 
     @Test("safety.trash.put-back: dragged out of the Trash onto a folder is the same step, with that folder as the place")
@@ -288,9 +284,10 @@ struct TrashStoreTests {
         await store.putBack(store.draggedOut(["doc:page", "doc:folder"]), into: "maps", steps: steps)
 
         let sent = zip(TrashMockURLProtocol.requests, TrashMockURLProtocol.bodies)
-            .filter { $0.0 == "POST /api/actions/invoke" }.map(\.1)
+            .filter { $0.0 == "POST /api/actions/invoke" }.map { $0.1["params"] as? [String: Any] }
         #expect(sent.count == 2)
-        #expect(sent.allSatisfy { $0.contains("\"to_folder_id\":\"maps\"") })
+        // The parsed body, not its text: the generated client's encoder chooses the spacing and the key order.
+        #expect(sent.map { $0?["to_folder_id"] as? String } == ["maps", "maps"])
         #expect(steps.undoName == "Put Back 2 Items")
         #expect(store.entries.isEmpty)
     }
