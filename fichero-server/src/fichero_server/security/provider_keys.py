@@ -47,6 +47,9 @@ def supply_api_key(provider: str, key: str) -> None:
         return
     had_key = normalized in _SUPPLIED
     _SUPPLIED[normalized] = key
+    from fichero_server.llm import provider_status
+
+    provider_status.note_answered(normalized)  # a new key may be a funded one
     # Never log the key. The PROVIDER and the fact of supply are the useful
     # diagnostics, and they are what tells "the app pushed keys on connect"
     # apart from "nobody ever did".
