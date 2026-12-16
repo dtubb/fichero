@@ -25,10 +25,16 @@ nonisolated enum SegmentLabel {
         let rightToLeft: Bool
     }
 
+    /// Whether a resolved direction writes its lines as columns: `ttb` and `btt`, and `ttb-lr` (#5173), whose
+    /// columns advance left to right. The engine's `layout_order.line_axis` says the same of its own callers.
+    static func isVertical(_ direction: String?) -> Bool {
+        direction == "ttb" || direction == "ttb-lr" || direction == "btt"
+    }
+
     /// `text` laid out in `direction` (nil: not resolved -- the first strong character decides, isolated).
     static func layout(_ text: String, direction: String?) -> Layout {
         switch direction {
-        case "ttb", "btt":
+        case _ where isVertical(direction):
             // A column: one grapheme per row, upright, read down (up for btt).
             let rows = text.filter { !$0.isWhitespace }.map(String.init)
             return Layout(text: (direction == "btt" ? rows.reversed() : rows).joined(separator: "\n"),

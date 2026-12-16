@@ -150,6 +150,7 @@ struct SegmentsFilterTests {
     func factWords() {
         #expect(SegmentRowFactsView.arrow("rtl") == "arrow.left")
         #expect(SegmentRowFactsView.arrow("ltr") == "arrow.right")
+        #expect(SegmentRowFactsView.arrow("ttb-lr") == "arrow.down", "read down, like ttb (#5173)")
         #expect(SegmentRowFactsView.percent(0.424) == "42%")
         #expect(SegmentRowFactsView.tooltip("Language es", .init(value: "es", fromSegmentId: "r1"), { _ in "its region" })
             == "Language es, from its region")

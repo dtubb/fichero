@@ -77,7 +77,7 @@ struct SegmentRowFactsView: View {
     nonisolated static func arrow(_ direction: String) -> String {
         switch direction.lowercased() {
         case "rtl": "arrow.left"
-        case "ttb": "arrow.down"
+        case "ttb", "ttb-lr": "arrow.down"
         case "btt": "arrow.up"
         default: "arrow.right"
         }
