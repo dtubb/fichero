@@ -139,10 +139,10 @@ recipe, step, tool, instructions and ingredients.
 - `recipe-tools.card.kind-of-model` — **[PARTIAL]** (#6029, #4322) a tool says which kind of model it needs: none, a
   text model, a model that reads images, a speech model, a line and region reader, or an embedding model, so the
   designer lists the models that fit and the check before a run names what is missing. *Built:* `uses_llm` and
-  `requires_generative_model`, and the refusal of a recognition-only reader before the run. *Not built:* the kind
-  itself; a tool in the llm category that uses no model (`language_identification`, `detect_ai_text`, `kg_writer`)
-  says so only by a flag. Acceptance: the answer for Transcribe Audio names a speech model, and for OCR Cleanup none.
-  *Test:* to write, test_a_tool_names_its_kind_of_model (`fichero-server/tests/unit/workflows/`).
+  `requires_generative_model`, and the refusal of a recognition-only reader before the run; the tools answers carry
+  `model_kind` (none, text, vision or speech). *Not built:* the line and region reader and the embedding model as
+  kinds, and the list of models that fit; `model_kind` is a free string, not an enum. Acceptance: the answer for Transcribe Audio names a speech model, and for OCR Cleanup none.
+  *Test:* `fichero-server/tests/unit/api/test_routes_workflows.py` (`test_tools_answers_name_the_kind_of_model`).
 - `recipe-tools.card.release-state-is-applied` — **[BROKEN]** (#4322) a tool below the build's tier is not offered.
   `features.yaml` gives ten groups of tools a tier, and the notes on eight of them say the group is not shipped, but
   only the agents and MCP flags are read by the palette: a dev-tier transform, logic, output, search or video tool,
