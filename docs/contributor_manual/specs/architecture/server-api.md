@@ -97,8 +97,8 @@ fall, with today's number in the test.
 
 - `server-api.areas.every-route-has-an-app-half` — **[OK]** (#7820) every engine route is called by Swift code a view reaches
   (by name or path, through the functions and stores in between), or is marked internal in the guard's short allowlist
-  or in the endpoint ledger, or is in a shrink-only baseline of today's gaps. Acceptance: a route added with no app
-  half fails `scripts/check_route_has_app_half.py` and names the route; a baseline entry that is now reached or gone
+  or in the endpoint ledger, or is in a shrink-only baseline of today's gaps. Acceptance: a route added with no caller in a view
+  fails `scripts/check_route_has_app_half.py` and names the route; a baseline entry that is now reached or gone
   also fails. *Test:* `fichero-server/tests/unit/scripts/test_check_route_has_app_half_7820.py`.
 
 ### B. Names: one word per thing, the product's words
