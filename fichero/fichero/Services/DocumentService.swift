@@ -923,23 +923,12 @@ extension DocumentService {
 // MARK: - Checked for names
 
 extension DocumentService {
-    /// Mark a page's names checked, or take the mark away (`kg.teach.page-is-checked-for-names`, #5545). The
-    /// engine records who and when and answers the audit row, so the mark is one Edit > Undo step in the
-    /// window that made it. Page > Names Checked on This Page calls it (`PageNamesChecked.toggle`).
-    @discardableResult
-    func markChecked(
-        _ documentId: String, checked: Bool = true, service: (any UndoSetEngine)?, steps: WindowSteps? = nil
-    ) async -> Bool {
-        guard case .ok(let done)? = try? await client.api.setPageCheckedApiDocumentsDocumentIdCheckedPost(
-                path: .init(documentId: documentId), body: .json(.init(checked: checked))),
-              let answer = try? done.body.json else { return false }
-        registerUndo(answer.auditId, checked: checked, service: service, steps: steps)
-        return true
-    }
-
-    private func registerUndo(_ auditId: String?, checked: Bool, service: (any UndoSetEngine)?, steps: WindowSteps?) {
-        UndoableChange.register(
-            [auditId].compactMap { $0 }, named: checked ? PageNamesChecked.markStepName : PageNamesChecked.clearStepName,
-            service: service, steps: steps)
+    /// Whether a page's names are checked now, who marked it and when, and the words saying a correction cleared the
+    /// mark (`kg.teach.page-is-marked-by-a-person`, #5545). nil when the engine cannot answer.
+    func checkedState(_ documentId: String) async -> PageNamesChecked.State? {
+        guard case .ok(let done)? = try? await client.api.readPageCheckedApiPagesDocumentIdCheckedGet(
+                path: .init(documentId: documentId)),
+              let answer = try? done.body.json else { return nil }
+        return PageNamesChecked.State(checked: answer.checked, by: answer.by, at: answer.at, cleared: answer.cleared)
     }
 }

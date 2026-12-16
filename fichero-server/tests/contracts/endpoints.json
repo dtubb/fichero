@@ -4250,18 +4250,6 @@
         "response_model": "WorkspaceItemsResponse"
       },
       {
-        "method": "POST",
-        "path": "/documents/{document_id}/checked",
-        "operation_id": "set_page_checked_api_documents__document_id__checked_post",
-        "summary": "Set Page Checked",
-        "path_params": [
-          "document_id"
-        ],
-        "query_params": [],
-        "request_model": "PageCheckedBody",
-        "response_model": "PageCheckedAnswer"
-      },
-      {
         "method": "GET",
         "path": "/documents/{document_id}/citations",
         "operation_id": "get_document_citations_api_documents__document_id__citations_get",
@@ -9245,6 +9233,24 @@
       }
     ],
     "pages": [
+      {
+        "method": "GET",
+        "path": "/pages/{document_id}/checked",
+        "operation_id": "read_page_checked_api_pages__document_id__checked_get",
+        "summary": "Read Page Checked",
+        "path_params": [
+          "document_id"
+        ],
+        "query_params": [
+          {
+            "name": "work",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "PageCheckedState"
+      },
       {
         "method": "GET",
         "path": "/pages/{page_id}/image-chain",

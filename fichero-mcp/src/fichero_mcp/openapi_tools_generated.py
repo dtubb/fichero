@@ -2899,16 +2899,6 @@ def fichero_documents_get_workspace_items(
     return _rt.call("GET", f"/api/documents/{doc_id}/workspace/items")
 
 
-def fichero_documents_set_page_checked(
-    *,
-    document_id: Annotated[str, Field(description='Document Id')],
-    checked: Annotated[Optional[bool], Field(description='Checked. Default: true.')] = None,
-    kind: Annotated[Optional[str], Field(description='Kind. One of: names, statements. Default: "names".')] = None,
-) -> Any:
-    "Set Page Checked\n\nMark this page's names (or statements) checked, or take the mark away (#5545). A later change of the page text clears it.\n\nRoute: POST /api/documents/{document_id}/checked (toolset `documents`; changes data, as the agent account when one exists)."
-    return _rt.call("POST", f"/api/documents/{document_id}/checked", json=_rt.body({"checked": checked, "kind": kind}))
-
-
 def fichero_references_get_document_citations(
     *,
     document_id: Annotated[str, Field(description='Document Id')],
@@ -6300,6 +6290,15 @@ def fichero_organize_rename_set(
 ) -> Any:
     'Rename Set\n\nRoute: PATCH /api/organize/sets/{set_id} (toolset `organize`; changes data, as the agent account when one exists).'
     return _rt.call("PATCH", f"/api/organize/sets/{set_id}", json=_rt.body({"label": label}))
+
+
+def fichero_pages_read_checked(
+    *,
+    document_id: Annotated[str, Field(description='Document Id')],
+    work: Annotated[Optional[str], Field(description='Work')] = None,
+) -> Any:
+    "Read Page Checked\n\nWhether this page's names (or statements) are checked now, who marked it and when, and, once a correction of the\nreading changed the text under the mark, the words saying so (`kg.teach.page-is-marked-by-a-person`, #5545).\n\nRoute: GET /api/pages/{document_id}/checked (toolset `pages`; reads)."
+    return _rt.call("GET", f"/api/pages/{document_id}/checked", params={"work": work})
 
 
 def fichero_renditions_get_image_chain(
@@ -10340,7 +10339,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_documents_get_workflow_runs", "documents", "GET", "/api/documents/{doc_id}/workflow-runs", fichero_documents_get_workflow_runs),
     GeneratedTool("fichero_documents_patch_workspace_items", "documents", "PATCH", "/api/documents/{doc_id}/workspace", fichero_documents_patch_workspace_items),
     GeneratedTool("fichero_documents_get_workspace_items", "documents", "GET", "/api/documents/{doc_id}/workspace/items", fichero_documents_get_workspace_items),
-    GeneratedTool("fichero_documents_set_page_checked", "documents", "POST", "/api/documents/{document_id}/checked", fichero_documents_set_page_checked),
     GeneratedTool("fichero_references_get_document_citations", "references", "GET", "/api/documents/{document_id}/citations", fichero_references_get_document_citations),
     GeneratedTool("fichero_documents_inspector", "documents", "GET", "/api/documents/{document_id}/inspector", fichero_documents_inspector),
     GeneratedTool("fichero_documents_knowledge_graph", "documents", "GET", "/api/documents/{document_id}/knowledge-graph", fichero_documents_knowledge_graph),
@@ -10695,6 +10693,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_organize_create_set", "organize", "POST", "/api/organize/sets", fichero_organize_create_set),
     GeneratedTool("fichero_organize_delete_set", "organize", "DELETE", "/api/organize/sets/{set_id}", fichero_organize_delete_set),
     GeneratedTool("fichero_organize_rename_set", "organize", "PATCH", "/api/organize/sets/{set_id}", fichero_organize_rename_set),
+    GeneratedTool("fichero_pages_read_checked", "pages", "GET", "/api/pages/{document_id}/checked", fichero_pages_read_checked),
     GeneratedTool("fichero_renditions_get_image_chain", "renditions", "GET", "/api/pages/{page_id}/image-chain", fichero_renditions_get_image_chain),
     GeneratedTool("fichero_pairing_pair_addresses", "pairing", "GET", "/api/pair/addresses", fichero_pairing_pair_addresses),
     GeneratedTool("fichero_pairing_announce_next_certificate", "pairing", "POST", "/api/pair/certificate/next", fichero_pairing_announce_next_certificate),
@@ -11082,4 +11081,4 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_views_document", "views", "GET", "/view/document/{doc_id}", fichero_views_document),
     GeneratedTool("fichero_views_global_kg", "views", "GET", "/view/kg/global", fichero_views_global_kg),
 )
-TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "terms", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
+TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pages", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "terms", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)

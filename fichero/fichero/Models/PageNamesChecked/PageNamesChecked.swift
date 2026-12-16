@@ -1,15 +1,35 @@
 import Foundation
+import Observation
 
-/// A page marked checked for names (`kg.teach.page-is-checked-for-names`, #5545), as the page's metadata carries it:
-/// `checked_for.names` with who and when while the mark stands, `checked_for_cleared.names` once a correction of the
-/// reading has cleared it. The engine writes both; the app only reads them and asks the route to set or clear the mark.
+/// A page marked checked for names (`kg.teach.page-is-marked-by-a-person`, #5545). The engine keeps the mark and
+/// decides whether it still stands: it answers `GET /api/pages/{id}/checked` with who, when and, once a correction of
+/// the reading changed the text under the mark, the words saying so. The app words that answer and writes the mark
+/// through the audited actions `page.mark_checked` and `page.unmark_checked`, one undo step each.
 enum PageNamesChecked {
     static let menuTitle = "Names Checked on This Page"
     /// What a reading correction that cleared the mark says in the reader (the engine's reason, shortened).
     static let clearedLine = "Names check cleared: the text changed"
-    /// The undo step's names: Edit > Undo says "Undo Mark Names Checked".
+    /// The undo steps' names: Edit > Undo says "Undo Mark Names Checked".
     static let markStepName = "Mark Names Checked"
     static let clearStepName = "Clear Names Checked Mark"
+    static let markAction = "page.mark_checked"
+    static let unmarkAction = "page.unmark_checked"
+
+    /// The engine's answer for one page.
+    struct State: Equatable {
+        let checked: Bool
+        let by: String?
+        let at: String?
+        let cleared: String?
+    }
+
+    /// The params both actions take.
+    struct Params: Encodable, Equatable {
+        let documentId: String
+        let work = "names"
+
+        enum CodingKeys: String, CodingKey { case documentId = "document_id", work }
+    }
 
     /// What Page > Names Checked on This Page acts on: the page, whether it carries the mark, and the toggle.
     struct Target: Equatable {
@@ -22,46 +42,55 @@ enum PageNamesChecked {
         }
     }
 
-    struct Mark: Equatable {
-        let author: String
-        let time: Date?
-    }
-
-    private static func slot(_ key: String, in document: Document) -> [String: Any]? {
-        (document.metadata[key]?.value as? [String: Any])?["names"] as? [String: Any]
-    }
-
-    /// The mark the page carries now, nil without one.
-    static func mark(of document: Document) -> Mark? {
-        guard let slot = slot("checked_for", in: document) else { return nil }
-        let time = (slot["at"] as? String).flatMap { Self.parse($0) }
-        return Mark(author: slot["by"] as? String ?? "someone", time: time)
-    }
-
-    static func isMarked(_ document: Document) -> Bool { mark(of: document) != nil }
-
     /// The reader's one line: who and when while the mark stands, the clearing in words after a correction, else nil.
-    static func readerLine(for document: Document?) -> String? {
-        guard let document else { return nil }
-        if let mark = mark(of: document) {
-            guard let time = mark.time else { return "Names checked by \(mark.author)" }
-            return "Names checked by \(mark.author), \(time.formatted(date: .abbreviated, time: .shortened))"
+    static func readerLine(for state: State?) -> String? {
+        guard let state else { return nil }
+        if state.checked {
+            let who = state.by ?? "someone"
+            guard let time = state.at.flatMap(parse) else { return "Names checked by \(who)" }
+            return "Names checked by \(who), \(time.formatted(date: .abbreviated, time: .shortened))"
         }
-        return slot("checked_for_cleared", in: document) == nil ? nil : clearedLine
+        return state.cleared == nil ? nil : clearedLine
     }
 
-    /// Set the mark when the page has none, clear it when it has one: one route call, one undo step.
+    /// Set the mark when the page has none, take it away when it has one: one audited action, one undo step.
+    /// `afterChange` re-reads the state after the action and after each undo and redo.
     @MainActor
     @discardableResult
     static func toggle(
-        _ document: Document, using service: DocumentService, undo: (any UndoSetEngine)?, steps: WindowSteps?
+        documentId: String, isMarked: Bool, actions: ActionsService, steps: WindowSteps?,
+        afterChange: @escaping @MainActor () async -> Void
     ) async -> Bool {
-        await service.markChecked(document.id, checked: !isMarked(document), service: undo, steps: steps)
+        do {
+            try await UndoableChange.invoke(
+                isMarked ? unmarkAction : markAction, params: Params(documentId: documentId),
+                named: isMarked ? clearStepName : markStepName, service: actions, steps: steps,
+                afterEach: afterChange)
+            await afterChange()
+            return true
+        } catch {
+            return false
+        }
     }
 
     private static func parse(_ text: String) -> Date? {
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return fractional.date(from: text) ?? ISO8601DateFormatter().date(from: text)
+    }
+}
+
+/// The open page's state, read from the engine; the Page menu and the reader line both read it.
+@MainActor
+@Observable
+final class PageNamesCheckedModel {
+    private(set) var state: PageNamesChecked.State?
+    private(set) var documentId: String?
+
+    func load(_ documentId: String?, using service: DocumentService?) async {
+        self.documentId = documentId
+        guard let documentId, let service else { state = nil; return }
+        let answer = await service.checkedState(documentId)
+        if self.documentId == documentId { state = answer }
     }
 }

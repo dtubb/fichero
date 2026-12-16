@@ -1,9 +1,10 @@
 @testable import Fichero
+import FicheroAPIClient
 import Foundation
 import Testing
 
-/// Page > Names Checked on This Page (`kg.teach.page-is-checked-for-names`, #5545), the app's half: the item sets or
-/// clears the mark through the route as one undo step, and the reader says who and when.
+/// Page > Names Checked on This Page (`kg.teach.page-is-marked-by-a-person`, #5545), the app's half: the item sets or
+/// clears the mark through the audited action as one undo step, and the reader says who and when.
 private final class NamesCheckedEngine: URLProtocol {
     struct Seen { let method: String; let path: String; let body: [String: Any] }
     private static let lock = NSLock()
@@ -21,8 +22,9 @@ private final class NamesCheckedEngine: URLProtocol {
         Self.lock.lock()
         Self.seen.append(Seen(method: request.httpMethod ?? "", path: path, body: body))
         Self.lock.unlock()
-        let checked = (body["checked"] as? Bool) ?? true
-        let json = #"{"document_id":"p1","kind":"names","checked":\#(checked),"audit_id":"a1"}"#
+        let json = path.hasSuffix("/checked")
+            ? #"{"checked":true,"by":"ana","at":"2026-12-14T09:30:00+00:00","cleared":null}"#
+            : #"{"ok":true,"audit_id":"a1","changed_domains":["document"],"result":{}}"#
         let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -35,61 +37,72 @@ private final class NamesCheckedEngine: URLProtocol {
 
 @Suite("A page marked checked for names, the app's half (#5545)", .serialized)
 struct PageNamesCheckedTests {
-    private func page(_ metadata: [String: Any] = [:]) -> Document {
-        Document(id: "p1", docType: .page, name: "0970.jpg", metadata: metadata.mapValues { AnyCodable($0) })
-    }
+    private let marked = PageNamesChecked.State(checked: true, by: "ana", at: "2026-12-14T09:30:00+00:00", cleared: nil)
+    private let cleared = PageNamesChecked.State(
+        checked: false, by: "ana", at: "2026-12-14T09:30:00+00:00",
+        cleared: "the page's text changed after the mark (ana, 2026-12-14T09:30:00+00:00); check it again")
 
-    private let marked: [String: Any] = [
-        "checked_for": ["names": ["by": "ana", "at": "2026-12-14T09:30:00+00:00", "text_sha": "x"]]
-    ]
-    private let cleared: [String: Any] = [
-        "checked_for": [String: Any](),
-        "checked_for_cleared": ["names": ["why": "the page text changed after it was marked checked"]]
-    ]
-
-    private func service() -> DocumentService {
+    private func client() -> FicheroClient {
         NamesCheckedEngine.reset()
         setenv("FICHERO_AUTH_TOKEN", "test-token", 1)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [NamesCheckedEngine.self]
-        let client = FicheroClient(
+        return FicheroClient(
             baseURL: URL(string: "https://names-checked.test")!, libraryPath: "/tmp/names-checked.fichero",
             session: URLSession(configuration: configuration)
         )
-        return DocumentService(ficheroClient: client)
     }
 
-    @Test("the item is titled as the spec says and the mark shows on the page that carries it")
-    func markShows() {
+    @Test("the item is titled as the spec says")
+    func title() {
         #expect(PageNamesChecked.menuTitle == "Names Checked on This Page")
-        #expect(!PageNamesChecked.isMarked(page()))
-        #expect(PageNamesChecked.isMarked(page(marked)))
-        #expect(PageNamesChecked.mark(of: page(marked))?.author == "ana")
     }
 
     @Test("the reader names who and when while the mark stands, and says so in words once a correction cleared it")
     func readerLine() throws {
-        #expect(PageNamesChecked.readerLine(for: page()) == nil)
         #expect(PageNamesChecked.readerLine(for: nil) == nil)
-        let line = try #require(PageNamesChecked.readerLine(for: page(marked)))
+        #expect(PageNamesChecked.readerLine(
+            for: PageNamesChecked.State(checked: false, by: nil, at: nil, cleared: nil)) == nil)
+        let line = try #require(PageNamesChecked.readerLine(for: marked))
         #expect(line.hasPrefix("Names checked by ana, "))
-        #expect(PageNamesChecked.readerLine(for: page(cleared)) == "Names check cleared: the text changed")
+        #expect(PageNamesChecked.readerLine(for: cleared) == "Names check cleared: the text changed")
     }
 
     @MainActor
-    @Test("choosing the item on an unmarked page asks the route to set the mark; on a marked page, to clear it")
-    func itemCallsTheRoute() async {
-        let service = service()
-        #expect(await PageNamesChecked.toggle(page(), using: service, undo: nil, steps: nil))
-        #expect(await PageNamesChecked.toggle(page(marked), using: service, undo: nil, steps: nil))
-        let sent = NamesCheckedEngine.recorded().filter { $0.path == "/api/documents/p1/checked" }
-        #expect(sent.map { $0.method } == ["POST", "POST"])
-        #expect(sent.map { $0.body["checked"] as? Bool } == [true, false])
+    @Test("the page's state is read from the engine's route, and shows in the reader line")
+    func stateShows() async throws {
+        let service = DocumentService(ficheroClient: client())
+        let model = PageNamesCheckedModel()
+        await model.load("p1", using: service)
+        #expect(model.state == marked)
+        #expect(try #require(PageNamesChecked.readerLine(for: model.state)).hasPrefix("Names checked by ana, "))
+        #expect(NamesCheckedEngine.recorded().map { $0.path } == ["/api/pages/p1/checked"])
     }
 
-    @Test("the undo step is named so Edit > Undo says what it takes back")
-    func undoNames() {
-        #expect(PageNamesChecked.markStepName == "Mark Names Checked")
-        #expect(PageNamesChecked.clearStepName == "Clear Names Checked Mark")
+    @MainActor
+    @Test("choosing the item on an unmarked page invokes page.mark_checked; on a marked page, page.unmark_checked")
+    func itemCallsTheAction() async {
+        let actions = ActionsService(client: client())
+        #expect(await PageNamesChecked.toggle(
+            documentId: "p1", isMarked: false, actions: actions, steps: nil, afterChange: {}))
+        #expect(await PageNamesChecked.toggle(
+            documentId: "p1", isMarked: true, actions: actions, steps: nil, afterChange: {}))
+        let sent = NamesCheckedEngine.recorded().filter { $0.path == "/api/actions/invoke" }
+        #expect(sent.map { $0.body["name"] as? String } == ["page.mark_checked", "page.unmark_checked"])
+        let params = sent.compactMap { $0.body["params"] as? [String: Any] }
+        #expect(params.map { $0["document_id"] as? String } == ["p1", "p1"])
+        #expect(params.map { $0["work"] as? String } == ["names", "names"])
+    }
+
+    @MainActor
+    @Test("the mark is one undo step in the window, named so Edit > Undo says \"Undo Mark Names Checked\"")
+    func markIsOneUndoStep() async {
+        let steps = WindowSteps()
+        let actions = ActionsService(client: client())
+        await PageNamesChecked.toggle(documentId: "p1", isMarked: false, actions: actions, steps: steps, afterChange: {})
+        #expect(steps.canUndo)
+        #expect(steps.undoName == "Mark Names Checked")
+        await PageNamesChecked.toggle(documentId: "p1", isMarked: true, actions: actions, steps: steps, afterChange: {})
+        #expect(steps.undoName == "Clear Names Checked Mark")
     }
 }

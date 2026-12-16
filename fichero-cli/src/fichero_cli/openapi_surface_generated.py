@@ -6196,27 +6196,6 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
-    @target_app.command("set-page-checked")
-    def documents_set_page_checked_post(
-        ctx: typer.Context,
-        document_id: str = typer.Argument(..., help='Document Id'),
-        checked: Optional[bool] = typer.Option(None, '--checked/--no-checked', help='Checked. Default: true.'),
-        kind: Optional[str] = typer.Option(None, '--kind', help='Kind. One of: names, statements. Default: "names".'),
-    ) -> None:
-        """Set Page Checked (POST /api/documents/{document_id}/checked)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = f"/api/documents/{document_id}/checked"
-            params = None
-            payload = _build_json_payload({
-                "checked": checked,
-                "kind": kind,
-            }, {
-                "checked": {'type': 'boolean', 'title': 'Checked', 'default': True, 'x-cli-required': False},
-                "kind": {'type': 'string', 'enum': ['names', 'statements'], 'title': 'Kind', 'default': 'names', 'x-cli-required': False},
-            }, required=True)
-            return client.request("POST", endpoint_path, params=params, json=payload)
-        invoke(ctx, op_call)
-
     @target_app.command("get-citations")
     def documents_get_citations_get(
         ctx: typer.Context,
@@ -13323,6 +13302,21 @@ def register_generated_openapi_commands(
         target_app = typer.Typer(help='Generated OpenAPI commands for pages endpoints.', no_args_is_help=True)
         root_app.add_typer(target_app, name='pages')
         existing_apps['pages'] = target_app
+
+    @target_app.command("read-checked")
+    def pages_read_checked_get(
+        ctx: typer.Context,
+        document_id: str = typer.Argument(..., help='Document Id'),
+        work: Optional[str] = typer.Option(None, '--work', help='Work.'),
+    ) -> None:
+        """Read Page Checked (GET /api/pages/{document_id}/checked)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/pages/{document_id}/checked"
+            params = {
+                "work": work,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
 
     @target_app.command("get-image-chain")
     def pages_get_image_chain_get(
