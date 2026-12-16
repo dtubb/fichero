@@ -55,3 +55,15 @@ def test_the_job_fills_the_plan_and_stop_ends_it_without_a_run(client, db):
         assert jobs.cancel_job(db, second["metadata"]["job_id"]) == "cancelled"
         crud._run_plan_job(db, second["id"])
     assert "research_plan" not in client.get(f"/api/research/plans/{second['id']}").json()["metadata"]
+
+
+def test_the_plan_carries_its_job_id_before_the_lane_is_woken(client, db, monkeypatch):
+    from fichero_server.models.research import ResearchPlan
+
+    seen = []
+    monkeypatch.setattr(
+        jobs._scheduler, "wake", lambda *_a, **_k: seen.extend(p.metadata.get("job_id") for p in db.query(ResearchPlan))
+    )
+    _project, plan = _start(client)
+    assert seen and all(seen)
+    assert seen[-1] == plan["metadata"]["job_id"]

@@ -472,16 +472,19 @@ async def create_plan(
 
     project = db.get(ResearchProject, request.project_id)
     register_job_kinds()
-    job_id = jobs.enqueue(
-        db,
-        PLAN_JOB_KIND,
-        plan.id,
-        started_by=started_by_for(ctx),
-        watched=True,
-        detail=json.dumps({"term": request.term, "project_id": request.project_id, "project_name": project.name if project else None}),
-    )
-    plan.metadata = {**plan.metadata, "job_id": job_id}
-    db.save(plan)
+    # The job is woken after this transaction commits, so it never runs before `job_id` is on the plan.
+    with db.transaction():
+        job_id = jobs.enqueue(
+            db,
+            PLAN_JOB_KIND,
+            plan.id,
+            started_by=started_by_for(ctx),
+            watched=True,
+            detail=json.dumps({"term": request.term, "project_id": request.project_id, "project_name": project.name if project else None}),
+        )
+        plan = db.get(ResearchPlan, plan.id)
+        plan.metadata = {**plan.metadata, "job_id": job_id}
+        db.save(plan)
     return plan
 
 
