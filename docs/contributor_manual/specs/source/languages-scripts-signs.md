@@ -338,7 +338,7 @@ Direction
   `ttb-lr` is vertical with columns advancing left to right (Mongolian, Manchu, Phags-pa;
   `vertical-lr`). A PAGE file's `textLineOrder` maps into it on import; the direction cascade
   derives it from the script (Mongolian script gives `ttb-lr`) when nothing is stated; the write
-  path accepts it and the Reader lays it out.
+  path accepts it and the Reader lays it out. (Ruled 2026-10-04.)
   **Built 2026-12-15, engine:** `ttb-lr` is in `language_policy.DIRECTIONS`, so `segment.update` and
   `source_setting.set` accept it and the Inspector's direction row lists it; the cascade derives it
   from `Mong` and `Phag`, and Set Up's default for them is that derivation; inside one line it is
@@ -357,7 +357,7 @@ Direction
   stated licence, so no real file has been read; the app's own direction list
   (`SegmentEdit.directions`, the Edit › Segments menu) does not offer `ttb-lr`; the description of
   `Document.direction` in the contract still lists six values; and the layout has not been seen in the
-  running app. (Ruled 2026-10-04.)
+  running app.
 - `source.dir.reader-lays-out` — **[PARTIAL]** (#4938) the Reader lays text out in its direction, and
   falls back to reading order plus the shape on the image where it cannot. **App work, and honestly
   untested** — `test_direction_cascade.py` says so in its own header rather than implying coverage.
