@@ -5,9 +5,12 @@ sentence); a WARNING does not (a long file or folder under 150 words).
 """
 from __future__ import annotations
 
+import functools
 import logging
 import re
 from collections.abc import Awaitable, Callable
+
+from fichero_server.recipes.names import resolve_language
 
 MAX_WORDS = 200
 AIM_MIN_WORDS = 150
@@ -18,6 +21,38 @@ BANNED = (
     "suggests", "suggesting", "likely", "appears to", "reveals", "highlights", "sheds light",
     "provides insight", "important", "notably",
 )
+#: The (uncertain, illegible) markers a description carries, by its language (`catalogue.description-marker-is-in-its-own-language`,
+#: #6277). ponytail: English and Spanish only; add a row when a project describes in another language.
+MARKERS = {"en": ("[uncertain]", "[illegible]"), "es": ("[incierto]", "[ilegible]")}
+
+
+@functools.lru_cache(maxsize=64)
+def listed_language(language: str | None) -> str | None:
+    """The `MARKERS` key of a language given as a tag or a name ("es", "es-CO", "spa", "Spanish"), resolved by
+    `recipes.names.resolve_language`; None when none is given, the resolver refuses it or it has no row. The resolver is
+    asked once for each language given and never for none: the per-item lint passes no language."""
+    if not language:
+        return None
+    try:
+        key = resolve_language(language).partition("-")[0]
+    except ValueError:
+        return None
+    return key if key in MARKERS else None
+
+
+def markers(language: str | None) -> tuple[str, str]:
+    """The (uncertain, illegible) markers a description in `language` is asked for: its own row, or the English row (the
+    readings' own markers) for a language with no row, which `check` then does not check."""
+    return MARKERS[listed_language(language) or "en"]
+
+
+def other_language_markers(language: str | None) -> dict[str, str]:
+    """`{another listed language's marker: this language's}`; empty for a language with no row."""
+    key = listed_language(language)
+    if key is None:
+        return {}
+    return {theirs: mine for other, row in MARKERS.items() if other != key
+            for theirs, mine in zip(row, MARKERS[key]) if theirs != mine}
 
 
 def _squash(text: str) -> str:
@@ -41,8 +76,9 @@ def _outside_the_records_words(text: str, source: str | None) -> str:
 
 
 def check(text: str, *, long_item: bool = True, source: str | None = None, max_words: int = MAX_WORDS,
-          aim_min: int = AIM_MIN_WORDS) -> tuple[list[str], list[str]]:
-    """Return (errors, warnings). `long_item` is False for a short formulaic record, which may be shorter."""
+          aim_min: int = AIM_MIN_WORDS, language: str | None = None) -> tuple[list[str], list[str]]:
+    """Return (errors, warnings). `long_item` is False for a short formulaic record, which may be shorter. With `language`
+    (the language the entry is written in), a marker of another listed language is an error (#6277)."""
     errors: list[str] = []
     warnings: list[str] = []
     words = len(text.split())
@@ -55,6 +91,9 @@ def check(text: str, *, long_item: bool = True, source: str | None = None, max_w
     for phrase in BANNED:
         if re.findall(rf"\b{re.escape(phrase)}\b", lowered):  # findall, not search: the spaCy-on-the-loop scan matches calls by name
             errors.append(f"banned analysis word: {phrase!r}")
+    for theirs, mine in other_language_markers(language).items():
+        if theirs in text.lower():  # the whole entry, quotations too: the prompt asks for the one form everywhere
+            errors.append(f"marker in another language: {theirs!r} (write {mine!r})")
     sentences = [re.sub(r"\s+", " ", s).strip().lower() for s in re.split(r"(?<=[.!?])\s+", text) if s.strip()]
     for sentence in {s for s in sentences if sentences.count(s) > 1}:
         errors.append(f"padding: sentence repeated: {sentence[:40]!r}")  # ponytail: exact repeats only
@@ -77,18 +116,19 @@ def cut_to_cap(text: str, max_words: int = MAX_WORDS) -> str:
 
 
 async def enforce(text: str, ask: Callable[[str], Awaitable[str]], *, long_item: bool = True, source: str | None = None,
-                  max_words: int = MAX_WORDS, aim_min: int = AIM_MIN_WORDS) -> tuple[str, list[str]]:
+                  max_words: int = MAX_WORDS, aim_min: int = AIM_MIN_WORDS,
+                  language: str | None = None) -> tuple[str, list[str]]:
     """The entry to store, and the flags it carries. Enforced at write time (#5968), in this order: a finding is sent
     back to the model once (`ask(note)` returns the new answer); an entry still over the cap is cut at a sentence end;
     a banned word that remains is FLAGGED (returned, and logged), never dropped silently. Under 150 only warns."""
-    errors, _ = check(text, long_item=long_item, source=source, max_words=max_words, aim_min=aim_min)
+    errors, _ = check(text, long_item=long_item, source=source, max_words=max_words, aim_min=aim_min, language=language)
     if errors:
         try:
             text = await ask("Your last answer broke the rules: " + "; ".join(errors) + ". Write it again within them.")
         except Exception as exc:  # the first answer stands; the cut and the flag below still apply
             logger.warning("catalogue entry retry failed (%s)", exc)
     text = cut_to_cap(text, max_words)
-    flags = check(text, long_item=long_item, source=source, max_words=max_words, aim_min=aim_min)[0]
+    flags = check(text, long_item=long_item, source=source, max_words=max_words, aim_min=aim_min, language=language)[0]
     if flags:
         logger.warning("catalogue entry stored FLAGGED: %s", "; ".join(flags))
     return text, flags
