@@ -29,6 +29,14 @@ struct WordsModeViewTests {
         #expect(WordsModeView.heading(vocabulary) == "Counted: the transcription reading · 3 lines read · 10 words")
     }
 
+    @Test("the table's head agrees each noun with its count")
+    func headingInflectsOneLineAndOneWord() {
+        let vocabulary = Components.Schemas.VocabularyResponse(
+            kind: "transcription", level: nil, wordsRead: 1, linesRead: 1, termCount: 1, terms: [], waitsFor: []
+        )
+        #expect(WordsModeView.heading(vocabulary) == "Counted: the transcription reading · 1 line read · 1 word")
+    }
+
     @Test("first and last attestation show the year of their Julian day number")
     func yearOfAJulianDay() {
         #expect(WordsModeView.year(2_451_545) == "2000")

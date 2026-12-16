@@ -17,7 +17,10 @@ struct ConcordanceSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(term).font(.headline)
-                if let concordance { Text("\(concordance.count) lines").foregroundStyle(.secondary) }
+                if let concordance {
+                    Text("^[\(concordance.count) line](inflect: true)", comment: "Concordance sheet: how many lines hold the term")
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }

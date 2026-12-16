@@ -41,10 +41,15 @@ struct WordsModeView: View {
         }
     }
 
-    /// "Counted: the transcription reading · 3 lines read · 10 words" (`explore.corpus.which-reading`).
+    /// "Counted: the transcription reading · 3 lines read · 10 words" (`explore.corpus.which-reading`): one localized
+    /// sentence, each noun agreeing with its count by Foundation's inflection.
     static func heading(_ vocabulary: Components.Schemas.VocabularyResponse) -> String {
         let reading = [vocabulary.kind, vocabulary.level].compactMap { $0 }.joined(separator: ", ")
-        return "Counted: the \(reading) reading · \(vocabulary.linesRead) lines read · \(vocabulary.wordsRead) words"
+        let lines = vocabulary.linesRead, words = vocabulary.wordsRead
+        let said = AttributedString(
+            localized: "Counted: the \(reading) reading · ^[\(lines) line](inflect: true) read · ^[\(words) word](inflect: true)",
+            comment: "Words view: the table's head, naming the reading counted, then the lines and words read")
+        return String(said.characters)
     }
 
     /// The Gregorian year of a Julian day number, "–" for an undated term.

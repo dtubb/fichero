@@ -41,7 +41,9 @@ extension ResearchService {
 
     /// The engine's own words for a refusal (a folder that is not a document is a 404 with its `detail`).
     private static func refusal(_ statusCode: Int, _ payload: UndocumentedPayload) async -> APIError {
-        let message = await EngineErrorDetail.message(from: payload) ?? "The engine refused with HTTP \(statusCode)."
+        let message = await EngineErrorDetail.message(from: payload)
+            ?? String(localized: "The engine refused with HTTP \(statusCode).",
+                      comment: "A Words view request the engine refused without its own words; the HTTP status code")
         return APIError.httpError(statusCode: statusCode, message: message)
     }
 }
