@@ -3078,6 +3078,8 @@ def _write_kg_rows(
         excerpt = verbatim_source_text or predicate or page_excerpt or None
 
         meta: dict[str, Any] = {}
+        if isinstance(item.get("review"), dict):  # who proposed it, who reviewed it, the verdict and why (#7824)
+            meta["review"] = item["review"]
         if verb:
             meta["verb"] = verb
         if obj:
