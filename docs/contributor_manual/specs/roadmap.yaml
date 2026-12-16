@@ -286,6 +286,10 @@ targets:
       kg/hermeneutic-layer.md: hermeneutic-layer
       kg/kg-confidence-and-provenance.md: kg-confidence-and-provenance
       kg/entities-things-and-places.md: null
+      kg/entities-things-and-places-1-picture-and-statements.md: null
+      kg/entities-things-and-places-2-views-and-automatic.md: null
+      kg/entities-things-and-places-3-places-evidence-linked-data-rights.md: null
+      kg/entities-things-and-places-4-build-order.md: null
       kg/kg-enrichment.md: kg-enrichment
       kg/kg-entities-and-statements.md: null
       kg/kg-entity-inspector.md: kg-entity-inspector
