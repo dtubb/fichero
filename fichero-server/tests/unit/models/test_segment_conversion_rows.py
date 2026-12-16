@@ -207,7 +207,8 @@ class TestConversionChangesNothingYouCanSee:
             # the same allowance its siblings make (test_segment_conversion_action,
             # test_segments_seam_after_conversion).
             assert b.pop("version") is None and a.pop("version") == 1
-            # `updated_at` likewise (#7074-3b): no row, no time; the converted row has one.
+            # `updated_at` is the result's date (#8025); this result has none (`reads_for`: created_at=None),
+            # so the box has no date and the row gets the one conversion stamps.
             assert b.pop("updated_at") is None and a.pop("updated_at")
             # Conversion adds exactly two keys to metadata and changes
             # nothing else in it: the sort key the seam already reads, and

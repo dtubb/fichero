@@ -191,7 +191,7 @@ class SegmentRead(BaseModel):
     line_progression: str | None = None
     #: Degrees clockwise the text is turned from upright, as set on this segment (`source.segment.text-orientation`).
     orientation: float | None = None
-    #: When the row last changed; None for a provisional segment, which has no row.
+    #: When the row last changed; for a provisional segment, its result's date (the one conversion stamps on its row).
     updated_at: datetime | None = None
     source_artifact_id: str | None = None
     #: Position inside the owning artifact's ``ocr_geometry.boxes`` -- only
@@ -489,8 +489,10 @@ def segment_from_box(
     box: OCRGeometryBox,
     rendition_id: str | None,
     pass_provenance_kind: ProvenanceKind,
+    updated_at: datetime | None,
 ) -> SegmentRead:
-    """The one place an ``OCRGeometryBox`` becomes a ``SegmentRead``."""
+    """The one place an ``OCRGeometryBox`` becomes a ``SegmentRead``. `updated_at` is its result's date, the one conversion
+    stamps on the box's row (`rows_from_reads`), so the row reads the same before and after (#8025)."""
     polygon, baseline, polygon_problems = _normalized_polygon(box)
     anchor, anchor_problem = _build_anchor(
         document_id=document_id,
@@ -554,6 +556,7 @@ def segment_from_box(
         source_artifact_id=artifact_id,
         box_index=box_index,
         page_index=box.page_index,
+        updated_at=updated_at,
         metadata=metadata,
     )
 
@@ -584,6 +587,7 @@ def segments_from_result(
             box=box,
             rendition_id=result.rendition_id,
             pass_provenance_kind=pass_provenance_kind,
+            updated_at=created_at,
         )
         for index, box in enumerate(result.boxes)
     ]

@@ -151,7 +151,7 @@ def test_a_line_a_recognising_reader_gave_no_text_is_saved_marked_with_why():
                               model="m1", source=source, metadata={"polygon_px": [[0, 0], [9, 0], [9, 3]], **meta})
 
     read = lambda b: segment_from_box(document_id="d", artifact_id="a", box_index=0, box=b, rendition_id=None,
-                                      pass_provenance_kind=ProvenanceKind.workflow)
+                                      pass_provenance_kind=ProvenanceKind.workflow, updated_at=None)
     blank = read(box("", "kraken-htr", page_has_readings=True)).metadata["read_no_writing"]
     assert blank["model"] == "m1" and blank["reason"]
     # a page where the reader returned empty for EVERY line is a failed read, not 'no writing' (review 64)
