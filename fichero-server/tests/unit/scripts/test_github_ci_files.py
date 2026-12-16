@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parents[4]
 def test_dependabot_yml_targets_integration_weekly_over_directories_that_exist():
     doc = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
     assert doc["version"] == 2
-    assert {u["package-ecosystem"] for u in doc["updates"]} == {"uv", "swift", "github-actions"}
+    assert {u["package-ecosystem"] for u in doc["updates"]} == {"uv", "pip", "swift", "docker", "github-actions"}
+    assert {u["directory"] for u in doc["updates"] if u["package-ecosystem"] == "pip"} == {"/fichero-builder", "/"}, "the builder's pyproject.toml and requirements-docs.txt"
+    assert (ROOT / "fichero-builder/pyproject.toml").is_file() and (ROOT / "requirements-docs.txt").is_file()
     for u in doc["updates"]:
         assert u["target-branch"] == "integration"
         assert u["schedule"]["interval"] == "weekly"
@@ -263,3 +265,67 @@ def test_no_hosted_job_touches_the_project_file_a_scheme_or_package_resolved():
     code = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
     assert "pbxproj" not in code and ".xcscheme" not in code, "build settings go on the command line"
     assert "git add" not in code and "git commit" not in code
+
+
+def test_swift_packages_behind_workflow_is_weekly_resolves_the_project_and_only_files_an_issue():
+    doc = _workflow("swift-packages-behind.yml")
+    assert doc["on"]["schedule"] and "workflow_dispatch" in doc["on"]
+    assert doc["permissions"] == {"contents": "read", "issues": "write"}, "it cannot write to the repository"
+    text = (ROOT / ".github/workflows/swift-packages-behind.yml").read_text()
+    code = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+    assert "-resolvePackageDependencies" in code and "scripts/swift_packages_behind.py" in code
+    assert 'title="Swift packages behind"' in code and "gh issue edit" in code and "gh issue create" in code
+    assert "git add" not in code and "git commit" not in code and "pull-requests" not in code
+    key = re.search(r'^SWIFT_KEY = "([^"]+)"', (ROOT / "fichero-builder/fichero_builder/deps_weekly.py").read_text(), re.M).group(1)
+    assert f'echo "{key}"' in code, "the issue body starts with the key the builder's part_swift reads"
+
+
+def test_no_workflow_enables_auto_merge():
+    for f in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        code = "\n".join(ln for ln in f.read_text().splitlines() if not ln.lstrip().startswith("#"))
+        assert "--auto" not in code and "enable-auto-merge" not in code and "enablePullRequestAutoMerge" not in code, f.name
+
+
+def test_swift_packages_behind_script_lists_a_pin_below_its_newest_tag_and_a_major_as_not_allowed():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("swift_packages_behind", ROOT / "scripts/swift_packages_behind.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    resolved = (
+        '{"pins": [{"identity": "a", "location": "u/a", "state": {"version": "1.2.0"}},'
+        ' {"identity": "b", "location": "u/b", "state": {"version": "4.5.2"}},'
+        ' {"identity": "c", "location": "u/c", "state": {"version": "2.0.0"}},'
+        ' {"identity": "d", "location": "u/d", "state": {"branch": "main"}}]}'
+    )
+    tags = {
+        "u/a": "x\trefs/tags/1.2.0\nx\trefs/tags/1.4.1\nx\trefs/tags/1.5.0-beta.1\nx\trefs/tags/1.4.1^{}\n",
+        "u/b": "x\trefs/tags/v4.5.2\nx\trefs/tags/v5.2.0\n",
+        "u/c": "x\trefs/tags/2.0.0\n",
+    }
+    rows = mod.behind_rows(mod.read_pins(resolved), lambda loc: mod.stable_versions(tags[loc]))
+    assert rows == [("a", "1.2.0", "1.4.1", "1.4.1"), ("b", "4.5.2", "", "5.2.0")]
+    assert "| b | 4.5.2 | none | 5.2.0 |" in mod.table(rows)
+    assert mod.table([]) == ""
+
+
+def test_dependabot_swift_entry_ignores_the_generator_versions_above_the_package_swift_cap():
+    doc = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
+    swift = next(u for u in doc["updates"] if u["package-ecosystem"] == "swift")
+    ignore = next(i for i in swift["ignore"] if i["dependency-name"] == "swift-openapi-generator")
+    manifest = (ROOT / swift["directory"].lstrip("/") / "Package.swift").read_text()
+    assert '"1.6.0"..<"1.13.0"' in manifest
+    assert ignore["versions"] == [">=1.13.0"]
+
+
+def test_dependabot_uv_entry_ignores_duckdb_majors_while_duckdb_is_pinned_below_2():
+    doc = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
+    uv = next(u for u in doc["updates"] if u["package-ecosystem"] == "uv" and u["directory"] == "/fichero-server")
+    assert {"dependency-name": "duckdb", "update-types": ["version-update:semver-major"]} in uv["ignore"]
+
+
+def test_no_workflow_runs_on_pull_request_with_a_secret_dependabot_cannot_read():
+    for wf in (ROOT / ".github/workflows").glob("*.yml"):
+        text = wf.read_text()
+        triggers = yaml.safe_load(text).get(True, {})
+        assert not ("pull_request" in triggers and "secrets.CLAUDE_CODE_OAUTH_TOKEN" in text), wf.name

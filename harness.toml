@@ -513,6 +513,12 @@ check_footprint_mb = 14336  # passed to the verify run as GATE_FOOTPRINT_MB (the
 [ci]
 xcode_cloud_hours_month = 24
 
+[deps]
+# Owner 2026-12-11: Dependabot PRs are handled automatically. The weekly job lands green bumps; the backlog part raises one alert a day
+# for a PR older than 7 days and one /review entry for a major. The other parts stay off until their keys are set.
+enabled = true
+backlog = true
+
 [loop]
 # manager 2026-11-04 (alerts 315, 316): the lanes the loop ticks, named; a lane not here (an old milestone lane in queue.json) never starts.
 # Build-order milestones are taken only with feed_milestones = true: a lane is queued on purpose.

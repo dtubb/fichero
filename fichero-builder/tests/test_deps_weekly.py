@@ -7,6 +7,7 @@ import json
 import subprocess
 import tomllib
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -142,6 +143,19 @@ def test_backlog_asks_a_rebase_once_and_alerts_once_a_day(root):
     assert w.load_state()["oldest_pr_days"] > 8
 
 
+def test_backlog_puts_an_old_major_on_the_review_list_once_never_a_silent_park(root):
+    from fichero_builder import review_page
+    major = {"number": 9, "title": "Bump mcp from 1.9.0 to 2.3.0", "body": "Bumps mcp from 1.9.0 to 2.3.0", "headRefName": "dependabot/uv/mcp-2.3.0",
+             "createdAt": iso(9), "url": "https://github.com/o/r/pull/9"}
+    minor = {"number": 10, "title": "Bump x", "body": "Bumps x from 1.0 to 1.1", "headRefName": "dependabot/uv/x", "createdAt": iso(9), "url": "u"}
+    young = {**major, "number": 11, "createdAt": iso(2)}
+    world = World(prs=[major, minor, young])
+    go(root, world, only=("backlog",))
+    go(root, world, only=("backlog",))
+    items = review_page.load()["items"]
+    assert [i["id"] for i in items] == ["dep-9"] and "mcp 1.9.0 -> 2.3.0" in items[0]["title"] and items[0]["issue"].endswith("/pull/9")
+
+
 VULN = {"results": [{"packages": [{"package": {"name": "cryptography", "version": "44.0.0"}, "groups": [{"ids": ["GHSA-1"], "max_severity": "9.1"}],
                                    "vulnerabilities": [{"id": "GHSA-1", "aliases": []}]}]}]}
 
@@ -245,3 +259,10 @@ def test_main_run_dry_reports_the_backlog_and_the_carried_packages_from_a_reacha
     assert deps.main_run(root, dry=True, out=lines.append, run=run) == 0
     text = "\n".join(lines)
     assert "'older_than_7_days': 1, 'open': 1" in text and "'carried': 1" in text and world.mutations() == []
+
+
+def test_the_committed_harness_toml_turns_the_backlog_part_on():
+    """The owner's 2026-12-11 brief: a Dependabot PR older than 7 days is landed or raised, so the job and the backlog part are on in the committed file."""
+    root = next(p for p in Path(__file__).resolve().parents if (p / "harness.toml").is_file())
+    d = tomllib.loads((root / "harness.toml").read_text()).get("deps", {})
+    assert d.get("enabled") is True and d.get("backlog") is True, d

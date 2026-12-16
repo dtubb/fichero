@@ -17,13 +17,28 @@ it. Spec-change: owner 2026-11-20.
 
 - `ci.dependabot` [PARTIAL] (#6600; the file and its shape test are in the tree, no run of it on GitHub has been read yet) — `.github/dependabot.yml` opens weekly update PRs (version and security) against `integration`
   for `fichero-server` (uv, reading `uv.lock`), the Swift package `fichero/fichero-api-client` (the one `Package.swift` under `fichero/`; Dependabot's swift ecosystem reads a `Package.swift`, not the Xcode project's `Package.resolved`, so the app project has no entry),
-  and GitHub Actions. Minor and patch updates are grouped per ecosystem and labelled `dependencies` plus the ecosystem.
+  `fichero-builder` (pip, reading its `pyproject.toml`: stdlib only, with the `history` and `roadmap` extras `duckdb` and `PyYAML`),
+  `requirements-docs.txt` (pip, at the root), the worker images' Dockerfiles in `fichero-server/docker` (docker), and GitHub Actions.
+  Every manifest in the tree has an entry except `fichero-server/requirements.txt`, which is generated from `pyproject.toml`; a manifest added later gets its entry in the same change.
+  Minor and patch updates are grouped per ecosystem and labelled `dependencies` plus the ecosystem.
   Dependabot edits the manifests and `Package.resolved` itself; nobody edits a `Package.resolved` by hand.
-  `fichero-builder` has no manifest or lock file today, so it has no entry; adding a `pyproject.toml` or requirements
-  file there is what would bring it in. Acceptance: `.github/dependabot.yml` parses, is `version: 2`, and every entry has
-  `target-branch: integration`, a weekly schedule and a `directory` that exists in the tree; a `swift` entry's directory holds a `Package.swift`.
-  Test: `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_dependabot_yml_targets_integration_weekly_over_directories_that_exist` in fichero-server/tests/unit/scripts/.
-  What Dependabot does not read (the Xcode project's pins, the support package and its OpenSSL, the Xcode on each runner) is `deps.weekly.swift-pins-report`, `deps.weekly.support-package-and-openssl` and `deps.weekly.xcode-per-runner` (`harness/dependencies.md`).
+  The `swift` entry ignores `swift-openapi-generator` versions `>=1.13.0`, the cap in `Package.swift` (`"1.6.0"..<"1.13.0"`, apple/swift-openapi-generator#947); lifting the cap removes the ignore in the same commit.
+  The `uv` entry for `/fichero-server` ignores `duckdb` major updates (`version-update:semver-major`) while `fichero-server/pyproject.toml` pins `"duckdb<2"` (owner 2026-12-02, held lane duckdb-2); lifting the pin removes the ignore in the same commit.
+  Acceptance: `.github/dependabot.yml` parses, is `version: 2`, and every entry has
+  `target-branch: integration`, a weekly schedule and a `directory` that exists in the tree; a `swift` entry's directory holds a `Package.swift`; the pip entries are `/fichero-builder` and `/`.
+  Test: `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_dependabot_yml_targets_integration_weekly_over_directories_that_exist` and `::test_dependabot_swift_entry_ignores_the_generator_versions_above_the_package_swift_cap` and `::test_dependabot_uv_entry_ignores_duckdb_majors_while_duckdb_is_pinned_below_2` in fichero-server/tests/unit/scripts/.
+  What Dependabot does not read (the Xcode project's pins, reported by `ci.swift-packages-behind` below; the support package and its OpenSSL, the Xcode on each runner) is `deps.weekly.swift-pins-report`, `deps.weekly.support-package-and-openssl` and `deps.weekly.xcode-per-runner` (`harness/dependencies.md`).
+- `ci.swift-packages-behind` [PARTIAL] (deps-coverage-1, #7215; the workflow and its tests are in the tree, no run of it on GitHub has been read yet) — `.github/workflows/swift-packages-behind.yml` runs weekly (Monday) and on dispatch
+  on the `xcode-27` runner, resolves the project's packages (the `-resolvePackageDependencies` action of Xcode's command-line build tool, against `fichero/fichero.xcodeproj`),
+  and `scripts/swift_packages_behind.py` compares each pin in the app's `Package.resolved` with the package's newest stable tag (`git ls-remote --tags`):
+  "newest allowed" is the newest tag in the pin's own major, "latest" the newest overall (a newer major shows as allowed "none").
+  It opens or updates ONE open issue titled "Swift packages behind" with the table, and closes it when nothing is behind. It has `contents: read` and `issues: write` only: it never commits, opens no pull request and never edits the project; the person with Xcode applies the list.
+  A remote that cannot be read fails the job, never a quiet "current". Tests: `test_github_ci_files.py::test_swift_packages_behind_workflow_is_weekly_resolves_the_project_and_only_files_an_issue` and `::test_swift_packages_behind_script_lists_a_pin_below_its_newest_tag_and_a_major_as_not_allowed` in `fichero-server/tests/unit/scripts/`.
+- `ci.dependabot-lands-through-the-builder` [PARTIAL] (deps-coverage-1, #7215; the landing is `local.deps.weekly`, built) — Dependabot's pull requests are never auto-merged: `main` is protected and `integration` lands through the builder.
+  Instead the builder's weekly deps step (`builder deps`, `local.deps.weekly` in `harness/building-fichero-locally.md`) lands the week's Dependabot pull requests with the manager's `gh`:
+  the grouped minor and patch pull requests of every ecosystem together, each on its own required checks, and each major bump alone as its own `dep-<n>` step on the deps lane, so that lane is fed with no one asking.
+  A pull request with a red required check is never landed; it becomes a step. No workflow, bot or setting turns on auto-merge.
+  Acceptance: no workflow enables auto-merge. Tests: `test_github_ci_files.py::test_no_workflow_enables_auto_merge` and `fichero-builder/tests/test_deps.py`.
 
 ## Security workflow
 
@@ -44,6 +59,13 @@ it. Spec-change: owner 2026-11-20.
   are settings, not code, and this workflow does not set them. Acceptance: the workflow triggers on `pull_request` to
   `integration` and on a schedule, names `security_scan_run.py`, reads the pins and `osv` from `harness.toml`, fails on a refused scanner, and its CodeQL matrix is Python only (Swift out, with the reason in a comment).
   Test: `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_security_workflow_runs_on_prs_and_nightly_reuses_the_rungs_scanner_and_adds_codeql` in fichero-server/tests/unit/scripts/.
+- `ci.no-secret-on-pull-request` [OK] (deps-coverage-1, #7215) — no workflow that runs on `pull_request` reads the
+  `CLAUDE_CODE_OAUTH_TOKEN` secret. A `pull_request` run from a Dependabot branch or a fork gets no secrets, so such a job
+  fails every time; moving it to `pull_request_target` would hand the token to a prompt built from Dependabot PR bodies
+  (dependency release notes). `claude-code-review.yml` broke this rule and is removed; the builder's deps job reviews each
+  Dependabot PR instead (`ci.dependabot-lands-through-the-builder`). `claude.yml` runs only on comments, reviews and issues
+  by the owner and is unchanged. Acceptance: no file in `.github/workflows` both triggers on `pull_request` and names
+  `secrets.CLAUDE_CODE_OAUTH_TOKEN`. Test: `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_no_workflow_runs_on_pull_request_with_a_secret_dependabot_cannot_read`.
 
 ## Test workflow
 

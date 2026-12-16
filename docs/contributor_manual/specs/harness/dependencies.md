@@ -26,7 +26,7 @@ puts the counts where the manager already looks.
 
 | What | Today | Where |
 |---|---|---|
-| Dependabot | three entries, weekly on Monday against `integration`: `uv` for `/fichero-server`, `swift` for `/fichero/fichero-api-client` only, `github-actions` for `/` | `.github/dependabot.yml`; owned by `ci.dependabot` (`harness/github-ci.md`) |
+| Dependabot | six entries, weekly on Monday against `integration`: `uv` for `/fichero-server`, `pip` for `/fichero-builder` and for `/` (`requirements-docs.txt`), `swift` for `/fichero/fichero-api-client` only, `docker` for `/fichero-server/docker`, `github-actions` for `/` | `.github/dependabot.yml`; owned by `ci.dependabot` (`harness/github-ci.md`) |
 | What the builder does with its pull requests | merges a green grouped or Actions bump, queues a step for a major or a red one, on the configured day | `local.deps.weekly` (`harness/building-fichero-locally.md`), tests `fichero-builder/tests/test_deps.py` |
 | The vulnerability scanner | osv-scanner over the Python lock and both `Package.resolved` files, in the `security` rung and the security workflow, behind the `osv` switch | `dev-workflows.quality.security-scan-rung` (`harness/building-fichero-locally.md`), `ci.security-workflow` (`harness/github-ci.md`) |
 | The engine's outdated packages | 165 (the brief's count on integration at b2bb8f2b62) | `fichero-server/uv.lock` |
@@ -42,7 +42,7 @@ only what the report must contain.
 
 ## Behaviours
 
-Every open line names its test; `test_deps_weekly.py` exists. Each part is behind a `[deps]` key (`python`, `swift`, `support`, `backlog`, `scan`) that is off in the committed rules until the maintainer turns it on; a [PARTIAL] line is built and tested, not yet running.
+Every open line names its test; `test_deps_weekly.py` exists. Each part is behind a `[deps]` key (`python`, `swift`, `support`, `backlog`, `scan`). The committed `harness.toml` turns `enabled` and `backlog` on (owner 2026-12-11; test `fichero-builder/tests/test_deps_weekly.py::test_the_committed_harness_toml_turns_the_backlog_part_on`); `python`, `swift`, `support` and `scan` stay off until the maintainer turns them on; a [PARTIAL] line is built and tested, not yet running.
 
 ### The weekly pass
 
@@ -64,7 +64,7 @@ Every open line names its test; `test_deps_weekly.py` exists. Each part is behin
   too, is compared with each package's latest release and its advisories, and one issue carries the exact list
   (package, from, to, why). A worker never commits a `Package.resolved` or the project file: the person with Xcode
   applies the list (`ci.dependabot`, `harness/github-ci.md`: nobody edits a `Package.resolved` by hand). The workflow
-  that runs the comparison is lane deps step deps-coverage-1's. Test: `test_deps_weekly.py` (the report issue is read and shown; the workflow that files it, deps-coverage-1, is not built).
+  that runs the comparison is `.github/workflows/swift-packages-behind.yml` (`ci.swift-packages-behind`, `harness/github-ci.md`). Test: `test_deps_weekly.py` (the report issue is read and shown; the workflow's issue body starts with the `deps:swift-pins` key, checked in `test_github_ci_files.py`).
 - `deps.weekly.support-package-and-openssl` [PARTIAL] (#6600) — the Briefcase support package's version and the OpenSSL
   version inside it are read weekly. A newer build, or one whose OpenSSL is 3.5 or newer, files an issue. The floor
   itself is `crypto.tls.engine-openssl-floor` (`transport/cryptography-policy.md`); this line only watches for a
@@ -85,7 +85,7 @@ Every open line names its test; `test_deps_weekly.py` exists. Each part is behin
 ### Nothing left waiting
 
 - `deps.backlog.no-pr-older-than-7-days` [PARTIAL] (#6600) — a dependency pull request is landed, rebased or closed with
-  a reason within 7 days of opening; an older one is an alert naming it. Test: `fichero-builder/tests/test_deps_weekly.py`.
+  a reason within 7 days of opening; an older one is an alert naming it, once a day; a major bump older than 7 days is one entry (`dep-<n>`) on the owner's `/review` list, never a silent park. Test: `fichero-builder/tests/test_deps_weekly.py`.
 - `deps.runners.same-lock` [GAP] (#6600) — the runner venvs carry the locked versions, installed by
   `builder machines sync`. A runner whose versions differ makes its rung NOT RUN, naming the package and both
   versions; it is never a red, and never a green. Test (to write): `test_deps_runners_same_lock.py` in
