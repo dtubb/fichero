@@ -42,7 +42,7 @@ def _propose(monkeypatch, rows: list[tuple], language: str) -> list[ProposedTrip
 
 # Source 1: a sale, with a date and a place.
 SALE = [
-    ("Pedro", 0, "nsubj", "PROPN"), ("de", 0, "flat", "ADP"), ("Lara", 0, "flat", "PROPN"),
+    ("Pedro", 3, "nsubj", "PROPN"), ("de", 0, "flat", "ADP"), ("Lara", 0, "flat", "PROPN"),
     ("vendió", 3, "ROOT", "VERB"),
     ("una", 5, "det", "DET"), ("mina", 3, "obj", "NOUN"),
     ("a", 7, "case", "ADP"), ("Juan", 3, "obj", "PROPN"), ("Ortiz", 7, "flat", "PROPN"),
@@ -50,8 +50,6 @@ SALE = [
     ("marzo", 10, "nmod", "NOUN", "I-DATE"), ("de", 14, "case", "ADP", "I-DATE"), ("1650", 12, "nmod", "NUM", "I-DATE"),
     ("en", 16, "case", "ADP"), ("Sevilla", 3, "obl", "PROPN", "B-LOC"), (".", 3, "punct", "PUNCT"),
 ]
-# Fix the indices above: the subject's flat tokens point at "Pedro" (0) and "vendió" is token 3.
-SALE[0] = ("Pedro", 3, "nsubj", "PROPN")
 
 
 def test_a_sale_is_one_triple_with_its_date_place_and_recipient(monkeypatch):
@@ -147,7 +145,7 @@ TWO_SENTENCES = [
 
 
 def test_a_short_form_in_one_document_is_the_entity_named_in_full(monkeypatch):
-    first, second = _propose(monkeypatch, TWO_SENTENCES, "es")
+    first, second = link_mentions(_propose(monkeypatch, TWO_SENTENCES, "es"))
     assert (first.subject, first.object) == ("Ana Gil", "la Cofradía de San Miguel")
     assert (second.subject, second.verb, second.object) == ("la Cofradía de San Miguel", "compró", "un huerto")
 
@@ -157,10 +155,11 @@ def _named(subject: str, obj: str, *, subject_named=False, object_named=False) -
                           meta={"subject_named": subject_named, "object_named": object_named})
 
 
-def test_the_alias_index_resolves_a_name_and_a_definite_short_form():
+def test_the_alias_index_proposes_and_a_definite_short_form_links():
     proposals = [_named("Ana Gil", "Silver Pin", subject_named=True, object_named=True), _named("the pin", "un huerto")]
     linked = link_mentions(proposals, {"ana gil": "Ana Gil de Lara"})
-    assert [(p.subject, p.object) for p in linked] == [("Ana Gil de Lara", "Silver Pin"), ("Silver Pin", "un huerto")]
+    assert [(p.subject, p.object) for p in linked] == [("Ana Gil", "Silver Pin"), ("Silver Pin", "un huerto")]
+    assert linked[0].meta["alias_proposals"][0]["candidate"] == "Ana Gil de Lara"
 
 
 def test_two_names_that_could_both_be_meant_are_not_resolved():
