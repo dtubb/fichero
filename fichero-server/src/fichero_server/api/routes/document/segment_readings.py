@@ -515,11 +515,15 @@ def counting_answers(
         rep_rows.setdefault(rep_row.segment_id, []).append(rep_row)
         if matches_kind_filter(rep_row, kind):
             by_segment.setdefault(rep_row.segment_id, []).append(_reading_read_from_row(rep_row))
-    kinds, artifact_memo, passes = reading_kinds(db), {}, {}
+    kinds: list[str] | None = None
+    artifact_memo: dict[str, Artifact | None] = {}
+    passes: dict[str, SegmentPass | None] = {}
     for row in rows:
         located = _result_box_of(db, row, passes, artifact_memo)
         if located[0] is None:
             continue
+        # Looked up only for a row with result words: a page of stored rows alone never reads the kinds table (#8025).
+        kinds = reading_kinds(db) if kinds is None else kinds
         found = [
             i for i in provisional_readings(db, row.id, allowed_kinds=kinds, located=located) if matches_kind_filter(i, kind)
         ]
