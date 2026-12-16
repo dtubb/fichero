@@ -1,6 +1,7 @@
 import FicheroAPIClient
 import Foundation
 import Observation
+import OpenAPIRuntime
 
 /// SegmentService using the generated OpenAPI client (source-model App slice A,
 /// #4954). A plain transport wrapper, shaped like `EntityService`/
@@ -44,8 +45,8 @@ final class SegmentService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw SegmentServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -66,8 +67,8 @@ final class SegmentService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw SegmentServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -96,8 +97,8 @@ final class SegmentService {
             return nil
         case .undocumented(404, _):
             return nil  // the engine answers a deleted segment with 404
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 }
@@ -148,8 +149,8 @@ extension SegmentService {
             )
         case .unprocessableContent:
             return nil
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -167,9 +168,9 @@ extension SegmentService {
             return try okResponse.body.json.id
         case .unprocessableContent:
             throw SegmentServiceError.serverError("Fichero Server could not take that text for this line.")
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
             if statusCode == 409 { throw SegmentServiceError.serverError("Another reading of this line counts now.") }
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 }
@@ -194,8 +195,8 @@ extension SegmentService {
             return nil
         case .unprocessableContent:
             return nil
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 }
@@ -210,7 +211,7 @@ extension SegmentService {
         switch response {
         case .ok(let okResponse): return try okResponse.body.json.problems
         case .unprocessableContent: throw SegmentServiceError.serverError("the page could not be checked")
-        case .undocumented(let statusCode, _): throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload): throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -221,7 +222,7 @@ extension SegmentService {
         switch response {
         case .ok(let okResponse): return try okResponse.body.json.lines.filter { $0.confidence != nil }.map(\.segmentId)
         case .unprocessableContent: throw SegmentServiceError.serverError("the page's lines could not be read")
-        case .undocumented(let statusCode, _): throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload): throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -236,7 +237,7 @@ extension SegmentService {
             let shapes = try okResponse.body.json.shapes
             return SimplifyRelease.paths(polygons: shapes.map(\.polygon), baselines: shapes.map(\.baseline))
         case .unprocessableContent: throw SegmentServiceError.serverError("the shapes could not be simplified")
-        case .undocumented(let statusCode, _): throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload): throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -251,7 +252,7 @@ extension SegmentService {
             let preview = try okResponse.body.json
             return (preview.groups.map(\.segmentIds), preview.leftAlone.count)
         case .unprocessableContent: throw SegmentServiceError.serverError("the rows could not be found")
-        case .undocumented(let statusCode, _): throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload): throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -281,8 +282,8 @@ extension SegmentService {
                 uniquingKeysWith: { first, _ in first }
             )
             return segmentIds.map { bySegment[$0] ?? [] }
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         case .unprocessableContent:
             return segmentIds.map { _ in [] }
         }
@@ -296,7 +297,7 @@ extension SegmentService {
         switch response {
         case .ok(let okResponse): return InspectorForm(try okResponse.body.json)
         case .undocumented(404, _), .unprocessableContent: return nil
-        case .undocumented(let statusCode, _): throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload): throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -318,8 +319,8 @@ extension SegmentService {
             }
         case .undocumented(404, _), .unprocessableContent:
             return []
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 }
@@ -341,6 +342,17 @@ struct PassOriginal: Equatable {
 enum SegmentServiceError: Error, LocalizedError {
     case unexpectedResponse(Int)
     case serverError(String)
+    /// The engine's own sentence for a status the client did not document (#3931).
+    case refused(String)
+
+    /// The error for an undocumented status: the engine's `detail` when it gave one, else the status alone.
+    /// A 404 keeps its status, so `isNotFound` still reads it.
+    static func refused(_ statusCode: Int, _ payload: UndocumentedPayload) async -> SegmentServiceError {
+        guard statusCode != 404, let words = await EngineErrorDetail.message(from: payload) else {
+            return .unexpectedResponse(statusCode)
+        }
+        return .refused(words)
+    }
 
     /// True for the engine's 404 on `segmentBoxes`: the page has no such rendition, so there is nothing to map.
     var isNotFound: Bool {
@@ -354,6 +366,8 @@ enum SegmentServiceError: Error, LocalizedError {
             return "Unexpected response from segment service (status: \(code))"
         case .serverError(let message):
             return "Server error: \(message)"
+        case .refused(let reason):
+            return reason
         }
     }
 }
