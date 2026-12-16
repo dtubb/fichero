@@ -82,3 +82,18 @@ def test_entities_by_language_leave_a_trashed_pages_entities_out(db, client):
         body = client.get("/api/multilingual/entities", params={"language": "fr"}).json()
         assert {e["id"] for e in body["entities"]} == (everyone if live else {k.giraffe.id, k.gnu.id})
         assert body["total"] == (4 if live else 2)
+
+
+def test_similar_statements_leave_a_trashed_pages_statement_out(db, client, monkeypatch):
+    k = _Knowledge(db)
+    probe = KnowledgeClaim(text="giraffe again", language="fr", source_document_id=k.live.id, entity_ids=[k.giraffe.id])
+    db.save(probe)
+    monkeypatch.setattr(db, "stored_vector", lambda _table, _id: [0.1, 0.2])
+    monkeypatch.setattr(
+        db, "search_vectors",
+        lambda _table, _vector, limit=20: [{"id": i, "_distance": 0.1} for i in (probe.id, k.gone.id, k.kept.id)],
+    )
+    for live in k.each_state():
+        body = client.get(f"/api/kg/claim-search/{probe.id}/similar").json()
+        assert [c["id"] for c in body["items"]] == ([k.gone.id, k.kept.id] if live else [k.kept.id])
+        assert body["count"] == (2 if live else 1)
