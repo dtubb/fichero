@@ -1,0 +1,2 @@
+close #4820 done : the guard is pinned by ProviderAPIServiceKeyPersistenceTests (commits 7dc4e014a6, 350ca71377, 5cbd2baa7d)
+close #5311 done : remote_access_tls accepts a .ts.net host
