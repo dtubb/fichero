@@ -95,6 +95,12 @@ fall, with today's number in the test.
   become the areas). Acceptance: the set of tags in the contract is the fifteen area names. *Test:* to write,
   test_server_api_shape (`tags_are_the_areas`); `fichero-mcp/tests/test_mcp_generated.py` unchanged.
 
+- `server-api.areas.every-route-has-an-app-half` — (#7820) every engine route is called by Swift code a view reaches
+  (by name or path, through the functions and stores in between), or is marked internal in the guard's short allowlist
+  or in the endpoint ledger, or is in a shrink-only baseline of today's gaps. Acceptance: a route added with no app
+  half fails `scripts/check_route_has_app_half.py` and names the route; a baseline entry that is now reached or gone
+  also fails. *Test:* `fichero-server/tests/unit/scripts/test_check_route_has_app_half_7820.py`.
+
 ### B. Names: one word per thing, the product's words
 
 - `server-api.names.library-not-project` — **[GAP]** (#7174) **pending owner ruling (question 3)**; current position:
