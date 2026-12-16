@@ -9,6 +9,7 @@ import json
 import re
 from pathlib import Path
 
+from _scan_files import scan_rglob
 from fichero_server.workflows.registry import is_tool_executable, list_tools
 
 BASELINE = json.loads((Path(__file__).parent / "tool_catalogue_baseline.json").read_text())
@@ -20,7 +21,7 @@ def _names() -> list[str]:
 
 
 def _spec_text() -> str:
-    files = sorted(SPECS.rglob("*.md"))
+    files = sorted(scan_rglob(SPECS, "*.md"))
     assert files, f"no spec files under {SPECS}"
     return "\n".join(p.read_text() for p in files)
 
