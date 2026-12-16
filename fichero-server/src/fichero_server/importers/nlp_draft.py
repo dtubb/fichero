@@ -272,6 +272,7 @@ def run_nlp_draft(
         entities = ner_fn(text, language=lang)
         proposals = [] if statements_too_uncertain else svo_fn(text, language=lang)
         kept, _rejected = filter_fn(proposals, text)
+        kept = spacy_svo.link_mentions(kept, _alias_index(db))
     except Exception as exc:  # a parser bug must not fail the import
         logger.warning("nlp_draft: extraction failed for doc %s: %s", doc.id, exc)
         return NlpDraftResult(error=f"{type(exc).__name__}: {exc}")
@@ -306,6 +307,25 @@ def run_nlp_draft(
         )
 
     return NlpDraftResult(entity_ids=entity_ids, claim_ids=claim_ids, truncated=truncated)
+
+
+def _alias_index(db) -> dict[str, str]:
+    """The KG's alias index: folded name or alias -> canonical name, for the names a mention may resolve to.
+
+    A name two live entities share is left out: it names no one entity.
+    """
+    from fichero_server.knowledge.svo_quality import fold
+    from fichero_server.models.knowledge import KnowledgeEntity, derived_aliases
+
+    owners: dict[str, set[str]] = {}
+    for row in db.query_fields(KnowledgeEntity, ["id", "canonical_name", "aliases", "names", "merged_into_id"]):
+        if row.merged_into_id is not None:
+            continue
+        for name in {row.canonical_name, *derived_aliases(row.aliases, row.names, row.canonical_name)}:
+            key = fold(name)
+            if key:
+                owners.setdefault(key, set()).add(row.canonical_name)
+    return {key: next(iter(names)) for key, names in owners.items() if len(names) == 1}
 
 
 def _write_draft(db, doc, entities, kept_proposals, text: str) -> tuple[list[str], list[str]]:
